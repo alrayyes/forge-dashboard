@@ -321,7 +321,7 @@ show-drafts.spec.ts,7.622,8,4,A,,3.8
 show-row-clears-filters.spec.ts,1.056,2,0,C,,1.1
 skipped-pill-counts.spec.ts,3.037,9,2,C,,2.4
 sort-select-arrow.spec.ts,27.447,3,3,A,,0.0
-stable-rows.spec.ts,13.705,26,15,A,,5.8
+stable-rows.spec.ts,13.705,27,16,A,,5.6
 stack-note-width.spec.ts,21.502,15,14,A,,1.4
 stacked-auto-merge-lock.spec.ts,0.467,1,0,C,,0.5
 stacked-prs.spec.ts,2.759,7,2,C,,2.0

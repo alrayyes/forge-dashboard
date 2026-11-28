@@ -41,6 +41,7 @@ interface MockPR {
   updatedAt: string;
   mergeStatus: string;
   behind: boolean;
+  authorUrl?: string;
 }
 
 function makePR(number: number, overrides: Partial<MockPR> = {}): MockPR {
@@ -235,6 +236,24 @@ test.describe('stable rows', () => {
         .locator('#pr-rows .row', { hasText: 'Pull request 1' })
         .locator('button.title'),
     ).toBeFocused();
+  });
+
+  // The author link is a component's markup in a row the board builds by hand,
+  // so it has to be there as soon as the row is redrawn for focus to return.
+  // Only a browser has the redraw and the focus.
+  test("keyboard focus on a row's author link survives a snapshot that adds rows", async ({
+    page,
+  }) => {
+    const linked = { authorUrl: 'https://github.com/claude' };
+    const next = [makePR(1, linked), makePR(2, linked)];
+    await push(page, next);
+    const link = page
+      .locator('#pr-rows .row', { hasText: 'Pull request 1' })
+      .locator('a.author-link');
+    await link.focus();
+    await push(page, [makePR(3, linked), ...next]);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
+    await expect(link).toBeFocused();
   });
 
   test('applied arrivals are announced once, politely, and a content-only change is not', async ({
