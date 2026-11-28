@@ -34,17 +34,22 @@ export type LinkedPullRequest = Omit<
   'forge' | 'ci' | 'checks' | 'checksIncomplete'
 > &
   Retyped<
-    'LinkedPullRequest' | 'ItemReference',
+    'LinkedPullRequest',
     {
       forge: string;
       ci: string;
       checks: CheckCounts;
       checksIncomplete?: boolean;
+    }
+  > &
+  // The names ItemReference gives them, which those entries are made from.
+  Retyped<
+    'ItemReference',
+    {
       /**
        * Set only on an entry that came from an issue's own details (#4271), where
        * the item may be an issue, or a pull request that is closed or merged. The
        * board's pills are always open pull requests and leave all three out.
-       * Their names are ItemReference's, which those entries are made from.
        */
       kind?: 'issue' | 'pullRequest';
       state?: 'open' | 'closed' | 'merged';

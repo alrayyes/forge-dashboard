@@ -17,59 +17,68 @@ export interface SharedFilterState {
   branches?: Record<string, string>;
 }
 
-export type FilterableItem = Retyped<
-  'PullRequest' | 'Issue',
-  {
-    forge: string;
-    repo: string;
-    // The ticket number, matched by the title box.
-    number?: number;
-    title: string;
-    author?: string;
-    // The author's avatar on their forge, for the Author filter's choices.
-    authorAvatarUrl?: string;
-    createdAt: string;
-    updatedAt: string;
-    ci?: string;
-    // Whether auto-merge is scheduled, as the forge says it. Absent when the
-    // forge can't say, which is in neither On nor Off (#1455).
-    autoMergeEnabled?: boolean;
-    draft?: boolean;
-    mergeStatus?: string;
-    // The server's answer for the Out of date badge and filter (#4993): behind
-    // its base with something left to merge. Absent from an older server.
-    outOfDate?: boolean;
-    // The server's answer for the behind chip (#4990): a green dependency pull
-    // request behind its base with something left to merge, not a draft or
-    // hidden. The same rule counts the Bots menu pill.
-    greenBehindBase?: boolean;
-    labels?: { name: string; color?: string }[];
-    review?: { decision: string; requestedReviewers: number };
-    // True for a bot's housekeeping issue; the server decides (#980).
-    housekeeping?: boolean;
-    // What sort of pull request this is, from the server (#716).
-    kind?: 'release' | 'dependency' | 'regular';
-    // The server's own answers for the Ready and Needs Review quick filters
-    // (#807): the page holds no copy of what they mean.
-    readyToMerge?: boolean;
-    needsReview?: boolean;
-    // The server's answer for Failing CI (#1946): not failing when the only
-    // trouble is a workflow held for approval. Absent from an older server.
-    failingCi?: boolean;
-    // Whether this open, non-draft pull request asks the signed-in user to
-    // review it (#695), worked out by the server against the username saved
-    // in Settings for its forge.
-    reviewRequestedFromMe?: boolean;
-    // The issues a pull request will close, and the pull requests that will
-    // close an issue. Only their presence is read here; the server joins them.
-    closesIssues?: unknown[];
-    linkedPullRequests?: unknown[];
-    // The tickets a pull request only references (Refs, Related to, See), and
-    // the pull requests that do so to an issue.
-    refsIssues?: unknown[];
-    referencedByPullRequests?: unknown[];
-  }
->;
+// What every board row has; a pull request and an issue both name these.
+type SharedFields = {
+  forge: string;
+  repo: string;
+  // The ticket number, matched by the title box.
+  number?: number;
+  title: string;
+  author?: string;
+  // The author's avatar on their forge, for the Author filter's choices.
+  authorAvatarUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  labels?: { name: string; color?: string }[];
+};
+
+type PullRequestFields = {
+  ci?: string;
+  // Whether auto-merge is scheduled, as the forge says it. Absent when the
+  // forge can't say, which is in neither On nor Off (#1455).
+  autoMergeEnabled?: boolean;
+  draft?: boolean;
+  mergeStatus?: string;
+  // The server's answer for the Out of date badge and filter (#4993): behind
+  // its base with something left to merge. Absent from an older server.
+  outOfDate?: boolean;
+  // The server's answer for the behind chip (#4990): a green dependency pull
+  // request behind its base with something left to merge, not a draft or
+  // hidden. The same rule counts the Bots menu pill.
+  greenBehindBase?: boolean;
+  review?: { decision: string; requestedReviewers: number };
+  // What sort of pull request this is, from the server (#716).
+  kind?: 'release' | 'dependency' | 'regular';
+  // The server's own answers for the Ready and Needs Review quick filters
+  // (#807): the page holds no copy of what they mean.
+  readyToMerge?: boolean;
+  needsReview?: boolean;
+  // The server's answer for Failing CI (#1946): not failing when the only
+  // trouble is a workflow held for approval. Absent from an older server.
+  failingCi?: boolean;
+  // Whether this open, non-draft pull request asks the signed-in user to
+  // review it (#695), worked out by the server against the username saved
+  // in Settings for its forge.
+  reviewRequestedFromMe?: boolean;
+  // The issues a pull request will close, and the pull requests that will
+  // close an issue. Only their presence is read here; the server joins them.
+  closesIssues?: unknown[];
+  // The tickets a pull request only references (Refs, Related to, See), and
+  // the pull requests that do so to an issue.
+  refsIssues?: unknown[];
+};
+
+type IssueFields = {
+  // True for a bot's housekeeping issue; the server decides (#980).
+  housekeeping?: boolean;
+  linkedPullRequests?: unknown[];
+  referencedByPullRequests?: unknown[];
+};
+
+export type FilterableItem = Retyped<'PullRequest', SharedFields> &
+  Retyped<'Issue', SharedFields> &
+  Retyped<'PullRequest', PullRequestFields> &
+  Retyped<'Issue', IssueFields>;
 
 // The pull-request-only quick filter pills (#678). Each belongs to one of the
 // PILL_GROUPS below and is stored under that group's key (#3734).

@@ -12,17 +12,14 @@ export type Unchecked<Name extends keyof components['schemas']> = Partial<
   Record<keyof Schema<Name>, unknown>
 >;
 
-type FieldOf<Name> = Name extends keyof components['schemas']
-  ? keyof components['schemas'][Name]
-  : never;
-
 // Fields of a schema declared again by hand, looser than the contract or
 // through a type of the page's own. Their types are the page's; their names
-// stay the contract's, so a rename fails the type check. With several schemas,
-// a name from any of them will do.
+// stay the contract's, so a rename fails the type check. It takes one schema:
+// a field two schemas share is checked against each, or a rename in one would
+// pass on the strength of the other.
 export type Retyped<
   Name extends keyof components['schemas'],
   Fields extends {
-    [K in keyof Fields]: K extends FieldOf<Name> ? unknown : never;
+    [K in keyof Fields]: K extends keyof Schema<Name> ? unknown : never;
   },
 > = Fields;
