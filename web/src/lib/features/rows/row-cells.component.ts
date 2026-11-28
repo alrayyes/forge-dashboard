@@ -302,3 +302,98 @@ test('both parts drawn into one title cell are let go of with it', () => {
 
   expect(el.childElementCount).toBe(0);
 });
+
+const stacked = {
+  number: 839,
+  stack: { position: 2, size: 3 },
+  stackedOn: { number: 838 },
+  stackChildren: [840],
+};
+const members = [
+  { number: 838, title: 'Bottom' },
+  { number: 839, title: 'Middle' },
+  { number: 840, title: 'Top' },
+];
+
+test('draws the stack chip, summary, note and hidden members, text touching', () => {
+  const el = host();
+  cells.drawStack(el, { item: stacked, listId: 'stack-members-x', members });
+
+  expect([...el.children].map((c) => c.tagName)).toEqual([
+    'BUTTON',
+    'SPAN',
+    'DIV',
+    'UL',
+  ]);
+  // No text between the parts, as in the hand-built block.
+  expect(el.textContent).toBe(
+    "Stack 2 of 3waits for #838Depends on #838. Targets #838's branch, not main. Auto-merge is unavailable until it is retargeted to main.#838 Bottom#839 Middle (this one)#840 Top",
+  );
+  const items = [...el.querySelectorAll('li')];
+  expect(items.map((li) => li.classList.contains('this'))).toEqual([
+    false,
+    true,
+    false,
+  ]);
+  expect(
+    [...items[1].childNodes]
+      .filter((n) => n.nodeType !== Node.COMMENT_NODE)
+      .map((n) => n.textContent),
+  ).toEqual(['#839', ' Middle', ' (this one)']);
+  const chip = el.querySelector('button');
+  expect(chip?.getAttribute('type')).toBe('button');
+  expect(chip?.getAttribute('aria-expanded')).toBe('false');
+  expect(chip?.getAttribute('aria-controls')).toBe('stack-members-x');
+  const list = el.querySelector('ul');
+  expect(list?.id).toBe('stack-members-x');
+  expect(list?.hidden).toBe(true);
+});
+
+// Two pages of one listing can carry the same pull request twice, and
+// stackMembers hands both on.
+test('draws every member, one listed twice included', () => {
+  const el = host();
+  cells.drawStack(el, {
+    item: stacked,
+    listId: 'l',
+    members: [...members, members[0]],
+  });
+
+  expect(
+    [...el.querySelectorAll('li > .num')].map((n) => n.textContent),
+  ).toEqual(['#838', '#839', '#840', '#838']);
+});
+
+test('the bottom of a stack merges first and has no note', () => {
+  const el = host();
+  cells.drawStack(el, {
+    item: {
+      number: 838,
+      stack: { position: 1, size: 2 },
+      stackChildren: [839],
+    },
+    listId: 'l',
+    members: [],
+  });
+
+  expect(el.querySelector('.stack-wait')?.textContent).toBe('merges first');
+  expect(el.querySelector('.stack-note')).toBeNull();
+});
+
+test('the chip still opens the list after the board moves its block', async () => {
+  const el = host();
+  cells.drawStack(el, { item: stacked, listId: 'l', members });
+  host().appendChild(el);
+  cells.prune();
+
+  const chip = el.querySelector('button');
+  chip?.click();
+  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(false);
+  expect(chip?.getAttribute('aria-expanded')).toBe('true');
+  chip?.click();
+  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(true);
+
+  el.remove();
+  cells.prune();
+  expect(el.childElementCount).toBe(0);
+});

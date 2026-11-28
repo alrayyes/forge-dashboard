@@ -5,12 +5,14 @@ import { type ComponentProps, mount, unmount } from 'svelte';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
+import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type RepoProps = ComponentProps<typeof RepositoryCell>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
 type ReleaseProps = ComponentProps<typeof ReleaseDetails>;
+type StackProps = ComponentProps<typeof StackLines>;
 
 export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
@@ -69,6 +71,10 @@ export function createRowCells(
           props: { ...props, titleHover, prefetch },
         }),
       );
+    },
+    /** Draws a stacked row's lines into `host`, which the board may move. */
+    drawStack(host: HTMLElement, props: StackProps) {
+      keep(host, mount(StackLines, { target: host, props }));
     },
     /** Draws the release version and behind note at the end of `host`. */
     drawRelease(host: HTMLElement, item: ReleaseProps['item']) {

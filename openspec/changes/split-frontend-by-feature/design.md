@@ -127,7 +127,9 @@ once the row is gone. Each slice is one pull request:
 1. Author, Created and Updated cells.
 2. Repository cell.
 3. Title cell: open button, label chips, release version and note.
-4. Linked and closing issue pills, and the stack lines.
+4. Linked and closing issue pills, and the stack lines. Two pull requests: the
+   stack lines first, which only rows draw. The details dialog's Related band
+   shares the pills, so those go to `lib/ui` in their own.
 5. CI pill, attribute chips, merge state and review pills. The details dialog
    draws some of these too, so what it shares goes to `lib/ui`.
 6. Status cell, wait chip slot and action bar. The actions stay imperative until
