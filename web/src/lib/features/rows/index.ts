@@ -1,7 +1,9 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Rows become components part by part. Until a whole row is one,
 // the board builds the row by hand and the finished parts are drawn into it.
-import { type ComponentProps, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
+import ItemPills from '#lib/ui/ItemPills.svelte';
+import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
@@ -71,6 +73,18 @@ export function createRowCells(
           props: { ...props, titleHover, prefetch },
         }),
       );
+    },
+    /** Draws a row's pills at the end of `host`; nothing when there are none. */
+    drawPills<T>(
+      host: HTMLElement,
+      row: PillRow<T>,
+      onopen: (item: T, triggerId: string) => void,
+    ) {
+      if (row.items.length === 0) return;
+      keep(host, mount(ItemPills<T>, { target: host, props: { row, onopen } }));
+      // A pill's badge goes in by attachment, which would otherwise run a
+      // microtask later, after the board has measured its rows.
+      flushSync();
     },
     /** Draws a stacked row's lines into `host`, which the board may move. */
     drawStack(host: HTMLElement, props: StackProps) {

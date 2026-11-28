@@ -2166,10 +2166,6 @@ select.col-filter {
   gap: 4px;
   max-width: 100%;
 }
-.linked-pr-relation {
-  flex: none;
-  font-weight: 700;
-}
 .linked-pr-ref {
   display: inline-flex;
   min-width: 0;

@@ -210,6 +210,7 @@
   import {
     type ClosingIssue,
     closingPills,
+    closingRow,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
@@ -228,6 +229,7 @@
   import {
     type LinkedPullRequest,
     linkedPills,
+    linkedRow,
     withBoardState,
     linkedPillId,
     missingNote,
@@ -3228,44 +3230,47 @@
             earlierWhyId(item as PullRequestItem),
           );
       if (isPR) {
-        const closing = closingPills(
-          prKey(item),
-          item.repo,
-          (item as PullRequestItem).closesIssues,
-          (issue, triggerId) =>
-            openClosingIssue(item as PullRequestItem, issue, triggerId),
+        const pr = item as PullRequestItem;
+        const open = (issue: ClosingIssue, triggerId: string) =>
+          openClosingIssue(pr, issue, triggerId);
+        rowCells.drawPills(
+          titleCellEl,
+          closingRow(prKey(pr), pr.repo, pr.closesIssues),
+          open,
         );
-        if (closing) titleCellEl.appendChild(closing);
-        const refs = closingPills(
-          `${prKey(item)}:refs`,
-          item.repo,
-          (item as PullRequestItem).refsIssues,
-          (issue, triggerId) =>
-            openClosingIssue(item as PullRequestItem, issue, triggerId),
+        rowCells.drawPills(
+          titleCellEl,
+          closingRow(`${prKey(pr)}:refs`, pr.repo, pr.refsIssues),
+          open,
         );
-        if (refs) titleCellEl.appendChild(refs);
       }
       if (!isPR) {
         row.dataset.issueKey = prKey(item);
         row.classList.add("issue-row");
-        const pills = linkedPills(
-          prKey(item),
-          item.repo,
-          (item as IssueItem).linkedPullRequests,
-          (linked, triggerId) => void openLinkedPullRequest(linked, triggerId),
-          linkedCi,
+        const issue = item as IssueItem;
+        const open = (linked: LinkedPullRequest, triggerId: string) =>
+          void openLinkedPullRequest(linked, triggerId);
+        rowCells.drawPills(
+          titleCellEl,
+          linkedRow(
+            prKey(issue),
+            issue.repo,
+            issue.linkedPullRequests,
+            linkedCi,
+          ),
+          open,
         );
-        if (pills) titleCellEl.appendChild(pills);
-        const referenced = linkedPills(
-          `${prKey(item)}:refs`,
-          item.repo,
-          (item as IssueItem).referencedByPullRequests,
-          (linked, triggerId) => void openLinkedPullRequest(linked, triggerId),
-          linkedCi,
-          undefined,
-          "refs",
+        rowCells.drawPills(
+          titleCellEl,
+          linkedRow(
+            `${prKey(issue)}:refs`,
+            issue.repo,
+            issue.referencedByPullRequests,
+            linkedCi,
+            "refs",
+          ),
+          open,
         );
-        if (referenced) titleCellEl.appendChild(referenced);
       }
       const stackEl =
         isPR && (item as PullRequestItem).stack
