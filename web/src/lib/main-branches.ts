@@ -19,27 +19,10 @@ import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
 
-export type MainBranchStatus =
-  | 'failed'
-  | 'running'
-  | 'passed'
-  | 'cancelled'
-  | 'awaiting_approval'
-  | 'unknown'
-  | 'none';
-
-export type MainBranchCommit = {
-  sha: string;
-  subject: string;
-  author: string;
-  committedAt: string | null;
-};
-
-// Matches api/openapi.yaml's MainBranchRelease.
-export type MainBranchRelease = {
-  tag: string;
-  url: string;
-};
+// The response's shapes, from api/openapi.yaml, which describes the fields.
+export type MainBranchStatus = Schema<'MainBranchStatus'>;
+export type MainBranchCommit = Schema<'MainBranchCommit'>;
+export type MainBranchRelease = Schema<'MainBranchRelease'>;
 
 // From api/openapi.yaml, which describes each field. `unknown` is no answer,
 // never zero.
@@ -47,39 +30,19 @@ export type AdvisorySeverity = Schema<'AdvisorySeverity'>;
 export type AdvisoryReason = Schema<'AdvisoryReason'>;
 export type Advisories = Schema<'Advisories'>;
 
-// The jobs of one run attempt on a default branch, shaped like the stream's run
-// event without its subject. Matches api/openapi.yaml's MainBranchRun.
-export type MainBranchRun = {
-  runId?: number;
-  runAttempt?: number;
-  status?: string;
-  conclusion?: string;
-  startedAt?: string;
-  completedAt?: string;
-  // The forge has more jobs for this attempt than checks lists.
-  jobsTruncated?: boolean;
+// Rows take the page's own check and count types.
+export type MainBranchRun = Omit<Schema<'MainBranchRun'>, 'checks'> & {
   checks: Check[];
 };
-
-// Matches api/openapi.yaml's MainBranch.
-export type MainBranch = {
+// `forge` is left open where the contract lists its names: the page asks the
+// forge registry about a name and says something neutral for one it lacks.
+export type MainBranch = Omit<
+  Schema<'MainBranch'>,
+  'forge' | 'checks' | 'runs'
+> & {
   forge: string;
-  fullName: string;
-  url: string;
-  branch: string;
-  status: MainBranchStatus;
-  commit: MainBranchCommit | null;
-  failingJobs: string[];
-  finishedAt: string | null;
-  durationSeconds: number | null;
-  runUrl: string;
   checks: CheckCounts;
-  // What each run attempt did, for a repo with runs. Absent otherwise.
   runs?: MainBranchRun[];
-  latestRelease: MainBranchRelease | null;
-  advisories?: Advisories;
-  // Set when the row is carried over from an earlier refresh.
-  staleSince: string | null;
 };
 
 // The count of a status keeps its own name, but awaiting_approval is
@@ -186,8 +149,10 @@ export function sortMainBranches(rows: readonly MainBranch[]): MainBranch[] {
   });
 }
 
-export type MainBranches = {
-  generatedAt: string;
+export type MainBranches = Omit<
+  Schema<'MainBranches'>,
+  'forges' | 'branches'
+> & {
   forges: ForgeHealthEntry[];
   branches: MainBranch[];
 };
