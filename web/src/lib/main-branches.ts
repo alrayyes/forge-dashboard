@@ -30,7 +30,7 @@ export type AdvisorySeverity = Schema<'AdvisorySeverity'>;
 export type AdvisoryReason = Schema<'AdvisoryReason'>;
 export type Advisories = Schema<'Advisories'>;
 
-// Rows take the page's own check and count types.
+// A run takes the page's own check type, and a row below its count type.
 export type MainBranchRun = Omit<Schema<'MainBranchRun'>, 'checks'> & {
   checks: Check[];
 };
@@ -153,6 +153,7 @@ export type MainBranches = Omit<
   Schema<'MainBranches'>,
   'forges' | 'branches'
 > & {
+  // The part of each entry the lock logic reads.
   forges: ForgeHealthEntry[];
   branches: MainBranch[];
 };

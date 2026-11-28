@@ -2,6 +2,7 @@
 // fact appears once: which forge, how old the rows on screen are, and that the
 // page retries on its own. Forges down together share one sentence.
 
+import type { Schema } from './data/api.js';
 import { forgeIds } from './forges';
 
 export type DownForge = {
@@ -19,11 +20,7 @@ export type DownForge = {
   providerStatus?: ProviderStatus;
 };
 
-export type ProviderStatus = {
-  indicator: string;
-  components?: string[];
-  incidents?: string[];
-};
+export type ProviderStatus = Schema<'ProviderStatus'>;
 
 export type BannerCopy = {
   headline: string;

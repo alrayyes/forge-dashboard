@@ -188,7 +188,7 @@ describe('bannerCopy', () => {
 
   describe('incident reported by the forge status page (#3633)', () => {
     const status = {
-      indicator: 'minor',
+      indicator: 'minor' as const,
       incidents: ['Degraded performance'],
       components: ['Pull Requests'],
     };

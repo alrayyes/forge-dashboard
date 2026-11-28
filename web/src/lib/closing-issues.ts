@@ -1,3 +1,4 @@
+import type { Schema } from './data/api.js';
 import { isKnownForge } from './forges';
 import {
   addPillTip,
@@ -14,17 +15,12 @@ import { appendRepoRef, foldedPills } from './related-band.js';
 // the address back. The mirror of linked-pull-requests.ts, which does the same
 // from an issue to its pull requests.
 
-/** Matches components.schemas.ClosingIssue in api/openapi.yaml. */
-export type ClosingIssue = {
-  repo: string;
-  number: number;
-  url: string;
-  pageUrl: string;
-  /** How the pull request relates to the issue; closes when the server sent none. */
-  relation?: 'closes' | 'refs' | 'mentions';
-  /** The issue's title when the dashboard holds it, for the pill's hover text. */
-  title?: string;
-};
+/**
+ * components.schemas.ClosingIssue in api/openapi.yaml, which describes the
+ * fields. A missing `relation` reads as closes.
+ */
+export type ClosingIssue = Omit<Schema<'ClosingIssue'>, 'relation'> &
+  Partial<Pick<Schema<'ClosingIssue'>, 'relation'>>;
 
 /** How many pills a row shows before the rest wait behind a count. */
 export const SHOWN_PILLS = 2;
