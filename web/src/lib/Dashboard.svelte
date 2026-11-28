@@ -78,7 +78,6 @@
     detailsCache,
     detailsKey,
     detailsPrefetcher,
-    type DetailsRef,
   } from "#lib/details-cache.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
@@ -91,7 +90,6 @@
   import { wireClearBox } from "#lib/clear-box.js";
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel, renderCiPill } from "#lib/ci-pill.js";
-  import { labelChipColor, labelTextColor } from "#lib/label-color.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -181,7 +179,7 @@
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
   import { avatarSrc } from "#lib/avatar.js";
   import { createRowCells } from "#lib/features/rows/index.js";
-  import { dragGuard } from "#lib/ui/drag-guard.js";
+  import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
@@ -824,103 +822,14 @@
     }
 
     // ---- row rendering ----
-    // A real button — see the comment above ciPill on why the row isn't
-    // an <a> around everything.
-    function labelChip(
-      label: { name: string; color?: string },
-      onLabelClick: (name: string) => void,
-      activeLabel: string,
-    ): HTMLButtonElement {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      // activeLabel (the shared label filter) is lowercase, one label or
-      // several joined — so the comparison here has to lowercase label.name
-      // to match.
-      const isActive = parsePick(activeLabel).includes(
-        label.name.toLowerCase(),
-      );
-      chip.className = `label-chip${isActive ? " active" : ""}`;
-      chip.textContent = label.name;
-      const color = labelChipColor(label.color);
-      if (color && !isActive) {
-        // The active state has its own fixed accent styling (see
-        // .label-chip.active in style.css) — a per-label background
-        // would fight with "this is the one currently filtering" as a
-        // signal.
-        chip.style.backgroundColor = `#${color}`;
-        chip.style.borderColor = `#${color}`;
-        chip.style.color = labelTextColor(color);
-      }
-      chip.setAttribute("aria-label", `Filter by label: ${label.name}`);
-      chip.setAttribute("aria-pressed", String(isActive));
-      chip.addEventListener("click", () => {
-        onLabelClick(label.name);
-      });
-      return chip;
-    }
-
     const titleHover = createTitleHover();
-    const rowCells = createRowCells({ ago: relativeTime, titleHover });
+    const rowCells = createRowCells({
+      ago: relativeTime,
+      titleHover,
+      prefetch: detailsPrefetcher,
+    });
 
-    function titleCell(
-      item: FilterableItem & { number: number; url: string; draft?: boolean },
-      onLabelClick: (name: string) => void,
-      activeLabel: string,
-      onOpen: (triggerId: string) => void,
-      detailsRef?: DetailsRef,
-    ): HTMLElement {
-      const wrap = el("div", "title-cell");
-      // The real, keyboard-focusable link — a "stretched link" (see
-      // .title-cell .title::after in style.css) makes the whole row
-      // clickable, without the row itself being an <a> that would make
-      // the CI pill and label chips invalid/inaccessible nested
-      // interactive elements.
-      // https://css-tricks.com/block-links-the-search-for-a-perfect-solution/
-      //
-      // A row's title is a button that opens its dialog (the dialog links on
-      // to the forge, #3744).
-      const title = document.createElement("button");
-      title.className = "title";
-      title.type = "button";
-      title.setAttribute("aria-label", `#${item.number} ${item.title}`);
-      // Stable, so the dialog can hand focus back after a re-render.
-      title.id = `details-trigger-${domSafeId(prKey(item as PullRequestItem))}`;
-      const wasDrag = dragGuard(title);
-      title.addEventListener("click", (event) => {
-        if (wasDrag(event)) return;
-        detailsPrefetcher.leave();
-        onOpen(title.id);
-      });
-      // Stay on the title for a moment and its details are read early (#4194).
-      if (detailsRef) {
-        const ref = detailsRef;
-        title.addEventListener("pointerenter", () =>
-          detailsPrefetcher.enter(ref),
-        );
-        title.addEventListener("focus", () => detailsPrefetcher.enter(ref));
-        title.addEventListener("pointerleave", () => detailsPrefetcher.leave());
-        title.addEventListener("blur", () => detailsPrefetcher.leave());
-      }
-      // The ellipsis truncation lives on this inner span, not .title
-      // itself — overflow:hidden on .title would clip its own ::after
-      // stretched overlay down to .title's box instead of letting it
-      // cover the whole row (see the comment on .title in style.css).
-      const text = el("span", "title-text");
-      text.appendChild(el("span", "num", `#${item.number}`));
-      // A real space, so the visible text reads like the accessible name.
-      text.appendChild(document.createTextNode(` ${item.title}`));
-      // The whole title as hover text, while it is cut (on the visible text,
-      // not the button: a second description would be announced twice).
-      titleHover.track(text, item.title);
-      title.appendChild(text);
-      wrap.appendChild(title);
-      (item.labels || []).slice(0, 3).forEach((label) => {
-        wrap.appendChild(labelChip(label, onLabelClick, activeLabel));
-      });
-      return wrap;
-    }
-
-    // status is a real button — see titleCell's comment on why the row
+    // status is a real button — TitleAndLabels.svelte says why the row
     // isn't an <a> around everything. It opens the pipeline panel
     // (#1139); filtering by CI state is the quick pills' job.
     //
@@ -1830,12 +1739,6 @@
         chip.setAttribute("aria-expanded", String(open));
       });
       return info;
-    }
-
-    // "chore(main): release 0.74.2" -> "0.74.2". Display only: whether a pull
-    // request is a release is the server's `kind`, not this.
-    function releaseVersion(title: string): string {
-      return /\brelease\s+v?(\d+\.\d+\.\d+\S*)/i.exec(title)?.[1] ?? "";
     }
 
     // The details header (#1563) follows the row's three tiers, built by the
@@ -3363,20 +3266,24 @@
         item,
         dashboard.repos.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
       );
-      const titleCellEl = titleCell(
+      // The cell is the board's: it appends the pills, the stack and the
+      // placed nodes around what the rows feature draws into it.
+      const titleCellEl = el("div", "title-cell");
+      rowCells.drawTitle(titleCellEl, {
         item,
-        onLabelClick,
+        triggerId: `details-trigger-${domSafeId(prKey(item))}`,
         activeLabel,
-        isPR
+        onLabelClick,
+        onOpen: isPR
           ? (triggerId) => openDetailsDialog(item as PullRequestItem, triggerId)
           : (triggerId) => openIssueDialog(item as IssueItem, triggerId),
-        {
+        detailsRef: {
           forge: item.forge,
           repo: item.repo,
           subject: isPR ? "pull-request" : "issue",
           number: item.number,
         },
-      );
+      });
       row.appendChild(titleCellEl);
       // The row's main keyboard target says why a marked row is earlier data.
       if (isPR && isEarlierData((item as PullRequestItem).status))
@@ -3431,23 +3338,8 @@
           ? stackInfo(item as PullRequestItem)
           : null;
       if (stackEl) titleCellEl.appendChild(stackEl);
-      // The Releases page shows the version being released, and says why a
-      // behind release needs Update branch from a person (#1107).
-      if (isPR && view === "releases") {
-        const version = releaseVersion(item.title);
-        if (version)
-          titleCellEl.appendChild(
-            el("span", "release-version mono", `v${version}`),
-          );
-        if ((item as PullRequestItem).behind)
-          titleCellEl.appendChild(
-            el(
-              "p",
-              "release-behind-note",
-              "Behind the base branch. release-please won't update this pull request until a releasable change lands, so Update branch brings it up to date.",
-            ),
-          );
-      }
+      if (isPR && view === "releases")
+        rowCells.drawRelease(titleCellEl, item as PullRequestItem);
       if (isPR) {
         row.dataset.prKey = prKey(item);
       }
