@@ -71,7 +71,7 @@ Where a rule would force worse code, relax it and say why in its configuration.
 
 ESLint with [eslint-plugin-boundaries](https://www.jsboundaries.dev/docs/rules/dependencies/),
 `svelte-eslint-parser` and the TypeScript resolver, in `eslint.config.mjs`. It
-runs that one rule; Biome stays the linter. Each tool was tried on this repo
+checks the layers only; Biome stays the linter. Each tool was tried on this repo
 with deliberate violations:
 
 - ESLint caught every one: both script blocks and markup of `.svelte`, type-only
@@ -94,8 +94,11 @@ the output.
 
 With the first feature came two more: a feature imports no other feature and no
 route, and every file reaches a feature through its `index.ts` only. The second
-one covers files that haven't moved, so the command lints all of `web/src`. An
-import whose specifier is built at run time is not checked.
+one covers files that haven't moved, so the command lints all of `web/src`.
+
+The plugin doesn't see `import.meta.glob` or a root-relative specifier, and a
+file loose in `lib/features` is in no feature. ESLint's `no-restricted-syntax`
+bans all three. `eslint.config.mjs` lists what stays unchecked.
 
 ### Styles
 

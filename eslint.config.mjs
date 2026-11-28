@@ -8,14 +8,35 @@
 // the feature's entry file only. A relaxation goes in this file with its reason;
 // inline disable comments are ignored.
 //
+// The layer rule can't follow import.meta.glob or a root-relative specifier such
+// as '/src/lib/...', and a file loose in lib/features is in no feature, so all
+// three are banned.
+//
 // Not checked: an import whose specifier is built at run time, such as
-// import(`./features/${name}/index.js`).
+// import(`./features/${name}/index.js`); a root-relative specifier written as a
+// template literal; import.meta['glob']; and what a file outside the layers
+// re-exports, so a data or ui file can get a feature through one.
 import tsParser from '@typescript-eslint/parser';
 import boundaries from 'eslint-plugin-boundaries';
 import svelteParser from 'svelte-eslint-parser';
 
 // Every file that can import, whatever its extension.
-const sources = 'web/src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,svelte}';
+const extensions = '{js,mjs,cjs,jsx,ts,mts,cts,tsx,svelte}';
+const sources = `web/src/**/*.${extensions}`;
+
+const unfollowable = [
+	{
+		selector:
+			"CallExpression[callee.object.type='MetaProperty'][callee.property.name='glob']",
+		message: "import.meta.glob isn't checked against the layers",
+	},
+	{
+		// / is a slash, which a selector's regex can't hold as it is.
+		selector: 'Literal[value=/^\\u002F(web\\u002F)?src\\u002F/]',
+		message:
+			"a root-relative path isn't checked against the layers; use #lib/ or a relative path",
+	},
+];
 
 export default [
 	// Generated from api/openapi.yaml.
@@ -46,6 +67,7 @@ export default [
 			],
 		},
 		rules: {
+			'no-restricted-syntax': ['error', ...unfollowable],
 			'boundaries/dependencies': [
 				'error',
 				{
@@ -85,6 +107,20 @@ export default [
 							message: 'a feature imports no other feature and no route',
 						},
 					],
+				},
+			],
+		},
+	},
+	// A rule's options replace the earlier ones, so the list is repeated.
+	{
+		files: [`web/src/lib/features/*.${extensions}`],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				...unfollowable,
+				{
+					selector: 'Program',
+					message: 'lib/features holds feature folders only',
 				},
 			],
 		},

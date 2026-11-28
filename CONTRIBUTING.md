@@ -534,7 +534,9 @@ skipped without a word.
   nothing from `ui`, and `ui` takes only types from `data`, written as
   `import type`. Files that haven't moved yet are otherwise free in both
   directions. `bun run lint:layers` checks these rules with ESLint, which does
-  nothing else here, since Biome stays the linter.
+  nothing else here, since Biome stays the linter. It also bans what would get
+  round these rules unseen: `import.meta.glob`, root-relative specifiers such as
+  `/src/…`, and files loose in `lib/features`.
   A relaxation goes in `eslint.config.mjs` with its reason, and inline comments
   can't switch a rule off.
 - `cmd/forge-dashboard` is the composition root: reads environment
