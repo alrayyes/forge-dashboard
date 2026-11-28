@@ -2,15 +2,20 @@
 // with no confirmed webhook. The same words and the same count show on
 // Settings, Repositories and on Branches, so one place works them out.
 
+import type { Retyped } from './data/api.js';
 import { type WebhookReasonFields, webhookNote } from './webhook-reason';
 
-export type PollingRepo = WebhookReasonFields & {
-  forge: string;
-  fullName: string;
-  ignored: boolean;
-  hasWebhook: boolean;
-  canManageWebhooks?: boolean;
-};
+export type PollingRepo = WebhookReasonFields &
+  Retyped<
+    'RepoStatus',
+    {
+      forge: string;
+      fullName: string;
+      ignored: boolean;
+      hasWebhook: boolean;
+      canManageWebhooks?: boolean;
+    }
+  >;
 
 export type PollingReason = {
   line: string;

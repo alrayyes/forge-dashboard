@@ -1,11 +1,12 @@
 // What a Webhooks row says about a repo the dashboard could not put a hook on
 // (#4682). The server names the reason; the page words it.
 
-export type WebhookReasonFields = {
-  webhookReason?: string;
-  webhookReasonDetail?: string;
-  webhookNextAttemptAt?: string;
-};
+import type { Schema } from './data/api.js';
+
+export type WebhookReasonFields = Pick<
+  Schema<'RepoStatus'>,
+  'webhookReason' | 'webhookReasonDetail' | 'webhookNextAttemptAt'
+>;
 
 export type WebhookNote = {
   // One line, shown on the row.
