@@ -18,14 +18,16 @@
     budgetText,
     isRateLimited,
     showsOnOverview,
-    type RateLimit,
   } from "#lib/rate-limit.js";
+  import type { Schema } from "#lib/data/api.js";
 
-  type Forge = StartingHealth & {
-    error?: string;
-    rateLimitREST?: RateLimit;
-    rateLimitGraphQL?: RateLimit;
-  };
+  type Forge = StartingHealth &
+    Partial<
+      Pick<
+        Schema<"ForgeHealth">,
+        "error" | "rateLimitREST" | "rateLimitGraphQL"
+      >
+    >;
 
   let {
     forges,

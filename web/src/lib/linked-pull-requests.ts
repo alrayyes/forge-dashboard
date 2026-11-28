@@ -9,6 +9,7 @@ import {
   pillName,
 } from './check-counts.js';
 import { COUNTING, COUNTING_NOTE } from './ci-pill';
+import type { Schema } from './data/api.js';
 import { isKnownForge } from './forges';
 import {
   addPillTip,
@@ -23,20 +24,19 @@ import {
   relationLabel,
 } from './related-band.js';
 
-/** Matches components.schemas.LinkedPullRequest in api/openapi.yaml. */
-export type LinkedPullRequest = {
+/**
+ * components.schemas.LinkedPullRequest in api/openapi.yaml, which describes the
+ * fields. `forge` and `ci` stay any string, as the page handles a value it
+ * doesn't know, and `checksIncomplete` may be missing, which reads as false.
+ */
+export type LinkedPullRequest = Omit<
+  Schema<'LinkedPullRequest'>,
+  'forge' | 'ci' | 'checks' | 'checksIncomplete'
+> & {
   forge: string;
-  repo: string;
-  number: number;
-  draft: boolean;
-  pageUrl: string;
   ci: string;
   checks: CheckCounts;
-  awaitingWorkflowApproval: boolean;
-  /** True while the forge has not listed every check; the counts are some of them (#4299). */
   checksIncomplete?: boolean;
-  /** The item's title when the server holds it, for the pill's hover text. */
-  title?: string;
   /**
    * Set only on an entry that came from an issue's own details (#4271), where
    * the item may be an issue, or a pull request that is closed or merged. The

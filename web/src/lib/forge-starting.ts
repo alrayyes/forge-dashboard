@@ -9,20 +9,16 @@ import type { Schema } from './data/api.js';
 // doesn't.
 export type ForgeCause = NonNullable<Schema<'ForgeHealth'>['cause']>;
 
-export type StartingHealth = {
-  forge: string;
-  reachable: boolean;
-  // Set by the server while the rows are the saved ones, no fetch has
-  // answered in time since the app started, and too few passes have missed to
-  // call the forge down.
-  starting?: boolean;
-  cause?: ForgeCause;
-  errorKind?: string;
-  staleSince?: string;
-  // When the held rows were read, sent only while the cause is "slow". Not
-  // staleSince: the forge is still reachable, so nothing locks on it.
-  rowsReadAt?: string;
-};
+// The part of a forge's health the wording reads, from api/openapi.yaml, which
+// describes each field. `forge` and `errorKind` stay any string: the page
+// words a name or a kind it doesn't know neutrally.
+export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
+  Partial<
+    Pick<
+      Schema<'ForgeHealth'>,
+      'starting' | 'cause' | 'staleSince' | 'rowsReadAt'
+    >
+  > & { forge: string; errorKind?: string };
 
 // A forge that says it can't be reached. One that is silent on it is not
 // treated as down: a missing `reachable` counts as reachable, where the old
