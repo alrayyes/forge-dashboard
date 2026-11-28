@@ -4,6 +4,7 @@
 // them again on every change, so no board polls them or decides when to ask.
 // The page keeps the latest event for each run attempt and puts them together.
 
+import type { Schema } from './data/api.js';
 import type { Check } from './pipeline-checks';
 
 // The dashboard stream takes this many watched subjects in one call; the server
@@ -21,13 +22,12 @@ export type Subject = {
 // What the forge reported about one run attempt itself, as the server sent it.
 // Each field is absent where the forge gave none. A check that belongs to no
 // run has no entry.
-export type RunFacts = {
-  runId?: number;
-  runAttempt?: number;
+export type RunFacts = Partial<
+  Pick<Schema<'RunEvent'>, 'runId' | 'runAttempt' | 'startedAt' | 'completedAt'>
+> & {
+  // Kept as sent. Any string, so a word this page doesn't know still arrives.
   status?: string;
   conclusion?: string;
-  startedAt?: string;
-  completedAt?: string;
 };
 
 // What a listener is told: the subject's job list and, beside it, the facts of

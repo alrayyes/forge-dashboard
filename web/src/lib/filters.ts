@@ -304,6 +304,7 @@ export function setPill(
     : '';
 }
 
+import type { Schema } from './data/api.js';
 import { FORGE_LABELS, forgeIds, forgeLabelOf, ownOf } from './forges';
 import {
   carriesAny,
@@ -319,14 +320,10 @@ import {
 
 export { FORGE_LABELS };
 // The slice of /api/v1/dashboard's repos[] that a repo group header needs.
-export interface RepoRef {
-  forge: string;
-  fullName: string;
-  url: string;
-  // The repository's own logo, absent when it has none.
-  logoUrl?: string;
-  hasWebhook: boolean;
-}
+export type RepoRef = Pick<
+  Schema<'RepoStatus'>,
+  'fullName' | 'url' | 'logoUrl' | 'hasWebhook'
+> & { forge: string };
 
 export type RepoSyncStatus = 'Webhook' | 'Polling';
 
