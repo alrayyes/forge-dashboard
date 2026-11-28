@@ -2,45 +2,14 @@
 // opens it (PipelineDialog.svelte), so a job reads the same on all of them. No
 // DOM here.
 
-// Matches components.schemas.Check in api/openapi.yaml: one job/check run, as
-// sent in the `run` events of GET /api/v1/dashboard/stream.
+import type { Schema } from './data/api.js';
+
+// One job/check run, as sent in the `run` events of
+// GET /api/v1/dashboard/stream. api/openapi.yaml describes each field.
 // `required` is absent when the forge couldn't tell, which is not the same as
-// false.
-export type Check = {
-  name: string;
-  // How far the job got, and once it is completed how it ended. The page
-  // grades them into what it shows (checkState).
-  status: string;
-  conclusion?: string;
-  // The forge's own word for a status the server cannot grade; sent only
-  // while status is 'unknown'.
-  reportedStatus?: string;
-  // Why a queued Forgejo job has not started: it needs earlier jobs, or it
-  // waits for a runner. Absent for GitHub and for any job not queued.
-  waitingFor?: 'jobs' | 'runner';
-  url: string;
-  required?: boolean;
-  // When the forge says the job started and finished (RFC 3339); the page
-  // works the duration out from them. Absent when the forge doesn't say.
-  startedAt?: string;
-  completedAt?: string;
-  // Which attempt of its run the job is (Forgejo), so a retry reads as new.
-  runAttempt?: number;
-  failedStep?: string;
-  excerpt?: string;
-  // A required check nothing on the head has reported: not a job, so no page,
-  // no log and no count. The page says which one hasn't reported (#3305).
-  notReported?: boolean;
-  // The forge's job id, which the output is read by; absent when it has none.
-  jobId?: number;
-  // The Actions run the job belongs to, and its workflow's name; absent for a
-  // check that isn't an Actions job (external CI), which has nothing to
-  // cancel.
-  runId?: number;
-  runName?: string;
-  // The forge's number for that run, which tells two runs of a workflow apart.
-  runNumber?: number;
-};
+// false. `status` is left open where the contract lists its words: the page
+// reads one it doesn't know as unknown, not as an error.
+export type Check = Omit<Schema<'Check'>, 'status'> & { status: string };
 
 // What tells one run of a job from another, for the forge that reuses the job
 // id and page when a run is retried. The attempt number and the end time say it

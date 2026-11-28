@@ -4,31 +4,14 @@
 // pills do, and only takes the skipped ones out of passed so they are drawn
 // once. It never tallies a count itself.
 
-export type CheckCounts = {
-  passed: number;
-  running: number;
-  waiting: number;
-  failed: number;
-  // How many of the passed ones were skipped: inside passed, never beside it.
-  // The server always sends it; optional here only because an older server
-  // does not, which reads as none.
-  skipped?: number;
-  // How many checks are in a state nothing can grade (#4055). Beside the
-  // others, never inside them. The server always sends it; an older one does
-  // not, which reads as none.
-  unknown?: number;
-  // How many checks were cancelled, beside passed and never inside it. A
-  // branch always has it; a pull request only when its pill is Cancelled
-  // (#3395), which words it after the state.
-  cancelled?: number;
-  // How many runs are held for approval. A branch's; a pull request says a
-  // held run with its own flag instead.
-  held?: number;
-  // How many jobs are queued in a run that has already failed, so nothing will
-  // start them (Forgejo, a pull request only). Neither waiting nor failed, so
-  // they are counted apart and the counts add up to the jobs listed (#4064).
-  notStarted?: number;
-};
+import type { Schema } from './data/api.js';
+
+// From api/openapi.yaml, which describes each count. `skipped` and `unknown`
+// are optional here only: an older server does not send them, which reads as
+// none.
+type Counts = Schema<'CheckCounts'>;
+export type CheckCounts = Omit<Counts, 'skipped' | 'unknown'> &
+  Partial<Pick<Counts, 'skipped' | 'unknown'>>;
 
 // A branch's tally: every job lands in exactly one count, so they add up. A
 // branch has no failed run to leave jobs behind, so it never counts
