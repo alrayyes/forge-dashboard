@@ -5,6 +5,7 @@
 import type { CheckCounts } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
+import type { Schema } from './data/api.js';
 import type { ForgeHealthEntry } from './forge-lock';
 import {
   advisoryFactsOf,
@@ -40,29 +41,11 @@ export type MainBranchRelease = {
   url: string;
 };
 
-// Matches api/openapi.yaml's Advisories. `unknown` is no answer, never zero.
-export type AdvisorySeverity = 'low' | 'medium' | 'high' | 'critical';
-export type AdvisoryReason =
-  | 'refused'
-  | 'switched_off'
-  | 'throttled'
-  | 'failed'
-  | 'too_many'
-  | 'not_enabled';
-export type Advisories = {
-  state: 'known' | 'unknown';
-  // Why the answer is unknown, when the server knows.
-  reason?: AdvisoryReason;
-  count: number;
-  highest?: AdvisorySeverity;
-  url?: string;
-  // When the server last read the full list behind the count, present while it
-  // keeps one. The dialog opens on that list without a loading line.
-  listReadAt?: string;
-  // Forgejo only: the lock files list packages that were left out for not
-  // being public, so count is a floor and a zero is not "none".
-  partial?: boolean;
-};
+// From api/openapi.yaml, which describes each field. `unknown` is no answer,
+// never zero.
+export type AdvisorySeverity = Schema<'AdvisorySeverity'>;
+export type AdvisoryReason = Schema<'AdvisoryReason'>;
+export type Advisories = Schema<'Advisories'>;
 
 // The jobs of one run attempt on a default branch, shaped like the stream's run
 // event without its subject. Matches api/openapi.yaml's MainBranchRun.
