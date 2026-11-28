@@ -318,7 +318,7 @@
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import { bannerCopy } from "#lib/unreachable-banner.js";
-  import type { Schema } from "#lib/data/api.js";
+  import type { Retyped, Schema } from "#lib/data/api.js";
   import {
     chipClass,
     chipLabel,
@@ -385,9 +385,13 @@
 
   // A safe action queued to run when a rate-limited forge resets (#756). The
   // server owns the queue.
-  type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> & {
-    forge: string;
-  };
+  type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> &
+    Retyped<
+      "QueuedAction",
+      {
+        forge: string;
+      }
+    >;
   // The rows, after api/openapi.yaml, which describes each field. The picked
   // fields are the contract's own; one is optional when the page also copes
   // with a server that doesn't send it. The rest are declared here, looser than
@@ -419,34 +423,46 @@
         | "hidden"
         | "hiddenUntil"
       >
-    > & {
-      ci: string;
-      mergeStatus: string;
-      autoMergeEnabled: boolean | null;
-      // Omitted means the server doesn't know, and the page doesn't guess
-      // (#1596).
-      autoMergeHeldBy?: "dashboard" | "forge";
-      checks?: CheckCounts;
-      closesIssues?: ClosingIssue[];
-      refsIssues?: ClosingIssue[];
-      mentionsIssues?: MentionedIssue[];
-      allowedActions?: AllowedAction[];
-      queued?: QueuedActionItem | null;
-      autoUpdate?: AutoUpdate;
-    };
+    > &
+    Retyped<
+      "PullRequest",
+      {
+        ci: string;
+        mergeStatus: string;
+        autoMergeEnabled: boolean | null;
+        // Omitted means the server doesn't know, and the page doesn't guess
+        // (#1596).
+        autoMergeHeldBy?: "dashboard" | "forge";
+        checks?: CheckCounts;
+        closesIssues?: ClosingIssue[];
+        refsIssues?: ClosingIssue[];
+        mentionsIssues?: MentionedIssue[];
+        allowedActions?: AllowedAction[];
+        queued?: QueuedActionItem | null;
+        autoUpdate?: AutoUpdate;
+      }
+    >;
   type ServerAutoMergeStatus = Schema<"AutoMergeStatus">;
-  type ServerAutoMerged = Omit<Schema<"AutoMergedPullRequest">, "forge"> & {
-    forge: string;
-  };
+  type ServerAutoMerged = Omit<Schema<"AutoMergedPullRequest">, "forge"> &
+    Retyped<
+      "AutoMergedPullRequest",
+      {
+        forge: string;
+      }
+    >;
   type ServerBotRequest = Schema<"BotRequest">;
   type ServerUpdateRequest = Schema<"UpdateRequest">;
   type IssueItem = FilterableItem &
     Pick<Schema<"Issue">, "number" | "url"> &
-    Partial<Pick<Schema<"Issue">, "authorAvatarUrl" | "authorUrl">> & {
-      linkedPullRequests?: LinkedPullRequest[];
-      mentionedByPullRequests?: LinkedPullRequest[];
-      referencedByPullRequests?: LinkedPullRequest[];
-    };
+    Partial<Pick<Schema<"Issue">, "authorAvatarUrl" | "authorUrl">> &
+    Retyped<
+      "Issue",
+      {
+        linkedPullRequests?: LinkedPullRequest[];
+        mentionedByPullRequests?: LinkedPullRequest[];
+        referencedByPullRequests?: LinkedPullRequest[];
+      }
+    >;
   // What the issue dialog needs of an issue: a listed row, or just the
   // reference a pull request's pill carries when the board does not list it.
   type IssueDialogItem = Pick<
@@ -468,7 +484,8 @@
         | "rowsReadAt"
         | "providerStatus"
       >
-    > & { errorKind?: string };
+    > &
+    Retyped<"ForgeHealth", { errorKind?: string }>;
   // firstRefreshDone missing counts as loaded (#1672).
   type DashboardSnapshot = Pick<Schema<"Dashboard">, "generatedAt"> &
     Partial<
@@ -483,16 +500,21 @@
         | "hiddenDraftsByPage"
         | "hiddenPullRequests"
       >
+    > &
+    Retyped<
+      "Dashboard",
+      {
+        forges: Forge[];
+        pullRequests: PullRequestItem[];
+        issues: IssueItem[];
+        navCounts?: ServerNavCounts;
+        // Only the rows are read, for the Branches nav badge.
+        mainBranchPage?: { branches: MainBranch[] };
+        repos?: Filters.RepoRef[];
+        autoMerged?: ServerAutoMerged[];
+        queuedActions?: QueuedActionItem[];
+      }
     > & {
-      forges: Forge[];
-      pullRequests: PullRequestItem[];
-      issues: IssueItem[];
-      navCounts?: ServerNavCounts;
-      // Only the rows are read, for the Branches nav badge.
-      mainBranchPage?: { branches: MainBranch[] };
-      repos?: Filters.RepoRef[];
-      autoMerged?: ServerAutoMerged[];
-      queuedActions?: QueuedActionItem[];
       // The viewer's issue settings (#1630): whether the Dependency Dashboard is
       // hidden, and whether the ignored-titles list has an entry. Sent by the
       // server, missing from the schema (#5207).

@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 
 // A restart shows the last run's rows before any forge has been asked. Those
 // forges are "starting", which is not an outage: this module keeps the
@@ -18,7 +18,8 @@ export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       Schema<'ForgeHealth'>,
       'starting' | 'cause' | 'staleSince' | 'rowsReadAt'
     >
-  > & { forge: string; errorKind?: string };
+  > &
+  Retyped<'ForgeHealth', { forge: string; errorKind?: string }>;
 
 // A forge that says it can't be reached. One that is silent on it is not
 // treated as down: a missing `reachable` counts as reachable, where the old

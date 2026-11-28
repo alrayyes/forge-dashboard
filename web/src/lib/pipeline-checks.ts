@@ -2,14 +2,15 @@
 // opens it (PipelineDialog.svelte), so a job reads the same on all of them. No
 // DOM here.
 
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 
 // One job/check run, as sent in the `run` events of
 // GET /api/v1/dashboard/stream. api/openapi.yaml describes each field.
 // `required` is absent when the forge couldn't tell, which is not the same as
 // false. `status` is left open where the contract lists its words: the page
 // reads one it doesn't know as unknown, not as an error.
-export type Check = Omit<Schema<'Check'>, 'status'> & { status: string };
+export type Check = Omit<Schema<'Check'>, 'status'> &
+  Retyped<'Check', { status: string }>;
 
 // What tells one run of a job from another, for the forge that reuses the job
 // id and page when a run is retried. The attempt number and the end time say it

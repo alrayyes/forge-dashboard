@@ -9,7 +9,7 @@ import {
   pillName,
 } from './check-counts.js';
 import { COUNTING, COUNTING_NOTE } from './ci-pill';
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './forges';
 import {
   addPillTip,
@@ -32,20 +32,25 @@ import {
 export type LinkedPullRequest = Omit<
   Schema<'LinkedPullRequest'>,
   'forge' | 'ci' | 'checks' | 'checksIncomplete'
-> & {
-  forge: string;
-  ci: string;
-  checks: CheckCounts;
-  checksIncomplete?: boolean;
-  /**
-   * Set only on an entry that came from an issue's own details (#4271), where
-   * the item may be an issue, or a pull request that is closed or merged. The
-   * board's pills are always open pull requests and leave all three out.
-   */
-  kind?: 'issue' | 'pullRequest';
-  state?: 'open' | 'closed' | 'merged';
-  url?: string;
-};
+> &
+  Retyped<
+    'LinkedPullRequest' | 'ItemReference',
+    {
+      forge: string;
+      ci: string;
+      checks: CheckCounts;
+      checksIncomplete?: boolean;
+      /**
+       * Set only on an entry that came from an issue's own details (#4271), where
+       * the item may be an issue, or a pull request that is closed or merged. The
+       * board's pills are always open pull requests and leave all three out.
+       * Their names are ItemReference's, which those entries are made from.
+       */
+      kind?: 'issue' | 'pullRequest';
+      state?: 'open' | 'closed' | 'merged';
+      url?: string;
+    }
+  >;
 
 /**
  * The pipeline a pill carries, drawn by the same code as the pull request's own

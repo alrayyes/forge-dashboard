@@ -5,7 +5,7 @@
 import type { CheckCounts } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import type { ForgeHealthEntry } from './forge-lock';
 import {
   advisoryFactsOf,
@@ -31,19 +31,27 @@ export type AdvisoryReason = Schema<'AdvisoryReason'>;
 export type Advisories = Schema<'Advisories'>;
 
 // A run takes the page's own check type, and a row below its count type.
-export type MainBranchRun = Omit<Schema<'MainBranchRun'>, 'checks'> & {
-  checks: Check[];
-};
+export type MainBranchRun = Omit<Schema<'MainBranchRun'>, 'checks'> &
+  Retyped<
+    'MainBranchRun',
+    {
+      checks: Check[];
+    }
+  >;
 // `forge` is left open where the contract lists its names: the page asks the
 // forge registry about a name and says something neutral for one it lacks.
 export type MainBranch = Omit<
   Schema<'MainBranch'>,
   'forge' | 'checks' | 'runs'
-> & {
-  forge: string;
-  checks: CheckCounts;
-  runs?: MainBranchRun[];
-};
+> &
+  Retyped<
+    'MainBranch',
+    {
+      forge: string;
+      checks: CheckCounts;
+      runs?: MainBranchRun[];
+    }
+  >;
 
 // The count of a status keeps its own name, but awaiting_approval is
 // awaitingApproval on the wire, like every other field.
@@ -149,14 +157,15 @@ export function sortMainBranches(rows: readonly MainBranch[]): MainBranch[] {
   });
 }
 
-export type MainBranches = Omit<
-  Schema<'MainBranches'>,
-  'forges' | 'branches'
-> & {
-  // The part of each entry the lock logic reads.
-  forges: ForgeHealthEntry[];
-  branches: MainBranch[];
-};
+export type MainBranches = Omit<Schema<'MainBranches'>, 'forges' | 'branches'> &
+  Retyped<
+    'MainBranches',
+    {
+      // The part of each entry the lock logic reads.
+      forges: ForgeHealthEntry[];
+      branches: MainBranch[];
+    }
+  >;
 
 // A main branch page without the run facts on its rows, for an agent that pays
 // for every token and reads the jobs from get_main_branch_checks. Returns a new

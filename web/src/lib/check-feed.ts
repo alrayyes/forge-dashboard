@@ -4,7 +4,7 @@
 // them again on every change, so no board polls them or decides when to ask.
 // The page keeps the latest event for each run attempt and puts them together.
 
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import type { Check } from './pipeline-checks';
 
 // The dashboard stream takes this many watched subjects in one call; the server
@@ -24,11 +24,15 @@ export type Subject = {
 // run has no entry.
 export type RunFacts = Partial<
   Pick<Schema<'RunEvent'>, 'runId' | 'runAttempt' | 'startedAt' | 'completedAt'>
-> & {
-  // Kept as sent. Any string, so a word this page doesn't know still arrives.
-  status?: string;
-  conclusion?: string;
-};
+> &
+  Retyped<
+    'RunEvent',
+    {
+      // Kept as sent. Any string, so a word this page doesn't know still arrives.
+      status?: string;
+      conclusion?: string;
+    }
+  >;
 
 // What a listener is told: the subject's job list and, beside it, the facts of
 // the runs that reported any, or why there is no list.

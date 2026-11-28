@@ -3,7 +3,7 @@
 // branches page lock a control on this, with the same wording, instead of
 // letting a click fail.
 
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import { isUnreachable } from './forge-starting';
 import { forgeLabelOf } from './forges';
 import {
@@ -28,7 +28,8 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'rerunChecksBlocked'
       | 'capabilities'
     >
-  > & { forge: string };
+  > &
+  Retyped<'ForgeHealth', { forge: string }>;
 
 export type ForgeLock = {
   code:

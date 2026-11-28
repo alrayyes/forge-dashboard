@@ -11,3 +11,18 @@ export type Schema<Name extends keyof components['schemas']> =
 export type Unchecked<Name extends keyof components['schemas']> = Partial<
   Record<keyof Schema<Name>, unknown>
 >;
+
+type FieldOf<Name> = Name extends keyof components['schemas']
+  ? keyof components['schemas'][Name]
+  : never;
+
+// Fields of a schema declared again by hand, looser than the contract or
+// through a type of the page's own. Their types are the page's; their names
+// stay the contract's, so a rename fails the type check. With several schemas,
+// a name from any of them will do.
+export type Retyped<
+  Name extends keyof components['schemas'],
+  Fields extends {
+    [K in keyof Fields]: K extends FieldOf<Name> ? unknown : never;
+  },
+> = Fields;
