@@ -8,10 +8,9 @@
 //
 // Pure state plus injected timers; presence-browser.ts holds the DOM wiring.
 
-export type PresenceTimings = {
-  heartbeatSeconds: number;
-  idleAfterSeconds: number;
-};
+import type { Schema } from './data/api.js';
+
+export type PresenceTimings = Schema<'PresenceAnswer'>;
 
 export type PresenceOptions = {
   now: () => number;

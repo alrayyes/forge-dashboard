@@ -2,18 +2,9 @@
 // pills are aria-hidden, so the link's own name carries every number, and the
 // name has to contain the words and numbers on screen (WCAG 2.5.3).
 
-type Count = {
-  total: number;
-  failed: number;
-  running?: number;
-  passed?: number;
-  cancelled?: number;
-  none?: number;
-  noChecks?: number;
-  awaitingApproval?: number;
-  unknown?: number;
-  behind?: number;
-} | null;
+import type { NavCount } from './nav-counts.svelte';
+
+type Count = NavCount | null;
 
 export type PillKind =
   | 'failed'

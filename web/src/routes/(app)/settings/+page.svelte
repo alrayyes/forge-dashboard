@@ -594,7 +594,9 @@
         return;
       }
       if (!beginRes.ok) {
-        const body = await beginRes.json().catch(() => ({}));
+        const body: Partial<Schema<"Error">> = await beginRes
+          .json()
+          .catch(() => ({}));
         throw new Error(body.error || "could not start passkey registration");
       }
       const options = await beginRes.json();
@@ -616,7 +618,9 @@
         },
       );
       if (!finishRes.ok) {
-        const body = await finishRes.json().catch(() => ({}));
+        const body: Partial<Schema<"Error">> = await finishRes
+          .json()
+          .catch(() => ({}));
         if (finishRes.status === 400 && body.field === "label" && body.error) {
           passkeyLabelError = body.error;
           passkeyStatus = "";
@@ -717,7 +721,9 @@
         return;
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
+        const body: Partial<Schema<"Error">> = await res
+          .json()
+          .catch(() => ({}));
         throw new Error(
           res.status === 404
             ? "That passkey no longer exists."
@@ -753,7 +759,9 @@
         return;
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
+        const body: Partial<Schema<"Error">> = await res
+          .json()
+          .catch(() => ({}));
         throw new Error(body.error || "could not remove passkey");
       }
       passkeyStatus = "Removed.";
@@ -856,7 +864,7 @@
         return;
       }
       if (!res.ok) {
-        const data = await res.json();
+        const data: Partial<Schema<"Error">> = await res.json();
         throw new Error(data.error || "could not generate token");
       }
       const created: Schema<"APITokenCreateResponse"> = await res.json();

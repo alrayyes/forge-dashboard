@@ -3,6 +3,7 @@
 // while it is built; the dialog asks for the newest few as it shows them. No
 // DOM here.
 
+import type { Unchecked } from './data/api.js';
 import { forgeCan } from './forges';
 import { type Check, checkRunKey, checkState } from './pipeline-checks';
 import { logUrl, type RepoRef } from './run-log';
@@ -117,7 +118,9 @@ export async function fillExcerpts(
         if (res.status === 401 || res.status === 403 || res.status === 429)
           return;
         if (!res.ok) continue;
-        const body = await res.json().catch(() => null);
+        const body: Unchecked<'CheckLog'> | null = await res
+          .json()
+          .catch(() => null);
         if (stopped()) return;
         if (typeof body?.text !== 'string') continue;
         if (body.text) fill(check, body.text);

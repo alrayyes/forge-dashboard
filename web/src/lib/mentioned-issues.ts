@@ -5,11 +5,8 @@
 // dashboard does not hold is a plain link to its forge. The sibling of
 // closing-issues.ts, which does the same for what a pull request closes.
 
-import {
-  type ClosingIssue,
-  issueNumber,
-  splitClosing,
-} from './closing-issues.js';
+import { issueNumber, splitClosing } from './closing-issues.js';
+import type { Schema } from './data/api.js';
 import {
   addPillTip,
   focusPill,
@@ -24,7 +21,8 @@ import { appendRepoRef, foldedPills } from './related-band.js';
 const expanded = new Set<string>();
 
 /** Matches components.schemas.MentionedIssue in api/openapi.yaml. */
-export type MentionedIssue = ClosingIssue & { tracked: boolean };
+export type MentionedIssue = Omit<Schema<'MentionedIssue'>, 'relation'> &
+  Partial<Pick<Schema<'MentionedIssue'>, 'relation'>>;
 
 /**
  * How a pill for an item the dashboard does not hold reaches the details

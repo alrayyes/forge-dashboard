@@ -319,6 +319,7 @@
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import { bannerCopy } from "#lib/unreachable-banner.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
+  import type { paths } from "#lib/data/api-schema.js";
   import {
     chipClass,
     chipLabel,
@@ -4279,7 +4280,7 @@
               headers: { Accept: "application/json" },
             })
               .then((res) => (res.ok ? res.json() : null))
-              .then((data) => {
+              .then((data: DashboardSnapshot | null) => {
                 const stillThere = (data?.pullRequests || []).some(
                   (p: PullRequestItem) => prKey(p) === key,
                 );
@@ -7738,10 +7739,8 @@
           return { unknown: true };
         }
         if (!res.ok) return { unknown: true };
-        const body = (await res.json()) as {
-          rerunnable?: boolean;
-          reason?: string;
-        };
+        const body =
+          (await res.json()) as paths["/api/v1/pull-requests/rerunnable"]["get"]["responses"][200]["content"]["application/json"];
         return body.rerunnable
           ? { rerunnable: true }
           : { rerunnable: false, reason: body.reason ?? "" };

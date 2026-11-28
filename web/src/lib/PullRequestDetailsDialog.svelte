@@ -722,8 +722,9 @@
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         throw new ServerReason(
-          data?.error || `the server answered ${res.status}`,
-          data?.resetsAt,
+          (data as Partial<Schema<"RateLimitedError">> | null)?.error ||
+            `the server answered ${res.status}`,
+          (data as Partial<Schema<"RateLimitedError">> | null)?.resetsAt,
         );
       }
       // A release answers with its title and notes: shown through the

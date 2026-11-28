@@ -1,6 +1,7 @@
 // Reading a check's output for the pipeline dialog, and copying it. No DOM here:
 // the dialog says how to select text and which fetch to use.
 
+import type { Unchecked } from './data/api.js';
 import { forgeCan } from './forges';
 import { type Check, checkState } from './pipeline-checks';
 
@@ -107,7 +108,7 @@ async function readRunLog(
     };
   }
   if (res.ok) {
-    const body = await res.json().catch((err) => {
+    const body: Unchecked<'CheckLog'> | null = await res.json().catch((err) => {
       // A body cut off by the timeout is a stalled read, not a bad answer.
       if (signal?.aborted) throw err;
 

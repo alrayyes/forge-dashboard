@@ -402,11 +402,10 @@
       lastSnapshot.forges = (data.forges as Forge[]) || [];
       repoLogos = new Map(
         (
-          (data.repos as {
-            forge: string;
-            fullName: string;
-            logoUrl?: string;
-          }[]) || []
+          (data.repos as Pick<
+            Schema<"RepoStatus">,
+            "forge" | "fullName" | "logoUrl"
+          >[]) || []
         )
           .filter((r) => r.logoUrl)
           .map((r) => [

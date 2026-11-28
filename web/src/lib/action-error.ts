@@ -6,6 +6,7 @@
 // Renovate rebases) renders its failures through here.
 
 import { mergeGlyphElement } from './check-glyphs';
+import type { Unchecked } from './data/api.js';
 import { failureDetails } from './failure-details';
 import type { ActionRef, FeedbackStore } from './feedback';
 
@@ -116,7 +117,7 @@ export function isTransientFailure(err: ActionRequestError): boolean {
 // string (internal prefixes, API paths, a swagger URL, JSON) stays in the
 // server log. Anything else becomes one fallback sentence (#752).
 function plainReason(
-  body: Record<string, unknown> | null,
+  body: Unchecked<'ActionError'> | null,
   status: number,
 ): { text: string; fromServer: boolean } {
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
@@ -142,7 +143,7 @@ function looksRaw(text: string): boolean {
 export async function readActionFailure(
   res: Response,
 ): Promise<ActionRequestError> {
-  let body: Record<string, unknown> | null = null;
+  let body: Unchecked<'ActionError'> | null = null;
   let raw: unknown;
   try {
     raw = await res.text();

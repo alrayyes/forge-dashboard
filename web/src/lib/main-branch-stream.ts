@@ -5,6 +5,7 @@
 // server sends nothing on connect and a change in the gap would stay unseen.
 
 import { checkFeed, type FeedSource } from './check-feed';
+import type { Retyped } from './data/api.js';
 import type { MainBranches } from './main-branches';
 
 // The part of an EventSource this needs, so a test can stand in for it.
@@ -87,7 +88,10 @@ export function followMainBranchPage({
     };
     next.onmessage = (event) => {
       try {
-        const message = JSON.parse(event.data);
+        const message: Retyped<
+          'Dashboard',
+          { mainBranchPage?: MainBranches }
+        > | null = JSON.parse(event.data);
         if (message?.mainBranchPage) onPage(message.mainBranchPage);
       } catch {
         // A malformed event is not worth surfacing; the next one replaces it.

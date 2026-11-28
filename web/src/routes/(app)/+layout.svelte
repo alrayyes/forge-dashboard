@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Schema } from "#lib/data/api.js";
+  import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
@@ -238,13 +238,17 @@
         .then(
           (
             data:
-              | (DashboardReadData & {
-                  navCounts?: ServerNavCounts;
-                  pullRequests?: CountedPullRequest[];
-                  mainBranchPage?: MainBranches;
-                  firstRefreshDone?: boolean;
-                  readIntervalSeconds?: number;
-                })
+              | (DashboardReadData &
+                  Retyped<
+                    "Dashboard",
+                    {
+                      navCounts?: ServerNavCounts;
+                      pullRequests?: CountedPullRequest[];
+                      mainBranchPage?: MainBranches;
+                      firstRefreshDone?: boolean;
+                      readIntervalSeconds?: number;
+                    }
+                  >)
               | null,
           ) => {
             if (!data) {

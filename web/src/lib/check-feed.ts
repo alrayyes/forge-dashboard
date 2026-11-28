@@ -192,13 +192,9 @@ export function createCheckFeed({
       });
       next.addEventListener('run', (event) => {
         let body: Subject &
-          RunFacts & {
-            key?: string;
-            checks?: Check[] | null;
-            gone?: boolean;
-            final?: boolean;
-            error?: string;
-          };
+          RunFacts &
+          Pick<Schema<'RunEvent'>, 'key' | 'gone' | 'final' | 'error'> &
+          Retyped<'RunEvent', { checks?: Check[] | null }>;
         try {
           body = JSON.parse(event.data ?? '');
         } catch {
