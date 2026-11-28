@@ -20,18 +20,28 @@
 // which sends the page to sign-in), cleared by the next answer. It does not
 // settle anything: it only lets a page say the data did not load (#3212).
 
+import type { Retyped } from './data/api.js';
 import { type ForgeCapabilities, registerForgeCapabilities } from './forges';
 
-export type DashboardReadData = {
-  repos?: unknown[];
-  forges?: { forge: string; capabilities?: Partial<ForgeCapabilities> }[];
-  pullRequests?: unknown[];
-  issues?: unknown[];
-  settingsHiddenIssueCount?: number;
+export type DashboardReadData = Retyped<
+  'Dashboard',
+  {
+    repos?: unknown[];
+    forges?: Retyped<
+      'ForgeHealth',
+      { forge: string; capabilities?: Partial<ForgeCapabilities> }
+    >[];
+    pullRequests?: unknown[];
+    issues?: unknown[];
+    settingsHiddenIssueCount?: number;
+    firstRefreshDone?: boolean;
+    // Why no hook can be created while the public address stays as it is
+    // (#4682).
+    webhookOriginProblem?: string;
+  }
+> & {
+  // The schema doesn't list this one yet (#5207).
   hideDependencyDashboard?: boolean;
-  firstRefreshDone?: boolean;
-  // Why no hook can be created while the public address stays as it is (#4682).
-  webhookOriginProblem?: string;
 };
 
 export const dashboardRead = $state<{

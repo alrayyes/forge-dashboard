@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import type { MainBranch } from './main-branches';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
 import { nextNavCounts } from './nav-counts-next';
@@ -21,28 +21,36 @@ import type { PullRequestFold } from './pr-fold';
 // the ones with no pipeline, so its six parts (failed, passed, cancelled,
 // running, awaiting approval, none) add up to the total; the other pages
 // carry `noChecks` instead.
-export type NavCount = {
-  total: number;
-  failed: number;
-  running?: number;
-  passed?: number;
-  cancelled?: number;
-  none?: number;
-  noChecks?: number;
-  awaitingApproval?: number;
-  unknown?: number;
-  // The green bot pull requests whose base has moved on (#4282), beside
-  // passed and never inside the other parts. The Bots page only.
-  behind?: number;
-};
+export type NavCount = Retyped<'NavIssueCount', { total: number }> &
+  Retyped<
+    'NavPullRequestCount',
+    {
+      total: number;
+      failed: number;
+      running?: number;
+      passed?: number;
+      cancelled?: number;
+      noChecks?: number;
+      // The green bot pull requests whose base has moved on (#4282), beside
+      // passed and never inside the other parts. The Bots page only.
+      behind?: number;
+    }
+  > & {
+    // Branches only, which the page counts itself.
+    none?: number;
+    awaitingApproval?: number;
+    unknown?: number;
+  };
 
-export type NavCounts = {
-  branches: NavCount;
-  pullRequests: NavCount;
-  issues: NavCount;
-  releases: NavCount;
-  bots: NavCount;
-};
+export type NavCounts = Retyped<
+  'NavCounts',
+  {
+    pullRequests: NavCount;
+    issues: NavCount;
+    releases: NavCount;
+    bots: NavCount;
+  }
+> & { branches: NavCount };
 
 // components.schemas.NavCounts: Issues has a total only, and Branches is not
 // here: the page counts the main branch rows the snapshot carries.

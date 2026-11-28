@@ -3,7 +3,7 @@
 // issues out of the snapshot and the counts, so nothing here filters. This
 // only shapes what Settings sends and what the Issues and Insights pages read.
 
-import type { Unchecked } from './data/api.js';
+import type { Schema, Unchecked } from './data/api.js';
 
 export const MAX_IGNORED_TITLES = 20;
 export const MAX_PATTERN_LENGTH = 200;
@@ -11,10 +11,9 @@ export const MAX_PATTERN_LENGTH = 200;
 // The server counts characters (runes), not UTF-16 units, so an emoji is one.
 const length = (text: string) => Array.from(text).length;
 
-export interface IssueSettings {
-  hideDependencyDashboard: boolean;
-  ignoredTitles: string[];
-}
+export type IssueSettings = Required<
+  Pick<Schema<'SettingsResponse'>, 'hideDependencyDashboard' | 'ignoredTitles'>
+>;
 
 // A saved or sent list as the server would keep it: strings only, trimmed,
 // no blanks, no repeats (ignoring case), nothing over-long, at most the cap.
