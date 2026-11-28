@@ -127,7 +127,7 @@ export async function readAdvisoryList(
     if (!res.ok) {
       let message = `The advisories could not be read (${res.status}).`;
       try {
-        const body = (await res.json()) as { error?: string };
+        const body = (await res.json()) as Partial<Schema<'Error'>>;
         if (body.error) message = body.error;
       } catch {
         // Keep the status text.
