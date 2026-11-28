@@ -137,11 +137,14 @@ function checkLogQuery(input: Record<string, unknown>): string {
   } satisfies Query<'/api/v1/checks/log'>).toString();
 }
 
-function pullRequestParams(input: Record<string, unknown>): {
-  forge: string;
-  fullName: string;
-  number: number;
-} {
+// Spread into a CheckSubject, where `number` is optional and a spread isn't
+// checked for unknown names, so the names are tied here.
+function pullRequestParams(
+  input: Record<string, unknown>,
+): Retyped<
+  'CheckSubject',
+  { forge: string; fullName: string; number: number }
+> {
   const { forge, fullName } = repositoryParams(input);
   const { number } = input;
   if (

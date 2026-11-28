@@ -12,11 +12,11 @@ export type Unchecked<Name extends keyof components['schemas']> = Partial<
   Record<keyof Schema<Name>, unknown>
 >;
 
-// Fields of a schema declared again by hand, looser than the contract or
-// through a type of the page's own. Their types are the page's; their names
-// stay the contract's, so a rename fails the type check. It takes one schema:
-// a field two schemas share is checked against each, or a rename in one would
-// pass on the strength of the other.
+// Fields of a schema declared again by hand. Their types are the page's and
+// are not compared with the contract's. Only their names are checked, so a
+// rename fails the type check. It takes one schema: a field two schemas share
+// is checked against each, or a rename in one would pass on the strength of the
+// other.
 export type Retyped<
   Name extends keyof components['schemas'],
   Fields extends {
@@ -24,8 +24,10 @@ export type Retyped<
   },
 > = Fields;
 
-// A request body with the fields the page holds as something looser, mostly a
-// forge it has only as a string. Like Retyped, it takes one schema.
+// A request body with some fields' types replaced by the page's own, mostly a
+// forge it has only as a string. Only the replaced names are checked: nothing
+// checks that a replacement is looser than the contract's type. Like Retyped,
+// it takes one schema.
 export type Loose<
   Name extends keyof components['schemas'],
   Fields extends {
@@ -37,8 +39,13 @@ type QueryParams<Path extends keyof paths> = NonNullable<
   NonNullable<paths[Path]['get']>['parameters']['query']
 >;
 
+// The paths whose GET takes query parameters.
+type QueryPath = {
+  [Path in keyof paths]: [QueryParams<Path>] extends [never] ? never : Path;
+}[keyof paths];
+
 // A GET's query parameters as they go into a URL: the contract's names, each a
-// string.
-export type Query<Path extends keyof paths> = {
+// string. A path with none is refused: its mapped type would take any name.
+export type Query<Path extends QueryPath> = {
   [K in keyof QueryParams<Path>]: string;
 };
