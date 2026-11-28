@@ -1,3 +1,4 @@
+import type { Schema } from './data/api.js';
 import { advisoryFactsOf, forgeLabelOf, ownOf } from './forges';
 import {
   ADVISORY_WORDS_BY_SOURCE,
@@ -9,55 +10,10 @@ import {
 // Pure helpers for the advisories dialog: the shapes the endpoint returns,
 // the severity filter, and the text the list and detail views print.
 
-export type AdvisorySeverity = 'critical' | 'high' | 'medium' | 'low';
-
-export interface AdvisoryCVSS {
-  score?: number;
-  vector?: string;
-}
-
-export interface AdvisoryEPSS {
-  percentage: number;
-  percentile: number;
-}
-
-export interface AdvisoryItem {
-  number: number;
-  state: string;
-  severity?: AdvisorySeverity | string;
-  summary: string;
-  // The advisory's own id, for a source with no GHSA or CVE id to show.
-  id?: string;
-  ghsaId?: string;
-  cveId?: string;
-  package?: string;
-  ecosystem?: string;
-  scope?: string;
-  relationship?: string;
-  manifestPath?: string;
-  openedAt?: string;
-  vulnerableVersions?: string;
-  patchedVersion?: string;
-  cvss?: AdvisoryCVSS;
-  weaknesses?: { id: string; name?: string }[];
-  description?: string;
-  references?: string[];
-  epss?: AdvisoryEPSS;
-  url?: string;
-}
-
-export interface AdvisoryList {
-  state: 'known' | 'unknown';
-  reason?: string;
-  // A Forgejo list that leaves out packages it may not send to OSV.
-  partial?: boolean;
-  url?: string;
-  // When the server read the forge for this list, and whether a refresh it
-  // was asked for failed so that this is the last good list.
-  readAt?: string;
-  refreshFailed?: 'failed' | 'throttled';
-  advisories: AdvisoryItem[];
-}
+export type AdvisorySeverity = Schema<'AdvisorySeverity'>;
+export type AdvisoryEPSS = Schema<'AdvisoryEPSS'>;
+export type AdvisoryItem = Schema<'AdvisoryItem'>;
+export type AdvisoryList = Schema<'AdvisoryList'>;
 
 export type SeverityFilter = 'all' | AdvisorySeverity;
 
