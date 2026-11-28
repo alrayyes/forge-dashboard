@@ -1,15 +1,12 @@
-// What ItemPills.svelte draws: pills that open an item, a few of them at once
-// and the rest behind a count. The words are the caller's; the component only
-// puts them in place.
+// What ItemPill.svelte draws: a list row's pill, which opens an item, and the
+// Related band's, which is a link. The words are the caller's; the component
+// only puts them in place.
 
-/** One pill, in the words and classes it shows. */
-export type PillModel = {
-  /** Stable across redraws, so a closed dialog finds the pill again. */
-  id: string;
+type PillContent = {
   className: string;
   /** The accessible name. */
   name: string;
-  title: string;
+  title?: string;
   /** Also say `title` in a tip shown on keyboard focus. */
   tipped: boolean;
   /** A first word in bold: the relation. */
@@ -26,6 +23,22 @@ export type PillModel = {
   badge?: HTMLElement;
 };
 
+/** A list row's pill: a button. */
+export type PillModel = PillContent & {
+  /** Stable across redraws, so a closed dialog finds the pill again. */
+  id: string;
+  title: string;
+};
+
+/** The Related band's pill: a link. */
+export type LinkPillModel = PillContent & {
+  href: string;
+  /** The forge's own page, opened in a new tab. */
+  newTab: boolean;
+  /** Adds the link's own listeners, once, when it is first drawn. */
+  wire?: (link: HTMLAnchorElement) => void;
+};
+
 export type PillRow<T> = {
   items: T[];
   /** How many show before the rest wait behind a count. */
@@ -34,4 +47,13 @@ export type PillRow<T> = {
   expandKey: string;
   pill: (item: T) => PillModel;
   moreName: (count: number) => string;
+};
+
+/** The pills of one row of the Related band, and the words its fold needs. */
+export type PillFold = {
+  /** Folds with one key share whether the reader opened the rest. */
+  key: string;
+  /** What the pills are, for the toggle's accessible name. */
+  what: string;
+  pills: LinkPillModel[];
 };

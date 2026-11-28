@@ -5,20 +5,13 @@
 // dashboard does not hold is a plain link to its forge. The sibling of
 // closing-issues.ts, which does the same for what a pull request closes.
 
-import { issueNumber, splitClosing } from './closing-issues.js';
+import { issueNumber } from './closing-issues.js';
 import type { Schema } from './data/api.js';
-import {
-  addPillTip,
-  focusPill,
-  hasPillTitle,
-  pillHoverText,
-} from './pill-tip.js';
+import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { createDwell } from './reference-dwell.js';
-import { appendRepoRef, foldedPills } from './related-band.js';
-
-/** Pull requests whose folded mentions the reader opened, so a redraw keeps them open. */
-const expanded = new Set<string>();
+import { refContent } from './related-band.js';
+import type { LinkPillModel, PillFold } from './ui/pill-model.js';
 
 /** Matches components.schemas.MentionedIssue in api/openapi.yaml. */
 export type MentionedIssue = Omit<Schema<'MentionedIssue'>, 'relation'> &
@@ -38,11 +31,6 @@ export type UntrackedMention = {
   open: (issue: MentionedIssue) => boolean;
 };
 
-/** What the pill shows: the number, with the whole repo when it is not the pull request's. */
-export function mentionPillText(issue: MentionedIssue, prRepo: string) {
-  return `Mentions ${issueNumber(issue, prRepo)}`;
-}
-
 /** The pill's tooltip: the item's title and what the pull request does to it. Nothing without a title, as before. */
 export const mentionPillTitle = (issue: MentionedIssue) =>
   hasPillTitle(issue.title)
@@ -56,15 +44,6 @@ function destination(issue: MentionedIssue, repoTracked: boolean) {
   return repoTracked ? 'opens its details' : 'opens on the forge';
 }
 
-/** The pill's accessible name. It contains the visible text (WCAG 2.5.3). */
-export function mentionPillName(
-  issue: MentionedIssue,
-  prRepo: string,
-  repoTracked = false,
-) {
-  return `${mentionPillText(issue, prRepo)}, ${destination(issue, repoTracked)}`;
-}
-
 /** The pill's accessible name in the Related band: the relation first, then the number it contains and where the pill goes. */
 export function mentionDialogName(
   issue: MentionedIssue,
@@ -75,100 +54,57 @@ export function mentionDialogName(
 }
 
 /**
- * The pills for one pull request, drawn like the closing ones: the first two,
- * then a count that opens the rest in place. Null when it mentions nothing, so
- * no empty section is left behind. A ticket the dashboard does not hold is a
- * link to the forge in a new tab. With onFollow, a plain click on a held one
- * hands it over so the dialog can be swapped for the issue's. With untracked, a
- * plain click on one it does not hold opens it in the dialog: always when the
- * repository is tracked, else once the forge has shown it. A middle or modified
- * click follows the link either way.
+ * The Related band's pills for the tickets one pull request mentions. A ticket
+ * the dashboard does not hold is a link to the forge in a new tab. With
+ * onFollow, a plain click on a held one hands it over so the dialog can be
+ * swapped for the issue's. With untracked, a plain click on one it does not
+ * hold opens it in the dialog: always when the repository is tracked, else once
+ * the forge has shown it. A middle or modified click follows the link either
+ * way. Null when it mentions nothing, so no empty row is left behind.
  */
-export function mentionPills(
+export function mentionFold(
   prKey: string,
   prRepo: string,
   list: MentionedIssue[] | undefined,
   onFollow?: (issue: MentionedIssue) => void,
-  inDialog = false,
   untracked?: UntrackedMention,
-): HTMLElement | null {
+): PillFold | null {
   if (!list || list.length === 0) return null;
-  const wrap = document.createElement('span');
-  wrap.className = 'linked-prs';
-  const pill = (issue: MentionedIssue) => {
+  const pill = (issue: MentionedIssue): LinkPillModel => {
     const repoTracked =
       !issue.tracked && untracked?.repoTracked(issue.repo) === true;
-    const link = document.createElement('a');
-    link.className = 'linked-pr mention-pill';
-    link.href = issue.tracked ? issue.pageUrl : issue.url;
-    if (issue.tracked && onFollow)
-      link.addEventListener('click', (event) => {
-        if (!isPlainClick(event)) return;
-        event.preventDefault();
-        onFollow(issue);
-      });
-    if (!issue.tracked) {
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      if (untracked) {
-        warmUntracked(link, issue, untracked, repoTracked);
+    const number = issueNumber(issue, prRepo);
+    const hover = mentionPillTitle(issue);
+    const wire = (link: HTMLAnchorElement) => {
+      if (issue.tracked && onFollow)
         link.addEventListener('click', (event) => {
           if (!isPlainClick(event)) return;
-          if (untracked.open(issue)) event.preventDefault();
+          event.preventDefault();
+          onFollow(issue);
         });
-      }
-    }
-    if (inDialog) {
-      const number = issueNumber(issue, prRepo);
-      if (
-        !appendRepoRef(link, issue.repo, issue.number, number.startsWith('#'))
-      )
-        link.textContent = number;
-      link.setAttribute(
-        'aria-label',
-        mentionDialogName(issue, prRepo, repoTracked),
-      );
-    } else {
-      link.textContent = mentionPillText(issue, prRepo);
-      link.setAttribute(
-        'aria-label',
-        mentionPillName(issue, prRepo, repoTracked),
-      );
-    }
-    const hover = mentionPillTitle(issue);
-    if (hover === undefined) return link;
-    link.title = hover;
-    return addPillTip(link, hover);
+      if (issue.tracked || !untracked) return;
+      warmUntracked(link, issue, untracked, repoTracked);
+      link.addEventListener('click', (event) => {
+        if (!isPlainClick(event)) return;
+        if (untracked.open(issue)) event.preventDefault();
+      });
+    };
+    return {
+      href: issue.tracked ? issue.pageUrl : issue.url,
+      newTab: !issue.tracked,
+      wire,
+      className: 'linked-pr mention-pill',
+      name: mentionDialogName(issue, prRepo, repoTracked),
+      title: hover,
+      tipped: hover !== undefined,
+      ...refContent(issue, number.startsWith('#'), number),
+    };
   };
-  if (inDialog)
-    return foldedPills(
-      `${prKey}:mentions`,
-      list,
-      pill,
-      'issues that this pull request mentions',
-    );
-  const { shown, rest } = splitClosing(list);
-  wrap.append(...shown.map(pill));
-  if (rest.length === 0) return wrap;
-
-  const more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'linked-pr-more';
-  more.textContent = `${rest.length} more`;
-  more.setAttribute(
-    'aria-label',
-    `${rest.length} more issues that this pull request mentions`,
-  );
-  const reveal = () => {
-    const extra = rest.map(pill);
-    more.replaceWith(...extra);
-    expanded.add(prKey);
-    return extra;
+  return {
+    key: `${prKey}:mentions`,
+    what: 'issues that this pull request mentions',
+    pills: list.map(pill),
   };
-  more.addEventListener('click', () => focusPill(reveal()[0]));
-  wrap.append(more);
-  if (expanded.has(prKey)) reveal();
-  return wrap;
 }
 
 /**

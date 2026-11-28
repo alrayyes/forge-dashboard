@@ -12,7 +12,6 @@ import {
   findAddressedIssue,
   missingIssueNote,
   parseIssueAddress,
-  splitClosing,
 } from './closing-issues';
 
 // The pull request row's pills and the address that opens an issue's pop-up.
@@ -109,15 +108,6 @@ describe('closingPillName', () => {
   test('contains the visible text (WCAG 2.5.3)', () => {
     const text = closingPillText(issue(), 'alrayyes/app');
     expect(closingPillName(issue(), 'alrayyes/app')).toContain(text);
-  });
-});
-
-describe('splitClosing', () => {
-  test('shows two and keeps the rest behind the count', () => {
-    const list = [1, 2, 3, 4].map((number) => issue({ number }));
-    const { shown, rest } = splitClosing(list);
-    expect(shown.map((i) => i.number)).toEqual([1, 2]);
-    expect(rest.map((i) => i.number)).toEqual([3, 4]);
   });
 });
 

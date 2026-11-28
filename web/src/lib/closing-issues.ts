@@ -1,14 +1,14 @@
 import type { Schema } from './data/api.js';
 import { isKnownForge } from './forges';
-import {
-  addPillTip,
-  focusPill,
-  hasPillTitle,
-  pillHoverText,
-} from './pill-tip.js';
+import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
-import { appendRepoRef, foldedPills } from './related-band.js';
-import type { PillModel, PillRow } from './ui/pill-model.js';
+import { refContent } from './related-band.js';
+import type {
+  LinkPillModel,
+  PillFold,
+  PillModel,
+  PillRow,
+} from './ui/pill-model.js';
 
 // The pills on a pull request that link to the issues it will close, and the
 // address that opens one of them on the Issues page. The server decides which
@@ -82,11 +82,6 @@ export const closingPillTitle = (issue: ClosingIssue) =>
       : 'Closes the issue when it merges',
   );
 
-/** The pills a row shows, and the ones kept behind the count. */
-export function splitClosing<T extends ClosingIssue>(list: T[]) {
-  return { shown: list.slice(0, SHOWN_PILLS), rest: list.slice(SHOWN_PILLS) };
-}
-
 export type IssueAddress = {
   forge: string;
   repo: string;
@@ -134,20 +129,6 @@ export function missingIssueNote(ref: IssueAddress) {
   return `Issue ${ref.repo} #${ref.number} is not open any more, is hidden by your settings, or this dashboard does not track it.`;
 }
 
-const element = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-) => {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-
-/** Pull requests whose hidden pills the reader opened, so a redrawn row keeps them open. */
-const expanded = new Set<string>();
-
 /** A pill's id: stable across redraws, so a closed dialog finds it again. */
 export const closingPillId = (prKey: string, issue: ClosingIssue) =>
   `closing-pill-${issue.relation ?? 'closes'}-${prKey}-${issue.repo}-${issue.number}`.replace(
@@ -188,94 +169,51 @@ export function closingRow(
 }
 
 /**
- * The pills for one pull request: the first two, then a count that opens the
- * rest in place. Null when it closes nothing. With onOpen, each pill is a
- * button that opens that issue's dialog where the reader is, and hands over
- * the pill's id so focus can return to it. Without it, the pill is a link to
- * the Issues page with that issue's pop-up open. With onFollow instead, inside
- * a dialog, a plain click on that link hands the issue over so the dialog can
- * be swapped for the issue's. With inDialog, the pills are the Related band's:
- * bare numbers, names that lead with the relation, and the band's own fold.
- * With untrackedRepo, a pill in a dialog whose repository it says the
- * dashboard does not track is a link to the forge in a new tab instead, so a
- * click leaves the dialog open (#4461).
+ * The Related band's pills for one pull request's closing or refs issues: bare
+ * numbers, names that lead with the relation. With onFollow, a plain click on a
+ * pill hands the issue over so the dialog can be swapped for the issue's; the
+ * address stays a real link for a new tab. With untrackedRepo, a pill whose
+ * repository it says the dashboard does not track is a link to the forge in a
+ * new tab instead, so a click leaves the dialog open (#4461). Null when there
+ * is nothing to show.
  */
-export function closingPills(
+export function closingFold(
   prKey: string,
   prRepo: string,
   list: ClosingIssue[] | undefined,
-  onOpen?: (issue: ClosingIssue, triggerId: string) => void,
   onFollow?: (issue: ClosingIssue) => void,
-  inDialog = false,
   untrackedRepo?: (repo: string) => boolean,
-): HTMLElement | null {
+): PillFold | null {
   if (!list || list.length === 0) return null;
-  const { shown, rest } = splitClosing(list);
-  const wrap = element('span', 'linked-prs');
-  const pill = (issue: ClosingIssue) => {
-    const link = element(
-      onOpen !== undefined ? 'button' : 'a',
-      closingPillClass(issue),
-    );
-    const external = inDialog && untrackedRepo?.(issue.repo) === true;
-    if (link instanceof HTMLAnchorElement && external) {
-      link.href = issue.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    } else if (link instanceof HTMLAnchorElement) {
-      link.href = issue.pageUrl;
-      // Inside a dialog: a plain click swaps it for the issue's, the address
-      // stays a real link for a new tab.
-      if (onFollow)
-        link.addEventListener('click', (event) => {
-          if (!isPlainClick(event)) return;
-          event.preventDefault();
-          onFollow(issue);
-        });
-    }
-    if (link instanceof HTMLButtonElement && onOpen) {
-      link.type = 'button';
-      link.id = closingPillId(prKey, issue);
-      link.addEventListener('click', () => onOpen(issue, link.id));
-    }
-    if (inDialog) {
-      const bare = sameRepo(issue.repo, prRepo);
-      if (!appendRepoRef(link, issue.repo, issue.number, bare))
-        link.textContent = closingDialogText(issue, prRepo);
-      link.setAttribute(
-        'aria-label',
-        closingDialogName(issue, prRepo, external),
-      );
-    } else {
-      link.textContent = closingPillText(issue, prRepo);
-      link.setAttribute('aria-label', closingPillName(issue, prRepo));
-    }
-    link.title = closingPillTitle(issue);
-    return closingPillTipped(issue)
-      ? addPillTip(link, closingPillTitle(issue))
-      : link;
+  const pill = (issue: ClosingIssue): LinkPillModel => {
+    const external = untrackedRepo?.(issue.repo) === true;
+    return {
+      href: external ? issue.url : issue.pageUrl,
+      newTab: external,
+      wire:
+        external || !onFollow
+          ? undefined
+          : (link) =>
+              link.addEventListener('click', (event) => {
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
+                onFollow(issue);
+              }),
+      className: closingPillClass(issue),
+      name: closingDialogName(issue, prRepo, external),
+      title: closingPillTitle(issue),
+      tipped: closingPillTipped(issue),
+      ...refContent(
+        issue,
+        sameRepo(issue.repo, prRepo),
+        closingDialogText(issue, prRepo),
+      ),
+    };
   };
-  if (inDialog)
-    return foldedPills(
-      `${prKey}:closing:${list[0]?.relation ?? 'closes'}`,
-      list,
-      pill,
-      `issues that this pull request ${list[0]?.relation === 'refs' ? 'references' : 'will close'}`,
-    );
-  wrap.append(...shown.map(pill));
-  if (rest.length === 0) return wrap;
-
-  const more = element('button', 'linked-pr-more', `${rest.length} more`);
-  more.type = 'button';
-  more.setAttribute('aria-label', closingMoreName(rest.length, list));
-  const reveal = () => {
-    const extra = rest.map(pill);
-    more.replaceWith(...extra);
-    expanded.add(prKey);
-    return extra;
+  const relation = list[0]?.relation ?? 'closes';
+  return {
+    key: `${prKey}:closing:${relation}`,
+    what: `issues that this pull request ${relation === 'refs' ? 'references' : 'will close'}`,
+    pills: list.map(pill),
   };
-  more.addEventListener('click', () => focusPill(reveal()[0]));
-  wrap.append(more);
-  if (expanded.has(prKey)) reveal();
-  return wrap;
 }

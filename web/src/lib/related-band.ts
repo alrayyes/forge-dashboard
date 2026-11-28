@@ -1,11 +1,10 @@
 // The Related band at the top of the pull request and issue dialogs (#4220):
-// which rows it has, how many items it counts and how a row folds. The pill
-// markup itself stays with the row builders (closing-issues.ts,
-// mentioned-issues.ts, linked-pull-requests.ts), which draw a dialog's pills
-// when they are handed `inDialog`; this module is what they share. It imports
-// nothing from them, so each can import it.
+// which rows it has, how many items it counts and the words of its fold. What
+// each pill says stays with closing-issues.ts, mentioned-issues.ts and
+// linked-pull-requests.ts, and RelatedPills.svelte draws it; this module is
+// what they share. It imports nothing from them, so each can import it.
 
-import { focusPill } from './pill-tip.js';
+import type { PillFold } from './ui/pill-model.js';
 
 /** How many pills a row of the band shows before the rest wait behind a count. List rows keep their own, SHOWN_PILLS. */
 export const DIALOG_SHOWN_PILLS = 6;
@@ -93,24 +92,21 @@ export function relatedRows(
     }));
 }
 
-export type RelatedBandRow = RelatedRow & {
-  /** The row's pills, as the row builders draw them. */
-  node: HTMLElement;
-};
+export type RelatedBandRow = RelatedRow & { fold: PillFold };
 
 export type RelatedBandData = { count: number; rows: RelatedBandRow[] };
 
 type BandLists = Partial<Record<RelatedRelation, readonly Ref[] | undefined>>;
-type BandNodes = Partial<Record<RelatedRelation, HTMLElement | null>>;
+type BandFolds = Partial<Record<RelatedRelation, PillFold | null>>;
 
-const rowsWithNodes = (side: RelatedSide, lists: BandLists, nodes: BandNodes) =>
+const rowsWithPills = (side: RelatedSide, lists: BandLists, folds: BandFolds) =>
   relatedRows(side, lists).flatMap((row) => {
-    const node = nodes[row.relation];
-    return node ? [{ ...row, node }] : [];
+    const fold = folds[row.relation];
+    return fold ? [{ ...row, fold }] : [];
   });
 
 /**
- * The band for one dialog: the rows that have items and a node, the count of
+ * The band for one dialog: the rows that have items and pills, the count of
  * distinct items, and undefined when there is nothing to show. An issue's
  * band takes what the issue itself refers to as `outgoing`, drawn after the
  * rows of what refers to it.
@@ -118,13 +114,13 @@ const rowsWithNodes = (side: RelatedSide, lists: BandLists, nodes: BandNodes) =>
 export function relatedBandData(
   side: RelatedSide,
   lists: BandLists,
-  nodes: BandNodes,
-  outgoing?: { lists: BandLists; nodes: BandNodes },
+  folds: BandFolds,
+  outgoing?: { lists: BandLists; folds: BandFolds },
 ): RelatedBandData | undefined {
   const rows = [
-    ...rowsWithNodes(side, lists, nodes),
+    ...rowsWithPills(side, lists, folds),
     ...(outgoing
-      ? rowsWithNodes('issue-outgoing', outgoing.lists, outgoing.nodes)
+      ? rowsWithPills('issue-outgoing', outgoing.lists, outgoing.folds)
       : []),
   ];
   if (rows.length === 0) return undefined;
@@ -136,79 +132,15 @@ export function relatedBandData(
   return { count: relatedCount(all), rows };
 }
 
-/** A row's pills whose hidden ones the reader opened, so a redrawn band keeps them open. */
-const expanded = new Set<string>();
-
-/** The pills a toggle keeps out of the page while the row is folded (#4328): patchPills writes them too. */
-export const foldedExtras = new WeakMap<HTMLElement, HTMLElement[]>();
-
 /**
- * Draws a band row's pills: the first DIALOG_SHOWN_PILLS, and when more are
- * kept back one persistent toggle after them. It stays where it is, reads
- * "+N more" and then "Show fewer", and reports `aria-expanded`.
+ * What a band pill says: a cross-repo number goes in two nodes, so the repo
+ * alone is cut short with an ellipsis and the number stays whole.
  */
-export function foldedPills<T>(
-  key: string,
-  list: T[],
-  pill: (item: T) => HTMLElement,
-  what: string,
-): HTMLElement {
-  const wrap = document.createElement('span');
-  wrap.className = 'linked-prs';
-  const { shown, rest } = foldSplit(list);
-  wrap.append(...shown.map(pill));
-  if (rest.length === 0) return wrap;
-
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'linked-pr-more related-toggle';
-  const extra = rest.map(pill);
-  foldedExtras.set(toggle, extra);
-  const draw = (open: boolean) => {
-    // The chevron is a node of its own: the pills' ::after is the phone hit area.
-    const chevron = document.createElement('span');
-    chevron.className = 'related-chevron';
-    chevron.setAttribute('aria-hidden', 'true');
-    toggle.replaceChildren(foldToggleText(rest.length, open), chevron);
-    toggle.setAttribute('aria-label', foldToggleName(rest.length, open, what));
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) toggle.before(...extra);
-    else for (const node of extra) node.remove();
-  };
-  toggle.addEventListener('click', () => {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    draw(open);
-    if (open) expanded.add(key);
-    else expanded.delete(key);
-    if (open) focusPill(extra[0]);
-  });
-  wrap.append(toggle);
-  draw(expanded.has(key));
-  return wrap;
-}
-
-/**
- * Puts a cross-repo number in two nodes, so the repo alone is cut short with
- * an ellipsis and the number stays whole. Returns false, adding nothing, for a
- * bare number.
- */
-export function appendRepoRef(
-  link: HTMLElement,
-  repo: string,
-  number: number,
+export const refContent = (
+  item: Ref,
   bare: boolean,
-): boolean {
-  if (bare) return false;
-  const refNode = document.createElement('span');
-  refNode.className = 'linked-pr-ref';
-  const repoNode = document.createElement('span');
-  repoNode.className = 'linked-pr-repo';
-  repoNode.textContent = repo;
-  repoNode.title = repo;
-  const numberNode = document.createElement('span');
-  numberNode.className = 'linked-pr-number';
-  numberNode.textContent = `#${number}`;
-  refNode.append(repoNode, numberNode);
-  link.append(refNode);
-  return true;
-}
+  text: string,
+): { text: string; repoRef?: { repo: string; number: string } } =>
+  bare
+    ? { text }
+    : { text: '', repoRef: { repo: item.repo, number: `#${item.number}` } };

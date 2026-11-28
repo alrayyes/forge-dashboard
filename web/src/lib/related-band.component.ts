@@ -1,0 +1,369 @@
+import { flushSync } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { expect, test } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { type ClosingIssue, closingFold } from '#lib/closing-issues.js';
+import {
+  type LinkedPullRequest,
+  linkedFold,
+  type PillCiRenderer,
+} from '#lib/linked-pull-requests.js';
+import { type MentionedIssue, mentionFold } from '#lib/mentioned-issues.js';
+import { relatedBandData } from '#lib/related-band.js';
+import RelatedBand from './RelatedBand.svelte';
+
+// The band is drawn again while its dialog is open. Unlike a list row, which
+// stays as drawn until the board redraws it, the band takes each new draw: the
+// same pills are written where they stand, and any other set replaces them.
+
+const REPO = 'demo-owner/demo-repo';
+
+const pull = (
+  number: number,
+  over: Partial<LinkedPullRequest> = {},
+): LinkedPullRequest => ({
+  forge: 'github',
+  repo: REPO,
+  number,
+  draft: false,
+  pageUrl: `/pull-requests.html?pr=github/${REPO}/${number}`,
+  ci: 'none',
+  checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+  awaitingWorkflowApproval: false,
+  ...over,
+});
+
+const ticket = (
+  number: number,
+  over: Partial<ClosingIssue> = {},
+): ClosingIssue => ({
+  repo: REPO,
+  number,
+  url: `https://example.com/${REPO}/issues/${number}`,
+  pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
+  ...over,
+});
+
+const badgeOf =
+  (word: string): PillCiRenderer =>
+  () => {
+    const badge = document.createElement('span');
+    badge.className = 'ci-pill';
+    badge.textContent = word;
+    return { badge, label: word, segments: [] };
+  };
+
+type Draw = {
+  renderCi?: PillCiRenderer;
+  onFollow?: (pr: LinkedPullRequest) => void;
+};
+
+/** An issue's band with one Closed by row. */
+const issueBand = (
+  key: string,
+  list: LinkedPullRequest[],
+  { renderCi, onFollow }: Draw = {},
+) =>
+  relatedBandData(
+    'issue',
+    { closes: list },
+    { closes: linkedFold(key, REPO, list, renderCi, onFollow) },
+  ) as NonNullable<ReturnType<typeof relatedBandData>>;
+
+const pills = () => [...document.querySelectorAll<HTMLElement>('.linked-pr')];
+const toggle = () =>
+  document.querySelector<HTMLButtonElement>('.related-toggle');
+const eight = (last: Partial<LinkedPullRequest> = {}) =>
+  Array.from({ length: 8 }, (_, i) => pull(i + 1, i === 7 ? last : {}));
+
+test('draws the band pills as links with the same nodes as before', async () => {
+  await render(RelatedBand, {
+    band: issueBand('shape', [
+      pull(4, { repo: 'demo-owner/other', state: 'merged', kind: 'issue' }),
+    ]),
+  });
+
+  const [pill] = pills();
+  expect(pill.tagName).toBe('A');
+  expect(pill.getAttribute('class')).toBe('linked-pr');
+  expect(pill.getAttribute('href')).toBe(
+    '/pull-requests.html?pr=github/demo-owner/demo-repo/4',
+  );
+  expect(pill.hasAttribute('target')).toBe(false);
+  expect(pill.hasAttribute('id')).toBe(false);
+  expect(pill.querySelector('.linked-pr-ref')?.textContent).toBe(
+    'demo-owner/other#4',
+  );
+  expect(pill.parentElement?.getAttribute('class')).toBe('linked-prs');
+  expect(pill.parentElement?.parentElement?.getAttribute('class')).toMatch(
+    /^related-host/,
+  );
+  // No element here but the host takes a scoping class.
+  expect(pill.parentElement?.getAttribute('class')).toBe('linked-prs');
+});
+
+test('a plain click follows in place and a modified one is left alone', async () => {
+  const followed: number[] = [];
+  await render(RelatedBand, {
+    band: issueBand('follow', [pull(1)], {
+      onFollow: (pr) => followed.push(pr.number),
+    }),
+  });
+  const stopped: boolean[] = [];
+  const watch = (event: Event) => {
+    stopped.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+  window.addEventListener('click', watch);
+  const click = (init: MouseEventInit) =>
+    pills()[0].dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
+    );
+  click({});
+  click({ ctrlKey: true });
+  window.removeEventListener('click', watch);
+
+  expect(followed).toEqual([1]);
+  expect(stopped).toEqual([true, false]);
+});
+
+test('a new draw of the same pills writes them where they stand', async () => {
+  const followed: string[] = [];
+  const draw = (word: string, state: 'open' | 'merged') =>
+    issueBand('patch', [pull(1, { kind: 'pullRequest', state }), pull(2)], {
+      renderCi: badgeOf(word),
+      onFollow: () => followed.push(word),
+    });
+  const screen = await render(RelatedBand, { band: draw('Running', 'open') });
+  const [first, second] = pills();
+  first.focus();
+
+  await screen.rerender({ band: draw('Passed', 'merged') });
+
+  expect(pills()[0]).toBe(first);
+  expect(pills()[1]).toBe(second);
+  expect(document.activeElement).toBe(first);
+  expect(first.textContent).toContain('Merged');
+  expect(first.textContent).toContain('Passed');
+  expect(first.getAttribute('aria-label')).toContain('Passed');
+  expect(first.querySelectorAll('.ci-pill')).toHaveLength(1);
+  // What the element was given when it was first drawn stays on it.
+  first.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  expect(followed).toEqual(['Running']);
+});
+
+test('a badge is replaced only when it reads differently', async () => {
+  const draw = (word: string, draft: boolean) =>
+    issueBand('badge', [pull(1, { draft })], { renderCi: badgeOf(word) });
+  const screen = await render(RelatedBand, { band: draw('Running', false) });
+  const badge = () => document.querySelector('.linked-pr .ci-pill');
+  const first = badge();
+
+  await screen.rerender({ band: draw('Running', true) });
+  expect(pills()[0].classList.contains('draft')).toBe(true);
+  expect(badge()).toBe(first);
+
+  await screen.rerender({ band: draw('Passed', true) });
+  expect(badge()).not.toBe(first);
+  expect(pills()[0].textContent).toBe('#1 draft Passed');
+
+  await screen.rerender({ band: issueBand('badge', [pull(1)]) });
+  expect(badge()).toBeNull();
+  expect(pills()[0].textContent).toBe('#1');
+});
+
+// The row's counterpart is "a drawn badge stays until the row is drawn again".
+test('the band reads live state only when the page draws it again', async () => {
+  const live = new SvelteMap([['state', 'Running']]);
+  const draw = () =>
+    issueBand('live', [pull(1)], {
+      renderCi: (pr) => badgeOf(live.get('state') ?? '')(pr),
+    });
+  const screen = await render(RelatedBand, { band: draw() });
+
+  live.set('state', 'Failed');
+  flushSync();
+  expect(pills()[0].textContent).toBe('#1 Running');
+
+  await screen.rerender({ band: draw() });
+  expect(pills()[0].textContent).toBe('#1 Failed');
+});
+
+test('a pill added, swapped or reordered replaces the row', async () => {
+  const draw = (...numbers: number[]) =>
+    issueBand(
+      'replace',
+      numbers.map((n) => pull(n)),
+    );
+  const screen = await render(RelatedBand, { band: draw(1) });
+  for (const numbers of [
+    [1, 2],
+    [1, 3],
+    [3, 1],
+  ]) {
+    const before = pills();
+    await screen.rerender({ band: draw(...numbers) });
+    expect(pills()).toHaveLength(numbers.length);
+    for (const pill of pills()) expect(before).not.toContain(pill);
+  }
+});
+
+test('pills with no address cannot be told apart, so every draw replaces them', async () => {
+  const draw = (draft: boolean) =>
+    issueBand('bare', [pull(1, { pageUrl: '', draft })]);
+  const screen = await render(RelatedBand, { band: draw(false) });
+  const before = pills()[0];
+
+  await screen.rerender({ band: draw(true) });
+  expect(pills()[0]).not.toBe(before);
+});
+
+test('a list that names one pull request twice is drawn and patched', async () => {
+  const draw = (draft: boolean) =>
+    issueBand('twice', [pull(1, { draft }), pull(1, { draft })]);
+  const screen = await render(RelatedBand, { band: draw(false) });
+  const before = pills();
+  expect(before).toHaveLength(2);
+
+  await screen.rerender({ band: draw(true) });
+  expect(pills()).toEqual(before);
+  expect(before.every((p) => p.classList.contains('draft'))).toBe(true);
+});
+
+test('the toggle opens the rest, focuses the first and stays as the reader set it', async () => {
+  const screen = await render(RelatedBand, {
+    band: issueBand('fold', eight()),
+  });
+  const button = toggle() as HTMLButtonElement;
+  expect(pills()).toHaveLength(6);
+  expect(button.getAttribute('class')).toBe('linked-pr-more related-toggle');
+  expect(button.type).toBe('button');
+  expect(button.textContent).toBe('+2 more');
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(button.getAttribute('aria-label')).toBe(
+    '+2 more, 2 more pull requests that will close this issue',
+  );
+  const chevron = button.querySelector('.related-chevron');
+  expect(chevron?.getAttribute('aria-hidden')).toBe('true');
+  expect(button.parentElement?.lastElementChild).toBe(button);
+
+  button.click();
+  expect(pills()).toHaveLength(8);
+  expect(document.activeElement).toBe(pills()[6]);
+  expect(button.textContent).toBe('Show fewer');
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+
+  const shown = pills();
+  await screen.rerender({
+    band: issueBand('fold', eight({ draft: true })),
+  });
+  expect(toggle()).toBe(button);
+  expect(pills()).toEqual(shown);
+  expect(pills()[7].classList.contains('draft')).toBe(true);
+
+  button.click();
+  flushSync();
+  expect(pills()).toHaveLength(6);
+  button.click();
+  flushSync();
+  expect(pills()).toHaveLength(8);
+
+  // A row drawn again from nothing is as the reader left it.
+  await screen.unmount();
+  await render(RelatedBand, { band: issueBand('fold', eight()) });
+  expect(pills()).toHaveLength(8);
+});
+
+test('a pill behind the fold is right when the fold opens', async () => {
+  const screen = await render(RelatedBand, {
+    band: issueBand('folded', eight()),
+  });
+  const button = toggle();
+
+  await screen.rerender({
+    band: issueBand('folded', eight({ draft: true })),
+  });
+  expect(toggle()).toBe(button);
+  button?.click();
+  flushSync();
+  expect(pills()[7].classList.contains('draft')).toBe(true);
+  expect(pills()[0].classList.contains('draft')).toBe(false);
+});
+
+// The tip beside a pill is drawn once: a patched pill keeps its own tip and
+// its description, and Escape and focus still work it.
+test('a patched pill keeps its tip and drops a description it has no more', async () => {
+  const draw = (title: string | undefined) => {
+    const list: MentionedIssue[] = [
+      { ...ticket(9, { title }), tracked: true },
+      { ...ticket(10), tracked: true },
+    ];
+    return relatedBandData(
+      'pull-request',
+      { mentions: list },
+      { mentions: mentionFold('tip', REPO, list) },
+    ) as NonNullable<ReturnType<typeof relatedBandData>>;
+  };
+  const screen = await render(RelatedBand, { band: draw('First') });
+  const [titled, bare] = pills();
+  const tipHost = titled.parentElement as HTMLElement;
+  expect(tipHost.getAttribute('class')).toBe('pill-tip-host');
+  expect(bare.parentElement?.getAttribute('class')).toBe('linked-prs');
+  expect(bare.hasAttribute('title')).toBe(false);
+  const tip = tipHost.querySelector('[role="tooltip"]') as HTMLElement;
+  const described = titled.getAttribute('aria-describedby');
+  expect(described).toBe(tip.id);
+
+  titled.focus({ focusVisible: true } as FocusOptions);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(true);
+  await screen.rerender({ band: draw('Second') });
+
+  expect(pills()[0]).toBe(titled);
+  expect(document.activeElement).toBe(titled);
+  expect(titled.title).toBe('Second\nMentioned here, does not close it');
+  expect(titled.getAttribute('aria-describedby')).toBe(described);
+  expect(tip.textContent).toBe('First\nMentioned here, does not close it');
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(true);
+  const press = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  });
+  titled.dispatchEvent(press);
+  expect(press.defaultPrevented).toBe(true);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(false);
+
+  await screen.rerender({ band: draw(undefined) });
+  expect(pills()[0]).toBe(titled);
+  expect(titled.hasAttribute('title')).toBe(false);
+  expect(titled.hasAttribute('aria-describedby')).toBe(false);
+  expect(tipHost.contains(tip)).toBe(true);
+
+  // A pill that had no tip gets none from a later draw of the same pills.
+  expect(bare).toBe(pills()[1]);
+});
+
+test('an untracked pill goes to the forge in a new tab', async () => {
+  const list = [ticket(3, { repo: 'demo-owner/other' })];
+  await render(RelatedBand, {
+    band: relatedBandData(
+      'pull-request',
+      { closes: list },
+      {
+        closes: closingFold(
+          'external',
+          REPO,
+          list,
+          () => {},
+          () => true,
+        ),
+      },
+    ) as NonNullable<ReturnType<typeof relatedBandData>>,
+  });
+  const [pill] = pills();
+  expect(pill.getAttribute('href')).toBe(list[0].url);
+  expect(pill.getAttribute('target')).toBe('_blank');
+  expect(pill.getAttribute('rel')).toBe('noopener noreferrer');
+});

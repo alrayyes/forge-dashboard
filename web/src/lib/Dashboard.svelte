@@ -209,13 +209,13 @@
   import { mountFeedbackUI } from "#lib/feedback-ui.js";
   import {
     type ClosingIssue,
-    closingPills,
+    closingFold,
     closingRow,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
   } from "#lib/closing-issues.js";
-  import { type MentionedIssue, mentionPills } from "#lib/mentioned-issues.js";
+  import { type MentionedIssue, mentionFold } from "#lib/mentioned-issues.js";
   import { relatedBandData } from "#lib/related-band.js";
   import {
     type IncomingRows,
@@ -228,7 +228,7 @@
   } from "#lib/issue-references.js";
   import {
     type LinkedPullRequest,
-    linkedPills,
+    linkedFold,
     linkedRow,
     withBoardState,
     linkedPillId,
@@ -1740,30 +1740,25 @@
           mentions: item.mentionsIssues,
         },
         {
-          closes: closingPills(
+          closes: closingFold(
             `${prKey(item)}:dialog`,
             item.repo,
             item.closesIssues,
-            undefined,
             (issue) => followIssueFromDialog(item, issue),
-            true,
             (repo) => !trackedRepo(item.forge, repo),
           ),
-          refs: closingPills(
+          refs: closingFold(
             `${prKey(item)}:dialog:refs`,
             item.repo,
             item.refsIssues,
-            undefined,
             (issue) => followIssueFromDialog(item, issue),
-            true,
             (repo) => !trackedRepo(item.forge, repo),
           ),
-          mentions: mentionPills(
+          mentions: mentionFold(
             `${prKey(item)}:dialog`,
             item.repo,
             item.mentionsIssues,
             (issue) => followIssueFromDialog(item, issue),
-            true,
             {
               repoTracked: (repo) => trackedRepo(item.forge, repo),
               warm: (issue) =>
@@ -2943,11 +2938,10 @@
         list: LinkedPullRequest[],
         relation: "closes" | "refs" | "mentions",
       ) =>
-        linkedPills(
+        linkedFold(
           `${key}:found${suffix}`,
           at.repo,
           withBoardState(list),
-          undefined,
           linkedCi,
           (linked) =>
             followReference(
@@ -2955,7 +2949,6 @@
               linkedPillId(key, linked),
             ),
           relation,
-          true,
           "issue-outgoing",
           (forge, repo) => !trackedRepo(forge, repo),
         );
@@ -2997,11 +2990,10 @@
         relation: "closes" | "refs" | "mentions",
         side: "issue" | "issue-outgoing" = "issue",
       ) =>
-        linkedPills(
+        linkedFold(
           `${prKey(item)}${key}`,
           item.repo,
           withBoardState(list),
-          undefined,
           linkedCi,
           (linked) =>
             linked.kind === "issue"
@@ -3011,7 +3003,6 @@
                 )
               : followLinkedFromDialog(item, linked),
           relation,
-          true,
           side,
           (forge, repo) => !trackedRepo(forge, repo),
         );
@@ -3033,7 +3024,7 @@
         },
         {
           lists: outgoing,
-          nodes: {
+          folds: {
             closes: pills(
               ":dialog:out",
               outgoing.closes,

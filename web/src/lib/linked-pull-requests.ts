@@ -11,19 +11,15 @@ import {
 import { COUNTING, COUNTING_NOTE } from './ci-pill';
 import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './forges';
-import {
-  addPillTip,
-  focusPill,
-  hasPillTitle,
-  pillHoverText,
-} from './pill-tip.js';
+import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
-import {
-  foldedPills,
-  type RelatedSide,
-  relationLabel,
-} from './related-band.js';
-import type { PillModel, PillRow } from './ui/pill-model.js';
+import { type RelatedSide, relationLabel } from './related-band.js';
+import type {
+  LinkPillModel,
+  PillFold,
+  PillModel,
+  PillRow,
+} from './ui/pill-model.js';
 
 /**
  * components.schemas.LinkedPullRequest in api/openapi.yaml, which describes the
@@ -320,11 +316,6 @@ export function linkedMoreName(count: number, relation: Relation) {
   return `${count} more pull requests that ${MORE_WORDING[relation]} this issue`;
 }
 
-/** The pills a row shows, and the ones kept behind the count. */
-export function splitLinked(list: LinkedPullRequest[]) {
-  return { shown: list.slice(0, SHOWN_PILLS), rest: list.slice(SHOWN_PILLS) };
-}
-
 export type PullRequestAddress = {
   forge: string;
   repo: string;
@@ -359,20 +350,6 @@ export function missingNote(ref: PullRequestAddress) {
   return `Pull request ${ref.repo} #${ref.number} is not open any more, or this dashboard does not track it.`;
 }
 
-const element = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-) => {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-
-/** Issues whose hidden pills the reader opened, so a redrawn row keeps them open. */
-const expanded = new Set<string>();
-
 /** A pill's id: stable across redraws, so a closed dialog finds it again. */
 export const linkedPillId = (issueKey: string, pr: LinkedPullRequest) =>
   `linked-pill-${issueKey}-${pr.forge}-${pr.repo}-${pr.number}`.replace(
@@ -381,121 +358,58 @@ export const linkedPillId = (issueKey: string, pr: LinkedPullRequest) =>
   );
 
 /**
- * The pills for one issue row: the first two, then a count that opens the
- * rest in place. Null when no pull request will close the issue. With onOpen,
- * each pill is a button that opens that pull request's dialog where the
- * reader is, and hands over the pill's id so focus can return to it. Without
- * it, the pill is a link to the pull request page with its pop-up open; with
- * onFollow too, a plain click on that link calls it instead of leaving the page.
- * With renderCi, a pill whose pull request has a pipeline carries it. With
- * inDialog, the pills are the Related band's: names that lead with the
- * relation, and the band's own fold. With untrackedRepo, a pill in a dialog
- * for a pull request in a repository the dashboard does not track, and that
- * carries its forge address, is a link to the forge in a new tab instead, so a
- * click leaves the dialog open (#4461).
+ * The Related band's pills for one relation of an issue: names that lead with
+ * the relation. A plain click on a pill calls onFollow instead of leaving the
+ * page, and the address stays a real link for a new tab. With renderCi, a pill
+ * whose pull request has a pipeline carries it. With untrackedRepo, a pill for
+ * a pull request in a repository the dashboard does not track, and that carries
+ * its forge address, is a link to the forge in a new tab instead, so a click
+ * leaves the dialog open (#4461). Null when there is nothing to show.
  */
-export function linkedPills(
+export function linkedFold(
   issueKey: string,
   issueRepo: string,
   list: LinkedPullRequest[] | undefined,
-  onOpen?: (pr: LinkedPullRequest, triggerId: string) => void,
   renderCi?: PillCiRenderer,
   onFollow?: (pr: LinkedPullRequest) => void,
   relation: Relation = 'closes',
-  inDialog = false,
   side: RelatedSide = 'issue',
   untrackedRepo?: (forge: string, repo: string) => boolean,
-): HTMLElement | null {
+): PillFold | null {
   if (!list || list.length === 0) return null;
-  const { shown, rest } = splitLinked(list);
-  const wrap = element('span', 'linked-prs');
-  const pill = (pr: LinkedPullRequest) => {
-    const link = element(
-      onOpen !== undefined ? 'button' : 'a',
-      linkedPillClass(pr, relation),
-    );
+  const pill = (pr: LinkedPullRequest): LinkPillModel => {
     const forgeUrl =
-      inDialog && pr.kind !== 'issue' && untrackedRepo?.(pr.forge, pr.repo)
+      pr.kind !== 'issue' && untrackedRepo?.(pr.forge, pr.repo)
         ? pr.url
         : undefined;
-    const external = !!forgeUrl;
-    if (link instanceof HTMLAnchorElement && forgeUrl) {
-      link.href = forgeUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    } else if (link instanceof HTMLAnchorElement) {
-      link.href = pr.pageUrl;
-      // A plain click opens the dialog where the reader is; the address stays
-      // a real link, so a middle or modified click opens it in a new tab.
-      if (onFollow)
-        link.addEventListener('click', (event) => {
-          if (!isPlainClick(event)) return;
-          event.preventDefault();
-          onFollow(pr);
-        });
-    }
-    if (link instanceof HTMLButtonElement && onOpen) {
-      link.type = 'button';
-      link.id = linkedPillId(issueKey, pr);
-      link.addEventListener('click', () => onOpen(pr, link.id));
-    }
-    const ci: PillCi | null = renderCi ? renderCi(pr) : null;
-    const content = linkedContent(
-      pr,
-      issueRepo,
-      inDialog ? undefined : relation,
-    );
-    if (content.word)
-      link.append(element('span', 'linked-pr-relation', content.word));
-    link.append(content.text);
-    if (content.repoRef) {
-      const { repo, number } = content.repoRef;
-      const refNode = element('span', 'linked-pr-ref');
-      const repoNode = element('span', 'linked-pr-repo', repo);
-      repoNode.title = repo;
-      refNode.append(repoNode, element('span', 'linked-pr-number', number));
-      link.append(refNode, content.tail ?? '');
-    }
-    if (content.merged)
-      link.append(element('span', 'linked-pr-merged', content.merged));
-    if (ci) {
-      // The badge follows the number, with the space the text reads across.
-      link.append(' ', ci.badge);
-      link.classList.add('with-ci');
-    }
-    link.setAttribute(
-      'aria-label',
-      inDialog
-        ? linkedDialogName(pr, issueRepo, ci, relation, side, external)
-        : linkedPillName(pr, issueRepo, ci, relation),
-    );
-    const hover = linkedPillTitle(relation, side, pr.title);
-    link.title = hover;
-    return linkedPillTipped(pr, relation) ? addPillTip(link, hover) : link;
+    const ci = renderCi?.(pr);
+    const className = linkedPillClass(pr, relation);
+    return {
+      href: forgeUrl || pr.pageUrl,
+      newTab: !!forgeUrl,
+      wire:
+        forgeUrl || !onFollow
+          ? undefined
+          : (link) =>
+              link.addEventListener('click', (event) => {
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
+                onFollow(pr);
+              }),
+      className: ci ? `${className} with-ci` : className,
+      name: linkedDialogName(pr, issueRepo, ci, relation, side, !!forgeUrl),
+      title: linkedPillTitle(relation, side, pr.title),
+      tipped: linkedPillTipped(pr, relation),
+      ...linkedContent(pr, issueRepo, undefined),
+      badge: ci?.badge,
+    };
   };
-  if (inDialog)
-    return foldedPills(
-      `${issueKey}:linked:${relation}`,
-      list,
-      pill,
+  return {
+    key: `${issueKey}:linked:${relation}`,
+    what:
       side === 'issue-outgoing'
         ? `items ${OUTGOING_WORDING[relation]}`
         : `pull requests that ${MORE_WORDING[relation]} this issue`,
-    );
-  wrap.append(...shown.map(pill));
-  if (rest.length === 0) return wrap;
-
-  const more = element('button', 'linked-pr-more', `${rest.length} more`);
-  more.type = 'button';
-  more.setAttribute('aria-label', linkedMoreName(rest.length, relation));
-  const reveal = () => {
-    const extra = rest.map(pill);
-    more.replaceWith(...extra);
-    expanded.add(`${issueKey}:${relation}`);
-    return extra;
+    pills: list.map(pill),
   };
-  more.addEventListener('click', () => focusPill(reveal()[0]));
-  wrap.append(more);
-  if (expanded.has(`${issueKey}:${relation}`)) reveal();
-  return wrap;
 }
