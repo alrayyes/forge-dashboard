@@ -3,20 +3,24 @@
 // called, and which repos a bulk button reaches. No DOM here, so the section
 // stays the one place that touches elements.
 
+import type { Retyped } from './data/api.js';
 import { filterBarOffered, offerForges, searchOffered } from './filters';
 import { forgeIds } from './forges';
 
-export type RepoRow = {
-  forge: string;
-  fullName: string;
-  ignored: boolean;
-  ignoredPRs?: boolean;
-  ignoredIssues?: boolean;
-  autoUpdateBranch: boolean;
-  rebaseBots: boolean;
-  // Set by the dashboard read; the polling-only filter reads it (#4028).
-  hasWebhook?: boolean;
-};
+export type RepoRow = Retyped<
+  'RepoStatus',
+  {
+    forge: string;
+    fullName: string;
+    ignored: boolean;
+    ignoredPRs?: boolean;
+    ignoredIssues?: boolean;
+    autoUpdateBranch: boolean;
+    rebaseBots: boolean;
+    // Set by the dashboard read; the polling-only filter reads it (#4028).
+    hasWebhook?: boolean;
+  }
+>;
 
 export type RepositoriesFilter = {
   // '' is every forge.
