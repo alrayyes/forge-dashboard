@@ -317,7 +317,8 @@
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
-  import { bannerCopy, type ProviderStatus } from "#lib/unreachable-banner.js";
+  import { bannerCopy } from "#lib/unreachable-banner.js";
+  import type { Schema } from "#lib/data/api.js";
   import {
     chipClass,
     chipLabel,
@@ -382,20 +383,10 @@
   // the .dashboard-toolbar div below, right where the old duplicate
   // <header> used to sit.
 
-  // components.schemas.QueuedAction: a safe action queued to run when a
-  // rate-limited forge resets (#756). The server owns the queue.
-  type QueuedActionItem = {
-    id: string;
-    action: "update_branch" | "dependabot_rebase" | "renovate_rebase";
+  // A safe action queued to run when a rate-limited forge resets (#756). The
+  // server owns the queue.
+  type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> & {
     forge: string;
-    fullName: string;
-    number: number;
-    status: "queued" | "done" | "skipped" | "failed";
-    runAt: string;
-    createdAt: string;
-    finishedAt?: string;
-    code?: string;
-    message?: string;
   };
   type PullRequestItem = FilterableItem & {
     number: number;
@@ -438,12 +429,7 @@
     // Why this pull request is waiting or can't be merged, in one place
     // (#1375): null when nothing holds it back. The server sends it on every
     // pull request; the page only shows it.
-    status?: {
-      code: string;
-      message: string;
-      next?: string;
-      action?: string;
-    } | null;
+    status?: Schema<"PullRequestStatus"> | null;
     // Review comments on the pull request, and how many review threads are
     // still open, or null where the forge can't say (#1335). Optional so a
     // server that predates them draws nothing.
@@ -478,37 +464,12 @@
     // where that comes from. The server decides; absent from an older server.
     autoUpdate?: AutoUpdate;
   };
-  // Matches components.schemas.AutoMergeStatus in api/openapi.yaml.
-  type ServerAutoMergeStatus = {
-    state: "waiting" | "stopped";
-    code?: string;
-    message: string;
-  };
-  // Matches components.schemas.AutoMergedPullRequest in api/openapi.yaml.
-  type ServerAutoMerged = {
+  type ServerAutoMergeStatus = Schema<"AutoMergeStatus">;
+  type ServerAutoMerged = Omit<Schema<"AutoMergedPullRequest">, "forge"> & {
     forge: string;
-    fullName: string;
-    number: number;
-    mergedAt: string;
-    message: string;
   };
-  // Matches components.schemas.BotRequest in api/openapi.yaml.
-  type ServerBotRequest = {
-    bot: "dependabot" | "renovate";
-    action: "rebase" | "recreate";
-    phase: "queued" | "rebasing" | "expired";
-    requestedAt: string;
-    expiresAt: string;
-    // Dependabot's thumbs-up on the command comment was seen (#1082).
-    acknowledgedAt?: string;
-    commentUrl?: string;
-  };
-  // Matches components.schemas.UpdateRequest in api/openapi.yaml.
-  type ServerUpdateRequest = {
-    phase: "queued" | "expired";
-    requestedAt: string;
-    expiresAt: string;
-  };
+  type ServerBotRequest = Schema<"BotRequest">;
+  type ServerUpdateRequest = Schema<"UpdateRequest">;
   type IssueItem = FilterableItem & {
     number: number;
     url: string;
@@ -531,21 +492,20 @@
   > &
     Partial<IssueItem>;
   // The health fields are shared with the Main branches lock (forge-lock.ts);
-  // the dashboard adds what only its snapshot carries.
-  type Forge = ForgeHealthEntry & {
-    repoCount: number;
-    errorKind?: string;
-    // The 5xx GitHub answered with when errorKind is "upstream_error".
-    upstreamStatus?: number;
-    error?: string;
-    // Set with reachable: false when the rows shown are the last good ones
-    // (#933): when that data was fetched.
-    staleSince?: string;
-    // When a slow forge's held rows were read.
-    rowsReadAt?: string;
-    // What the forge's status page reports while it is unreachable (#3633).
-    providerStatus?: ProviderStatus;
-  };
+  // the dashboard adds what only its snapshot carries. `errorKind` stays any
+  // string: the page words a kind it doesn't know neutrally.
+  type Forge = ForgeHealthEntry &
+    Pick<Schema<"ForgeHealth">, "repoCount"> &
+    Partial<
+      Pick<
+        Schema<"ForgeHealth">,
+        | "upstreamStatus"
+        | "error"
+        | "staleSince"
+        | "rowsReadAt"
+        | "providerStatus"
+      >
+    > & { errorKind?: string };
   type DashboardSnapshot = {
     generatedAt: string;
     // How often, in seconds, to re-read the snapshot (the server's advice).
