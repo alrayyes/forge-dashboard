@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { Unchecked } from "#lib/data/api.js";
+  import type { Schema, Unchecked } from "#lib/data/api.js";
   import Footer from "#lib/Footer.svelte";
   import {
     continueState,
@@ -127,7 +127,7 @@
       const { ok, data } = await start("/api/v1/connections/forgejo", {
         instanceUrl: instanceUrl.trim(),
         clientId: clientId.trim(),
-      });
+      } satisfies Schema<"StartForgejoConnectionRequest">);
       if (ok && typeof data.authorizeUrl === "string") {
         window.location.href = data.authorizeUrl;
         return;

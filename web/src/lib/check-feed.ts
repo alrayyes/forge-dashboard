@@ -146,8 +146,11 @@ export function createCheckFeed({
     const body = JSON.stringify({
       streamId,
       subjects: [...subjects.values()],
-      ...(refresh ? { refresh: true } : {}),
-    });
+      // A spread isn't checked for unknown names, so it is checked itself.
+      ...(refresh
+        ? ({ refresh: true } satisfies Partial<Schema<'StreamWatchRequest'>>)
+        : {}),
+    } satisfies Schema<'StreamWatchRequest'>);
     queue = queue.then(async () => {
       let status = 0;
       try {

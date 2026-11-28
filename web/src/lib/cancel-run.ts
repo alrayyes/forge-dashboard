@@ -3,6 +3,7 @@
 // the queued and running jobs under their run, and a cancel names the run and
 // the jobs that stop with it. No DOM here.
 
+import type { Loose } from './data/api.js';
 import { type Check, checkState } from './pipeline-checks';
 
 export type ActiveRun = {
@@ -25,7 +26,9 @@ export type ActiveRun = {
   jobIds: number[];
 };
 
-export type CancelTarget = { forge: string; fullName: string };
+type CancelRunBody = Loose<'CancelRunRequest', { forge: string }>;
+
+export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName'>;
 
 // The runs with something still going, in the order the checks name them. A
 // job with no run id (external CI, a legacy status, a finished job) belongs to
@@ -135,7 +138,7 @@ export async function cancelRun(
       forge: target.forge,
       fullName: target.fullName,
       runId,
-    }),
+    } satisfies CancelRunBody),
   });
   if (res.status === 401) {
     window.location.href = '/login.html';

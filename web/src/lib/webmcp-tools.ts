@@ -8,7 +8,7 @@
 // https://github.com/alrayyes/forge-dashboard/issues/1503
 
 import { type CheckFeedMessage, checkFeed, type Subject } from './check-feed';
-import type { Retyped, Schema, Unchecked } from './data/api.js';
+import type { Loose, Query, Retyped, Schema, Unchecked } from './data/api.js';
 import { forgeIds, forgeListText, isKnownForge } from './forges';
 import {
   type MainBranches,
@@ -99,7 +99,9 @@ function repositoryParams(input: Record<string, unknown>): {
 }
 
 function repositoryQuery(input: Record<string, unknown>): string {
-  return new URLSearchParams(repositoryParams(input)).toString();
+  return new URLSearchParams(
+    repositoryParams(input) satisfies Query<'/api/v1/main-branches/advisories'>,
+  ).toString();
 }
 
 const checkLogSchema = {
@@ -132,7 +134,7 @@ function checkLogQuery(input: Record<string, unknown>): string {
     forge,
     fullName,
     jobId: String(jobId),
-  }).toString();
+  } satisfies Query<'/api/v1/checks/log'>).toString();
 }
 
 function pullRequestParams(input: Record<string, unknown>): {
@@ -160,7 +162,7 @@ function pullRequestQuery(input: Record<string, unknown>): string {
     forge,
     fullName,
     number: String(number),
-  }).toString();
+  } satisfies Query<'/api/v1/pull-requests/details'>).toString();
 }
 
 // The same three fields as pullRequestSchema, plus the choice itself. `enabled`
@@ -434,7 +436,7 @@ export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
         const note = await postJSON('/api/v1/pull-requests/auto-update', {
           ...target,
           enabled,
-        });
+        } satisfies Loose<'PullRequestAutoUpdateRequest', { forge: string }>);
 
         return note ? { ...target, enabled, note } : { ...target, enabled };
       },

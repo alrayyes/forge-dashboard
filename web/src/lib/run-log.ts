@@ -1,7 +1,7 @@
 // Reading a check's output for the pipeline dialog, and copying it. No DOM here:
 // the dialog says how to select text and which fetch to use.
 
-import type { Unchecked } from './data/api.js';
+import type { Query, Unchecked } from './data/api.js';
 import { forgeCan } from './forges';
 import { type Check, checkState } from './pipeline-checks';
 
@@ -34,6 +34,8 @@ export type LogResult =
 // The repository a dialog's checks belong to: where a job's log is read from.
 export type RepoRef = { forge: string; fullName: string };
 
+type LogParam = keyof Query<'/api/v1/checks/log'>;
+
 // The log endpoint for one job of repo. Null when no repository is named. A
 // finished job names its attempt and finish time, which is what lets the server
 // keep its log and read a rerun afresh; a job with no finish time sends neither,
@@ -45,10 +47,15 @@ export function logUrl(
 ): string | null {
   if (!repo?.forge || !repo.fullName) return null;
   const { forge, fullName } = repo;
-  const params = new URLSearchParams({ forge, fullName, jobId: String(jobId) });
+  const params = new URLSearchParams({
+    forge,
+    fullName,
+    jobId: String(jobId),
+  } satisfies Query<'/api/v1/checks/log'>);
   if (run?.completedAt) {
-    if (run.runAttempt) params.set('attempt', String(run.runAttempt));
-    params.set('finishedAt', run.completedAt);
+    if (run.runAttempt)
+      params.set('attempt' satisfies LogParam, String(run.runAttempt));
+    params.set('finishedAt' satisfies LogParam, run.completedAt);
   }
 
   return `/api/v1/checks/log?${params}`;

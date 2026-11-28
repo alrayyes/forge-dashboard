@@ -10,6 +10,7 @@ import {
   readActionFailure,
 } from './action-error';
 import { copyButton } from './copy-details';
+import type { Loose } from './data/api.js';
 import type { FailureDetails } from './feedback';
 import type { ForgeLock } from './forge-lock';
 import { msUntilReset } from './rate-limit';
@@ -30,7 +31,7 @@ type State =
       passes: boolean;
     };
 
-export type RerunTarget = { forge: string; fullName: string };
+export type RerunTarget = Loose<'MainBranchRerunRequest', { forge: string }>;
 
 export function createBranchRerun() {
   const states = new Map<string, State>();
@@ -85,7 +86,10 @@ export function createBranchRerun() {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ forge: t.forge, fullName: t.fullName }),
+      body: JSON.stringify({
+        forge: t.forge,
+        fullName: t.fullName,
+      } satisfies RerunTarget),
     });
     if (res.status === 401) {
       window.location.href = '/login.html';
