@@ -12,12 +12,7 @@ import type { Check } from './pipeline-checks';
 // maxWatchedSubjects in internal/api/check_stream.go must change with it.
 export const STREAM_SUBJECT_CAP = 8;
 
-export type Subject = {
-  kind: 'pull_request' | 'main_branch';
-  forge: string;
-  fullName: string;
-  number?: number;
-};
+export type Subject = Schema<'CheckSubject'>;
 
 // What the forge reported about one run attempt itself, as the server sent it.
 // Each field is absent where the forge gave none. A check that belongs to no
