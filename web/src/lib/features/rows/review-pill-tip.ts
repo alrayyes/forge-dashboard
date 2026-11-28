@@ -6,6 +6,18 @@
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The comment facts a row carries. */
+export type CommentFacts = {
+  reviewComments?: number | null;
+  conversationComments?: number | null;
+  unresolvedThreads?: number | null;
+  lastCommentAt?: string | null;
+};
+
+/** Every comment the pill counts, review and conversation (#1953). */
+export const commentCount = (facts: CommentFacts) =>
+  (facts.reviewComments ?? 0) + (facts.conversationComments ?? 0);
+
 /**
  * "just now", "5 minutes ago", "2 hours ago", "3 days ago": the age in words,
  * so a screen reader doesn't have to read "2h". Empty when there is no usable

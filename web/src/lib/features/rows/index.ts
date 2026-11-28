@@ -7,6 +7,8 @@ import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
+import ReviewPill from './ReviewPill.svelte';
+import { commentCount } from './review-pill-tip.js';
 import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
@@ -15,6 +17,7 @@ type RepoProps = ComponentProps<typeof RepositoryCell>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
 type ReleaseProps = ComponentProps<typeof ReleaseDetails>;
 type StackProps = ComponentProps<typeof StackLines>;
+type ReviewProps = ComponentProps<typeof ReviewPill>;
 
 export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
@@ -85,6 +88,11 @@ export function createRowCells(
       // A pill's badge goes in by attachment, which would otherwise run a
       // microtask later, after the board has measured its rows.
       flushSync();
+    },
+    /** Draws the comment pill at the end of `host`; nothing at zero. */
+    drawReview(host: HTMLElement, props: ReviewProps) {
+      if (commentCount(props.item) <= 0) return;
+      keep(host, mount(ReviewPill, { target: host, props }));
     },
     /** Draws a stacked row's lines into `host`, which the board may move. */
     drawStack(host: HTMLElement, props: StackProps) {

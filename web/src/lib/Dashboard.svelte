@@ -360,8 +360,6 @@
     effectiveZone,
   } from "#lib/time.svelte.js";
   import { createWebMCPTools } from "#lib/webmcp-tools.js";
-  import { addPillTip } from "#lib/pill-tip.js";
-  import { commentPillTip } from "#lib/review-pill-tip.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button, whoami) —
@@ -1200,64 +1198,6 @@
       return !!update && !update.blocked;
     }
 
-    // The review activity pill (#1335): how many review comments there are
-    // and, where the forge can say, how many threads are still open. Nothing
-    // at zero. The words are in the accessible name, the numbers on screen,
-    // and the open state is a dot and "open" as well as amber. It opens the
-    // pull request's dialog, where the comments are (#3744), at the newest one
-    // it lists (#5002); the dialog links on to the forge. Hover or focus shows
-    // a tip with the counts and when the newest comment was written (#4539).
-    function reviewPill(
-      item: PullRequestItem,
-      onOpen: (triggerId: string) => void,
-    ): HTMLElement | null {
-      const review = item.reviewComments ?? 0;
-      const conversation = item.conversationComments ?? 0;
-      const comments = review + conversation;
-      if (comments <= 0) return null;
-      // Conversation comments join the count (#1953); the word is "review
-      // comment" only while every one of them is.
-      const word = conversation > 0 ? "comment" : "review comment";
-      const open = item.unresolvedThreads ?? 0;
-      const plural = (n: number, word: string) =>
-        `${n} ${word}${n === 1 ? "" : "s"}`;
-      const pill = el(
-        "button",
-        open > 0 ? "review-pill open" : "review-pill",
-      ) as HTMLButtonElement;
-      pill.type = "button";
-      pill.id = `review-pill-${domSafeId(prKey(item))}`;
-      pill.addEventListener("click", () => onOpen(pill.id));
-      pill.appendChild(reviewIcon());
-      if (open > 0) pill.appendChild(el("span", "dot"));
-      const shown = el(
-        "span",
-        "review-pill-text",
-        open > 0 ? `${comments} · ${open} open` : `${comments}`,
-      );
-      shown.setAttribute("aria-hidden", "true");
-      pill.appendChild(shown);
-      pill.appendChild(
-        el(
-          "span",
-          "sr-only",
-          open > 0
-            ? `${plural(comments, word)}, ${plural(open, "unresolved thread")}`
-            : plural(comments, word),
-        ),
-      );
-      // whenWritten spells the age out ("2 hours ago"), unlike the short
-      // relativeTime above: a screen reader reads the tip as a description.
-      const tip = commentPillTip({
-        comments,
-        open,
-        word,
-        lastCommentAt: item.lastCommentAt,
-      });
-      pill.title = tip;
-      return addPillTip(pill, tip);
-    }
-
     // The pull-request-closed glyph (a pull request with a cross), so the
     // Close pull request button reads as an action on the pull request and
     // not as a bare Close. Decorative: the button's name carries the meaning.
@@ -1286,29 +1226,6 @@
         for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
         svg.appendChild(node);
       }
-      return svg;
-    }
-
-    function reviewIcon(): SVGElement {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("width", "12");
-      svg.setAttribute("height", "12");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "path",
-      );
-      path.setAttribute(
-        "d",
-        "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
-      );
-      svg.appendChild(path);
       return svg;
     }
 
@@ -3305,17 +3222,18 @@
           checkingLineShown(pr),
           conflictBlockShown(pr, true),
         );
-        const reviewActivity = reviewPill(pr, (triggerId) =>
-          openDetailsDialog(pr, triggerId, "", true),
-        );
         // One slot for the merge-state and comment pills, so the pill after
-        // the CI pill starts at the same x on every row (#4502).
-        if (conflictPill || reviewActivity) {
-          const flags = el("div", "status-flags");
-          if (conflictPill) flags.appendChild(conflictPill);
-          if (reviewActivity) flags.appendChild(reviewActivity);
-          statusCell.appendChild(flags);
-        }
+        // the CI pill starts at the same x on every row (#4502). The comment
+        // pill opens the dialog at the comments, the newest one it lists
+        // (#3744, #5002).
+        const flags = el("div", "status-flags");
+        if (conflictPill) flags.appendChild(conflictPill);
+        rowCells.drawReview(flags, {
+          item: pr,
+          triggerId: `review-pill-${domSafeId(prKey(pr))}`,
+          onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
+        });
+        if (flags.childElementCount > 0) statusCell.appendChild(flags);
         const mergeStatusLine = autoMergeStatusLine(pr);
         if (mergeStatusLine) statusCell.appendChild(mergeStatusLine);
 
