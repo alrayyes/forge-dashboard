@@ -90,7 +90,12 @@ with deliberate violations:
   [experimental Svelte support](https://biomejs.dev/internals/language-support/).
 
 `import { type X }` counts as a value import, since the import itself can stay in
-the output. Rules between features arrive with the first feature.
+the output.
+
+With the first feature came two more: a feature imports no other feature and no
+route, and every file reaches a feature through its `index.ts` only. The second
+one covers files that haven't moved, so the command lints all of `web/src`. An
+import whose specifier is built at run time is not checked.
 
 ### Styles
 
@@ -100,6 +105,31 @@ A look shared by several features becomes a shared component. A class is deleted
 only when no markup, DOM-building code or rendered HTML names it. Story
 screenshots do not show the assembled page, so a style move compares page
 screenshots taken before and after.
+
+A moved rule keeps its specificity, written `:global(.name):where(*)`: Svelte
+still scopes it, and a layout rule in the global stylesheet still beats it.
+
+### Rows
+
+Pull request and issue rows move bottom up, into `features/rows`. The Main
+branches page already draws its rows with a keyed `{#each}`. A finished part is a
+component that the hand-built row mounts into itself, and the board unmounts it
+once the row is gone. Each slice is one pull request:
+
+1. Author, Created and Updated cells.
+2. Repository cell.
+3. Title cell: open button, label chips, release version and note.
+4. Linked and closing issue pills, and the stack lines.
+5. CI pill, attribute chips, merge state and review pills. The details dialog
+   draws some of these too, so what it shares goes to `lib/ui`.
+6. Status cell, wait chip slot and action bar. The actions stay imperative until
+   their own area moves, and are put into the component's slot.
+7. The whole row as one component, notes included. The per-part mounts go.
+8. The list as a keyed `{#each}`, stacks, group headings and pages included.
+   Clearing the container and replacing single rows go, and with them the code
+   that finds focus again afterwards.
+
+Focus is kept by today's re-finding code until slice 8.
 
 ### Forge-agnostic
 

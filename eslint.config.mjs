@@ -3,20 +3,25 @@
 // for everything else. Why this tool is in the design notes of the
 // split-frontend-by-feature change under openspec/.
 //
-// Only the folders named below are held to it. Files not yet moved into a layer
-// are free to import and be imported. A relaxation goes in this file with its
-// reason; inline disable comments are ignored.
+// The rules are about the layer folders. A file not yet moved into one is free to
+// import and be imported, with one exception: it too reaches a feature through
+// the feature's entry file only. A relaxation goes in this file with its reason;
+// inline disable comments are ignored.
+//
+// Not checked: an import whose specifier is built at run time, such as
+// import(`./features/${name}/index.js`).
 import tsParser from '@typescript-eslint/parser';
 import boundaries from 'eslint-plugin-boundaries';
 import svelteParser from 'svelte-eslint-parser';
 
-const layers = 'web/src/lib/{data,ui}/**';
+// Every file that can import, whatever its extension.
+const sources = 'web/src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,svelte}';
 
 export default [
 	// Generated from api/openapi.yaml.
 	{ ignores: ['web/src/lib/data/api-schema.d.ts'] },
 	{
-		files: [`${layers}/*.{js,ts,svelte}`],
+		files: [sources],
 		languageOptions: { parser: tsParser },
 		linterOptions: { noInlineConfig: true },
 		plugins: { boundaries },
@@ -27,9 +32,17 @@ export default [
 			'import/resolver': { typescript: true },
 			'boundaries/elements': [
 				{ type: 'route', pattern: 'web/src/routes' },
-				{ type: 'feature', pattern: 'web/src/lib/features' },
+				{
+					type: 'feature',
+					pattern: 'web/src/lib/features/*',
+					capture: ['name'],
+				},
 				{ type: 'data', pattern: 'web/src/lib/data' },
 				{ type: 'ui', pattern: 'web/src/lib/ui' },
+				// Everything else. A file in no element is not checked at all, and
+				// these must still enter a feature by its index.ts. Last, so the
+				// layers above win.
+				{ type: 'unmoved', pattern: 'web/src' },
 			],
 		},
 		rules: {
@@ -56,13 +69,28 @@ export default [
 							},
 							message: 'ui takes only types from data; write `import type`',
 						},
+						// A dependency between two files of one feature is not checked,
+						// so these two see only imports that cross into a feature.
+						{
+							disallow: {
+								to: {
+									element: { type: 'feature', fileInternalPath: '!index.ts' },
+								},
+							},
+							message: 'import a feature through its index.ts',
+						},
+						{
+							from: { element: { type: 'feature' } },
+							disallow: { to: { element: { type: ['feature', 'route'] } } },
+							message: 'a feature imports no other feature and no route',
+						},
 					],
 				},
 			],
 		},
 	},
 	{
-		files: [`${layers}/*.svelte`],
+		files: ['web/src/**/*.svelte'],
 		languageOptions: {
 			parser: svelteParser,
 			parserOptions: { parser: tsParser },

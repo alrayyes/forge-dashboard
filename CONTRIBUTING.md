@@ -528,11 +528,13 @@ skipped without a word.
   (`web/src/routes/(app)/settings`) is where the signed-in owner sets
   their tokens and theme. There is no admin page.
 - `web/src/lib` is moving into layers, and code in them imports only downward:
-  routes, then `features/<name>`, then `data` or `ui`. `data` and `ui` import no
-  feature and no route, `data` imports nothing from `ui`, and `ui` takes only
-  types from `data`, written as `import type`. Files that haven't moved yet are
-  free in both directions. `bun run lint:layers` checks the `data` and `ui`
-  rules with ESLint, which does nothing else here, since Biome stays the linter.
+  routes, then `features/<name>`, then `data` or `ui`. A feature has one entry
+  file, `index.ts`, which every importer uses, and imports no other feature and
+  no route. `data` and `ui` import no feature and no route, `data` imports
+  nothing from `ui`, and `ui` takes only types from `data`, written as
+  `import type`. Files that haven't moved yet are otherwise free in both
+  directions. `bun run lint:layers` checks these rules with ESLint, which does
+  nothing else here, since Biome stays the linter.
   A relaxation goes in `eslint.config.mjs` with its reason, and inline comments
   can't switch a rule off.
 - `cmd/forge-dashboard` is the composition root: reads environment

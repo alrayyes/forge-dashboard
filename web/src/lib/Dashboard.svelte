@@ -121,7 +121,6 @@
   import {
     labelKey,
     repoName,
-    initialOf,
     choiceText,
     type PickChoice,
     pickImageNode,
@@ -180,8 +179,8 @@
     primaryAction,
   } from "#lib/allowed-actions.js";
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
-  import { avatarSrc, drawOverInitial, noteImageFailed } from "#lib/avatar.js";
-  import { profileHref } from "#lib/profile-link.js";
+  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { createRowCells } from "#lib/features/rows/index.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
@@ -779,15 +778,6 @@
     };
 
     // ---- formatting ----
-    // A caption over the value: the row is a two-line card, so a header row
-    // would sit far from the cells it names (#1109).
-    function timeCell(cls: string, label: string, iso: string): HTMLElement {
-      const cell = el("div", cls);
-      cell.appendChild(el("span", "time-label", label));
-      cell.appendChild(el("span", "time-value", relativeTime(iso)));
-      return cell;
-    }
-
     // No optional (`?`) parameters here on purpose: Svelte's own
     // Rolldown-based build parser (distinct from svelte-check's full TS
     // language service, which accepts either form) rejects a plain
@@ -953,6 +943,7 @@
     }
 
     const titleHover = createTitleHover();
+    const rowCells = createRowCells({ ago: relativeTime, titleHover });
 
     function titleCell(
       item: FilterableItem & { number: number; url: string; draft?: boolean },
@@ -3541,47 +3532,8 @@
       }
 
       const meta = el("div", "row-meta");
-      const authorCell = el("div", "author");
-      // Always its own span: the ellipsis and the hover text need an element
-      // that overflows, which the inline-flex link around bare text is not.
-      const nameSpan = el("span", "author-name", item.author);
-      if (item.author) titleHover.track(nameSpan, item.author);
-      authorCell.appendChild(nameSpan);
-      const avatar = avatarSrc(
-        item.forge,
-        (item as PullRequestItem | IssueItem).authorAvatarUrl,
-      );
-      if (item.author) {
-        // Decorative: the name beside it already says who. The box is 20px
-        // whether it holds the image or the initial, so every name starts at
-        // the same x (#3868). The initial is always drawn and the image sits
-        // over it, so a redrawn row is never an empty box (#5124).
-        const box = el("span", "author-avatar avatar-placeholder");
-        box.setAttribute("aria-hidden", "true");
-        box.dataset.initial = initialOf(item.author);
-        if (avatar) drawOverInitial(box, avatar, "author-avatar", 20);
-        authorCell.classList.add("has-avatar");
-        authorCell.replaceChildren(box, nameSpan);
-      }
-      // The avatar and the name are one link to the person's page on the
-      // forge, not two links to the same place. It sits above the row's
-      // stretched title link, so clicking it never opens the row's dialog.
-      const profile = profileHref(
-        (item as PullRequestItem | IssueItem).authorUrl,
-      );
-      if (profile) {
-        const link = el("a", "author-link") as HTMLAnchorElement;
-        link.href = profile;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        // No aria-label: the link's name is the visible name, as WCAG 2.5.3
-        // (label in name) and the person's own name ask.
-        link.append(...Array.from(authorCell.childNodes));
-        authorCell.replaceChildren(link);
-      }
-      meta.appendChild(authorCell);
-      meta.appendChild(timeCell("created", "Created", item.createdAt));
-      meta.appendChild(timeCell("updated", "Updated", item.updatedAt));
+      // The author, Created and Updated cells.
+      rowCells.draw(meta, item as PullRequestItem | IssueItem);
       if (isPR) {
         const pr = item as PullRequestItem;
         // One cell, possibly several pills — keeps .row's fixed
@@ -6761,6 +6713,7 @@
           buildRow(item, false, handleLabelClick, sharedState.shared.label),
         );
       }
+      rowCells.prune();
     }
 
     function reconcileIssues(): boolean {
@@ -9258,6 +9211,7 @@
         const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
         container.innerHTML = "";
         titleHover.prune();
+        rowCells.prune();
 
         const groupBy = groupByFor(visible);
         if (groupBy) {
@@ -11388,6 +11342,7 @@
       destroyed = true;
       Filters.leavePage(page);
       titleHover.destroy();
+      rowCells.destroy();
       picks.destroy();
       stopTimezone();
       document.removeEventListener("keydown", onSlashShortcut);
