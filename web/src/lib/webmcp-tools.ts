@@ -8,6 +8,7 @@
 // https://github.com/alrayyes/forge-dashboard/issues/1503
 
 import { type CheckFeedMessage, checkFeed, type Subject } from './check-feed';
+import type { Schema, Unchecked } from './data/api.js';
 import { forgeIds, forgeListText, isKnownForge } from './forges';
 import {
   type MainBranches,
@@ -206,7 +207,7 @@ async function failure(res: Response): Promise<string> {
   const generic = `backend answered ${res.status}`;
   if (res.status < 400 || res.status >= 500) return generic;
   try {
-    const body = (await res.json()) as { error?: unknown };
+    const body = (await res.json()) as Unchecked<'Error'>;
     if (typeof body.error === 'string') {
       const text = clip(
         body.error.replace(UNSAFE_CHARS, ' ').trim(),
@@ -227,7 +228,7 @@ async function failure(res: Response): Promise<string> {
 // nothing else. The summary is already redacted by the server; the list is a
 // second lock, so a field added to the endpoint later (a token, say) stays out
 // until it is added here.
-const SETTINGS_FIELDS = [
+const SETTINGS_FIELDS: (keyof Schema<'SettingsSummary'>)[] = [
   'githubUsername',
   'githubTokenSet',
   'githubAppInstallationId',

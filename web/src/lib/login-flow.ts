@@ -1,4 +1,4 @@
-import type { Unchecked } from './data/api.js';
+import type { Schema, Unchecked } from './data/api.js';
 
 /** An error from the auth API that keeps the HTTP status it came with. */
 export class ApiError extends Error {
@@ -21,7 +21,7 @@ export class ApiError extends Error {
 export function failedRequest(
   res: Response,
   fallback: string,
-  body: { error?: string },
+  body: Partial<Schema<'Error'>>,
 ): ApiError {
   const header = res.headers.get('Retry-After') ?? '';
   const seconds = /^\d+$/.test(header) ? Number(header) : undefined;
