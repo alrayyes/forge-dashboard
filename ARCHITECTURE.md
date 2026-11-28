@@ -52,6 +52,12 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
+- **The dashboard page's data** lives under `web/src/lib/data/`.
+  `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
+  server advises, and the stream. Each answer goes to one handler,
+  `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
+  the page draws from. `row-holds.ts` decides which of those rows the board
+  shows now and which wait until nothing is being disturbed.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.
@@ -272,8 +278,8 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   than a real dependency the page needs. Where it's present, it lets an
   in-browser AI agent fetch the same data the page itself renders.
   `get_dashboard` calls the page's own already-authenticated fetch layer
-  (`fetchDashboardData()`) directly, the same request `/api/v1/dashboard`
-  already answers; the others call their endpoint the same way
+  (`read()` in `web/src/lib/data/dashboard-feed.ts`) directly, the same request
+  `/api/v1/dashboard` already answers; the others call their endpoint the same way
   (`list_queued_actions` returns `GET /api/v1/queued-actions` under a
   `queuedActions` key, as the server's tool of that name does; `get_settings`
   returns `GET /api/v1/settings/summary`, the same body as the server's tool,

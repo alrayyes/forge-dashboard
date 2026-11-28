@@ -51,7 +51,12 @@
   );
 
   import { onMount, tick } from "svelte";
-  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
+  import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
+  import {
+    DashboardStore,
+    type SnapshotPage,
+  } from "#lib/data/dashboard-store.svelte.js";
+  import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
     type DetailsStatus,
@@ -112,12 +117,7 @@
     setSort,
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
-  import {
-    choicesChange,
-    landShown,
-    offerAction,
-    shownList,
-  } from "#lib/shown-list.js";
+  import { offerAction } from "#lib/shown-list.js";
   import {
     labelKey,
     repoName,
@@ -163,11 +163,7 @@
     firstRefreshPending,
     hasTimestamp,
   } from "#lib/first-refresh.js";
-  import {
-    BackendStatusError,
-    dashboardReadFailureMessage,
-  } from "#lib/dashboard-read-error.js";
-  import { adviseReadIntervalMs } from "#lib/read-interval.js";
+  import { dashboardReadFailureMessage } from "#lib/dashboard-read-error.js";
   import {
     firstRefresh,
     setFirstRefresh,
@@ -614,21 +610,11 @@
   }) => void = () => {};
   let repoTracked: (forge: string, repo: string) => boolean = () => false;
 
-  // The Issues settings (#1630). The server applies them to what it sends, so
-  // this page only stops drawing the two fields they replace and says how many
-  // issues they hid. The fields stay hidden until the first snapshot says, so a
-  // field that is about to go never flashes in.
-  // True until the server says this viewer's first refresh has finished
-  // (#1672): the lists draw a skeleton instead of themselves or an empty state.
-  // False while the snapshot's time is the zero time, so no "updated ... ago"
-  // is drawn for a moment that never was.
-  let refreshedKnown = $state(false);
-  // The live control's two facts (#3699): whether updates are held, and the
-  // time of the snapshot on screen. The time moves only with a snapshot, so a
-  // failed refresh leaves it where it was.
+  // The latest the server said, written by one handler
+  // (data/dashboard-store.svelte.ts). The markup below draws from it.
+  const dashboard = new DashboardStore<Forge, PullRequestItem, IssueItem>();
+  // Whether updates are held, for the live control.
   let livePaused = $state(false);
-  let liveUpdatedAt = $state<string | null>(null);
-  let heldUpdatedAt: string | null = null;
   let togglePause: () => void = () => {};
   // How old a row is, in the page's own words.
   function relativeTime(iso: string): string {
@@ -643,23 +629,25 @@
 
   // What the toolbar's health chips draw; the live region is separate.
   let healthForges = $state.raw<Forge[]>([]);
+  // True until the server says this viewer's first refresh has finished
+  // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
-  let issueSettingsKnown = $state(false);
-  let settingsHideDependencyDashboard = $state(false);
-  let settingsIgnoreTitles = $state(false);
-  let settingsHiddenIssues = $state(0);
 
   // The issue rules the page filters by: its own saved values, except for a
   // field the settings replace. That one is ignored, not cleared, so it comes
   // back when the setting is turned off.
   function withSettings(extra: Record<string, string>): Record<string, string> {
-    if (!settingsHideDependencyDashboard && !settingsIgnoreTitles) return extra;
+    if (
+      !dashboard.settingsHideDependencyDashboard &&
+      !dashboard.settingsIgnoreTitles
+    )
+      return extra;
     return {
       ...extra,
-      ...(settingsHideDependencyDashboard
+      ...(dashboard.settingsHideDependencyDashboard
         ? { hideDependencyDashboard: "1" }
         : {}),
-      ...(settingsIgnoreTitles ? { hideTitleRegex: "" } : {}),
+      ...(dashboard.settingsIgnoreTitles ? { hideTitleRegex: "" } : {}),
     };
   }
 
@@ -681,18 +669,27 @@
     // anything still running would draw this view's pull requests onto the
     // next page (#1259).
     let destroyed = false;
-    // How long to wait between reads of the snapshot. The server says so in
-    // every snapshot (readIntervalSeconds, #809), so the page keeps no
-    // interval of its own; this is only the wait before the first answer
-    // has arrived, e.g. when that first read failed.
-    let readIntervalMs = 10_000;
-    // Counts the snapshot fetches started so far, so a queued bot rebase
-    // can tell a fetch begun before its click from one begun after (#691).
-    let requestSeq = 0;
-    // When the background poll next fires — what the queued-action
-    // banner's countdown reads, so it tracks the real cadence instead of
-    // a number hard-coded beside the interval. Re-armed by schedulePoll.
-    let nextPollAt = Date.now() + readIntervalMs;
+    // Everything that fetches or streams the dashboard. Whatever arrives, and
+    // by whichever of those ways, goes through applySnapshot.
+    const feed = createDashboardFeed<DashboardSnapshot>({
+      withDrafts: (url) => withDrafts(url),
+      draftsOn: () => draftsOn(),
+      hasForges: () => dashboard.forges.length > 0,
+      apply: (data, userAsked, startedSeq) =>
+        applySnapshot(data, userAsked, startedSeq),
+      readFailed: (err, timedOut, retry) => {
+        // No answer means no flag: show the real state, not a skeleton that
+        // would never end.
+        settleFirstRefresh();
+        showError(dashboardReadFailureMessage(err, timedOut), retry);
+      },
+      sessionExpired: () => {
+        window.location.href = "/login.html";
+      },
+      streamUrl: (url) => checkFeed.streamUrl(url),
+      attachStream: (source) =>
+        checkFeed.attach(source as unknown as FeedSource),
+    });
 
     // Per-pull-request action feedback (#714): inline row lines, toasts
     // and the Activity panel. State lives here, outside the DOM, so it
@@ -778,8 +775,6 @@
       cancelled: "Cancelled",
       none: "No checks",
     };
-
-    let lastGeneratedAt: string | null = null;
 
     // ---- formatting ----
     // A caption over the value: the row is a two-line card, so a header row
@@ -869,7 +864,7 @@
       // doesn't ask again (#5124).
       const logo = avatarSrc(
         item.forge,
-        reposByKey.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
+        dashboard.repos.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
       );
       if (logo) {
         const img = el("img", "repo-logo") as HTMLImageElement;
@@ -1072,7 +1067,7 @@
     // merge state, auto-merge): the one rule a row's actions ask, given the
     // forge's health, never its name (#3994).
     function stateClaim(item: { forge: string }): RowClaim {
-      const earlier = carriedOverLock(lastForges, item.forge);
+      const earlier = carriedOverLock(dashboard.forges, item.forge);
       return rowClaim({
         kind: "state",
         lock: earlier?.lock ?? null,
@@ -1910,7 +1905,7 @@
       const list = el("ul", "stack-members");
       list.id = listId;
       list.hidden = true;
-      for (const member of Stacks.stackMembers(item, allPRs)) {
+      for (const member of Stacks.stackMembers(item, dashboard.pulls)) {
         const li = el("li", member.number === item.number ? "this" : "");
         li.appendChild(el("span", "num", `#${member.number}`));
         li.appendChild(document.createTextNode(` ${member.title}`));
@@ -2085,7 +2080,7 @@
       number: number;
     }): PullRequestItem | undefined {
       const key = prKey(item);
-      return allPRs.find((p) => prKey(p) === key);
+      return dashboard.pulls.find((p) => prKey(p) === key);
     }
 
     // A rerun the forge accepted is held until CI moves on (the pull request
@@ -2109,7 +2104,7 @@
     function evictRerunState() {
       for (const key of Object.keys(rerunState)) {
         const state = rerunState[key];
-        const live = allPRs.find((p) => prKey(p) === key);
+        const live = dashboard.pulls.find((p) => prKey(p) === key);
         if (!live) delete rerunState[key];
         else if (state.phase === "queued" && !rerunQueued(live))
           delete rerunState[key];
@@ -2182,7 +2177,7 @@
       if (proactiveReason)
         return lockedActionButton("Rerun failed checks", proactiveReason);
       // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(lastForges, item.forge);
+      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
       if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
       const phase = rerunQueued(item)
         ? "queued"
@@ -2426,7 +2421,7 @@
           // The row returns now, where it stood, and the snapshot after
           // brings it up to date; the dialog goes back to its normal state
           // once that is in.
-          restoreReopenedRow(item);
+          prRows.restoreReopened(item);
           return refreshBoard();
         })
         .then(() => {
@@ -2666,13 +2661,13 @@
       mentions: [],
     });
 
-    // From allIssues, which every page fills: the dialog opens on all of
-    // them, and rawIssues holds the Issues page's list only.
+    // From dashboard.issues, which every page fills: the dialog opens on all of
+    // them, and issueRows.raw holds the Issues page's list only.
     function listedIssue(
       forge: string,
       repo: string,
       number: number,
-      issues: IssueItem[] = allIssues,
+      issues: IssueItem[] = dashboard.issues,
     ): IssueItem | undefined {
       return issues.find(
         (i) => i.forge === forge && i.repo === repo && i.number === number,
@@ -2914,7 +2909,7 @@
       // hidden by a setting, a repo not tracked), it has only the reference,
       // and the dialog says plainly if the forge cannot show the issue.
       openIssueDialog(
-        findAddressedIssue(allIssues, wanted) ?? {
+        findAddressedIssue(dashboard.issues, wanted) ?? {
           ...wanted,
           title: `Issue #${issue.number}`,
           url: issue.url,
@@ -2962,14 +2957,14 @@
       const back = swapFocus(triggerId);
       afterDetailsClosed = () => {
         const pr = pullsView
-          ? allPRs.find((p) => sameAddress(wanted, p))
+          ? dashboard.pulls.find((p) => sameAddress(wanted, p))
           : undefined;
         if (pr) {
           openDetailsDialog(pr, back, drawnFallback(POPUP_CANDIDATES));
           return;
         }
         openIssueDialog(
-          findAddressedIssue(allIssues, wanted) ?? {
+          findAddressedIssue(dashboard.issues, wanted) ?? {
             ...wanted,
             title: `Issue #${ref.number}`,
             url: ref.url,
@@ -2986,11 +2981,11 @@
     // or it has an item on this page.
     function trackedRepo(forge: string, repo: string): boolean {
       const key = Filters.repoKey(forge, repo).toLowerCase();
-      for (const k of reposByKey.keys())
+      for (const k of dashboard.repos.keys())
         if (k.toLowerCase() === key) return true;
       const here = (i: { forge: string; repo: string }) =>
         i.forge === forge && i.repo.toLowerCase() === repo.toLowerCase();
-      return allPRs.some(here) || allIssues.some(here);
+      return dashboard.pulls.some(here) || dashboard.issues.some(here);
     }
 
     // One dialog at a time: the pull request's closes, then the issue's opens
@@ -3012,7 +3007,7 @@
       };
       const note = document.getElementById("issue-address-note");
       if (note) note.hidden = true;
-      const listed = allPRs.find((p) => sameAddress(wanted, p));
+      const listed = dashboard.pulls.find((p) => sameAddress(wanted, p));
       // On the Pull requests page a listed one gets the board's own dialog,
       // with its actions; elsewhere, or when the board leaves it out, it is
       // read only.
@@ -4084,7 +4079,7 @@
       // calls, so REST's budget decides them; auto-merge is a GraphQL
       // mutation and asks for that budget instead. An unreachable forge
       // (#1199) draws no controls, and one banner says why, once (#360, #755).
-      return forgeLockReason(lastForges, forgeName, { budget });
+      return forgeLockReason(dashboard.forges, forgeName, { budget });
     }
 
     // A forge whose budget is spent, or that can't be reached, is read-only
@@ -4105,7 +4100,8 @@
       budget: "rest" | "graphql" = "rest",
     ): string {
       // Every entry of the kind, but only the budget the action spends.
-      const limit = known ?? spentLimit(lastForges, forgeName, { budget });
+      const limit =
+        known ?? spentLimit(dashboard.forges, forgeName, { budget });
       return rateLimitReasonText(forgeLabelOf(forgeName), limit?.resetsAt);
     }
 
@@ -5280,33 +5276,6 @@
         readConfirmPause();
       }).observe(prRowsEl, { childList: true, subtree: true });
 
-    // Takes a pull request the server has just closed off the board, whatever
-    // holds the list back (a resting pointer, a waiting snapshot). Where it
-    // stood is kept, so a reopen can put it back before any refresh answers.
-    const droppedAt: Record<string, number> = {};
-    function dropClosedRow(key: string) {
-      const stays = (p: PullRequestItem) => prKey(p) !== key;
-      droppedAt[key] = prShown.items.findIndex((p) => !stays(p));
-      latestPRs = latestPRs?.filter(stays) ?? null;
-      rawPRs = rawPRs.filter(stays);
-      prShown.land(prShown.items.filter(stays));
-      keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-    }
-
-    // The way back from dropClosedRow, when the server has reopened it.
-    function restoreReopenedRow(item: PullRequestItem) {
-      const key = prKey(item);
-      const at = droppedAt[key];
-      delete droppedAt[key];
-      if (at === undefined || prShown.items.some((p) => prKey(p) === key))
-        return;
-      const next = prShown.items.slice();
-      next.splice(Math.min(Math.max(at, 0), next.length), 0, item);
-      rawPRs = [item, ...rawPRs];
-      prShown.land(next);
-      keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-    }
-
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
       const key = prKey(item);
       closeState[key] = { phase: "closing" };
@@ -5376,7 +5345,7 @@
           if (inDialog) showClosedInDialog(item);
           // The 204 is the forge's answer: the row leaves now, not when the
           // refresh below has asked every forge again (#3130).
-          dropClosedRow(key);
+          prRows.dropClosed(key);
           return refreshBoard();
         })
         .catch(async (err: ActionRequestError) => {
@@ -5841,7 +5810,7 @@
         prKey: prKey(item),
         action,
         states: dependabotActionState,
-        blockedReason: dependabotBlockedReason(lastForges, item.forge),
+        blockedReason: dependabotBlockedReason(dashboard.forges, item.forge),
         serverEntry: () =>
           findAction(
             item,
@@ -6078,27 +6047,29 @@
       ]);
     }
 
-    // Live updates land by themselves. prShown.items is what the board is
-    // showing; latestPRs is the newest snapshot's list that hasn't been
-    // applied yet. Each incoming snapshot is compared with what's shown:
-    //   - a row whose own content changed (CI, merge status, behind,
-    //     labels, title) is updated where it stands and marked briefly;
-    //     it never reorders or jumps the list;
-    //   - rows added, removed or reordered apply in one render, unless
-    //     the pointer rests on the list, in which case they wait and land
-    //     the moment it leaves;
-    //   - nothing is applied while an action is in flight, a menu or
-    //     another modal is open, or updates are paused. A refresh the user
-    //     asked for applies in full unless one of those holds.
-    // The open details dialog is not a hold: the board behind it keeps
-    // updating, and the dialog follows its own pull request.
-    const prShown = shownList<PullRequestItem>();
-    let latestPRs: PullRequestItem[] | null = null;
-    // The newest snapshot in the server's own order, so a sort change can
-    // go back to "Last activity" rather than re-sorting an already
-    // re-sorted list.
-    let rawPRs: PullRequestItem[] = [];
-    let latestIsUserAsked = false;
+    // Live updates land by themselves. What is shown, what waits and what
+    // holds it are in data/row-holds.ts; what follows is what the page sees
+    // and draws for it.
+    const prRows = createPullRows<PullRequestItem>({
+      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
+      listed: (item) =>
+        Filters.matchesFilters(item, true, sharedState.shared, sharedState.pr),
+      draw: (keepPage) =>
+        keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
+      adopt: () => prBoard.replaceItems(prRows.shown.items),
+      announce: (diff) => {
+        if (view !== "issues") announceListUpdate(diff);
+      },
+      offer: (change) => offerWhatIsShown(change),
+      idle: () => drawRowFolds(),
+      paused: () => updatesPaused(),
+      pointerOnList: () => pointerRestsOnList(),
+      frozen: () => interactionFreezesBoard(),
+      followDialog: (latest) => followDialogIn(latest),
+      dropFailures: (key) => feedback.dropFailedFor(key, ""),
+      refreshDialogChrome: () => refreshDialogChrome(),
+    });
+    const prShown = prRows.shown;
     // How many rows the filters leave on the current view, for the Filters
     // sheet's "Show N results" button (#828).
     let visibleResultCount = 0;
@@ -6106,17 +6077,26 @@
     // spread of repos or forges (#4680).
     let visibleRows: { forge: string; repo: string }[] = [];
 
-    // The issues page's counterpart. A change that would add, remove or
-    // move rows waits only while you're scrolled below the top, a control
-    // in the list has focus, the pointer rests on the list, another modal
-    // is open or updates are paused, then lands by itself. Otherwise it
-    // applies at once. A row whose own
-    // content changed is replaced where it stands, and a snapshot that
-    // changes nothing renders nothing.
-    const issueShown = shownList<IssueItem>();
-    let latestIssues: IssueItem[] | null = null;
-    let rawIssues: IssueItem[] = [];
-    let latestIssuesAsked = false;
+    const issueRows = createIssueRows<IssueItem>({
+      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
+      listed: (item) =>
+        Filters.matchesFilters(
+          item,
+          false,
+          sharedState.shared,
+          sharedState.issue,
+        ),
+      draw: () =>
+        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true)),
+      drawFirst: () => issueBoard.setItems(issueShown.items, true),
+      adopt: () => issueBoard.replaceItems(issueShown.items),
+      announce: (diff) => announceListUpdate(diff),
+      offer: (change) => offerWhatIsShown(change),
+      idle: () => drawRowFolds(),
+      holds: () => issuesHeld(),
+      replaceRows: (items) => replaceIssueRows(items),
+    });
+    const issueShown = issueRows.shown;
 
     // Whether a re-render now would be felt: a row action is in flight (or
     // an armed confirm waits for its second click), or a modal other than
@@ -6345,15 +6325,16 @@
       "show-drafts-toggle",
     ) as HTMLButtonElement | null;
     const draftsHiddenCount = document.getElementById("drafts-hidden-count");
-    let hiddenDrafts = 0;
     let syncDraftsPreference: () => void = () => {};
 
     function syncDraftsToggle() {
       showDraftsButton?.setAttribute("aria-pressed", String(draftsOn()));
       if (!draftsHiddenCount) return;
-      const shown = !draftsOn() && hiddenDrafts > 0;
+      const shown = !draftsOn() && dashboard.hiddenDrafts > 0;
       draftsHiddenCount.hidden = !shown;
-      draftsHiddenCount.textContent = shown ? `${hiddenDrafts} hidden` : "";
+      draftsHiddenCount.textContent = shown
+        ? `${dashboard.hiddenDrafts} hidden`
+        : "";
     }
 
     // ---- hide one pull request (#841) ----
@@ -6367,13 +6348,11 @@
     ) as HTMLButtonElement | null;
     const hiddenPanel = document.getElementById("hidden-prs-panel");
     const hiddenList = document.getElementById("hidden-prs-list");
-    let hiddenPullRequests = 0;
-
     function syncHiddenToggle() {
       if (!hiddenToggle) return;
-      hiddenToggle.hidden = hiddenPullRequests === 0;
-      hiddenToggle.textContent = `Hidden (${hiddenPullRequests})`;
-      if (hiddenPullRequests === 0) setHiddenPanel(false);
+      hiddenToggle.hidden = dashboard.hiddenPullRequests === 0;
+      hiddenToggle.textContent = `Hidden (${dashboard.hiddenPullRequests})`;
+      if (dashboard.hiddenPullRequests === 0) setHiddenPanel(false);
     }
 
     function setHiddenPanel(open: boolean) {
@@ -6417,23 +6396,13 @@
     }
 
     function refreshSnapshot(): Promise<DashboardSnapshot | null> {
-      return fetch(withDrafts("/api/v1/dashboard/refresh"), {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      }).then((res) => (res.ok ? res.json() : null));
+      return feed.forcedSnapshot();
     }
 
     // The board asks the server again, so the row leaves or returns at once
     // instead of waiting for the pointer to leave the list.
     function refreshBoard(keepFocus = false): Promise<void> {
-      const seq = ++requestSeq;
-      return refreshSnapshot()
-        .then((data) => {
-          if (!data) return;
-          if (keepFocus) keepFocusAcross(() => applySnapshot(data, true, seq));
-          else applySnapshot(data, true, seq);
-        })
-        .catch(() => {});
+      return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
 
     // One message at a time, as a status for assistive tech. An Undo button
@@ -6505,7 +6474,7 @@
     // began after that write says the same or answers on its own. A read that
     // began earlier is stale and would draw the old value again. null is the
     // reset to the repo's setting, whose value this page does not know.
-    // requestSeq is shared by every request (polls, hides, refreshes), so a
+    // The feed's seq is shared by every request (polls, hides, refreshes), so a
     // later read whose snapshot still predates the write is trusted too. That
     // is the trade: it rests on the server finishing its write before it
     // serves any read that arrives after the 204.
@@ -6549,7 +6518,7 @@
       enabled: boolean | null,
     ) {
       const key = prKey(item);
-      autoUpdateChoices[key] = { enabled, seq: requestSeq };
+      autoUpdateChoices[key] = { enabled, seq: feed.seq };
       const patch = (list: PullRequestItem[]) => {
         for (const p of list) {
           if (prKey(p) !== key || !p.autoUpdate || p.autoUpdate.unavailable)
@@ -6558,9 +6527,8 @@
         }
       };
       patch([item]);
-      patch(allPRs);
-      patch(rawPRs);
-      patch(latestPRs ?? []);
+      patch(dashboard.pulls);
+      prRows.copies().forEach(patch);
     }
 
     function postAutoUpdate(
@@ -6751,42 +6719,19 @@
 
     // Applies whatever is pending (or just re-sorts what's shown) without
     // rendering; the caller renders once. Called before any user-driven
-    // filter, sort or page change.
-    // A failure line is attached to its row, so it goes when the row does:
-    // when the board actually drops the pull request, not when one snapshot
-    // happens to leave it out while the row is still on screen (#918).
-    function retireFailuresOfRemoved(next: PullRequestItem[]) {
-      const keep = new Set(next.map((p) => prKey(p)));
-      for (const p of prShown.items)
-        if (!keep.has(prKey(p))) feedback.dropFailedFor(prKey(p), "");
-    }
-
-    // offer: false when the caller offers the choices itself, after this.
+    // filter, sort or page change. offer: false when the caller offers the
+    // choices itself, after this.
     function applyPendingNow(offer = true) {
-      const sorted = Filters.sortItems(rawPRs, sharedState.view.sort);
-      retireFailuresOfRemoved(sorted);
-      landShown(prShown, sorted, offer, offerWhatIsShown);
-      prBoard.replaceItems(prShown.items);
-      latestPRs = null;
-      latestIsUserAsked = false;
+      prRows.applyPending(offer);
     }
 
     function applyPendingIssuesNow(offer = true) {
-      landShown(
-        issueShown,
-        Filters.sortItems(rawIssues, sharedState.view.sort),
-        offer,
-        offerWhatIsShown,
-      );
-      issueBoard.replaceItems(issueShown.items);
-      latestIssues = null;
-      latestIssuesAsked = false;
+      issueRows.applyPending(offer);
     }
 
     // Below the top (a little slack for a resting scroll position) or a
     // control in the list has focus: rows must not move under the reader.
-    function issuesHoldBoard(userAsked: boolean): boolean {
-      if (userAsked) return false;
+    function issuesHeld(): boolean {
       const scrolled = window.scrollY > 8;
       const focusInList = Boolean(
         document.activeElement?.closest("#issue-rows"),
@@ -6816,97 +6761,9 @@
       }
     }
 
-    // Whether the issues board has been drawn at least once. With no issues the
-    // first snapshot has nothing to add, so without this the empty state would
-    // never show (#1228).
-    let issuesDrawn = false;
-
-    // Returns true when it rendered the board.
     function reconcileIssues(): boolean {
-      const before = issueShown.items;
-      const wasLanded = issueShown.landed;
-      const rendered = settleIssues();
-      if (!rendered) drawRowFolds();
-      if (before.length > 0 || wasLanded)
-        offerWhatIsShown(choicesChange(before, issueShown.items));
-      return rendered;
+      return issueRows.reconcile();
     }
-
-    function settleIssues(): boolean {
-      if (!latestIssues) {
-        return false;
-      }
-      const userAsked = latestIssuesAsked || issueShown.items.length === 0;
-      // Only what the list would show counts: a change to an issue the
-      // filters or the hidden-by-default housekeeping flag keep off screen
-      // moves nothing, so it waits for nothing (#1198).
-      const onList = (items: IssueItem[]) =>
-        items.filter((item) =>
-          Filters.matchesFilters(
-            item,
-            false,
-            sharedState.shared,
-            sharedState.issue,
-          ),
-        );
-      const diff = Filters.diffItems(
-        onList(issueShown.items),
-        onList(latestIssues),
-      );
-      const structural = diff.added + diff.removed + diff.moved;
-
-      if (structural === 0 && diff.changed.length === 0) {
-        // Nothing on screen differs, but the rows off screen may. Keep them
-        // current so a filter change later shows fresh data, without drawing.
-        issueShown.land(latestIssues);
-        latestIssues = null;
-        if (!issuesDrawn) {
-          issuesDrawn = true;
-          issueBoard.setItems(issueShown.items, true);
-
-          return true;
-        }
-        issueBoard.replaceItems(issueShown.items);
-
-        return false;
-      }
-      const held = issuesHoldBoard(userAsked);
-      if (!held && (structural > 0 || userAsked)) {
-        if (!userAsked) announceListUpdate(diff);
-        issueShown.land(latestIssues);
-        latestIssues = null;
-        latestIssuesAsked = false;
-        issuesDrawn = true;
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true));
-
-        return true;
-      }
-      // Anything else lands only as content changes, each row where it
-      // stands; structural changes (held here) land when the hold lifts.
-      if (diff.changed.length > 0) {
-        const fresh = new Map(latestIssues.map((i) => [prKey(i), i]));
-        const changed = issueShown.items
-          .filter((i) => diff.changed.includes(prKey(i)))
-          .map((i) => fresh.get(prKey(i)) ?? i);
-        issueShown.land(issueShown.items.map((i) => fresh.get(prKey(i)) ?? i));
-        replaceIssueRows(changed);
-      }
-      if (structural === 0) latestIssues = null;
-
-      return diff.changed.length > 0;
-    }
-
-    function ingestIssues(issues: IssueItem[], userAsked: boolean) {
-      rawIssues = issues;
-      latestIssues = Filters.sortItems(issues, sharedState.view.sort);
-      latestIssuesAsked = latestIssuesAsked || userAsked;
-      reconcileIssues();
-    }
-
-    // Pull requests whose bot request a snapshot just moved on (#787). The
-    // row already says so, so its data has to agree even while another
-    // row's action holds the board.
-    const botResolvedKeys = new Set<string>();
 
     // Redraws rows without dropping the button the user is on: a request's
     // record arriving changes the row's data (#982) but not what the
@@ -7067,136 +6924,29 @@
         renderBoth();
     }
 
-    // Returns true when it rendered the board.
+    // Lets the open details dialog see the newest list, held or not, so it is
+    // never left saying "gone" once its pull request is back.
+    function followDialogIn(latest: PullRequestItem[]): string | null {
+      if (dialogKey === null) return null;
+      const key = dialogKey;
+      const fresh = latest.find((p) => prKey(p) === key);
+      dialogGone = !fresh;
+      // The board behind the dialog may be held, so this reads the newest
+      // snapshot: a later updatedAt means the details on show are stale.
+      if (fresh && fresh.updatedAt > dialogUpdatedAt) {
+        const seen = fresh.updatedAt;
+        dialogUpdatedAt = seen;
+        // A refresh that failed is tried again on the next snapshot.
+        void detailsDialog?.reload().then((ok) => {
+          if (!ok && dialogUpdatedAt === seen) dialogUpdatedAt = "";
+        });
+      }
+
+      return key;
+    }
+
     function reconcilePRs(): boolean {
-      const before = prShown.items;
-      const wasLanded = prShown.landed;
-      const rendered = settlePRs();
-      if (!rendered) drawRowFolds();
-      if (before.length > 0 || wasLanded)
-        offerWhatIsShown(choicesChange(before, prShown.items));
-      return rendered;
-    }
-
-    function settlePRs(): boolean {
-      if (!latestPRs) {
-        return false;
-      }
-      // Whether the newest snapshot still has the open dialog's pull request,
-      // held or not, so it is never left saying "gone" once it is back.
-      if (dialogKey !== null) {
-        const key = dialogKey;
-        const fresh = latestPRs.find((p) => prKey(p) === key);
-        dialogGone = !fresh;
-        // The board behind the dialog may be held, so this reads the newest
-        // snapshot: a later updatedAt means the details on show are stale.
-        if (fresh && fresh.updatedAt > dialogUpdatedAt) {
-          const seen = fresh.updatedAt;
-          dialogUpdatedAt = seen;
-          // A refresh that failed is tried again on the next snapshot.
-          void detailsDialog?.reload().then((ok) => {
-            if (!ok && dialogUpdatedAt === seen) dialogUpdatedAt = "";
-          });
-        }
-      }
-      // A refresh the user asked for (Refresh now, or the one after their own
-      // merge) lands in full even with the pointer on the list: they just
-      // clicked a row, and what they are waiting to see is that row's outcome
-      // (gone, merged). Holding it would leave a merged pull request on screen.
-      const userAsked = latestIsUserAsked || prShown.items.length === 0;
-      const diff = Filters.diffItems(prShown.items, latestPRs);
-      const structural = diff.added + diff.removed + diff.moved;
-      const held = interactionFreezesBoard() || (updatesPaused() && !userAsked);
-
-      if (held) {
-        // Rows stay where they are, but a row a bot just acted on takes
-        // its fresh data in place: otherwise it reads "Rebasing…" next to
-        // a stale "Out of date" until the other row's action ends (#787).
-        const fresh = new Map(latestPRs.map((p) => [prKey(p), p]));
-        // The open dialog shows its own pull request as it is now; only the
-        // list behind it waits.
-        const settled = prShown.items.filter(
-          (p) =>
-            (botResolvedKeys.has(prKey(p)) ||
-              (prKey(p) === dialogKey && diff.changed.includes(prKey(p)))) &&
-            fresh.has(prKey(p)),
-        );
-        botResolvedKeys.clear();
-        if (settled.length > 0) {
-          const settledKeys = new Set(settled.map(prKey));
-          prShown.land(
-            prShown.items.map((p) =>
-              settledKeys.has(prKey(p)) ? (fresh.get(prKey(p)) ?? p) : p,
-            ),
-          );
-          keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-        }
-
-        refreshDialogChrome();
-
-        return settled.length > 0;
-      }
-      botResolvedKeys.clear();
-      if (userAsked) {
-        // Retiring a failure can settle the board itself, which empties
-        // latestPRs, so the snapshot is held in hand first (#3931).
-        const next = latestPRs;
-        retireFailuresOfRemoved(next);
-        prShown.land(next);
-        latestPRs = null;
-        latestIsUserAsked = false;
-        keepFocusAcross(() => prBoard.setItems(prShown.items));
-
-        return true;
-      }
-      if (structural > 0 && !pointerRestsOnList()) {
-        // Rows came, went or moved and nothing would be disturbed: the whole
-        // snapshot lands in one render. Only
-        // what the filters show is announced.
-        const onList = (items: PullRequestItem[]) =>
-          items.filter((item) =>
-            Filters.matchesFilters(
-              item,
-              true,
-              sharedState.shared,
-              sharedState.pr,
-            ),
-          );
-        const shownDiff = Filters.diffItems(
-          onList(prShown.items),
-          onList(latestPRs),
-        );
-        const next = latestPRs;
-        retireFailuresOfRemoved(next);
-        prShown.land(next);
-        latestPRs = null;
-        keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-        if (view !== "issues") announceListUpdate(shownDiff);
-
-        return true;
-      }
-      // Otherwise only content changes land, each row where it stands;
-      // rows added, removed or moved wait for the pointer to leave.
-      if (diff.changed.length > 0) {
-        const fresh = new Map(latestPRs.map((p) => [prKey(p), p]));
-        prShown.land(prShown.items.map((p) => fresh.get(prKey(p)) ?? p));
-        keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-      }
-      if (structural === 0) latestPRs = null;
-
-      return diff.changed.length > 0;
-    }
-
-    function ingestPRs(
-      prs: PullRequestItem[],
-      userAsked: boolean,
-      botChanged: Set<string>,
-    ) {
-      for (const key of botChanged) botResolvedKeys.add(key);
-      rawPRs = prs;
-      latestPRs = Filters.sortItems(prs, sharedState.view.sort);
-      latestIsUserAsked = latestIsUserAsked || userAsked;
-      reconcilePRs();
+      return prRows.reconcile();
     }
 
     // Every merge/update-branch/Dependabot/Renovate/menu call site
@@ -7338,7 +7088,8 @@
 
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
-        blockedReason: (forge) => dependabotBlockedReason(lastForges, forge),
+        blockedReason: (forge) =>
+          dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
       });
     }
@@ -7729,7 +7480,7 @@
         probe: (item) => rerunProbes.get(rerunProbeKey(item)),
         lockReason: (forge) =>
           proactiveActionLockReason(forge)?.reason ??
-          rerunBlockedLock(lastForges, forge)?.reason,
+          rerunBlockedLock(dashboard.forges, forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -8575,7 +8326,7 @@
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
         proactiveActionLockReason(item.forge)?.reason ?? "",
-        rerunBlockedLock(lastForges, item.forge)?.reason ?? "",
+        rerunBlockedLock(dashboard.forges, item.forge)?.reason ?? "",
       ]);
     }
 
@@ -8626,7 +8377,7 @@
           "",
         );
       const wrap = el("div", "pipeline-rerun");
-      const noRoute = rerunBlockedLock(lastForges, item.forge);
+      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
       if (noRoute) {
         const why = el("p", "pipeline-rerun-status");
         why.setAttribute("role", "status");
@@ -8775,9 +8526,9 @@
     // One object for forge/repo/label/author/title/created/updated/
     // groupBy, applied to both boards at once, plus the two fields with
     // no equivalent on the other entity type (status,
-    // hideDependencyDashboard). allPRs/allIssues is the pool the shared
-    // bar's dynamic controls (repo/author/label/title) are populated
-    // from — only the current page's own entity type (#1071), though a
+    // hideDependencyDashboard). The store's pulls and issues are the pool
+    // the shared bar's dynamic controls (repo/author/label/title) are
+    // populated from — only the current page's own entity type (#1071), though a
     // picked filter still applies to both boards, so it carries over.
     const sharedState = Filters.loadState();
     // A saved pick cut to fit the limits is said once, not left quietly smaller.
@@ -8805,20 +8556,6 @@
     }
     // The cookie has every pick, including ones an earlier page held back.
     Filters.releaseAllHeld();
-    let allPRs: PullRequestItem[] = [];
-    // repos[] from the last snapshot, keyed forge+fullName, for the host
-    // chip and sync status on a "Group by repository" header (#679).
-    let reposByKey = new Map<string, Filters.RepoRef>();
-    let allIssues: IssueItem[] = [];
-    // True once a snapshot has said how many rows there are (#3670).
-    let listKnown = false;
-    // The latest snapshot's own forges array — mergeActionCell/
-    // updateBranchActionCell read this to pre-emptively lock a row's
-    // action button when its forge is unreachable or its rate-limit
-    // budget is already exhausted.
-    let lastForges: Forge[] = [];
-    // The server's word that it restarted in the last few minutes (#3554).
-    let recentlyStarted = false;
     let sharedControlsRestored = false;
     // The server's copy has been asked for and answered (or failed). A pick
     // rewritten before that is saved after, so the cookie's version doesn't
@@ -8876,7 +8613,7 @@
     // offers nothing (#2196).
     function itemsOnScreen(): FilterableItem[] {
       const landed = pullsView ? prShown.landed : issueShown.landed;
-      if (!landed) return pullsView ? allPRs : allIssues;
+      if (!landed) return pullsView ? dashboard.pulls : dashboard.issues;
       return pullsView ? prShown.items : issueShown.items;
     }
 
@@ -8988,7 +8725,7 @@
     // user's own, and clears it for good.
     // The Label filter's control, mounted once the shared bar exists.
     const picks = new SharedPicks(
-      (key) => reposByKey.get(key)?.logoUrl,
+      (key) => dashboard.repos.get(key)?.logoUrl,
       (from) => focusFilterBar(from),
     );
 
@@ -9263,7 +9000,7 @@
         badge.appendChild(el("span", "dot"));
         badge.appendChild(document.createTextNode(forgeLabelOf(forge)));
         heading.appendChild(badge);
-        const info = reposByKey.get(Filters.repoKey(forge, repo));
+        const info = dashboard.repos.get(Filters.repoKey(forge, repo));
         const host = Filters.hostFromUrl(info?.url);
         if (host) heading.appendChild(el("span", "group-host", host));
         heading.appendChild(el("span", "group-name", repo));
@@ -9496,7 +9233,7 @@
         if (sharedState.view.sort !== "repo") return rows;
         if (Filters.groupChoices(rows).repo) return rows;
         const served = new Map(
-          (isPR ? rawPRs : rawIssues).map((item, i) => [
+          (isPR ? prRows.raw : issueRows.raw).map((item, i) => [
             Filters.itemKey(item),
             i,
           ]),
@@ -9747,10 +9484,7 @@
       announceText(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
-      if (!updatesPaused() && heldUpdatedAt) {
-        liveUpdatedAt = heldUpdatedAt;
-        heldUpdatedAt = null;
-      }
+      if (!updatesPaused()) dashboard.resume();
       if (!updatesPaused()) pipelineDialog?.resume();
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
@@ -9780,7 +9514,7 @@
           if (scrollFrame) return;
           scrollFrame = requestAnimationFrame(() => {
             scrollFrame = 0;
-            if (latestIssues) reconcileIssues();
+            if (issueRows.waiting) reconcileIssues();
           });
         },
         { passive: true },
@@ -10022,7 +9756,7 @@
     function syncFilterBar() {
       // Until a snapshot has said how many rows there are, the bar is not drawn
       // (#4276): it comes in once the list is known to have two or more.
-      if (!listKnown) return;
+      if (!dashboard.listKnown) return;
       syncSearch();
       syncListControls();
       Filters.offerFilterBar(
@@ -10154,8 +9888,9 @@
     function filtersAreDefault(): boolean {
       return Filters.filtersAreDefault(sharedState, {
         pullsView,
-        settingsHideDependencyDashboard,
-        settingsIgnoreTitles,
+        settingsHideDependencyDashboard:
+          dashboard.settingsHideDependencyDashboard,
+        settingsIgnoreTitles: dashboard.settingsIgnoreTitles,
       });
     }
 
@@ -10488,8 +10223,8 @@
       // Emptied in place: createBoard's own extraState closures captured
       // these objects at setup time.
       resetFilters(sharedState, {
-        hideDependencyDashboard: settingsHideDependencyDashboard,
-        ignoreTitles: settingsIgnoreTitles,
+        hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
+        ignoreTitles: dashboard.settingsIgnoreTitles,
       });
       syncQuickPills();
       syncAutoMerge();
@@ -10508,12 +10243,15 @@
       const hideDependencyDashboardCheckbox = document.getElementById(
         "issue-hide-dependency-dashboard",
       ) as HTMLInputElement | null;
-      if (hideDependencyDashboardCheckbox && !settingsHideDependencyDashboard)
+      if (
+        hideDependencyDashboardCheckbox &&
+        !dashboard.settingsHideDependencyDashboard
+      )
         hideDependencyDashboardCheckbox.checked = true;
       const hideTitleRegexInput = document.getElementById(
         "issue-hide-title-regex",
       ) as HTMLInputElement | null;
-      if (hideTitleRegexInput && !settingsIgnoreTitles)
+      if (hideTitleRegexInput && !dashboard.settingsIgnoreTitles)
         hideTitleRegexInput.value = "";
 
       updateSharedFilterOptions();
@@ -10673,7 +10411,7 @@
     function renderEarlierData() {
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
-      const kinds = earlierForges(prShown.items, lastForges);
+      const kinds = earlierForges(prShown.items, dashboard.forges);
       const banner = document.getElementById("unreachable-banner");
       const inBanner = banner?.dataset.forges?.split(" ") ?? [];
       const covered = kinds.some((kind) => inBanner.includes(kind));
@@ -10696,7 +10434,7 @@
       }
       const forges = others.map((kind) => ({
         label: forgeLabelOf(kind),
-        staleSince: lastForges
+        staleSince: dashboard.forges
           .filter((f) => f.forge === kind)
           .flatMap((f) => (f.staleSince ? [f.staleSince] : []))
           .sort((a, b) => Date.parse(a) - Date.parse(b))[0],
@@ -10729,7 +10467,7 @@
           .filter((a) => a.kind === "readonly")
           .map((a) => a.label),
       );
-      const down = lastForges.filter(
+      const down = dashboard.forges.filter(
         (f) => isOutage(f) && !readOnlyByLimit.has(forgeLabelOf(f.forge)),
       );
       if (down.length === 0) {
@@ -10741,7 +10479,7 @@
         effectiveZone(),
         ...down.map(
           (f) =>
-            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
+            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, dashboard.recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
         ),
       ].join(";");
       if (existing && existing.dataset.signature === signature) return;
@@ -10758,7 +10496,7 @@
           statusPageUrl: statusPageUrlOf(f.forge),
           errorKind: f.errorKind,
           staleSince: f.staleSince,
-          startupGap: isStartupGap(f, recentlyStarted),
+          startupGap: isStartupGap(f, dashboard.recentlyStarted),
           providerStatus: f.providerStatus,
           // A forge that answered with a 5xx is not unreachable, so it says
           // what it answered (#3527).
@@ -10988,7 +10726,7 @@
       window.clearTimeout(rateLimitResetTimer);
       rateLimitResetTimer = undefined;
       let soonest: number | null = null;
-      for (const f of lastForges) {
+      for (const f of dashboard.forges) {
         for (const limit of [f.rateLimitREST, f.rateLimitGraphQL]) {
           if (!isRateLimited(limit)) continue;
           const wait = msUntilReset(limit.resetsAt);
@@ -11008,7 +10746,7 @@
             delete state[key];
         }
       }
-      rateLimitAlerts = computeRateLimitAlerts(lastForges).filter(
+      rateLimitAlerts = computeRateLimitAlerts(dashboard.forges).filter(
         (a) => Date.parse(a.resetsAt) > Date.now(),
       );
       renderRateLimitBanner();
@@ -11101,7 +10839,7 @@
         posted: false,
         // The last fetch started before this click (#691): an answer to
         // it or to anything earlier can't show what the click did.
-        seq: requestSeq,
+        seq: feed.seq,
       };
     }
 
@@ -11116,7 +10854,7 @@
       const queued = stateMap[key]?.queued;
       if (!queued) return;
       queued.posted = true;
-      queued.seq = requestSeq;
+      queued.seq = feed.seq;
     }
 
     // What a snapshot says about one request: the server's record and the
@@ -11363,7 +11101,10 @@
     }
 
     function queuedCountdownText(): string {
-      const seconds = Math.max(0, Math.ceil((nextPollAt - Date.now()) / 1000));
+      const seconds = Math.max(
+        0,
+        Math.ceil((feed.nextPollAt - Date.now()) / 1000),
+      );
       // The snapshot is late, not lost: say so instead of "0s".
       return seconds === 0 ? "Refreshing…" : `Next refresh in ${seconds}s`;
     }
@@ -11377,33 +11118,11 @@
     // Shared by this button and every locked merge/update-branch row's
     // own "Retry" — a locked reason can only be known to have cleared by
     // asking the forge again right now, not by staring at data already
-    // on screen. POSTs, not the plain GET refresh() polls with — this
-    // forces a real re-fetch from the forge instead of possibly
-    // answering from a cache.
-    // Resolves to how many seconds the server wants this client to wait
-    // before forcing another one: the Retry-After of an answer given inside
-    // the refresh cooldown, which carries the current snapshot instead of a
-    // fetch. undefined when the server did fetch.
+    // on screen. Resolves to the cooldown's seconds, as refreshNow says.
     function refreshDashboardNow(
       keepFocus = false,
     ): Promise<number | undefined> {
-      const seq = ++requestSeq;
-      return fetch(withDrafts("/api/v1/dashboard/refresh"), {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      }).then((res) => {
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          throw new Error("session expired");
-        }
-        if (!res.ok) throw new Error(`backend answered ${res.status}`);
-        const wait = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
-        return res.json().then((data) => {
-          if (keepFocus) keepFocusAcross(() => applySnapshot(data, true, seq));
-          else applySnapshot(data, true, seq);
-          return wait >= 1 ? wait : undefined;
-        });
-      });
+      return feed.refreshNow(keepFocus ? keepFocusAcross : undefined);
     }
 
     // aria-disabled, not `disabled`, so the button keeps keyboard focus while
@@ -11482,286 +11201,143 @@
     // pull request and the controls that read the row current.
     function followOpenPipeline() {
       if (!pipelineDialogRowKey) return;
-      const now = allPRs.find((p) => prKey(p) === pipelineDialogRowKey);
+      const now = dashboard.pulls.find(
+        (p) => prKey(p) === pipelineDialogRowKey,
+      );
       if (now) pipelineItem = now;
       if (now && pipelineRerunLock.changed(pipelineRerunLockKey(now)))
         pipelineDialog?.redrawControls();
     }
 
+    // The page's part of the one handler, in the order the store asks.
+    const snapshotPage: SnapshotPage<
+      Forge,
+      PullRequestItem,
+      IssueItem,
+      DashboardSnapshot
+    > = {
+      kind: () => viewKind,
+      paused: () => updatesPaused(),
+      accept: () => clearError(),
+      forgesSent(data) {
+        feed.followReadInterval(data.readIntervalSeconds);
+        registerForgeCapabilities(data.forges);
+        refreshForgePills();
+        renderForgeHealth(data.forges || []);
+      },
+      forgesRead(recovered, data) {
+        // A forge that answers again gets its controls back, and one polite
+        // line saying so.
+        for (const f of recovered) {
+          const label = forgeLabelOf(f.forge);
+          feedback.notify({
+            title: "Forge",
+            message: `${label} is reachable again, actions available`,
+            announce: `${label} is reachable again, actions available`,
+          });
+        }
+        rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
+        renderRateLimitBanner();
+        scheduleRateLimitReset();
+
+        // A locked merge/update-branch reason only reflects what the
+        // forge said at the moment of the last attempt — re-derived here
+        // from this fresh snapshot instead of latching indefinitely. A
+        // lock whose root cause is still real reappears right away on the
+        // next render — proactiveActionLockReason already re-checks
+        // dashboard.forges fresh every time from the
+        // values the store just took — while one that's resolved simply
+        // doesn't.
+        clearStaleLocksOnSnapshot();
+        announceAutoMerged(data.autoMerged ?? []);
+        // The nav counts both kinds of pull request from the full list.
+        setFirstRefresh(data.firstRefreshDone);
+        setNavCounts(
+          data.navCounts,
+          data.firstRefreshDone,
+          data.mainBranchPage?.branches,
+          false,
+          data.pullRequests ?? [],
+        );
+      },
+      overlay(pulls, data, startedSeq) {
+        syncQueuedActions(data.queuedActions ?? []);
+        return withAutoUpdateChoices(pulls, startedSeq);
+      },
+      counted(pulls) {
+        Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
+        syncDraftsToggle();
+        syncHiddenToggle();
+      },
+      settle(pulls, startedSeq) {
+        // Only a snapshot that shows the request settled ends a queued bot
+        // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
+        // anyRowActionInFlight is consulted below, so a resolved row
+        // doesn't also hold the board back.
+        const botChanged = syncServerRequests(pulls, startedSeq);
+        if (
+          Object.values(cancelRenovateRebaseState).some(
+            (e) => e.phase === "cancelled",
+          )
+        ) {
+          const listingCancel = new Set(
+            pulls
+              .filter((p) => findAction(p, "cancel_renovate_rebase"))
+              .map(prKey),
+          );
+          settleCancelled(cancelRenovateRebaseState, (key) =>
+            listingCancel.has(key),
+          );
+        }
+        return botChanged;
+      },
+      pullsStored() {
+        // A pull request that left the snapshot starts its wait afresh if it
+        // comes back unknown (#4843).
+        const present = new Set(dashboard.pulls.map(prKey));
+        for (const key of statusUnknownSince.keys())
+          if (!present.has(key)) statusUnknownSince.delete(key);
+        followOpenPipeline();
+        evictRerunState();
+      },
+      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+        const issues = dashboard.issues;
+        updateSharedFilterOptions();
+        if (!sharedControlsRestored) {
+          sharedControlsRestored = true;
+          syncSharedControlsToState();
+        }
+        // Compared with what the board shows, then applied, updated in place
+        // or held until nothing is disturbed (data/row-holds.ts).
+        prRows.ingest(pulls, userAsked, botChanged);
+        // Rows that didn't change aren't redrawn, but their controls follow
+        // whether the forge can be reached (#1199).
+        if (reachabilityChanged) renderPRBoard();
+        if (addressed && !firstRefreshPending(data.firstRefreshDone))
+          void openAddressedPullRequest(pulls);
+        // A bot request changing state (picked up, finished, expired) changes
+        // the row's button, pill and line even when the pull request's own
+        // data didn't, so the board redraws for it (#707).
+        if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
+        if (view === "issues") issueRows.ingest(issues, userAsked);
+        else issueBoard.setItems(issues);
+        followIssueDialog(issues);
+        if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
+          openAddressedIssue(issues);
+      },
+    };
+
+    // Everything that brings a snapshot ends up here.
     function applySnapshot(
       data: DashboardSnapshot,
       userAsked = false,
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      // A refresh answer can land after a pushed snapshot that is newer than
-      // it, and would put back what the push already moved on from, such as
-      // a request drawn as queued again after it expired (#1124). An equal
-      // time is not older: a cooldown answer repeats the current snapshot.
-      if (
-        lastGeneratedAt &&
-        Date.parse(data.generatedAt) < Date.parse(lastGeneratedAt)
-      )
-        return;
-      clearError();
-      // The zero time a snapshot carries before the first refresh is no
-      // moment: keep the last real one and show no "updated ... ago" for it.
-      refreshedKnown = hasTimestamp(data.generatedAt);
-      if (refreshedKnown) {
-        lastGeneratedAt = data.generatedAt;
-        // The time is when the rows on screen were read: while updates are
-        // held it stays put, and Resume moves it to the newest snapshot.
-        if (liveUpdatedAt && updatesPaused() && !userAsked)
-          heldUpdatedAt = data.generatedAt;
-        else {
-          liveUpdatedAt = data.generatedAt;
-          heldUpdatedAt = null;
-        }
-      }
-      followReadInterval(data.readIntervalSeconds);
-
-      registerForgeCapabilities(data.forges);
-      refreshForgePills();
-      renderForgeHealth(data.forges || []);
-      const wasUnreachable = new Set(
-        lastForges.filter((f) => isUnreachable(f)).map((f) => f.forge),
-      );
-      // Starting up is locked like an outage, but nothing was lost, so
-      // coming out of it is not news.
-      const wasStarting = new Set(
-        lastForges.filter((f) => f.starting).map((f) => f.forge),
-      );
-      lastForges = data.forges || [];
-      recentlyStarted = data.recentlyStarted === true;
-      // Rows that didn't change aren't redrawn, but their controls follow
-      // whether the forge can be reached: a forge going down or coming back
-      // has to redraw them (#1199).
-      const reachabilityChanged = lastForges.some(
-        (f) =>
-          wasUnreachable.has(f.forge) !== isUnreachable(f) ||
-          // Starting up and then an outage are both unreachable, but the
-          // lock reason on the controls differs.
-          (wasStarting.has(f.forge) && !f.starting),
-      );
-      // A forge that answers again gets its controls back, and one polite
-      // line saying so.
-      for (const f of lastForges) {
-        if (isUnreachable(f) || !wasUnreachable.has(f.forge)) continue;
-        if (wasStarting.has(f.forge)) continue;
-        const label = forgeLabelOf(f.forge);
-        feedback.notify({
-          title: "Forge",
-          message: `${label} is reachable again, actions available`,
-          announce: `${label} is reachable again, actions available`,
-        });
-      }
-      rateLimitAlerts = computeRateLimitAlerts(lastForges);
-      renderRateLimitBanner();
-      scheduleRateLimitReset();
-
-      // A locked merge/update-branch reason only reflects what the
-      // forge said at the moment of the last attempt — re-derived here
-      // from this fresh snapshot instead of latching indefinitely. A
-      // lock whose root cause is still real reappears right away on the
-      // next render — proactiveActionLockReason already re-checks
-      // lastForges fresh every time from the
-      // values just updated above — while one that's resolved simply
-      // doesn't.
-      clearStaleLocksOnSnapshot();
-      announceAutoMerged(data.autoMerged ?? []);
-      // Release pull requests have their own page: the pull request board
-      // shows none of them and the Releases board only them. The server says
-      // which are which (#716). The nav counts both from the full list.
-      setFirstRefresh(data.firstRefreshDone);
-      setNavCounts(
-        data.navCounts,
-        data.firstRefreshDone,
-        data.mainBranchPage?.branches,
-        false,
-        data.pullRequests ?? [],
-      );
-      // The snapshot carries the viewer's two flags (#1630), so no second
-      // request decides which fields to draw.
-      settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
-      settingsIgnoreTitles = data.ignoredTitlesSet === true;
-      issueSettingsKnown = true;
-      settingsHiddenIssues = data.settingsHiddenIssueCount ?? 0;
-      syncQueuedActions(data.queuedActions ?? []);
-      const prs = withAutoUpdateChoices(
-        (data.pullRequests || []).filter((p) =>
-          viewKind
-            ? p.kind === viewKind
-            : p.kind !== "release" && p.kind !== "dependency",
-        ),
-        startedSeq,
-      );
-      // The server counts the drafts each page lists (#3704), so this page
-      // reads its own number.
-      const draftsByPage = data.hiddenDraftsByPage;
-      hiddenDrafts =
-        (view === "releases"
-          ? draftsByPage?.releases
-          : view === "bots"
-            ? draftsByPage?.bots
-            : draftsByPage?.pullRequests) ?? 0;
-      Filters.offerDrafts(showDraftsButton, prs, hiddenDrafts);
-      syncDraftsToggle();
-      hiddenPullRequests = data.hiddenPullRequests ?? 0;
-      syncHiddenToggle();
-      // Only a snapshot that shows the request settled ends a queued bot
-      // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
-      // anyRowActionInFlight is consulted below, so a resolved row
-      // doesn't also hold the board back.
-      const botChanged = syncServerRequests(prs, startedSeq);
-      if (
-        Object.values(cancelRenovateRebaseState).some(
-          (e) => e.phase === "cancelled",
-        )
-      ) {
-        const listingCancel = new Set(
-          prs.filter((p) => findAction(p, "cancel_renovate_rebase")).map(prKey),
-        );
-        settleCancelled(cancelRenovateRebaseState, (key) =>
-          listingCancel.has(key),
-        );
-      }
-      const issues = data.issues || [];
-      allPRs = prs;
-      // A pull request that left the snapshot starts its wait afresh if it
-      // comes back unknown (#4843).
-      const present = new Set(prs.map(prKey));
-      for (const key of statusUnknownSince.keys())
-        if (!present.has(key)) statusUnknownSince.delete(key);
-      followOpenPipeline();
-      evictRerunState();
-      allIssues = issues;
-      listKnown = true;
-      reposByKey = new Map(
-        (data.repos || []).map((r) => [
-          Filters.repoKey(r.forge, r.fullName),
-          r,
-        ]),
-      );
-      updateSharedFilterOptions();
-      if (!sharedControlsRestored) {
-        sharedControlsRestored = true;
-        syncSharedControlsToState();
-      }
-      // ingestPRs compares this against what the board shows and either
-      // applies it, updates rows in place, or holds a structural change
-      // until nothing is disturbed — see reconcilePRs.
-      ingestPRs(prs, userAsked, botChanged);
-      if (reachabilityChanged) renderPRBoard();
-      if (addressed && !firstRefreshPending(data.firstRefreshDone))
-        void openAddressedPullRequest(prs);
-      // A bot request changing state (picked up, finished, expired) changes
-      // the row's button, pill and line even when the pull request's own
-      // data didn't, so the board redraws for it (#707).
-      if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
-      if (view === "issues") ingestIssues(issues, userAsked);
-      else issueBoard.setItems(issues);
-      followIssueDialog(issues);
-      if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
-        openAddressedIssue(issues);
+      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
     }
 
-    // Reused by refresh() below and by the WebMCP tool further down --
-    // one fetch layer for /api/v1/dashboard, not two.
-    function fetchDashboardData(
-      signal?: AbortSignal,
-      fromPoll = false,
-    ): Promise<DashboardSnapshot> {
-      const url = withDrafts("/api/v1/dashboard");
-
-      return fetch(url, {
-        // The poll's own timed read says nothing about a person being here.
-        headers: {
-          Accept: "application/json",
-          ...(fromPoll ? BACKGROUND_READ_HEADER : {}),
-        },
-        signal,
-      }).then((res) => {
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          throw new Error("session expired");
-        }
-        if (!res.ok) throw new BackendStatusError(res.status);
-
-        return res.json();
-      });
-    }
-
-    const READ_TIMEOUT_MS = 20_000;
-    function refresh(userAsked = false, fromPoll = false) {
-      const seq = ++requestSeq;
-      if (fromPoll) pollReadInFlight = true;
-      // The next poll is timed from this one's answer or failure, so a server
-      // that holds the read never has two of the poll's reads in flight.
-      // Neither the first read nor a poll may hang for good: a half-open
-      // connection leaves fetch pending, which would keep the skeleton up and
-      // stop the poll. The server holds a read for 15 s at most. A read the
-      // user asked for keeps its own behaviour. The page's timer, not
-      // AbortSignal.timeout, so the clock the tests control also drives it.
-      const abort = userAsked ? undefined : new AbortController();
-      const abortTimer = abort
-        ? setTimeout(() => abort.abort(), READ_TIMEOUT_MS)
-        : undefined;
-      const settled = () => {
-        clearTimeout(abortTimer);
-        if (!fromPoll) return;
-        pollReadInFlight = false;
-        if (!destroyed) schedulePoll();
-      };
-      fetchDashboardData(abort?.signal, fromPoll)
-        .then((data) => {
-          applySnapshot(data, userAsked, seq);
-          streamFailures = 0;
-          ensureStream();
-          armFirstPoll();
-          settled();
-        })
-        .catch((err: Error) => {
-          // No answer means no flag: show the real state, not a skeleton
-          // that would never end.
-          settleFirstRefresh();
-          showError(
-            dashboardReadFailureMessage(err, !!abort?.signal.aborted),
-            () => refresh(true),
-          );
-          armFirstPoll();
-          settled();
-        });
-    }
-
-    let pollTimer: ReturnType<typeof setTimeout> | undefined;
-    let pollReadInFlight = false;
-    // The first poll is armed when the first request ends, answered or failed,
-    // not at load: the server can hold that request for 15 s on a cold start,
-    // and a timer started at load would send a second held request meanwhile.
-    function armFirstPoll() {
-      if (destroyed || pollTimer !== undefined) return;
-      schedulePoll();
-    }
-    function schedulePoll() {
-      clearTimeout(pollTimer);
-      nextPollAt = Date.now() + readIntervalMs;
-      pollTimer = setTimeout(() => {
-        // A re-arm by new advice can land while a poll read is out; that
-        // read's answer arms the next one.
-        if (pollReadInFlight) return;
-        refresh(false, true);
-      }, readIntervalMs);
-    }
-    // Follows the server's advice, and only re-arms when it changes, so a
-    // snapshot that arrives between polls doesn't push the next one back.
-    function followReadInterval(seconds: number | undefined) {
-      const next = adviseReadIntervalMs(seconds, readIntervalMs);
-      if (next === readIntervalMs) return;
-      readIntervalMs = next;
-      schedulePoll();
-    }
-
-    refresh();
+    feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
     // Experimental browser API -- document.modelContext only exists in
@@ -11770,8 +11346,8 @@
     // is a no-op everywhere else rather than something to feature-detect
     // around at every call site. Lets an in-browser AI agent call this
     // page's own already-authenticated fetch layer directly -- the exact
-    // same fetchDashboardData()/applySnapshot() pair refresh() above
-    // already uses, never a parallel path to the same data, and riding
+    // same feed and applySnapshot() the first read and the poll
+    // already use, never a parallel path to the same data, and riding
     // on the browser's own session cookie exactly like the page's own
     // poll does, so no token or credential ever passes through this
     // tool. Calling it also syncs the visible UI (applySnapshot), so an
@@ -11780,13 +11356,7 @@
     if (document.modelContext) {
       const { modelContext } = document;
       const tools = createWebMCPTools({
-        async getDashboard() {
-          const seq = ++requestSeq;
-          const data = await fetchDashboardData();
-          applySnapshot(data, false, seq);
-
-          return data;
-        },
+        getDashboard: () => feed.read(),
         onSessionExpired() {
           window.location.href = "/login.html";
         },
@@ -11796,86 +11366,18 @@
       }
     }
 
-    // ---- live updates over Server-Sent Events, on top of the poll above ----
-    // The poll keeps running unconditionally — this only ever makes the
-    // dashboard update sooner than the next one, never a replacement
-    // for it. A browser or proxy that can't hold this connection open
-    // just never benefits from it: EventSource retries a dropped connection on
-    // its own (not a non-200, see below), and
-    // if it never connects at all the poll still keeps the data fresh.
-    // The stream reads includeDrafts once, when it opens, so a changed
-    // choice reopens it (#791).
-    //
-    // It opens after the first poll has answered with something to stream:
-    // the server answers 404 until it runs a background refresh for the user,
-    // and EventSource never retries a non-200, so opening it earlier (or for
-    // a user with no forge configured) logged a console error and lost the
-    // live updates for good (#1569). One that did close is opened again after
-    // a backoff, and the next poll that finds it closed does too.
-    let eventSource: EventSource | null = null;
-    let streamDrafts = false;
-    let streamTimer: ReturnType<typeof setTimeout> | undefined;
-    let streamRetryMs = 2000;
-    const streamRetryMaxMs = 30000;
-    // Consecutive closes; retries stop at the limit until a poll answers.
-    const streamFailureLimit = 5;
-    let streamFailures = 0;
-    function ensureStream() {
-      if (destroyed || streamTimer) return;
-      if (lastForges.length === 0 || streamFailures >= streamFailureLimit)
-        return;
-      if (eventSource && eventSource.readyState !== EventSource.CLOSED) return;
-      openStream();
-    }
-    function openStream() {
-      if (!window.EventSource) return;
-      eventSource?.close();
-      streamDrafts = draftsOn();
-      const source = new EventSource(
-        checkFeed.streamUrl(withDrafts("/api/v1/dashboard/stream")),
-      );
-      eventSource = source;
-      checkFeed.attach(source as unknown as FeedSource);
-      source.onopen = () => {
-        streamRetryMs = 2000;
-        streamFailures = 0;
-      };
-      source.onerror = () => {
-        // CONNECTING means the browser is retrying on its own. CLOSED means
-        // it gave up, as it does for any non-200 answer.
-        if (source !== eventSource || source.readyState !== EventSource.CLOSED)
-          return;
-        streamFailures++;
-        clearTimeout(streamTimer);
-        streamTimer = setTimeout(() => {
-          streamTimer = undefined;
-          ensureStream();
-        }, streamRetryMs);
-        streamRetryMs = Math.min(streamRetryMs * 2, streamRetryMaxMs);
-      };
-      source.onmessage = (event) => {
-        try {
-          applySnapshot(JSON.parse(event.data));
-        } catch {
-          /* a malformed event here isn't worth surfacing over the working poll */
-        }
-      };
-    }
-
     // A saved choice that arrives after the first fetch (the server's copy
     // beating a stale cookie) needs the data and the stream redone.
     syncDraftsPreference = () => {
       syncDraftsToggle();
-      if (draftsOn() === streamDrafts) return;
-      if (lastForges.length > 0) openStream();
-      refresh(true);
+      feed.draftsChanged();
     };
 
     // The saved time zone arrives after the first render, and Settings can
     // change it: redraw everything that shows a reset time (#996).
     const stopTimezone = onTimezoneChange(() => {
-      if (!lastGeneratedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderForgeHealth(lastForges);
+      if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
+      renderForgeHealth(dashboard.forges);
       renderRateLimitBanner();
       renderPRBoard();
     });
@@ -11889,12 +11391,10 @@
       document.removeEventListener("keydown", onSlashShortcut);
       for (const stop of stopListening) stop();
       clearTimeout(touchTimer);
-      clearTimeout(pollTimer);
-      clearTimeout(streamTimer);
+      feed.stop();
       window.clearTimeout(lateTimer);
       clearInterval(tickTimer);
       window.clearTimeout(rateLimitResetTimer);
-      eventSource?.close();
       rowObserver?.disconnect();
       rowWatcher.stop();
       // The next page reads none of these jobs.
@@ -12370,7 +11870,9 @@
           <LiveControl
             forges={healthForges}
             paused={livePaused}
-            updatedAt={loadingFirst || !refreshedKnown ? null : liveUpdatedAt}
+            updatedAt={loadingFirst || !dashboard.refreshedKnown
+              ? null
+              : dashboard.liveUpdatedAt}
             onpause={() => togglePause()}
           />
           <button
@@ -12571,12 +12073,15 @@
           <LiveControl
             forges={healthForges}
             paused={livePaused}
-            updatedAt={loadingFirst || !refreshedKnown ? null : liveUpdatedAt}
+            updatedAt={loadingFirst || !dashboard.refreshedKnown
+              ? null
+              : dashboard.liveUpdatedAt}
             onpause={() => togglePause()}
           />
           <label
             class="checkbox-filter"
-            hidden={!issueSettingsKnown || settingsHideDependencyDashboard}
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsHideDependencyDashboard}
           >
             <input
               type="checkbox"
@@ -12587,7 +12092,8 @@
           </label>
           <label
             class="text-filter"
-            hidden={!issueSettingsKnown || settingsIgnoreTitles}
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsIgnoreTitles}
           >
             Hide titles matching (regex)
             <input
@@ -12609,9 +12115,9 @@
           hidden
         ></p>
         <p class="rule-note" id="issue-address-note" role="status" hidden></p>
-        {#if settingsHiddenIssues > 0}
+        {#if dashboard.settingsHiddenIssues > 0}
           <p class="rule-note" id="issue-settings-note" role="status">
-            {settingsHiddenIssues} hidden by your settings.
+            {dashboard.settingsHiddenIssues} hidden by your settings.
             <a href="/settings.html#issue-settings">Settings</a>
           </p>
         {/if}

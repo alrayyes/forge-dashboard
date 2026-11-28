@@ -695,7 +695,7 @@ test('clicking a related pull request, then its related issue, while the open it
   const before = await survivors(pr);
   // On the Issues page a pull request opens read-only, and the dialog follows
   // pushes only for an issue (followIssueDialog) or for the Pull requests
-  // page's own dialog (settlePRs). So this one is not read again, and its
+  // page's own dialog (followDialogIn). So this one is not read again, and its
   // text stays as it was. Count the reads to check that.
   let pullReads = 0;
   page.on('request', (r) => {

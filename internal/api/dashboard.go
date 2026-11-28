@@ -1174,7 +1174,7 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 			// No Aggregator running yet (Settings has never been saved) —
 			// a plain 404 rather than an open connection with nothing to
 			// send. EventSource does not retry a non-200, so the page opens
-			// the stream again itself (Dashboard.svelte, ensureStream).
+			// the stream again itself (web/src/lib/data/dashboard-feed.ts).
 			writeJSON(w, http.StatusNotFound, errorBody("no background refresh is running yet"))
 
 			return

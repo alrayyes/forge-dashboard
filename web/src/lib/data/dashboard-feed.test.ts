@@ -1,0 +1,369 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import { createDashboardFeed, type FeedEnv } from './dashboard-feed';
+
+type Snapshot = { n: number };
+
+class FakeSource {
+  static CLOSED = 2;
+  readyState = 0;
+  closed = false;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  constructor(readonly url: string) {}
+  close() {
+    this.closed = true;
+    this.readyState = FakeSource.CLOSED;
+  }
+  fail() {
+    this.readyState = FakeSource.CLOSED;
+    this.onerror?.();
+  }
+}
+
+type Call = { url: string; init: RequestInit };
+
+function harness(opts: { noEventSource?: boolean } = {}) {
+  let now = 0;
+  let ids = 0;
+  const timers = new Map<number, { at: number; fn: () => void }>();
+  const calls: Call[] = [];
+  const waiting: {
+    resolve: (r: Response) => void;
+    reject: (e: Error) => void;
+  }[] = [];
+  const sources: FakeSource[] = [];
+  const applied: [Snapshot, boolean | undefined, number | undefined][] = [];
+  const failures: [string, boolean, () => void][] = [];
+  const state = { draftsQuery: '', forges: true, expired: 0 };
+  const Source = class extends FakeSource {
+    constructor(url: string) {
+      super(url);
+      sources.push(this);
+    }
+  } as unknown as typeof EventSource;
+
+  const env: FeedEnv = {
+    fetch: (url, init) => {
+      calls.push({ url, init });
+      return new Promise((resolve, reject) => {
+        waiting.push({ resolve, reject });
+        init.signal?.addEventListener('abort', () =>
+          reject(new Error('aborted')),
+        );
+      });
+    },
+    setTimeout: (fn, ms) => {
+      timers.set(++ids, { at: now + ms, fn });
+      return ids as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimeout: (id) => {
+      timers.delete(id as unknown as number);
+    },
+    now: () => now,
+    EventSource: () => (opts.noEventSource ? undefined : Source),
+  };
+
+  const feed = createDashboardFeed<Snapshot>(
+    {
+      withDrafts: (url) => `${url}${state.draftsQuery}`,
+      draftsOn: () => state.draftsQuery !== '',
+      hasForges: () => state.forges,
+      apply: (data, userAsked, startedSeq) =>
+        applied.push([data, userAsked, startedSeq]),
+      readFailed: (err, timedOut, retry) =>
+        failures.push([err.message, timedOut, retry]),
+      sessionExpired: () => {
+        state.expired++;
+      },
+      streamUrl: (url) => `${url}#viewer`,
+      attachStream: () => {},
+    },
+    env,
+  );
+
+  const flush = () => new Promise<void>((r) => setImmediate(r));
+  const answer = async (body: unknown = { n: 1 }, init?: ResponseInit) => {
+    waiting.shift()?.resolve(new Response(JSON.stringify(body), init));
+    await flush();
+  };
+  const refuse = async () => {
+    waiting.shift()?.reject(new Error('offline'));
+    await flush();
+  };
+  const advance = async (ms: number) => {
+    const end = now + ms;
+    for (;;) {
+      const due = [...timers]
+        .filter(([, t]) => t.at <= end)
+        .sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      timers.delete(due[0]);
+      now = due[1].at;
+      due[1].fn();
+      await flush();
+    }
+    now = end;
+  };
+
+  return {
+    feed,
+    state,
+    calls,
+    applied,
+    failures,
+    sources,
+    timers,
+    answer,
+    refuse,
+    advance,
+    toNextPoll: () => advance(feed.nextPollAt - now),
+  };
+}
+
+const headers = (c: Call) => c.init.headers as Record<string, string>;
+
+describe('the first read and the poll', () => {
+  test('the first read is not marked as a background read', async () => {
+    const h = harness();
+    h.feed.start();
+    expect(h.calls[0].url).toBe('/api/v1/dashboard');
+    expect(headers(h.calls[0])).toEqual({ Accept: 'application/json' });
+    await h.answer({ n: 7 });
+    expect(h.applied).toEqual([[{ n: 7 }, false, 1]]);
+  });
+
+  test('the poll is timed from the first answer, not from the start', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.advance(15_000);
+    expect(h.calls).toHaveLength(1);
+    await h.answer();
+    expect(h.feed.nextPollAt).toBe(25_000);
+    await h.advance(9999);
+    expect(h.calls).toHaveLength(1);
+    await h.advance(1);
+    expect(h.calls).toHaveLength(2);
+    expect(headers(h.calls[1])['X-Background-Read']).toBe('true');
+  });
+
+  test('a poll read still out holds the next one back, whatever the advice', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    await h.advance(10_000);
+    h.feed.followReadInterval(1);
+    await h.advance(5000);
+    expect(h.calls).toHaveLength(2);
+    await h.answer();
+    await h.advance(1000);
+    expect(h.calls).toHaveLength(3);
+  });
+
+  test('new advice re-arms the poll, the same advice does not', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.followReadInterval(30);
+    expect(h.feed.nextPollAt).toBe(30_000);
+    await h.advance(20_000);
+    h.feed.followReadInterval(30);
+    expect(h.feed.nextPollAt).toBe(30_000);
+    await h.advance(10_000);
+    expect(h.calls).toHaveLength(2);
+  });
+
+  test('a failed read is reported with a retry the user asks for', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.refuse();
+    expect(h.failures.map(([m, t]) => [m, t])).toEqual([['offline', false]]);
+    h.failures[0][2]();
+    // The retry is the user's: no abort signal, not a background read.
+    expect(h.calls[1].init.signal).toBeUndefined();
+    expect(headers(h.calls[1])['X-Background-Read']).toBeUndefined();
+    await h.answer();
+    expect(h.applied[0][1]).toBe(true);
+  });
+
+  test('the poll starts after a first read that failed', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.refuse();
+    await h.advance(10_000);
+    expect(h.calls).toHaveLength(2);
+  });
+
+  test('a read nobody asked for gives up after 20 seconds', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.advance(20_000);
+    expect(h.failures.map(([m, t]) => [m, t])).toEqual([['aborted', true]]);
+  });
+
+  test('a 401 sends the page to sign in', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({}, { status: 401 });
+    expect(h.state.expired).toBe(1);
+    expect(h.failures[0][0]).toBe('session expired');
+    expect(h.applied).toEqual([]);
+  });
+});
+
+describe('the forced reads', () => {
+  test('refreshNow posts, applies as user asked and answers the cooldown', async () => {
+    const h = harness();
+    let wrapped = 0;
+    const done = h.feed.refreshNow((draw) => {
+      wrapped++;
+      draw();
+    });
+    expect(h.calls[0].url).toBe('/api/v1/dashboard/refresh');
+    expect(h.calls[0].init.method).toBe('POST');
+    await h.answer({ n: 2 }, { headers: { 'Retry-After': '9' } });
+    expect(await done).toBe(9);
+    expect(wrapped).toBe(1);
+    expect(h.applied).toEqual([[{ n: 2 }, true, 1]]);
+  });
+
+  test('refreshNow answers undefined after a fetch, and names a refusal', async () => {
+    const h = harness();
+    const done = h.feed.refreshNow();
+    await h.answer();
+    expect(await done).toBeUndefined();
+    const refused = h.feed.refreshNow().catch((e: Error) => e.message);
+    await h.answer({}, { status: 503 });
+    expect(await refused).toBe('backend answered 503');
+  });
+
+  test('refreshQuietly applies an answer and swallows a failure', async () => {
+    const h = harness();
+    const done = h.feed.refreshQuietly();
+    await h.answer({ n: 3 });
+    await done;
+    expect(h.applied).toEqual([[{ n: 3 }, true, 1]]);
+    const failed = h.feed.refreshQuietly();
+    await h.refuse();
+    expect(await failed).toBeUndefined();
+    const refused = h.feed.refreshQuietly();
+    await h.answer({}, { status: 500 });
+    await refused;
+    expect(h.applied).toHaveLength(1);
+  });
+
+  test('read applies what it returns, for the WebMCP tool', async () => {
+    const h = harness();
+    const done = h.feed.read();
+    expect(h.feed.seq).toBe(1);
+    await h.answer({ n: 4 });
+    expect(await done).toEqual({ n: 4 });
+    expect(h.applied).toEqual([[{ n: 4 }, false, 1]]);
+  });
+});
+
+describe('the stream', () => {
+  test('opens after an answer, and only with a forge to stream', async () => {
+    const h = harness();
+    h.state.forges = false;
+    h.feed.start();
+    expect(h.sources).toHaveLength(0);
+    await h.answer();
+    expect(h.sources).toHaveLength(0);
+    h.state.forges = true;
+    await h.advance(10_000);
+    await h.answer();
+    expect(h.sources.map((s) => s.url)).toEqual([
+      '/api/v1/dashboard/stream#viewer',
+    ]);
+    await h.advance(10_000);
+    await h.answer();
+    expect(h.sources).toHaveLength(1);
+  });
+
+  test('a message feeds the same handler, and a malformed one is ignored', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.sources[0].onmessage?.({ data: 'not json' });
+    h.sources[0].onmessage?.({ data: '{"n":5}' });
+    expect(h.applied.slice(1)).toEqual([[{ n: 5 }, undefined, undefined]]);
+  });
+
+  test('a closed stream is reopened after a growing wait, five times at most', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.followReadInterval(300);
+    let opened = 1;
+    for (const wait of [2000, 4000, 8000, 16_000]) {
+      h.sources[opened - 1].fail();
+      await h.advance(wait - 1);
+      expect(h.sources).toHaveLength(opened);
+      await h.advance(1);
+      expect(h.sources).toHaveLength(++opened);
+    }
+    h.sources[opened - 1].fail();
+    await h.advance(60_000);
+    expect(h.sources).toHaveLength(opened);
+    // The next answered read starts it again.
+    await h.toNextPoll();
+    await h.answer();
+    expect(h.sources).toHaveLength(opened + 1);
+  });
+
+  test('an open stream resets the wait', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.followReadInterval(300);
+    h.sources[0].fail();
+    await h.advance(2000);
+    h.sources[1].onopen?.();
+    h.sources[1].fail();
+    await h.advance(2000);
+    expect(h.sources).toHaveLength(3);
+  });
+
+  test('a changed drafts choice reopens the stream and reads again', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.draftsChanged();
+    expect(h.calls).toHaveLength(1);
+    h.state.draftsQuery = '?includeDrafts=true';
+    h.feed.draftsChanged();
+    expect(h.sources[0].closed).toBe(true);
+    expect(h.sources[1].url).toContain('includeDrafts=true');
+    expect(h.calls[1].url).toBe('/api/v1/dashboard?includeDrafts=true');
+    expect(h.calls[1].init.signal).toBeUndefined();
+  });
+
+  test('a browser without EventSource keeps polling', async () => {
+    const h = harness({ noEventSource: true });
+    h.feed.start();
+    await h.answer();
+    await h.advance(10_000);
+    expect(h.calls).toHaveLength(2);
+    expect(h.failures).toEqual([]);
+  });
+
+  test('stop ends the poll, the retry and the stream', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.stop();
+    expect(h.sources[0].closed).toBe(true);
+    expect(h.timers.size).toBe(0);
+  });
+
+  test('a read answered after stop arms nothing', async () => {
+    const h = harness();
+    h.feed.start();
+    h.feed.stop();
+    await h.answer();
+    expect(h.sources).toHaveLength(0);
+    expect(h.timers.size).toBe(0);
+  });
+});
