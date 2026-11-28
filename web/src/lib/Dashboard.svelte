@@ -669,8 +669,10 @@
     // anything still running would draw this view's pull requests onto the
     // next page (#1259).
     let destroyed = false;
-    // Everything that fetches or streams the dashboard. Whatever arrives, and
-    // by whichever of those ways, goes through applySnapshot.
+    // The board's first read, poll, forced refreshes and stream. A snapshot
+    // drawn on the board goes through applySnapshot. Not every request is here:
+    // a merge with an ambiguous outcome posts its own refresh, and the pull
+    // request lookup and the hidden list read for themselves.
     const feed = createDashboardFeed<DashboardSnapshot>({
       withDrafts: (url) => withDrafts(url),
       draftsOn: () => draftsOn(),

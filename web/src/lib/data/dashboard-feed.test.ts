@@ -253,6 +253,20 @@ describe('the forced reads', () => {
     expect(h.applied).toHaveLength(1);
   });
 
+  test('refreshQuietly draws inside the wrapper it is given', async () => {
+    const h = harness();
+    // How many snapshots were applied on entering and on leaving the wrapper.
+    const seen: number[] = [];
+    const done = h.feed.refreshQuietly((draw) => {
+      seen.push(h.applied.length);
+      draw();
+      seen.push(h.applied.length);
+    });
+    await h.answer();
+    await done;
+    expect(seen).toEqual([0, 1]);
+  });
+
   test('read applies what it returns, for the WebMCP tool', async () => {
     const h = harness();
     const done = h.feed.read();
@@ -313,6 +327,33 @@ describe('the stream', () => {
     expect(h.sources).toHaveLength(opened + 1);
   });
 
+  test('a poll answered during the wait does not reopen it early', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.feed.followReadInterval(1);
+    h.sources[0].fail();
+    await h.advance(1000);
+    await h.answer();
+    expect(h.sources).toHaveLength(1);
+    await h.advance(1000);
+    expect(h.sources).toHaveLength(2);
+  });
+
+  test('a late error from a replaced stream is ignored', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.state.draftsQuery = '?includeDrafts=true';
+    h.feed.draftsChanged();
+    await h.answer();
+    h.sources[0].onerror?.();
+    // Had it counted, the live stream's own failure would wait twice as long.
+    h.sources[1].fail();
+    await h.advance(2000);
+    expect(h.sources).toHaveLength(3);
+  });
+
   test('an open stream resets the wait', async () => {
     const h = harness();
     h.feed.start();
@@ -364,6 +405,17 @@ describe('the stream', () => {
     h.feed.stop();
     await h.answer();
     expect(h.sources).toHaveLength(0);
+    expect(h.timers.size).toBe(0);
+  });
+
+  test('a poll read answered after stop arms nothing', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    await h.toNextPoll();
+    expect(h.calls).toHaveLength(2);
+    h.feed.stop();
+    await h.answer();
     expect(h.timers.size).toBe(0);
   });
 });
