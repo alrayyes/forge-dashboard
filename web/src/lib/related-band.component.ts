@@ -295,10 +295,10 @@ test('a pill behind the fold is right when the fold opens', async () => {
 // The tip beside a pill is drawn once: a patched pill keeps its own tip and
 // its description, and Escape and focus still work it.
 test('a patched pill keeps its tip and drops a description it has no more', async () => {
-  const draw = (title: string | undefined) => {
+  const draw = (title: string | undefined, other?: string) => {
     const list: MentionedIssue[] = [
       { ...ticket(9, { title }), tracked: true },
-      { ...ticket(10), tracked: true },
+      { ...ticket(10, { title: other }), tracked: true },
     ];
     return relatedBandData(
       'pull-request',
@@ -341,8 +341,42 @@ test('a patched pill keeps its tip and drops a description it has no more', asyn
   expect(titled.hasAttribute('aria-describedby')).toBe(false);
   expect(tipHost.contains(tip)).toBe(true);
 
+  // A tip that is lost stays lost: its words are the first draw's, and the
+  // title has moved on.
+  await screen.rerender({ band: draw('Third') });
+  expect(pills()[0]).toBe(titled);
+  expect(titled.title).toBe('Third\nMentioned here, does not close it');
+  expect(titled.hasAttribute('aria-describedby')).toBe(false);
+
   // A pill that had no tip gets none from a later draw of the same pills.
-  expect(bare).toBe(pills()[1]);
+  await screen.rerender({ band: draw('Third', 'Late') });
+  expect(pills()[1]).toBe(bare);
+  expect(bare.title).toBe('Late\nMentioned here, does not close it');
+  expect(bare.hasAttribute('aria-describedby')).toBe(false);
+  expect(bare.parentElement?.getAttribute('class')).toBe('linked-prs');
+});
+
+test('a tip lost behind the fold stays lost when the fold opens', async () => {
+  const draw = (title: string | undefined) => {
+    const list: MentionedIssue[] = Array.from({ length: 8 }, (_, i) => ({
+      ...ticket(i + 1, { title: i === 7 ? title : undefined }),
+      tracked: true,
+    }));
+    return relatedBandData(
+      'pull-request',
+      { mentions: list },
+      { mentions: mentionFold('tip-folded', REPO, list) },
+    ) as NonNullable<ReturnType<typeof relatedBandData>>;
+  };
+  const screen = await render(RelatedBand, { band: draw('First') });
+
+  await screen.rerender({ band: draw(undefined) });
+  await screen.rerender({ band: draw('Second') });
+  toggle()?.click();
+  flushSync();
+
+  expect(pills()[7].title).toBe('Second\nMentioned here, does not close it');
+  expect(pills()[7].hasAttribute('aria-describedby')).toBe(false);
 });
 
 test('an untracked pill goes to the forge in a new tab', async () => {

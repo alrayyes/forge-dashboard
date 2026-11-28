@@ -19,6 +19,17 @@
   let open = $state(expanded.has(first.key));
   const split = $derived(foldSplit(fold.pills));
 
+  // A pill that any draw left without a tip is not described by it again: the
+  // tip says the first draw's words, and the title may have moved on. Kept
+  // here because a pill behind the fold is out of the page meanwhile.
+  const lost = new Set<number>();
+  const tipLost = $derived(
+    fold.pills.map((pill, i) => {
+      if (!pill.tipped) lost.add(i);
+      return lost.has(i);
+    }),
+  );
+
   function toggle(event: MouseEvent & { currentTarget: HTMLElement }) {
     const wrap = event.currentTarget.parentElement!;
     open = !open;
@@ -38,6 +49,7 @@
   {#each open ? fold.pills : split.shown as pill, i}<ItemPill
       {pill}
       born={first.pills[i]}
+      tipLost={tipLost[i]}
     />{/each}{#if split.rest.length > 0}<button
       type="button"
       class="linked-pr-more related-toggle"

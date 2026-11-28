@@ -1,6 +1,6 @@
-// What ItemPill.svelte draws: a list row's pill, which opens an item, and the
-// Related band's, which is a link. The words are the caller's; the component
-// only puts them in place.
+// What ItemPill.svelte and ItemPills.svelte draw: a list row's pill, which
+// opens an item, and the Related band's, which is a link. The words are the
+// caller's; the components only put them in place.
 
 type PillContent = {
   className: string;

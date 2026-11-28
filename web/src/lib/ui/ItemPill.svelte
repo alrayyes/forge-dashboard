@@ -7,6 +7,7 @@
   let {
     pill,
     born,
+    tipLost = false,
     onopen,
   }: {
     pill: PillModel | LinkPillModel;
@@ -14,13 +15,19 @@
     // listeners, its tip and the tip's words. `born` is that first draw, for a
     // pill that was out of the page until now.
     born?: PillModel | LinkPillModel;
+    // An earlier draw took the pill's description away; it stays away.
+    tipLost?: boolean;
     onopen?: (id: string) => void;
   } = $props();
 
   const first = untrack(() => born ?? pill);
   const uid = $props.id();
   const tipId = `pill-tip-${uid}`;
-  const describedBy = $derived(first.tipped && pill.tipped ? tipId : undefined);
+  // `tipLost` is read first, so every draw reads it, one with no tip included:
+  // that is when the caller's record of it is brought up to date.
+  const describedBy = $derived(
+    !tipLost && first.tipped && pill.tipped ? tipId : undefined,
+  );
 
   // A new draw brings a new badge. The one on show stays while it reads the
   // same, so what is held on it stays too.

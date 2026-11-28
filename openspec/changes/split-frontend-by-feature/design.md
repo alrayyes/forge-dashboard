@@ -132,7 +132,8 @@ once the row is gone. Each slice is one pull request:
    band shares the pills, so those go to `lib/ui`: the rows draw them with the
    `lib/ui` components first, then the band does and the hand-built pill code
    goes. A row's pills stay as drawn until the board draws the row again. The
-   band's follow each new draw it is handed.
+   band's take each new draw's words, attributes and badge, but keep their tip
+   text and listeners from the first draw.
 5. CI pill, attribute chips, merge state and review pills. The details dialog
    draws some of these too, so what it shares goes to `lib/ui`.
 6. Status cell, wait chip slot and action bar. The actions stay imperative until
