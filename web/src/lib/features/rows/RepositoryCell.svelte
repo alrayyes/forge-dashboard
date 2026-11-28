@@ -1,0 +1,113 @@
+<!--
+@component
+A row's Repository cell: forge badge, the repository's logo and its name. It
+goes into a row the board builds by hand, so no whitespace sits between
+elements: it would become text there.
+-->
+<script lang="ts">
+  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import type { FilterableItem } from "#lib/filters.js";
+  import { forgeClassOf, forgeLabelOf } from "#lib/forges.js";
+  import type { TitleHover } from "#lib/title-hover.js";
+  import { dragGuard } from "#lib/ui/drag-guard.js";
+
+  interface Props {
+    item: Pick<FilterableItem, "forge" | "repo">;
+    logoUrl: string | undefined;
+    titleHover: TitleHover;
+  }
+
+  let { item, logoUrl, titleHover }: Props = $props();
+
+  // The repository's own logo, only when the forge has one; a repository
+  // without one draws nothing, so the row doesn't shift.
+  const src = $derived(avatarSrc(item.forge, logoUrl));
+  let failed = $state(false);
+
+  // A failed load drops the image and leaves the name alone, and a redraw
+  // shortly after doesn't ask again (#5124).
+  function dropLogo() {
+    if (src) noteImageFailed(src);
+    failed = true;
+  }
+
+  // Added as plain listeners: Svelte's own would run later, from the row.
+  function name(repoName: HTMLElement) {
+    // .repo-name truncates via CSS text-overflow: ellipsis — a title is what
+    // lets a mouse user actually read the full name on hover. It is set only
+    // while the name is cut, as for a pull request title (#1961); the
+    // truncation is purely visual, so a screen reader already reads the
+    // untruncated text content regardless.
+    titleHover.track(repoName, item.repo);
+    // The name sits above the row's stretched link so the pointer reaches it
+    // and the hover text shows; a click on it still does what a click anywhere
+    // else on the row does. A drag over the name is a text selection, as on the
+    // title, and the click is passed on whole, so its modifier keys and button
+    // survive.
+    const wasDrag = dragGuard(repoName);
+    repoName.addEventListener("click", (event) => {
+      if (wasDrag(event)) return;
+      const title = repoName.closest(".row")?.querySelector(".title");
+      title?.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          detail: event.detail,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          button: event.button,
+          ctrlKey: event.ctrlKey,
+          metaKey: event.metaKey,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+        }),
+      );
+    });
+  }
+</script>
+
+<!-- The logo is decorative: the name beside it already says which repository. -->
+<div class="repo">
+  <span class="forge-badge {forgeClassOf(item.forge)}">
+    <span class="dot"></span>{forgeLabelOf(item.forge)}
+  </span>{#if src && !failed}<img
+      class="repo-logo"
+      {src}
+      alt=""
+      width="16"
+      height="16"
+      loading="lazy"
+      referrerpolicy="no-referrer"
+      onerror={dropLogo}
+    />{/if}<span class="repo-name" {@attach name}>
+    {item.repo}
+  </span>
+</div>
+
+<style>
+  /* :global(...):where(*), as in AuthorAndTimes.svelte: the row layout rules in
+     the global stylesheet (.row .repo and friends) still place this cell. */
+  :global(.repo):where(*) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  /* A cut name (the one carrying hover text) sits above the stretched overlay
+     (.title::after), so the pointer reaches the text and the browser can show
+     it. A click on it is passed on to the row's title. A name that fits has
+     nothing to show, so it stays under the overlay and leaves the row's whole
+     hit area to the title. */
+  :global(.repo-name[title]):where(*) {
+    position: relative;
+    z-index: 1;
+  }
+  :global(.repo-name):where(*) {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>

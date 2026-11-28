@@ -179,8 +179,9 @@
     primaryAction,
   } from "#lib/allowed-actions.js";
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc } from "#lib/avatar.js";
   import { createRowCells } from "#lib/features/rows/index.js";
+  import { dragGuard } from "#lib/ui/drag-guard.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
@@ -823,90 +824,6 @@
     }
 
     // ---- row rendering ----
-    // A drag that starts and ends on an element is a text-selection gesture,
-    // not a click (a link never opens on one either). Call the returned
-    // function from the element's click handler.
-    function dragGuard(target: HTMLElement): (event: MouseEvent) => boolean {
-      let down: { x: number; y: number } | null = null;
-      target.addEventListener("pointerdown", (event) => {
-        down = { x: event.clientX, y: event.clientY };
-      });
-      return (event) => {
-        const start = down;
-        down = null;
-        // detail 0 is a keyboard click: no pointer path to judge.
-        return (
-          event.detail > 0 &&
-          start !== null &&
-          Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5
-        );
-      };
-    }
-
-    function repoCell(item: FilterableItem): HTMLElement {
-      const wrap = el("div", "repo");
-      const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
-      badge.appendChild(el("span", "dot"));
-      badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-      wrap.appendChild(badge);
-      // The repository's own logo, only when the forge has one; a repository
-      // without one draws nothing, so the row doesn't shift. Decorative: the
-      // name beside it already says which repository. A failed load drops
-      // the image and leaves the name alone, and a redraw shortly after
-      // doesn't ask again (#5124).
-      const logo = avatarSrc(
-        item.forge,
-        dashboard.repos.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
-      );
-      if (logo) {
-        const img = el("img", "repo-logo") as HTMLImageElement;
-        img.src = logo;
-        img.alt = "";
-        img.width = 16;
-        img.height = 16;
-        img.loading = "lazy";
-        img.referrerPolicy = "no-referrer";
-        img.addEventListener("error", () => {
-          noteImageFailed(logo);
-          img.remove();
-        });
-        wrap.appendChild(img);
-      }
-      const repoName = el("span", "repo-name", item.repo);
-      // .repo-name truncates via CSS text-overflow: ellipsis — a title
-      // is what lets a mouse user actually read the full name on hover.
-      // It is set only while the name is cut, as for a pull request title
-      // (#1961); the truncation is purely visual, so a screen reader
-      // already reads the untruncated text content regardless.
-      titleHover.track(repoName, item.repo);
-      // The name sits above the row's stretched link so the pointer reaches
-      // it and the hover text shows; a click on it still does what a click
-      // anywhere else on the row does.
-      // A drag over the name is a text selection, as on the title, and the
-      // click is passed on whole, so its modifier keys and button survive.
-      const wasDrag = dragGuard(repoName);
-      repoName.addEventListener("click", (event) => {
-        if (wasDrag(event)) return;
-        const title = repoName.closest(".row")?.querySelector(".title");
-        title?.dispatchEvent(
-          new MouseEvent("click", {
-            bubbles: true,
-            cancelable: true,
-            detail: event.detail,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            button: event.button,
-            ctrlKey: event.ctrlKey,
-            metaKey: event.metaKey,
-            shiftKey: event.shiftKey,
-            altKey: event.altKey,
-          }),
-        );
-      });
-      wrap.appendChild(repoName);
-      return wrap;
-    }
-
     // A real button — see the comment above ciPill on why the row isn't
     // an <a> around everything.
     function labelChip(
@@ -3441,7 +3358,11 @@
     ): HTMLElement {
       const row = el("div", "row");
 
-      row.appendChild(repoCell(item));
+      rowCells.drawRepo(
+        row,
+        item,
+        dashboard.repos.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
+      );
       const titleCellEl = titleCell(
         item,
         onLabelClick,
