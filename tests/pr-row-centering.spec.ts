@@ -648,7 +648,7 @@ for (const width of [1280, 1000, 390]) {
 }
 
 // Every pill that can sit in the flags slot (the merge-state pills in
-// Dashboard.svelte's MERGE_STATUS_LABELS and unconfirmedConflictPill, and the
+// lib/ui/merge-state.ts, the unconfirmed one included, and the
 // comment pill at its widest) has to fit its slot, or the action beside it
 // covers the end of it. The slot is narrower than the status track's old
 // middle slot to leave room for two buttons, so the longest label is the one

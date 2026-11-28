@@ -50,7 +50,7 @@
           : "pull requests",
   );
 
-  import { onMount, tick } from "svelte";
+  import { mount, onMount, tick, unmount } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -179,6 +179,12 @@
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
   import { avatarSrc } from "#lib/avatar.js";
   import { createRowCells } from "#lib/features/rows/index.js";
+  import MergeState from "#lib/ui/MergeState.svelte";
+  import {
+    mergeParts,
+    type ConflictFacts,
+    type MergeFacts,
+  } from "#lib/ui/merge-state.js";
   import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -969,76 +975,6 @@
       return link;
     }
 
-    const MERGE_STATUS_LABELS: Record<string, string> = {
-      conflicting: "Conflicting",
-      blocked: "Blocked",
-      checking: "Checking for conflicts",
-    };
-
-    // Silent for "mergeable" and "unknown" — flagging every clean row
-    // would just be noise (the same restraint .forge-health-error
-    // already uses: shown only when there's actually a problem). Not a
-    // button, unlike ciPill: there's no filter dimension for this, just
-    // a fact about the row.
-    //
-    // #418: "blocked" specifically is also silent while ci is still
-    // "pending" — GitHub's own mergeStateStatus reports BLOCKED whenever
-    // required checks haven't *completed*, not only once one has
-    // actually failed, the same root cause #385 already fixed for the
-    // Merge button's own clickability. "conflicting" gets no such
-    // exception: a real merge conflict is true regardless of CI state,
-    // not a completion gate the way an incomplete "blocked" is.
-    // #1561: "blocked" is also silent while ci is "failure", the failing CI
-    // pill already says why (Filters.showBlockedChip).
-    function mergeStatusPill(
-      status: string,
-      ci: string,
-      conflict: ConflictFacts,
-      forge: string,
-      // The wait chip already says "Checking for conflicts" (#4663).
-      lineSaysChecking = false,
-      // The status block already says "Merge conflict" (#4655).
-      blockSaysConflict = false,
-    ): HTMLElement | null {
-      if (status === "blocked" && !Filters.showBlockedChip(status, ci))
-        return null;
-      if (status === "checking" && lineSaysChecking) return null;
-      // Forgejo's flag stayed false and no refusal named a conflict (#3308).
-      if (
-        status === "conflicting" &&
-        conflict.confirmed === false &&
-        conflict.reason &&
-        conflict.reasonId
-      )
-        return unconfirmedConflictPill(conflict.reason, conflict.reasonId);
-      const label = MERGE_STATUS_LABELS[status];
-      if (!label) return null;
-      // The block says the conflict; only the files it adds stay (#4655).
-      if (status === "conflicting" && blockSaysConflict) {
-        const where = conflictWhere(conflict.files ?? []);
-        return where ? el("span", "merge-where", where) : null;
-      }
-      const pill = el("span", `merge-pill ${status}`);
-      pill.appendChild(el("span", "dot"));
-      pill.appendChild(document.createTextNode(label));
-      // After the label, so a screen reader hears the state before the note.
-      claimed(pill, { forge });
-      const where = conflictWhere(conflict.files ?? []);
-      if (status !== "conflicting" || !where) return pill;
-      const group = el("span", "merge-state");
-      group.appendChild(pill);
-      group.appendChild(el("span", "merge-where", where));
-      return group;
-    }
-
-    type ConflictFacts = {
-      confirmed?: boolean;
-      files?: string[];
-      // The unconfirmed pill's reason and the id Merge is described by (#3965).
-      reason?: string;
-      reasonId?: string;
-    };
-
     function conflictFacts(item: PullRequestItem): ConflictFacts {
       const facts: ConflictFacts = {
         confirmed: item.conflictConfirmed,
@@ -1057,6 +993,19 @@
               }).reason;
       }
       return facts;
+    }
+
+    // What the merge state is drawn from, on a row and in the dialog's header.
+    // The claim is read here, once, so a drawn pill never follows the board.
+    function mergeFacts(item: PullRequestItem, onRow: boolean): MergeFacts {
+      return {
+        status: item.mergeStatus,
+        ci: item.ci,
+        conflict: conflictFacts(item),
+        earlier: stateClaim(item).earlier,
+        lineSaysChecking: checkingLineShown(item),
+        blockSaysConflict: conflictBlockShown(item, onRow),
+      };
     }
 
     // The forge's flag stayed false and no refusal named a conflict (#3308).
@@ -1099,34 +1048,6 @@
 
     function conflictReasonId(item: PullRequestItem): string {
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
-    }
-
-    // "In a.txt, b.md and 2 more": where a refused merge or update said the
-    // conflict is. Nothing when the refusal named no file.
-    function conflictWhere(files: string[]): string {
-      if (files.length === 0) return "";
-      const shown = files.slice(0, 3).join(", ");
-      const more = files.length - 3;
-      return more > 0 ? `In ${shown} and ${more} more` : `In ${shown}`;
-    }
-
-    // "Conflict not confirmed" and its reason, printed beside it. The server
-    // leaves it at that: the forge's flag has been false past the check
-    // window, which it is for a conflict and also for a check that never
-    // finishes. The reason is text, never behind a tap or a hover (#4531).
-    function unconfirmedConflictPill(
-      reasonText: string,
-      id: string,
-    ): HTMLElement {
-      const pill = el("span", "merge-pill unconfirmed");
-      pill.appendChild(el("span", "dot"));
-      pill.appendChild(document.createTextNode("Conflict not confirmed"));
-      const reason = el("span", "merge-where", reasonText);
-      reason.id = id;
-      const group = el("span", "merge-state");
-      group.appendChild(pill);
-      group.appendChild(reason);
-      return group;
     }
 
     // The Out of date badge: a pull request whose base branch has moved on,
@@ -1594,6 +1515,15 @@
       return info;
     }
 
+    // The header's merge state is a mounted component: the one before goes when
+    // the next header is built.
+    let headerMerge: ReturnType<typeof mount> | undefined;
+
+    function dropHeaderMerge() {
+      if (headerMerge) void unmount(headerMerge);
+      headerMerge = undefined;
+    }
+
     // The details header (#1563) follows the row's three tiers, built by the
     // row's own builders so the two cannot drift: the CI slot and the merge
     // state first, the attributes (the row's cluster, then labels and the
@@ -1612,20 +1542,15 @@
       // Built in the dialog's scope, so the unconfirmed reason's id is the
       // one the footer's buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
-      let merge: HTMLElement | null;
+      let merge: ReturnType<typeof mergeParts>;
       try {
-        merge = mergeStatusPill(
-          item.mergeStatus,
-          item.ci,
-          conflictFacts(item),
-          item.forge,
-          checkingLineShown(item),
-          conflictBlockShown(item, false),
-        );
+        merge = mergeParts(mergeFacts(item, false));
       } finally {
         idScope = "";
       }
-      if (merge) state.appendChild(merge);
+      dropHeaderMerge();
+      if (merge)
+        headerMerge = mount(MergeState, { target: state, props: { merge } });
       const attributes = attributeCluster(item);
       attributes.setAttribute("role", "group");
       attributes.setAttribute("aria-label", "Attributes when opened");
@@ -3214,20 +3139,12 @@
         statusCell.appendChild(stateGroup);
         const approveLink = approveOnGithubLink(pr);
         if (approveLink) statusCell.appendChild(approveLink);
-        const conflictPill = mergeStatusPill(
-          pr.mergeStatus,
-          pr.ci,
-          conflictFacts(pr),
-          pr.forge,
-          checkingLineShown(pr),
-          conflictBlockShown(pr, true),
-        );
         // One slot for the merge-state and comment pills, so the pill after
         // the CI pill starts at the same x on every row (#4502). The comment
         // pill opens the dialog at the comments, the newest one it lists
         // (#3744, #5002).
         const flags = el("div", "status-flags");
-        if (conflictPill) flags.appendChild(conflictPill);
+        rowCells.drawMerge(flags, mergeFacts(pr, true));
         rowCells.drawReview(flags, {
           item: pr,
           triggerId: `review-pill-${domSafeId(prKey(pr))}`,
@@ -11004,6 +10921,7 @@
       Filters.leavePage(page);
       titleHover.destroy();
       rowCells.destroy();
+      dropHeaderMerge();
       picks.destroy();
       stopTimezone();
       document.removeEventListener("keydown", onSlashShortcut);
