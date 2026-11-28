@@ -388,9 +388,10 @@
   type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> & {
     forge: string;
   };
-  // The rows, from api/openapi.yaml, which describes each field. A field is
-  // optional here when the page also copes with a server that doesn't send it,
-  // and typed again when the page reads it through a type of its own.
+  // The rows, after api/openapi.yaml, which describes each field. The picked
+  // fields are the contract's own; one is optional when the page also copes
+  // with a server that doesn't send it. The rest are declared here, looser than
+  // the contract or through a type of the page's own.
   type PullRequestWire = Schema<"PullRequest">;
   type PullRequestItem = FilterableItem &
     Pick<PullRequestWire, "number" | "url" | "draft" | "behind" | "empty"> &
@@ -492,7 +493,9 @@
       repos?: Filters.RepoRef[];
       autoMerged?: ServerAutoMerged[];
       queuedActions?: QueuedActionItem[];
-      // Sent by the server, missing from the schema (#5207).
+      // The viewer's issue settings (#1630): whether the Dependency Dashboard is
+      // hidden, and whether the ignored-titles list has an entry. Sent by the
+      // server, missing from the schema (#5207).
       hideDependencyDashboard?: boolean;
       ignoredTitlesSet?: boolean;
     };

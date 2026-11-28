@@ -25,7 +25,7 @@ export type Subject = {
 export type RunFacts = Partial<
   Pick<Schema<'RunEvent'>, 'runId' | 'runAttempt' | 'startedAt' | 'completedAt'>
 > & {
-  // Kept as sent, whatever the forge's word is.
+  // Kept as sent. Any string, so a word this page doesn't know still arrives.
   status?: string;
   conclusion?: string;
 };
