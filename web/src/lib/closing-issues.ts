@@ -8,6 +8,7 @@ import {
 } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { appendRepoRef, foldedPills } from './related-band.js';
+import type { PillModel, PillRow } from './ui/pill-model.js';
 
 // The pills on a pull request that link to the issues it will close, and the
 // address that opens one of them on the Issues page. The server decides which
@@ -154,6 +155,38 @@ export const closingPillId = (prKey: string, issue: ClosingIssue) =>
     '-',
   );
 
+/** A refs pill says in a tip that it does not close; a title is said there too. */
+const closingPillTipped = (issue: ClosingIssue) =>
+  issue.relation === 'refs' || hasPillTitle(issue.title);
+
+/** The accessible name of the count that opens the pills kept back. */
+const closingMoreName = (count: number, list: ClosingIssue[]) =>
+  `${count} more issues that this pull request ${list[0]?.relation === 'refs' ? 'references' : 'will close'}`;
+
+/** What a list row draws for one pull request's closing or refs issues. */
+export function closingRow(
+  prKey: string,
+  prRepo: string,
+  list: ClosingIssue[] | undefined,
+): PillRow<ClosingIssue> {
+  const items = list ?? [];
+  const pill = (issue: ClosingIssue): PillModel => ({
+    id: closingPillId(prKey, issue),
+    className: closingPillClass(issue),
+    name: closingPillName(issue, prRepo),
+    title: closingPillTitle(issue),
+    tipped: closingPillTipped(issue),
+    text: closingPillText(issue, prRepo),
+  });
+  return {
+    items,
+    limit: SHOWN_PILLS,
+    expandKey: prKey,
+    pill,
+    moreName: (count) => closingMoreName(count, items),
+  };
+}
+
 /**
  * The pills for one pull request: the first two, then a count that opens the
  * rest in place. Null when it closes nothing. With onOpen, each pill is a
@@ -218,7 +251,7 @@ export function closingPills(
       link.setAttribute('aria-label', closingPillName(issue, prRepo));
     }
     link.title = closingPillTitle(issue);
-    return issue.relation === 'refs' || hasPillTitle(issue.title)
+    return closingPillTipped(issue)
       ? addPillTip(link, closingPillTitle(issue))
       : link;
   };
@@ -234,10 +267,7 @@ export function closingPills(
 
   const more = element('button', 'linked-pr-more', `${rest.length} more`);
   more.type = 'button';
-  more.setAttribute(
-    'aria-label',
-    `${rest.length} more issues that this pull request ${list[0]?.relation === 'refs' ? 'references' : 'will close'}`,
-  );
+  more.setAttribute('aria-label', closingMoreName(rest.length, list));
   const reveal = () => {
     const extra = rest.map(pill);
     more.replaceWith(...extra);

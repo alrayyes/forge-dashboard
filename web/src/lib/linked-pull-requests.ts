@@ -23,6 +23,7 @@ import {
   type RelatedSide,
   relationLabel,
 } from './related-band.js';
+import type { PillModel, PillRow } from './ui/pill-model.js';
 
 /**
  * components.schemas.LinkedPullRequest in api/openapi.yaml, which describes the
@@ -111,18 +112,13 @@ export const withBoardState = (
 const nounOf = (pr: LinkedPullRequest) =>
   pr.kind === 'issue' ? 'Issue' : 'Pull request';
 
-// The rest of the pill's text after the number. A merged pull request's word
-// is its own node so it takes the Merged colour (#4406); the text is the same.
+// A merged pull request's word is its own node so it takes the Merged colour
+// (#4406); the text is the same.
 const MERGED_WORD = 'Merged';
-function appendTail(link: HTMLElement, tail: string, pr: LinkedPullRequest) {
-  if (stated(pr) && pr.state === 'merged' && tail.endsWith(MERGED_WORD)) {
-    link.append(
-      tail.slice(0, -MERGED_WORD.length),
-      element('span', 'linked-pr-merged', MERGED_WORD),
-    );
-  } else {
-    link.append(tail);
-  }
+function splitMerged(text: string, pr: LinkedPullRequest) {
+  return stated(pr) && pr.state === 'merged' && text.endsWith(MERGED_WORD)
+    ? { before: text.slice(0, -MERGED_WORD.length), merged: MERGED_WORD }
+    : { before: text, merged: undefined };
 }
 
 /** The number and state as the pill reads them, with no pipeline. */
@@ -254,6 +250,71 @@ const MORE_WORDING: Record<Relation, string> = {
   mentions: 'mention',
 };
 
+/**
+ * What the pill shows, cut where its nodes are: the relation word, so it alone
+ * reads bold, and a cross-repo repository name, so it alone can be cut short
+ * with an ellipsis. The number, the state and the pipeline stay whole, and two
+ * pills from one long repo stay apart. The text and the accessible name still
+ * carry the whole name.
+ */
+function linkedContent(
+  pr: LinkedPullRequest,
+  issueRepo: string,
+  word: Relation | undefined,
+): Pick<PillModel, 'word' | 'text' | 'repoRef' | 'tail' | 'merged'> {
+  const whole = linkedPillText(pr, issueRepo, undefined, word);
+  const text = word ? whole.slice(word.length) : whole;
+  const ref = numberOf(pr, issueRepo);
+  const number = `#${pr.number}`;
+  const at = text.indexOf(ref);
+  if (at >= 0 && ref.length > number.length) {
+    const { before, merged } = splitMerged(text.slice(at + ref.length), pr);
+    return {
+      word,
+      text: text.slice(0, at),
+      repoRef: { repo: pr.repo, number },
+      tail: before,
+      merged,
+    };
+  }
+  const { before, merged } = splitMerged(text, pr);
+  return { word, text: before, merged };
+}
+
+/** A refs pill says in a tip that it does not close; a title is said there too. */
+const linkedPillTipped = (pr: LinkedPullRequest, relation: Relation) =>
+  relation === 'refs' || hasPillTitle(pr.title);
+
+/** What a list row draws for the pull requests linked to one issue. */
+export function linkedRow(
+  issueKey: string,
+  issueRepo: string,
+  list: LinkedPullRequest[] | undefined,
+  renderCi: PillCiRenderer,
+  relation: Relation = 'closes',
+): PillRow<LinkedPullRequest> {
+  const pill = (pr: LinkedPullRequest): PillModel => {
+    const ci = renderCi(pr);
+    const className = linkedPillClass(pr, relation);
+    return {
+      id: linkedPillId(issueKey, pr),
+      className: ci ? `${className} with-ci` : className,
+      name: linkedPillName(pr, issueRepo, ci, relation),
+      title: linkedPillTitle(relation, 'issue', pr.title),
+      tipped: linkedPillTipped(pr, relation),
+      ...linkedContent(pr, issueRepo, relation),
+      badge: ci?.badge,
+    };
+  };
+  return {
+    items: list ?? [],
+    limit: SHOWN_PILLS,
+    expandKey: `${issueKey}:${relation}`,
+    pill,
+    moreName: (count) => linkedMoreName(count, relation),
+  };
+}
+
 /** The accessible name of the count that opens the pills kept back. */
 export function linkedMoreName(count: number, relation: Relation) {
   return `${count} more pull requests that ${MORE_WORDING[relation]} this issue`;
@@ -379,30 +440,24 @@ export function linkedPills(
       link.addEventListener('click', () => onOpen(pr, link.id));
     }
     const ci: PillCi | null = renderCi ? renderCi(pr) : null;
-    // A cross-repo repo name is its own node so it alone can be cut short with
-    // an ellipsis: the number, the state and the pipeline stay whole, and two
-    // pills from one long repo stay apart. The text and the accessible name
-    // still carry the whole name.
-    const word = inDialog ? undefined : relation;
-    const whole = linkedPillText(pr, issueRepo, undefined, word);
-    // The relation word is its own node so it alone reads bold.
-    if (word) link.append(element('span', 'linked-pr-relation', word));
-    const text = word ? whole.slice(word.length) : whole;
-    const ref = numberOf(pr, issueRepo);
-    const number = `#${pr.number}`;
-    const at = text.indexOf(ref);
-    if (at >= 0 && ref.length > number.length) {
+    const content = linkedContent(
+      pr,
+      issueRepo,
+      inDialog ? undefined : relation,
+    );
+    if (content.word)
+      link.append(element('span', 'linked-pr-relation', content.word));
+    link.append(content.text);
+    if (content.repoRef) {
+      const { repo, number } = content.repoRef;
       const refNode = element('span', 'linked-pr-ref');
-      const repoNode = element('span', 'linked-pr-repo', pr.repo);
-      repoNode.title = pr.repo;
+      const repoNode = element('span', 'linked-pr-repo', repo);
+      repoNode.title = repo;
       refNode.append(repoNode, element('span', 'linked-pr-number', number));
-      link.append(text.slice(0, at), refNode);
-      appendTail(link, text.slice(at + ref.length), pr);
-    } else if (stated(pr) && pr.state === 'merged') {
-      appendTail(link, text, pr);
-    } else {
-      link.append(text);
+      link.append(refNode, content.tail ?? '');
     }
+    if (content.merged)
+      link.append(element('span', 'linked-pr-merged', content.merged));
     if (ci) {
       // The badge follows the number, with the space the text reads across.
       link.append(' ', ci.badge);
@@ -416,9 +471,7 @@ export function linkedPills(
     );
     const hover = linkedPillTitle(relation, side, pr.title);
     link.title = hover;
-    return relation === 'refs' || hasPillTitle(pr.title)
-      ? addPillTip(link, hover)
-      : link;
+    return linkedPillTipped(pr, relation) ? addPillTip(link, hover) : link;
   };
   if (inDialog)
     return foldedPills(

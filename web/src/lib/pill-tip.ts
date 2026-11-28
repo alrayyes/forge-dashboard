@@ -28,6 +28,29 @@ export function pillHoverText(title: string | undefined, line: string) {
 /** The attribute the stylesheet reads to show the tip. */
 export const TIP_SHOWN = 'data-tip-shown';
 
+// The three things a tip does, for addPillTip and for ItemPill.svelte, which
+// draws the same nodes itself.
+
+/**
+ * Decided when focus lands: a key press later makes any focused element
+ * :focus-visible, which would show a tip the reader never asked for.
+ */
+export function showPillTip(pill: Element, host: Element) {
+  if (pill.matches(':focus-visible')) host.setAttribute(TIP_SHOWN, '');
+}
+
+export function hidePillTip(host: Element) {
+  host.removeAttribute(TIP_SHOWN);
+}
+
+export function dismissPillTip(host: Element, event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !host.hasAttribute(TIP_SHOWN)) return;
+  host.removeAttribute(TIP_SHOWN);
+  // Escape closes the dialog the pill may sit in; this press only closes the tip.
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /**
  * Wraps `pill` with a tip reading `text`: the pill is described by it and
  * Escape dismisses it. Returns the host to put where the pill would go.
@@ -42,19 +65,9 @@ export function addPillTip(pill: HTMLElement, text: string) {
   tip.textContent = text;
   host.append(pill, tip);
   pill.setAttribute('aria-describedby', tip.id);
-  // Decided when focus lands: a key press later makes any focused element
-  // :focus-visible, which would show a tip the reader never asked for.
-  pill.addEventListener('focus', () => {
-    if (pill.matches(':focus-visible')) host.setAttribute(TIP_SHOWN, '');
-  });
-  pill.addEventListener('blur', () => host.removeAttribute(TIP_SHOWN));
-  pill.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !host.hasAttribute(TIP_SHOWN)) return;
-    host.removeAttribute(TIP_SHOWN);
-    // Escape closes the dialog the pill may sit in; this press only closes the tip.
-    event.preventDefault();
-    event.stopPropagation();
-  });
+  pill.addEventListener('focus', () => showPillTip(pill, host));
+  pill.addEventListener('blur', () => hidePillTip(host));
+  pill.addEventListener('keydown', (event) => dismissPillTip(host, event));
   return host;
 }
 

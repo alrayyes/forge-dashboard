@@ -1,4 +1,15 @@
+import { flushSync } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
+import {
+  type ClosingIssue,
+  closingPillId,
+  closingRow,
+} from '#lib/closing-issues.js';
+import {
+  type LinkedPullRequest,
+  linkedRow,
+} from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells } from './index.js';
 
@@ -396,4 +407,238 @@ test('the chip still opens the list after the board moves its block', async () =
   el.remove();
   cells.prune();
   expect(el.childElementCount).toBe(0);
+});
+
+const REPO = 'demo-owner/demo-repo';
+const closing = (number: number, over: Partial<ClosingIssue> = {}) => ({
+  repo: REPO,
+  number,
+  url: `https://example.com/issues/${number}`,
+  pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
+  ...over,
+});
+const pull = (
+  number: number,
+  over: Partial<LinkedPullRequest> = {},
+): LinkedPullRequest => ({
+  forge: 'github',
+  repo: REPO,
+  number,
+  draft: false,
+  ci: 'none',
+  checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+  awaitingWorkflowApproval: false,
+  pageUrl: `/pull-requests.html?pr=${number}`,
+  url: `https://example.com/pull/${number}`,
+  ...over,
+});
+const noCi = () => null;
+const pillsIn = (el: HTMLElement) => [
+  ...el.querySelectorAll<HTMLButtonElement>('.linked-pr'),
+];
+
+test('draws two closing pills at once and keeps the rest behind a count', () => {
+  const el = host();
+  const opened: unknown[] = [];
+  const list = [closing(12), closing(13), closing(14)];
+  cells.drawPills(el, closingRow('fold', REPO, list), (issue, id) =>
+    opened.push([issue.number, id]),
+  );
+
+  expect(pillsIn(el).map((p) => p.textContent)).toEqual([
+    'Closes #12',
+    'Closes #13',
+  ]);
+  const [first] = pillsIn(el);
+  expect(first.getAttribute('class')).toBe('linked-pr closing-issue');
+  expect(first.type).toBe('button');
+  expect(first.id).toBe(closingPillId('fold', list[0]));
+  expect(first.getAttribute('aria-label')).toBe('Closes #12, opens the issue');
+  expect(first.title).toBe('Closes the issue when it merges');
+  expect(first.parentElement?.getAttribute('class')).toBe('linked-prs');
+  // No whitespace between the pills.
+  expect(el.textContent).toBe('Closes #12Closes #131 more');
+
+  first.click();
+  expect(opened).toEqual([[12, first.id]]);
+});
+
+test('the count reveals the rest, focuses the first and stays open on a redraw', () => {
+  const row = closingRow('reveal', REPO, [
+    closing(1),
+    closing(2),
+    closing(3),
+    closing(4),
+  ]);
+  const el = host();
+  cells.drawPills(el, row, () => {});
+  const more = el.querySelector<HTMLButtonElement>('.linked-pr-more');
+  expect(more?.getAttribute('aria-label')).toBe(
+    '2 more issues that this pull request will close',
+  );
+
+  more?.focus();
+  more?.click();
+
+  expect(el.querySelector('.linked-pr-more')).toBeNull();
+  expect(pillsIn(el)).toHaveLength(4);
+  expect(document.activeElement).toBe(pillsIn(el)[2]);
+
+  const again = host();
+  cells.drawPills(again, row, () => {});
+  expect(pillsIn(again)).toHaveLength(4);
+  expect(again.querySelector('.linked-pr-more')).toBeNull();
+});
+
+// The board focuses a pill by id in the turn it draws the row, and its tip
+// has to answer that focus.
+test('a titled pill has a tip that shows on focus at once and Escape hides', () => {
+  const el = host();
+  cells.drawPills(
+    el,
+    closingRow('tip', REPO, [closing(12, { title: 'A title' })]),
+    () => {},
+  );
+
+  const pill = pillsIn(el)[0];
+  const tipHost = pill.parentElement as HTMLElement;
+  expect(tipHost.getAttribute('class')).toBe('pill-tip-host');
+  const tip = tipHost.querySelector('[role="tooltip"]');
+  expect(tip?.getAttribute('class')).toBe('pill-tip');
+  expect(tip?.textContent).toBe('A title\nCloses the issue when it merges');
+  expect(pill.getAttribute('aria-describedby')).toBe(tip?.id);
+
+  pill.focus({ focusVisible: true } as FocusOptions);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(true);
+
+  let reached = false;
+  const listener = () => {
+    reached = true;
+  };
+  document.addEventListener('keydown', listener);
+  const press = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  });
+  pill.dispatchEvent(press);
+  document.removeEventListener('keydown', listener);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(false);
+  expect(press.defaultPrevented).toBe(true);
+  expect(reached).toBe(false);
+});
+
+test('a linked pill says its relation, cuts a long repository alone and carries the badge', () => {
+  const el = host();
+  const badge = document.createElement('span');
+  badge.className = 'ci-pill success';
+  badge.textContent = 'Passed';
+  const opened: number[] = [];
+  cells.drawPills(
+    el,
+    linkedRow(
+      'issue-a',
+      REPO,
+      [pull(41, { repo: 'demo-owner/other', draft: true }), pull(42)],
+      (pr) =>
+        pr.number === 42 ? { badge, label: 'Passed', segments: [] } : null,
+    ),
+    (pr) => opened.push(pr.number),
+  );
+
+  const [cross, withCi] = pillsIn(el);
+  expect(cross.getAttribute('class')).toBe('linked-pr draft');
+  expect(cross.textContent).toBe('closes demo-owner/other#41 draft');
+  expect(cross.querySelector('.linked-pr-relation')?.textContent).toBe(
+    'closes',
+  );
+  const name = cross.querySelector<HTMLElement>(
+    '.linked-pr-ref > :first-child',
+  );
+  expect(name?.getAttribute('class')).toBe('linked-pr-repo');
+  expect(name?.title).toBe('demo-owner/other');
+  expect(name?.nextElementSibling?.textContent).toBe('#41');
+
+  // The board reads the row in the turn it draws it.
+  expect(withCi.contains(badge)).toBe(true);
+  expect(withCi.getAttribute('class')).toBe('linked-pr with-ci');
+  expect(withCi.textContent).toBe('closes #42 Passed');
+  expect(withCi.getAttribute('aria-label')).toBe(
+    'closes #42 Passed, pull request, closes this issue',
+  );
+
+  badge.click();
+  expect(opened).toEqual([42]);
+  cells.destroy();
+  expect(el.childElementCount).toBe(0);
+  expect(badge.isConnected).toBe(false);
+});
+
+// The caller reads the page's live state to build a badge. A row held still
+// must not move with it, and only the board's redraw may replace a badge.
+test('a drawn badge stays until the row is drawn again', () => {
+  const el = host();
+  const live = new SvelteMap([['state', 'Running']]);
+  const renderCi = () => {
+    const badge = document.createElement('span');
+    badge.className = 'ci-pill';
+    badge.textContent = live.get('state') ?? '';
+    return { badge, label: badge.textContent, segments: [] };
+  };
+  cells.drawPills(
+    el,
+    linkedRow('issue-live', REPO, [pull(1), pull(2), pull(3)], renderCi),
+    () => {},
+  );
+  const badges = () => [...el.querySelectorAll('.ci-pill')];
+  const drawn = badges();
+
+  live.set('state', 'Failed');
+  flushSync();
+  expect(badges()).toHaveLength(2);
+  expect(badges()[0]).toBe(drawn[0]);
+  expect(badges()[1]).toBe(drawn[1]);
+  expect(el.textContent).toBe('closes #1 Runningcloses #2 Running1 more');
+
+  // Opening the list draws the rest as things stand and leaves the others.
+  el.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
+  expect(badges()[0]).toBe(drawn[0]);
+  expect(badges()[1]).toBe(drawn[1]);
+  expect(badges()[2]?.textContent).toBe('Failed');
+
+  live.set('state', 'Passed');
+  flushSync();
+  expect(badges().map((b) => b.textContent)).toEqual([
+    'Running',
+    'Running',
+    'Failed',
+  ]);
+});
+
+// The forge's list can name one pull request twice, and an entry can miss the
+// fields its type promises.
+test('draws a repeated and a bare entry', () => {
+  const el = host();
+  const bare = { forge: 'github', repo: REPO, number: 5 } as LinkedPullRequest;
+  cells.drawPills(
+    el,
+    linkedRow('issue-b', REPO, [pull(4), pull(4), bare, bare], noCi, 'refs'),
+    () => {},
+  );
+  el.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
+
+  expect(pillsIn(el).map((p) => p.textContent)).toEqual([
+    'refs #4',
+    'refs #4',
+    'refs #5',
+    'refs #5',
+  ]);
+});
+
+test('draws nothing for a missing or empty list', () => {
+  const el = host();
+  cells.drawPills(el, closingRow('none', REPO, undefined), () => {});
+  cells.drawPills(el, linkedRow('none', REPO, [], noCi), () => {});
+
+  expect(el.childNodes).toHaveLength(0);
 });
