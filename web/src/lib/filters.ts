@@ -17,7 +17,8 @@ export interface SharedFilterState {
   branches?: Record<string, string>;
 }
 
-export interface FilterableItem {
+// What every board row has; a pull request and an issue both name these.
+type SharedFields = {
   forge: string;
   repo: string;
   // The ticket number, matched by the title box.
@@ -28,6 +29,10 @@ export interface FilterableItem {
   authorAvatarUrl?: string;
   createdAt: string;
   updatedAt: string;
+  labels?: { name: string; color?: string }[];
+};
+
+type PullRequestFields = {
   ci?: string;
   // Whether auto-merge is scheduled, as the forge says it. Absent when the
   // forge can't say, which is in neither On nor Off (#1455).
@@ -41,10 +46,7 @@ export interface FilterableItem {
   // request behind its base with something left to merge, not a draft or
   // hidden. The same rule counts the Bots menu pill.
   greenBehindBase?: boolean;
-  labels?: { name: string; color?: string }[];
   review?: { decision: string; requestedReviewers: number };
-  // True for a bot's housekeeping issue; the server decides (#980).
-  housekeeping?: boolean;
   // What sort of pull request this is, from the server (#716).
   kind?: 'release' | 'dependency' | 'regular';
   // The server's own answers for the Ready and Needs Review quick filters
@@ -61,12 +63,22 @@ export interface FilterableItem {
   // The issues a pull request will close, and the pull requests that will
   // close an issue. Only their presence is read here; the server joins them.
   closesIssues?: unknown[];
-  linkedPullRequests?: unknown[];
   // The tickets a pull request only references (Refs, Related to, See), and
   // the pull requests that do so to an issue.
   refsIssues?: unknown[];
+};
+
+type IssueFields = {
+  // True for a bot's housekeeping issue; the server decides (#980).
+  housekeeping?: boolean;
+  linkedPullRequests?: unknown[];
   referencedByPullRequests?: unknown[];
-}
+};
+
+export type FilterableItem = Retyped<'PullRequest', SharedFields> &
+  Retyped<'Issue', SharedFields> &
+  Retyped<'PullRequest', PullRequestFields> &
+  Retyped<'Issue', IssueFields>;
 
 // The pull-request-only quick filter pills (#678). Each belongs to one of the
 // PILL_GROUPS below and is stored under that group's key (#3734).
@@ -304,7 +316,7 @@ export function setPill(
     : '';
 }
 
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import { FORGE_LABELS, forgeIds, forgeLabelOf, ownOf } from './forges';
 import {
   carriesAny,
@@ -323,7 +335,8 @@ export { FORGE_LABELS };
 export type RepoRef = Pick<
   Schema<'RepoStatus'>,
   'fullName' | 'url' | 'logoUrl' | 'hasWebhook'
-> & { forge: string };
+> &
+  Retyped<'RepoStatus', { forge: string }>;
 
 export type RepoSyncStatus = 'Webhook' | 'Polling';
 
