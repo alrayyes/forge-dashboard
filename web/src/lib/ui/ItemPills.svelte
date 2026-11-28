@@ -30,10 +30,12 @@
   }
 </script>
 
-<!-- No whitespace between the pills. Not keyed: a list can name one item twice. -->
+<!-- No whitespace between the pills. Not keyed: a list can name one item twice.
+     A pill is read once: its words come from the page's live state, and only
+     the board's redraw may change a row. -->
 <span class="linked-prs">
   {#each visible as item}<ItemPill
-      pill={row.pill(item)}
+      pill={untrack(() => row.pill(item))}
       onopen={(id) => onopen(item, id)}
     />{/each}{#if rest > 0}<button
       type="button"

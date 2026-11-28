@@ -1,3 +1,5 @@
+import { flushSync } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import {
   type ClosingIssue,
@@ -570,6 +572,47 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   cells.destroy();
   expect(el.childElementCount).toBe(0);
   expect(badge.isConnected).toBe(false);
+});
+
+// The caller reads the page's live state to build a badge. A row held still
+// must not move with it, and only the board's redraw may replace a badge.
+test('a drawn badge stays until the row is drawn again', () => {
+  const el = host();
+  const live = new SvelteMap([['state', 'Running']]);
+  const renderCi = () => {
+    const badge = document.createElement('span');
+    badge.className = 'ci-pill';
+    badge.textContent = live.get('state') ?? '';
+    return { badge, label: badge.textContent, segments: [] };
+  };
+  cells.drawPills(
+    el,
+    linkedRow('issue-live', REPO, [pull(1), pull(2), pull(3)], renderCi),
+    () => {},
+  );
+  const badges = () => [...el.querySelectorAll('.ci-pill')];
+  const drawn = badges();
+
+  live.set('state', 'Failed');
+  flushSync();
+  expect(badges()).toHaveLength(2);
+  expect(badges()[0]).toBe(drawn[0]);
+  expect(badges()[1]).toBe(drawn[1]);
+  expect(el.textContent).toBe('closes #1 Runningcloses #2 Running1 more');
+
+  // Opening the list draws the rest as things stand and leaves the others.
+  el.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
+  expect(badges()[0]).toBe(drawn[0]);
+  expect(badges()[1]).toBe(drawn[1]);
+  expect(badges()[2]?.textContent).toBe('Failed');
+
+  live.set('state', 'Passed');
+  flushSync();
+  expect(badges().map((b) => b.textContent)).toEqual([
+    'Running',
+    'Running',
+    'Failed',
+  ]);
 });
 
 // The forge's list can name one pull request twice, and an entry can miss the
