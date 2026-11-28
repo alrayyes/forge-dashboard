@@ -71,7 +71,7 @@ Where a rule would force worse code, relax it and say why in its configuration.
 
 ESLint with [eslint-plugin-boundaries](https://www.jsboundaries.dev/docs/rules/dependencies/),
 `svelte-eslint-parser` and the TypeScript resolver, in `eslint.config.mjs`. It
-runs that one rule; Biome stays the linter. Each tool was tried on this repo
+checks the layers only; Biome stays the linter. Each tool was tried on this repo
 with deliberate violations:
 
 - ESLint caught every one: both script blocks and markup of `.svelte`, type-only
@@ -94,8 +94,11 @@ the output.
 
 With the first feature came two more: a feature imports no other feature and no
 route, and every file reaches a feature through its `index.ts` only. The second
-one covers files that haven't moved, so the command lints all of `web/src`. An
-import whose specifier is built at run time is not checked.
+one covers files that haven't moved, so the command lints all of `web/src`.
+
+The plugin doesn't see `import.meta.glob` or a root-relative specifier, and a
+file loose in `lib/features` is in no feature. ESLint's `no-restricted-syntax`
+bans all three. `eslint.config.mjs` lists what stays unchecked.
 
 ### Styles
 
@@ -107,7 +110,12 @@ screenshots do not show the assembled page, so a style move compares page
 screenshots taken before and after.
 
 A moved rule keeps its specificity, written `:global(.name):where(*)`: Svelte
-still scopes it, and a layout rule in the global stylesheet still beats it.
+still scopes it, and a layout rule in the global stylesheet still beats it. It
+does not keep its place in the cascade. Component CSS comes after `style.css`,
+so a global rule of the same specificity that used to come later and win now
+loses. Before a rule moves, check that no later rule of its specificity matches
+the same element and sets the same property. The Repository cell's rules had
+none.
 
 ### Rows
 
@@ -130,6 +138,16 @@ once the row is gone. Each slice is one pull request:
    that finds focus again afterwards.
 
 Focus is kept by today's re-finding code until slice 8.
+
+`placeNotes` moves nodes between the title cell, the status cell, the row and a
+band under it, as the width changes. Until slice 7 the board owns the nodes it
+moves: the stack block, the attribute chip cluster, the status area and the
+band. A component that draws what goes in one of them mounts inside that
+board-owned node, which moves whole, so nothing Svelte drew is moved from one
+mount's place to another. A title or status cell drawn by a component is only
+somewhere the board appends those nodes: it keeps the slots they are placed
+against, and has no `{#each}` as the only content of an element they go into,
+since Svelte can empty such an element whole.
 
 ### Forge-agnostic
 

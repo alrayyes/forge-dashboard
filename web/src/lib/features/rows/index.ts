@@ -3,8 +3,10 @@
 // the board builds the row by hand and the finished parts are drawn into it.
 import { type ComponentProps, mount, unmount } from 'svelte';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
+import RepositoryCell from './RepositoryCell.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
+type RepoProps = ComponentProps<typeof RepositoryCell>;
 
 export function createRowCells(page: Pick<Props, 'ago' | 'titleHover'>) {
   // Svelte holds on to a mount's target until it is unmounted, so a row thrown
@@ -23,6 +25,21 @@ export function createRowCells(page: Pick<Props, 'ago' | 'titleHover'>) {
       drawn.set(
         host,
         mount(AuthorAndTimes, { target: host, props: { ...page, item } }),
+      );
+    },
+    /** Draws the Repository cell at the end of `host`. */
+    drawRepo(
+      host: HTMLElement,
+      item: RepoProps['item'],
+      logoUrl: RepoProps['logoUrl'],
+    ) {
+      const { titleHover } = page;
+      drawn.set(
+        host,
+        mount(RepositoryCell, {
+          target: host,
+          props: { titleHover, item, logoUrl },
+        }),
       );
     },
     /** Call once rows have been taken off the page. */

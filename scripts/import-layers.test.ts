@@ -91,6 +91,26 @@ const forbidden: Record<string, string> = {
   'routes/inside.ts': `export { state } from '${inside}';\n`,
 };
 
+// Ways around the rules above, which are banned outright: the layer rule can't
+// see where they lead.
+const rootRelative = '/src/lib/features/alpha/state.svelte';
+const restricted: Record<string, string> = {
+  'lib/data/glob.ts': `export const all = import.meta.glob('../features/alpha/*.ts');\n`,
+  'lib/unmoved-glob.ts': `export const all = import.meta.glob('./features/*/state.svelte.ts', { eager: true });\n`,
+  'lib/ui/Glob.svelte': script(
+    'lang="ts"',
+    'console.log(import.meta.glob("../features/alpha/*"));',
+  ),
+  'lib/data/root-import.ts': `export { state } from '${rootRelative}';\n`,
+  'lib/data/root-all.ts': `export * from '/web${rootRelative}';\n`,
+  'routes/root-dynamic.ts': `export const load = () => import('${rootRelative}');\n`,
+  'routes/root-type.ts': `export type A = import('${rootRelative}').Alpha;\n`,
+  'lib/ui/Root.svelte': script('lang="ts"', `import "${rootRelative}";`),
+  // A feature is a folder. A file beside them could pass one on to another.
+  'lib/features/loose.ts': `export { alpha } from './alpha/index.js';\n`,
+  'lib/features/Loose.svelte': '<p>loose</p>\n',
+};
+
 const allowed: Record<string, string> = {
   'lib/unmoved-entry.ts': `export { alpha } from '${feature}';\n`,
   'routes/entry.ts': `export { alpha } from '${feature}';\n`,
@@ -125,6 +145,7 @@ beforeAll(() => {
   for (const [file, body] of Object.entries({
     ...targets,
     ...forbidden,
+    ...restricted,
     ...allowed,
   }))
     write(`web/src/${file}`, body);
@@ -168,10 +189,15 @@ test.each(Object.keys(forbidden))('%s is rejected', (file) => {
   expect(reported.get(file)).toContain('boundaries/dependencies');
 });
 
+test.each(Object.keys(restricted))('%s is banned', (file) => {
+  expect(reported.get(file)).toContain('no-restricted-syntax');
+});
+
 test.each(Object.keys(allowed))('%s is allowed', (file) => {
   expect(reported.get(file)).toBeUndefined();
 });
 
 test('nothing else is reported', () => {
-  expect([...reported.keys()].filter((f) => !(f in forbidden))).toEqual([]);
+  const expected = { ...forbidden, ...restricted };
+  expect([...reported.keys()].filter((f) => !(f in expected))).toEqual([]);
 });

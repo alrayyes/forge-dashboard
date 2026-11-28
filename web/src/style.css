@@ -2048,13 +2048,6 @@ select.col-filter {
   outline-offset: 2px;
 }
 
-.repo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .forge-badge {
   display: inline-flex;
   align-items: center;
@@ -2105,25 +2098,6 @@ select.col-filter {
 :not(.repo) > .repo-logo {
   margin-right: 6px;
   vertical-align: middle;
-}
-
-/* A cut name (the one carrying hover text) sits above the stretched overlay
-   (.title::after), so the pointer reaches the text and the browser can show
-   it. A click on it is passed on to the row's title in repoCell. A name that
-   fits has nothing to show, so it stays under the overlay and leaves the
-   row's whole hit area to the title. */
-.repo-name[title] {
-  position: relative;
-  z-index: 1;
-}
-
-.repo-name {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.78125rem;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* No overflow:hidden here (deliberately — see .title::after below): it
