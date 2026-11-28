@@ -8,7 +8,7 @@
 // https://github.com/alrayyes/forge-dashboard/issues/1503
 
 import { type CheckFeedMessage, checkFeed, type Subject } from './check-feed';
-import type { Schema, Unchecked } from './data/api.js';
+import type { Retyped, Schema, Unchecked } from './data/api.js';
 import { forgeIds, forgeListText, isKnownForge } from './forges';
 import {
   type MainBranches,
@@ -323,8 +323,9 @@ export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
         'Fetch the aggregated open pull requests, issues, and CI/forge health this dashboard already tracks across GitHub and Forgejo -- the same read-only data currently rendered on this page. Read-only: this never writes to either forge.',
       execute: async () => {
         const body = await deps.getDashboard();
-        const page = (body as { mainBranchPage?: MainBranches } | null)
-          ?.mainBranchPage;
+        const page = (
+          body as Retyped<'Dashboard', { mainBranchPage?: MainBranches }> | null
+        )?.mainBranchPage;
         if (page && Array.isArray(page.branches)) {
           return { ...(body as object), mainBranchPage: withoutRunFacts(page) };
         }

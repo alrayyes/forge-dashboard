@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import type { Unchecked } from "#lib/data/api.js";
   import Footer from "#lib/Footer.svelte";
   import {
     continueState,
@@ -76,7 +77,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = await res.json().catch(() => ({}));
+    const data: Unchecked<"ConnectionAuthorizeResponse"> & Unchecked<"Error"> =
+      await res.json().catch(() => ({}));
     return { ok: res.ok, data };
   }
 

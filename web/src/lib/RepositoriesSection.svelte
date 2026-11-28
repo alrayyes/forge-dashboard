@@ -376,7 +376,9 @@
         return "signed out";
       }
       if (res.status === 204) return null;
-      const failure = await res.json().catch(() => ({}));
+      const failure: Partial<Schema<"Error">> = await res
+        .json()
+        .catch(() => ({}));
       return (
         failure?.error || `the server refused the change (status ${res.status})`
       );

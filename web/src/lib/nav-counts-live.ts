@@ -5,25 +5,29 @@
 // never from an earlier answer, so a snapshot that catches up, or a row that
 // is let go of, can't count a pull request twice. No DOM here.
 
+import type { Retyped } from './data/api.js';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
 import type { PullRequestFold } from './pr-fold';
 import { pullRequestKey } from './pr-row-watch';
 
 // The facts the snapshot sends about a pull request that say where it was
 // counted.
-export type CountedPullRequest = {
-  forge: string;
-  repo: string;
-  number: number;
-  kind?: string;
-  ci: string;
-  draft: boolean;
-  hidden?: boolean;
-  // Failing, and not only because a run waits for approval.
-  failingCi?: boolean;
-  outOfDate?: boolean;
-  greenBehindBase?: boolean;
-};
+export type CountedPullRequest = Retyped<
+  'PullRequest',
+  {
+    forge: string;
+    repo: string;
+    number: number;
+    kind?: string;
+    ci: string;
+    draft: boolean;
+    hidden?: boolean;
+    // Failing, and not only because a run waits for approval.
+    failingCi?: boolean;
+    outOfDate?: boolean;
+    greenBehindBase?: boolean;
+  }
+>;
 
 type Page = 'pullRequests' | 'releases' | 'bots';
 type State = 'running' | 'failed' | 'passed' | 'cancelled' | 'noChecks' | null;

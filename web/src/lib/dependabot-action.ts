@@ -1,6 +1,8 @@
 // Which Dependabot command buttons a pull request gets, and which of them are
 // locked. Pure: Dashboard.svelte hands in what it knows and draws the answer.
 
+import type { Blocked } from './allowed-actions';
+import type { Retyped } from './data/api.js';
 import type { LockInfo } from './lock-info';
 import { rowClaim } from './row-claim';
 
@@ -19,9 +21,10 @@ export type DependabotActionEntry = {
 };
 
 // The slice of the server's allowed-action entry this reads.
-export type DependabotServerEntry = {
-  blocked?: { code?: string; message?: string };
-};
+export type DependabotServerEntry = Retyped<
+  'AllowedAction',
+  { blocked?: Partial<Pick<Blocked, 'code' | 'message'>> }
+>;
 
 // Rebase and Recreate are independent actions on the same pull request, each
 // with its own in-flight and locked state, so one locking can't hide the other.
