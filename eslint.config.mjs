@@ -26,8 +26,10 @@ const sources = `web/src/**/*.${extensions}`;
 
 const unfollowable = [
 	{
+		// Any MetaProperty under the object, so `import.meta!.glob` and a cast of
+		// import.meta are caught too.
 		selector:
-			"CallExpression[callee.object.type='MetaProperty'][callee.property.name='glob']",
+			"CallExpression > MemberExpression.callee[property.name='glob'] MetaProperty",
 		message: "import.meta.glob isn't checked against the layers",
 	},
 	{

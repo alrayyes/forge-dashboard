@@ -113,6 +113,22 @@ test('a logo that fails to load leaves the name alone', async () => {
   expect(el.querySelector('.repo-name')?.textContent).toBe(repo.repo);
 });
 
+// A redraw shortly after a failed load doesn't ask for the logo again (#5124).
+// Its own URL: a failure is remembered for the whole page.
+test('a failed logo is not requested again on redraw', async () => {
+  const url = 'https://avatars.githubusercontent.com/u/2';
+  const first = host();
+  cells.drawRepo(first, repo, url);
+  first.querySelector('img')?.dispatchEvent(new Event('error'));
+  await expect.poll(() => first.querySelector('img')).toBeNull();
+
+  const second = host();
+  cells.drawRepo(second, repo, url);
+
+  expect(second.querySelector('img')).toBeNull();
+  expect(second.querySelector('.repo-name')?.textContent).toBe(repo.repo);
+});
+
 test("a click on the name goes to the row's title, and a drag does not", async () => {
   const row = host();
   row.className = 'row';
