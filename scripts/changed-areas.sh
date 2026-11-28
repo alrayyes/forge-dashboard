@@ -70,7 +70,7 @@ while IFS= read -r path; do
     tests/generated/*)
       go=true web=true
       ;;
-    web/* | tests/* | .semgrep/* | playwright.config.ts | biome.json | tsconfig.json | lighthouserc.json)
+    web/* | tests/* | .semgrep/* | playwright.config.ts | biome.json | eslint.config.mjs | tsconfig.json | lighthouserc.json)
       web=true
       ;;
     .goreleaser.yml)
