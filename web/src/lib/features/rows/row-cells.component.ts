@@ -81,6 +81,16 @@ test('draws the forge badge, logo and name into the host', () => {
   expect(el.textContent).toBe('GitHubdemo-owner/demo-repo');
 });
 
+// The badge's class names its forge and nothing else, so no style of the
+// cell's may reach it and add a scoping class.
+test('the forge badge carries only its own classes', () => {
+  const el = host();
+  cells.drawRepo(el, repo, logoUrl);
+
+  expect(el.querySelector('.forge-badge')?.className).toBe('forge-badge gh');
+  expect(el.querySelector('.forge-badge > span')?.className).toBe('dot');
+});
+
 test('a logo that fails to load leaves the name alone', async () => {
   const el = host();
   cells.drawRepo(el, repo, logoUrl);

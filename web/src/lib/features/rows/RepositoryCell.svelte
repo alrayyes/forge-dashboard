@@ -7,9 +7,9 @@ elements: it would become text there.
 <script lang="ts">
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { FilterableItem } from "#lib/filters.js";
-  import { forgeClassOf, forgeLabelOf } from "#lib/forges.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
+  import ForgeBadge from "./ForgeBadge.svelte";
 
   interface Props {
     item: Pick<FilterableItem, "forge" | "repo">;
@@ -68,9 +68,7 @@ elements: it would become text there.
 
 <!-- The logo is decorative: the name beside it already says which repository. -->
 <div class="repo">
-  <span class="forge-badge {forgeClassOf(item.forge)}">
-    <span class="dot"></span>{forgeLabelOf(item.forge)}
-  </span>{#if src && !failed}<img
+  <ForgeBadge forge={item.forge} />{#if src && !failed}<img
       class="repo-logo"
       {src}
       alt=""
