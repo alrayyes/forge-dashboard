@@ -388,102 +388,64 @@
   type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> & {
     forge: string;
   };
-  type PullRequestItem = FilterableItem & {
-    number: number;
-    url: string;
-    // The issues it will close when it merges, with the address that opens
-    // each on the Issues page, read from the server.
-    closesIssues?: ClosingIssue[];
-    refsIssues?: ClosingIssue[];
-    // The tickets it mentions without closing, read by the server.
-    mentionsIssues?: MentionedIssue[];
-    // The forge's own avatar URL for the author; empty when it has none.
-    authorAvatarUrl?: string;
-    // The author's profile page on the forge, built by the server; empty when
-    // there is none to link to.
-    authorUrl?: string;
-    draft: boolean;
-    ci: string;
-    // Forgejo only: whether a refused merge or update named the conflict
-    // (true) or only the forge's flag says so (false), and the files named.
-    conflictConfirmed?: boolean;
-    conflictFiles?: string[];
-    // How many checks passed, are running, are waiting and failed (#2004). The
-    // server tallies them; absent from an older server, which leaves the pill
-    // as it was.
-    checks?: CheckCounts;
-    mergeStatus: string;
-    // GitHub holds this pull request's workflow runs until someone approves
-    // them (#1280). The server decides; the page only says so.
-    awaitingWorkflowApproval?: boolean;
-    // The server's fact that the forge hasn't listed every check yet (#4253).
-    checksIncomplete?: boolean;
-    // Checks the forge waits on that the pipeline doesn't list (#4442).
-    pendingChecks?: string[];
-    autoMergeEnabled: boolean | null;
-    // Who holds an enabled auto-merge. Omitted means the server doesn't
-    // know, and the page doesn't guess (#1596).
-    autoMergeHeldBy?: "dashboard" | "forge";
-    behind: boolean;
-    empty: boolean;
-    // Why this pull request is waiting or can't be merged, in one place
-    // (#1375): null when nothing holds it back. The server sends it on every
-    // pull request; the page only shows it.
-    status?: Schema<"PullRequestStatus"> | null;
-    // Review comments on the pull request, and how many review threads are
-    // still open, or null where the forge can't say (#1335). Optional so a
-    // server that predates them draws nothing.
-    reviewComments?: number;
-    conversationComments?: number;
-    // RFC 3339 creation time of the newest comment; absent when the forge can't say (#4539).
-    lastCommentAt?: string;
-    unresolvedThreads?: number | null;
-    // What the server offers on this pull request (#805).
-    allowedActions?: AllowedAction[];
-    // The action queued on this pull request that is still waiting for its
-    // forge's rate limit to reset, or null (#756).
-    queued?: QueuedActionItem | null;
-    // Where it sits in a stack of pull requests (#861).
-    stack?: { position: number; size: number } | null;
-    stackedOn?: { number: number; url: string } | null;
-    stackChildren?: number[];
-    // A Dependabot or Renovate rebase asked for through this app and not
-    // settled yet (#808). The server owns it.
-    botRequest?: ServerBotRequest;
-    // An Update branch the forge accepted that no snapshot has shown
-    // landing yet (#982). The server owns it too.
-    updateRequest?: ServerUpdateRequest;
-    // Where this app's own auto-merge stands, present only on a Forgejo
-    // pull request the signed-in user armed it on.
-    autoMerge?: ServerAutoMergeStatus;
-    // Set on a pull request the user hid, in an answer that asked for the
-    // hidden ones (#841); hiddenUntil is when a timed hide ends.
-    hidden?: boolean;
-    hiddenUntil?: string;
-    // Whether the dashboard brings this branch up to date by itself, and
-    // where that comes from. The server decides; absent from an older server.
-    autoUpdate?: AutoUpdate;
-  };
+  // The rows, from api/openapi.yaml, which describes each field. A field is
+  // optional here when the page also copes with a server that doesn't send it,
+  // and typed again when the page reads it through a type of its own.
+  type PullRequestWire = Schema<"PullRequest">;
+  type PullRequestItem = FilterableItem &
+    Pick<PullRequestWire, "number" | "url" | "draft" | "behind" | "empty"> &
+    Partial<
+      Pick<
+        PullRequestWire,
+        | "authorAvatarUrl"
+        | "authorUrl"
+        | "conflictConfirmed"
+        | "conflictFiles"
+        | "awaitingWorkflowApproval"
+        | "checksIncomplete"
+        | "pendingChecks"
+        | "status"
+        | "reviewComments"
+        | "conversationComments"
+        | "lastCommentAt"
+        | "unresolvedThreads"
+        | "stack"
+        | "stackedOn"
+        | "stackChildren"
+        | "botRequest"
+        | "updateRequest"
+        | "autoMerge"
+        | "hidden"
+        | "hiddenUntil"
+      >
+    > & {
+      ci: string;
+      mergeStatus: string;
+      autoMergeEnabled: boolean | null;
+      // Omitted means the server doesn't know, and the page doesn't guess
+      // (#1596).
+      autoMergeHeldBy?: "dashboard" | "forge";
+      checks?: CheckCounts;
+      closesIssues?: ClosingIssue[];
+      refsIssues?: ClosingIssue[];
+      mentionsIssues?: MentionedIssue[];
+      allowedActions?: AllowedAction[];
+      queued?: QueuedActionItem | null;
+      autoUpdate?: AutoUpdate;
+    };
   type ServerAutoMergeStatus = Schema<"AutoMergeStatus">;
   type ServerAutoMerged = Omit<Schema<"AutoMergedPullRequest">, "forge"> & {
     forge: string;
   };
   type ServerBotRequest = Schema<"BotRequest">;
   type ServerUpdateRequest = Schema<"UpdateRequest">;
-  type IssueItem = FilterableItem & {
-    number: number;
-    url: string;
-    // The forge's own avatar URL for whoever filed it; empty when it has none.
-    authorAvatarUrl?: string;
-    // The author's profile page on the forge, built by the server.
-    authorUrl?: string;
-    // The open pull requests that will close it, joined by the server.
-    linkedPullRequests?: LinkedPullRequest[];
-    // The open pull requests that mention it without closing it.
-    mentionedByPullRequests?: LinkedPullRequest[];
-    // The open pull requests that reference it (Refs, Related to, See).
-    referencedByPullRequests?: LinkedPullRequest[];
-  };
+  type IssueItem = FilterableItem &
+    Pick<Schema<"Issue">, "number" | "url"> &
+    Partial<Pick<Schema<"Issue">, "authorAvatarUrl" | "authorUrl">> & {
+      linkedPullRequests?: LinkedPullRequest[];
+      mentionedByPullRequests?: LinkedPullRequest[];
+      referencedByPullRequests?: LinkedPullRequest[];
+    };
   // What the issue dialog needs of an issue: a listed row, or just the
   // reference a pull request's pill carries when the board does not list it.
   type IssueDialogItem = Pick<
@@ -506,47 +468,34 @@
         | "providerStatus"
       >
     > & { errorKind?: string };
-  type DashboardSnapshot = {
-    generatedAt: string;
-    // How often, in seconds, to re-read the snapshot (the server's advice).
-    readIntervalSeconds?: number;
-    // True for the first minutes after the server started (#3554).
-    recentlyStarted?: boolean;
-    forges: Forge[];
-    pullRequests: PullRequestItem[];
-    issues: IssueItem[];
-    // How many issues are real work, from the server (#980).
-    openIssueCount?: number;
-    // What each nav item shows: its page's total and failed count (#1315).
-    navCounts?: ServerNavCounts;
-    // The main branch rows, which the Branches nav badge is counted from.
-    mainBranchPage?: { branches: MainBranch[] };
-    // False from process start until this viewer's first refresh has finished
-    // (succeeded or failed), true after (#1672, spec #1674, server #1673).
-    // Optional in the spec until the server emits it; missing counts as loaded.
-    firstRefreshDone?: boolean;
-    // The viewer's issue settings (#1630): whether the Dependency Dashboard is
-    // hidden, whether the ignored-titles list has an entry, and how many
-    // issues they left out of `issues`.
-    hideDependencyDashboard?: boolean;
-    ignoredTitlesSet?: boolean;
-    settingsHiddenIssueCount?: number;
-    repos?: Filters.RepoRef[];
-    // Drafts the API left out (#791). 0 when the request asked for them.
-    hiddenDrafts?: number;
-    hiddenDraftsByPage?: {
-      pullRequests: number;
-      releases: number;
-      bots: number;
+  // firstRefreshDone missing counts as loaded (#1672).
+  type DashboardSnapshot = Pick<Schema<"Dashboard">, "generatedAt"> &
+    Partial<
+      Pick<
+        Schema<"Dashboard">,
+        | "readIntervalSeconds"
+        | "recentlyStarted"
+        | "openIssueCount"
+        | "firstRefreshDone"
+        | "settingsHiddenIssueCount"
+        | "hiddenDrafts"
+        | "hiddenDraftsByPage"
+        | "hiddenPullRequests"
+      >
+    > & {
+      forges: Forge[];
+      pullRequests: PullRequestItem[];
+      issues: IssueItem[];
+      navCounts?: ServerNavCounts;
+      // Only the rows are read, for the Branches nav badge.
+      mainBranchPage?: { branches: MainBranch[] };
+      repos?: Filters.RepoRef[];
+      autoMerged?: ServerAutoMerged[];
+      queuedActions?: QueuedActionItem[];
+      // Sent by the server, missing from the schema (#5207).
+      hideDependencyDashboard?: boolean;
+      ignoredTitlesSet?: boolean;
     };
-    // Pull requests the user hid that are still open (#841).
-    hiddenPullRequests?: number;
-    // What this app auto-merged in the last ten minutes (Forgejo).
-    autoMerged?: ServerAutoMerged[];
-    // The user's queued actions: waiting, and finished in the last 24 hours
-    // (#756).
-    queuedActions?: QueuedActionItem[];
-  };
   type ActionPhase =
     | "idle"
     | "confirming"
