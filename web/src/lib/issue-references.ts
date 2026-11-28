@@ -3,21 +3,12 @@
 // pills know only open pull requests; this is what a closed issue has, since
 // no snapshot row carries it.
 
+import type { Retyped, Schema } from './data/api.js';
 import type { LinkedPullRequest } from './linked-pull-requests.js';
 
-/** Matches components.schemas.ItemReference in api/openapi.yaml. */
-export type ItemReference = {
-  forge: string;
-  repo: string;
-  number: number;
-  title: string;
-  url: string;
-  pageUrl: string;
-  kind: 'issue' | 'pullRequest';
-  state: 'open' | 'closed' | 'merged';
-  direction: 'incoming' | 'outgoing';
-  relation: 'closes' | 'refs' | 'mentions';
-};
+// The forge is any string here, as on every row the page draws.
+export type ItemReference = Omit<Schema<'ItemReference'>, 'forge'> &
+  Retyped<'ItemReference', { forge: string }>;
 
 export type IncomingRows = {
   linkedPullRequests: LinkedPullRequest[];

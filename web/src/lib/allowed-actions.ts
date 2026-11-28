@@ -5,6 +5,9 @@
 // page: a rate-limited or unreachable forge, a missing token, an action
 // already in flight.
 
+import type { Retyped, Schema } from './data/api.js';
+
+// The schema leaves the list open; these are the names the page knows.
 export type ActionName =
   | 'merge'
   | 'close'
@@ -18,21 +21,23 @@ export type ActionName =
   | 'rerun_checks'
   | 'cancel_run';
 
-export type Blocked = {
-  code: string;
-  // Plain words, safe to show a person.
-  message: string;
-  // What unlocks it, when something does.
-  next?: string;
-};
+// `message` is plain words, safe to show a person; `next` is what unlocks it,
+// when something does.
+export type Blocked = Pick<
+  NonNullable<Schema<'AllowedAction'>['blocked']>,
+  'code' | 'message' | 'next'
+>;
 
-export type AllowedAction = {
-  action: ActionName;
-  blocked?: Blocked;
-  // True on the one action the server wants drawn as the main button. Absent
-  // on every other entry, and from a server that predates the field.
-  primary?: boolean;
-};
+export type AllowedAction = Retyped<
+  'AllowedAction',
+  {
+    action: ActionName;
+    blocked?: Blocked;
+    // True on the one action the server wants drawn as the main button.
+    // Absent on every other entry, and from a server that predates the field.
+    primary?: boolean;
+  }
+>;
 
 // The entry for one action, or undefined when the server doesn't offer it.
 // An action that doesn't apply is absent, not listed as blocked.
