@@ -139,6 +139,10 @@ once the row is gone. Each slice is one pull request:
 
 Focus is kept by today's re-finding code until slice 8.
 
+The Title cell is two parts around the board's own nodes: its start (open button
+and label chips) is mounted into the new cell, and the release version and note
+are mounted last, after the board's pills and stack.
+
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. Until slice 7 the board owns the nodes it
 moves: the stack block, the attribute chip cluster, the status area and the

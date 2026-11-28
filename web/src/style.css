@@ -2100,9 +2100,10 @@ select.col-filter {
   vertical-align: middle;
 }
 
-/* No overflow:hidden here (deliberately — see .title::after below): it
-   would clip that pseudo-element to this box instead of letting it
-   stretch to the whole .row. flex-wrap plus .title's flex-basis:100%
+/* No overflow:hidden here (deliberately — see .title::after in
+   lib/features/rows/TitleAndLabels.svelte): it would clip that pseudo-element
+   to this box instead of letting it stretch to the whole .row. flex-wrap plus
+   .title's flex-basis:100%
    (same fix as the phone-width title-wrap bug, now applied everywhere)
    is what keeps a title-cell with several long label chips from
    overflowing sideways instead — a chip that doesn't fit wraps onto the
@@ -2119,118 +2120,16 @@ select.col-filter {
   display: contents;
 }
 
-.title {
-  /* Deliberately no overflow:hidden on .title itself — .title::after's
-     stretched overlay is this element's own generated content, and
-     overflow:hidden on the generating box clips its own pseudo-element
-     back down to that box's bounds (inset:0 still computes against .row,
-     but the clip wins), which defeated the "click anywhere in the row"
-     part of the stretched-link pattern below. The ellipsis truncation
-     that needs overflow:hidden now lives on the inner .title-text span
-     instead, where it can't clip the overlay. */
-  font-size: 0.84375rem;
-  text-decoration: none;
-  color: inherit;
-  display: block;
-  flex: 1 1 100%;
-  min-width: 0;
-}
-/* On a pull request the title is a <button>: drop the button chrome. */
-button.title {
-  font: inherit;
-  font-size: 0.84375rem;
-  text-align: left;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
+/* The title button, the label chips and the release details inside a title
+   cell are styled by their components (lib/features/rows). */
 
-.title-text {
-  /* Above the stretched overlay (.title::after), so the pointer reaches the
-     text and the browser can show its hover text. A click on it still
-     bubbles to the button. */
-  position: relative;
-  z-index: 1;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow-wrap: break-word;
-}
-
-/* The "stretched link" pattern: .title is the one real, focusable <a> in
-   the row (see app.js's titleCell), and this pseudo-element stretches it
-   to cover the whole row (.row is the nearest `position: relative`
-   ancestor) so clicking anywhere still opens the PR/issue — without the
-   row itself being an <a>, which would make the CI pill and label chips
-   invalid, inaccessible nested interactive elements. */
-.title::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.title .num {
-  color: var(--ink-3);
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
-  margin-right: 2px;
-}
-
-/* The version on the Releases page (#1107): text, so it never relies on
-   colour. */
-.release-version {
-  font-size: 0.71875rem;
-  font-weight: 600;
-  color: var(--ink-2);
-  background: var(--neutral-bg);
-  border-radius: 4px;
-  padding: 1px 6px;
-  flex: none;
-}
-
-.release-behind-note {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
-.label-chip {
-  /* Above .title::after's stretched-link overlay, same reason as
-     .ci-pill — otherwise the chip would be unreachable under it. */
-  position: relative;
-  z-index: 1;
-  font-family: inherit;
-  font-size: 0.65625rem;
-  color: var(--ink-2);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 1px 7px;
-  flex: none;
-  cursor: pointer;
-}
-
-/* A label name has no length limit. A label chip, in a card or in a details
-   dialog, wraps its text inside its container at every width rather than
-   running out of it (#3396, #3403). */
-.label-chip,
+/* A label name has no length limit. A label chip in a details dialog wraps its
+   text inside its container at every width rather than running out of it
+   (#3403). */
 .attr-chip.label {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.label-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.label-chip.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
 }
 
 /* The pull requests that will close an issue, after its labels. Links and a
