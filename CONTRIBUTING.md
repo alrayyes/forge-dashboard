@@ -88,15 +88,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                             | Jobs                                                                     |
-| ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                          | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
-| `image`    | Go, web, or Docker changes                                                      | `docker`, `e2e`                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                  | `dockerfile`                                                             |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`  | `prose`, `prose-tiers` (style and mechanics)                             |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                        | `api`, `api-security`                                                    |
-| `release`  | `.goreleaser.yml`                                                               | `goreleaser`                                                             |
+| Area       | Changes that set it                                                                                  | Jobs                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
+| `image`    | Go, web, or Docker changes                                                                           | `docker`, `e2e`                                                          |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                       | `dockerfile`                                                             |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`                       | `prose`, `prose-tiers` (style and mechanics)                             |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                             | `api`, `api-security`                                                    |
+| `release`  | `.goreleaser.yml`                                                                                    | `goreleaser`                                                             |
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -120,6 +120,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 ./tests/run-local.sh       # the Playwright suite in one command, see below
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
+bun run lint:layers        # which way imports go between web/src/lib's layers
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
@@ -523,6 +524,14 @@ skipped without a word.
   a session exists. Settings
   (`web/src/routes/(app)/settings`) is where the signed-in owner sets
   their tokens and theme. There is no admin page.
+- `web/src/lib` is moving into layers, and code in them imports only downward:
+  routes, then `features/<name>`, then `data` or `ui`. `data` and `ui` import no
+  feature and no route, `data` imports nothing from `ui`, and `ui` takes only
+  types from `data`, written as `import type`. Files that haven't moved yet are
+  free in both directions. `bun run lint:layers` checks the `data` and `ui`
+  rules with ESLint, which does nothing else here, since Biome stays the linter.
+  A relaxation goes in `eslint.config.mjs` with its reason, and inline comments
+  can't switch a rule off.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The

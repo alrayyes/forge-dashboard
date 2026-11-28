@@ -53,6 +53,7 @@ check "web image e2e" "tests/dashboard.spec.ts"
 # Go job (#1437).
 check "go web image e2e" "tests/generated/allowed-actions.json"
 check "web image e2e" "biome.json"
+check "web image e2e" "eslint.config.mjs"
 check "web image e2e prose" ".semgrep/svelte.yml"
 # A script neither the build nor a browser job runs keeps its own tests, lint
 # and type check, and skips the image and the end-to-end run (#5188).

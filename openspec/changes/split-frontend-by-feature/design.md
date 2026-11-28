@@ -62,13 +62,35 @@ web/src/routes  -->  web/src/lib/features/<name>  -->  web/src/lib/data
 ```
 
 Imports only go downward. A feature has one entry file and does not import
-another feature. `data` and `ui` import no feature and no route, and `ui` takes
-no data from `data`; types are fine. Files not yet moved are not covered, and a
-moved file may import them until they move. Where a rule would force worse code,
-relax it and say why in its configuration.
+another feature. `data` and `ui` import no feature and no route, `data` imports
+nothing from `ui`, and `ui` takes no data from `data`; types are fine. Files not
+yet moved are not covered, and a moved file may import them until they move.
+Where a rule would force worse code, relax it and say why in its configuration.
 
-The tool must read `.svelte` files, which Biome here does not. Compare ESLint
-and dependency-cruiser first.
+### Import-rule tool
+
+ESLint with [eslint-plugin-boundaries](https://www.jsboundaries.dev/docs/rules/dependencies/),
+`svelte-eslint-parser` and the TypeScript resolver, in `eslint.config.mjs`. It
+runs that one rule; Biome stays the linter. Each tool was tried on this repo
+with deliberate violations:
+
+- ESLint caught every one: both script blocks and markup of `.svelte`, type-only
+  and `import()` forms
+  ([dependency nodes](https://www.jsboundaries.dev/docs/setup/settings/)),
+  through `#lib/` and relative paths. It costs five development dependencies and
+  about half a second.
+- dependency-cruiser needs one dependency, but it reads `.svelte` through the
+  Svelte compiler's output
+  ([source](https://github.com/sverweij/dependency-cruiser/blob/main/src/extract/transpile/svelte-wrap.mjs)),
+  so a type-only import of a feature from a component went unseen.
+- Biome 2.6.8's
+  [`noRestrictedImports`](https://biomejs.dev/linter/rules/no-restricted-imports/)
+  adds nothing, but it matches the specifier's text, not the file it names, has
+  no way to allow only types, missed `import('…').Type`, and needs its
+  [experimental Svelte support](https://biomejs.dev/internals/language-support/).
+
+`import { type X }` counts as a value import, since the import itself can stay in
+the output. Rules between features arrive with the first feature.
 
 ### Styles
 

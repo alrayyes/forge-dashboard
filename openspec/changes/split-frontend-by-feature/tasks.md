@@ -14,7 +14,7 @@ out.
 ## 2. Data store
 
 - [x] 2.1 List the dashboard's areas and their order on #5182; verify every part of `initDashboard` belongs to one
-- [ ] 2.2 Choose the import-rule tool and add it with the `data` and `ui` rules; verify a deliberate upward import fails CI
+- [x] 2.2 Choose the import-rule tool and add it with the `data` and `ui` rules; verify a deliberate upward import fails CI
 - [ ] 2.3 Move poll and stream handling into one handler and store, behaviour unchanged; verify the existing tests pass unchanged, including the held-update ones
 
 ## 3. Components
