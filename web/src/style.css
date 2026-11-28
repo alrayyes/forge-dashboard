@@ -5872,7 +5872,9 @@ button.pipeline-check-link:disabled {
 /* ---- Stacked pull requests (#861) ----
    A stack is a plain nested list: its rows in position order, each marked
    by a thin rule and indented by its depth. The chip carries the meaning in
-   words and an icon, so colour is never the only signal. */
+   words and an icon, so colour is never the only signal. What is inside
+   .stack-info is styled in lib/features/rows/StackLines.svelte; the block
+   itself is built and moved by Dashboard.svelte. */
 .stack-group {
   list-style: none;
   margin: 0;
@@ -5897,42 +5899,6 @@ button.pipeline-check-link:disabled {
   margin-top: 4px;
   font-size: 0.75rem;
   color: var(--ink-2);
-}
-.stack-chip {
-  /* Above .title::after's stretched-link overlay, like .label-chip. */
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding: 0 8px;
-  font-family: inherit;
-  font-size: 0.71875rem;
-  color: var(--ink);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  cursor: pointer;
-}
-.stack-note {
-  flex-basis: 100%;
-  color: var(--ink-2);
-}
-.stack-members {
-  position: relative;
-  z-index: 1;
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  padding-left: 18px;
-  color: var(--ink);
-}
-.stack-members .this {
-  font-weight: 600;
-}
-.stack-this {
-  color: var(--ink-2);
-  font-weight: 400;
 }
 
 /* #4775: above a phone the chip and its note sit under the row, across its

@@ -1660,83 +1660,17 @@
     }
 
     // ---- stacked pull requests (#861) ----
-    // The chip says where the pull request sits and what it waits for, in
-    // words and an icon, never colour alone. Tapping it lists the stack. A
-    // child also says it targets its parent's branch, which is why
-    // auto-merge isn't offered; Merge's own reason comes from the server.
-    function stackIcon(): SVGElement {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("width", "12");
-      svg.setAttribute("height", "12");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "path",
-      );
-      path.setAttribute(
-        "d",
-        "m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5",
-      );
-      svg.appendChild(path);
-      return svg;
-    }
-
-    function stackInfo(item: PullRequestItem): HTMLElement {
-      const stack = item.stack;
+    // The block is the board's, because placeNotes moves it between the title
+    // cell and the band under the row. The rows feature draws what is in it,
+    // and lets go of that with the row.
+    function stackBlock(item: PullRequestItem): HTMLElement {
       const info = el("div", "stack-info");
+      const { stack } = item;
       if (!stack) return info;
-      const listId = `stack-members-${domSafeId(prKey(item))}`;
-
-      const chip = el("button", "stack-chip");
-      chip.setAttribute("type", "button");
-      chip.setAttribute("aria-expanded", "false");
-      chip.setAttribute("aria-controls", listId);
-      chip.appendChild(stackIcon());
-      chip.appendChild(
-        el("span", "stack-pos", `Stack ${stack.position} of ${stack.size}`),
-      );
-      info.appendChild(chip);
-
-      const waits = item.stackedOn
-        ? `waits for #${item.stackedOn.number}`
-        : (item.stackChildren?.length ?? 0) > 0
-          ? "merges first"
-          : "";
-      if (waits) info.appendChild(el("span", "stack-wait", waits));
-
-      if (item.stackedOn) {
-        const n = item.stackedOn.number;
-        info.appendChild(
-          el(
-            "div",
-            "stack-note",
-            `Depends on #${n}. Targets #${n}'s branch, not main. Auto-merge is unavailable until it is retargeted to main.`,
-          ),
-        );
-      }
-
-      const list = el("ul", "stack-members");
-      list.id = listId;
-      list.hidden = true;
-      for (const member of Stacks.stackMembers(item, dashboard.pulls)) {
-        const li = el("li", member.number === item.number ? "this" : "");
-        li.appendChild(el("span", "num", `#${member.number}`));
-        li.appendChild(document.createTextNode(` ${member.title}`));
-        if (member.number === item.number)
-          li.appendChild(el("span", "stack-this", " (this one)"));
-        list.appendChild(li);
-      }
-      info.appendChild(list);
-      chip.addEventListener("click", () => {
-        const open = list.hidden;
-        list.hidden = !open;
-        chip.setAttribute("aria-expanded", String(open));
+      rowCells.drawStack(info, {
+        item: { ...item, stack },
+        listId: `stack-members-${domSafeId(prKey(item))}`,
+        members: Stacks.stackMembers(item, dashboard.pulls),
       });
       return info;
     }
@@ -3335,7 +3269,7 @@
       }
       const stackEl =
         isPR && (item as PullRequestItem).stack
-          ? stackInfo(item as PullRequestItem)
+          ? stackBlock(item as PullRequestItem)
           : null;
       if (stackEl) titleCellEl.appendChild(stackEl);
       if (isPR && view === "releases")
