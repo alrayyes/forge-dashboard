@@ -51,7 +51,7 @@
   );
 
   import { onMount, tick } from "svelte";
-  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
+  import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
     type DetailsStatus,
@@ -163,11 +163,7 @@
     firstRefreshPending,
     hasTimestamp,
   } from "#lib/first-refresh.js";
-  import {
-    BackendStatusError,
-    dashboardReadFailureMessage,
-  } from "#lib/dashboard-read-error.js";
-  import { adviseReadIntervalMs } from "#lib/read-interval.js";
+  import { dashboardReadFailureMessage } from "#lib/dashboard-read-error.js";
   import {
     firstRefresh,
     setFirstRefresh,
@@ -681,18 +677,27 @@
     // anything still running would draw this view's pull requests onto the
     // next page (#1259).
     let destroyed = false;
-    // How long to wait between reads of the snapshot. The server says so in
-    // every snapshot (readIntervalSeconds, #809), so the page keeps no
-    // interval of its own; this is only the wait before the first answer
-    // has arrived, e.g. when that first read failed.
-    let readIntervalMs = 10_000;
-    // Counts the snapshot fetches started so far, so a queued bot rebase
-    // can tell a fetch begun before its click from one begun after (#691).
-    let requestSeq = 0;
-    // When the background poll next fires — what the queued-action
-    // banner's countdown reads, so it tracks the real cadence instead of
-    // a number hard-coded beside the interval. Re-armed by schedulePoll.
-    let nextPollAt = Date.now() + readIntervalMs;
+    // Everything that fetches or streams the dashboard. Whatever arrives, and
+    // by whichever of those ways, goes through applySnapshot.
+    const feed = createDashboardFeed<DashboardSnapshot>({
+      withDrafts: (url) => withDrafts(url),
+      draftsOn: () => draftsOn(),
+      hasForges: () => lastForges.length > 0,
+      apply: (data, userAsked, startedSeq) =>
+        applySnapshot(data, userAsked, startedSeq),
+      readFailed: (err, timedOut, retry) => {
+        // No answer means no flag: show the real state, not a skeleton that
+        // would never end.
+        settleFirstRefresh();
+        showError(dashboardReadFailureMessage(err, timedOut), retry);
+      },
+      sessionExpired: () => {
+        window.location.href = "/login.html";
+      },
+      streamUrl: (url) => checkFeed.streamUrl(url),
+      attachStream: (source) =>
+        checkFeed.attach(source as unknown as FeedSource),
+    });
 
     // Per-pull-request action feedback (#714): inline row lines, toasts
     // and the Activity panel. State lives here, outside the DOM, so it
@@ -6417,23 +6422,13 @@
     }
 
     function refreshSnapshot(): Promise<DashboardSnapshot | null> {
-      return fetch(withDrafts("/api/v1/dashboard/refresh"), {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      }).then((res) => (res.ok ? res.json() : null));
+      return feed.forcedSnapshot();
     }
 
     // The board asks the server again, so the row leaves or returns at once
     // instead of waiting for the pointer to leave the list.
     function refreshBoard(keepFocus = false): Promise<void> {
-      const seq = ++requestSeq;
-      return refreshSnapshot()
-        .then((data) => {
-          if (!data) return;
-          if (keepFocus) keepFocusAcross(() => applySnapshot(data, true, seq));
-          else applySnapshot(data, true, seq);
-        })
-        .catch(() => {});
+      return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
 
     // One message at a time, as a status for assistive tech. An Undo button
@@ -6505,7 +6500,7 @@
     // began after that write says the same or answers on its own. A read that
     // began earlier is stale and would draw the old value again. null is the
     // reset to the repo's setting, whose value this page does not know.
-    // requestSeq is shared by every request (polls, hides, refreshes), so a
+    // The feed's seq is shared by every request (polls, hides, refreshes), so a
     // later read whose snapshot still predates the write is trusted too. That
     // is the trade: it rests on the server finishing its write before it
     // serves any read that arrives after the 204.
@@ -6549,7 +6544,7 @@
       enabled: boolean | null,
     ) {
       const key = prKey(item);
-      autoUpdateChoices[key] = { enabled, seq: requestSeq };
+      autoUpdateChoices[key] = { enabled, seq: feed.seq };
       const patch = (list: PullRequestItem[]) => {
         for (const p of list) {
           if (prKey(p) !== key || !p.autoUpdate || p.autoUpdate.unavailable)
@@ -11101,7 +11096,7 @@
         posted: false,
         // The last fetch started before this click (#691): an answer to
         // it or to anything earlier can't show what the click did.
-        seq: requestSeq,
+        seq: feed.seq,
       };
     }
 
@@ -11116,7 +11111,7 @@
       const queued = stateMap[key]?.queued;
       if (!queued) return;
       queued.posted = true;
-      queued.seq = requestSeq;
+      queued.seq = feed.seq;
     }
 
     // What a snapshot says about one request: the server's record and the
@@ -11363,7 +11358,10 @@
     }
 
     function queuedCountdownText(): string {
-      const seconds = Math.max(0, Math.ceil((nextPollAt - Date.now()) / 1000));
+      const seconds = Math.max(
+        0,
+        Math.ceil((feed.nextPollAt - Date.now()) / 1000),
+      );
       // The snapshot is late, not lost: say so instead of "0s".
       return seconds === 0 ? "Refreshing…" : `Next refresh in ${seconds}s`;
     }
@@ -11377,33 +11375,11 @@
     // Shared by this button and every locked merge/update-branch row's
     // own "Retry" — a locked reason can only be known to have cleared by
     // asking the forge again right now, not by staring at data already
-    // on screen. POSTs, not the plain GET refresh() polls with — this
-    // forces a real re-fetch from the forge instead of possibly
-    // answering from a cache.
-    // Resolves to how many seconds the server wants this client to wait
-    // before forcing another one: the Retry-After of an answer given inside
-    // the refresh cooldown, which carries the current snapshot instead of a
-    // fetch. undefined when the server did fetch.
+    // on screen. Resolves to the cooldown's seconds, as refreshNow says.
     function refreshDashboardNow(
       keepFocus = false,
     ): Promise<number | undefined> {
-      const seq = ++requestSeq;
-      return fetch(withDrafts("/api/v1/dashboard/refresh"), {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      }).then((res) => {
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          throw new Error("session expired");
-        }
-        if (!res.ok) throw new Error(`backend answered ${res.status}`);
-        const wait = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
-        return res.json().then((data) => {
-          if (keepFocus) keepFocusAcross(() => applySnapshot(data, true, seq));
-          else applySnapshot(data, true, seq);
-          return wait >= 1 ? wait : undefined;
-        });
-      });
+      return feed.refreshNow(keepFocus ? keepFocusAcross : undefined);
     }
 
     // aria-disabled, not `disabled`, so the button keeps keyboard focus while
@@ -11518,7 +11494,7 @@
           heldUpdatedAt = null;
         }
       }
-      followReadInterval(data.readIntervalSeconds);
+      feed.followReadInterval(data.readIntervalSeconds);
 
       registerForgeCapabilities(data.forges);
       refreshForgePills();
@@ -11665,103 +11641,7 @@
         openAddressedIssue(issues);
     }
 
-    // Reused by refresh() below and by the WebMCP tool further down --
-    // one fetch layer for /api/v1/dashboard, not two.
-    function fetchDashboardData(
-      signal?: AbortSignal,
-      fromPoll = false,
-    ): Promise<DashboardSnapshot> {
-      const url = withDrafts("/api/v1/dashboard");
-
-      return fetch(url, {
-        // The poll's own timed read says nothing about a person being here.
-        headers: {
-          Accept: "application/json",
-          ...(fromPoll ? BACKGROUND_READ_HEADER : {}),
-        },
-        signal,
-      }).then((res) => {
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          throw new Error("session expired");
-        }
-        if (!res.ok) throw new BackendStatusError(res.status);
-
-        return res.json();
-      });
-    }
-
-    const READ_TIMEOUT_MS = 20_000;
-    function refresh(userAsked = false, fromPoll = false) {
-      const seq = ++requestSeq;
-      if (fromPoll) pollReadInFlight = true;
-      // The next poll is timed from this one's answer or failure, so a server
-      // that holds the read never has two of the poll's reads in flight.
-      // Neither the first read nor a poll may hang for good: a half-open
-      // connection leaves fetch pending, which would keep the skeleton up and
-      // stop the poll. The server holds a read for 15 s at most. A read the
-      // user asked for keeps its own behaviour. The page's timer, not
-      // AbortSignal.timeout, so the clock the tests control also drives it.
-      const abort = userAsked ? undefined : new AbortController();
-      const abortTimer = abort
-        ? setTimeout(() => abort.abort(), READ_TIMEOUT_MS)
-        : undefined;
-      const settled = () => {
-        clearTimeout(abortTimer);
-        if (!fromPoll) return;
-        pollReadInFlight = false;
-        if (!destroyed) schedulePoll();
-      };
-      fetchDashboardData(abort?.signal, fromPoll)
-        .then((data) => {
-          applySnapshot(data, userAsked, seq);
-          streamFailures = 0;
-          ensureStream();
-          armFirstPoll();
-          settled();
-        })
-        .catch((err: Error) => {
-          // No answer means no flag: show the real state, not a skeleton
-          // that would never end.
-          settleFirstRefresh();
-          showError(
-            dashboardReadFailureMessage(err, !!abort?.signal.aborted),
-            () => refresh(true),
-          );
-          armFirstPoll();
-          settled();
-        });
-    }
-
-    let pollTimer: ReturnType<typeof setTimeout> | undefined;
-    let pollReadInFlight = false;
-    // The first poll is armed when the first request ends, answered or failed,
-    // not at load: the server can hold that request for 15 s on a cold start,
-    // and a timer started at load would send a second held request meanwhile.
-    function armFirstPoll() {
-      if (destroyed || pollTimer !== undefined) return;
-      schedulePoll();
-    }
-    function schedulePoll() {
-      clearTimeout(pollTimer);
-      nextPollAt = Date.now() + readIntervalMs;
-      pollTimer = setTimeout(() => {
-        // A re-arm by new advice can land while a poll read is out; that
-        // read's answer arms the next one.
-        if (pollReadInFlight) return;
-        refresh(false, true);
-      }, readIntervalMs);
-    }
-    // Follows the server's advice, and only re-arms when it changes, so a
-    // snapshot that arrives between polls doesn't push the next one back.
-    function followReadInterval(seconds: number | undefined) {
-      const next = adviseReadIntervalMs(seconds, readIntervalMs);
-      if (next === readIntervalMs) return;
-      readIntervalMs = next;
-      schedulePoll();
-    }
-
-    refresh();
+    feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
     // Experimental browser API -- document.modelContext only exists in
@@ -11770,8 +11650,8 @@
     // is a no-op everywhere else rather than something to feature-detect
     // around at every call site. Lets an in-browser AI agent call this
     // page's own already-authenticated fetch layer directly -- the exact
-    // same fetchDashboardData()/applySnapshot() pair refresh() above
-    // already uses, never a parallel path to the same data, and riding
+    // same feed and applySnapshot() the first read and the poll
+    // already use, never a parallel path to the same data, and riding
     // on the browser's own session cookie exactly like the page's own
     // poll does, so no token or credential ever passes through this
     // tool. Calling it also syncs the visible UI (applySnapshot), so an
@@ -11780,13 +11660,7 @@
     if (document.modelContext) {
       const { modelContext } = document;
       const tools = createWebMCPTools({
-        async getDashboard() {
-          const seq = ++requestSeq;
-          const data = await fetchDashboardData();
-          applySnapshot(data, false, seq);
-
-          return data;
-        },
+        getDashboard: () => feed.read(),
         onSessionExpired() {
           window.location.href = "/login.html";
         },
@@ -11796,79 +11670,11 @@
       }
     }
 
-    // ---- live updates over Server-Sent Events, on top of the poll above ----
-    // The poll keeps running unconditionally — this only ever makes the
-    // dashboard update sooner than the next one, never a replacement
-    // for it. A browser or proxy that can't hold this connection open
-    // just never benefits from it: EventSource retries a dropped connection on
-    // its own (not a non-200, see below), and
-    // if it never connects at all the poll still keeps the data fresh.
-    // The stream reads includeDrafts once, when it opens, so a changed
-    // choice reopens it (#791).
-    //
-    // It opens after the first poll has answered with something to stream:
-    // the server answers 404 until it runs a background refresh for the user,
-    // and EventSource never retries a non-200, so opening it earlier (or for
-    // a user with no forge configured) logged a console error and lost the
-    // live updates for good (#1569). One that did close is opened again after
-    // a backoff, and the next poll that finds it closed does too.
-    let eventSource: EventSource | null = null;
-    let streamDrafts = false;
-    let streamTimer: ReturnType<typeof setTimeout> | undefined;
-    let streamRetryMs = 2000;
-    const streamRetryMaxMs = 30000;
-    // Consecutive closes; retries stop at the limit until a poll answers.
-    const streamFailureLimit = 5;
-    let streamFailures = 0;
-    function ensureStream() {
-      if (destroyed || streamTimer) return;
-      if (lastForges.length === 0 || streamFailures >= streamFailureLimit)
-        return;
-      if (eventSource && eventSource.readyState !== EventSource.CLOSED) return;
-      openStream();
-    }
-    function openStream() {
-      if (!window.EventSource) return;
-      eventSource?.close();
-      streamDrafts = draftsOn();
-      const source = new EventSource(
-        checkFeed.streamUrl(withDrafts("/api/v1/dashboard/stream")),
-      );
-      eventSource = source;
-      checkFeed.attach(source as unknown as FeedSource);
-      source.onopen = () => {
-        streamRetryMs = 2000;
-        streamFailures = 0;
-      };
-      source.onerror = () => {
-        // CONNECTING means the browser is retrying on its own. CLOSED means
-        // it gave up, as it does for any non-200 answer.
-        if (source !== eventSource || source.readyState !== EventSource.CLOSED)
-          return;
-        streamFailures++;
-        clearTimeout(streamTimer);
-        streamTimer = setTimeout(() => {
-          streamTimer = undefined;
-          ensureStream();
-        }, streamRetryMs);
-        streamRetryMs = Math.min(streamRetryMs * 2, streamRetryMaxMs);
-      };
-      source.onmessage = (event) => {
-        try {
-          applySnapshot(JSON.parse(event.data));
-        } catch {
-          /* a malformed event here isn't worth surfacing over the working poll */
-        }
-      };
-    }
-
     // A saved choice that arrives after the first fetch (the server's copy
     // beating a stale cookie) needs the data and the stream redone.
     syncDraftsPreference = () => {
       syncDraftsToggle();
-      if (draftsOn() === streamDrafts) return;
-      if (lastForges.length > 0) openStream();
-      refresh(true);
+      feed.draftsChanged();
     };
 
     // The saved time zone arrives after the first render, and Settings can
@@ -11889,12 +11695,10 @@
       document.removeEventListener("keydown", onSlashShortcut);
       for (const stop of stopListening) stop();
       clearTimeout(touchTimer);
-      clearTimeout(pollTimer);
-      clearTimeout(streamTimer);
+      feed.stop();
       window.clearTimeout(lateTimer);
       clearInterval(tickTimer);
       window.clearTimeout(rateLimitResetTimer);
-      eventSource?.close();
       rowObserver?.disconnect();
       rowWatcher.stop();
       // The next page reads none of these jobs.

@@ -272,8 +272,8 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   than a real dependency the page needs. Where it's present, it lets an
   in-browser AI agent fetch the same data the page itself renders.
   `get_dashboard` calls the page's own already-authenticated fetch layer
-  (`fetchDashboardData()`) directly, the same request `/api/v1/dashboard`
-  already answers; the others call their endpoint the same way
+  (`read()` in `web/src/lib/data/dashboard-feed.ts`) directly, the same request
+  `/api/v1/dashboard` already answers; the others call their endpoint the same way
   (`list_queued_actions` returns `GET /api/v1/queued-actions` under a
   `queuedActions` key, as the server's tool of that name does; `get_settings`
   returns `GET /api/v1/settings/summary`, the same body as the server's tool,

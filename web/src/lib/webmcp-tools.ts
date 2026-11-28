@@ -264,7 +264,7 @@ function redactSettings(raw: unknown): Record<string, unknown> {
 export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
   const doFetch = deps.fetchImpl ?? ((url, init) => fetch(url, init));
 
-  // The page's own error handling, as in fetchDashboardData(): the session
+  // The page's own error handling, as in data/dashboard-feed.ts: the session
   // cookie rides along, a 401 sends the person to sign in.
   async function request(url: string, init: RequestInit): Promise<Response> {
     const res = await doFetch(url, { credentials: 'same-origin', ...init });
