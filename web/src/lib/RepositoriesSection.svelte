@@ -408,7 +408,10 @@
       );
     const failed = await post(
       `/api/v1/repos/auto-update-branch/${enabled ? "enable" : "disable"}`,
-      { forge: repo.forge, fullName: repo.fullName },
+      {
+        forge: repo.forge,
+        fullName: repo.fullName,
+      } satisfies Schema<"WebhookEnsureRequest">,
     );
     delete busy[key];
     if (failed) {
@@ -446,7 +449,10 @@
       );
     const failed = await post(
       `/api/v1/repos/rebase-bots/${enabled ? "enable" : "disable"}`,
-      { forge: repo.forge, fullName: repo.fullName },
+      {
+        forge: repo.forge,
+        fullName: repo.fullName,
+      } satisfies Schema<"WebhookEnsureRequest">,
     );
     delete busy[key];
     if (failed) {
@@ -484,7 +490,7 @@
       fullName: repo.fullName,
       prs: scope === "prs" || scope === "both",
       issues: scope === "issues" || scope === "both",
-    });
+    } satisfies Schema<"RepoIgnoreRequest">);
     delete busy[key];
     if (failed) {
       await sayAt(
@@ -513,7 +519,7 @@
     const failed = await post("/api/v1/repos/unignore", {
       forge: repo.forge,
       fullName: repo.fullName,
-    });
+    } satisfies Schema<"WebhookEnsureRequest">);
     delete busy[key];
     if (failed) {
       await sayAt(

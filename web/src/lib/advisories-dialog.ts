@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Query, Schema } from './data/api.js';
 import { advisoryFactsOf, forgeLabelOf, ownOf } from './forges';
 import {
   ADVISORY_WORDS_BY_SOURCE,
@@ -119,8 +119,15 @@ export async function readAdvisoryList(
   fetcher: Fetcher = (url) => fetch(url),
   options: { refresh?: boolean } = {},
 ): Promise<AdvisoryRead> {
-  const query = new URLSearchParams({ forge, fullName });
-  if (options.refresh) query.set('refresh', 'true');
+  const query = new URLSearchParams({
+    forge,
+    fullName,
+  } satisfies Query<'/api/v1/main-branches/advisories'>);
+  if (options.refresh)
+    query.set(
+      'refresh' satisfies keyof Query<'/api/v1/main-branches/advisories'>,
+      'true',
+    );
   try {
     const res = await fetcher(`/api/v1/main-branches/advisories?${query}`);
     if (res.status === 401) return { kind: 'signed-out' };

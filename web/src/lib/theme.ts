@@ -120,7 +120,9 @@ export async function syncThemeFromServer(): Promise<void> {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ theme: cookieTheme }),
+        body: JSON.stringify({
+          theme: cookieTheme,
+        } satisfies Schema<'ThemeRequest'>),
       })
         .then((res) => {
           if (res.ok) clearThemeSavePending();

@@ -27,7 +27,7 @@
     MAX_IGNORED_TITLES,
     MAX_PATTERN_LENGTH,
   } from "#lib/issue-settings.js";
-  import type { Schema } from "#lib/data/api.js";
+  import type { Loose, Schema } from "#lib/data/api.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
     skippedAvatarHosts,
@@ -294,7 +294,7 @@
       // navigation started before the request goes out can drop it
       // outright rather than just delaying the response.
       keepalive: true,
-      body: JSON.stringify({ theme: next }),
+      body: JSON.stringify({ theme: next } satisfies Schema<"ThemeRequest">),
     }).then(
       (res) => {
         if (res.status === 401) {
@@ -348,7 +348,9 @@
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ timezone: next }),
+      body: JSON.stringify({
+        timezone: next,
+      } satisfies Schema<"TimezoneRequest">),
     }).then(
       (res) => {
         if (res.status === 401) {
@@ -433,7 +435,11 @@
       renovateRebaseLabel: renovateRebaseLabel.trim(),
       hideDependencyDashboard,
       ignoredTitles,
-    };
+    } satisfies Loose<
+      "SettingsRequest",
+      // Text that doesn't read as a number is sent for the server to refuse.
+      { githubAppInstallationId?: number | string }
+    >;
     ignoredError = "";
     fieldErrors = {};
     stopCounting();
@@ -713,7 +719,9 @@
             Accept: "application/json",
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ label: name }),
+          body: JSON.stringify({
+            label: name,
+          } satisfies Schema<"RenameCredentialRequest">),
         },
       );
       if (res.status === 401) {
@@ -857,7 +865,10 @@
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({ label, expiresAt }),
+        body: JSON.stringify({
+          label,
+          expiresAt,
+        } satisfies Schema<"APITokenCreateRequest">),
       });
       if (res.status === 401) {
         window.location.href = "/login.html";

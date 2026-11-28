@@ -10,6 +10,7 @@ import {
   NETWORK_FAILURE,
   readActionFailure,
 } from './action-error';
+import type { Loose } from './data/api.js';
 import type { LockInfo } from './lock-info';
 import type { DetailsChrome } from './PullRequestDetailsDialog.svelte';
 import { rowClaim } from './row-claim';
@@ -24,6 +25,14 @@ export type IssueTarget = {
   number: number;
   readOnly?: boolean;
   unread?: boolean;
+};
+
+// The item the footer acts on. All unset only while there is none, when nothing
+// is sent.
+type Target = {
+  forge: string | undefined;
+  fullName: string | undefined;
+  number: number | undefined;
 };
 
 export type IssueActionsHost = {
@@ -128,7 +137,7 @@ export function createIssueActions(host: IssueActionsHost) {
   let failure: { line: string; retry?: Retry } | null = null;
   let locked: string | null = null;
 
-  const ref = () => ({
+  const ref = (): Loose<'IssueActionRequest', Target> => ({
     forge: target?.forge,
     fullName: target?.repo,
     number: target?.number,
@@ -383,7 +392,10 @@ export function createIssueActions(host: IssueActionsHost) {
     draw();
     if (withComment && !commentPosted) {
       try {
-        await post('/api/v1/issues/comment', { ...ref(), body: text });
+        await post('/api/v1/issues/comment', {
+          ...ref(),
+          body: text,
+        } satisfies Loose<'IssueCommentRequest', Target>);
       } catch (e) {
         if (mine === session) refused(e as ActionRequestError, 'comment');
         return;

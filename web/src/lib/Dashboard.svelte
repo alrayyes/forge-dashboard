@@ -318,7 +318,7 @@
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import { bannerCopy } from "#lib/unreachable-banner.js";
-  import type { Retyped, Schema } from "#lib/data/api.js";
+  import type { Loose, Query, Retyped, Schema } from "#lib/data/api.js";
   import type { paths } from "#lib/data/api-schema.js";
   import {
     chipClass,
@@ -2404,7 +2404,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -4232,7 +4232,11 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+          // deleteBranch is left to the server's default.
+        } satisfies Omit<
+          Loose<"PullRequestMergeRequest", { forge: string }>,
+          "deleteBranch"
+        >),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -4779,7 +4783,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -4945,7 +4949,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -5339,7 +5343,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -5527,7 +5531,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -5786,7 +5790,10 @@
           fullName: item.repo,
           number: item.number,
           action,
-        }),
+        } satisfies Loose<
+          "PullRequestDependabotActionRequest",
+          { forge: string }
+        >),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -6380,7 +6387,8 @@
       setHiddenPanel(hiddenToggle.getAttribute("aria-expanded") !== "true");
     });
 
-    type HideRef = { forge: string; fullName: string; number: number };
+    type HideRef = Loose<"PullRequestActionRequest", { forge: string }>;
+    type HideBody = Loose<"PullRequestHideRequest", { forge: string }>;
 
     function hideRefOf(item: PullRequestItem): HideRef {
       return { forge: item.forge, fullName: item.repo, number: item.number };
@@ -6388,7 +6396,7 @@
 
     function postHide(
       path: "hide" | "unhide",
-      body: HideRef & { days?: number },
+      body: HideRef | HideBody,
     ): Promise<boolean> {
       return fetch(`/api/v1/pull-requests/${path}`, {
         method: "POST",
@@ -6446,7 +6454,12 @@
     async function doHidePullRequest(item: PullRequestItem, days?: number) {
       const ref = hideRefOf(item);
       const key = prKey(item);
-      if (!(await postHide("hide", days ? { ...ref, days } : ref))) {
+      if (
+        !(await postHide(
+          "hide",
+          (days ? { ...ref, days } : ref) satisfies HideBody,
+        ))
+      ) {
         if (dialogKey === key) {
           // Said inside the dialog, where it can be reached and heard.
           hideFailure[key] = hideFailedMessage(item);
@@ -6565,7 +6578,7 @@
           fullName: item.repo,
           number: item.number,
           enabled,
-        }),
+        } satisfies Loose<"PullRequestAutoUpdateRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -7256,7 +7269,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -7728,7 +7741,7 @@
         forge: item.forge,
         fullName: item.repo,
         number: String(item.number),
-      });
+      } satisfies Query<"/api/v1/pull-requests/rerunnable">);
       try {
         const res = await fetch(
           `/api/v1/pull-requests/rerunnable?${query.toString()}`,
@@ -8055,7 +8068,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -8294,7 +8307,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"QueuedActionRequest", { forge: string }>),
       })
         .then((res) => {
           if (res.status === 401) {
@@ -8579,7 +8592,7 @@
           forge: item.forge,
           fullName: item.repo,
           number: item.number,
-        }),
+        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       }).then((res) => {
         if (res.status === 401) {
           window.location.href = "/login.html";

@@ -318,6 +318,7 @@ export function setPill(
 }
 
 import type { Retyped, Schema } from './data/api.js';
+import type { paths } from './data/api-schema.js';
 import { FORGE_LABELS, forgeIds, forgeLabelOf, ownOf } from './forges';
 import {
   carriesAny,
@@ -1055,6 +1056,10 @@ function putFilterStateToServer(state: SharedFilterState): void {
   sendFilterState(state);
 }
 
+// What a save the server ignored answers with.
+type IgnoredSave =
+  paths['/api/v1/settings/filter-state']['put']['responses'][200]['content']['application/json'];
+
 // `again` marks the one resend after the server ignored a save as older.
 function sendFilterState(state: SharedFilterState, again = false): void {
   const alone = !putInFlight;
@@ -1088,7 +1093,7 @@ function sendFilterState(state: SharedFilterState, again = false): void {
       if (res.status !== 200) return;
       return res
         .json()
-        .then((held: { rev?: unknown }) => {
+        .then((held: Partial<Record<keyof IgnoredSave, unknown>>) => {
           const heldRev = revOf(held.rev);
           if (heldRev === null) return;
           knownRev = Math.max(knownRev, heldRev + 1);
