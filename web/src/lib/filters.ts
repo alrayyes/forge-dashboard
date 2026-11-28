@@ -60,17 +60,18 @@ type PullRequestFields = {
   // review it (#695), worked out by the server against the username saved
   // in Settings for its forge.
   reviewRequestedFromMe?: boolean;
-  // The issues a pull request will close, and the pull requests that will
-  // close an issue. Only their presence is read here; the server joins them.
+  // The issues a pull request will close. Only their presence is read here;
+  // the server joins them.
   closesIssues?: unknown[];
-  // The tickets a pull request only references (Refs, Related to, See), and
-  // the pull requests that do so to an issue.
+  // The tickets a pull request only references (Refs, Related to, See).
   refsIssues?: unknown[];
 };
 
 type IssueFields = {
   // True for a bot's housekeeping issue; the server decides (#980).
   housekeeping?: boolean;
+  // The pull requests that will close the issue, and those that only
+  // reference it.
   linkedPullRequests?: unknown[];
   referencedByPullRequests?: unknown[];
 };
