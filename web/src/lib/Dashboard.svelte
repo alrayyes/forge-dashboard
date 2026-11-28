@@ -52,6 +52,7 @@
 
   import { onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
+  import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
     type DetailsStatus,
@@ -112,12 +113,7 @@
     setSort,
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
-  import {
-    choicesChange,
-    landShown,
-    offerAction,
-    shownList,
-  } from "#lib/shown-list.js";
+  import { offerAction } from "#lib/shown-list.js";
   import {
     labelKey,
     repoName,
@@ -2431,7 +2427,7 @@
           // The row returns now, where it stood, and the snapshot after
           // brings it up to date; the dialog goes back to its normal state
           // once that is in.
-          restoreReopenedRow(item);
+          prRows.restoreReopened(item);
           return refreshBoard();
         })
         .then(() => {
@@ -2672,7 +2668,7 @@
     });
 
     // From allIssues, which every page fills: the dialog opens on all of
-    // them, and rawIssues holds the Issues page's list only.
+    // them, and issueRows.raw holds the Issues page's list only.
     function listedIssue(
       forge: string,
       repo: string,
@@ -5285,33 +5281,6 @@
         readConfirmPause();
       }).observe(prRowsEl, { childList: true, subtree: true });
 
-    // Takes a pull request the server has just closed off the board, whatever
-    // holds the list back (a resting pointer, a waiting snapshot). Where it
-    // stood is kept, so a reopen can put it back before any refresh answers.
-    const droppedAt: Record<string, number> = {};
-    function dropClosedRow(key: string) {
-      const stays = (p: PullRequestItem) => prKey(p) !== key;
-      droppedAt[key] = prShown.items.findIndex((p) => !stays(p));
-      latestPRs = latestPRs?.filter(stays) ?? null;
-      rawPRs = rawPRs.filter(stays);
-      prShown.land(prShown.items.filter(stays));
-      keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-    }
-
-    // The way back from dropClosedRow, when the server has reopened it.
-    function restoreReopenedRow(item: PullRequestItem) {
-      const key = prKey(item);
-      const at = droppedAt[key];
-      delete droppedAt[key];
-      if (at === undefined || prShown.items.some((p) => prKey(p) === key))
-        return;
-      const next = prShown.items.slice();
-      next.splice(Math.min(Math.max(at, 0), next.length), 0, item);
-      rawPRs = [item, ...rawPRs];
-      prShown.land(next);
-      keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-    }
-
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
       const key = prKey(item);
       closeState[key] = { phase: "closing" };
@@ -5381,7 +5350,7 @@
           if (inDialog) showClosedInDialog(item);
           // The 204 is the forge's answer: the row leaves now, not when the
           // refresh below has asked every forge again (#3130).
-          dropClosedRow(key);
+          prRows.dropClosed(key);
           return refreshBoard();
         })
         .catch(async (err: ActionRequestError) => {
@@ -6083,27 +6052,29 @@
       ]);
     }
 
-    // Live updates land by themselves. prShown.items is what the board is
-    // showing; latestPRs is the newest snapshot's list that hasn't been
-    // applied yet. Each incoming snapshot is compared with what's shown:
-    //   - a row whose own content changed (CI, merge status, behind,
-    //     labels, title) is updated where it stands and marked briefly;
-    //     it never reorders or jumps the list;
-    //   - rows added, removed or reordered apply in one render, unless
-    //     the pointer rests on the list, in which case they wait and land
-    //     the moment it leaves;
-    //   - nothing is applied while an action is in flight, a menu or
-    //     another modal is open, or updates are paused. A refresh the user
-    //     asked for applies in full unless one of those holds.
-    // The open details dialog is not a hold: the board behind it keeps
-    // updating, and the dialog follows its own pull request.
-    const prShown = shownList<PullRequestItem>();
-    let latestPRs: PullRequestItem[] | null = null;
-    // The newest snapshot in the server's own order, so a sort change can
-    // go back to "Last activity" rather than re-sorting an already
-    // re-sorted list.
-    let rawPRs: PullRequestItem[] = [];
-    let latestIsUserAsked = false;
+    // Live updates land by themselves. What is shown, what waits and what
+    // holds it are in data/row-holds.ts; what follows is what the page sees
+    // and draws for it.
+    const prRows = createPullRows<PullRequestItem>({
+      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
+      listed: (item) =>
+        Filters.matchesFilters(item, true, sharedState.shared, sharedState.pr),
+      draw: (keepPage) =>
+        keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
+      adopt: () => prBoard.replaceItems(prRows.shown.items),
+      announce: (diff) => {
+        if (view !== "issues") announceListUpdate(diff);
+      },
+      offer: (change) => offerWhatIsShown(change),
+      idle: () => drawRowFolds(),
+      paused: () => updatesPaused(),
+      pointerOnList: () => pointerRestsOnList(),
+      frozen: () => interactionFreezesBoard(),
+      followDialog: (latest) => followDialogIn(latest),
+      dropFailures: (key) => feedback.dropFailedFor(key, ""),
+      refreshDialogChrome: () => refreshDialogChrome(),
+    });
+    const prShown = prRows.shown;
     // How many rows the filters leave on the current view, for the Filters
     // sheet's "Show N results" button (#828).
     let visibleResultCount = 0;
@@ -6111,17 +6082,26 @@
     // spread of repos or forges (#4680).
     let visibleRows: { forge: string; repo: string }[] = [];
 
-    // The issues page's counterpart. A change that would add, remove or
-    // move rows waits only while you're scrolled below the top, a control
-    // in the list has focus, the pointer rests on the list, another modal
-    // is open or updates are paused, then lands by itself. Otherwise it
-    // applies at once. A row whose own
-    // content changed is replaced where it stands, and a snapshot that
-    // changes nothing renders nothing.
-    const issueShown = shownList<IssueItem>();
-    let latestIssues: IssueItem[] | null = null;
-    let rawIssues: IssueItem[] = [];
-    let latestIssuesAsked = false;
+    const issueRows = createIssueRows<IssueItem>({
+      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
+      listed: (item) =>
+        Filters.matchesFilters(
+          item,
+          false,
+          sharedState.shared,
+          sharedState.issue,
+        ),
+      draw: () =>
+        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true)),
+      drawFirst: () => issueBoard.setItems(issueShown.items, true),
+      adopt: () => issueBoard.replaceItems(issueShown.items),
+      announce: (diff) => announceListUpdate(diff),
+      offer: (change) => offerWhatIsShown(change),
+      idle: () => drawRowFolds(),
+      holds: () => issuesHeld(),
+      replaceRows: (items) => replaceIssueRows(items),
+    });
+    const issueShown = issueRows.shown;
 
     // Whether a re-render now would be felt: a row action is in flight (or
     // an armed confirm waits for its second click), or a modal other than
@@ -6554,8 +6534,7 @@
       };
       patch([item]);
       patch(allPRs);
-      patch(rawPRs);
-      patch(latestPRs ?? []);
+      prRows.copies().forEach(patch);
     }
 
     function postAutoUpdate(
@@ -6746,42 +6725,19 @@
 
     // Applies whatever is pending (or just re-sorts what's shown) without
     // rendering; the caller renders once. Called before any user-driven
-    // filter, sort or page change.
-    // A failure line is attached to its row, so it goes when the row does:
-    // when the board actually drops the pull request, not when one snapshot
-    // happens to leave it out while the row is still on screen (#918).
-    function retireFailuresOfRemoved(next: PullRequestItem[]) {
-      const keep = new Set(next.map((p) => prKey(p)));
-      for (const p of prShown.items)
-        if (!keep.has(prKey(p))) feedback.dropFailedFor(prKey(p), "");
-    }
-
-    // offer: false when the caller offers the choices itself, after this.
+    // filter, sort or page change. offer: false when the caller offers the
+    // choices itself, after this.
     function applyPendingNow(offer = true) {
-      const sorted = Filters.sortItems(rawPRs, sharedState.view.sort);
-      retireFailuresOfRemoved(sorted);
-      landShown(prShown, sorted, offer, offerWhatIsShown);
-      prBoard.replaceItems(prShown.items);
-      latestPRs = null;
-      latestIsUserAsked = false;
+      prRows.applyPending(offer);
     }
 
     function applyPendingIssuesNow(offer = true) {
-      landShown(
-        issueShown,
-        Filters.sortItems(rawIssues, sharedState.view.sort),
-        offer,
-        offerWhatIsShown,
-      );
-      issueBoard.replaceItems(issueShown.items);
-      latestIssues = null;
-      latestIssuesAsked = false;
+      issueRows.applyPending(offer);
     }
 
     // Below the top (a little slack for a resting scroll position) or a
     // control in the list has focus: rows must not move under the reader.
-    function issuesHoldBoard(userAsked: boolean): boolean {
-      if (userAsked) return false;
+    function issuesHeld(): boolean {
       const scrolled = window.scrollY > 8;
       const focusInList = Boolean(
         document.activeElement?.closest("#issue-rows"),
@@ -6811,97 +6767,9 @@
       }
     }
 
-    // Whether the issues board has been drawn at least once. With no issues the
-    // first snapshot has nothing to add, so without this the empty state would
-    // never show (#1228).
-    let issuesDrawn = false;
-
-    // Returns true when it rendered the board.
     function reconcileIssues(): boolean {
-      const before = issueShown.items;
-      const wasLanded = issueShown.landed;
-      const rendered = settleIssues();
-      if (!rendered) drawRowFolds();
-      if (before.length > 0 || wasLanded)
-        offerWhatIsShown(choicesChange(before, issueShown.items));
-      return rendered;
+      return issueRows.reconcile();
     }
-
-    function settleIssues(): boolean {
-      if (!latestIssues) {
-        return false;
-      }
-      const userAsked = latestIssuesAsked || issueShown.items.length === 0;
-      // Only what the list would show counts: a change to an issue the
-      // filters or the hidden-by-default housekeeping flag keep off screen
-      // moves nothing, so it waits for nothing (#1198).
-      const onList = (items: IssueItem[]) =>
-        items.filter((item) =>
-          Filters.matchesFilters(
-            item,
-            false,
-            sharedState.shared,
-            sharedState.issue,
-          ),
-        );
-      const diff = Filters.diffItems(
-        onList(issueShown.items),
-        onList(latestIssues),
-      );
-      const structural = diff.added + diff.removed + diff.moved;
-
-      if (structural === 0 && diff.changed.length === 0) {
-        // Nothing on screen differs, but the rows off screen may. Keep them
-        // current so a filter change later shows fresh data, without drawing.
-        issueShown.land(latestIssues);
-        latestIssues = null;
-        if (!issuesDrawn) {
-          issuesDrawn = true;
-          issueBoard.setItems(issueShown.items, true);
-
-          return true;
-        }
-        issueBoard.replaceItems(issueShown.items);
-
-        return false;
-      }
-      const held = issuesHoldBoard(userAsked);
-      if (!held && (structural > 0 || userAsked)) {
-        if (!userAsked) announceListUpdate(diff);
-        issueShown.land(latestIssues);
-        latestIssues = null;
-        latestIssuesAsked = false;
-        issuesDrawn = true;
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true));
-
-        return true;
-      }
-      // Anything else lands only as content changes, each row where it
-      // stands; structural changes (held here) land when the hold lifts.
-      if (diff.changed.length > 0) {
-        const fresh = new Map(latestIssues.map((i) => [prKey(i), i]));
-        const changed = issueShown.items
-          .filter((i) => diff.changed.includes(prKey(i)))
-          .map((i) => fresh.get(prKey(i)) ?? i);
-        issueShown.land(issueShown.items.map((i) => fresh.get(prKey(i)) ?? i));
-        replaceIssueRows(changed);
-      }
-      if (structural === 0) latestIssues = null;
-
-      return diff.changed.length > 0;
-    }
-
-    function ingestIssues(issues: IssueItem[], userAsked: boolean) {
-      rawIssues = issues;
-      latestIssues = Filters.sortItems(issues, sharedState.view.sort);
-      latestIssuesAsked = latestIssuesAsked || userAsked;
-      reconcileIssues();
-    }
-
-    // Pull requests whose bot request a snapshot just moved on (#787). The
-    // row already says so, so its data has to agree even while another
-    // row's action holds the board.
-    const botResolvedKeys = new Set<string>();
 
     // Redraws rows without dropping the button the user is on: a request's
     // record arriving changes the row's data (#982) but not what the
@@ -7062,136 +6930,29 @@
         renderBoth();
     }
 
-    // Returns true when it rendered the board.
+    // Lets the open details dialog see the newest list, held or not, so it is
+    // never left saying "gone" once its pull request is back.
+    function followDialogIn(latest: PullRequestItem[]): string | null {
+      if (dialogKey === null) return null;
+      const key = dialogKey;
+      const fresh = latest.find((p) => prKey(p) === key);
+      dialogGone = !fresh;
+      // The board behind the dialog may be held, so this reads the newest
+      // snapshot: a later updatedAt means the details on show are stale.
+      if (fresh && fresh.updatedAt > dialogUpdatedAt) {
+        const seen = fresh.updatedAt;
+        dialogUpdatedAt = seen;
+        // A refresh that failed is tried again on the next snapshot.
+        void detailsDialog?.reload().then((ok) => {
+          if (!ok && dialogUpdatedAt === seen) dialogUpdatedAt = "";
+        });
+      }
+
+      return key;
+    }
+
     function reconcilePRs(): boolean {
-      const before = prShown.items;
-      const wasLanded = prShown.landed;
-      const rendered = settlePRs();
-      if (!rendered) drawRowFolds();
-      if (before.length > 0 || wasLanded)
-        offerWhatIsShown(choicesChange(before, prShown.items));
-      return rendered;
-    }
-
-    function settlePRs(): boolean {
-      if (!latestPRs) {
-        return false;
-      }
-      // Whether the newest snapshot still has the open dialog's pull request,
-      // held or not, so it is never left saying "gone" once it is back.
-      if (dialogKey !== null) {
-        const key = dialogKey;
-        const fresh = latestPRs.find((p) => prKey(p) === key);
-        dialogGone = !fresh;
-        // The board behind the dialog may be held, so this reads the newest
-        // snapshot: a later updatedAt means the details on show are stale.
-        if (fresh && fresh.updatedAt > dialogUpdatedAt) {
-          const seen = fresh.updatedAt;
-          dialogUpdatedAt = seen;
-          // A refresh that failed is tried again on the next snapshot.
-          void detailsDialog?.reload().then((ok) => {
-            if (!ok && dialogUpdatedAt === seen) dialogUpdatedAt = "";
-          });
-        }
-      }
-      // A refresh the user asked for (Refresh now, or the one after their own
-      // merge) lands in full even with the pointer on the list: they just
-      // clicked a row, and what they are waiting to see is that row's outcome
-      // (gone, merged). Holding it would leave a merged pull request on screen.
-      const userAsked = latestIsUserAsked || prShown.items.length === 0;
-      const diff = Filters.diffItems(prShown.items, latestPRs);
-      const structural = diff.added + diff.removed + diff.moved;
-      const held = interactionFreezesBoard() || (updatesPaused() && !userAsked);
-
-      if (held) {
-        // Rows stay where they are, but a row a bot just acted on takes
-        // its fresh data in place: otherwise it reads "Rebasing…" next to
-        // a stale "Out of date" until the other row's action ends (#787).
-        const fresh = new Map(latestPRs.map((p) => [prKey(p), p]));
-        // The open dialog shows its own pull request as it is now; only the
-        // list behind it waits.
-        const settled = prShown.items.filter(
-          (p) =>
-            (botResolvedKeys.has(prKey(p)) ||
-              (prKey(p) === dialogKey && diff.changed.includes(prKey(p)))) &&
-            fresh.has(prKey(p)),
-        );
-        botResolvedKeys.clear();
-        if (settled.length > 0) {
-          const settledKeys = new Set(settled.map(prKey));
-          prShown.land(
-            prShown.items.map((p) =>
-              settledKeys.has(prKey(p)) ? (fresh.get(prKey(p)) ?? p) : p,
-            ),
-          );
-          keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-        }
-
-        refreshDialogChrome();
-
-        return settled.length > 0;
-      }
-      botResolvedKeys.clear();
-      if (userAsked) {
-        // Retiring a failure can settle the board itself, which empties
-        // latestPRs, so the snapshot is held in hand first (#3931).
-        const next = latestPRs;
-        retireFailuresOfRemoved(next);
-        prShown.land(next);
-        latestPRs = null;
-        latestIsUserAsked = false;
-        keepFocusAcross(() => prBoard.setItems(prShown.items));
-
-        return true;
-      }
-      if (structural > 0 && !pointerRestsOnList()) {
-        // Rows came, went or moved and nothing would be disturbed: the whole
-        // snapshot lands in one render. Only
-        // what the filters show is announced.
-        const onList = (items: PullRequestItem[]) =>
-          items.filter((item) =>
-            Filters.matchesFilters(
-              item,
-              true,
-              sharedState.shared,
-              sharedState.pr,
-            ),
-          );
-        const shownDiff = Filters.diffItems(
-          onList(prShown.items),
-          onList(latestPRs),
-        );
-        const next = latestPRs;
-        retireFailuresOfRemoved(next);
-        prShown.land(next);
-        latestPRs = null;
-        keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-        if (view !== "issues") announceListUpdate(shownDiff);
-
-        return true;
-      }
-      // Otherwise only content changes land, each row where it stands;
-      // rows added, removed or moved wait for the pointer to leave.
-      if (diff.changed.length > 0) {
-        const fresh = new Map(latestPRs.map((p) => [prKey(p), p]));
-        prShown.land(prShown.items.map((p) => fresh.get(prKey(p)) ?? p));
-        keepFocusAcross(() => prBoard.setItems(prShown.items, true));
-      }
-      if (structural === 0) latestPRs = null;
-
-      return diff.changed.length > 0;
-    }
-
-    function ingestPRs(
-      prs: PullRequestItem[],
-      userAsked: boolean,
-      botChanged: Set<string>,
-    ) {
-      for (const key of botChanged) botResolvedKeys.add(key);
-      rawPRs = prs;
-      latestPRs = Filters.sortItems(prs, sharedState.view.sort);
-      latestIsUserAsked = latestIsUserAsked || userAsked;
-      reconcilePRs();
+      return prRows.reconcile();
     }
 
     // Every merge/update-branch/Dependabot/Renovate/menu call site
@@ -9491,7 +9252,7 @@
         if (sharedState.view.sort !== "repo") return rows;
         if (Filters.groupChoices(rows).repo) return rows;
         const served = new Map(
-          (isPR ? rawPRs : rawIssues).map((item, i) => [
+          (isPR ? prRows.raw : issueRows.raw).map((item, i) => [
             Filters.itemKey(item),
             i,
           ]),
@@ -9775,7 +9536,7 @@
           if (scrollFrame) return;
           scrollFrame = requestAnimationFrame(() => {
             scrollFrame = 0;
-            if (latestIssues) reconcileIssues();
+            if (issueRows.waiting) reconcileIssues();
           });
         },
         { passive: true },
@@ -11623,10 +11384,9 @@
         sharedControlsRestored = true;
         syncSharedControlsToState();
       }
-      // ingestPRs compares this against what the board shows and either
-      // applies it, updates rows in place, or holds a structural change
-      // until nothing is disturbed — see reconcilePRs.
-      ingestPRs(prs, userAsked, botChanged);
+      // Compared with what the board shows, then applied, updated in place
+      // or held until nothing is disturbed (data/row-holds.ts).
+      prRows.ingest(prs, userAsked, botChanged);
       if (reachabilityChanged) renderPRBoard();
       if (addressed && !firstRefreshPending(data.firstRefreshDone))
         void openAddressedPullRequest(prs);
@@ -11634,7 +11394,7 @@
       // the row's button, pill and line even when the pull request's own
       // data didn't, so the board redraws for it (#707).
       if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
-      if (view === "issues") ingestIssues(issues, userAsked);
+      if (view === "issues") issueRows.ingest(issues, userAsked);
       else issueBoard.setItems(issues);
       followIssueDialog(issues);
       if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))

@@ -1,0 +1,346 @@
+// Which rows the dashboard shows and which wait: the update holds. Each list
+// keeps what is on screen, the newest list not yet applied and the server's
+// own order apart. The page says what holds it and does the drawing.
+//
+// Pull requests:
+//   - a row whose own content changed (CI, merge status, behind, labels,
+//     title) is updated where it stands and marked briefly; it never reorders
+//     or jumps the list;
+//   - rows added, removed or reordered apply in one render, unless the pointer
+//     rests on the list, in which case they wait and land the moment it leaves;
+//   - nothing is applied while an action is in flight, a menu or another modal
+//     is open, or updates are paused. A refresh the user asked for applies in
+//     full unless one of the first two holds.
+// The open details dialog is not a hold: the board behind it keeps updating,
+// and the dialog follows its own pull request.
+//
+// Issues: a change that would add, remove or move rows waits while the page
+// says the list is held, then lands by itself. A row whose own content changed
+// is replaced where it stands. A refresh the user asked for is never held, and
+// a snapshot that changes nothing renders nothing.
+import {
+  diffItems,
+  type FilterableItem,
+  itemKey,
+  type ListDiff,
+} from '../filters';
+import { choicesChange, landShown, shownList } from '../shown-list';
+
+export type Row = FilterableItem & {
+  number: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ListPage<T> = {
+  sort(items: T[]): T[];
+  // Whether the filters would show this row.
+  listed(item: T): boolean;
+  // The board takes the shown list without drawing it.
+  adopt(): void;
+  announce(diff: ListDiff): void;
+  // The filter choices follow the list on screen.
+  offer(change: 'none' | 'titles' | 'all'): void;
+  // A pass that drew nothing.
+  idle(): void;
+};
+
+export type PullRowsPage<T> = ListPage<T> & {
+  // Draws the shown list. keepPage false goes back to the first page.
+  draw(keepPage: boolean): void;
+  paused(): boolean;
+  pointerOnList(): boolean;
+  // A row action is in flight, or another modal is open.
+  frozen(): boolean;
+  // Lets the open details dialog see the newest list, held or not, and
+  // answers its pull request's key.
+  followDialog(latest: T[]): string | null;
+  dropFailures(key: string): void;
+  refreshDialogChrome(): void;
+};
+
+export type IssueRowsPage<T> = ListPage<T> & {
+  draw(): void;
+  // The first draw, which has no focus to keep.
+  drawFirst(): void;
+  // Scrolled down, focus or pointer on the list, a modal open, or paused.
+  holds(): boolean;
+  replaceRows(items: T[]): void;
+};
+
+function lists<T extends Row>() {
+  return {
+    shown: shownList<T>(),
+    // The newest list not yet applied.
+    latest: null as T[] | null,
+    // The newest list in the server's own order, so a sort change can go back
+    // to "Last activity" rather than re-sorting an already re-sorted list.
+    raw: [] as T[],
+    // Whether the user asked for what is waiting.
+    asked: false as boolean,
+  };
+}
+
+type Lists<T extends Row> = ReturnType<typeof lists<T>>;
+
+// The shown list with the newest data in each row that `take` names.
+function inPlace<T extends Row>(
+  shown: T[],
+  latest: T[],
+  take: (key: string) => boolean = () => true,
+): T[] {
+  const fresh = new Map(latest.map((i) => [itemKey(i), i]));
+  return shown.map((i) =>
+    take(itemKey(i)) ? (fresh.get(itemKey(i)) ?? i) : i,
+  );
+}
+
+// One settling pass. Answers true when it drew the board.
+function pass<T extends Row>(
+  list: Lists<T>,
+  page: ListPage<T>,
+  settle: () => boolean,
+): boolean {
+  const before = list.shown.items;
+  const wasLanded = list.shown.landed;
+  const drawn = settle();
+  if (!drawn) page.idle();
+  if (before.length > 0 || wasLanded)
+    page.offer(choicesChange(before, list.shown.items));
+  return drawn;
+}
+
+function handle<T extends Row>(list: Lists<T>) {
+  return {
+    get shown(): { items: T[]; landed: boolean } {
+      return list.shown;
+    },
+    get waiting(): boolean {
+      return list.latest !== null;
+    },
+    get raw(): T[] {
+      return list.raw;
+    },
+  };
+}
+
+function receive<T extends Row>(
+  list: Lists<T>,
+  page: ListPage<T>,
+  items: T[],
+  userAsked: boolean,
+) {
+  list.raw = items;
+  list.latest = page.sort(items);
+  list.asked = list.asked || userAsked;
+}
+
+// Applies whatever is waiting, or just re-sorts, without drawing: the caller
+// draws once. For a user-driven filter, sort or page change. offer is false
+// when the caller offers the choices itself, after this.
+function applyWaiting<T extends Row>(
+  list: Lists<T>,
+  page: ListPage<T>,
+  sorted: T[],
+  offer: boolean,
+) {
+  landShown(list.shown, sorted, offer, page.offer);
+  page.adopt();
+  list.latest = null;
+  list.asked = false;
+}
+
+export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
+  const list = lists<T>();
+  // Pull requests whose bot request a snapshot just moved on. The row already
+  // says so, so its data has to agree even while another row's action holds
+  // the board.
+  const botResolved = new Set<string>();
+  // Where each row the user closed stood.
+  const droppedAt: Record<string, number> = {};
+
+  // A failure line is attached to its row, so it goes when the row does: when
+  // the board actually drops the pull request, not when one snapshot happens
+  // to leave it out while the row is still on screen.
+  function retireFailuresOfRemoved(next: T[]) {
+    const keep = new Set(next.map(itemKey));
+    for (const p of list.shown.items)
+      if (!keep.has(itemKey(p))) page.dropFailures(itemKey(p));
+  }
+
+  function settle(): boolean {
+    if (!list.latest) return false;
+    const dialogKey = page.followDialog(list.latest);
+    // A refresh the user asked for (Refresh now, or the one after their own
+    // merge) lands in full even with the pointer on the list: they just
+    // clicked a row, and what they are waiting to see is that row's outcome.
+    const userAsked = list.asked || list.shown.items.length === 0;
+    const diff = diffItems(list.shown.items, list.latest);
+    const structural = diff.added + diff.removed + diff.moved;
+
+    if (page.frozen() || (page.paused() && !userAsked)) {
+      // Rows stay where they are, but a row a bot just acted on, and the one
+      // the open dialog shows, take their fresh data in place.
+      const fresh = new Set(list.latest.map(itemKey));
+      const settled = new Set(
+        list.shown.items
+          .map(itemKey)
+          .filter(
+            (k) =>
+              (botResolved.has(k) ||
+                (k === dialogKey && diff.changed.includes(k))) &&
+              fresh.has(k),
+          ),
+      );
+      botResolved.clear();
+      if (settled.size > 0) {
+        list.shown.land(
+          inPlace(list.shown.items, list.latest, (k) => settled.has(k)),
+        );
+        page.draw(true);
+      }
+      page.refreshDialogChrome();
+      return settled.size > 0;
+    }
+    botResolved.clear();
+    if (userAsked) {
+      // Retiring a failure can settle the board itself, which empties
+      // latest, so the snapshot is held in hand first.
+      const next = list.latest;
+      retireFailuresOfRemoved(next);
+      list.shown.land(next);
+      list.latest = null;
+      list.asked = false;
+      page.draw(false);
+      return true;
+    }
+    if (structural > 0 && !page.pointerOnList()) {
+      // Only what the filters show is announced.
+      const listed = (items: T[]) => items.filter((i) => page.listed(i));
+      const shownDiff = diffItems(
+        listed(list.shown.items),
+        listed(list.latest),
+      );
+      const next = list.latest;
+      retireFailuresOfRemoved(next);
+      list.shown.land(next);
+      list.latest = null;
+      page.draw(true);
+      page.announce(shownDiff);
+      return true;
+    }
+    // Otherwise only content changes land, each row where it stands.
+    if (diff.changed.length > 0) {
+      list.shown.land(inPlace(list.shown.items, list.latest));
+      page.draw(true);
+    }
+    if (structural === 0) list.latest = null;
+    return diff.changed.length > 0;
+  }
+
+  const reconcile = () => pass(list, page, settle);
+
+  return Object.assign(handle(list), {
+    reconcile,
+    ingest(items: T[], userAsked: boolean, botChanged: Set<string>) {
+      for (const k of botChanged) botResolved.add(k);
+      receive(list, page, items, userAsked);
+      reconcile();
+    },
+    applyPending(offer = true) {
+      const sorted = page.sort(list.raw);
+      retireFailuresOfRemoved(sorted);
+      applyWaiting(list, page, sorted, offer);
+    },
+    // The server's order and the waiting list, for a change that has to
+    // reach every copy.
+    copies: (): T[][] => [list.raw, list.latest ?? []],
+    // Takes a pull request the server has just closed off the board, whatever
+    // holds the list back.
+    dropClosed(key: string) {
+      const stays = (p: T) => itemKey(p) !== key;
+      droppedAt[key] = list.shown.items.findIndex((p) => !stays(p));
+      list.latest = list.latest?.filter(stays) ?? null;
+      list.raw = list.raw.filter(stays);
+      list.shown.land(list.shown.items.filter(stays));
+      page.draw(true);
+    },
+    // The way back from dropClosed, when the server has reopened it.
+    restoreReopened(item: T) {
+      const key = itemKey(item);
+      const at = droppedAt[key];
+      delete droppedAt[key];
+      if (at === undefined || list.shown.items.some((p) => itemKey(p) === key))
+        return;
+      const next = list.shown.items.slice();
+      next.splice(Math.min(Math.max(at, 0), next.length), 0, item);
+      list.raw = [item, ...list.raw];
+      list.shown.land(next);
+      page.draw(true);
+    },
+  });
+}
+
+export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
+  const list = lists<T>();
+  // Whether the board has been drawn at least once. With no issues the first
+  // list has nothing to add, so without this the empty state would never show.
+  let drawn = false;
+
+  function settle(): boolean {
+    if (!list.latest) return false;
+    const userAsked = list.asked || list.shown.items.length === 0;
+    // Only what the list would show counts: a change to an issue the filters
+    // keep off screen moves nothing, so it waits for nothing.
+    const listed = (items: T[]) => items.filter((i) => page.listed(i));
+    const diff = diffItems(listed(list.shown.items), listed(list.latest));
+    const structural = diff.added + diff.removed + diff.moved;
+
+    if (structural === 0 && diff.changed.length === 0) {
+      // Nothing on screen differs, but the rows off screen may. Keep them
+      // current so a filter change later shows fresh data, without drawing.
+      list.shown.land(list.latest);
+      list.latest = null;
+      if (!drawn) {
+        drawn = true;
+        page.drawFirst();
+        return true;
+      }
+      page.adopt();
+      return false;
+    }
+    const held = !userAsked && page.holds();
+    if (!held && (structural > 0 || userAsked)) {
+      if (!userAsked) page.announce(diff);
+      list.shown.land(list.latest);
+      list.latest = null;
+      list.asked = false;
+      drawn = true;
+      page.draw();
+      return true;
+    }
+    // Anything else lands only as content changes, each row where it stands;
+    // structural changes (held here) land when the hold lifts.
+    if (diff.changed.length > 0) {
+      const next = inPlace(list.shown.items, list.latest);
+      const changed = next.filter((i) => diff.changed.includes(itemKey(i)));
+      list.shown.land(next);
+      page.replaceRows(changed);
+    }
+    if (structural === 0) list.latest = null;
+    return diff.changed.length > 0;
+  }
+
+  const reconcile = () => pass(list, page, settle);
+
+  return Object.assign(handle(list), {
+    reconcile,
+    ingest(items: T[], userAsked: boolean) {
+      receive(list, page, items, userAsked);
+      reconcile();
+    },
+    applyPending(offer = true) {
+      applyWaiting(list, page, page.sort(list.raw), offer);
+    },
+  });
+}
