@@ -22,4 +22,7 @@ beforeEach(resetFilterState);
 // orders that ran it first. A plain value has the same reads and writes, which
 // is all a unit test needs from the rune. Defined here, before any test file
 // loads, so no order decides.
-(globalThis as Record<string, unknown>).$state = <T>(value: T): T => value;
+const plain = <T>(value: T): T => value;
+(globalThis as Record<string, unknown>).$state = Object.assign(plain, {
+  raw: plain,
+});

@@ -52,6 +52,12 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
+- **The dashboard page's data** lives under `web/src/lib/data/`.
+  `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
+  server advises, and the stream. Each answer goes to one handler,
+  `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
+  the page draws from. `row-holds.ts` decides which of those rows the board
+  shows now and which wait until nothing is being disturbed.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.

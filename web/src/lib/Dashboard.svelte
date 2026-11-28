@@ -52,6 +52,10 @@
 
   import { onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
+  import {
+    DashboardStore,
+    type SnapshotPage,
+  } from "#lib/data/dashboard-store.svelte.js";
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
@@ -606,21 +610,11 @@
   }) => void = () => {};
   let repoTracked: (forge: string, repo: string) => boolean = () => false;
 
-  // The Issues settings (#1630). The server applies them to what it sends, so
-  // this page only stops drawing the two fields they replace and says how many
-  // issues they hid. The fields stay hidden until the first snapshot says, so a
-  // field that is about to go never flashes in.
-  // True until the server says this viewer's first refresh has finished
-  // (#1672): the lists draw a skeleton instead of themselves or an empty state.
-  // False while the snapshot's time is the zero time, so no "updated ... ago"
-  // is drawn for a moment that never was.
-  let refreshedKnown = $state(false);
-  // The live control's two facts (#3699): whether updates are held, and the
-  // time of the snapshot on screen. The time moves only with a snapshot, so a
-  // failed refresh leaves it where it was.
+  // The latest the server said, written by one handler
+  // (data/dashboard-store.svelte.ts). The markup below draws from it.
+  const dashboard = new DashboardStore<Forge, PullRequestItem, IssueItem>();
+  // Whether updates are held, for the live control.
   let livePaused = $state(false);
-  let liveUpdatedAt = $state<string | null>(null);
-  let heldUpdatedAt: string | null = null;
   let togglePause: () => void = () => {};
   // How old a row is, in the page's own words.
   function relativeTime(iso: string): string {
@@ -635,23 +629,25 @@
 
   // What the toolbar's health chips draw; the live region is separate.
   let healthForges = $state.raw<Forge[]>([]);
+  // True until the server says this viewer's first refresh has finished
+  // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
-  let issueSettingsKnown = $state(false);
-  let settingsHideDependencyDashboard = $state(false);
-  let settingsIgnoreTitles = $state(false);
-  let settingsHiddenIssues = $state(0);
 
   // The issue rules the page filters by: its own saved values, except for a
   // field the settings replace. That one is ignored, not cleared, so it comes
   // back when the setting is turned off.
   function withSettings(extra: Record<string, string>): Record<string, string> {
-    if (!settingsHideDependencyDashboard && !settingsIgnoreTitles) return extra;
+    if (
+      !dashboard.settingsHideDependencyDashboard &&
+      !dashboard.settingsIgnoreTitles
+    )
+      return extra;
     return {
       ...extra,
-      ...(settingsHideDependencyDashboard
+      ...(dashboard.settingsHideDependencyDashboard
         ? { hideDependencyDashboard: "1" }
         : {}),
-      ...(settingsIgnoreTitles ? { hideTitleRegex: "" } : {}),
+      ...(dashboard.settingsIgnoreTitles ? { hideTitleRegex: "" } : {}),
     };
   }
 
@@ -678,7 +674,7 @@
     const feed = createDashboardFeed<DashboardSnapshot>({
       withDrafts: (url) => withDrafts(url),
       draftsOn: () => draftsOn(),
-      hasForges: () => lastForges.length > 0,
+      hasForges: () => dashboard.forges.length > 0,
       apply: (data, userAsked, startedSeq) =>
         applySnapshot(data, userAsked, startedSeq),
       readFailed: (err, timedOut, retry) => {
@@ -780,8 +776,6 @@
       none: "No checks",
     };
 
-    let lastGeneratedAt: string | null = null;
-
     // ---- formatting ----
     // A caption over the value: the row is a two-line card, so a header row
     // would sit far from the cells it names (#1109).
@@ -870,7 +864,7 @@
       // doesn't ask again (#5124).
       const logo = avatarSrc(
         item.forge,
-        reposByKey.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
+        dashboard.repos.get(Filters.repoKey(item.forge, item.repo))?.logoUrl,
       );
       if (logo) {
         const img = el("img", "repo-logo") as HTMLImageElement;
@@ -1073,7 +1067,7 @@
     // merge state, auto-merge): the one rule a row's actions ask, given the
     // forge's health, never its name (#3994).
     function stateClaim(item: { forge: string }): RowClaim {
-      const earlier = carriedOverLock(lastForges, item.forge);
+      const earlier = carriedOverLock(dashboard.forges, item.forge);
       return rowClaim({
         kind: "state",
         lock: earlier?.lock ?? null,
@@ -1911,7 +1905,7 @@
       const list = el("ul", "stack-members");
       list.id = listId;
       list.hidden = true;
-      for (const member of Stacks.stackMembers(item, allPRs)) {
+      for (const member of Stacks.stackMembers(item, dashboard.pulls)) {
         const li = el("li", member.number === item.number ? "this" : "");
         li.appendChild(el("span", "num", `#${member.number}`));
         li.appendChild(document.createTextNode(` ${member.title}`));
@@ -2086,7 +2080,7 @@
       number: number;
     }): PullRequestItem | undefined {
       const key = prKey(item);
-      return allPRs.find((p) => prKey(p) === key);
+      return dashboard.pulls.find((p) => prKey(p) === key);
     }
 
     // A rerun the forge accepted is held until CI moves on (the pull request
@@ -2110,7 +2104,7 @@
     function evictRerunState() {
       for (const key of Object.keys(rerunState)) {
         const state = rerunState[key];
-        const live = allPRs.find((p) => prKey(p) === key);
+        const live = dashboard.pulls.find((p) => prKey(p) === key);
         if (!live) delete rerunState[key];
         else if (state.phase === "queued" && !rerunQueued(live))
           delete rerunState[key];
@@ -2183,7 +2177,7 @@
       if (proactiveReason)
         return lockedActionButton("Rerun failed checks", proactiveReason);
       // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(lastForges, item.forge);
+      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
       if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
       const phase = rerunQueued(item)
         ? "queued"
@@ -2667,13 +2661,13 @@
       mentions: [],
     });
 
-    // From allIssues, which every page fills: the dialog opens on all of
+    // From dashboard.issues, which every page fills: the dialog opens on all of
     // them, and issueRows.raw holds the Issues page's list only.
     function listedIssue(
       forge: string,
       repo: string,
       number: number,
-      issues: IssueItem[] = allIssues,
+      issues: IssueItem[] = dashboard.issues,
     ): IssueItem | undefined {
       return issues.find(
         (i) => i.forge === forge && i.repo === repo && i.number === number,
@@ -2915,7 +2909,7 @@
       // hidden by a setting, a repo not tracked), it has only the reference,
       // and the dialog says plainly if the forge cannot show the issue.
       openIssueDialog(
-        findAddressedIssue(allIssues, wanted) ?? {
+        findAddressedIssue(dashboard.issues, wanted) ?? {
           ...wanted,
           title: `Issue #${issue.number}`,
           url: issue.url,
@@ -2963,14 +2957,14 @@
       const back = swapFocus(triggerId);
       afterDetailsClosed = () => {
         const pr = pullsView
-          ? allPRs.find((p) => sameAddress(wanted, p))
+          ? dashboard.pulls.find((p) => sameAddress(wanted, p))
           : undefined;
         if (pr) {
           openDetailsDialog(pr, back, drawnFallback(POPUP_CANDIDATES));
           return;
         }
         openIssueDialog(
-          findAddressedIssue(allIssues, wanted) ?? {
+          findAddressedIssue(dashboard.issues, wanted) ?? {
             ...wanted,
             title: `Issue #${ref.number}`,
             url: ref.url,
@@ -2987,11 +2981,11 @@
     // or it has an item on this page.
     function trackedRepo(forge: string, repo: string): boolean {
       const key = Filters.repoKey(forge, repo).toLowerCase();
-      for (const k of reposByKey.keys())
+      for (const k of dashboard.repos.keys())
         if (k.toLowerCase() === key) return true;
       const here = (i: { forge: string; repo: string }) =>
         i.forge === forge && i.repo.toLowerCase() === repo.toLowerCase();
-      return allPRs.some(here) || allIssues.some(here);
+      return dashboard.pulls.some(here) || dashboard.issues.some(here);
     }
 
     // One dialog at a time: the pull request's closes, then the issue's opens
@@ -3013,7 +3007,7 @@
       };
       const note = document.getElementById("issue-address-note");
       if (note) note.hidden = true;
-      const listed = allPRs.find((p) => sameAddress(wanted, p));
+      const listed = dashboard.pulls.find((p) => sameAddress(wanted, p));
       // On the Pull requests page a listed one gets the board's own dialog,
       // with its actions; elsewhere, or when the board leaves it out, it is
       // read only.
@@ -4085,7 +4079,7 @@
       // calls, so REST's budget decides them; auto-merge is a GraphQL
       // mutation and asks for that budget instead. An unreachable forge
       // (#1199) draws no controls, and one banner says why, once (#360, #755).
-      return forgeLockReason(lastForges, forgeName, { budget });
+      return forgeLockReason(dashboard.forges, forgeName, { budget });
     }
 
     // A forge whose budget is spent, or that can't be reached, is read-only
@@ -4106,7 +4100,8 @@
       budget: "rest" | "graphql" = "rest",
     ): string {
       // Every entry of the kind, but only the budget the action spends.
-      const limit = known ?? spentLimit(lastForges, forgeName, { budget });
+      const limit =
+        known ?? spentLimit(dashboard.forges, forgeName, { budget });
       return rateLimitReasonText(forgeLabelOf(forgeName), limit?.resetsAt);
     }
 
@@ -5815,7 +5810,7 @@
         prKey: prKey(item),
         action,
         states: dependabotActionState,
-        blockedReason: dependabotBlockedReason(lastForges, item.forge),
+        blockedReason: dependabotBlockedReason(dashboard.forges, item.forge),
         serverEntry: () =>
           findAction(
             item,
@@ -6330,15 +6325,16 @@
       "show-drafts-toggle",
     ) as HTMLButtonElement | null;
     const draftsHiddenCount = document.getElementById("drafts-hidden-count");
-    let hiddenDrafts = 0;
     let syncDraftsPreference: () => void = () => {};
 
     function syncDraftsToggle() {
       showDraftsButton?.setAttribute("aria-pressed", String(draftsOn()));
       if (!draftsHiddenCount) return;
-      const shown = !draftsOn() && hiddenDrafts > 0;
+      const shown = !draftsOn() && dashboard.hiddenDrafts > 0;
       draftsHiddenCount.hidden = !shown;
-      draftsHiddenCount.textContent = shown ? `${hiddenDrafts} hidden` : "";
+      draftsHiddenCount.textContent = shown
+        ? `${dashboard.hiddenDrafts} hidden`
+        : "";
     }
 
     // ---- hide one pull request (#841) ----
@@ -6352,13 +6348,11 @@
     ) as HTMLButtonElement | null;
     const hiddenPanel = document.getElementById("hidden-prs-panel");
     const hiddenList = document.getElementById("hidden-prs-list");
-    let hiddenPullRequests = 0;
-
     function syncHiddenToggle() {
       if (!hiddenToggle) return;
-      hiddenToggle.hidden = hiddenPullRequests === 0;
-      hiddenToggle.textContent = `Hidden (${hiddenPullRequests})`;
-      if (hiddenPullRequests === 0) setHiddenPanel(false);
+      hiddenToggle.hidden = dashboard.hiddenPullRequests === 0;
+      hiddenToggle.textContent = `Hidden (${dashboard.hiddenPullRequests})`;
+      if (dashboard.hiddenPullRequests === 0) setHiddenPanel(false);
     }
 
     function setHiddenPanel(open: boolean) {
@@ -6533,7 +6527,7 @@
         }
       };
       patch([item]);
-      patch(allPRs);
+      patch(dashboard.pulls);
       prRows.copies().forEach(patch);
     }
 
@@ -7094,7 +7088,8 @@
 
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
-        blockedReason: (forge) => dependabotBlockedReason(lastForges, forge),
+        blockedReason: (forge) =>
+          dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
       });
     }
@@ -7485,7 +7480,7 @@
         probe: (item) => rerunProbes.get(rerunProbeKey(item)),
         lockReason: (forge) =>
           proactiveActionLockReason(forge)?.reason ??
-          rerunBlockedLock(lastForges, forge)?.reason,
+          rerunBlockedLock(dashboard.forges, forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -8331,7 +8326,7 @@
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
         proactiveActionLockReason(item.forge)?.reason ?? "",
-        rerunBlockedLock(lastForges, item.forge)?.reason ?? "",
+        rerunBlockedLock(dashboard.forges, item.forge)?.reason ?? "",
       ]);
     }
 
@@ -8382,7 +8377,7 @@
           "",
         );
       const wrap = el("div", "pipeline-rerun");
-      const noRoute = rerunBlockedLock(lastForges, item.forge);
+      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
       if (noRoute) {
         const why = el("p", "pipeline-rerun-status");
         why.setAttribute("role", "status");
@@ -8531,9 +8526,9 @@
     // One object for forge/repo/label/author/title/created/updated/
     // groupBy, applied to both boards at once, plus the two fields with
     // no equivalent on the other entity type (status,
-    // hideDependencyDashboard). allPRs/allIssues is the pool the shared
-    // bar's dynamic controls (repo/author/label/title) are populated
-    // from — only the current page's own entity type (#1071), though a
+    // hideDependencyDashboard). The store's pulls and issues are the pool
+    // the shared bar's dynamic controls (repo/author/label/title) are
+    // populated from — only the current page's own entity type (#1071), though a
     // picked filter still applies to both boards, so it carries over.
     const sharedState = Filters.loadState();
     // A saved pick cut to fit the limits is said once, not left quietly smaller.
@@ -8561,20 +8556,6 @@
     }
     // The cookie has every pick, including ones an earlier page held back.
     Filters.releaseAllHeld();
-    let allPRs: PullRequestItem[] = [];
-    // repos[] from the last snapshot, keyed forge+fullName, for the host
-    // chip and sync status on a "Group by repository" header (#679).
-    let reposByKey = new Map<string, Filters.RepoRef>();
-    let allIssues: IssueItem[] = [];
-    // True once a snapshot has said how many rows there are (#3670).
-    let listKnown = false;
-    // The latest snapshot's own forges array — mergeActionCell/
-    // updateBranchActionCell read this to pre-emptively lock a row's
-    // action button when its forge is unreachable or its rate-limit
-    // budget is already exhausted.
-    let lastForges: Forge[] = [];
-    // The server's word that it restarted in the last few minutes (#3554).
-    let recentlyStarted = false;
     let sharedControlsRestored = false;
     // The server's copy has been asked for and answered (or failed). A pick
     // rewritten before that is saved after, so the cookie's version doesn't
@@ -8632,7 +8613,7 @@
     // offers nothing (#2196).
     function itemsOnScreen(): FilterableItem[] {
       const landed = pullsView ? prShown.landed : issueShown.landed;
-      if (!landed) return pullsView ? allPRs : allIssues;
+      if (!landed) return pullsView ? dashboard.pulls : dashboard.issues;
       return pullsView ? prShown.items : issueShown.items;
     }
 
@@ -8744,7 +8725,7 @@
     // user's own, and clears it for good.
     // The Label filter's control, mounted once the shared bar exists.
     const picks = new SharedPicks(
-      (key) => reposByKey.get(key)?.logoUrl,
+      (key) => dashboard.repos.get(key)?.logoUrl,
       (from) => focusFilterBar(from),
     );
 
@@ -9019,7 +9000,7 @@
         badge.appendChild(el("span", "dot"));
         badge.appendChild(document.createTextNode(forgeLabelOf(forge)));
         heading.appendChild(badge);
-        const info = reposByKey.get(Filters.repoKey(forge, repo));
+        const info = dashboard.repos.get(Filters.repoKey(forge, repo));
         const host = Filters.hostFromUrl(info?.url);
         if (host) heading.appendChild(el("span", "group-host", host));
         heading.appendChild(el("span", "group-name", repo));
@@ -9503,10 +9484,7 @@
       announceText(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
-      if (!updatesPaused() && heldUpdatedAt) {
-        liveUpdatedAt = heldUpdatedAt;
-        heldUpdatedAt = null;
-      }
+      if (!updatesPaused()) dashboard.resume();
       if (!updatesPaused()) pipelineDialog?.resume();
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
@@ -9778,7 +9756,7 @@
     function syncFilterBar() {
       // Until a snapshot has said how many rows there are, the bar is not drawn
       // (#4276): it comes in once the list is known to have two or more.
-      if (!listKnown) return;
+      if (!dashboard.listKnown) return;
       syncSearch();
       syncListControls();
       Filters.offerFilterBar(
@@ -9910,8 +9888,9 @@
     function filtersAreDefault(): boolean {
       return Filters.filtersAreDefault(sharedState, {
         pullsView,
-        settingsHideDependencyDashboard,
-        settingsIgnoreTitles,
+        settingsHideDependencyDashboard:
+          dashboard.settingsHideDependencyDashboard,
+        settingsIgnoreTitles: dashboard.settingsIgnoreTitles,
       });
     }
 
@@ -10244,8 +10223,8 @@
       // Emptied in place: createBoard's own extraState closures captured
       // these objects at setup time.
       resetFilters(sharedState, {
-        hideDependencyDashboard: settingsHideDependencyDashboard,
-        ignoreTitles: settingsIgnoreTitles,
+        hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
+        ignoreTitles: dashboard.settingsIgnoreTitles,
       });
       syncQuickPills();
       syncAutoMerge();
@@ -10264,12 +10243,15 @@
       const hideDependencyDashboardCheckbox = document.getElementById(
         "issue-hide-dependency-dashboard",
       ) as HTMLInputElement | null;
-      if (hideDependencyDashboardCheckbox && !settingsHideDependencyDashboard)
+      if (
+        hideDependencyDashboardCheckbox &&
+        !dashboard.settingsHideDependencyDashboard
+      )
         hideDependencyDashboardCheckbox.checked = true;
       const hideTitleRegexInput = document.getElementById(
         "issue-hide-title-regex",
       ) as HTMLInputElement | null;
-      if (hideTitleRegexInput && !settingsIgnoreTitles)
+      if (hideTitleRegexInput && !dashboard.settingsIgnoreTitles)
         hideTitleRegexInput.value = "";
 
       updateSharedFilterOptions();
@@ -10429,7 +10411,7 @@
     function renderEarlierData() {
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
-      const kinds = earlierForges(prShown.items, lastForges);
+      const kinds = earlierForges(prShown.items, dashboard.forges);
       const banner = document.getElementById("unreachable-banner");
       const inBanner = banner?.dataset.forges?.split(" ") ?? [];
       const covered = kinds.some((kind) => inBanner.includes(kind));
@@ -10452,7 +10434,7 @@
       }
       const forges = others.map((kind) => ({
         label: forgeLabelOf(kind),
-        staleSince: lastForges
+        staleSince: dashboard.forges
           .filter((f) => f.forge === kind)
           .flatMap((f) => (f.staleSince ? [f.staleSince] : []))
           .sort((a, b) => Date.parse(a) - Date.parse(b))[0],
@@ -10485,7 +10467,7 @@
           .filter((a) => a.kind === "readonly")
           .map((a) => a.label),
       );
-      const down = lastForges.filter(
+      const down = dashboard.forges.filter(
         (f) => isOutage(f) && !readOnlyByLimit.has(forgeLabelOf(f.forge)),
       );
       if (down.length === 0) {
@@ -10497,7 +10479,7 @@
         effectiveZone(),
         ...down.map(
           (f) =>
-            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
+            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, dashboard.recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
         ),
       ].join(";");
       if (existing && existing.dataset.signature === signature) return;
@@ -10514,7 +10496,7 @@
           statusPageUrl: statusPageUrlOf(f.forge),
           errorKind: f.errorKind,
           staleSince: f.staleSince,
-          startupGap: isStartupGap(f, recentlyStarted),
+          startupGap: isStartupGap(f, dashboard.recentlyStarted),
           providerStatus: f.providerStatus,
           // A forge that answered with a 5xx is not unreachable, so it says
           // what it answered (#3527).
@@ -10744,7 +10726,7 @@
       window.clearTimeout(rateLimitResetTimer);
       rateLimitResetTimer = undefined;
       let soonest: number | null = null;
-      for (const f of lastForges) {
+      for (const f of dashboard.forges) {
         for (const limit of [f.rateLimitREST, f.rateLimitGraphQL]) {
           if (!isRateLimited(limit)) continue;
           const wait = msUntilReset(limit.resetsAt);
@@ -10764,7 +10746,7 @@
             delete state[key];
         }
       }
-      rateLimitAlerts = computeRateLimitAlerts(lastForges).filter(
+      rateLimitAlerts = computeRateLimitAlerts(dashboard.forges).filter(
         (a) => Date.parse(a.resetsAt) > Date.now(),
       );
       renderRateLimitBanner();
@@ -11219,186 +11201,140 @@
     // pull request and the controls that read the row current.
     function followOpenPipeline() {
       if (!pipelineDialogRowKey) return;
-      const now = allPRs.find((p) => prKey(p) === pipelineDialogRowKey);
+      const now = dashboard.pulls.find(
+        (p) => prKey(p) === pipelineDialogRowKey,
+      );
       if (now) pipelineItem = now;
       if (now && pipelineRerunLock.changed(pipelineRerunLockKey(now)))
         pipelineDialog?.redrawControls();
     }
 
+    // The page's part of the one handler, in the order the store asks.
+    const snapshotPage: SnapshotPage<
+      Forge,
+      PullRequestItem,
+      IssueItem,
+      DashboardSnapshot
+    > = {
+      kind: () => viewKind,
+      paused: () => updatesPaused(),
+      accept: () => clearError(),
+      forgesSent(data) {
+        feed.followReadInterval(data.readIntervalSeconds);
+        registerForgeCapabilities(data.forges);
+        refreshForgePills();
+        renderForgeHealth(data.forges || []);
+      },
+      forgesRead(recovered, data) {
+        // A forge that answers again gets its controls back, and one polite
+        // line saying so.
+        for (const f of recovered) {
+          const label = forgeLabelOf(f.forge);
+          feedback.notify({
+            title: "Forge",
+            message: `${label} is reachable again, actions available`,
+            announce: `${label} is reachable again, actions available`,
+          });
+        }
+        rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
+        renderRateLimitBanner();
+        scheduleRateLimitReset();
+
+        // A locked merge/update-branch reason only reflects what the
+        // forge said at the moment of the last attempt — re-derived here
+        // from this fresh snapshot instead of latching indefinitely. A
+        // lock whose root cause is still real reappears right away on the
+        // next render — proactiveActionLockReason already re-checks
+        // dashboard.forges fresh every time from the
+        // values the store just took — while one that's resolved simply
+        // doesn't.
+        clearStaleLocksOnSnapshot();
+        announceAutoMerged(data.autoMerged ?? []);
+        // The nav counts both kinds of pull request from the full list.
+        setFirstRefresh(data.firstRefreshDone);
+        setNavCounts(
+          data.navCounts,
+          data.firstRefreshDone,
+          data.mainBranchPage?.branches,
+          false,
+          data.pullRequests ?? [],
+        );
+      },
+      overlay(pulls, data, startedSeq) {
+        syncQueuedActions(data.queuedActions ?? []);
+        return withAutoUpdateChoices(pulls, startedSeq);
+      },
+      counted(pulls) {
+        Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
+        syncDraftsToggle();
+        syncHiddenToggle();
+      },
+      settle(pulls, startedSeq) {
+        // Only a snapshot that shows the request settled ends a queued bot
+        // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
+        // anyRowActionInFlight is consulted below, so a resolved row
+        // doesn't also hold the board back.
+        const botChanged = syncServerRequests(pulls, startedSeq);
+        if (
+          Object.values(cancelRenovateRebaseState).some(
+            (e) => e.phase === "cancelled",
+          )
+        ) {
+          const listingCancel = new Set(
+            pulls
+              .filter((p) => findAction(p, "cancel_renovate_rebase"))
+              .map(prKey),
+          );
+          settleCancelled(cancelRenovateRebaseState, (key) =>
+            listingCancel.has(key),
+          );
+        }
+        return botChanged;
+      },
+      pullsStored() {
+        // A pull request that left the snapshot starts its wait afresh if it
+        // comes back unknown (#4843).
+        const present = new Set(dashboard.pulls.map(prKey));
+        for (const key of statusUnknownSince.keys())
+          if (!present.has(key)) statusUnknownSince.delete(key);
+        followOpenPipeline();
+        evictRerunState();
+      },
+      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+        const issues = dashboard.issues;
+        updateSharedFilterOptions();
+        if (!sharedControlsRestored) {
+          sharedControlsRestored = true;
+          syncSharedControlsToState();
+        }
+        // Compared with what the board shows, then applied, updated in place
+        // or held until nothing is disturbed (data/row-holds.ts).
+        prRows.ingest(pulls, userAsked, botChanged);
+        // Rows that didn't change aren't redrawn, but their controls follow
+        // whether the forge can be reached (#1199).
+        if (reachabilityChanged) renderPRBoard();
+        if (addressed && !firstRefreshPending(data.firstRefreshDone))
+          void openAddressedPullRequest(pulls);
+        // A bot request changing state (picked up, finished, expired) changes
+        // the row's button, pill and line even when the pull request's own
+        // data didn't, so the board redraws for it (#707).
+        if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
+        if (view === "issues") issueRows.ingest(issues, userAsked);
+        else issueBoard.setItems(issues);
+        followIssueDialog(issues);
+        if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
+          openAddressedIssue(issues);
+      },
+    };
+
+    // Everything that brings a snapshot ends up here.
     function applySnapshot(
       data: DashboardSnapshot,
       userAsked = false,
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      // A refresh answer can land after a pushed snapshot that is newer than
-      // it, and would put back what the push already moved on from, such as
-      // a request drawn as queued again after it expired (#1124). An equal
-      // time is not older: a cooldown answer repeats the current snapshot.
-      if (
-        lastGeneratedAt &&
-        Date.parse(data.generatedAt) < Date.parse(lastGeneratedAt)
-      )
-        return;
-      clearError();
-      // The zero time a snapshot carries before the first refresh is no
-      // moment: keep the last real one and show no "updated ... ago" for it.
-      refreshedKnown = hasTimestamp(data.generatedAt);
-      if (refreshedKnown) {
-        lastGeneratedAt = data.generatedAt;
-        // The time is when the rows on screen were read: while updates are
-        // held it stays put, and Resume moves it to the newest snapshot.
-        if (liveUpdatedAt && updatesPaused() && !userAsked)
-          heldUpdatedAt = data.generatedAt;
-        else {
-          liveUpdatedAt = data.generatedAt;
-          heldUpdatedAt = null;
-        }
-      }
-      feed.followReadInterval(data.readIntervalSeconds);
-
-      registerForgeCapabilities(data.forges);
-      refreshForgePills();
-      renderForgeHealth(data.forges || []);
-      const wasUnreachable = new Set(
-        lastForges.filter((f) => isUnreachable(f)).map((f) => f.forge),
-      );
-      // Starting up is locked like an outage, but nothing was lost, so
-      // coming out of it is not news.
-      const wasStarting = new Set(
-        lastForges.filter((f) => f.starting).map((f) => f.forge),
-      );
-      lastForges = data.forges || [];
-      recentlyStarted = data.recentlyStarted === true;
-      // Rows that didn't change aren't redrawn, but their controls follow
-      // whether the forge can be reached: a forge going down or coming back
-      // has to redraw them (#1199).
-      const reachabilityChanged = lastForges.some(
-        (f) =>
-          wasUnreachable.has(f.forge) !== isUnreachable(f) ||
-          // Starting up and then an outage are both unreachable, but the
-          // lock reason on the controls differs.
-          (wasStarting.has(f.forge) && !f.starting),
-      );
-      // A forge that answers again gets its controls back, and one polite
-      // line saying so.
-      for (const f of lastForges) {
-        if (isUnreachable(f) || !wasUnreachable.has(f.forge)) continue;
-        if (wasStarting.has(f.forge)) continue;
-        const label = forgeLabelOf(f.forge);
-        feedback.notify({
-          title: "Forge",
-          message: `${label} is reachable again, actions available`,
-          announce: `${label} is reachable again, actions available`,
-        });
-      }
-      rateLimitAlerts = computeRateLimitAlerts(lastForges);
-      renderRateLimitBanner();
-      scheduleRateLimitReset();
-
-      // A locked merge/update-branch reason only reflects what the
-      // forge said at the moment of the last attempt — re-derived here
-      // from this fresh snapshot instead of latching indefinitely. A
-      // lock whose root cause is still real reappears right away on the
-      // next render — proactiveActionLockReason already re-checks
-      // lastForges fresh every time from the
-      // values just updated above — while one that's resolved simply
-      // doesn't.
-      clearStaleLocksOnSnapshot();
-      announceAutoMerged(data.autoMerged ?? []);
-      // Release pull requests have their own page: the pull request board
-      // shows none of them and the Releases board only them. The server says
-      // which are which (#716). The nav counts both from the full list.
-      setFirstRefresh(data.firstRefreshDone);
-      setNavCounts(
-        data.navCounts,
-        data.firstRefreshDone,
-        data.mainBranchPage?.branches,
-        false,
-        data.pullRequests ?? [],
-      );
-      // The snapshot carries the viewer's two flags (#1630), so no second
-      // request decides which fields to draw.
-      settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
-      settingsIgnoreTitles = data.ignoredTitlesSet === true;
-      issueSettingsKnown = true;
-      settingsHiddenIssues = data.settingsHiddenIssueCount ?? 0;
-      syncQueuedActions(data.queuedActions ?? []);
-      const prs = withAutoUpdateChoices(
-        (data.pullRequests || []).filter((p) =>
-          viewKind
-            ? p.kind === viewKind
-            : p.kind !== "release" && p.kind !== "dependency",
-        ),
-        startedSeq,
-      );
-      // The server counts the drafts each page lists (#3704), so this page
-      // reads its own number.
-      const draftsByPage = data.hiddenDraftsByPage;
-      hiddenDrafts =
-        (view === "releases"
-          ? draftsByPage?.releases
-          : view === "bots"
-            ? draftsByPage?.bots
-            : draftsByPage?.pullRequests) ?? 0;
-      Filters.offerDrafts(showDraftsButton, prs, hiddenDrafts);
-      syncDraftsToggle();
-      hiddenPullRequests = data.hiddenPullRequests ?? 0;
-      syncHiddenToggle();
-      // Only a snapshot that shows the request settled ends a queued bot
-      // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
-      // anyRowActionInFlight is consulted below, so a resolved row
-      // doesn't also hold the board back.
-      const botChanged = syncServerRequests(prs, startedSeq);
-      if (
-        Object.values(cancelRenovateRebaseState).some(
-          (e) => e.phase === "cancelled",
-        )
-      ) {
-        const listingCancel = new Set(
-          prs.filter((p) => findAction(p, "cancel_renovate_rebase")).map(prKey),
-        );
-        settleCancelled(cancelRenovateRebaseState, (key) =>
-          listingCancel.has(key),
-        );
-      }
-      const issues = data.issues || [];
-      allPRs = prs;
-      // A pull request that left the snapshot starts its wait afresh if it
-      // comes back unknown (#4843).
-      const present = new Set(prs.map(prKey));
-      for (const key of statusUnknownSince.keys())
-        if (!present.has(key)) statusUnknownSince.delete(key);
-      followOpenPipeline();
-      evictRerunState();
-      allIssues = issues;
-      listKnown = true;
-      reposByKey = new Map(
-        (data.repos || []).map((r) => [
-          Filters.repoKey(r.forge, r.fullName),
-          r,
-        ]),
-      );
-      updateSharedFilterOptions();
-      if (!sharedControlsRestored) {
-        sharedControlsRestored = true;
-        syncSharedControlsToState();
-      }
-      // Compared with what the board shows, then applied, updated in place
-      // or held until nothing is disturbed (data/row-holds.ts).
-      prRows.ingest(prs, userAsked, botChanged);
-      if (reachabilityChanged) renderPRBoard();
-      if (addressed && !firstRefreshPending(data.firstRefreshDone))
-        void openAddressedPullRequest(prs);
-      // A bot request changing state (picked up, finished, expired) changes
-      // the row's button, pill and line even when the pull request's own
-      // data didn't, so the board redraws for it (#707).
-      if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
-      if (view === "issues") issueRows.ingest(issues, userAsked);
-      else issueBoard.setItems(issues);
-      followIssueDialog(issues);
-      if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
-        openAddressedIssue(issues);
+      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
     }
 
     feed.start();
@@ -11440,8 +11376,8 @@
     // The saved time zone arrives after the first render, and Settings can
     // change it: redraw everything that shows a reset time (#996).
     const stopTimezone = onTimezoneChange(() => {
-      if (!lastGeneratedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderForgeHealth(lastForges);
+      if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
+      renderForgeHealth(dashboard.forges);
       renderRateLimitBanner();
       renderPRBoard();
     });
@@ -11934,7 +11870,9 @@
           <LiveControl
             forges={healthForges}
             paused={livePaused}
-            updatedAt={loadingFirst || !refreshedKnown ? null : liveUpdatedAt}
+            updatedAt={loadingFirst || !dashboard.refreshedKnown
+              ? null
+              : dashboard.liveUpdatedAt}
             onpause={() => togglePause()}
           />
           <button
@@ -12135,12 +12073,15 @@
           <LiveControl
             forges={healthForges}
             paused={livePaused}
-            updatedAt={loadingFirst || !refreshedKnown ? null : liveUpdatedAt}
+            updatedAt={loadingFirst || !dashboard.refreshedKnown
+              ? null
+              : dashboard.liveUpdatedAt}
             onpause={() => togglePause()}
           />
           <label
             class="checkbox-filter"
-            hidden={!issueSettingsKnown || settingsHideDependencyDashboard}
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsHideDependencyDashboard}
           >
             <input
               type="checkbox"
@@ -12151,7 +12092,8 @@
           </label>
           <label
             class="text-filter"
-            hidden={!issueSettingsKnown || settingsIgnoreTitles}
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsIgnoreTitles}
           >
             Hide titles matching (regex)
             <input
@@ -12173,9 +12115,9 @@
           hidden
         ></p>
         <p class="rule-note" id="issue-address-note" role="status" hidden></p>
-        {#if settingsHiddenIssues > 0}
+        {#if dashboard.settingsHiddenIssues > 0}
           <p class="rule-note" id="issue-settings-note" role="status">
-            {settingsHiddenIssues} hidden by your settings.
+            {dashboard.settingsHiddenIssues} hidden by your settings.
             <a href="/settings.html#issue-settings">Settings</a>
           </p>
         {/if}

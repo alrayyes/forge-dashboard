@@ -445,11 +445,14 @@ served, no external loads, a distinct description on every page, and
 Two things to know. Unit tests live under `web/src` (or `scripts/`, for the
 helpers the e2e specs import), not `tests/`, because Playwright picks up any
 `tests/*.test.ts` and a bare `bun test` fails on Playwright specs. And
-`bun test` has no Svelte compiler, so it can't load a `.svelte.ts` rune module
-(`$state is not defined`) or render a component; Vitest in the component tier
-does. `bun test` was picked
-for plain modules because it runs in about 0.01 s with nothing new to install,
-where Vitest takes 0.4 s or more and a dependency.
+`bun test` has no Svelte compiler. The file it loads first, `web/src/test-setup.ts`,
+stands in for `$state` and `$state.raw` with plain values, so the logic in a
+`.svelte.ts` module can be tested there, as
+`web/src/lib/data/dashboard-store.test.ts` does. Nothing reacts to a change,
+and no other rune is defined: reactivity and rendering need Vitest in the
+component tier. `bun test` was picked for plain modules because it runs in about
+0.01 s with nothing new to install, where Vitest takes 0.4 s or more and a
+dependency.
 
 ## Component tests
 
