@@ -28,6 +28,7 @@ const targets: Record<string, string> = {
     'export const alpha = 1;\nexport type Alpha = number;\n',
   'lib/features/alpha/state.svelte.ts': 'export const state = 1;\n',
   'lib/features/alpha/Alpha.svelte': '<p>alpha</p>\n',
+  'lib/features/beta/index.ts': 'export const beta = 1;\n',
   'lib/data/api.ts': 'export const api = 1;\nexport type Api = number;\n',
   'lib/ui/part.ts': 'export const part = 1;\nexport type Part = number;\n',
   'lib/unmoved.ts': 'export const unmoved = 1;\n',
@@ -35,6 +36,7 @@ const targets: Record<string, string> = {
 };
 
 const feature = '#lib/features/alpha/index.js';
+const inside = '#lib/features/alpha/state.svelte.js';
 
 const forbidden: Record<string, string> = {
   'lib/data/alias-value.ts': `export { alpha } from '${feature}';\n`,
@@ -68,9 +70,32 @@ const forbidden: Record<string, string> = {
     'import { api } from "#lib/data/api.js";\n  console.log(api);',
   ),
   'lib/ui/Markup.svelte': `{#await import("${feature}") then m}<p>{m.alpha}</p>{/await}\n`,
+  // Every extension a module can have is held to the rules.
+  'lib/data/ext.mts': `export { alpha } from '${feature}';\n`,
+  'lib/data/ext.cts': `export { alpha } from '${feature}';\n`,
+  'lib/data/ext.tsx': `export { alpha } from '${feature}';\n`,
+  'lib/data/ext.jsx': `export { alpha } from '${feature}';\n`,
+  'lib/data/ext.mjs': `export { alpha } from '${feature}';\n`,
+  'lib/data/ext.cjs': `module.exports = require('${feature}');\n`,
+  // Features don't import each other, not even by the entry.
+  'lib/features/beta/other.ts': `export { alpha } from '${feature}';\n`,
+  'lib/features/beta/relative.ts': `export { alpha } from '../alpha/index.js';\n`,
+  'lib/features/beta/Other.svelte': script('lang="ts"', `import "${feature}";`),
+  'lib/features/beta/route.ts': `export { load } from '../../../routes/+layout.js';\n`,
+  // A feature is reached through its entry file only, from anywhere.
+  'lib/unmoved-inside.ts': `export { state } from '${inside}';\n`,
+  'lib/Unmoved.svelte': script(
+    'lang="ts"',
+    'import Alpha from "./features/alpha/Alpha.svelte";\n  console.log(Alpha);',
+  ),
+  'routes/inside.ts': `export { state } from '${inside}';\n`,
 };
 
 const allowed: Record<string, string> = {
+  'lib/unmoved-entry.ts': `export { alpha } from '${feature}';\n`,
+  'routes/entry.ts': `export { alpha } from '${feature}';\n`,
+  'lib/features/beta/within.ts': `export { beta } from './index.js';\n`,
+  'lib/features/beta/layers.ts': `export { api } from '#lib/data/api.js';\nexport { part } from '#lib/ui/part.js';\nexport { unmoved } from '#lib/unmoved.js';\n`,
   'lib/data/within.ts': `export { api } from './api.js';\n`,
   'lib/data/unmoved-value.ts': `export { unmoved } from '#lib/unmoved.js';\n`,
   'lib/ui/within.ts': `export { part } from './part.js';\n`,

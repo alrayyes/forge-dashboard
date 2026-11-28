@@ -73,9 +73,7 @@ pre-commit:
     # Which way imports go between the web app's layers. Check only: moving an
     # import is not something a hook should do.
     - name: import layers
-      glob:
-        - "web/src/lib/data/**"
-        - "web/src/lib/ui/**"
+      glob: "web/src/**"
       run: bunx eslint --max-warnings 0 --no-warn-ignored {staged_files}
 
     # Fast enough for a commit. LTeX is not — around ten seconds a file — so

@@ -90,7 +90,12 @@ with deliberate violations:
   [experimental Svelte support](https://biomejs.dev/internals/language-support/).
 
 `import { type X }` counts as a value import, since the import itself can stay in
-the output. Rules between features arrive with the first feature.
+the output.
+
+With the first feature came two more: a feature imports no other feature and no
+route, and every file reaches a feature through its `index.ts` only. The second
+one covers files that haven't moved, so the command lints all of `web/src`. An
+import whose specifier is built at run time is not checked.
 
 ### Styles
 
