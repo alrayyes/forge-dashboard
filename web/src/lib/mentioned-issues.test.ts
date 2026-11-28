@@ -3,8 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import {
   type MentionedIssue,
   mentionDialogName,
-  mentionPillName,
-  mentionPillText,
   mentionPillTitle,
 } from './mentioned-issues';
 
@@ -21,47 +19,19 @@ const mention = (overrides: Partial<MentionedIssue> = {}): MentionedIssue => ({
   ...overrides,
 });
 
-describe('mentionPillText', () => {
-  test('is the bare number for the pull request own repo, ignoring case', () => {
-    expect(mentionPillText(mention(), 'Alrayyes/App')).toBe('Mentions #12');
-  });
-
-  test('names the repo when the ticket is in another one', () => {
+// #5089: not on the board, but its repository is tracked, so the pill opens
+// the dialog and says so.
+describe('mentionDialogName of an unlisted ticket', () => {
+  test('says one of a tracked repository opens its details', () => {
     expect(
-      mentionPillText(mention({ repo: 'alrayyes/lib' }), 'alrayyes/app'),
-    ).toBe('Mentions alrayyes/lib#12');
-  });
-});
-
-describe('mentionPillName', () => {
-  test('contains the visible text and says a tracked ticket opens here', () => {
-    expect(mentionPillName(mention(), 'alrayyes/app')).toBe(
-      'Mentions #12, opens the issue',
-    );
-  });
-
-  test('says an untracked ticket opens on the forge', () => {
-    expect(mentionPillName(mention({ tracked: false }), 'alrayyes/app')).toBe(
-      'Mentions #12, opens on the forge',
-    );
-  });
-
-  // #5089: not on the board, but its repository is tracked, so the pill opens
-  // the dialog and says so.
-  test('says an unlisted ticket of a tracked repository opens its details', () => {
-    const unlisted = mention({ tracked: false });
-    expect(mentionPillName(unlisted, 'alrayyes/app', true)).toBe(
-      'Mentions #12, opens its details',
-    );
-    expect(mentionDialogName(unlisted, 'alrayyes/app', true)).toBe(
-      'Mentions: #12, opens its details',
-    );
+      mentionDialogName(mention({ tracked: false }), 'alrayyes/app', true),
+    ).toBe('Mentions: #12, opens its details');
   });
 });
 
 describe('mentionDialogName', () => {
   test('leads with the relation and says where the pill goes', () => {
-    expect(mentionDialogName(mention(), 'alrayyes/app')).toBe(
+    expect(mentionDialogName(mention(), 'Alrayyes/App')).toBe(
       'Mentions: #12, opens the issue',
     );
     expect(

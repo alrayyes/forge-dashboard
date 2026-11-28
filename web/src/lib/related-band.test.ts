@@ -12,6 +12,7 @@ import {
   relatedRows,
   relationLabel,
 } from './related-band';
+import type { PillFold } from './ui/pill-model.js';
 
 // The Related band at the top of the pull request and issue dialogs (#4220):
 // which rows it has, its count and the fold. The pills' markup is the row
@@ -94,12 +95,12 @@ describe('the rows', () => {
       refs: [ref('a/app', 2)],
       mentions: [ref('a/app', 3)],
     };
-    const node = {} as HTMLElement;
-    const nodes = { closes: node, refs: node, mentions: node };
+    const fold = {} as PillFold;
+    const folds = { closes: fold, refs: fold, mentions: fold };
     for (const side of ['pull-request', 'issue', 'issue-outgoing'] as const) {
       for (const row of relatedRows(side, lists))
         expect(Object.keys(row)).not.toContain('hint');
-      for (const row of relatedBandData(side, lists, nodes)?.rows ?? [])
+      for (const row of relatedBandData(side, lists, folds)?.rows ?? [])
         expect(Object.keys(row)).not.toContain('hintText');
     }
   });
@@ -130,7 +131,7 @@ describe('the rows', () => {
 });
 
 describe('what an issue refers to', () => {
-  const node = () => ({}) as HTMLElement;
+  const fold = () => ({}) as PillFold;
   const one = [ref('alrayyes/a', 1)];
 
   test('is labelled as the item does it, not as it is done to the issue', () => {
@@ -143,8 +144,8 @@ describe('what an issue refers to', () => {
     const band = relatedBandData(
       'issue',
       { refs: one },
-      { refs: node() },
-      { lists: { refs: [ref('alrayyes/b', 2)] }, nodes: { refs: node() } },
+      { refs: fold() },
+      { lists: { refs: [ref('alrayyes/b', 2)] }, folds: { refs: fold() } },
     );
 
     expect(band?.rows.map((r) => [r.key, r.label])).toEqual([
@@ -157,8 +158,8 @@ describe('what an issue refers to', () => {
     const band = relatedBandData(
       'issue',
       { refs: one },
-      { refs: node() },
-      { lists: { refs: one }, nodes: { refs: node() } },
+      { refs: fold() },
+      { lists: { refs: one }, folds: { refs: fold() } },
     );
 
     expect(new Set(band?.rows.map((r) => r.key)).size).toBe(2);
@@ -169,7 +170,7 @@ describe('what an issue refers to', () => {
       'issue',
       {},
       {},
-      { lists: { mentions: one }, nodes: { mentions: node() } },
+      { lists: { mentions: one }, folds: { mentions: fold() } },
     );
 
     expect(band?.rows.map((r) => r.key)).toEqual(['outgoing-mentions']);
@@ -180,19 +181,19 @@ describe('what an issue refers to', () => {
     const band = relatedBandData(
       'issue',
       { closes: one },
-      { closes: node() },
-      { lists: { refs: one }, nodes: { refs: node() } },
+      { closes: fold() },
+      { lists: { refs: one }, folds: { refs: fold() } },
     );
 
     expect(band?.count).toBe(1);
   });
 
-  test('draws no outgoing row without a node', () => {
+  test('draws no outgoing row without pills', () => {
     const band = relatedBandData(
       'issue',
       {},
       {},
-      { lists: { refs: one }, nodes: {} },
+      { lists: { refs: one }, folds: {} },
     );
 
     expect(band).toBeUndefined();

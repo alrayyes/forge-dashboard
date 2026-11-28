@@ -1,25 +1,15 @@
 /// <reference types="bun" />
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { type MentionedIssue, mentionPills } from './mentioned-issues';
+import { describe, expect, test } from 'bun:test';
+import { type MentionedIssue, mentionFold } from './mentioned-issues';
+import type { PillFold } from './ui/pill-model';
 
 // What a pill for an item the dashboard does not hold listens for (#5089).
-// `bun test` has no DOM, so the nodes are small fakes that hold only what the
-// pill-building code reads. The page wiring is mentioned-tickets.spec.ts.
+// `bun test` has no DOM, so the link is a small fake that holds only what
+// wiring a pill reads. The page wiring is mentioned-tickets.spec.ts.
 
-class FakeNode {
-  children: (FakeNode | string)[] = [];
-  className = '';
-  href = '';
-  target = '';
-  rel = '';
+// A link as far as wiring a pill reads it.
+class FakeLink {
   listeners: Record<string, (event?: unknown) => void> = {};
-  set textContent(text: string) {
-    this.children = [text];
-  }
-  append(...nodes: (FakeNode | string)[]) {
-    this.children.push(...nodes);
-  }
-  setAttribute() {}
   // Whether focus is the kind a keyboard gives.
   keyboardFocus = false;
   matches() {
@@ -29,15 +19,6 @@ class FakeNode {
     this.listeners[name] = fn;
   }
 }
-
-const g = globalThis as Record<string, unknown>;
-const savedDocument = g.document;
-beforeAll(() => {
-  g.document = { createElement: () => new FakeNode() };
-});
-afterAll(() => {
-  g.document = savedDocument;
-});
 
 const gone: MentionedIssue = {
   repo: 'alrayyes/app',
@@ -50,7 +31,7 @@ const gone: MentionedIssue = {
 function build(repoTracked: boolean, answered: boolean) {
   const opened: number[] = [];
   const warmed: number[] = [];
-  const wrap = mentionPills('k', 'alrayyes/app', [gone], undefined, true, {
+  const fold = mentionFold('k', 'alrayyes/app', [gone], undefined, {
     repoTracked: () => repoTracked,
     warm: (issue) => {
       warmed.push(issue.number);
@@ -59,11 +40,14 @@ function build(repoTracked: boolean, answered: boolean) {
       opened.push(issue.number);
       return answered;
     },
-  }) as unknown as FakeNode;
-  return { pill: wrap.children[0] as FakeNode, opened, warmed };
+  }) as PillFold;
+  const model = fold.pills[0];
+  const pill = new FakeLink();
+  model.wire?.(pill as unknown as HTMLAnchorElement);
+  return { pill, model, opened, warmed };
 }
 
-function click(pill: FakeNode, over: Record<string, unknown> = {}) {
+function click(pill: FakeLink, over: Record<string, unknown> = {}) {
   let prevented = false;
   pill.listeners.click({
     button: 0,
@@ -108,7 +92,7 @@ describe('an unlisted item of a tracked repository', () => {
   });
 
   test('a modified or middle click follows the link to the forge', () => {
-    const { pill, opened } = build(true, true);
+    const { pill, model, opened } = build(true, true);
     for (const over of [
       { metaKey: true },
       { ctrlKey: true },
@@ -117,8 +101,8 @@ describe('an unlisted item of a tracked repository', () => {
     ])
       expect(click(pill, over)).toBe(false);
     expect(opened).toEqual([]);
-    expect(pill.href).toBe(gone.url);
-    expect(pill.target).toBe('_blank');
+    expect(model.href).toBe(gone.url);
+    expect(model.newTab).toBe(true);
   });
 });
 

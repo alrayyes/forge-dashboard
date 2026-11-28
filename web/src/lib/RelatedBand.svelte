@@ -1,22 +1,18 @@
 <script lang="ts">
-  import { patchPills } from "./patch-pills";
   import type { RelatedBandData } from "./related-band";
+  import RelatedPills from "./RelatedPills.svelte";
+  import type { PillFold } from "./ui/pill-model.js";
+
   let { band }: { band: RelatedBandData } = $props();
 
-  // Mounts a row's pills. When the page hands over another draw of the same
-  // pills, the ones that read differently are written where they stand, so
-  // focus and the pointer's place stay (#4328); any other set replaces them.
-  function mount(host: HTMLElement, node: HTMLElement) {
-    host.replaceChildren(node);
-    return {
-      update(next: HTMLElement) {
-        const shown = host.firstElementChild;
-        if (shown === next) return;
-        if (shown instanceof HTMLElement && patchPills(shown, next)) return;
-        host.replaceChildren(next);
-      },
-    };
-  }
+  // A pill is told apart by where it goes. A new draw that lists the same
+  // pills in the same order writes them where they stand, so focus and the
+  // pointer's place stay (#4328); any other set replaces them, and so does
+  // every draw of a pill with no address.
+  const listed = (fold: PillFold) =>
+    fold.pills.every((pill) => pill.href)
+      ? JSON.stringify(fold.pills.map((pill) => pill.href))
+      : fold;
 </script>
 
 {#if band.rows.length > 0}
@@ -29,7 +25,9 @@
       <div class="related-row" role="group" aria-label={row.label}>
         <span class="related-label">{row.label}</span>
         <div class="related-pills">
-          <div class="related-host" use:mount={row.node}></div>
+          <div class="related-host">
+            {#key listed(row.fold)}<RelatedPills fold={row.fold} />{/key}
+          </div>
         </div>
       </div>
     {/each}
@@ -83,7 +81,7 @@
   .related-pills {
     min-width: 0;
   }
-  /* The row builders' pills, drawn here as they are on a row, at the band's
+  /* A row's pill classes, drawn here as they are on a row, at the band's
      size: 26px tall (24px is the floor), a gap that holds wrapped lines apart,
      and a surface fill on the sunken band. Every relation looks alike; the
      row's label names it. */

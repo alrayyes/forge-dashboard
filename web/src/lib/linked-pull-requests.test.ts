@@ -11,7 +11,6 @@ import {
   linkedPillTitle,
   missingNote,
   parsePullRequestAddress,
-  splitLinked,
   withBoardState,
 } from './linked-pull-requests';
 
@@ -282,19 +281,6 @@ describe('a pull request pill in the Related band', () => {
     expect(
       linkedPillText(pr({ kind: 'issue', state: 'closed' }), 'alrayyes/app'),
     ).toBe('#12 closed');
-  });
-});
-
-describe('splitLinked', () => {
-  const list = (n: number) =>
-    Array.from({ length: n }, (_, i) => pr({ number: i + 1 }));
-
-  test('shows up to two and keeps the rest behind a count', () => {
-    expect(splitLinked(list(1))).toEqual({ shown: list(1), rest: [] });
-    expect(splitLinked(list(2))).toEqual({ shown: list(2), rest: [] });
-    const three = splitLinked(list(3));
-    expect(three.shown.map((p) => p.number)).toEqual([1, 2]);
-    expect(three.rest.map((p) => p.number)).toEqual([3]);
   });
 });
 

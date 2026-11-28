@@ -2,14 +2,13 @@
   import { defineMeta } from "@storybook/addon-svelte-csf";
   import { expect, userEvent } from "storybook/test";
   import RelatedBand from "./RelatedBand.svelte";
-  import { closingPills } from "./closing-issues.js";
+  import { closingFold } from "./closing-issues.js";
   import {
     type LinkedPullRequest,
-    linkedPills,
+    linkedFold,
     withBoardState,
   } from "./linked-pull-requests.js";
-  import { mentionPills } from "./mentioned-issues.js";
-  import { patchPills } from "./patch-pills.js";
+  import { mentionFold } from "./mentioned-issues.js";
   import { relatedBandData } from "./related-band.js";
 
   const { Story } = defineMeta({
@@ -17,8 +16,7 @@
     component: RelatedBand,
   });
 
-  // The band as the dialogs build it: the row builders' own pills, handed
-  // over as nodes.
+  // The band as the dialogs build it: one fold of pills for each row.
   const REPO = "alrayyes/forge-dashboard";
   const ticket = (
     number: number,
@@ -63,30 +61,23 @@
     mentions: ReturnType<typeof ticket>[] = [],
     // The repositories the dashboard does not track: their pills go to the forge.
     untracked: (repo: string) => boolean = () => false,
+    // A row left open stays open for its key, so a story that opens one has
+    // its own.
+    key = "pr",
   ) =>
     relatedBandData(
       "pull-request",
       { closes, refs: refs.map((r) => ({ ...r })), mentions },
       {
-        closes: closingPills(
-          "pr",
-          REPO,
-          closes,
-          undefined,
-          () => {},
-          true,
-          untracked,
-        ),
-        refs: closingPills(
-          "pr:refs",
+        closes: closingFold(key, REPO, closes, () => {}, untracked),
+        refs: closingFold(
+          `${key}:refs`,
           REPO,
           refs.map((r) => ({ ...r, relation: "refs" as const })),
-          undefined,
           () => {},
-          true,
           untracked,
         ),
-        mentions: mentionPills("pr", REPO, mentions, () => {}, true),
+        mentions: mentionFold(key, REPO, mentions, () => {}),
       },
     );
 
@@ -100,16 +91,7 @@
       list: LinkedPullRequest[],
       relation: "closes" | "refs" | "mentions",
     ) =>
-      linkedPills(
-        key,
-        REPO,
-        withBoardState(list),
-        undefined,
-        renderCi,
-        () => {},
-        relation,
-        true,
-      );
+      linkedFold(key, REPO, withBoardState(list), renderCi, () => {}, relation);
     return relatedBandData(
       "issue",
       { closes, refs, mentions },
@@ -124,7 +106,10 @@
   // The band the "Patches in place" story shows; its button swaps in a fresh
   // draw of the same pills, one pull request's checks having finished.
   let live = $state.raw(
-    issueBand([pr(1, { ci: "pending" }), pr(2, { ci: "pending" })]),
+    issueBand([
+      pr(1, { ci: "pending" }),
+      pr(2, { ci: "pending", title: "Old title" }),
+    ]),
   );
   const finished = () =>
     issueBand([pr(1, { ci: "pending" }), pr(2, { ci: "success" })]);
@@ -224,7 +209,11 @@
   play={async ({ canvasElement }) => {
     const pill = canvasElement.querySelector(".linked-pr") as HTMLElement;
     await expect(pill.textContent).toBe("PR alrayyes/other#12 · Merged");
-    await expect(pill.firstChild?.textContent).toBe("PR ");
+    // The nodes that say something, leaving out Svelte's empty anchors.
+    const said = [...pill.childNodes].filter(
+      (n) => n.nodeType !== Node.COMMENT_NODE && n.textContent !== "",
+    );
+    await expect(said[0]?.textContent).toBe("PR ");
     await expect(pill.querySelector(".linked-pr-repo")?.textContent).toBe(
       "alrayyes/other",
     );
@@ -232,8 +221,8 @@
       "#12",
     );
     // The word alone takes the Merged purple; the text reads as before (#4406).
-    await expect(pill.lastChild?.textContent).toBe("Merged");
-    await expect((pill.lastChild as HTMLElement).className).toBe(
+    await expect(said.at(-1)?.textContent).toBe("Merged");
+    await expect((said.at(-1) as HTMLElement).className).toBe(
       "linked-pr-merged",
     );
   }}
@@ -352,7 +341,13 @@
 <Story
   name="Fold by keyboard"
   args={{
-    band: pullRequestBand(Array.from({ length: 8 }, (_, i) => ticket(100 + i))),
+    band: pullRequestBand(
+      Array.from({ length: 8 }, (_, i) => ticket(100 + i)),
+      [],
+      [],
+      undefined,
+      "keyboard",
+    ),
   }}
   play={async ({ canvasElement }) => {
     const toggle = canvasElement.querySelector(
@@ -428,7 +423,7 @@
     const [first, second] = pills();
     await expect(second.getAttribute("aria-label")).toContain("Running");
     // Whatever the new draw doesn't have is taken off.
-    second.setAttribute("data-stale", "1");
+    await expect(second.getAttribute("title")).toContain("Old title");
     await userEvent.click(
       canvasElement.querySelector("button.change") as Element,
     );
@@ -438,7 +433,8 @@
     await expect(second.getAttribute("aria-label")).toContain("Passed");
     await expect(second.getAttribute("aria-label")).not.toContain("Running");
     await expect(second.textContent).toContain("Passed");
-    await expect(second.hasAttribute("data-stale")).toBe(false);
+    await expect(second.getAttribute("title")).not.toContain("Old title");
+    await expect(second.hasAttribute("aria-describedby")).toBe(false);
   }}
 >
   {#snippet template()}
@@ -535,64 +531,5 @@
     >
       Change
     </button>
-  {/snippet}
-</Story>
-
-<!-- A patched pill drops a description its new draw no longer has, and keeps its own tip when the new draw names another. -->
-<Story
-  name="Patches a pill's description"
-  play={async () => {
-    const draw = (describedBy: string | null, text: string) => {
-      const band = document.createElement("div");
-      const pill = document.createElement("a");
-      pill.className = "linked-pr";
-      pill.setAttribute("href", "/pr/1");
-      if (describedBy) pill.setAttribute("aria-describedby", describedBy);
-      pill.textContent = text;
-      band.append(pill);
-      return band;
-    };
-    const pillOf = (band: HTMLElement) =>
-      band.querySelector(".linked-pr") as HTMLElement;
-
-    const dropped = draw("tip-old", "old");
-    const before = pillOf(dropped);
-    await expect(patchPills(dropped, draw(null, "new"))).toBe(true);
-    await expect(pillOf(dropped)).toBe(before);
-    await expect(before.textContent).toBe("new");
-    await expect(before.hasAttribute("aria-describedby")).toBe(false);
-
-    const kept = draw("tip-old", "old");
-    await expect(patchPills(kept, draw("tip-new", "new"))).toBe(true);
-    await expect(pillOf(kept).textContent).toBe("new");
-    await expect(pillOf(kept).getAttribute("aria-describedby")).toBe("tip-old");
-  }}
->
-  {#snippet template()}
-    <p>Pills with and without a description.</p>
-  {/snippet}
-</Story>
-
-<!-- Pills with no address and no id can't be matched, so nothing is patched. -->
-<Story
-  name="Does not patch pills it cannot tell apart"
-  play={async () => {
-    const draw = (text: string) => {
-      const band = document.createElement("div");
-      for (const label of ["a", "b"]) {
-        const pill = document.createElement("span");
-        pill.className = "linked-pr";
-        pill.textContent = `${label} ${text}`;
-        band.append(pill);
-      }
-      return band;
-    };
-    const current = draw("old");
-    await expect(patchPills(current, draw("new"))).toBe(false);
-    await expect(current.textContent).toBe("a oldb old");
-  }}
->
-  {#snippet template()}
-    <p>No pills with an address.</p>
   {/snippet}
 </Story>
