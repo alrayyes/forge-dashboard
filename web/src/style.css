@@ -1877,7 +1877,7 @@ select.col-filter {
 }
 
 /* Always visible (#354's own "Design decisions" section, not this file's
-   own restraint elsewhere for e.g. mergeStatusPill): hiding it would
+   own restraint elsewhere for e.g. the merge state pill): hiding it would
    remove both the "filters can be cleared" affordance and the passive
    "something is filtered" signal disabled vs. enabled already gives for
    free. */
@@ -2798,76 +2798,6 @@ a.ci-pill:hover {
   }
 }
 
-/* Plain badges, not buttons like .ci-pill — there's no filter dimension
-   for these, just a fact about the row, so no cursor:pointer and no
-   focus-visible ring to imply an interaction that isn't there. */
-.merge-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.71875rem;
-  font-weight: 500;
-  padding: 4px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: .forge-badge.gh .dot
-   (higher specificity, earlier) sets only background -- never width/
-   height/border-radius/flex, so no property actually collides. */
-.merge-pill .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.merge-pill.conflicting {
-  background: var(--critical-bg);
-  color: var(--critical);
-}
-.merge-pill.conflicting .dot {
-  background: var(--critical);
-}
-.merge-pill.checking {
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-.merge-pill.checking .dot {
-  background: var(--warning);
-}
-/* Conflicting by the forge's flag alone: warning, not critical, since it may
-   be a check that has not finished. Plain text beside its reason (#4531). */
-.merge-pill.unconfirmed {
-  background: var(--warning-bg);
-  color: var(--warning);
-  /* The row no longer prints a status block beside it to stretch it (#3965). */
-  min-height: 24px;
-}
-.merge-pill.unconfirmed .dot {
-  background: var(--warning);
-}
-/* A pill with a note: the note takes the line below on a narrow screen. */
-.merge-state {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  max-width: 100%;
-}
-.merge-where {
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.merge-where[hidden] {
-  display: none;
-}
-.merge-pill.blocked {
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-.merge-pill.blocked .dot {
-  background: var(--warning);
-}
 /* The one chip that wraps: its note sits on a second line by design, so the
    chip needs a line to put it on. Every other chip keeps icon and words on
    one line (#3250). */

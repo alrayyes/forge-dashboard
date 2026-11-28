@@ -3,6 +3,8 @@
 // the board builds the row by hand and the finished parts are drawn into it.
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import ItemPills from '#lib/ui/ItemPills.svelte';
+import MergeState from '#lib/ui/MergeState.svelte';
+import { type MergeFacts, mergeParts } from '#lib/ui/merge-state.js';
 import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
@@ -88,6 +90,12 @@ export function createRowCells(
       // A pill's badge goes in by attachment, which would otherwise run a
       // microtask later, after the board has measured its rows.
       flushSync();
+    },
+    /** Draws the merge state at the end of `host`; nothing when there is none. */
+    drawMerge(host: HTMLElement, facts: MergeFacts) {
+      const merge = mergeParts(facts);
+      if (!merge) return;
+      keep(host, mount(MergeState, { target: host, props: { merge } }));
     },
     /** Draws the comment pill at the end of `host`; nothing at zero. */
     drawReview(host: HTMLElement, props: ReviewProps) {

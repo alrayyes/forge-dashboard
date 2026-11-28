@@ -764,3 +764,84 @@ test('the comment pill brings its own look', () => {
     '7px',
   );
 });
+
+const merge = {
+  status: 'conflicting',
+  ci: 'success',
+  conflict: {},
+  earlier: '',
+};
+
+const dot = '<span class="dot"></span>';
+
+// Svelte leaves comments and empty text nodes as anchors. Neither draws.
+const drawnMerge = (facts: Parameters<typeof cells.drawMerge>[1]) => {
+  const el = host();
+  cells.drawMerge(el, facts);
+  return el.innerHTML.replace(/<!--.*?-->/g, '');
+};
+
+test('draws the merge pill at once, its nodes touching', () => {
+  expect(drawnMerge(merge)).toBe(
+    `<span class="merge-pill conflicting">${dot}Conflicting</span>`,
+  );
+  expect(drawnMerge({ ...merge, status: 'checking' })).toBe(
+    `<span class="merge-pill checking">${dot}Checking for conflicts</span>`,
+  );
+  expect(drawnMerge({ ...merge, status: 'blocked' })).toBe(
+    `<span class="merge-pill blocked">${dot}Blocked</span>`,
+  );
+});
+
+test('draws no merge state where there is nothing to say', () => {
+  for (const facts of [
+    { status: 'mergeable' },
+    { status: 'unknown' },
+    { status: 'blocked', ci: 'pending' },
+    { status: 'blocked', ci: 'failure' },
+    { status: 'checking', lineSaysChecking: true },
+    { blockSaysConflict: true },
+  ]) {
+    expect(drawnMerge({ ...merge, ...facts }), JSON.stringify(facts)).toBe('');
+  }
+});
+
+test('names where the conflict is, three files and a count', () => {
+  const conflict = { files: ['a', 'b', 'c', 'd', 'e'] };
+  const where = '<span class="merge-where">In a, b, c and 2 more</span>';
+
+  expect(drawnMerge({ ...merge, conflict })).toBe(
+    `<span class="merge-state"><span class="merge-pill conflicting">${dot}Conflicting</span>${where}</span>`,
+  );
+  // The block already says the conflict, so only the files stay.
+  expect(drawnMerge({ ...merge, conflict, blockSaysConflict: true })).toBe(
+    where,
+  );
+});
+
+test('prints why a conflict is not confirmed, and claims nothing', () => {
+  const conflict = { confirmed: false, reason: 'Why.', reasonId: 'why-7' };
+
+  expect(drawnMerge({ ...merge, conflict, earlier: 'Earlier.' })).toBe(
+    `<span class="merge-state"><span class="merge-pill unconfirmed">${dot}Conflict not confirmed</span><span class="merge-where" id="why-7">Why.</span></span>`,
+  );
+});
+
+test('marks a pill that is an earlier answer, for eyes and ears', () => {
+  expect(drawnMerge({ ...merge, earlier: 'Earlier.' })).toBe(
+    `<span class="merge-pill conflicting" data-claim="carried_over" title="Earlier.">${dot}Conflicting<span class="sr-only"> Earlier.</span></span>`,
+  );
+});
+
+test('the merge pill brings its own look, and goes with its row', () => {
+  const el = host();
+  cells.drawMerge(el, merge);
+  const pill = el.querySelector('.merge-pill') as HTMLElement;
+
+  expect(getComputedStyle(pill).borderRadius).toBe('999px');
+  expect(getComputedStyle(pill.firstElementChild as Element).width).toBe('7px');
+
+  el.remove();
+  cells.prune();
+  expect(el.querySelector('.merge-pill')).toBeNull();
+});
