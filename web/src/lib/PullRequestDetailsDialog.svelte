@@ -99,6 +99,7 @@
   import { repoUrlOf } from "#lib/repo-url.js";
   import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
+  import type { Retyped, Schema } from "#lib/data/api.js";
 
   // Puts a node the row's builders made into the header. A node already in
   // place stays put: moving it would drop keyboard focus from inside it
@@ -119,48 +120,47 @@
     }
   }
 
-  // Matches components.schemas.PullRequestDetails and IssueDetails in
-  // api/openapi.yaml (an issue has no releaseNotes).
-  type Reaction = { count: number; logins: string[] };
-  type Reactions = { thumbsUp: Reaction; thumbsDown: Reaction };
-  type Body = {
-    text: string;
-    truncated: boolean;
-    edited: boolean;
-    reactions: Reactions;
-  };
-  type Comment = Body & {
-    id: string;
-    author: { login: string; avatarUrl: string; url: string } | null;
-    createdAt: string;
-    updatedAt: string | null;
-  };
-  type Details = {
+  // The one shape the dialog reads a pull request's details and an issue's
+  // through, so what only one of them sends is optional here.
+  type Reaction = Schema<"Reaction">;
+  type Reactions = Schema<"Reactions">;
+  // Everything is drawn as markdown, so the dialog never reads `format`.
+  type Body = Omit<Schema<"DetailsBody">, "format">;
+  type Comment = Omit<Schema<"DetailsComment">, "format">;
+  type SharedDetails = {
     description: Body;
     comments: Comment[];
     commentCount: number;
     commentsTruncated: boolean;
-    // Only a pull request's details say these: review comments on lines of
-    // code, counted and not listed, and whether the count is a lower bound.
-    reviewCommentCount?: number;
-    reviewCommentsTruncated?: boolean;
-    releaseNotes?: Body | null;
-    // Only an issue's details say it: open or closed in the forge right now.
-    state?: "open" | "closed";
-    // Only the issues endpoint says it: a forge shares one number space, so
-    // what was asked for as an issue can be a pull request (#4188).
-    kind?: "issue" | "pullRequest";
-    // Only the issues endpoint says it: the items that refer to this one.
-    references?: ItemReference[];
-    // With kind `pullRequest`: the title, author and state the board has no
-    // row for, so the header can say them. The server says the facts, the
-    // dialog words them.
-    pullRequest?: {
-      title: string;
-      state: "open" | "closed" | "merged";
-      author: { login: string; avatarUrl: string; url: string } | null;
-    };
   };
+  type Details = Retyped<"PullRequestDetails", SharedDetails> &
+    Retyped<"IssueDetails", SharedDetails> &
+    Retyped<
+      "PullRequestDetails",
+      {
+        // Only a pull request's details say these: review comments on lines of
+        // code, counted and not listed, and whether the count is a lower bound.
+        reviewCommentCount?: number;
+        reviewCommentsTruncated?: boolean;
+        releaseNotes?: Body | null;
+      }
+    > &
+    Retyped<
+      "IssueDetails",
+      {
+        // Only an issue's details say it: open or closed in the forge right now.
+        state?: "open" | "closed";
+        // Only the issues endpoint says it: a forge shares one number space, so
+        // what was asked for as an issue can be a pull request (#4188).
+        kind?: "issue" | "pullRequest";
+        // Only the issues endpoint says it: the items that refer to this one.
+        references?: ItemReference[];
+        // With kind `pullRequest`: the title, author and state the board has no
+        // row for, so the header can say them. The server says the facts, the
+        // dialog words them.
+        pullRequest?: Schema<"IssuePullRequest">;
+      }
+    >;
 
   // Dashboard.svelte's hooks: Escape first backs out of an armed confirm, and
   // it hears when the dialog has closed.
@@ -730,7 +730,10 @@
       // release-notes section, with no description and no conversation.
       let loaded: Details;
       if (isReleaseTarget(current)) {
-        const release = data as { name: string; notes: Body };
+        const release = data as Retyped<
+          "ReleaseDetails",
+          { name: string; notes: Body }
+        >;
         loaded = {
           description: release.notes,
           comments: [],
