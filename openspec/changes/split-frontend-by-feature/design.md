@@ -136,6 +136,7 @@ once the row is gone. Each slice is one pull request:
    text and listeners from the first draw.
 5. CI pill, attribute chips, merge state and review pills. The details dialog
    draws some of these too, so what it shares goes to `lib/ui`.
+   Several pull requests: the comment pill first, which only rows draw.
 6. Status cell, wait chip slot and action bar. The actions stay imperative until
    their own area moves, and are put into the component's slot.
 7. The whole row as one component, notes included. The per-part mounts go.

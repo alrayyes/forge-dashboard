@@ -9,8 +9,6 @@
 // comes back on the next focus.
 // https://github.com/alrayyes/forge-dashboard/issues/3999
 
-let counter = 0;
-
 /** True when a pill has a title to show: not missing, and not only blanks. */
 export const hasPillTitle = (title: string | undefined) => !!title?.trim();
 
@@ -28,8 +26,8 @@ export function pillHoverText(title: string | undefined, line: string) {
 /** The attribute the stylesheet reads to show the tip. */
 export const TIP_SHOWN = 'data-tip-shown';
 
-// The three things a tip does, for addPillTip and for ItemPill.svelte, which
-// draws the same nodes itself.
+// The three things a tip does, for the components that draw one: ItemPill.svelte
+// and the rows' ReviewPill.svelte.
 
 /**
  * Decided when focus lands: a key press later makes any focused element
@@ -49,26 +47,6 @@ export function dismissPillTip(host: Element, event: KeyboardEvent) {
   // Escape closes the dialog the pill may sit in; this press only closes the tip.
   event.preventDefault();
   event.stopPropagation();
-}
-
-/**
- * Wraps `pill` with a tip reading `text`: the pill is described by it and
- * Escape dismisses it. Returns the host to put where the pill would go.
- */
-export function addPillTip(pill: HTMLElement, text: string) {
-  const host = document.createElement('span');
-  host.className = 'pill-tip-host';
-  const tip = document.createElement('span');
-  tip.className = 'pill-tip';
-  tip.id = `pill-tip-${counter++}`;
-  tip.setAttribute('role', 'tooltip');
-  tip.textContent = text;
-  host.append(pill, tip);
-  pill.setAttribute('aria-describedby', tip.id);
-  pill.addEventListener('focus', () => showPillTip(pill, host));
-  pill.addEventListener('blur', () => hidePillTip(host));
-  pill.addEventListener('keydown', (event) => dismissPillTip(host, event));
-  return host;
 }
 
 /** Focuses the pill itself, whether or not a tip's host wraps it. */

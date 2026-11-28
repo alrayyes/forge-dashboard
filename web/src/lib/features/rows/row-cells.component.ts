@@ -642,3 +642,125 @@ test('draws nothing for a missing or empty list', () => {
 
   expect(el.childNodes).toHaveLength(0);
 });
+
+const talk = {
+  reviewComments: 2,
+  conversationComments: 1,
+  unresolvedThreads: 1,
+  lastCommentAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+};
+
+function drawReview(
+  item: Parameters<typeof cells.drawReview>[1]['item'],
+  onOpen: (triggerId: string) => void = () => {},
+) {
+  const el = host();
+  cells.drawReview(el, { item, triggerId: 'review-pill-a', onOpen });
+  return { el, pill: el.querySelector('button') as HTMLButtonElement };
+}
+
+test('draws the comment pill with its words, count and tip', () => {
+  const opened: string[] = [];
+  const { el, pill } = drawReview(talk, (id) => opened.push(id));
+
+  expect(el.childElementCount).toBe(1);
+  const tipHost = el.firstElementChild as HTMLElement;
+  expect(tipHost.getAttribute('class')).toBe('pill-tip-host');
+  expect([...tipHost.childNodes]).toEqual([pill, tipHost.lastElementChild]);
+  const tip = tipHost.lastElementChild as HTMLElement;
+
+  expect(pill.getAttribute('type')).toBe('button');
+  expect(pill.getAttribute('class')).toBe('review-pill open');
+  expect(pill.id).toBe('review-pill-a');
+  const said = '3 comments, 1 open thread. Last comment 2 hours ago.';
+  expect(pill.title).toBe(said);
+  expect(tip.getAttribute('class')).toBe('pill-tip');
+  expect(tip.getAttribute('role')).toBe('tooltip');
+  expect(tip.textContent).toBe(said);
+  expect(pill.getAttribute('aria-describedby')).toBe(tip.id);
+
+  const parts = [...pill.children];
+  expect(parts.map((part) => part.getAttribute('class'))).toEqual([
+    null,
+    'dot',
+    'review-pill-text',
+    'sr-only',
+  ]);
+  expect(parts[0].tagName).toBe('svg');
+  expect(parts[0].getAttribute('aria-hidden')).toBe('true');
+  expect(parts[2].getAttribute('aria-hidden')).toBe('true');
+  expect(parts[2].textContent).toBe('3 · 1 open');
+  expect(parts[3].textContent).toBe('3 comments, 1 unresolved thread');
+  // No text between the parts, which would join the pill's own words.
+  expect(pill.textContent).toBe('3 · 1 open3 comments, 1 unresolved thread');
+
+  pill.click();
+  expect(opened).toEqual(['review-pill-a']);
+  cells.destroy();
+  expect(el.childElementCount).toBe(0);
+});
+
+test('a comment pill with no open thread is quiet, in the singular', () => {
+  const { pill } = drawReview({ reviewComments: 1, unresolvedThreads: null });
+
+  expect(pill.getAttribute('class')).toBe('review-pill');
+  expect(pill.querySelector('.dot')).toBeNull();
+  expect(pill.title).toBe('1 review comment.');
+  expect(pill.querySelector('.review-pill-text')?.textContent).toBe('1');
+  expect(pill.querySelector('.sr-only')?.textContent).toBe('1 review comment');
+});
+
+// The board focuses a pill by id in the turn it draws the row.
+test('the comment pill tip shows on focus at once and Escape hides it', () => {
+  const { pill } = drawReview(talk);
+  const tipHost = pill.parentElement as HTMLElement;
+
+  pill.focus({ focusVisible: true } as FocusOptions);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(true);
+
+  let reached = false;
+  const listener = () => {
+    reached = true;
+  };
+  document.addEventListener('keydown', listener);
+  const press = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  });
+  pill.dispatchEvent(press);
+  document.removeEventListener('keydown', listener);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(false);
+  expect(press.defaultPrevented).toBe(true);
+  expect(reached).toBe(false);
+
+  pill.blur();
+  pill.focus({ focusVisible: true } as FocusOptions);
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(true);
+  pill.blur();
+  expect(tipHost.hasAttribute('data-tip-shown')).toBe(false);
+});
+
+test('draws no comment pill without a comment', () => {
+  const el = host();
+  for (const item of [{}, { reviewComments: 0, conversationComments: 0 }]) {
+    cells.drawReview(el, { item, triggerId: 'none', onOpen: () => {} });
+  }
+
+  expect(el.childNodes).toHaveLength(0);
+});
+
+test('the comment pill brings its own look', () => {
+  const { el, pill } = drawReview(talk);
+  const style = getComputedStyle(pill);
+
+  // inline-flex, blockified as an item of the tip's host.
+  expect(style.display).toBe('flex');
+  expect(style.columnGap).toBe('6px');
+  expect(style.cursor).toBe('pointer');
+  expect(style.borderTopWidth).toBe('0px');
+  expect(style.position).toBe('relative');
+  expect(getComputedStyle(el.querySelector('.dot') as Element).width).toBe(
+    '7px',
+  );
+});
