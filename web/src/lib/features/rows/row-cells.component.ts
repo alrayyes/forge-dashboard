@@ -349,6 +349,21 @@ test('draws the stack chip, summary, note and hidden members, text touching', ()
   expect(list?.hidden).toBe(true);
 });
 
+// Two pages of one listing can carry the same pull request twice, and
+// stackMembers hands both on.
+test('draws every member, one listed twice included', () => {
+  const el = host();
+  cells.drawStack(el, {
+    item: stacked,
+    listId: 'l',
+    members: [...members, members[0]],
+  });
+
+  expect(
+    [...el.querySelectorAll('li > .num')].map((n) => n.textContent),
+  ).toEqual(['#838', '#839', '#840', '#838']);
+});
+
 test('the bottom of a stack merges first and has no note', () => {
   const el = host();
   cells.drawStack(el, {

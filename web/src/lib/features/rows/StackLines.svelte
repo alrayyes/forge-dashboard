@@ -39,6 +39,8 @@ and the band under the row.
   const thisOne = " (this one)";
   // The {#if listId} around the list is always true. Without it the formatter
   // puts a space before the list, which becomes text in the block.
+  // The members are unkeyed: they don't change while mounted, and one pull
+  // request can be listed twice, which a keyed each refuses.
 </script>
 
 <button
@@ -68,7 +70,7 @@ and the band under the row.
   </span>{/if}{#if parent !== undefined}<div class="stack-note">
     {note}
   </div>{/if}{#if listId}<ul class="stack-members" id={listId} hidden={!open}>
-    {#each members as member (member.number)}<li
+    {#each members as member}<li
         class={member.number === item.number ? "this" : undefined}
       >
         <span class="num">#{member.number}</span>
