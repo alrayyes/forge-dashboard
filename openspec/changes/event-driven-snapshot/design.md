@@ -146,6 +146,23 @@ compared, such as a removal or a tie, the item is marked doubtful and fetched
 again. Polls and targeted fetches follow the same rule. Targeted fetches respect
 the debounce and the budget reserve like any other fetch.
 
+### What is kept, and for how long
+
+The snapshot holds what is open now, not a history. A merged or closed pull
+request or issue is removed, together with what is stored about it. What
+outlives the row has a bound:
+
+- A removal is remembered until a complete read stops listing the item, or the
+  settle window passes (`defaultSettleWindow`), as today.
+- Checks held for an unknown head are dropped once a complete read of the
+  repository does not name that commit, and after a day at the latest.
+- The log of recent facts and the disagreement records are capped by age and
+  count.
+- A repository that is no longer tracked takes its rows and held facts with it.
+
+A removal missed by webhook is caught by the next complete read that no longer
+lists the item.
+
 ### Reconciliation is the guarantee
 
 Keep today's schedule. An action's result is applied only after the forge
