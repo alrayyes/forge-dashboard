@@ -339,8 +339,10 @@ alerts, or alerts are off for it. The API and MCP tools still report that as
   There is no separate refresh button.
 
 Dependabot alerts must also be enabled on the repo. Answers are cached for
-fifteen minutes. A failed read, or the first refusal, is retried after five
-minutes; the same refusal again waits the full fifteen. A rate limit or a
+fifteen minutes, and a `dependabot_alert` [webhook](webhooks.md) delivery drops
+the repo's cached answer, so the refresh it starts reads again. A failed read,
+or the first refusal, is retried after five minutes; the same refusal again
+waits the full fifteen. A rate limit or a
 GitHub error shows as unknown too, so an unknown row does not always mean a
 missing permission. The API says which in `reason` on the unknown answer
 (`refused`, `switched_off`, `throttled`, `failed` or `too_many`; a Forgejo
@@ -393,7 +395,8 @@ cheaply:
   repository query the refresh already makes for pull requests and issues, so
   they add no request, and neither does the latest release, which rides the same
   query. GitHub leaves drafts and pre-releases out of it, so a repository with
-  only drafts or pre-releases has none. All of this covers a personal access
+  only drafts or pre-releases has none. A `release` [webhook](webhooks.md)
+  delivery refreshes the row. All of this covers a personal access
   token and a GitHub App. The query reads the first 50 checks of the commit.
   Each says which workflow run and attempt it belongs to, so the row's `runs`
   group them the way Forgejo's do. A check of another app, or a legacy commit

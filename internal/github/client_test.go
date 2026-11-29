@@ -2099,7 +2099,7 @@ func TestEnsureWebhook_CreatesWhenMissing(t *testing.T) {
 	assert.Equal(t, "sekret", config["secret"])
 	assert.Equal(t, "json", config["content_type"])
 	assert.Equal(t, true, createBody["active"])
-	assert.ElementsMatch(t, []any{"pull_request", "issues", "issue_comment", "pull_request_review", "pull_request_review_comment", "pull_request_review_thread", "status", "check_run"}, createBody["events"])
+	assert.ElementsMatch(t, []any{"pull_request", "issues", "issue_comment", "pull_request_review", "pull_request_review_comment", "pull_request_review_thread", "status", "check_run", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, createBody["events"])
 }
 
 func TestEnsureWebhook_EditsExistingHookInPlace(t *testing.T) {
@@ -4677,7 +4677,7 @@ func TestUpgradeWebhook_HookAlreadyHasEveryEvent_WritesNothing(t *testing.T) {
 	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		writeJSON(t, w, []map[string]any{
-			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": true},
+			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": true},
 		})
 	})
 	mux.HandleFunc("/repos/alrayyes/a/hooks/7", func(_ http.ResponseWriter, r *http.Request) {
@@ -5432,7 +5432,7 @@ func TestUpgradeWebhook_HookSwitchedOff_PatchesItActive(t *testing.T) {
 	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		writeJSON(t, w, []map[string]any{
-			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": false},
+			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": false},
 		})
 	})
 	mux.HandleFunc("/repos/alrayyes/a/hooks/7", func(w http.ResponseWriter, r *http.Request) {

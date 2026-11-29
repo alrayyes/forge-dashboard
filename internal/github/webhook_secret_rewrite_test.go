@@ -59,6 +59,7 @@ func TestRewriteWebhookSecret_UpToDateHook_IsStillPatchedWithTheNewSecret(t *tes
 		{"id": 7, "active": true, "config": map[string]any{"url": rewriteTarget}, "events": []string{
 			"pull_request", "issues", "issue_comment", "pull_request_review", "pull_request_review_comment",
 			"pull_request_review_thread", "status", "check_run",
+			"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
 		}},
 	})
 

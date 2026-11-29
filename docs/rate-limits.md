@@ -645,8 +645,10 @@ events) always counts as changed.
 
 Security advisories and the latest release live on the main-branch row, which
 a skipped repo keeps from its last fetch. Nothing the probe reads moves when
-an advisory is published, and a release may not move the push time, so both can
-lag by up to six refreshes on a skipped repo.
+an advisory is published, and a release may not move the push time. A webhook
+with the `dependabot_alert` and `release` events refreshes the repo when either
+happens; if a delivery is lost, both can lag by up to six refreshes on a
+skipped repo.
 
 Always a full pass:
 

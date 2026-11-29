@@ -54,7 +54,7 @@ each; their specs are written when the ticket starts.
 
 ## 6. Subscribe to what the board needs (#5249)
 
-- [ ] 6.1 Subscribe both forges' webhooks and add the app permissions.
+- [x] 6.1 Subscribe both forges' webhooks and add the app permissions.
 
 ## 7. The other event kinds
 
