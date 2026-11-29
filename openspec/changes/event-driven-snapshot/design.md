@@ -81,7 +81,9 @@ redraw (#5255).
   what changed and what needs fetching.
 - Reading a forge's payload or event name happens in that forge's adapter, not
   in the HTTP layer.
-- Dependencies point inwards: the core imports no adapter and no HTTP code.
+- Dependencies point inwards: the core imports no adapter and no HTTP code. CI
+  checks its direct imports. The API call counters it already uses import
+  `net/http` themselves, and stay.
 - Facts are plain data that can be serialised, and enter through one port. That
   keeps open running webhook receipt as its own service later.
 
@@ -116,19 +118,19 @@ commit. Apply finds every stored row those keys reach. It writes what the event
 states and marks the rest doubtful. A bot's pull request is the same row as any
 other, shown on another page, so it needs no second update.
 
-| Event                | Rows reached                                                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Check or status      | Every pull request with that head commit, and the main branch if it is its tip                                  |
-| Push to a branch     | Its main branch row; pull requests with it as base (behind, mergeable) or as head (head, checks, review)        |
-| Pull request changed | That row, its stack neighbours, and issue links                                                                 |
-| Pull request merged  | Also the base's main branch row, other pull requests on that base, retargeted children and the issues it closes |
-| Review or thread     | That pull request's review state, counts and mergeable                                                          |
-| Comment              | The issue or the pull request, whichever the payload says                                                       |
-| Issue changed        | The issue row, and every pull request that closes, mentions or references it                                    |
-| Release              | The main branch row                                                                                             |
-| Advisory alert       | The main branch row                                                                                             |
-| Branch rule          | Pull requests on a matching base                                                                                |
-| Repository           | Every row of that repository                                                                                    |
+| Event                | Rows reached                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Check or status      | Every pull request with that head commit, and the main branch if it is its tip                                    |
+| Push to a branch     | Its main branch row if it is the default branch; pull requests with it as base, or as head in the same repository |
+| Pull request changed | That row, its stack neighbours, and issue links                                                                   |
+| Pull request merged  | Also the base's main branch row, other pull requests on that base, retargeted children and the issues it closes   |
+| Review or thread     | That pull request's review state, counts and mergeable                                                            |
+| Comment              | The issue or the pull request, whichever the payload says                                                         |
+| Issue changed        | The issue row, and every pull request that closes, mentions or references it                                      |
+| Release              | The main branch row                                                                                               |
+| Advisory alert       | The main branch row                                                                                               |
+| Branch rule          | Pull requests on a matching base                                                                                  |
+| Repository           | Every row of that repository                                                                                      |
 
 Match checks by commit, not by the pull request list in the payload, which
 GitHub
@@ -185,8 +187,9 @@ The snapshot holds what is open now, not a history. A merged or closed pull
 request or issue is removed, together with what is stored about it. Finished
 action outcomes keep their own age limit. What outlives the row has a bound:
 
-- A removal is remembered until a complete read stops listing the item, or the
-  settle window passes (`defaultSettleWindow`), as today.
+- A removal is remembered until a read that listed its repository's items of
+  that kind stops listing it, or the settle window passes
+  (`defaultSettleWindow`).
 - Checks held for an unknown head are dropped once a complete read of the
   repository that started after they arrived does not name that commit, and
   after a day at the latest.

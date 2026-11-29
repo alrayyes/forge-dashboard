@@ -67,13 +67,13 @@ One pull request per group, in this order. Each group is its own ticket (named i
 
 ## 8. Reserve budget for user actions (#2015)
 
-- [x] 8.1 Failing tests: a background full refresh or poll that would cross the reserve waits; a scoped webhook refresh runs until the budget is spent; a user Merge / Update branch / rebase / Close / Enable auto-merge / queued action runs; a force refresh runs unless the budget is spent; Forgejo is never held.
+- [x] 8.1 Failing tests: a background full refresh or poll that would cross the reserve waits; a scoped webhook refresh is held at the reserve too; a user Merge / Update branch / rebase / Close / Enable auto-merge / queued action runs; a force refresh runs unless the budget is spent; Forgejo is never held.
 - [x] 8.2 Add `budgetHold(kind)` (reserve `10%` of the limit, floor 50) and call it from the background paths only, for both the REST and GraphQL budgets. Verify: the tests pass; `rate_limit_*_test.go` and `refresh_exhausted_forge_test.go` unchanged.
 - [x] 8.3 Document that the reserve is GitHub-only and how to change it (constant or setting, decided in the PR). Update `docs/rate-limits.md` and `docs/configuration.md`. Verify: re-read both.
 
 ## 9. Idle mode (#2016)
 
-- [ ] 9.1 Failing tests with a fake clock: idle for the period → the scheduled refresh doesn't run; first request after → one incremental refresh; a webhook during idle still refreshes; an SSE stream alone does not count as activity (pin whichever rule the PR chooses and say why); a forced refresh during idle runs immediately.
+- [ ] 9.1 Failing tests with a fake clock: idle for the period → the scheduled refresh doesn't run; first request after → one full refresh; a webhook during idle still refreshes; an SSE stream alone does not count as activity (pin whichever rule the PR chooses and say why); a forced refresh during idle runs immediately.
 - [ ] 9.2 Add the `activity` tracker as middleware at the composition root, touched by session and API-token requests; give `Run` an idle check. Verify: the tests pass; `go test -race ./...`.
 - [ ] 9.3 Update `docs/configuration.md` and `docs/rate-limits.md`. Verify: `full` refreshes over a night of idle, before/after.
 

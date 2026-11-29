@@ -1,0 +1,251 @@
+# Spec Delta
+
+## Purpose
+
+How data from refreshes and facts changes the snapshot: what is replaced, what
+is kept, what is removed and for how long.
+
+## ADDED Requirements
+
+### Requirement: Reads change the snapshot through the one apply path
+
+The system SHALL change the snapshot with what was read from a forge only
+through one apply path: full, repository-scoped and late-finishing reads, and
+the CI poll's batched reads of single pull requests. Moving reads onto it SHALL
+NOT change what the resulting snapshot holds.
+
+#### Scenario: Complete read
+
+- **WHEN** a read of a scope succeeds completely
+- **THEN** the stored rows of that scope are replaced and rows the read no
+  longer lists are removed
+
+#### Scenario: Read that overtakes another
+
+- **WHEN** a full read finishes after a repository-scoped read that started
+  later
+- **THEN** the later-started read's rows for that repository are kept
+
+#### Scenario: Older scoped read
+
+- **WHEN** a repository-scoped read finishes after a full read of its forge that
+  started later and read that repository
+- **THEN** the scoped read changes nothing
+
+#### Scenario: Poll of single pull requests
+
+- **WHEN** the CI poll answers for some pull requests of a repository
+- **THEN** each answered one is replaced and each closed one leaves, and the
+  repository's other pull requests, issues and main branch stay
+
+#### Scenario: Poll older than another read
+
+- **WHEN** a newer read of that repository was applied after the poll began
+- **THEN** the poll changes nothing there
+
+#### Scenario: Poll during an older full read
+
+- **WHEN** a poll that began after a full read began is applied before that
+  read finishes
+- **THEN** the full read keeps the stored pull requests, issues and repository
+  row of the polled repository, including the poll's answers, and drops what it
+  newly read there; the main branch row it read still applies (a known fault,
+  #5261)
+
+### Requirement: A read removes only inside what it read completely
+
+A failed, partial or skipped read SHALL NOT remove anything it did not read.
+After a full read, kept rows SHALL be marked as
+old for a repository whose list failed, and for a forge that could not be read
+or was held back for budget, except after the forge's own server error or a
+missed pass while fewer than three have happened in a row. A
+repository-scoped read that fails to list either pull requests or issues SHALL
+change nothing.
+
+#### Scenario: One list of a repository fails in a full read
+
+- **WHEN** a full read gets a repository's issues but not its pull requests
+- **THEN** the stored pull requests of that repository stay, the issues are
+  replaced and the repository is marked stale
+
+#### Scenario: One list fails in a scoped read
+
+- **WHEN** a repository-scoped read fails to list either pull requests or issues
+- **THEN** nothing changes
+
+#### Scenario: Forge read fails
+
+- **WHEN** a forge cannot be read, other than in the case below
+- **THEN** all its stored rows stay and say how old they are
+
+#### Scenario: Short server error or missed pass
+
+- **WHEN** a forge answers with its own server error, or misses a pass, fewer
+  than three times in a row after a good read
+- **THEN** its rows stay unmarked, and after a missed pass the forge says it is
+  slow and when the rows were read
+
+#### Scenario: Repository skipped
+
+- **WHEN** a read skips a repository as unchanged, or holds back for lack of
+  budget
+- **THEN** nothing stored for what it did not read is removed
+
+### Requirement: A fact reaches every stored row its keys name
+
+A fact SHALL name a repository and, as the change needs, a number, a branch or a
+commit. Apply SHALL find every stored row the change reaches through those keys,
+as the scenarios below list. A stored commit identifier cut to seven characters
+SHALL still match.
+
+#### Scenario: Check or status of a commit
+
+- **WHEN** a fact reports a check or status for a commit
+- **THEN** every pull request with that head commit is reached, and the main
+  branch row if the commit is its tip
+
+#### Scenario: Push to a branch
+
+- **WHEN** a fact reports a push to a branch
+- **THEN** every pull request with it as base is reached, and every pull request
+  with it as head whose head is in that repository
+- **AND** the main branch row is reached only if the branch is the default
+  branch
+
+#### Scenario: Pull request changed
+
+- **WHEN** a fact reports a change to a pull request
+- **THEN** its row, its stack neighbours and its issue links are reached
+
+#### Scenario: Pull request merged
+
+- **WHEN** a fact reports a merge
+- **THEN** the pull request, the base's main branch row, other pull requests on
+  that base, retargeted children and the issues it closes are reached
+
+#### Scenario: Review or thread
+
+- **WHEN** a fact reports a review or a review thread
+- **THEN** that pull request's review state, counts and mergeability are reached
+
+#### Scenario: Comment
+
+- **WHEN** a fact reports a comment
+- **THEN** the issue or pull request the fact names is reached
+
+#### Scenario: Issue changed
+
+- **WHEN** a fact reports a change to an issue
+- **THEN** the issue row is reached, and every pull request that closes,
+  mentions or references it
+
+#### Scenario: Release or advisory alert
+
+- **WHEN** a fact reports a release or an advisory alert
+- **THEN** the repository's main branch row is reached
+
+#### Scenario: Branch rule
+
+- **WHEN** a fact reports a change to a branch rule
+- **THEN** the pull requests on a matching base are reached
+
+#### Scenario: Repository
+
+- **WHEN** a fact reports a change to a repository itself
+- **THEN** every row of that repository is reached
+
+### Requirement: A fact does not invent rows or values
+
+A fact that reaches no stored row SHALL NOT create one. Apply SHALL hold a check
+for an unknown commit and report any other unknown item as needing a fetch.
+Mergeability, being behind and overall CI state SHALL NOT be set from a fact
+that does not carry complete data for them; apply SHALL report them as needing a
+fetch.
+
+#### Scenario: No row matches
+
+- **WHEN** a fact's keys reach no stored row
+- **THEN** no row is created, and the check is held or the item is reported for
+  fetching
+
+#### Scenario: Derived value in doubt
+
+- **WHEN** a fact may have changed whether a pull request can merge
+- **THEN** the stored value is not set from the fact and is reported for
+  fetching
+
+### Requirement: A removed item stays removed within a bound
+
+A merged or closed pull request or issue SHALL be removed with what is stored
+about it. A read SHALL NOT bring it back until a read that listed its
+repository's items of that kind stops listing it or the settle window passes, and a reopen
+SHALL lift the hold. A read that did not
+list the repository's items of that kind SHALL NOT drop the hold.
+
+#### Scenario: Read still lists a merged pull request
+
+- **WHEN** a read lists a pull request that was removed inside the settle window
+- **THEN** the pull request stays off the snapshot
+
+#### Scenario: Read did not cover it
+
+- **WHEN** a failed, partial or skipped read, or a poll of single pull requests,
+  does not list a removed pull request
+- **THEN** the hold stays
+
+#### Scenario: Read no longer lists it
+
+- **WHEN** a read that listed the repository's items no longer lists the item
+  and no read of its forge is still behind
+- **THEN** the held removal is dropped
+
+#### Scenario: Window passes
+
+- **WHEN** the settle window has passed
+- **THEN** the held removal is dropped
+
+### Requirement: What is held for later is bounded
+
+A fact held because it reaches no row yet SHALL be dropped once a complete read
+of its repository that started after it arrived does not name its commit, and
+after one day at the latest. When a repository is no longer tracked, none of its
+rows and no held fact of it SHALL remain.
+
+#### Scenario: Later read does not name the commit
+
+- **WHEN** a complete read that started after a held check arrived does not name
+  its commit
+- **THEN** the held check is dropped
+
+#### Scenario: A day passes
+
+- **WHEN** a held fact is one day old
+- **THEN** it is dropped
+
+#### Scenario: Repository untracked
+
+- **WHEN** a repository stops being tracked
+- **THEN** none of its rows and no held fact of it remains, while the user's
+  choices for it are kept
+
+### Requirement: A saved snapshot of another shape is not read
+
+The system SHALL discard a saved snapshot whose shape version differs from the
+running one, and fetch the data again. A change to the saved shape SHALL change
+the version.
+
+#### Scenario: Older shape at start
+
+- **WHEN** the server starts and the saved snapshot has an older shape
+- **THEN** the saved rows are discarded and refetched
+
+### Requirement: Applying does no input or output
+
+Apply SHALL take stored state and a fact or a read, and return what changed and
+what needs fetching. It SHALL NOT call a forge, a store or a clock; the time it
+needs SHALL be given to it as a value.
+
+#### Scenario: Tested with plain values
+
+- **WHEN** apply is tested
+- **THEN** the tests need only plain values, with no fake forge, store or clock

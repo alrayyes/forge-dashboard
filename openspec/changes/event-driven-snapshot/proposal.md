@@ -24,6 +24,8 @@ forge budget is a likely benefit, not the goal.
   event is trusted one at a time; the rest keeps today's behaviour.
 - An action's result is applied only after the forge accepts it.
 - Both webhooks subscribe to the events the board's data needs.
+- One fault is fixed on the way: only a read that covered a removed item may end
+  its hold (#5260).
 
 ## Capabilities
 
@@ -49,11 +51,12 @@ forge budget is a likely benefit, not the goal.
 - Existing webhooks and GitHub App settings need the new events and permissions.
 - Builds on `cut-forge-api-budget` (debounce, incremental refresh, refresh
   scheduling). Reconcile the two before writing specs, including the catch-up
-  after a rest, which that change calls incremental and the code runs as full.
-- Starts after `split-frontend-by-feature`. That change already owns the
+  after a rest, which that change now says is full, as the code runs it.
+- The backend steps do not wait for `split-frontend-by-feature`. Page work,
+  including the web app side of #5255, does. That change already owns the
   forge-agnostic frontend (its section 4); this one does not plan a second
   version. It also has the API send answers per row instead of capability flags
-  (#5235, #5236, #5248), which this one relies on.
+  (#5235, #5236, #5248), which showing event facts relies on.
 
 ## Out of scope
 

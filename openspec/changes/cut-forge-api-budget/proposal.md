@@ -16,7 +16,7 @@ The work is for the open-source, single-user version. An enterprise version is p
 - **Persist the cache** ([#2013](https://github.com/alrayyes/forge-dashboard/issues/2013)): ETags, the last snapshot and the webhook-check results survive a restart; the snapshot is served marked stale until the first refresh succeeds. **BREAKING** for the earlier note that losing the cache on restart is acceptable.
 - **Webhook-aware interval** ([#2014](https://github.com/alrayyes/forge-dashboard/issues/2014)): the full refresh stretches (20 min to 2 h) while every tracked repo has a healthy webhook.
 - **Reserve budget for user actions** ([#2015](https://github.com/alrayyes/forge-dashboard/issues/2015)): background work stops short of a reserve so Merge and Update branch can still run. Spreading refreshes across the window is deferred.
-- **Idle mode** ([#2016](https://github.com/alrayyes/forge-dashboard/issues/2016)): background refreshes slow or pause when nothing has used the dashboard for a while; one incremental refresh catches up on return.
+- **Idle mode** ([#2016](https://github.com/alrayyes/forge-dashboard/issues/2016)): background refreshes slow or pause when nothing has used the dashboard for a while; one full refresh catches up on return.
 - **Reconcile** ([#2017](https://github.com/alrayyes/forge-dashboard/issues/2017)) the stale `github-api-rate-limit-mitigation` change.
 - Docs: `docs/rate-limits.md`, `docs/configuration.md`, `docs/webhooks.md` and `ARCHITECTURE.md` (which still says read-only) are corrected in the PR that makes each one false.
 

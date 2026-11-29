@@ -27,7 +27,7 @@ While every tracked repo has a healthy webhook and every forge's last fetch work
 
 ### Requirement: Background work leaves a reserve for user actions
 
-On a forge that reports a budget, a background full refresh, poll or hook-maintenance call SHALL NOT start when it would take the remaining budget to or under the reserve; a scoped webhook refresh is held only when the budget is spent. A user's Merge, Update branch, bot rebase, Close, Enable auto-merge or queued action SHALL still run. A forge that reports no budget has no reserve.
+On a forge that reports a budget, a background full refresh, poll or hook-maintenance call SHALL NOT start when it would take the remaining budget to or under the reserve; a scoped webhook refresh is also held at the reserve, and runs after the budget resets. A user's Merge, Update branch, bot rebase, Close, Enable auto-merge or queued action SHALL still run. A forge that reports no budget has no reserve.
 
 #### Scenario: Budget at the reserve
 
@@ -41,7 +41,7 @@ On a forge that reports a budget, a background full refresh, poll or hook-mainte
 
 ### Requirement: Background refreshes rest when nobody is using the dashboard
 
-When no browser session or API client has made a request for the idle period, the next background full refresh SHALL be skipped or slowed. On the first request after that, one incremental refresh SHALL run to catch up. Webhook-driven refreshes SHALL still run.
+When no browser session or API client has made a request for the idle period, the next background full refresh SHALL be skipped or slowed. On the first request after that, one full refresh SHALL run to catch up. Webhook-driven refreshes SHALL still run.
 
 #### Scenario: Idle
 
@@ -51,4 +51,4 @@ When no browser session or API client has made a request for the idle period, th
 #### Scenario: Return
 
 - **WHEN** a request arrives after an idle period
-- **THEN** one incremental refresh runs
+- **THEN** one full refresh runs
