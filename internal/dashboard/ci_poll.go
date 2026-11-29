@@ -31,9 +31,9 @@ func (it pendingItem) key() string {
 // GitHub is going to merge by itself (auto-merge armed): the only cases a
 // check finishing or a merge could change, and the only ones worth spending
 // a request on between full Refresh passes. It fills the gap a working
-// webhook would otherwise close. Real Forgejo instances silently drop the
-// "status" event from a hook's persisted list (#177), so without it a finished
-// check there waits out the whole Run interval.
+// webhook would otherwise close. Forgejo has no commit status webhook event
+// (#177), so without it a finished check there can wait out the whole Run
+// interval.
 //
 // A Forgejo default branch whose pipeline is running is re-read too, since its
 // rerun and job changes send no webhook, and so is one whose run finished

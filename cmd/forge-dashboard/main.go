@@ -158,11 +158,9 @@ func drainThenShutdown(abort <-chan struct{}, delay, timeout time.Duration, star
 }
 
 // defaultCIPollInterval is dashboard.PollCI's own ticker cadence
-// (#177): real Forgejo instances (confirmed live, twice independently)
-// silently drop the "status" webhook event from a hook's persisted
-// event list even though the create/edit call reports success, so a
-// finished check there never triggers the scoped refresh a working
-// webhook would — it would otherwise wait out the full
+// (#177): Forgejo has no commit status webhook
+// event, so a status posted there triggers no scoped refresh and would
+// otherwise wait out the full
 // REFRESH_INTERVAL. A minute is short enough to feel live without
 // spending real API budget: PollCI only ever touches repos with an
 // open, CI-pending pull request, not every tracked one.

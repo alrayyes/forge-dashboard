@@ -101,7 +101,7 @@ request or a comment but never to that pull request's checks finishing.
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                     |
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
-| **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | Status                                                                                  |
+| **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                         |
 | A commit landing outside an open pull request                                                   | not tracked                                        | Push                                                                                    |
 | An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                  |
 
@@ -111,12 +111,13 @@ commit-status API (what most third-party CI still posts to), **Check
 runs** is GitHub Actions and any GitHub App-based check. Without either
 one, a pull request whose only checks come from the other mechanism won't
 update its CI colour until the next poll — everything else
-about that pull request still updates live. Forgejo doesn't have this
-split: its own Actions runs post to the same combined commit-status
-endpoint external CI does, so **Status** covers both. A rerun is the
-exception. It posts nothing until a job ends, so **Action Run Failure**
-and **Action Run Success** are what refresh a branch's pill when a run
-finishes. Forgejo sends them on the final state only, so the pill can
+about that pull request still updates live. Forgejo sends no commit status
+event at all
+([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)),
+so a status from CI outside Actions reaches the dashboard through the CI poll
+or the next refresh. Its own Actions runs send **Action Run Failure** and
+**Action Run Success**, which refresh a branch's pill when a run finishes, a
+rerun included. Forgejo sends them on the final state only, so the pill can
 show the old result until then. A Forgejo that drops these names falls
 back to the next poll. A pull request has no such delivery until its
 rerun ends, so the CI poll looks for one itself (see
@@ -303,29 +304,17 @@ tried again on a later refresh.
 
 ## Troubleshooting
 
-- **Everything about a pull request updates live except its CI colour**:
-  the hook is working, it's just missing the CI-specific event — see
+- **On GitHub, everything about a pull request updates live except its CI
+  colour**: the hook is working, it's just missing the CI-specific event — see
   the preceding table. The dashboard adds a missing event on its next hook
   check (see "What the dashboard checks on its own"), so wait for a refresh
   rather than editing the hook on the forge.
-- **A Forgejo webhook's `status` event won't stick**: confirmed live against
-  two separate real instances
-  (`16.0.4+gitea-1.22.0` among them) — both the settings form's own
-  `POST`/`PATCH` and a direct API call can report success while the
-  hook's persisted event list simply never includes `status`, with
-  nothing in the response to say why. This looks like a bug in how
-  those instances accept or persist that specific event name, not
-  something forge-dashboard's own webhook-creation code is doing
-  wrong — worth reporting against your Forgejo instance if you hit it,
-  but there's nothing to configure differently here that fixes it.
-  `CI_POLL_INTERVAL` ([Configuration](configuration.md)) is the actual
-  fix: forge-dashboard re-checks CI directly, on its own short
-  interval, for exactly the open pull requests whose CI is still
-  pending — scoped to just those, not every tracked repo, and on GitHub
-  skipped for a pull request while signed check events naming its head
-  commit arrive — so a broken
-  `status` event costs at most that interval's own staleness instead of
-  the full `REFRESH_INTERVAL`.
+- **On Forgejo, a pull request's CI colour updates later than the rest of
+  it**: Forgejo has no commit status webhook event, so there's nothing to add
+  to the hook. `CI_POLL_INTERVAL` ([Configuration](configuration.md)) covers
+  it: the dashboard re-checks CI itself, on its own short interval, for the
+  open pull requests whose CI is still pending — scoped to just those, not
+  every tracked repo.
 - **The forge shows the delivery failing, or your dashboard never
   updates from it**: the hook's secret doesn't match the dashboard's. A
   mismatched secret is indistinguishable from an attacker's forged request
