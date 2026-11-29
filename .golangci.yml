@@ -4,6 +4,7 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - dupl
     - err113
     - errorlint
@@ -37,6 +38,23 @@ linters:
           - err113
           - funlen
   settings:
+    # The core takes what the forges say as plain data, so it may not import an
+    # adapter or an HTTP package itself. Only what is listed is allowed, which
+    # covers adapters and clients not written yet. apistats is the one named
+    # exception. Direct imports only.
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - "**/internal/dashboard/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/alrayyes/forge-dashboard/internal/apistats$
+          deny:
+            - pkg: net/http
+              desc: the core asks no one over HTTP
     gocritic:
       enabled-checks:
         - emptyStringTest

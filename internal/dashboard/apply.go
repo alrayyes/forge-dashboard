@@ -46,6 +46,9 @@ type board struct {
 	// listing it or settleWindow passes.
 	settled      map[string]settledRemoval
 	settleWindow time.Duration
+
+	// held is the facts waiting for the row they are about to turn up.
+	held []heldFact
 }
 
 func newBoard() board {
@@ -188,6 +191,8 @@ type effects struct {
 	coveredRepos  map[repoKey]bool
 	// overtaken names the repos whose read a newer full refresh made too old.
 	overtaken []string
+	// fetch is what a fact says needs fetching. A read asks for nothing.
+	fetch []Item
 }
 
 // covers reports whether the change answered for repo on forge.
@@ -212,7 +217,10 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyRemoval(c, at)
 	case reopening:
 		delete(next.settled, settledKey(c.forge, c.repo, c.number))
+	case factArrived:
+		eff = next.applyFact(c, at)
 	}
+	next.dropHeld(at, func(heldFact) bool { return false })
 
 	return next, eff
 }
@@ -270,6 +278,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = b.keepNewerScopedRepos(snap, previous, c.seq)
 	b.noteFullRead(c.seq, readForges, unread)
+	b.dropHeldAfterFull(c, at)
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered}
 }
@@ -299,6 +308,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
 	b.noteFullRead(c.seq, readForges, unread)
+	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered}
 }
@@ -344,8 +354,17 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 		fetched[c.fullName] = true
 	}
 	b.finishScoped(c.forge, fetched, at)
+	b.dropHeld(at, func(h heldFact) bool {
+		return c.branchOK && h.fact.Forge == c.forge && h.fact.Repo == c.fullName &&
+			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
+	})
 
 	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}}
+}
+
+// mainBranchesOf is forge's rows of rows.
+func mainBranchesOf(rows []MainBranch, forge Forge) []MainBranch {
+	return slices.DeleteFunc(slices.Clone(rows), func(m MainBranch) bool { return m.Forge != forge })
 }
 
 // applyPoll leaves a repo alone that a newer scoped refresh has written since

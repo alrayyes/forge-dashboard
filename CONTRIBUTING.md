@@ -491,7 +491,9 @@ skipped without a word.
   model, the `Source`/`ForgeClient` interfaces, the `Aggregator` that
   refreshes the snapshot in the background so a request never
   blocks on either forge, and the `Service` that owns the one `Aggregator`
-  (and its refresh goroutine) and rebuilds it on a settings save.
+  (and its refresh goroutine) and rebuilds it on a settings save. Besides the
+  standard library without `net/http`, it may import only `internal/apistats`
+  (`depguard` in `.golangci.yml`).
 - `internal/github` and `internal/forgejo` are the two adapters — thin,
   handwritten REST clients, each wrapped in a `dashboard.GenericSource`
   rather than duplicating the concurrency/error-handling logic per forge.

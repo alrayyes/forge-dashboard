@@ -1,0 +1,388 @@
+package dashboard
+
+import (
+	"path"
+	"slices"
+	"time"
+)
+
+// A fact is something an event or an action says happened. It enters through
+// Aggregator.Report, as plain data that survives serialising, and in no forge's
+// words: an adapter translates a payload before it gets here. It is partial, and
+// carries no value of any row yet, so apply sets none from it. It says which
+// rows to fetch again.
+
+// FactKind is what a fact says happened.
+type FactKind string
+
+const (
+	// FactCheck is a check or status reported for a commit.
+	FactCheck FactKind = "check"
+	// FactPush is a branch that moved.
+	FactPush FactKind = "push"
+	// FactPullRequestChanged is a change to a pull request.
+	FactPullRequestChanged FactKind = "pullRequestChanged"
+	// FactPullRequestMerged is a pull request merged into its base.
+	FactPullRequestMerged FactKind = "pullRequestMerged"
+	// FactPullRequestClosed is a pull request closed without being merged, which
+	// leaves its base where it was. Whoever cannot tell reports a merge.
+	FactPullRequestClosed FactKind = "pullRequestClosed"
+	// FactPullRequestReopened is a closed pull request opened again.
+	FactPullRequestReopened FactKind = "pullRequestReopened"
+	// FactReview is a review or a review thread.
+	FactReview FactKind = "review"
+	// FactComment is a comment on an issue or a pull request.
+	FactComment FactKind = "comment"
+	// FactIssueChanged is a change to an issue.
+	FactIssueChanged FactKind = "issueChanged"
+	// FactRelease is a release.
+	FactRelease FactKind = "release"
+	// FactAdvisory is an advisory alert.
+	FactAdvisory FactKind = "advisory"
+	// FactBranchRule is a change to a branch rule.
+	FactBranchRule FactKind = "branchRule"
+	// FactRepository is a change to a repository itself.
+	FactRepository FactKind = "repository"
+)
+
+// Fact names a repository and, as its kind needs, a number, a branch or a
+// commit.
+type Fact struct {
+	Kind  FactKind `json:"kind"`
+	Forge Forge    `json:"forge"`
+	Repo  string   `json:"repo"`
+	// Number is the issue or pull request.
+	Number int `json:"number,omitempty"`
+	// Branch is the branch pushed to, or the pattern of a branch rule.
+	Branch string `json:"branch,omitempty"`
+	// Commit is the commit a check reports on.
+	Commit string `json:"commit,omitempty"`
+}
+
+// ItemKindRow says which kind of row an Item names.
+type ItemKindRow string
+
+const (
+	// ItemPullRequest is a pull request row.
+	ItemPullRequest ItemKindRow = "pullRequest"
+	// ItemIssueRow is an issue row.
+	ItemIssueRow ItemKindRow = "issue"
+	// ItemUnknown is a number nothing says the kind of.
+	ItemUnknown ItemKindRow = "unknown"
+	// ItemMainBranch is a repository's main branch row.
+	ItemMainBranch ItemKindRow = "mainBranch"
+	// ItemRepository is a repository.
+	ItemRepository ItemKindRow = "repository"
+)
+
+// Item is one thing on a fact's forge that needs fetching.
+type Item struct {
+	Kind   ItemKindRow
+	Repo   string
+	Number int
+}
+
+// Report takes a fact in and says what needs fetching because of it.
+func (a *Aggregator) Report(f Fact) []Item {
+	a.mu.Lock()
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.fetchSeq.Load()}, time.Now())
+	a.board = next
+	a.mu.Unlock()
+
+	if eff.wrote {
+		a.notify(next.snap)
+	}
+	if f.Kind == FactPullRequestMerged || f.Kind == FactPullRequestClosed {
+		a.forgetAutoUpdateChoice(settledKey(f.Forge, f.Repo, f.Number))
+	}
+
+	return eff.fetch
+}
+
+// factArrived is a fact reaching the board. seq is the number of the newest
+// fetch begun by then, so a later one is told apart.
+type factArrived struct {
+	fact Fact
+	seq  uint64
+}
+
+func (c factArrived) whileBehind(map[Forge]bool) change { return c }
+
+func (b *board) applyFact(c factArrived, at time.Time) effects {
+	f := c.fact
+	reached := b.reach(f)
+	matched := len(reached) > 0
+
+	var eff effects
+	switch f.Kind {
+	case FactPullRequestMerged, FactPullRequestClosed:
+		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number}, at)
+		// It is gone, so there is nothing of it left to fetch.
+		reached = slices.DeleteFunc(reached, func(i Item) bool {
+			return i == Item{ItemPullRequest, f.Repo, f.Number}
+		})
+	case FactPullRequestReopened:
+		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
+	}
+
+	if !matched {
+		if f.Kind == FactCheck && f.Commit != "" {
+			b.hold(c, at)
+
+			return eff
+		}
+		reached = []Item{named(f)}
+	}
+	eff.fetch = reached
+
+	return eff
+}
+
+// named is what f itself names, for when no stored row matches it.
+func named(f Fact) Item {
+	switch f.Kind {
+	case FactPullRequestChanged, FactPullRequestReopened, FactReview:
+		return Item{ItemPullRequest, f.Repo, f.Number}
+	case FactComment:
+		return Item{ItemUnknown, f.Repo, f.Number}
+	default:
+		return Item{Kind: ItemRepository, Repo: f.Repo}
+	}
+}
+
+// reach is every stored row f's keys name.
+func (b *board) reach(f Fact) []Item {
+	r := &reached{board: b, fact: f}
+	switch f.Kind {
+	case FactCheck:
+		r.pullRequests(func(pr PullRequest) bool { return sameCommit(pr.HeadSHA, f.Commit) })
+		r.mainBranch(func(m MainBranch) bool { return m.Commit != nil && sameCommit(m.Commit.SHA, f.Commit) })
+	case FactPush:
+		r.pullRequests(func(pr PullRequest) bool {
+			return pr.BaseBranch == f.Branch || pr.HeadBranch == f.Branch && !pr.CrossRepository
+		})
+		r.mainBranch(func(m MainBranch) bool { return m.Branch == f.Branch })
+	case FactPullRequestChanged, FactPullRequestClosed, FactPullRequestReopened:
+		r.changed()
+	case FactPullRequestMerged:
+		r.merged()
+	case FactReview:
+		r.pullRequests(r.numbered)
+	case FactComment:
+		r.pullRequests(r.numbered)
+		r.issues(func(i Issue) bool { return i.Number == f.Number })
+	case FactIssueChanged:
+		r.issues(func(i Issue) bool { return i.Number == f.Number })
+		if len(r.items) == 0 {
+			// Not stored, so it is to be fetched whoever links to it.
+			r.add(Item{ItemIssueRow, f.Repo, f.Number})
+		}
+		r.linking()
+	case FactRelease, FactAdvisory:
+		r.mainBranch(func(MainBranch) bool { return true })
+	case FactBranchRule:
+		r.pullRequests(func(pr PullRequest) bool { return matchesBranch(f.Branch, pr.BaseBranch) })
+	case FactRepository:
+		r.everything()
+	}
+
+	return r.items
+}
+
+// sameCommit matches two commit ids, one of which may be cut to the seven
+// characters a stored row keeps.
+func sameCommit(a, b string) bool {
+	return a != "" && b != "" && (a == b || ShortSHA(a) == b || ShortSHA(b) == a)
+}
+
+func matchesBranch(pattern, branch string) bool {
+	ok, err := path.Match(pattern, branch)
+
+	return pattern == branch || err == nil && ok
+}
+
+// reached collects the rows of one fact, each once.
+type reached struct {
+	board *board
+	fact  Fact
+	items []Item
+}
+
+func (r *reached) add(i Item) {
+	if !slices.Contains(r.items, i) {
+		r.items = append(r.items, i)
+	}
+}
+
+// own reports whether a row of forge and repo is of the fact's repository.
+func (r *reached) own(forge Forge, repo string) bool {
+	return forge == r.fact.Forge && repo == r.fact.Repo
+}
+
+func (r *reached) numbered(pr PullRequest) bool { return pr.Number == r.fact.Number }
+
+func (r *reached) pullRequests(match func(PullRequest) bool) {
+	for _, pr := range r.board.snap.PullRequests {
+		if r.own(pr.Forge, pr.Repo) && match(pr) {
+			r.add(Item{ItemPullRequest, pr.Repo, pr.Number})
+		}
+	}
+}
+
+func (r *reached) issues(match func(Issue) bool) {
+	for _, i := range r.board.snap.Issues {
+		if r.own(i.Forge, i.Repo) && match(i) {
+			r.add(Item{ItemIssueRow, i.Repo, i.Number})
+		}
+	}
+}
+
+func (r *reached) mainBranch(match func(MainBranch) bool) {
+	for _, m := range r.board.snap.MainBranches {
+		if r.own(m.Forge, m.FullName) && match(m) {
+			r.add(Item{Kind: ItemMainBranch, Repo: m.FullName})
+		}
+	}
+}
+
+// stored is the fact's pull request.
+func (r *reached) stored() (PullRequest, bool) {
+	for _, pr := range r.board.snap.PullRequests {
+		if r.own(pr.Forge, pr.Repo) && r.numbered(pr) {
+			return pr, true
+		}
+	}
+
+	return PullRequest{}, false
+}
+
+// changed is the pull request, its stack neighbours and the issues it links.
+func (r *reached) changed() {
+	pr, ok := r.stored()
+	if !ok {
+		return
+	}
+	r.pullRequests(r.numbered)
+	r.pullRequests(func(other PullRequest) bool {
+		return pr.StackedOn != nil && other.Number == pr.StackedOn.Number || slices.Contains(pr.StackChildren, other.Number)
+	})
+	for _, ref := range slices.Concat(pr.ClosesIssues, pr.MentionsIssues, pr.RefsIssues) {
+		r.link(ref)
+	}
+}
+
+// link adds the stored issue ref names, which may be in another repository.
+func (r *reached) link(ref IssueRef) {
+	for _, i := range r.board.snap.Issues {
+		if i.Forge == r.fact.Forge && i.Repo == ref.Repo && i.Number == ref.Number {
+			r.add(Item{ItemIssueRow, i.Repo, i.Number})
+		}
+	}
+}
+
+// merged is changed, and what a merge moves besides: the base, what else is on
+// it, and the children now to be retargeted.
+func (r *reached) merged() {
+	pr, ok := r.stored()
+	if !ok {
+		return
+	}
+	r.changed()
+	r.pullRequests(func(other PullRequest) bool {
+		return other.Number != pr.Number &&
+			(other.BaseBranch == pr.BaseBranch || !pr.CrossRepository && other.BaseBranch == pr.HeadBranch)
+	})
+	r.mainBranch(func(m MainBranch) bool { return m.Branch == pr.BaseBranch })
+}
+
+// linking adds every pull request that closes, mentions or references the
+// fact's issue, from any repository.
+func (r *reached) linking() {
+	for _, pr := range r.board.snap.PullRequests {
+		if pr.Forge == r.fact.Forge && slices.ContainsFunc(slices.Concat(pr.ClosesIssues, pr.MentionsIssues, pr.RefsIssues), func(ref IssueRef) bool {
+			return ref.Repo == r.fact.Repo && ref.Number == r.fact.Number
+		}) {
+			r.add(Item{ItemPullRequest, pr.Repo, pr.Number})
+		}
+	}
+}
+
+func (r *reached) everything() {
+	r.pullRequests(func(PullRequest) bool { return true })
+	r.issues(func(Issue) bool { return true })
+	r.mainBranch(func(MainBranch) bool { return true })
+	for _, repo := range r.board.snap.Repos {
+		if r.own(repo.Forge, repo.FullName) {
+			r.add(Item{Kind: ItemRepository, Repo: repo.FullName})
+		}
+	}
+}
+
+// heldFactLife is how long a fact that reaches no row is held at most.
+const heldFactLife = 24 * time.Hour
+
+// heldFact is a check for a commit no row has yet.
+type heldFact struct {
+	factArrived
+	at time.Time
+}
+
+// hold keeps c, once however often it is delivered.
+func (b *board) hold(c factArrived, at time.Time) {
+	b.held = append(slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool { return h.fact == c.fact }), heldFact{c, at})
+}
+
+// dropHeld forgets the held facts drop says to, and those a day old.
+func (b *board) dropHeld(at time.Time, drop func(heldFact) bool) {
+	b.held = slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool {
+		return at.Sub(h.at) >= heldFactLife || drop(h)
+	})
+}
+
+// unnamed reports whether a complete read of h's repository that began after h
+// arrived has rows that don't name its commit.
+func unnamed(h heldFact, seq uint64, prs []PullRequest, branches []MainBranch) bool {
+	f := h.fact
+
+	return seq > h.seq &&
+		!slices.ContainsFunc(prs, func(pr PullRequest) bool { return pr.Repo == f.Repo && sameCommit(pr.HeadSHA, f.Commit) }) &&
+		!slices.ContainsFunc(branches, func(m MainBranch) bool {
+			return m.FullName == f.Repo && m.Commit != nil && sameCommit(m.Commit.SHA, f.Commit)
+		})
+}
+
+// dropHeldAfterFull drops what a full read settles: a repository its forge no
+// longer lists takes its held facts with it, and a repository read completely
+// answers for the commits it doesn't name.
+func (b *board) dropHeldAfterFull(c fullRead, at time.Time) {
+	reads := make(map[Forge]forgeRead, len(c.forges))
+	for _, r := range c.forges {
+		reads[r.forge] = r
+	}
+	b.dropHeld(at, func(h heldFact) bool {
+		r, ok := reads[h.fact.Forge]
+		if !ok {
+			return true
+		}
+
+		return r.droppedBy(h, c.seq)
+	})
+}
+
+// droppedBy reports whether this read of h's forge, numbered seq, ends h. Only
+// a read that began after h arrived can.
+func (r forgeRead) droppedBy(h heldFact, seq uint64) bool {
+	repo := h.fact.Repo
+	if !r.asked || r.waiting || !r.result.Health.Reachable {
+		return false
+	}
+	if !slices.ContainsFunc(r.result.Repos, func(other Repo) bool { return other.FullName == repo }) {
+		return seq > h.seq
+	}
+	complete := !slices.Contains(r.result.Unchanged, repo) &&
+		!slices.ContainsFunc(r.result.FailedRepos, func(f FailedRepo) bool {
+			return f.FullName == repo && (f.PullRequests || f.MainBranch)
+		})
+
+	return complete && unnamed(h, seq, r.result.PullRequests, r.result.MainBranches)
+}
