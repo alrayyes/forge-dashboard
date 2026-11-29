@@ -175,7 +175,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	defer a.mu.Unlock()
 	previous = a.snap
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	r.PullRequests = a.withoutSettled(r.PullRequests, forge, "")
+	r.PullRequests = a.withoutSettled(r.PullRequests, a.listedBy(map[Forge]sourceResult{forge: sr}))
 	snap = replaceForge(previous, forge, r)
 	snap.GeneratedAt = now
 	a.applyBotRequests(snap.PullRequests, f.seq, covers)

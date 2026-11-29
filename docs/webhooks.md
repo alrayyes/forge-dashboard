@@ -243,8 +243,8 @@ A `pull_request` delivery whose action is `closed` also takes that pull
 request off the board before the refresh runs (merged or not). GitHub can go
 on listing a pull request it just merged as open for a few seconds, and a
 refresh that fails lists nothing, so the delivery itself is trusted. The
-pull request stays off until a refresh stops listing it or two minutes
-pass, and a `reopened` delivery puts it back at once.
+pull request stays off until a refresh that read its repository no longer
+lists it, or two minutes pass, and a `reopened` delivery puts it back at once.
 
 ## What the dashboard checks on its own
 

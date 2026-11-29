@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -104,7 +103,7 @@ type Aggregator struct {
 	// few seconds, so refreshes keep it off the board until the forge
 	// stops listing it or settleWindow passes.
 	settledMu    sync.Mutex
-	settled      map[string]time.Time
+	settled      map[string]settledRemoval
 	settleWindow time.Duration
 
 	// botRequests holds the Dependabot and Renovate rebases asked for
@@ -301,7 +300,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		branchSeq:         make(map[repoKey]uint64),
 		fullSeq:           make(map[Forge]uint64),
 		unread:            make(map[repoKey]bool),
-		settled:           make(map[string]time.Time),
+		settled:           make(map[string]settledRemoval),
 		settleWindow:      defaultSettleWindow,
 		botRequests:       make(map[string]*botEntry),
 		boxOverrides:      make(map[string]boxOverride),
@@ -350,7 +349,7 @@ func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
 	key := settledKey(forge, repo, number)
 
 	a.settledMu.Lock()
-	a.settled[key] = time.Now()
+	a.settled[key] = settledRemoval{forge: forge, repo: repo, at: time.Now()}
 	a.settledMu.Unlock()
 
 	a.mu.Lock()
@@ -400,12 +399,12 @@ func (a *Aggregator) Unsettle(forge Forge, repo string, number int) {
 }
 
 // withoutSettled drops from prs every pull request MarkSettled is still
-// holding back, and forgets the ones the forge no longer lists or whose
-// window has passed. prs is what a fetch just returned: the whole board, or
-// with forge set, one forge's, and with repo set too, one repo's, so a partial
-// read never forgets another's pull request. Nothing is forgotten for a forge
-// with a read left behind.
-func (a *Aggregator) withoutSettled(prs []PullRequest, forge Forge, repo string) []PullRequest {
+// holding back, and forgets the ones whose window has passed or that a read no
+// longer lists. covered says whether the read behind prs got the forge's own
+// list of a repo's pull requests: rows carried over, or polled one by one, say
+// nothing about what the forge lists, so they forget nothing (#5260). Nothing is
+// forgotten for a forge with a read left behind.
+func (a *Aggregator) withoutSettled(prs []PullRequest, covered func(Forge, string) bool) []PullRequest {
 	a.settledMu.Lock()
 	defer a.settledMu.Unlock()
 
@@ -417,20 +416,13 @@ func (a *Aggregator) withoutSettled(prs []PullRequest, forge Forge, repo string)
 	for _, pr := range prs {
 		listed[settledKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
 	}
-	scope := ""
-	switch {
-	case repo != "":
-		scope = settledKey(forge, repo, 0)
-		scope = scope[:strings.LastIndex(scope, "#")+1]
-	case forge != "":
-		scope = string(forge) + "/"
-	}
 
-	for key, at := range a.settled {
-		if scope != "" && !strings.HasPrefix(key, scope) || a.readingBehind(key) {
+	for key, held := range a.settled {
+		if a.readingBehind(key) {
 			continue
 		}
-		if _, still := listed[key]; time.Since(at) > a.settleWindow || !still {
+		_, still := listed[key]
+		if time.Since(held.at) > a.settleWindow || !still && covered(held.forge, held.repo) {
 			delete(a.settled, key)
 		}
 	}
@@ -440,6 +432,40 @@ func (a *Aggregator) withoutSettled(prs []PullRequest, forge Forge, repo string)
 
 		return held
 	})
+}
+
+// settledRemoval is a pull request MarkSettled is holding back, and since when.
+type settledRemoval struct {
+	forge Forge
+	repo  string
+	at    time.Time
+}
+
+// listedBy is the covered argument of withoutSettled for what the sources
+// answered: a repo is covered when its forge was asked, answered, and neither
+// failed to list the repo's pull requests nor skipped the repo as unchanged.
+func (a *Aggregator) listedBy(results map[Forge]sourceResult) func(Forge, string) bool {
+	return func(forge Forge, repo string) bool {
+		sr, ok := results[forge]
+		if !ok || !sr.asked || sr.late != nil || !sr.Health.Reachable {
+			return false
+		}
+		failed := slices.ContainsFunc(sr.FailedRepos, func(f FailedRepo) bool {
+			return f.FullName == repo && f.PullRequests
+		})
+
+		return !failed && !slices.Contains(sr.Unchanged, repo)
+	}
+}
+
+// bySource keys the results of a.sources by forge.
+func (a *Aggregator) bySource(results []sourceResult) map[Forge]sourceResult {
+	byForge := make(map[Forge]sourceResult, len(results))
+	for i, sr := range results {
+		byForge[a.sources[i].Forge()] = sr
+	}
+
+	return byForge
 }
 
 // FirstRefreshDone reports whether nothing is left to wait for from the first
@@ -756,6 +782,9 @@ type repoRows struct {
 	// mark is about. A merge that re-feeds the snapshot's own issues leaves the
 	// mark alone.
 	fetched bool
+	// polled is true when the pull requests were asked for one by one, so they
+	// are not the forge's list of the repo's pull requests.
+	polled bool
 	// read says which pull requests rows read from the forge; the rest were
 	// carried over from the snapshot. The zero value means all.
 	read readRows
@@ -782,7 +811,7 @@ func (a *Aggregator) mergeReposFrom(ctx context.Context, forge Forge, seq uint64
 		if !ok {
 			continue
 		}
-		merged = a.mergedRepo(merged, forge, r.fullName, seq, r.branch, prs, issues, r.read)
+		merged = a.mergedRepo(merged, forge, r.fullName, seq, r.branch, prs, issues, r.read, !r.polled)
 		if r.fetched {
 			if fetched == nil {
 				fetched = make(map[string]bool, len(repos))
@@ -904,7 +933,7 @@ func (a *Aggregator) finishWrites() {
 
 // mergedRepo is current with forge/fullName's own entries replaced by prs and
 // issues. The caller holds mu and writes the result back.
-func (a *Aggregator) mergedRepo(current Snapshot, forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, read readRows) Snapshot {
+func (a *Aggregator) mergedRepo(current Snapshot, forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, read readRows, listed bool) Snapshot {
 	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: time.Now().UTC()}
 	for _, pr := range current.PullRequests {
 		if pr.Forge == forge && pr.Repo == fullName {
@@ -912,7 +941,9 @@ func (a *Aggregator) mergedRepo(current Snapshot, forge Forge, fullName string, 
 		}
 		merged.PullRequests = append(merged.PullRequests, pr)
 	}
-	merged.PullRequests = append(merged.PullRequests, a.withoutSettled(prs, forge, fullName)...)
+	merged.PullRequests = append(merged.PullRequests, a.withoutSettled(prs, func(f Forge, repo string) bool {
+		return listed && f == forge && repo == fullName
+	})...)
 
 	for _, i := range current.Issues {
 		if i.Forge == forge && i.Repo == fullName {
@@ -1341,7 +1372,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.mu.Lock()
 	previous := a.snap
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	snap.PullRequests = a.withoutSettled(snap.PullRequests, "", "")
+	snap.PullRequests = a.withoutSettled(snap.PullRequests, a.listedBy(a.bySource(results)))
 	a.applyBotRequests(snap.PullRequests, seq, func(f Forge, _ string) bool { return reachable[f] })
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
