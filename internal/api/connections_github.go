@@ -90,17 +90,17 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		rebuildGitHubSources(r.Context(), deps)
+		rebuildSources(r.Context(), deps)
 		redirectSignedIn(w, r, to)
 	}
 }
 
-// rebuildGitHubSources swaps the running sources for ones built after a link,
-// an unlink or a saved installation. Which credential reads is chosen when the sources are built, so
-// without this the running source keeps the old one until the next settings
-// save or restart. Nothing saved reads as empty settings: a linked account can
-// read with no other setting.
-func rebuildGitHubSources(ctx context.Context, deps Deps) {
+// rebuildSources swaps the running sources for ones built after a link, a
+// disconnect or a saved installation. Which credential reads is chosen when the
+// sources are built, so without this the running source keeps the old one until
+// the next settings save or restart. Nothing saved reads as empty settings: a
+// linked account can read with no other setting.
+func rebuildSources(ctx context.Context, deps Deps) {
 	deps.Service.EnsureFrom(deps.AppContext, func() ([]dashboard.Source, bool) {
 		creds, err := deps.SettingsStore.Get(ctx)
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
@@ -112,24 +112,27 @@ func rebuildGitHubSources(ctx context.Context, deps Deps) {
 }
 
 // handleGitHubConnectionDelete answers DELETE /api/v1/connections/github. It
-// revokes the grant at GitHub where it can and removes the user token pair,
-// and nothing else: installations, a pasted token and the other settings are
-// untouched.
+// revokes the grant at GitHub where it can and removes everything saved for
+// GitHub, however it was configured: the token pair, every installation, a
+// pasted token and the username.
 func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var err error
-		if deps.GitHubOAuth != nil {
-			err = deps.GitHubOAuth.Disconnect(r.Context())
-		} else {
-			// No OAuth client is configured any more, but a pair saved while
-			// there was one still has to be removable.
-			err = deps.SettingsStore.DeleteOAuthToken(r.Context(), githubForge)
+		remove := func(ctx context.Context) error {
+			return deps.SettingsStore.DisconnectForge(ctx, githubForge)
 		}
 
-		// The pair is gone either way. When GitHub did not confirm the
+		// With no OAuth client there is no grant to revoke, only what is saved.
+		var err error
+		if deps.GitHubOAuth != nil {
+			err = deps.GitHubOAuth.DisconnectWith(r.Context(), remove)
+		} else {
+			err = remove(r.Context())
+		}
+
+		// Everything is gone either way. When GitHub did not confirm the
 		// revocation the owner is told, so they can revoke it by hand.
 		if errors.Is(err, oauth.ErrNotRevoked) {
-			rebuildGitHubSources(r.Context(), deps)
+			rebuildSources(r.Context(), deps)
 			writeJSON(w, http.StatusOK, map[string]any{
 				"revoked": false,
 				"message": "Disconnected here, but GitHub did not confirm the revocation. Revoke the app under GitHub's Settings, Applications, Authorized GitHub Apps.",
@@ -144,7 +147,7 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		rebuildGitHubSources(r.Context(), deps)
+		rebuildSources(r.Context(), deps)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -179,6 +182,9 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		// Read before asking GitHub: a disconnect from here on wins.
+		epoch := deps.GitHubOAuth.Epoch()
+
 		listed, err := deps.GitHubOAuth.UserInstallations(r.Context())
 		if err != nil {
 			redirectGitHubInstalledError(w, r, err)
@@ -193,16 +199,30 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if err := deps.SettingsStore.SaveInstallation(r.Context(), settings.Installation{ID: id, AccountLogin: login}); err != nil {
-			slog.Warn("github app: could not save the installation")
-			redirectSetupError(w, r, setupErrSaveFailed)
-
-			return
-		}
-
-		rebuildGitHubSources(r.Context(), deps)
-		http.Redirect(w, r, setupPath, http.StatusSeeOther)
+		saveVerifiedInstallation(w, r, deps, epoch, settings.Installation{ID: id, AccountLogin: login})
 	}
+}
+
+// saveVerifiedInstallation stores in and sends the browser back to setup,
+// unless there has been a disconnect since epoch.
+func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps, epoch uint64, in settings.Installation) {
+	err := deps.GitHubOAuth.UnlessDisconnected(epoch, func() error {
+		return deps.SettingsStore.SaveInstallation(r.Context(), in)
+	})
+	if errors.Is(err, oauth.ErrNotConnected) {
+		redirectSetupError(w, r, setupErrNotConnected)
+
+		return
+	}
+	if err != nil {
+		slog.Warn("github app: could not save the installation")
+		redirectSetupError(w, r, setupErrSaveFailed)
+
+		return
+	}
+
+	rebuildSources(r.Context(), deps)
+	http.Redirect(w, r, setupPath, http.StatusSeeOther)
 }
 
 func installationLogin(listed []oauth.UserInstallation, id int64) (string, bool) {

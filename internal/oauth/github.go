@@ -90,6 +90,9 @@ func (g *GitHub) Begin(to ReturnTo) string {
 // then stores the pair over any earlier one. On any error an earlier link is
 // still the one in use.
 func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, err error) {
+	// Read before the state is used up: a disconnect from here on wins.
+	epoch := g.flow.Epoch()
+
 	token, err := g.flow.Complete(ctx, state, code)
 	if err != nil {
 		return "", err
@@ -102,6 +105,10 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
+	if g.flow.Epoch() != epoch {
+		return "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
+	}
 
 	if err := g.store.SaveOAuthToken(ctx, githubForge, g.urls.Web, token); err != nil {
 		return "", fmt.Errorf("oauth: store token: %w", err)
@@ -119,11 +126,28 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 // GitHub did not confirm the revocation, so the grant may still be live there.
 var ErrNotRevoked = errors.New("oauth: the forge did not revoke the grant")
 
-// Disconnect asks GitHub to revoke the grant, then deletes the token pair. A
-// refresh already under way can no longer save its result. If GitHub can't be
-// reached or refuses, the pair is deleted all the same and the error wraps
-// ErrNotRevoked. Nothing is retried.
+// Disconnect asks GitHub to revoke the grant, then deletes the token pair, as
+// DisconnectWith.
 func (g *GitHub) Disconnect(ctx context.Context) error {
+	return g.DisconnectWith(ctx, func(ctx context.Context) error {
+		if err := g.store.DeleteOAuthToken(ctx, githubForge); err != nil {
+			return fmt.Errorf("oauth: delete token: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// DisconnectWith ends the link: it drops every pending sign-in, asks GitHub to
+// revoke the grant, then calls remove to delete what is stored. A sign-in or a
+// refresh already under way can no longer save its result. If GitHub can't be
+// reached or refuses, remove still runs and the error wraps ErrNotRevoked.
+// Nothing is retried. remove runs under the connection's lock, so it must not
+// call back into the connection.
+func (g *GitHub) DisconnectWith(ctx context.Context, remove func(context.Context) error) error {
+	// Before the revocation, which is slow: from here on nothing started
+	// earlier can be saved.
+	g.flow.DropAll()
 	revokeErr := g.revoke(ctx)
 
 	g.mu.Lock()
@@ -132,11 +156,30 @@ func (g *GitHub) Disconnect(ctx context.Context) error {
 	g.gen++
 	g.source, g.login = nil, ""
 
-	if err := g.store.DeleteOAuthToken(ctx, githubForge); err != nil {
-		return fmt.Errorf("oauth: delete token: %w", err)
+	if err := remove(ctx); err != nil {
+		return err
 	}
 
 	return revokeErr
+}
+
+// Epoch changes on every disconnect. Read it before asking GitHub about
+// something that is about to be stored, and pass it to UnlessDisconnected.
+func (g *GitHub) Epoch() uint64 { return g.flow.Epoch() }
+
+// UnlessDisconnected runs save unless there has been a disconnect since the
+// epoch was read, and then answers ErrNotConnected. save runs under the
+// connection's lock, so a disconnect either removes what it stored or stops it,
+// and it must not call back into the connection.
+func (g *GitHub) UnlessDisconnected(since uint64, save func() error) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.flow.Epoch() != since {
+		return ErrNotConnected
+	}
+
+	return save()
 }
 
 // revoke deletes the App's grant for the linked user (DELETE

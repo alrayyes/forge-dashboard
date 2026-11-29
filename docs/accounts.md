@@ -303,9 +303,9 @@ and puts focus on that input. The page holds no copy of those rules.
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
   `githubLogin`. Signing in again replaces the link without disconnecting
   first. Disconnect asks GitHub to revoke the App's grant, so the
-  access and refresh token stop working at once, then removes the link and
-  leaves a saved token and the installation alone. If GitHub can't be reached
-  or refuses, the link is still removed, Settings is told the grant was not
+  access and refresh token stop working at once, then removes
+  [everything saved for GitHub](#disconnecting). If GitHub can't be reached
+  or refuses, everything is still removed, the answer says the grant was not
   revoked, and nothing is retried: revoke it by hand under GitHub's Settings,
   Applications, Authorized GitHub Apps. Each repo is read through the
   installation's token and narrowed to the ones your account can read; with no
@@ -336,11 +336,12 @@ scope(s): [read:user]`, before it was added to the token.
 - **Linked account** (operator opt-in): if this deployment has a Forgejo
   OAuth client configured, you can link your account instead of pasting a token
   ([setup](configuration.md#forgejo-oauth)). The access token renews itself and
-  wins over a pasted token while the account is linked. Disconnect, and the
-  pasted token is used again. Forgejo has no token revocation endpoint, so
-  Disconnect only deletes the dashboard's copy: the grant stays valid at the
-  instance until you remove it under Settings, Applications, Authorized OAuth2
-  Applications. Tokens are stored encrypted and are never in
+  wins over a pasted token while the account is linked. Disconnect removes
+  [everything saved for Forgejo](#disconnecting). Forgejo has no token
+  revocation endpoint, so Disconnect only deletes the dashboard's copy: the
+  grant stays valid at the instance until you remove it under Settings,
+  Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
+  are never in
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
   `forgejoOAuthConnected`. Signing in again replaces the link without
   disconnecting first. Saving settings can't change the instance URL while
@@ -351,3 +352,20 @@ scope(s): [read:user]`, before it was added to the token.
   that account's public repositories on the configured instance,
   unauthenticated — same trade-off as GitHub's username mode. Verified
   against a real Forgejo instance's `GET /users/<username>/repos`.
+
+### Disconnecting
+
+Disconnect (`DELETE /api/v1/connections/github` or
+`DELETE /api/v1/connections/forgejo`) removes everything saved for that forge,
+however it was set up: the linked account, a pasted token and the username, for
+GitHub every App installation, and for Forgejo the instance address and the
+Client ID you gave. There is no fallback to an earlier credential. The
+dashboard stops reading that forge at once, and a sign-in you started before
+can't be finished. The other forge isn't touched.
+
+Nothing is deleted on the forge itself. The GitHub App stays installed, a
+Forgejo grant stays valid until you remove it there, and webhooks stay on their
+repositories. The dashboard keeps its webhook token and secret, which both
+forges share, and your per-repository choices (ignored repositories,
+auto-update and so on), so they apply again if you reconnect. Remove the hooks
+by hand if you aren't coming back.

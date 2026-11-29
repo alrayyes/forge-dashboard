@@ -153,13 +153,8 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 		// Read before FinishWith, which uses the attempt up.
 		to := deps.ForgejoOAuth.ReturnFor(state)
 
-		var creds settings.Credentials
-
 		_, _, err := deps.ForgejoOAuth.FinishWith(r.Context(), state, code, func(ctx context.Context, link oauth.Link) error {
-			var saveErr error
-			creds, saveErr = saveForgejoLink(ctx, deps.SettingsStore, link)
-
-			return saveErr
+			return saveForgejoLink(ctx, deps.SettingsStore, link)
 		})
 		if err != nil {
 			redirectSignInError(w, r, to, forgejoForge, setupErrorFor(forgejoForge, err))
@@ -167,7 +162,7 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		deps.Service.Ensure(deps.AppContext, deps.BuildSources(creds))
+		rebuildSources(r.Context(), deps)
 		redirectSignedIn(w, r, to)
 	}
 }
@@ -183,11 +178,11 @@ func loadSettings(ctx context.Context, store *settings.Store) (settings.Credenti
 }
 
 // saveForgejoLink stores a finished sign-in with the settings that name it, in
-// one write, and returns those settings. On any error nothing has changed.
-func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) (settings.Credentials, error) {
+// one write. On any error nothing has changed.
+func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) error {
 	creds, err := loadSettings(ctx, store)
 	if err != nil {
-		return creds, err
+		return err
 	}
 
 	// A pasted token was issued by the instance saved with it. Pointing the
@@ -201,22 +196,27 @@ func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link
 	stored := settings.OAuthLink{Forge: forgejoForge, Instance: link.Instance, ClientID: link.ClientID, Token: link.Token}
 
 	if err := store.SaveOAuthLink(ctx, stored, creds); err != nil {
-		return creds, fmt.Errorf("api: save the link: %w", err)
+		return fmt.Errorf("api: save the link: %w", err)
 	}
 
-	return creds, nil
+	return nil
 }
 
-// handleForgejoConnectionDelete answers DELETE /api/v1/connections/forgejo.
+// handleForgejoConnectionDelete answers DELETE /api/v1/connections/forgejo. It
+// removes everything saved for Forgejo, however it was configured. Forgejo has
+// no revocation endpoint, so the grant stays on the instance.
 func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		remove := func(ctx context.Context) error {
+			return deps.SettingsStore.DisconnectForge(ctx, forgejoForge)
+		}
+
+		// With no OAuth client there is no connection to end, only what is saved.
 		var err error
 		if deps.ForgejoOAuth != nil {
-			err = deps.ForgejoOAuth.Disconnect(r.Context())
+			err = deps.ForgejoOAuth.DisconnectWith(r.Context(), remove)
 		} else {
-			// No OAuth client is configured any more, but a pair saved while
-			// there was one still has to be removable.
-			err = deps.SettingsStore.DeleteOAuthToken(r.Context(), forgejoForge)
+			err = remove(r.Context())
 		}
 
 		if err != nil {
@@ -225,31 +225,7 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		creds, err := deps.SettingsStore.Get(r.Context())
-		if errors.Is(err, settings.ErrNotFound) {
-			w.WriteHeader(http.StatusNoContent)
-
-			return
-		}
-
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load existing settings"))
-
-			return
-		}
-
-		// With a pasted token saved, the dashboard goes back to it and needs the
-		// instance. Without one, the URL and name only belonged to the link.
-		if !fallsBackToPastedToken(creds) {
-			creds.ForgejoURL, creds.ForgejoUsername, creds.ForgejoToken = "", "", ""
-			if err := deps.SettingsStore.Set(r.Context(), creds); err != nil {
-				writeJSON(w, http.StatusInternalServerError, errorBody("could not save settings"))
-
-				return
-			}
-		}
-
-		deps.Service.Ensure(deps.AppContext, deps.BuildSources(creds))
+		rebuildSources(r.Context(), deps)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -302,16 +278,6 @@ func keepsLinkedInstance(ctx context.Context, w http.ResponseWriter, deps Deps, 
 	}
 
 	return true
-}
-
-// disconnectKeepsPastedToken is whether unlinking an account leaves a pasted
-// token in use (ticket #3951's fifth criterion). The one place to change if the
-// owner decides there is no fallback: false makes Disconnect clear the token
-// along with the URL and name.
-const disconnectKeepsPastedToken = true
-
-func fallsBackToPastedToken(creds settings.Credentials) bool {
-	return disconnectKeepsPastedToken && creds.ForgejoToken != ""
 }
 
 // sameInstance compares two instance addresses the way the OAuth code stores
