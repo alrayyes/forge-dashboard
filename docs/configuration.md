@@ -348,10 +348,9 @@ To use it:
    [When advisories can't be read](main-branches.md#when-advisories-cant-be-read)),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
-   plus **Administration (Read-only)** for the events that report a branch rule
-   changing;
-   Metadata (read)
-   comes along automatically. (GitHub also
+   plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
+   results; plus **Administration (Read-only)** for the events that report a
+   branch rule changing; Metadata (read) comes along automatically. (GitHub also
    has an _organization_ Webhooks permission; that is not the one.) An
    installation has no role on a repo, so the dashboard tries a repo
    wherever listing its webhooks works. That proves read access only; write
@@ -370,11 +369,12 @@ To use it:
    current](#github-account-sign-in). GitHub documents a
    [permission for each
    event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
-   That is Contents for `push` and `release`, Metadata for `repository`,
+   That is Checks for `check_run`, Commit statuses for `status`, Contents for
+   `push` and `release`, Metadata for `repository`,
    Dependabot alerts for `dependabot_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
-   `workflow_run`. An installation made before Administration was listed has to
-   approve it, as in step 1.
+   `workflow_run`. An installation made without one of these, Administration
+   say, has to add and approve it, as in step 1.
 2. Generate a private key on the App's own settings page, then
    base64-encode the downloaded `.pem`: `base64 -w0 your-key.pem`.
 3. Set `GITHUB_APP_ID` (the numeric ID the App's settings page shows)

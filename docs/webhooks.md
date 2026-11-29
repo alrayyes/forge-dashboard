@@ -129,11 +129,11 @@ back to the next poll. A pull request has no such delivery until its
 rerun ends, so the CI poll looks for one itself (see
 [Rate limits](rate-limits.md#how-the-ci-poll-spends-the-budget)).
 
-A workflow run GitHub holds for approval
-[has no check run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks),
-so **Check runs** can't report the hold and the hook subscribes to **Workflow
-runs** too. Check suites and Workflow jobs are left out: check runs already
-report what they would.
+A workflow run GitHub holds for approval creates no check run: one has been seen
+to finish as `action_required` while the rollup held only the check that did run.
+So **Check runs** can't report the hold, and the hook subscribes to **Workflow
+runs** too. Check suites and
+Workflow jobs are left out: check runs already report what they would.
 
 Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 [**Release**](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
