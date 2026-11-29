@@ -73,7 +73,7 @@ One pull request per group, in this order. Each group is its own ticket (named i
 
 ## 9. Idle mode (#2016)
 
-- [ ] 9.1 Failing tests with a fake clock: idle for the period → the scheduled refresh doesn't run; first request after → one incremental refresh; a webhook during idle still refreshes; an SSE stream alone does not count as activity (pin whichever rule the PR chooses and say why); a forced refresh during idle runs immediately.
+- [ ] 9.1 Failing tests with a fake clock: idle for the period → the scheduled refresh doesn't run; first request after → one full refresh; a webhook during idle still refreshes; an SSE stream alone does not count as activity (pin whichever rule the PR chooses and say why); a forced refresh during idle runs immediately.
 - [ ] 9.2 Add the `activity` tracker as middleware at the composition root, touched by session and API-token requests; give `Run` an idle check. Verify: the tests pass; `go test -race ./...`.
 - [ ] 9.3 Update `docs/configuration.md` and `docs/rate-limits.md`. Verify: `full` refreshes over a night of idle, before/after.
 

@@ -31,10 +31,12 @@ SHALL stay opaque to the core.
 
 ### Requirement: Dependencies point inwards
 
-The core that applies facts SHALL NOT import a forge adapter or an HTTP package.
-The continuous integration pipeline SHALL fail when it does.
+The core, `internal/dashboard` and any package holding apply, SHALL NOT directly
+import a forge adapter or an HTTP package. The continuous integration pipeline
+SHALL fail when it does.
 
 #### Scenario: Forbidden import
 
-- **WHEN** a change makes the core import a forge adapter or an HTTP package
+- **WHEN** a change makes the core directly import a forge adapter or an HTTP
+  package
 - **THEN** the pipeline fails

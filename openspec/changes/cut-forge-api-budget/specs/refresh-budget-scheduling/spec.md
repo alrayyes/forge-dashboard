@@ -27,7 +27,7 @@ While every tracked repo has a healthy webhook and every forge's last fetch work
 
 ### Requirement: Background work leaves a reserve for user actions
 
-On a forge that reports a budget, a background full refresh, poll or hook-maintenance call SHALL NOT start when it would take the remaining budget to or under the reserve; a scoped webhook refresh is held only when the budget is spent. A user's Merge, Update branch, bot rebase, Close, Enable auto-merge or queued action SHALL still run. A forge that reports no budget has no reserve.
+On a forge that reports a budget, a background full refresh, poll or hook-maintenance call SHALL NOT start when it would take the remaining budget to or under the reserve; a scoped webhook refresh is also held at the reserve, and runs after the budget resets. A user's Merge, Update branch, bot rebase, Close, Enable auto-merge or queued action SHALL still run. A forge that reports no budget has no reserve.
 
 #### Scenario: Budget at the reserve
 
