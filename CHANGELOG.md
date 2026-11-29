@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.145.0](https://github.com/alrayyes/forge-dashboard/compare/v9.144.1...v9.145.0) (2026-11-29)
+
+
+### Features
+
+* **settings:** connect GitHub or Forgejo from Connections ([#5312](https://github.com/alrayyes/forge-dashboard/issues/5312)) ([475c8ca](https://github.com/alrayyes/forge-dashboard/commit/475c8ca5d0d5b5e6b2e5e9e0b79ae5dc46483250))
+
+
+### Bug Fixes
+
+* **forgejo:** rerun a failed job inside a cancelled run ([#5314](https://github.com/alrayyes/forge-dashboard/issues/5314)) ([179e21f](https://github.com/alrayyes/forge-dashboard/commit/179e21f7259c0f671faa8eb7caed41188ddbdec7)), closes [#5297](https://github.com/alrayyes/forge-dashboard/issues/5297)
+
 ## [9.144.1](https://github.com/alrayyes/forge-dashboard/compare/v9.144.0...v9.144.1) (2026-11-29)
 
 
