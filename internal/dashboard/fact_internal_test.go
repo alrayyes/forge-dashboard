@@ -244,6 +244,16 @@ func TestApply_HeldFacts(t *testing.T) {
 		"an older read that no longer lists the repo": {read: completeRead(5, func(r *Result) {
 			r.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/b"}}
 		}), kept: true},
+		"a later read where only another repo's pull request has the commit": {read: completeRead(6, func(r *Result) {
+			r.PullRequests = []PullRequest{{Forge: ForgeGitHub, Repo: "o/b", Number: 9, HeadSHA: "abcdef0123456789"}}
+		})},
+		"a later read where only another repo's main tip is the commit": {read: completeRead(6, func(r *Result) {
+			r.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b", Commit: &MainBranchCommit{SHA: "abcdef0"}}}
+		})},
+		"another forge's late complete read": {read: lateRead{seq: 6, read: forgeRead{forge: ForgeForgejo, asked: true, result: Result{
+			Health: ForgeHealth{Forge: ForgeForgejo, Reachable: true},
+			Repos:  []Repo{{Forge: ForgeForgejo, FullName: "o/a"}},
+		}}}, kept: true},
 		"a day": {read: pollRead{forge: ForgeGitHub, seq: 6}, after: 24 * time.Hour},
 		"the repo untracked": {read: completeRead(6, func(r *Result) {
 			r.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/b"}}

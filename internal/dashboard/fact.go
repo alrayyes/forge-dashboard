@@ -143,8 +143,6 @@ func named(f Fact) Item {
 	switch f.Kind {
 	case FactPullRequestChanged, FactPullRequestReopened, FactReview:
 		return Item{ItemPullRequest, f.Repo, f.Number}
-	case FactIssueChanged:
-		return Item{ItemIssueRow, f.Repo, f.Number}
 	case FactComment:
 		return Item{ItemUnknown, f.Repo, f.Number}
 	default:
