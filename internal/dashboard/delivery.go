@@ -29,11 +29,13 @@ type RepoChange struct {
 // key can be the same: those all hold a slash.
 const allRepos = "*"
 
-// RefreshDebounced is Refresh for a webhook delivery, held back and merged with
-// others like it as RefreshRepoDebounced does for one repository. It reports
-// false once the Aggregator's owner has ended.
+// RefreshDebounced is the scheduled refresh asked for by a webhook delivery,
+// held back and merged with others like it as RefreshRepoDebounced does for one
+// repository. Nobody is waiting for it, so it leaves a forge at its reserve
+// alone, for the schedule to read after the reset, and it may skip unchanged
+// repositories. It reports false once the Aggregator's owner has ended.
 func (a *Aggregator) RefreshDebounced(ctx context.Context) bool {
-	return a.debounce.Submit(ctx, allRepos, func() { a.Refresh(ctx) })
+	return a.debounce.Submit(ctx, allRepos, func() { a.refreshBackground(ctx) })
 }
 
 // FactForgetter is a Source that remembers answers between reads, and can drop
