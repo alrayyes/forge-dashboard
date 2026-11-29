@@ -81,7 +81,9 @@ redraw (#5255).
   what changed and what needs fetching.
 - Reading a forge's payload or event name happens in that forge's adapter, not
   in the HTTP layer.
-- Dependencies point inwards: the core imports no adapter and no HTTP code.
+- Dependencies point inwards: the core imports no adapter and no HTTP code. CI
+  checks its direct imports. The API call counters it already uses import
+  `net/http` themselves, and stay.
 - Facts are plain data that can be serialised, and enter through one port. That
   keeps open running webhook receipt as its own service later.
 

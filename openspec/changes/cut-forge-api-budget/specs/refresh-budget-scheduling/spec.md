@@ -41,7 +41,7 @@ On a forge that reports a budget, a background full refresh, poll or hook-mainte
 
 ### Requirement: Background refreshes rest when nobody is using the dashboard
 
-When no browser session or API client has made a request for the idle period, the next background full refresh SHALL be skipped or slowed. On the first request after that, one incremental refresh SHALL run to catch up. Webhook-driven refreshes SHALL still run.
+When no browser session or API client has made a request for the idle period, the next background full refresh SHALL be skipped or slowed. On the first request after that, one full refresh SHALL run to catch up. Webhook-driven refreshes SHALL still run.
 
 #### Scenario: Idle
 
@@ -51,4 +51,4 @@ When no browser session or API client has made a request for the idle period, th
 #### Scenario: Return
 
 - **WHEN** a request arrives after an idle period
-- **THEN** one incremental refresh runs
+- **THEN** one full refresh runs

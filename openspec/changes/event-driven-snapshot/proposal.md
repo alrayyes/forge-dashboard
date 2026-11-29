@@ -50,10 +50,11 @@ forge budget is a likely benefit, not the goal.
 - Builds on `cut-forge-api-budget` (debounce, incremental refresh, refresh
   scheduling). Reconcile the two before writing specs, including the catch-up
   after a rest, which that change calls incremental and the code runs as full.
-- Starts after `split-frontend-by-feature`. That change already owns the
+- The backend steps do not wait for `split-frontend-by-feature`. Page work,
+  including the web app side of #5255, does. That change already owns the
   forge-agnostic frontend (its section 4); this one does not plan a second
   version. It also has the API send answers per row instead of capability flags
-  (#5235, #5236, #5248), which this one relies on.
+  (#5235, #5236, #5248), which showing event facts relies on.
 
 ## Out of scope
 
