@@ -77,20 +77,23 @@ redraw (#5255).
 
 ### Ports and adapters
 
-- `apply` does no I/O. It takes stored state and a fact, and returns what
-  changed and what needs fetching.
+- `apply` does no I/O. It takes stored state and a fact or a read, and returns
+  what changed and what needs fetching.
 - Reading a forge's payload or event name happens in that forge's adapter, not
   in the HTTP layer.
 - Dependencies point inwards: the core imports no adapter and no HTTP code.
 - Facts are plain data that can be serialised, and enter through one port. That
   keeps open running webhook receipt as its own service later.
 
+These are targets. Today some parsing sits in `internal/api` and event names are
+matched in the core; each moves as its kind is translated.
+
 No message broker now. The port is served in process, and a restart loses what
 is queued, which reconciliation already covers. A durable queue becomes worth
-its cost if receipt is split out, or if deliveries lost to restarts show up in
-the disagreement records. It would not replace reconciliation or the ordering
-rules: a delivery that never arrives is never queued, and the forge still sends
-them out of order.
+its cost if receipt is split out, or if lost deliveries show up in what
+reconciliation finds after restarts. It would not replace reconciliation or the
+ordering rules: a delivery that never arrives is never queued, and the forge may
+still send them out of order.
 
 ### Translate on the way in
 
@@ -141,20 +144,24 @@ confirm against real payloads.
 
 These rules apply to facts from events.
 
-| Case                          | Rule                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| Pull request or issue         | Apply only if the forge's `updatedAt` is newer                         |
-| Same time, different content  | Mark doubtful and fetch                                                |
-| Older fact, field not yet set | Mark doubtful and fetch                                                |
-| Check                         | Key by commit, source (app or workflow) and name                       |
-| Same run and attempt          | State only moves forward                                               |
-| Another run or attempt        | Later attempt of a run, or later start between runs; if unclear, fetch |
-| Commit status                 | Order by ID or timestamp                                               |
-| Check for an unknown head     | Hold it, or fetch                                                      |
-| New head commit               | Old checks no longer describe the row                                  |
-| Closed or deleted             | Stays removed against older facts and reads until a newer reopen       |
-| Unknown item                  | After a restart or once removal is forgotten, fetch, no create         |
-| Mergeable, behind, overall CI | Fetched, or computed from complete data only                           |
+| Case                          | Rule                                                                  |
+| ----------------------------- | --------------------------------------------------------------------- |
+| Pull request or issue         | Apply only if the forge's `updatedAt` is newer                        |
+| Same time, different content  | Mark doubtful and fetch                                               |
+| Older fact, field not yet set | Mark doubtful and fetch                                               |
+| Check                         | Key by commit, source (app or workflow), name, starting event and run |
+| Same run and attempt          | State only moves forward                                              |
+| Another run or attempt        | Replaces only what today's reads replace (below), else both are kept  |
+| Commit status                 | Order by ID or timestamp                                              |
+| Check for an unknown head     | Hold it, or fetch                                                     |
+| New head commit               | Old checks no longer describe the row                                 |
+| Closed or deleted             | Stays removed until a newer reopen, or until the removal is forgotten |
+| Unknown item                  | After a restart or once removal is forgotten, fetch, no create        |
+| Mergeable, behind, overall CI | Fetched, or computed from complete data only                          |
+
+Replacement follows `WithoutReplacedCancelled` on a pull request, which only
+drops a cancelled check that ran again, and `SupersededRuns` on a main branch.
+Where a payload can't tell, fetch.
 
 Delivery IDs may be used to drop duplicates early. Correctness does not depend
 on it.
@@ -198,8 +205,9 @@ forge, and a refresh recovers the same state.
 Each disagreement is recorded: which field, and which kind of fact last wrote
 it. Only items a refresh actually read are compared, so a skipped repository
 proves nothing. It counts as a disagreement only when the read describes the
-same version (same `updatedAt`, or same run and attempt); other differences are
-counted separately. A state that only moved forward is not a disagreement.
+same version (same `updatedAt`, or same run, attempt and state); other
+differences are counted separately. A state that only moved forward is not a
+disagreement.
 
 Known gap to close or accept, on GitHub: a lost check delivery can survive every
 incremental pass, because the probe stamp does not move. With healthy webhooks
