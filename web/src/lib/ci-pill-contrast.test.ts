@@ -11,8 +11,8 @@ import { readFileSync } from 'node:fs';
 // https://www.w3.org/TR/WCAG22/#contrast-minimum
 
 // The pill's rules live in CiPill.svelte; its :global() wrappers are dropped
-// so the selectors read as the browser gets them. They come first, as the rules
-// they were did.
+// so the selectors read as the browser gets them. They go after /style.css, the
+// order the page loads them in.
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
 const componentCss = (path: string) =>
@@ -20,7 +20,7 @@ const componentCss = (path: string) =>
     /:global\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g,
     '$1',
   );
-const css = componentCss('./ui/CiPill.svelte') + read('../style.css');
+const css = read('../style.css') + componentCss('./ui/CiPill.svelte');
 
 // The selectors whose colour is drawn on the pill: the counts, and the word,
 // which takes its state's colour (the Passed and Failed pills as well as the
