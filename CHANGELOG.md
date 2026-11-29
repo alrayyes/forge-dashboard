@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.147.0](https://github.com/alrayyes/forge-dashboard/compare/v9.146.0...v9.147.0) (2026-11-29)
+
+
+### Features
+
+* subscribe webhooks to what the board needs ([#5322](https://github.com/alrayyes/forge-dashboard/issues/5322)) ([8b0caca](https://github.com/alrayyes/forge-dashboard/commit/8b0cacafc21dbf0752d93c00c9c5b1c432428193)), closes [#5249](https://github.com/alrayyes/forge-dashboard/issues/5249)
+
 ## [9.146.0](https://github.com/alrayyes/forge-dashboard/compare/v9.145.0...v9.146.0) (2026-11-29)
 
 

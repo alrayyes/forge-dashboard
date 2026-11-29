@@ -620,6 +620,22 @@ func (s *Service) RefreshRepoDebounced(ctx context.Context, forge Forge, owner, 
 	return agg.RefreshRepoDebounced(ctx, forge, owner, name, fullName, attrs...)
 }
 
+// RefreshDebounced delegates to the Aggregator, reporting false when no
+// dashboard is running to refresh.
+func (s *Service) RefreshDebounced(ctx context.Context) bool {
+	agg := s.aggregator()
+
+	return agg != nil && agg.RefreshDebounced(ctx)
+}
+
+// Delivered delegates to the Aggregator, see Aggregator.Delivered. With none
+// running nothing is known about what is shown, so it reports true.
+func (s *Service) Delivered(c RepoChange) bool {
+	agg := s.aggregator()
+
+	return agg == nil || agg.Delivered(c)
+}
+
 // RecordDelivery delegates to the Aggregator — see Aggregator.RecordDelivery.
 // A no-op if none is running.
 func (s *Service) RecordDelivery(forge Forge, fullName, event string) {

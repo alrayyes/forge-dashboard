@@ -102,7 +102,12 @@ request or a comment but never to that pull request's checks finishing.
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
 | **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                         |
-| A commit landing outside an open pull request                                                   | not tracked                                        | Push                                                                                    |
+| A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
+| A release being published, edited, or removed                                                   | Releases                                           | Release (nothing shown uses it yet)                                                     |
+| A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                             |
+| A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                             |
+| A branch's up-to-date or required-check rule changing                                           | Branch protection rules, Repository rulesets       | not tracked                                                                             |
+| A workflow run held for approval, which has no check run                                        | Workflow runs                                      | not tracked                                                                             |
 | An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                  |
 
 GitHub splits CI into two separate events because it has two separate
@@ -124,11 +129,44 @@ back to the next poll. A pull request has no such delivery until its
 rerun ends, so the CI poll looks for one itself (see
 [Rate limits](rate-limits.md#how-the-ci-poll-spends-the-budget)).
 
-Forgejo's **Push** doesn't feed anything the dashboard displays on its
-own — there's no commit feed here — but it's cheap to include: a push to
-a pull request's head branch is normally caught by the preceding
-pull-request events already, and Push is a harmless second trigger for
-the same refresh in case that doesn't fire.
+A workflow run GitHub holds for approval creates no check run: one has been seen
+to finish as `action_required` while the rollup held only the check that did run.
+So **Check runs** can't report the hold, and the hook subscribes to **Workflow
+runs** too. Check suites and
+Workflow jobs are left out: check runs already report what they would.
+
+Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
+[**Release**](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
+which the hook subscribes to, but a Forgejo row shows no release, so the
+delivery is acknowledged and nothing is fetched. A repository event isn't
+added there.
+
+## Deliveries that fetch nothing
+
+Most deliveries refresh the repository they name. These are answered and fetch
+nothing, because nothing on the board can have changed:
+
+- a push of a tag, or to a branch that isn't the default branch and isn't any
+  listed pull request's head or base (GitHub; a Forgejo push always refreshes);
+- a draft or pre-release release, unless it's the release the row shows;
+- a Dependabot alert's assignees changing;
+- a ruleset for tags, pushes or repositories;
+- a new or deleted rule for one named branch that nothing shown uses;
+- a workflow run that is in progress or succeeded, or one on a commit and branch
+  no row has;
+- a Forgejo release.
+
+Any other delivery about a repository that isn't on the board yet refreshes it.
+A delivery for a Dependabot alert, a branch rule or a held run first drops the
+answer the dashboard had cached for it, so the refresh reads it again.
+
+A repository that's renamed, transferred, deleted, or moved in or out of the
+archive refreshes everything instead of the one repository, because only a
+refresh of the whole list takes the old row off the board. It waits as other
+deliveries do, then runs as the scheduled refresh does: it may skip repositories
+that haven't changed, and it leaves a forge at its
+[reserve](rate-limits.md#a-reserve-for-your-own-actions) alone. It isn't queued
+for the reset. The first scheduled refresh after that picks the change up.
 
 ## A repo the dashboard can't fetch
 

@@ -1,0 +1,214 @@
+package github
+
+import (
+	"encoding/json"
+	"maps"
+	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+)
+
+type webhookRelease struct {
+	TagName    string `json:"tag_name"`
+	Draft      bool   `json:"draft"`
+	Prerelease bool   `json:"prerelease"`
+}
+
+type webhookRun struct {
+	Status         string `json:"status"`
+	Conclusion     string `json:"conclusion"`
+	HeadSHA        string `json:"head_sha"`
+	HeadBranch     string `json:"head_branch"`
+	HeadRepository struct {
+		FullName string `json:"full_name"`
+	} `json:"head_repository"`
+}
+
+type webhookRuleset struct {
+	Target string `json:"target"`
+}
+
+// webhookBody holds the keys that tell one kind of delivery from another.
+type webhookBody struct {
+	Action     string `json:"action"`
+	Ref        string `json:"ref"`
+	Before     string `json:"before"`
+	After      string `json:"after"`
+	Repository struct {
+		FullName      string `json:"full_name"`
+		DefaultBranch string `json:"default_branch"`
+	} `json:"repository"`
+	Release *webhookRelease `json:"release"`
+	Alert   *struct {
+		Advisory      json.RawMessage `json:"security_advisory"`
+		Vulnerability json.RawMessage `json:"security_vulnerability"`
+	} `json:"alert"`
+	Rule *struct {
+		Name string `json:"name"`
+	} `json:"rule"`
+	Ruleset     *webhookRuleset `json:"repository_ruleset"`
+	WorkflowRun *webhookRun     `json:"workflow_run"`
+}
+
+// WebhookChange reads what a push, release, Dependabot alert, branch rule,
+// workflow run or repository delivery moved. It reports false for every other delivery. The
+// kind comes from the body's own keys: the signature covers the body, not the
+// event header.
+func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
+	var p webhookBody
+	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
+		return dashboard.RepoChange{}, false
+	}
+	c := dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, DefaultBranch: p.Repository.DefaultBranch}
+	switch {
+	case p.WorkflowRun != nil:
+		p.WorkflowRun.addTo(&c)
+	case p.Release != nil:
+		p.Release.addTo(&c)
+	case p.Alert != nil && (p.Alert.Advisory != nil || p.Alert.Vulnerability != nil):
+		p.addAlert(&c)
+	case p.Rule != nil:
+		p.addRule(&c)
+	case p.Ruleset != nil:
+		p.Ruleset.addTo(&c)
+	case p.Ref != "" && p.Before != "" && p.After != "":
+		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
+			addFact(&c, dashboard.FactPush, branch, "")
+		}
+	case relists(p.Action, body):
+		c.Relisted = true
+	default:
+		return dashboard.RepoChange{}, false
+	}
+
+	return c, true
+}
+
+func addFact(c *dashboard.RepoChange, kind dashboard.FactKind, branch, commit string) {
+	c.Facts = append(c.Facts, dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Branch: branch, Commit: commit})
+}
+
+// addTo records what a workflow run says that check runs don't. They report a
+// run that is going or has passed; a run held for approval, or one that never
+// started, has none.
+func (run *webhookRun) addTo(c *dashboard.RepoChange) {
+	if run.Status == "in_progress" || run.Conclusion == "success" {
+		return
+	}
+	addFact(c, dashboard.FactCheck, "", run.HeadSHA)
+	if run.HeadRepository.FullName != c.Repo {
+		c.Unfiltered = true
+
+		return
+	}
+	addFact(c, dashboard.FactPush, run.HeadBranch, "")
+}
+
+// addTo records a release, naming the tag of one that is never listed as the
+// latest.
+func (r *webhookRelease) addTo(c *dashboard.RepoChange) {
+	addFact(c, dashboard.FactRelease, "", "")
+	if r.Draft || r.Prerelease {
+		c.UnlistedTag = r.TagName
+	}
+}
+
+// addAlert records a Dependabot alert, whose assignees show nowhere.
+func (p *webhookBody) addAlert(c *dashboard.RepoChange) {
+	if p.Action != "assignees_changed" {
+		addFact(c, dashboard.FactAdvisory, "", "")
+	}
+}
+
+// addRule records a protection rule. An edited one may have covered other
+// branches before and the delivery doesn't say which, so it names none.
+func (p *webhookBody) addRule(c *dashboard.RepoChange) {
+	name := p.Rule.Name
+	if p.Action == "edited" {
+		name = ""
+	}
+	addFact(c, dashboard.FactBranchRule, name, "")
+}
+
+// repositoryKeys are the top-level keys a repository delivery can have.
+var repositoryKeys = map[string]bool{
+	"action": true, "changes": true, "repository": true, "sender": true,
+	"organization": true, "installation": true, "enterprise": true,
+}
+
+// relists reports whether a delivery is a repository one that changes which
+// repositories there are. Stars, labels, discussions and more share its action
+// names, so it is told by having no subject but the repository: any other key
+// rules it out.
+func relists(action string, body []byte) bool {
+	switch action {
+	case "renamed", "transferred", "archived", "unarchived", "deleted":
+	default:
+		return false
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(body, &keys); err != nil {
+		return false
+	}
+	for key := range keys {
+		if !repositoryKeys[key] {
+			return false
+		}
+	}
+
+	return true
+}
+
+// addTo records a ruleset change. Which branches a ruleset covers takes its
+// conditions to work out, so none is named. The other targets rule nothing a
+// row shows.
+func (r *webhookRuleset) addTo(c *dashboard.RepoChange) {
+	switch r.Target {
+	case "tag", "push", "repository":
+	default:
+		addFact(c, dashboard.FactBranchRule, "", "")
+	}
+}
+
+// Forget implements dashboard.FactForgetter: it drops the remembered answers a
+// delivery makes stale, so the fetch it causes asks again.
+func (c *Client) Forget(f dashboard.Fact) {
+	switch f.Kind {
+	case dashboard.FactAdvisory:
+		owner, name, _ := strings.Cut(f.Repo, "/")
+		key := c.advisoryKey(owner, name)
+		c.advisories.cache.ExpireKey(key)
+		c.advisories.lists.ExpireKey(key)
+	case dashboard.FactBranchRule:
+		c.requiredChecks.forgetRules(f.Repo + "@")
+		c.upToDate.Forget(f.Repo + "@")
+	case dashboard.FactCheck:
+		c.requiredChecks.forgetHeld(f.Commit)
+	default:
+	}
+}
+
+// Forget implements dashboard.FactForgetter for every installation: they are
+// few, and one that remembers nothing of the repository has nothing to drop.
+func (m *Multi) Forget(f dashboard.Fact) {
+	for _, member := range m.members {
+		if forgetter, ok := member.Source.(dashboard.FactForgetter); ok {
+			forgetter.Forget(f)
+		}
+	}
+}
+
+// forgetRules drops the required contexts of every branch whose key starts with
+// prefix, and which commits had all of theirs: a new rule may ask for more.
+func (r *requiredChecks) forgetRules(prefix string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	maps.DeleteFunc(r.contexts, func(key string, _ requiredContexts) bool { return strings.HasPrefix(key, prefix) })
+	clear(r.complete)
+}
+
+func (r *requiredChecks) forgetHeld(sha string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.held, sha)
+}

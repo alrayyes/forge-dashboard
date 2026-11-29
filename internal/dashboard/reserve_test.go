@@ -232,3 +232,34 @@ func TestReserve_ActivityWake_AtTheReserve_Refreshes(t *testing.T) {
 
 	require.Eventually(t, func() bool { return src.fetchCallCount() == 2 }, 5*time.Second, time.Millisecond)
 }
+
+// A repository delivery refreshes everything, and nobody is waiting for it.
+func TestReserve_RefreshDebounced_AtTheReserve_LeavesTheForgeAlone(t *testing.T) {
+	t.Parallel()
+
+	for _, which := range []budget{graphQL, rest} {
+		t.Run(string(which), func(t *testing.T) {
+			t.Parallel()
+
+			for name, tc := range map[string]struct{ remaining, fetches int }{
+				"at the reserve": {reserved, 1},
+				"above it":       {reserved + 100, 6},
+			} {
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					clock := newFakeTimers()
+					src := newBudgetSource(which, tc.remaining)
+					agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.Now), dashboard.WithDebounceTimer(clock.After))
+					agg.Refresh(t.Context())
+
+					for range 5 {
+						require.True(t, agg.RefreshDebounced(t.Context()))
+						clock.Advance(40 * time.Second)
+					}
+
+					assert.Equal(t, tc.fetches, src.fetchCallCount())
+				})
+			}
+		})
+	}
+}

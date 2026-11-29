@@ -349,8 +349,9 @@ To use it:
    [When advisories can't be read](main-branches.md#when-advisories-cant-be-read)),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
-   Metadata (read)
-   comes along automatically. (GitHub also
+   plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
+   results; plus **Administration (Read-only)** for the events that report a
+   branch rule changing; Metadata (read) comes along automatically. (GitHub also
    has an _organization_ Webhooks permission; that is not the one.) An
    installation has no role on a repo, so the dashboard tries a repo
    wherever listing its webhooks works. That proves read access only; write
@@ -359,6 +360,22 @@ To use it:
    until the owner accepts it on the installation's page, and the App has
    the old permissions until then. A refused action reads "Resource not
    accessible by integration" until you accept it.
+   The dashboard puts these events on each repository's webhook itself:
+   `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
+   `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
+   `issue_comment`, `release`, `repository`, `dependabot_alert`,
+   `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
+   subscribe the App's own webhook to them, or each change is delivered twice;
+   it needs only the two events under [Keeping the list
+   current](#github-account-sign-in). GitHub documents a
+   [permission for each
+   event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
+   That is Checks for `check_run`, Commit statuses for `status`, Contents for
+   `push` and `release`, Metadata for `repository`,
+   Dependabot alerts for `dependabot_alert`, Administration for
+   `branch_protection_rule` and `repository_ruleset`, and Actions for
+   `workflow_run`. An installation made without one of these, Administration
+   say, has to add and approve it, as in step 1.
 2. Generate a private key on the App's own settings page, then
    base64-encode the downloaded `.pem`: `base64 -w0 your-key.pem`.
 3. Set `GITHUB_APP_ID` (the numeric ID the App's settings page shows)
