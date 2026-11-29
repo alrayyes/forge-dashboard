@@ -19,6 +19,10 @@ type board struct {
 	// into the snapshot. A full refresh that started before it holds older data
 	// for that repo and must not replace the newer (#966).
 	scopedSeq map[repoKey]uint64
+	// polled is scopedSeq for what a CI poll answered, per pull request: it
+	// asked about nothing else, so a full refresh that started before it still
+	// brings the rest of the repo (#5261). Keyed by pullRequestKey.
+	polled map[string]pollAnswer
 	// branchSeq is scopedSeq for the default branch row alone. A scoped refresh
 	// whose branch read failed wrote no row, so it leaves this one behind and a
 	// full read newer than the row on show can still replace it.
@@ -55,6 +59,7 @@ func newBoard() board {
 	return board{
 		snap:         newEmptySnapshot(),
 		scopedSeq:    make(map[repoKey]uint64),
+		polled:       make(map[string]pollAnswer),
 		branchSeq:    make(map[repoKey]uint64),
 		fullSeq:      make(map[Forge]uint64),
 		unread:       make(map[repoKey]bool),
@@ -69,6 +74,7 @@ func newBoard() board {
 // never edited in place.
 func (b board) clone() board {
 	b.scopedSeq = maps.Clone(b.scopedSeq)
+	b.polled = maps.Clone(b.polled)
 	b.branchSeq = maps.Clone(b.branchSeq)
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
@@ -77,6 +83,13 @@ func (b board) clone() board {
 	b.settled = maps.Clone(b.settled)
 
 	return b
+}
+
+// pollAnswer is a pull request a CI poll answered for, open or closed, and the
+// fetchSeq of that poll.
+type pollAnswer struct {
+	repo repoKey
+	seq  uint64
 }
 
 // change is one thing that can happen to a board.
@@ -276,7 +289,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	asRead := slices.Clone(snap.PullRequests)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
-	b.snap = b.keepNewerScopedRepos(snap, previous, c.seq)
+	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 
@@ -303,7 +316,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	snap := replaceForge(previous, forge, r)
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
-	snap = b.keepNewerScopedRepos(snap, previous, c.seq)
+	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
@@ -322,8 +335,29 @@ func (b *board) keepLaterGood(good map[Forge]time.Time) {
 	}
 }
 
+// keepNewerPolls is snap with each pull request a CI poll answered for after
+// the fetch numbered seq began as current has it: the poll's row, or gone when
+// the poll found it closed. Every other row is snap's.
+func (b board) keepNewerPolls(snap, current Snapshot, seq uint64) Snapshot {
+	newer := func(pr PullRequest) bool {
+		return b.polled[pullRequestKey(pr.Forge, pr.Repo, pr.Number)].seq > seq
+	}
+	prs := slices.DeleteFunc(slices.Clone(snap.PullRequests), newer)
+	for _, pr := range current.PullRequests {
+		if newer(pr) {
+			prs = append(prs, pr)
+		}
+	}
+	snap.PullRequests = prs
+	AnnotateStacks(snap.PullRequests)
+	sortByRecency(snap.PullRequests, snap.Issues)
+
+	return snap
+}
+
 // noteFullRead records which forges the full refresh with sequence number seq
-// read, and which of their repos it could not.
+// read, and which of their repos it could not. It forgets the poll answers
+// older than it on those forges: no read still to land is older than both.
 func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[repoKey]bool) {
 	for forge := range readForges {
 		b.fullSeq[forge] = max(b.fullSeq[forge], seq)
@@ -334,6 +368,7 @@ func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[r
 		}
 	}
 	maps.Copy(b.unread, unread)
+	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return readForges[a.repo.forge] && a.seq < seq })
 }
 
 // tooOld reports whether a scoped read that began at seq is older than a full
@@ -346,9 +381,16 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	if b.tooOld(c.forge, c.fullName, c.seq) {
 		return effects{overtaken: []string{c.fullName}}
 	}
-	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
+	b.mergeRepoRows(c.forge, c.fullName, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
 		return f == c.forge && repo == c.fullName
 	}, c.behind, at)
+	key := repoKey{c.forge, c.fullName}
+	b.scopedSeq[key] = c.seq
+	if c.branch != nil {
+		b.branchSeq[key] = c.seq
+	}
+	// The repo's rows are this read's now, not an earlier poll's.
+	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return a.repo == key })
 	fetched := map[string]bool{}
 	if c.branchOK {
 		fetched[c.fullName] = true
@@ -368,17 +410,10 @@ func mainBranchesOf(rows []MainBranch, forge Forge) []MainBranch {
 }
 
 // applyPoll leaves a repo alone that a newer scoped refresh has written since
-// the poll began: that fetch is fresher than this poll's answer.
+// the poll began, and a pull request a newer poll has answered for: those
+// fetches are fresher than this poll's answer.
 func (b *board) applyPoll(c pollRead, at time.Time) effects {
-	repos := make(map[string]struct{})
-	replaced := make(map[string]PullRequest)
-	closed := make(map[string]struct{})
-	for _, pr := range c.result.Pulls {
-		repos[pr.Repo], replaced[pullRequestKey(c.forge, pr.Repo, pr.Number)] = struct{}{}, pr
-	}
-	for _, ref := range c.result.Closed {
-		repos[ref.FullName], closed[pullRequestKey(c.forge, ref.FullName, ref.Number)] = struct{}{}, struct{}{}
-	}
+	repos, replaced, closed := b.pollAnswers(c)
 
 	eff := effects{coveredRepos: make(map[repoKey]bool)}
 	for _, repo := range slices.Sorted(maps.Keys(repos)) {
@@ -396,9 +431,12 @@ func (b *board) applyPoll(c pollRead, at time.Time) effects {
 				issues = append(issues, i)
 			}
 		}
+		key := repoKey{c.forge, repo}
+		prs := repoPullRequestsAfter(b.snap, c.forge, repo, replaced, closed)
+		b.notePolled(key, c.seq, prs, replaced, closed)
 		// The poll listed nothing, so it ends no removal hold.
-		b.mergeRepoRows(c.forge, repo, c.seq, nil, repoPullRequestsAfter(b.snap, c.forge, repo, replaced, closed), issues, func(Forge, string) bool { return false }, c.behind, at)
-		eff.coveredRepos[repoKey{c.forge, repo}] = true
+		b.mergeRepoRows(c.forge, repo, nil, prs, issues, func(Forge, string) bool { return false }, c.behind, at)
+		eff.coveredRepos[key] = true
 		eff.wrote = true
 	}
 	if eff.wrote {
@@ -408,9 +446,46 @@ func (b *board) applyPoll(c pollRead, at time.Time) effects {
 	return eff
 }
 
+// pollAnswers is what c answered that no newer poll has: the repos it speaks
+// of, the open pull requests by key, and each closed one's repository.
+func (b *board) pollAnswers(c pollRead) (repos map[string]struct{}, replaced map[string]PullRequest, closed map[string]string) {
+	repos, replaced, closed = make(map[string]struct{}), make(map[string]PullRequest), make(map[string]string)
+	answeredSince := func(key string) bool { return b.polled[key].seq > c.seq }
+	for _, pr := range c.result.Pulls {
+		if key := pullRequestKey(c.forge, pr.Repo, pr.Number); !answeredSince(key) {
+			repos[pr.Repo], replaced[key] = struct{}{}, pr
+		}
+	}
+	for _, ref := range c.result.Closed {
+		if key := pullRequestKey(c.forge, ref.FullName, ref.Number); !answeredSince(key) {
+			repos[ref.FullName], closed[key] = struct{}{}, ref.FullName
+		}
+	}
+
+	return repos, replaced, closed
+}
+
+// notePolled records what the poll numbered seq answered for in repo: each
+// closed pull request, and each answered one among prs, the repo's rows after
+// the poll. An answer for a pull request the board doesn't hold wrote nothing.
+func (b *board) notePolled(repo repoKey, seq uint64, prs []PullRequest, replaced map[string]PullRequest, closed map[string]string) {
+	note := func(key string) { b.polled[key] = pollAnswer{repo: repo, seq: seq} }
+	for _, pr := range prs {
+		key := pullRequestKey(pr.Forge, pr.Repo, pr.Number)
+		if _, answered := replaced[key]; answered {
+			note(key)
+		}
+	}
+	for key, in := range closed {
+		if in == repo.repo {
+			note(key)
+		}
+	}
+}
+
 // mergeRepoRows replaces forge/fullName's own entries with prs and issues,
 // leaving every other repo's untouched. listed is that of withoutHeld.
-func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]bool, at time.Time) {
+func (b *board) mergeRepoRows(forge Forge, fullName string, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]bool, at time.Time) {
 	current := b.snap
 	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: at.UTC()}
 	for _, pr := range current.PullRequests {
@@ -429,10 +504,6 @@ func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *
 	sortByRecency(merged.PullRequests, merged.Issues)
 
 	b.snap = merged
-	b.scopedSeq[repoKey{forge, fullName}] = seq
-	if branch != nil {
-		b.branchSeq[repoKey{forge, fullName}] = seq
-	}
 }
 
 // finishScoped ends the stale marks a scoped refresh made untrue. fetched names
