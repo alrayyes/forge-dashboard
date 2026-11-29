@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.143.3](https://github.com/alrayyes/forge-dashboard/compare/v9.143.2...v9.143.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dashboard:** keep an older read from overwriting a newer one ([#5301](https://github.com/alrayyes/forge-dashboard/issues/5301)) ([803609d](https://github.com/alrayyes/forge-dashboard/commit/803609d16af1f510c5ecf1faef5a9cecaa733c6f)), closes [#5292](https://github.com/alrayyes/forge-dashboard/issues/5292)
+
 ## [9.143.2](https://github.com/alrayyes/forge-dashboard/compare/v9.143.1...v9.143.2) (2026-11-29)
 
 
