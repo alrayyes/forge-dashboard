@@ -242,12 +242,12 @@ func TestApply_ARepoReadEndsThePollAnswersOfItsOwnRepo(t *testing.T) {
 	polled := applyAll(applyBoard(), pollOf(3, nil,
 		PullRequestRef{FullName: "o/a", Number: 1}, PullRequestRef{FullName: "o/b", Number: 2}))
 
-	// The scoped read began before the full read did and lands after the poll.
+	// The scoped read began after the poll, the full read before both.
 	after := applyAll(polled,
-		repoRead{forge: ForgeGitHub, seq: 1, fullName: "o/b", pullRequests: []PullRequest{pull("o/b", 2, "scoped")}},
+		repoRead{forge: ForgeGitHub, seq: 4, fullName: "o/b", pullRequests: []PullRequest{pull("o/b", 2, "scoped")}},
 		fullReadOf(2, pull("o/a", 1, "read"), pull("o/b", 2, "read")))
 
-	assert.Equal(t, map[int]string{2: "read"}, titles(after.snap.PullRequests))
+	assert.Equal(t, map[int]string{2: "scoped"}, titles(after.snap.PullRequests))
 }
 
 func TestApply_PollAnswersAreForgottenOnceNoOlderReadCanLand(t *testing.T) {

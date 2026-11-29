@@ -10,6 +10,11 @@ import (
 // a removal, and the time go in; the new board and what happened come out. It
 // asks no forge, store or clock, so every rule about what a read may remove can
 // be shown with plain values.
+//
+// Reads overlap, and one rule orders them: each takes a number from fetchSeq as
+// it begins, and may not overwrite what a read with a larger number wrote.
+// scopedSeq, polled, branchSeq and fullSeq remember who wrote what. A repo a
+// full read listed only in part stays open whole to older reads (#5303).
 
 // board is the snapshot and what the ordering rules need to keep with it.
 type board struct {
@@ -359,8 +364,18 @@ func (b board) keepNewerPolls(snap, current Snapshot, seq uint64) Snapshot {
 
 // noteFullRead records which forges the full refresh with sequence number seq
 // read, and which of their repos it could not. It forgets the poll answers
-// older than it on those forges: no read still to land is older than both.
+// older than it on those forges: an older read of them is now dropped whole.
+// A repo it could not list stays open to older reads, so its answers are kept
+// until the next full read of the forge, those older than the last one going.
 func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[repoKey]bool) {
+	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool {
+		before := seq
+		if unread[a.repo] {
+			before = b.fullSeq[a.repo.forge]
+		}
+
+		return readForges[a.repo.forge] && a.seq < before
+	})
 	for forge := range readForges {
 		b.fullSeq[forge] = max(b.fullSeq[forge], seq)
 	}
@@ -370,7 +385,6 @@ func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[r
 		}
 	}
 	maps.Copy(b.unread, unread)
-	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return readForges[a.repo.forge] && a.seq < seq })
 }
 
 // tooOld reports whether a scoped read that began at seq is older than a full
@@ -379,20 +393,24 @@ func (b *board) tooOld(forge Forge, repo string, seq uint64) bool {
 	return seq < b.fullSeq[forge] && !b.unread[repoKey{forge, repo}]
 }
 
+// applyRepo writes the repo's rows as c read them, but for the pull requests a
+// poll begun after c has answered for.
 func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	if b.tooOld(c.forge, c.fullName, c.seq) {
 		return effects{overtaken: []string{c.fullName}}
 	}
+	previous := b.snap
 	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
 		return f == c.forge && repo == c.fullName
 	}, c.behind, at)
+	b.snap = b.keepNewerPolls(b.snap, previous, c.seq)
 	key := repoKey{c.forge, c.fullName}
 	b.scopedSeq[key] = c.seq
 	if c.branch != nil {
 		b.branchSeq[key] = c.seq
 	}
 	// The repo's rows are this read's now, not an earlier poll's.
-	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return a.repo == key })
+	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return a.repo == key && a.seq < c.seq })
 	fetched := map[string]bool{}
 	if c.branchOK {
 		fetched[c.fullName] = true
