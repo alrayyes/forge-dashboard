@@ -1,0 +1,287 @@
+import { SvelteMap } from 'svelte/reactivity';
+import { afterEach, expect, test } from 'vitest';
+import { createTitleHover } from '#lib/title-hover.js';
+import { createRowCells } from './index.js';
+
+// The board still builds the row's actions, status block and chips by hand and
+// puts them into the slots the status cell hands back.
+
+const cells = createRowCells({
+  ago: (iso) => iso,
+  titleHover: createTitleHover(),
+  prefetch: { enter: () => {}, leave: () => {} },
+});
+
+type Draw = Parameters<typeof cells.drawStatus>[1];
+
+const item = {
+  forge: 'github',
+  url: 'https://example.com/demo-owner/demo-repo/pull/7',
+};
+
+function props(over: Partial<Draw> = {}): Draw {
+  return {
+    item,
+    armed: false,
+    actions: false,
+    blockedReason: null,
+    closeLock: null,
+    merge: {
+      status: 'mergeable',
+      ci: 'success',
+      conflict: {},
+      earlier: '',
+    },
+    review: { item: {}, triggerId: 'review-pill-7', onOpen: () => {} },
+    ...over,
+  };
+}
+
+function draw(over: Partial<Draw> = {}) {
+  const meta = document.createElement('div');
+  meta.appendChild(document.createElement('span'));
+  document.body.appendChild(meta);
+  const slots = cells.drawStatus(meta, props(over));
+  return { meta, ...slots };
+}
+
+// Without Svelte's comment anchors and scoping classes.
+const markup = (el: Element) =>
+  el.outerHTML
+    .replace(/<!--.*?-->/g, '')
+    .replace(/ ?svelte-\w+/g, '')
+    .replace(/ class=""/g, '');
+
+afterEach(() => {
+  cells.destroy();
+  document.body.innerHTML = '';
+});
+
+test('draws the cell at the end of the row and hands back its slots', () => {
+  const { meta, cell, ciSlot, waitSlot, bar } = draw();
+
+  expect(meta.lastElementChild).toBe(cell);
+  expect(markup(cell)).toBe(
+    '<div class="status-cell">' +
+      '<div class="state-group"><div class="ci-slot"></div></div>' +
+      '<div class="wait-slot"></div></div>',
+  );
+  expect(ciSlot).toBe(cell.querySelector('.ci-slot'));
+  expect(waitSlot).toBe(cell.querySelector('.wait-slot'));
+  expect(bar).toBeNull();
+});
+
+test('an empty wait slot stays :empty', () => {
+  const { waitSlot } = draw();
+
+  expect(waitSlot.matches(':empty')).toBe(true);
+});
+
+test('keeps every part in its place, with the board appending last', () => {
+  const { cell, waitSlot, bar } = draw({
+    item: {
+      ...item,
+      awaitingWorkflowApproval: true,
+      autoMerge: { state: 'stopped', message: 'the forge gave up.' },
+    },
+    armed: true,
+    actions: true,
+    closeLock: { reason: 'No permission.' },
+    merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
+  });
+  const area = document.createElement('div');
+  area.className = 'status-area';
+  cell.insertBefore(area, waitSlot);
+  const queue = document.createElement('div');
+  queue.className = 'queue';
+  cell.appendChild(queue);
+
+  expect(cell.className.replace(/ svelte-\w+/, '')).toBe(
+    'status-cell status-cell-armed',
+  );
+  expect([...cell.children].map((c) => c.classList[0])).toEqual([
+    'state-group',
+    'approve-link',
+    'status-flags',
+    'auto-merge-status',
+    'status-area',
+    'wait-slot',
+    'row-action-bar',
+    'row-lock-cue',
+    'queue',
+  ]);
+  expect(bar).toBe(cell.querySelector('.row-action-bar'));
+  expect(bar?.childElementCount).toBe(0);
+});
+
+test('links out to the checks page while a run waits for approval', () => {
+  const { cell } = draw({
+    item: {
+      forge: 'github',
+      url: 'https://example.com/pull/7//',
+      awaitingWorkflowApproval: true,
+    },
+  });
+
+  const link = cell.querySelector('a') as HTMLElement;
+
+  expect(
+    Object.fromEntries(
+      [...link.attributes].map((a) => [
+        a.name,
+        a.value.replace(/ svelte-\w+/, ''),
+      ]),
+    ),
+  ).toEqual({
+    class: 'approve-link',
+    href: 'https://example.com/pull/7/checks',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    'aria-label': 'Approve on GitHub (opens the checks page in a new tab)',
+  });
+  expect(link.textContent).toBe('Approve on GitHub');
+});
+
+test.each([null, undefined, false])(
+  'draws no approve link when awaiting approval is %s',
+  (waiting) => {
+    const { cell } = draw({
+      item: { ...item, awaitingWorkflowApproval: waiting },
+    });
+
+    expect(cell.querySelector('a')).toBeNull();
+  },
+);
+
+test('a stopped auto-merge reads as a line led by the state', () => {
+  const { cell } = draw({
+    item: {
+      ...item,
+      autoMerge: { state: 'stopped', message: 'The forge turned it off.' },
+    },
+  });
+  const line = cell.querySelector('.auto-merge-status') as HTMLElement;
+
+  expect(markup(line)).toBe(
+    '<span class="auto-merge-status stopped"><strong>Stopped: </strong>' +
+      'GitHub turned it off.</span>',
+  );
+});
+
+test('says why Merge is blocked beside it, and marks a queued row', () => {
+  const { cell } = draw({
+    item: {
+      ...item,
+      autoMerge: { state: 'stopped', message: 'Turned off.' },
+      queued: { action: 'update_branch' },
+    },
+    blockedReason: 'Checks failed.',
+  });
+  const line = cell.querySelector('.auto-merge-status') as HTMLElement;
+
+  expect(markup(line)).toBe(
+    '<span class="auto-merge-status stopped no-chip">' +
+      '<strong>Stopped: </strong>Turned off.' +
+      '<span class="auto-merge-blocked"> Checks failed.</span></span>',
+  );
+});
+
+test.each([
+  null,
+  undefined,
+  { state: 'waiting', message: 'Waiting for checks.' },
+])('draws no stopped line for auto-merge %o', (autoMerge) => {
+  const { cell } = draw({ item: { ...item, autoMerge } });
+
+  expect(cell.querySelector('.auto-merge-status')).toBeNull();
+});
+
+test('a locked Close is said in words', () => {
+  const { cell } = draw({ closeLock: { reason: 'No permission.' } });
+
+  expect(markup(cell.querySelector('.row-lock-cue') as Element)).toBe(
+    '<span class="row-lock-cue row-action-note">' +
+      '<span class="row-action-note-reason">Close locked</span>' +
+      '<span class="row-action-note-next">No permission.</span></span>',
+  );
+});
+
+test.each(['', null, undefined])(
+  'a locked Close with reason %o says only that',
+  (reason) => {
+    const { cell } = draw({ closeLock: { reason } });
+
+    expect(markup(cell.querySelector('.row-lock-cue') as Element)).toBe(
+      '<span class="row-lock-cue row-action-note">' +
+        '<span class="row-action-note-reason">Close locked</span></span>',
+    );
+  },
+);
+
+test('the merge state and then the comment pill share one slot', () => {
+  const { cell } = draw({
+    merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
+    review: {
+      item: { reviewComments: 2 },
+      triggerId: 'review-pill-7',
+      onOpen: () => {},
+    },
+  });
+  const flags = cell.querySelector('.status-flags') as HTMLElement;
+
+  expect([...flags.children].map((c) => c.classList[0])).toEqual([
+    'merge-pill',
+    'pill-tip-host',
+  ]);
+});
+
+test('the comment pill alone makes the slot', () => {
+  const { cell } = draw({
+    review: {
+      item: { conversationComments: 1, reviewComments: null },
+      triggerId: 'review-pill-7',
+      onOpen: () => {},
+    },
+  });
+
+  expect(cell.querySelector('.status-flags')?.childElementCount).toBe(1);
+});
+
+test('a cell drawn from state stays as it was drawn', () => {
+  const facts = new SvelteMap([['state', 'stopped']]);
+  const live = {
+    ...item,
+    get autoMerge() {
+      return { state: facts.get('state') ?? '', message: 'Turned off.' };
+    },
+  };
+  const { cell } = draw({ item: live });
+
+  facts.set('state', 'waiting');
+
+  expect(cell.querySelector('.auto-merge-status')).not.toBeNull();
+});
+
+test('brings its own look, and goes with its row', async () => {
+  const { meta, cell, ciSlot, waitSlot, bar } = draw({
+    item: { ...item, awaitingWorkflowApproval: true },
+    actions: true,
+    merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
+  });
+  const style = (el: Element | null) => getComputedStyle(el as Element);
+
+  expect(style(cell).display).toBe('flex');
+  expect(style(cell.querySelector('.state-group')).gap).toBe('8px');
+  expect(style(cell.querySelector('.status-flags')).flexDirection).toBe(
+    'column',
+  );
+  expect(style(cell.querySelector('.approve-link')).whiteSpace).toBe('nowrap');
+  expect(style(waitSlot).zIndex).toBe('1');
+  expect(style(bar).display).toMatch(/contents|flex/);
+  expect(ciSlot.isConnected).toBe(true);
+
+  meta.remove();
+  cells.prune();
+
+  expect(meta.querySelector('.status-cell')).toBeNull();
+});

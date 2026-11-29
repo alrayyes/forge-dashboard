@@ -2280,17 +2280,6 @@ select.col-filter {
   color: transparent;
 }
 
-/* The CI slot (#1563): a running state and the outcome it leads to share one
-   box of one size, so a run turns into its result without the row moving. */
-.state-group {
-  flex: 1 1 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 /* The forge's own word for a check the page cannot grade, beside the Unknown
    label. It wraps on a narrow screen rather than pushing the row wider. */
 .pipeline-check-word {
@@ -2299,46 +2288,6 @@ select.col-filter {
   unicode-bidi: isolate;
   font-size: 0.71875rem;
   color: var(--ink-2);
-}
-.approve-link {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  font-size: 0.75rem;
-  color: var(--accent);
-  text-decoration: underline;
-  white-space: nowrap;
-}
-.approve-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-@media (width <= 760px) {
-  .approve-link {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
-/* One grid cell, possibly several pills — .row's own grid-template-columns
-   stays fixed regardless of how many of them a given row has anything to
-   say, the same reason .row-meta itself uses display:contents above. */
-/* The merge-state and comment pills share one slot after the CI pill. */
-.status-flags {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-}
-.status-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 /* What a pull request is waiting on or blocked by, in one place on the row
@@ -2402,20 +2351,8 @@ select.col-filter {
   }
 }
 
-/* Why an armed pull request hasn't merged: the state leads in bold text, so
-   it never rests on colour. */
-.auto-merge-status {
-  font-size: 0.75rem;
-  color: var(--ink);
-}
-/* #4601: from 761px the same words are the wait chip's stopped state, which
-   is content-sized and sits on the status pill's line. The phone card keeps
-   the text line, and draws neither the chip nor its slot. */
-@media (width > 760px) {
-  .auto-merge-status:not(.no-chip) {
-    display: none;
-  }
-}
+/* A stopped auto-merge is a text line on the phone card (StatusCell), which
+   draws neither the wait chip nor its slot (#4601). */
 @media (width <= 760px) {
   .wait-chip[data-state="stopped"],
   .wait-slot:has(> .wait-chip[data-state="stopped"]) {
@@ -2629,12 +2566,6 @@ select.col-filter {
   color: var(--ink-3);
   cursor: help;
 }
-/* The reason comes from the forge; a long unbroken one wraps in the cue
-   instead of pushing the row wider. */
-.row-lock-cue {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 /* Close pull request: an outlined danger button with a glyph, so it can't be
    taken for the dialog's own plain Close. Outlined, not filled, so it stays
    quiet until hovered. The confirm step keeps the warning tone. The same look
@@ -2650,11 +2581,6 @@ select.col-filter {
 .row-action.close:hover,
 .details-actions .row-action.close:hover {
   background: var(--critical-bg);
-}
-/* The row's one control. Beside the status on a wide screen the bar has no box
-   of its own; on a phone it is the card's last tier (see the phone rules). */
-.row-action-bar {
-  display: contents;
 }
 .row-action-group {
   position: relative;
@@ -3086,19 +3012,8 @@ select.col-filter {
   margin-left: 14px;
 }
 
-/* The waiting chip (#1229): one chip in a slot that takes room only
-   while a chip is in it (#4590). Icon
-   and words carry the state, never colour alone. */
-.wait-slot {
-  flex: 1 0 100%;
-  min-width: 0;
-  display: flex;
-  align-items: stretch;
-  height: 44px;
-  /* Above the row's stretched link, like every other control in the cell. */
-  position: relative;
-  z-index: 1;
-}
+/* The waiting chip (#1229): one chip in the status cell's slot. Icon and
+   words carry the state, never colour alone. */
 
 .wait-chip {
   position: relative;
@@ -3299,18 +3214,10 @@ select.col-filter {
 
 /* #4596: on a desktop the chip is a compact status, not a banner. It is as
    wide as its icon, label, detail and button, one line (the button's 30px)
-   tall, and the slot takes no room while it is empty at any width. The detail
-   gives way first (an ellipsis; the tooltip has the full sentence). The phone
-   card, 760px and narrower, keeps the full-width 59px slot above (#4590). */
+   tall. The detail gives way first (an ellipsis; the tooltip has the full
+   sentence). The phone card, 760px and narrower, keeps the full-width slot
+   StatusCell draws (#4590). */
 @media (width > 760px) {
-  .wait-slot {
-    flex: 0 1 auto;
-    max-width: 100%;
-    height: auto;
-  }
-  .wait-slot:empty {
-    display: none;
-  }
   .wait-chip {
     width: auto;
     height: auto;
@@ -3941,24 +3848,6 @@ footer a.mono:focus-visible {
     gap: 10px;
     flex-wrap: wrap;
   }
-  /* The chip sits in the card at its full width, and its button gets a
-     44px target. */
-  .status-cell {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  /* The slot (#1229) follows the pill and the lines under it in the markup,
-     so a chip reads as space below the status, not a gap above it (#3264),
-     and Tab never jumps back up. */
-  /* An empty slot is not drawn and reserves nothing (#4590): a card with no
-     chip is no taller than its content. A chip takes its 59px when the user's
-     own tap makes it appear, so the card grows once, downwards. */
-  .wait-slot {
-    height: 59px;
-  }
-  .status-cell > .wait-slot:empty {
-    display: none;
-  }
   /* An armed card's chip and its Cancel share a line, so the card is no
      taller than one with Merge (#4971). The slot's basis leaves just the
      button's width, so both wrap under the pills together. A stopped
@@ -3992,33 +3881,13 @@ footer a.mono:focus-visible {
   .attr-cluster:empty {
     display: none;
   }
-  .status-cell {
-    justify-content: flex-start;
-  }
-  .state-group {
-    flex: 0 0 auto;
-    /* It never shrinks, so without this a long CI pill sizes it past the
-       card and the pill's own max-width resolves against that (#5118). */
-    max-width: 100%;
-    justify-content: flex-start;
-  }
+  /* The chip's button gets a 44px target. */
   .wait-chip-action {
     min-width: 44px;
     min-height: 44px;
   }
-  /* The card's last tier: the one control after a hairline divider, the full
-     width and 44px tall (WCAG 2.5.5), with a locked Merge's reason beside
-     or under its label in place. */
-  .row-action-bar {
-    display: flex;
-    flex: 1 1 100%;
-    flex-flow: row wrap;
-    align-items: stretch;
-    gap: 8px;
-    margin-top: 4px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border);
-  }
+  /* In the card's last tier the control is 44px tall (WCAG 2.5.5), with a
+     locked Merge's reason beside or under its label in place. */
   /* Content-width, not a full-width slab (#3691): Merge and Update branch sit
      side by side and wrap when the card is too narrow for both. */
   .row-action-bar > .row-action {
@@ -5288,11 +5157,6 @@ button.pipeline-check-link:disabled {
   }
   .text-filter input[type="text"] {
     width: 160px;
-  }
-  /* The card's author and status share a line when the window is wide enough,
-     so the status is not a line further down. */
-  .status-cell {
-    flex: 1 1 260px;
   }
   .row {
     padding-block: 8px;

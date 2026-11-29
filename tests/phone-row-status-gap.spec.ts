@@ -238,11 +238,18 @@ test.describe('phone row status gap (#3834)', () => {
       // Offsets are read from the row's own top, so the check holds even if
       // something above the card moves. The Activity control no longer does
       // (#4591), and phone-activity-no-push.spec.ts pins that.
+      // A read can land on a row the board has just replaced and let go of,
+      // which no longer holds its parts. That reads as null, and the poll
+      // below reads again.
       const marks = () =>
         row.evaluate((r) => {
           const top = r.getBoundingClientRect().top;
-          const at = (s: string) =>
-            Math.round(r.querySelector(s)!.getBoundingClientRect().top - top);
+          const at = (s: string) => {
+            const found = r.querySelector(s);
+            return found
+              ? Math.round(found.getBoundingClientRect().top - top)
+              : null;
+          };
           return {
             scrollY: Math.round(window.scrollY),
             title: at('.title-cell'),
@@ -251,6 +258,8 @@ test.describe('phone row status gap (#3834)', () => {
           };
         });
       const before = await marks();
+      expect(before.title).not.toBeNull();
+      expect(before.pill).not.toBeNull();
 
       await row.getByRole('button', { name: 'Update branch' }).click();
       await expect(row.locator('.wait-chip')).toBeVisible();

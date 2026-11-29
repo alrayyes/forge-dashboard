@@ -134,7 +134,6 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import {
-    approveLinkCopy,
     autoMergeGroupNote,
     pageDescription,
     scheduledOnCopy,
@@ -258,7 +257,6 @@
     armedRowChip,
     type Chip,
     joinNames,
-    autoMergeWording,
     buildWaitChip,
     type SwapDrawing,
     queuedChip,
@@ -952,19 +950,6 @@
       };
     }
 
-    // A link out to the checks page, where GitHub's own button approves the
-    // held runs (#1280). Nothing here approves anything.
-    function approveOnGithubLink(item: PullRequestItem): HTMLElement | null {
-      if (item.awaitingWorkflowApproval !== true) return null;
-      const copy = approveLinkCopy(item.forge);
-      const link = el("a", "approve-link", copy.text) as HTMLAnchorElement;
-      link.href = `${item.url.replace(/\/+$/, "")}/checks`;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", copy.ariaLabel);
-      return link;
-    }
-
     function conflictFacts(item: PullRequestItem): ConflictFacts {
       const facts: ConflictFacts = {
         confirmed: item.conflictConfirmed,
@@ -1225,12 +1210,6 @@
       return cluster;
     }
 
-    // An armed pull request that has stopped needs a person, so it reads as a
-    // line led by the state, never by colour alone. On a phone the card keeps
-    // this text line. From 761px the same words are the wait chip's stopped
-    // state instead (#4601), and CSS shows one of the two. One that is only
-    // waiting is the row's waiting chip (#1229). Both forges send the status
-    // (GitHub since #1293).
     // A failing-CI row whose auto-merge stopped says why Merge is blocked next
     // to the stopped state, in the chip's detail line or the phone's text line,
     // and draws no Merge button of its own (#4944).
@@ -1242,26 +1221,6 @@
       if (pr.autoMerge?.state !== "stopped") return null;
       const blocked = findAction(pr, "merge")?.blocked;
       return blocked?.code === "checks_failing" ? blocked.message : null;
-    }
-
-    function autoMergeStatusLine(pr: PullRequestItem): HTMLElement | null {
-      if (pr.autoMerge?.state !== "stopped") return null;
-      // A stopped row with a queued action keeps this line at every width:
-      // the queued chip takes the slot, so the sentence has no chip (#4601).
-      const line = el(
-        "span",
-        `auto-merge-status ${pr.autoMerge.state}${pr.queued ? " no-chip" : ""}`,
-      );
-      line.appendChild(el("strong", "", "Stopped: "));
-      line.appendChild(
-        document.createTextNode(
-          autoMergeWording(pr.autoMerge.message, pr.forge),
-        ),
-      );
-      const reason = stoppedBlockedReason(pr);
-      if (reason)
-        line.appendChild(el("span", "auto-merge-blocked", ` ${reason}`));
-      return line;
     }
 
     // The server's wait on CI, as the snapshot saw it. A pull request still
@@ -3074,17 +3033,7 @@
       rowCells.draw(meta, item as PullRequestItem | IssueItem);
       if (isPR) {
         const pr = item as PullRequestItem;
-        // One cell, possibly several pills — keeps .row's fixed
-        // grid-template-columns unchanged regardless of how many of
-        // them this particular row has anything to say.
-        const statusCell = el("div", "status-cell");
         const mergeAction = mergeActionCell(pr);
-        // The CI slot (state and outcome, fixed size) and the attribute
-        // cluster, side by side (#1563).
-        const stateGroup = el("div", "state-group");
-        const ciSlot = el("div", "ci-slot");
-        drawCiPill(rowCells, ciSlot, pr);
-        stateGroup.appendChild(ciSlot);
         // Where the attribute chips go is placeNotes' call, once the row is
         // built (#4502).
         const clusterEl = el("div", "attr-cluster");
@@ -3092,39 +3041,11 @@
           clusterEl,
           attributeChips(pr, view !== "bots", true),
         );
-        stateGroup.appendChild(clusterEl);
-        statusCell.appendChild(stateGroup);
-        const approveLink = approveOnGithubLink(pr);
-        if (approveLink) statusCell.appendChild(approveLink);
-        // One slot for the merge-state and comment pills, so the pill after
-        // the CI pill starts at the same x on every row (#4502). The comment
-        // pill opens the dialog at the comments, the newest one it lists
-        // (#3744, #5002).
-        const flags = el("div", "status-flags");
-        rowCells.drawMerge(flags, mergeFacts(pr, true));
-        rowCells.drawReview(flags, {
-          item: pr,
-          triggerId: `review-pill-${domSafeId(prKey(pr))}`,
-          onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
-        });
-        if (flags.childElementCount > 0) statusCell.appendChild(flags);
-        const mergeStatusLine = autoMergeStatusLine(pr);
-        if (mergeStatusLine) statusCell.appendChild(mergeStatusLine);
-
         // Found already merged or closed: the badge replaces Merge, and
         // nothing else on the row has anything left to do.
         const settledRow = isSettled(pr);
         // What it is waiting on, in its own place above the actions (#1375).
         const statusAreaEl = settledRow ? null : statusArea(pr);
-        if (statusAreaEl) statusCell.appendChild(statusAreaEl);
-        // The action area's slot: the waiting chip lives here. The slot
-        // takes room only while a chip is in it (#4590). It follows the
-        // status in the markup, and on a phone and a narrow list that is the
-        // order on screen (#3264). On a list wide enough for the one-line row
-        // placeNotes moves the status area under the title, so a fix button
-        // in it (Update branch) takes Tab before the CI and comment pills.
-        // That matches the screen, and tests/pr-row-centering.spec.ts pins it.
-        const waitSlot = el("div", "wait-slot");
         // A wait the pill has already seen end keeps a chip too, saying it
         // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
         // A queued action (Update branch at the rate-limit reset) keeps its
@@ -3138,35 +3059,16 @@
           : (autoMergeWaitChip(pr) ??
             queuedWaitChip(pr) ??
             unarmedWaitChip(pr));
-        if (rowWait) waitSlot.appendChild(rowWait);
-        statusCell.appendChild(waitSlot);
-        notePlacements.set(statusCell, {
-          cluster: clusterEl,
-          area: statusAreaEl,
-          ciSlot,
-          waitSlot,
-          titleCell: titleCellEl,
-          row,
-          stack: stackEl,
-          band: stackEl ? el("div", "stack-band") : null,
-        });
-        // Runs again at the end of buildRow on a first render; placeNotes is idempotent.
-        placeNotes(statusCell, oneLineKnown);
         // The row draws one control: the action the server marked primary,
         // or, while Merge is locked, the greyed Merge with its reason. Every
         // other action is in the details pop-up's footer, built by the same
         // functions (#943). With auto-merge armed that one control is Cancel
         // auto-merge, whatever the primary action is (#4971).
         const armed = !settledRow && !!findAction(pr, "cancel_auto_merge");
-        // The style sheet lays an armed cell out by this and not by the Cancel
-        // button, which the "Cancelling" chip replaces while the request runs.
-        if (armed) statusCell.classList.add("status-cell-armed");
         const rowAction =
           armed || (!settledRow && conflictWarnsAlone(pr))
             ? null
             : rowActionCell(pr, settledRow, mergeAction);
-        // In a bar of its own: on a phone it is the card's last tier, after a
-        // divider; on a wider screen the bar adds no box of its own.
         const rebase =
           rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
         const update =
@@ -3177,23 +3079,68 @@
           armed && cancelAutoMergeState[prKey(pr)]?.phase !== "requesting"
             ? cancelAutoMergeCell(pr, true)
             : null;
-        if (rowAction || update || rowCancel) {
-          const bar = el("div", "row-action-bar");
-          if (rowAction) bar.appendChild(rowAction);
-          if (rowCancel) bar.appendChild(rowCancel);
-          if (rebase) bar.appendChild(rebase);
-          if (update) bar.appendChild(update);
-          statusCell.appendChild(bar);
-        }
-        // A refused Close locks a button that lives in the pop-up, so the row
-        // says so in words, or nobody would find it without opening it.
-        const closeCue = settledRow ? null : closeLockCue(pr);
-        if (closeCue) statusCell.appendChild(closeCue);
+        const closeLock = settledRow ? null : rowCloseLock(pr);
         // An armed row shows one action (#4971): queueing is in the pop-up.
         const queueCell = armed ? null : queueActionCell(pr);
+
+        // One cell, possibly several pills — keeps .row's fixed
+        // grid-template-columns unchanged regardless of how many of
+        // them this particular row has anything to say.
+        const {
+          cell: statusCell,
+          ciSlot,
+          waitSlot,
+          bar,
+        } = rowCells.drawStatus(meta, {
+          item: pr,
+          // The style sheet lays an armed cell out by this and not by the
+          // Cancel button, which the "Cancelling" chip replaces while the
+          // request runs.
+          armed,
+          actions: !!(rowAction || update || rowCancel),
+          blockedReason: stoppedBlockedReason(pr),
+          closeLock,
+          merge: mergeFacts(pr, true),
+          // The comment pill opens the dialog at the comments, the newest one
+          // it lists (#3744, #5002).
+          review: {
+            item: pr,
+            triggerId: `review-pill-${domSafeId(prKey(pr))}`,
+            onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
+          },
+        });
+        // The CI slot (state and outcome, fixed size) sits beside the
+        // attribute cluster (#1563).
+        drawCiPill(rowCells, ciSlot, pr);
+        // The action area's slot: the waiting chip lives here. The slot
+        // takes room only while a chip is in it (#4590). It follows the
+        // status in the markup, and on a phone and a narrow list that is the
+        // order on screen (#3264). On a list wide enough for the one-line row
+        // placeNotes moves the status area under the title, so a fix button
+        // in it (Update branch) takes Tab before the CI and comment pills.
+        // That matches the screen, and tests/pr-row-centering.spec.ts pins it.
+        if (rowWait) waitSlot.appendChild(rowWait);
+        // In a bar of its own: on a phone it is the card's last tier, after a
+        // divider; on a wider screen the bar adds no box of its own.
+        if (rowAction) bar?.appendChild(rowAction);
+        if (rowCancel) bar?.appendChild(rowCancel);
+        if (rebase) bar?.appendChild(rebase);
+        if (update) bar?.appendChild(update);
         if (queueCell) statusCell.appendChild(queueCell);
+        notePlacements.set(statusCell, {
+          cluster: clusterEl,
+          area: statusAreaEl,
+          ciSlot,
+          waitSlot,
+          titleCell: titleCellEl,
+          row,
+          stack: stackEl,
+          band: stackEl ? el("div", "stack-band") : null,
+        });
+        // Puts the cluster and the status area in their places. Runs again at
+        // the end of buildRow on a first render; placeNotes is idempotent.
+        placeNotes(statusCell, oneLineKnown);
         dedupeRetryButtons(statusCell);
-        meta.appendChild(statusCell);
       } else {
         meta.appendChild(el("div", "empty-cell"));
       }
@@ -3209,14 +3156,14 @@
 
     // The lasting state of a Close the forge refused (a missing permission, a
     // rate limit). The locked button is in the pop-up's footer, so a row whose
-    // pop-up was closed would show nothing. This is the same note a locked
-    // Merge prints on the row: words, never colour alone, the reason beside
+    // pop-up was closed would show nothing. The status cell prints the same
+    // note a locked Merge does: words, never colour alone, the reason beside
     // the label so it is read without opening anything. It leaves when the
     // lock does (the line that explains it is dismissed, or the next snapshot
     // clears a stale lock), and is skipped while Close is the row's own
     // action, whose locked button already says why. An armed row never draws
     // Close, so it keeps the cue.
-    function closeLockCue(item: PullRequestItem): HTMLElement | null {
+    function rowCloseLock(item: PullRequestItem): { reason?: string } | null {
       const entry = closeState[prKey(item)];
       if (!entry || entry.phase !== "locked") return null;
       if (
@@ -3224,11 +3171,7 @@
         !findAction(item, "cancel_auto_merge")
       )
         return null;
-      const cue = el("span", "row-lock-cue row-action-note");
-      cue.appendChild(el("span", "row-action-note-reason", "Close locked"));
-      if (entry.reason)
-        cue.appendChild(el("span", "row-action-note-next", entry.reason));
-      return cue;
+      return { reason: entry.reason };
     }
 
     // The one control a row draws beside its status. A settled row keeps the
