@@ -10,8 +10,7 @@ the state.
   let { state }: { state: string } = $props();
 </script>
 
-<!-- No whitespace between the glyphs, or a pill's text would gain a space.
-     Each body comes only from the static CHECK_GLYPHS, never from forge data. -->
+<!-- No whitespace between the glyphs, or a pill's text would gain a space. -->
 {#each CHECK_GLYPHS[state] ?? [] as { name, body }}<svg
     viewBox="0 0 16 16"
     class="check-glyph check-glyph-{name}"
@@ -19,5 +18,6 @@ the state.
     aria-hidden="true"
     focusable="false"
   >
+    <!-- nosemgrep: svelte-at-html -- body comes only from the static CHECK_GLYPHS constant in ../check-glyphs, never from forge data; state only picks the entry -->
     {@html body}
   </svg>{/each}
