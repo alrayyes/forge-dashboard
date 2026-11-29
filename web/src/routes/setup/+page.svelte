@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
-  import type { Schema, Unchecked } from "#lib/data/api.js";
+  import { onMount } from "svelte";
+  import {
+    ForgejoAppGuide,
+    ForgejoSignIn,
+    GitHubSignIn,
+  } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import {
     continueState,
@@ -24,12 +28,6 @@
   let installRequested = $state(false);
 
   let instanceUrl = $state("");
-  let clientId = $state("");
-  let forgejoProblem = $state("");
-  let starting = $state<"" | "github" | "forgejo">("");
-  let problemEl = $state<HTMLElement | undefined>();
-  let copied = $state<"" | "yes" | "failed">("");
-  let copyTimer: ReturnType<typeof setTimeout> | undefined;
   const appsUrl = $derived(forgejoAppsUrl(instanceUrl));
 
   const gh = $derived(facts ? githubView(facts) : null);
@@ -70,79 +68,6 @@
     installRequested = query.installRequested;
     load();
   });
-
-  async function start(url: string, body: unknown) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data: Unchecked<"ConnectionAuthorizeResponse"> & Unchecked<"Error"> =
-      await res.json().catch(() => ({}));
-    return { ok: res.ok, data };
-  }
-
-  async function authorizeGitHub() {
-    starting = "github";
-    failure = "";
-    try {
-      const { ok, data } = await start("/api/v1/connections/github", {});
-      if (ok && typeof data.authorizeUrl === "string") {
-        window.location.href = data.authorizeUrl;
-        return;
-      }
-      failure =
-        "GitHub could not be reached from here. Nothing was saved. Try again.";
-    } catch {
-      failure =
-        "GitHub could not be reached from here. Nothing was saved. Try again.";
-    }
-    starting = "";
-  }
-
-  async function copyRedirect(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = "yes";
-    } catch {
-      copied = "failed";
-    }
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => (copied = ""), 4000);
-  }
-
-  async function showForgejoProblem(message: string) {
-    forgejoProblem = message;
-    starting = "";
-    await tick();
-    problemEl?.focus();
-  }
-
-  async function authorizeForgejo(e: SubmitEvent) {
-    e.preventDefault();
-    starting = "forgejo";
-    failure = "";
-    forgejoProblem = "";
-    try {
-      const { ok, data } = await start("/api/v1/connections/forgejo", {
-        instanceUrl: instanceUrl.trim(),
-        clientId: clientId.trim(),
-      } satisfies Schema<"StartForgejoConnectionRequest">);
-      if (ok && typeof data.authorizeUrl === "string") {
-        window.location.href = data.authorizeUrl;
-        return;
-      }
-      await showForgejoProblem(
-        typeof data.error === "string"
-          ? data.error
-          : "That did not work. Check the address and the Client ID.",
-      );
-    } catch {
-      await showForgejoProblem(
-        "That did not work. Check the address and the Client ID.",
-      );
-    }
-  }
 
   function signOut() {
     fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
@@ -281,31 +206,10 @@
       padding: 1px 5px;
       border-radius: 4px;
     }
-    .copy-box {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      max-width: 100%;
-      padding: 6px 8px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--surface-sunken);
-    }
-    .copy-box code {
-      background: none;
-      padding: 0;
-    }
     .btn-small {
       min-height: 28px;
       padding: 4px 10px;
       font-size: 0.78125rem;
-    }
-    .copied {
-      margin-left: 8px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--good);
     }
     .problem:focus {
       outline: 2px solid var(--critical);
@@ -445,17 +349,12 @@
                 <p>
                   Sign in on GitHub so the board can see your installations.
                 </p>
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  aria-busy={starting === "github"}
-                  disabled={starting === "github"}
-                  onclick={authorizeGitHub}
-                >
-                  {starting === "github"
-                    ? "Authorizing…"
-                    : "Authorize with GitHub"}
-                </button>
+                <GitHubSignIn
+                  label="Authorize with GitHub"
+                  busyLabel="Authorizing…"
+                  onstart={() => (failure = "")}
+                  onfail={(message) => (failure = message)}
+                />
               {:else}
                 <p>
                   This server has no GitHub App configured. Use Forgejo, or see
@@ -578,52 +477,12 @@
               {#if fj.steps[0] === "done"}
                 <p>Registered.</p>
               {:else}
-                <p>
-                  In Forgejo, open Settings, Applications and create an OAuth2
-                  application.
-                </p>
-                {#if appsUrl}
-                  <p>
-                    <a href={appsUrl} target="_blank" rel="noopener noreferrer">
-                      Create the app on your Forgejo (opens in a new tab)
-                    </a>
-                  </p>
-                {:else}
-                  <p class="hint">
-                    Enter your instance address below to get a link to its
-                    applications page.
-                  </p>
-                {/if}
-                <ul>
-                  <li>
-                    Redirect URI:
-                    <span class="copy-box">
-                      <code>{facts.forgejo.redirectUri}</code>
-                      <button
-                        type="button"
-                        class="btn btn-secondary btn-small"
-                        onclick={() =>
-                          copyRedirect(facts?.forgejo.redirectUri ?? "")}
-                      >
-                        Copy redirect URI
-                      </button>
-                    </span>
-                    <span class="copied" role="status">
-                      {#if copied === "yes"}Copied{:else if copied === "failed"}Could
-                        not copy. Select the address and copy it by hand.{/if}
-                    </span>
-                  </li>
-                  <li>Leave Confidential client unticked.</li>
-                  <li>
-                    Permissions requested:
-                    <code>{facts.forgejo.scopes.join(" ")}</code>
-                  </li>
-                  <li>
-                    If Forgejo says the redirect does not match, the address
-                    above has to be copied exactly, with no trailing slash added
-                    or dropped.
-                  </li>
-                </ul>
+                <ForgejoAppGuide
+                  {appsUrl}
+                  redirectUri={facts.forgejo.redirectUri}
+                  scopes={facts.forgejo.scopes}
+                  hint="Enter your instance address below to get a link to its applications page."
+                />
               {/if}
             </div>
           </li>
@@ -642,58 +501,13 @@
                     : ""}.
                 </p>
               {:else}
-                <form
-                  onsubmit={authorizeForgejo}
-                  aria-busy={starting === "forgejo"}
-                >
-                  <div class="field">
-                    <label for="forgejo-url">Instance address</label>
-                    <input
-                      id="forgejo-url"
-                      type="url"
-                      inputmode="url"
-                      autocomplete="url"
-                      placeholder="https://git.example.com"
-                      bind:value={instanceUrl}
-                      required
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="forgejo-client">Client ID</label>
-                    <input
-                      id="forgejo-client"
-                      type="text"
-                      autocomplete="off"
-                      spellcheck="false"
-                      bind:value={clientId}
-                      required
-                      aria-invalid={forgejoProblem ? "true" : undefined}
-                      aria-describedby={forgejoProblem
-                        ? "forgejo-problem"
-                        : undefined}
-                    />
-                  </div>
-                  {#if forgejoProblem}
-                    <p
-                      class="problem"
-                      id="forgejo-problem"
-                      role="alert"
-                      tabindex="-1"
-                      bind:this={problemEl}
-                    >
-                      {forgejoProblem}
-                    </p>
-                  {/if}
-                  <button
-                    type="submit"
-                    class="btn btn-primary"
-                    disabled={starting === "forgejo"}
-                  >
-                    {starting === "forgejo"
-                      ? "Authorizing…"
-                      : "Authorize with Forgejo"}
-                  </button>
-                </form>
+                <ForgejoSignIn
+                  asForm
+                  bind:instanceUrl
+                  label="Authorize with Forgejo"
+                  busyLabel="Authorizing…"
+                  onstart={() => (failure = "")}
+                />
               {/if}
             </div>
           </li>
