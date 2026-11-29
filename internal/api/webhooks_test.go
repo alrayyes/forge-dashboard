@@ -51,28 +51,39 @@ func (s *countingSource) Fetch(_ context.Context) dashboard.Result {
 
 func (s *countingSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
-// slowCountingSource only advances calls if its Fetch runs to completion —
-// a context canceled mid-fetch (the real forge clients' own http.Client
-// requests abort the same way) leaves it untouched. That's what makes it
-// able to tell "the refresh survived the request that triggered it ending"
-// apart from "it didn't."
-type slowCountingSource struct {
+// gatedCountingSource only advances calls when its Fetch finishes on a live
+// context, which is what tells "the refresh survived the request that
+// triggered it ending" apart from "it didn't." hold makes later fetches wait
+// until the test releases them, so the test orders events, not the clock.
+type gatedCountingSource struct {
 	calls *atomic.Int64
-	delay time.Duration
+	gate  atomic.Pointer[chan struct{}]
 }
 
-func (s *slowCountingSource) Fetch(ctx context.Context) dashboard.Result {
-	select {
-	case <-time.After(s.delay):
-		n := s.calls.Add(1)
+func (s *gatedCountingSource) hold() (release func()) {
+	gate := make(chan struct{})
+	s.gate.Store(&gate)
 
-		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: int(n)}}
-	case <-ctx.Done():
-		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: false, Error: ctx.Err().Error()}}
+	return sync.OnceFunc(func() { close(gate) })
+}
+
+func (s *gatedCountingSource) Fetch(ctx context.Context) dashboard.Result {
+	if gate := s.gate.Load(); gate != nil {
+		select {
+		case <-*gate:
+		case <-ctx.Done():
+		}
 	}
+	// Checked after the wait: select picks at random when both are ready.
+	if err := ctx.Err(); err != nil {
+		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: false, Error: err.Error()}}
+	}
+	n := s.calls.Add(1)
+
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: int(n)}}
 }
 
-func (s *slowCountingSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+func (s *gatedCountingSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
 // repoCountingSource implements dashboard.RepoRefresher as well as
 // dashboard.Source, tracking full-account Fetch calls separately from
@@ -580,34 +591,49 @@ func TestWebhook_RefreshSurvivesTheTriggeringRequestEnding(t *testing.T) {
 	// and closed the connection mid-refresh — tying the refresh to the
 	// request's own context meant that canceled every in-flight forge
 	// fetch, so the webhook accomplished nothing.
+	//
+	// Nothing here is timed: the refresh stays blocked until the test
+	// releases it, and the timeout only turns a hang into a failure.
+	const hang = 10 * time.Second
 	calls := &atomic.Int64{}
-	source := &slowCountingSource{calls: calls, delay: 150 * time.Millisecond}
-	srvURL, sessionCookie := newTestServerWithSource(t, source)
-	require.Eventually(t, func() bool { return calls.Load() >= 1 }, time.Second, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	source := &gatedCountingSource{calls: calls}
+	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(d time.Duration, f func()) func() bool {
+		return time.AfterFunc(d, f).Stop
+	})
+	// A delivery landing while the first refresh runs would be folded into that
+	// run, on its context rather than the one the handler chose.
+	require.Eventually(t, service.FirstRefreshDone, hang, 5*time.Millisecond, "Ensure should have fetched at least once already")
 
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 	before := calls.Load()
+	release := source.hold()
+	// Registered after the server, so it runs first: a handler still waiting on
+	// the refresh would otherwise hold up the server's Close.
+	t.Cleanup(release)
 
 	body := []byte(`{"action":"opened"}`)
-	reqCtx, cancelReq := context.WithCancel(t.Context())
+	reqCtx, cancelReq := context.WithTimeout(t.Context(), hang)
 	defer cancelReq()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(string(body)))
 	require.NoError(t, err)
 	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC(body, secret))
 
-	start := time.Now()
 	resp, err := testClient(t).Do(req)
-	require.NoError(t, err)
+	require.NoError(t, err, "the delivery should be acknowledged while the refresh it triggers is still blocked")
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	assert.Less(t, time.Since(start), source.delay, "the delivery should be acknowledged before the refresh it triggers finishes")
 
 	// The sender hangs up right after getting its response — real Forgejo
-	// deliveries don't wait around either. This should have no effect on
-	// the refresh already running in the background.
+	// deliveries don't wait around either. The server has ended the request's
+	// context by now too, which is what a refresh tied to it would trip on.
 	cancelReq()
+	release()
 
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond, "the refresh should complete even after the request that triggered it ends")
+	require.Eventually(t, func() bool {
+		forges := service.Get().Forges
+
+		return calls.Load() > before && len(forges) == 1 && forges[0].Reachable && forges[0].RepoCount == int(before)+1
+	}, hang, 5*time.Millisecond, "the refresh should complete, and reach the board, after the request that triggered it ends")
 }
 
 // TestGitHubWebhook_InvalidSignature_LogsForgeEventAndDeliveryID is a
