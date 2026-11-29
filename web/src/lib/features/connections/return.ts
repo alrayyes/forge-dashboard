@@ -54,6 +54,31 @@ export function forgetInstall(open: OpenStore = session) {
   }
 }
 
+// Disconnecting the last forge leaves Settings for /setup, which has to go on
+// saying that GitHub did not confirm the revocation.
+const REVOKE_KEY = 'github-revoke-unconfirmed';
+
+// False when it could not be kept, so the caller says it where it is.
+export function rememberRevokeUnconfirmed(open: OpenStore = session): boolean {
+  try {
+    open().setItem(REVOKE_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Read once, then dropped.
+export function takeRevokeUnconfirmed(open: OpenStore = session): boolean {
+  try {
+    const held = open().getItem(REVOKE_KEY) !== null;
+    if (held) open().removeItem(REVOKE_KEY);
+    return held;
+  } catch {
+    return false;
+  }
+}
+
 // Where /setup should send the person instead, or null. It drops the note.
 export function takeInstallReturn(
   open: OpenStore = session,

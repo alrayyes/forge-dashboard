@@ -6,29 +6,38 @@
     label,
     busyLabel,
     busy = false,
+    disabled = false,
     keepFocus = false,
     name,
+    describedby,
+    element = $bindable(),
     onclick,
   }: {
-    variant?: "primary" | "secondary";
+    // "warning" confirms something that takes data away.
+    variant?: "primary" | "secondary" | "warning";
     label: string;
     busyLabel: string;
     busy?: boolean;
+    disabled?: boolean;
     // A disabled button drops focus, which is wrong for one that stays put.
     keepFocus?: boolean;
     // The accessible name, where the label alone does not say which forge.
     name?: string;
+    describedby?: string;
+    element?: HTMLButtonElement;
     onclick: () => void;
   } = $props();
 </script>
 
 <button
+  bind:this={element}
   type="button"
-  class={["btn", `btn-${variant}`]}
+  class={["btn", variant === "warning" ? "warning" : `btn-${variant}`]}
   aria-label={busy ? undefined : name}
+  aria-describedby={describedby}
   aria-busy={busy}
   aria-disabled={busy && keepFocus ? "true" : undefined}
-  disabled={busy && !keepFocus}
+  disabled={disabled || (busy && !keepFocus)}
   onclick={() => {
     if (!busy) onclick();
   }}
@@ -37,6 +46,11 @@
 </button>
 
 <style>
+  .warning {
+    border: 1px solid var(--warning);
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
   button[aria-disabled="true"] {
     opacity: 0.6;
     cursor: not-allowed;

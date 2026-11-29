@@ -62,6 +62,62 @@ export function forgejoStatus(
   return { connected: true, text: `Connected${as}${on}` };
 }
 
+export type Forge = 'github' | 'forgejo';
+
+export const FORGE_NAMES = { github: 'GitHub', forgejo: 'Forgejo' } as const;
+
+// What the server holds about each forge's connection.
+export type SavedConnection = Pick<
+  Settings,
+  | 'githubOAuthConnected'
+  | 'githubTokenSet'
+  | 'githubAppInstallationId'
+  | 'githubUsername'
+  | 'forgejoOAuthConnected'
+  | 'forgejoTokenSet'
+  | 'forgejoUsername'
+  | 'forgejoUrl'
+>;
+
+// Whether disconnecting this forge would remove anything.
+export function hasSaved(forge: Forge, s: SavedConnection): boolean {
+  if (forge === 'github')
+    return Boolean(
+      s.githubOAuthConnected ||
+        s.githubTokenSet ||
+        s.githubAppInstallationId ||
+        s.githubUsername,
+    );
+  return Boolean(
+    s.forgejoOAuthConnected ||
+      s.forgejoTokenSet ||
+      s.forgejoUsername ||
+      s.forgejoUrl,
+  );
+}
+
+const LAST_FORGE =
+  'If this leaves the board with nothing to read, the setup page opens.';
+
+// The paragraphs a person reads before confirming a disconnect.
+export function disconnectConfirmation(
+  forge: Forge,
+  s: SavedConnection,
+): string[] {
+  const signedIn =
+    forge === 'github' ? s.githubOAuthConnected : s.forgejoOAuthConnected;
+  const account = signedIn ? 'the linked account, ' : '';
+  if (forge === 'github')
+    return [
+      `This removes from Forge Board: ${account}the saved installation ID, any saved token and the saved username. The App stays installed on GitHub. ${LAST_FORGE}`,
+    ];
+  const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
+  return [
+    `This removes from Forge Board: ${account}the instance address, the Client ID you entered to connect, any saved token and the saved username. Webhooks on ${host} stay. ${LAST_FORGE}`,
+    `Forge Board cannot revoke access on ${host}. The grant stays there until you remove it under Settings, Applications.`,
+  ];
+}
+
 export type GitHubInstall = {
   state: 'installed' | 'waiting' | 'not-installed' | 'unavailable';
   accounts: string[];

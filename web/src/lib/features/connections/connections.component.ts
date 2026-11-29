@@ -21,6 +21,7 @@ const settings = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppInstallationId: 0,
+  githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
@@ -550,23 +551,21 @@ test('GitHub: a running check is busy and keeps focus, and one that still fails 
   // A second press while it runs asks nothing more.
   await userEvent.keyboard('{Enter}');
   expect(answers).toHaveLength(1);
-  await expect.element(screen.getByRole('status')).toHaveTextContent('');
+  // The card's other status region, first on the card, is Disconnect's.
+  const said = screen.getByRole('status').last();
+  await expect.element(said).toHaveTextContent('');
 
   answers[0]();
 
-  await expect
-    .element(screen.getByRole('status'))
-    .toHaveTextContent(stillUnreadable);
+  await expect.element(said).toHaveTextContent(stillUnreadable);
   await expect.element(button).toHaveFocus();
   await expect.element(button).not.toHaveAttribute('aria-disabled');
 
   // Emptied while the next one runs, so the same words are said again.
   await button.click();
-  await expect.element(screen.getByRole('status')).toHaveTextContent('');
+  await expect.element(said).toHaveTextContent('');
   answers[1]();
-  await expect
-    .element(screen.getByRole('status'))
-    .toHaveTextContent(stillUnreadable);
+  await expect.element(said).toHaveTextContent(stillUnreadable);
 });
 
 const again = {
@@ -625,7 +624,11 @@ test('GitHub connected: a server without a GitHub App offers no sign in again', 
   );
 
   await expect.element(screen.getByText('octo-org')).toBeVisible();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+  // What is saved can still be removed.
+  expect(screen.getByRole('button').elements()).toHaveLength(1);
+  await expect
+    .element(screen.getByRole('button', { name: 'Disconnect from GitHub' }))
+    .toBeVisible();
 });
 
 for (const [forge, mount, status, refusal] of [
@@ -695,7 +698,7 @@ for (const [forge, mount, status, refusal] of [
     await expect.element(button).toBeVisible();
 
     const box = button.element().getBoundingClientRect();
-    const row = button.element().parentElement?.getBoundingClientRect();
+    const row = button.element().closest('.actions')?.getBoundingClientRect();
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeLessThanOrEqual((row?.width ?? 0) / 2);
     expect(box.width).toBeGreaterThan((row?.width ?? 0) / 2 - 8);

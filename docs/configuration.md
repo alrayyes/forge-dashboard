@@ -223,9 +223,10 @@ token expires. Sign in again.
 
 While an account is linked, saving settings can't change the Forgejo instance
 URL: the token belongs to that instance and is never sent anywhere else. To
-move to another instance, sign in to it, or disconnect first. Settings can't
-do either yet for a linked account; use the [API](api.md)
-(`POST /api/v1/connections/forgejo`, or `DELETE` on the same path).
+move to another instance, disconnect on
+[Settings, Connections](accounts.md#connecting-from-settings), then connect to
+the new one. The [API](api.md) can also sign in to the new instance directly
+(`POST /api/v1/connections/forgejo`), which Settings doesn't offer.
 
 ## GitHub account sign-in
 

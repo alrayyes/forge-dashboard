@@ -4,7 +4,9 @@
     ForgejoAppGuide,
     ForgejoSignIn,
     GitHubSignIn,
+    RevokeWarning,
     takeInstallReturn,
+    takeRevokeUnconfirmed,
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import {
@@ -27,6 +29,8 @@
   let checking = $state(false);
   let failure = $state("");
   let installRequested = $state(false);
+  // Disconnecting the last forge ended here without a confirmed revocation.
+  let revokeUnconfirmed = $state(false);
 
   let instanceUrl = $state("");
   const appsUrl = $derived(forgejoAppsUrl(instanceUrl));
@@ -74,6 +78,7 @@
     const query = parseSetupQuery(window.location.search);
     if (query.error) failure = setupErrorMessage(query.error);
     installRequested = query.installRequested;
+    revokeUnconfirmed = takeRevokeUnconfirmed();
     load();
   });
 
@@ -325,6 +330,8 @@
       Connect GitHub or Forgejo so the board has repositories to show. One is
       enough, and the other can wait.
     </p>
+
+    <RevokeWarning show={revokeUnconfirmed} />
 
     {#if failure}
       <p class="failure" role="alert">{failure}</p>

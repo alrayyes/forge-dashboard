@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { startSignIn } from "./start.js";
 
   // The address, Client ID and button of a Forgejo sign-in. The setup page
@@ -14,6 +15,7 @@
     label,
     busyLabel,
     onstart,
+    actions,
   }: {
     idPrefix?: string;
     instanceUrl?: string;
@@ -24,6 +26,8 @@
     label: string;
     busyLabel: string;
     onstart?: () => void;
+    // Puts the button in a row with others.
+    actions?: Snippet<[Snippet]>;
   } = $props();
 
   let clientId = $state("");
@@ -109,6 +113,14 @@
       {problem}
     </p>
   {/if}
+  {#if actions}
+    {@render actions(button)}
+  {:else}
+    {@render button()}
+  {/if}
+{/snippet}
+
+{#snippet button()}
   <button
     type={asForm ? "submit" : "button"}
     class="btn btn-primary"

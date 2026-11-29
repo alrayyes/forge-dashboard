@@ -186,6 +186,152 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
+// Disconnecting, as far as only a browser can show it: the real server forgets
+// the connection and the form around the card follows, and the last one goes to
+// /setup with the revocation warning, kept across the page load.
+test('disconnecting empties the form, and the last forge opens /setup with the warning', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.clock.install();
+  const saved = await page.request.put('/api/v1/settings', {
+    data: {
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+      forgejoToken: 'not-a-real-token',
+    },
+  });
+  expect(saved.ok()).toBe(true);
+
+  // GitHub is stood in for: it cannot confirm the revocation.
+  let github = true;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: github,
+          githubLogin: github ? 'octo-demo' : '',
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({ json: github ? linkedSetupFacts : notAuthorized }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    async (route) => {
+      await held;
+      github = false;
+      await route.fulfill({ json: { revoked: false } });
+    },
+  );
+  const disconnect = async (forge: 'GitHub' | 'Forgejo') => {
+    await page
+      .getByRole('button', { name: `Disconnect from ${forge}`, exact: true })
+      .click();
+    const confirm = page.getByRole('button', {
+      name: `Confirm disconnect from ${forge}`,
+    });
+    await expect(confirm).toBeFocused();
+    await expectNoViolations(page);
+    await page.clock.runFor(500);
+    await confirm.click();
+  };
+
+  await page.goto('/settings.html#connections');
+  const address = page.getByRole('textbox', { name: 'Instance URL' });
+  await expect(address).toHaveValue('https://git.example.com');
+  await disconnect('Forgejo');
+
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
+  await expect(address).toHaveValue('');
+  await expect(page.locator('#forgejo-username')).toHaveValue('');
+  await expect(page).toHaveURL(/\/settings\.html/);
+
+  // A Save now must not put anything back, and one made while a disconnect is
+  // still running is held off.
+  const save = page.locator('#save-connections-button');
+  await save.click();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  const after = await (await page.request.get('/api/v1/settings')).json();
+  expect(after).toMatchObject({
+    forgejoUrl: '',
+    forgejoUsername: '',
+    forgejoTokenSet: false,
+  });
+
+  await disconnect('GitHub');
+  await save.click();
+  await expect(page.locator('#connections-status')).toHaveText(
+    'Wait for the disconnect to finish, then save.',
+  );
+  release();
+
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'GitHub did not confirm the revocation.' }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+});
+
+// The same warning inside the Settings card, where its colours sit on the
+// page's own CSS, which no component test has.
+test('with something else still saved, the revocation warning stays on the card', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.clock.install();
+  let github = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubOAuthConnected: github,
+          githubLogin: github ? 'octo-demo' : '',
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      github = false;
+      return route.fulfill({ json: { revoked: false } });
+    },
+  );
+
+  await page.goto('/settings.html#connections');
+  await page
+    .getByRole('button', { name: 'Disconnect from GitHub', exact: true })
+    .click();
+  await page.clock.runFor(500);
+  await page
+    .getByRole('button', { name: 'Confirm disconnect from GitHub' })
+    .click();
+
+  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
+    'GitHub did not confirm the revocation.',
+  );
+  await expect(page).toHaveURL(/\/settings\.html/);
+  await expectNoViolations(page);
+});
+
 // The cards' spacing comes from the Settings page's own CSS, and keeping or
 // moving focus across a retry from how the page loads the setup details.
 for (const width of [390, 1280]) {

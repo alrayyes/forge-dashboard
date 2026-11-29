@@ -29,12 +29,16 @@
   } from "#lib/issue-settings.js";
   import type { Loose, Schema } from "#lib/data/api.js";
   import {
+    type Disconnected,
     ForgejoConnection,
     GitHubConnection,
     parseSignInReturn,
+    rememberRevokeUnconfirmed,
+    savedFields,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
   import { readSetupFacts } from "#lib/setup.js";
+  import { boardNeedsSetup } from "#lib/setup-gate.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
     skippedAvatarHosts,
@@ -168,6 +172,46 @@
     } catch {
       setupFactsFailed = true;
     }
+  }
+
+  // A Save while this runs could put back what is being removed.
+  let disconnecting = $state(false);
+
+  // The form has to follow the server: a field left as it was would put the
+  // value back on the next Save. Edits to anything else stay unsaved.
+  async function afterDisconnect(
+    forge: "github" | "forgejo",
+    result: Disconnected,
+  ) {
+    const after = result.settings as SettingsResponse | null;
+    if (after) {
+      const removed = result.kind === "removed";
+      const fields = savedFields(forge, removed, savedSettings, after);
+      savedSettings = after;
+      githubToken = fields.githubToken ?? githubToken;
+      githubUsername = fields.githubUsername ?? githubUsername;
+      githubAppInstallationId =
+        fields.githubAppInstallationId ?? githubAppInstallationId;
+      forgejoToken = fields.forgejoToken ?? forgejoToken;
+      forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
+      forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
+      githubTokenSet = after.githubTokenSet;
+      githubAppConfigured = after.githubAppConfigured;
+      forgejoTokenSet = after.forgejoTokenSet;
+      skippedAvatarHostList = skippedAvatarHosts(after);
+      rememberSaved(fields);
+      fieldErrors = {};
+    }
+    loadSetupFacts();
+    if (result.kind !== "removed") return;
+    const at = {
+      pathname: window.location.pathname,
+      search: window.location.search,
+    };
+    if (!(await boardNeedsSetup(fetch, at))) return;
+    // Without storage the warning would be lost on the way, so stay here.
+    if (!result.revokeUnconfirmed || rememberRevokeUnconfirmed())
+      window.location.href = "/setup";
   }
 
   let renovateRebaseLabel = $state("");
@@ -423,6 +467,11 @@
   function handleSave(e: SubmitEvent) {
     e.preventDefault();
     if (!settingsLoaded) return;
+    if (disconnecting) {
+      status = "Wait for the disconnect to finish, then save.";
+      statusKind = "error";
+      return;
+    }
 
     // A pattern typed but not added yet counts: add it now, and stop here
     // when it can't be kept.
@@ -1007,16 +1056,26 @@
     connections: "Connections",
     behaviour: "Behaviour",
   };
+  function connectionFields() {
+    return {
+      githubToken,
+      githubUsername,
+      githubAppInstallationId,
+      forgejoUrl,
+      forgejoToken,
+      forgejoUsername,
+    };
+  }
+  // Counts only these fields as saved, so another edit still reads as one.
+  function rememberSaved(fields: Partial<ReturnType<typeof connectionFields>>) {
+    savedSnapshots.connections = JSON.stringify({
+      ...JSON.parse(savedSnapshots.connections || "{}"),
+      ...fields,
+    });
+  }
   function groupSnapshots() {
     return {
-      connections: JSON.stringify([
-        githubToken,
-        githubUsername,
-        githubAppInstallationId,
-        forgejoUrl,
-        forgejoToken,
-        forgejoUsername,
-      ]),
+      connections: JSON.stringify(connectionFields()),
       behaviour: JSON.stringify([
         renovateRebaseLabel,
         hideDependencyDashboard,
@@ -1917,6 +1976,8 @@
                   error={signInReturn.forge === "github"
                     ? signInReturn.message
                     : ""}
+                  onbusy={(busy) => (disconnecting = busy)}
+                  ondisconnected={(result) => afterDisconnect("github", result)}
                 />
               </div>
             {/if}
@@ -2114,6 +2175,9 @@
                   error={signInReturn.forge === "forgejo"
                     ? signInReturn.message
                     : ""}
+                  onbusy={(busy) => (disconnecting = busy)}
+                  ondisconnected={(result) =>
+                    afterDisconnect("forgejo", result)}
                 />
               </div>
             {/if}
@@ -2145,7 +2209,7 @@
               </p>
               <p class="field-hint" id="forgejo-url-hint">
                 {#if savedSettings?.forgejoOAuthConnected}
-                  Locked while a Forgejo account is connected.
+                  Disconnect to use a different instance.
                 {:else}
                   Required if you set a token or username below — otherwise
                   Forgejo is skipped entirely, with nothing to tell it which

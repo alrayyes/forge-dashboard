@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { type Snippet, tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
   import { forgejoAppsUrl } from "#lib/setup.js";
-  import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
+  import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
+  import type { Disconnected } from "./disconnect.js";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import { startSignIn } from "./start.js";
-  import { forgejoStatus } from "./state.js";
+  import { forgejoStatus, type SavedConnection } from "./state.js";
 
   // The sign-in part of Settings → Connections → Forgejo.
   let {
@@ -17,15 +18,11 @@
     factsFailed = false,
     onretry,
     error = "",
+    onbusy,
+    ondisconnected,
   }: {
-    settings: Pick<
-      Schema<"SettingsResponse">,
-      | "forgejoOAuthConfigured"
-      | "forgejoOAuthConnected"
-      | "forgejoUsername"
-      | "forgejoUrl"
-      | "forgejoTokenSet"
-    >;
+    settings: SavedConnection &
+      Pick<Schema<"SettingsResponse">, "forgejoOAuthConfigured">;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
@@ -33,6 +30,9 @@
     onretry?: () => void | Promise<void>;
     // Why the sign-in this page came back from failed.
     error?: string;
+    // A disconnect is under way, and then what came of it.
+    onbusy?: (busy: boolean) => void;
+    ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
 
   let retried = $state(false);
@@ -58,12 +58,28 @@
     if (document.activeElement === document.body) statusLine?.focus();
   }
 
+  let disconnectError = $state("");
+
+  // The button that disconnected is gone with the connection.
+  async function disconnected(result: Disconnected) {
+    if (result.kind === "removed") {
+      retried = true;
+      failure = "";
+      typed = null;
+    }
+    await ondisconnected?.(result);
+    if (result.kind !== "removed") return;
+    await tick();
+    statusLine?.focus();
+  }
+
   // No Client ID: the server reuses the one saved for this instance, or its
   // own.
   async function signInAgain() {
     starting = true;
     retried = true;
     failure = "";
+    disconnectError = "";
     const failed = await startSignIn("forgejo", {
       instanceUrl: settings.forgejoUrl,
       returnTo: "settings",
@@ -93,16 +109,32 @@
   {status.text}
 </p>
 
+<!-- The row of buttons: Sign in again, or the sign-in form's own button. -->
+{#snippet actions(connect?: Snippet)}
+  <ConnectionDisconnect
+    forge="forgejo"
+    {settings}
+    connected={status.connected}
+    bind:error={disconnectError}
+    {onbusy}
+    ondisconnected={disconnected}
+  >
+    {#if connect}
+      {@render connect()}
+    {:else}
+      <ConnectionButton
+        label="Sign in again"
+        busyLabel="Signing in…"
+        name="Sign in again to Forgejo"
+        busy={starting}
+        onclick={signInAgain}
+      />
+    {/if}
+  </ConnectionDisconnect>
+{/snippet}
+
 {#if status.connected}
-  <ConnectionActions>
-    <ConnectionButton
-      label="Sign in again"
-      busyLabel="Signing in…"
-      name="Sign in again to Forgejo"
-      busy={starting}
-      onclick={signInAgain}
-    />
-  </ConnectionActions>
+  {@render actions()}
 {:else}
   {#if factsFailed}
     <SetupDetailsFailed forge="Forgejo" onretry={retry} />
@@ -126,6 +158,10 @@
     serverClient={settings.forgejoOAuthConfigured}
     label="Connect Forgejo"
     busyLabel="Connecting…"
-    onstart={() => (retried = true)}
+    onstart={() => {
+      retried = true;
+      disconnectError = "";
+    }}
+    {actions}
   />
 {/if}
