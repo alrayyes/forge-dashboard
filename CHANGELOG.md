@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.144.1](https://github.com/alrayyes/forge-dashboard/compare/v9.144.0...v9.144.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dashboard:** end a removal hold by the settle window while a read is behind ([#5302](https://github.com/alrayyes/forge-dashboard/issues/5302)) ([90f2dbf](https://github.com/alrayyes/forge-dashboard/commit/90f2dbfc8b67b7e1ca75105f08230ea25404e7b1)), closes [#5294](https://github.com/alrayyes/forge-dashboard/issues/5294)
+
 ## [9.144.0](https://github.com/alrayyes/forge-dashboard/compare/v9.143.3...v9.144.0) (2026-11-29)
 
 
