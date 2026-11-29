@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -33,17 +34,52 @@ type fakeForgejoInstance struct {
 	server    *httptest.Server
 	mu        sync.Mutex
 	challenge string
+	// grants counts the codes exchanged, so each sign-in gets its own pair.
+	grants int
+	// refresh is the refresh token that still works, per client id. As on
+	// Forgejo, a client's next code exchange or refresh retires its last one.
+	refresh map[string]string
+	forms   []url.Values // every token request, as received
+}
+
+func (f *fakeForgejoInstance) received() []url.Values {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]url.Values(nil), f.forms...)
+}
+
+// pairToken is the token the nth sign-in is given: first, with its number.
+func pairToken(first string, n int) string {
+	return strings.TrimSuffix(first, "1") + strconv.Itoa(n)
 }
 
 func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 	t.Helper()
 
-	f := &fakeForgejoInstance{}
+	f := &fakeForgejoInstance{refresh: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login/oauth/access_token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		f.mu.Lock()
 		defer f.mu.Unlock()
+
+		f.forms = append(f.forms, r.PostForm)
+		id := r.PostForm.Get("client_id")
+		if r.PostForm.Get("grant_type") == "refresh_token" {
+			if r.PostForm.Get("refresh_token") != f.refresh[id] {
+				w.WriteHeader(http.StatusBadRequest)
+
+				return
+			}
+			f.refresh[id] += "-rotated"
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token": "access-refreshed", "refresh_token": f.refresh[id], "token_type": "bearer", "expires_in": 3600,
+			})
+
+			return
+		}
 
 		sum := sha256.Sum256([]byte(r.PostForm.Get("code_verifier")))
 		if r.PostForm.Get("code") != "good-code" ||
@@ -60,16 +96,18 @@ func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 
 			return
 		}
+		f.grants++
+		f.refresh[id] = pairToken(connRefreshTk, f.grants)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"access_token": connAccessTok, "refresh_token": connRefreshTk, "token_type": "bearer", "expires_in": 3600,
+			"access_token": pairToken(connAccessTok, f.grants), "refresh_token": f.refresh[id], "token_type": "bearer", "expires_in": 3600,
 		})
 	})
 	mux.HandleFunc("/api/v1/version", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"version": "11.0.0"})
 	})
 	mux.HandleFunc("/api/v1/user", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+connAccessTok {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(connAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)
 
 			return
@@ -87,20 +125,27 @@ type connFixture struct {
 	cookie *http.Cookie
 	forge  *fakeForgejoInstance
 	db     *sql.DB
+	store  *settingspkg.Store
+	conn   *oauth.Forgejo
 }
 
 func newConnFixture(t *testing.T, configured bool) *connFixture {
 	t.Helper()
 
+	c := &connFixture{forge: newFakeForgejoInstance(t)}
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
+			c.store = d.SettingsStore
 			if configured {
 				d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, d.SettingsStore)
+				d.ForgejoOAuth.UseClientStore(d.SettingsStore)
+				c.conn = d.ForgejoOAuth
 			}
 		})
-	cookie, _, _ := registerViaRealCeremony(t, srv)
+	c.srv, c.db = srv, db
+	c.cookie, _, _ = registerViaRealCeremony(t, srv)
 
-	return &connFixture{srv: srv, cookie: cookie, forge: newFakeForgejoInstance(t), db: db}
+	return c
 }
 
 func (c *connFixture) start(t *testing.T, instance string) (int, map[string]any) {
@@ -328,17 +373,6 @@ func TestConnectionsCallback_AStateCannotBeReplayed(t *testing.T) {
 
 	assert.Equal(t, "invalid_state", setupErrorOf(t, resp))
 	assert.Zero(t, c.storedRows(t))
-}
-
-func TestConnectionsStart_WhileConnected_Is409(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	c.connect(t)
-
-	status, _ := c.start(t, "https://other.example.com")
-
-	assert.Equal(t, http.StatusConflict, status)
 }
 
 func TestSettingsPut_WhileConnected_RefusesAnotherForgejoURL(t *testing.T) {

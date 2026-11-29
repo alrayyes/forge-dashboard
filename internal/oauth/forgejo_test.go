@@ -87,6 +87,10 @@ type fakeForgejo struct {
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
+	// gate, when set, holds every refresh call at the token endpoint until it
+	// is closed. entered is closed when the first one arrives.
+	gate    chan struct{}
+	entered chan struct{}
 }
 
 func newFakeForgejo(t *testing.T) *fakeForgejo {
@@ -108,6 +112,18 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 }
 
 func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	gate, entered := f.gate, f.entered
+	f.mu.Unlock()
+	if gate != nil && r.PostFormValue("grant_type") == "refresh_token" {
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		<-gate
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -193,6 +209,16 @@ func newForgejoConn(t *testing.T, store *memoryTokens) *oauth.Forgejo {
 	return oauth.NewForgejo(t.Context(), "client-id", "client-secret", testRedirect, store)
 }
 
+// finish completes a sign-in with a saver that keeps the pair in store, which is
+// all these tests look at. What the real saver writes is tested in the API.
+func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, state, code string) (instance, account string, err error) {
+	instance, account, err = conn.FinishWith(ctx, state, code, func(ctx context.Context, link oauth.Link) error {
+		return store.SaveOAuthToken(ctx, "forgejo", link.Instance, link.Token)
+	})
+
+	return instance, account, wrapFinish(err)
+}
+
 // begun starts a flow against forge and returns the query the browser would carry.
 func begun(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, instance string) url.Values {
 	t.Helper()
@@ -219,14 +245,14 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	assert.NotContains(t, u.String(), "client-secret")
 }
 
-func TestForgejo_Finish_StoresTheEncryptedPairsSourceAndNamesTheAccount(t *testing.T) {
+func TestForgejo_FinishWith_StoresTheEncryptedPairsSourceAndNamesTheAccount(t *testing.T) {
 	t.Parallel()
 
 	forge, store := newFakeForgejo(t), &memoryTokens{}
 	conn := newForgejoConn(t, store)
 	q := begun(t, conn, forge, forge.server.URL)
 
-	instance, account, err := conn.Finish(t.Context(), q.Get("state"), goodCode)
+	instance, account, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 
 	require.NoError(t, err)
 	assert.Equal(t, forge.server.URL, instance)
@@ -236,41 +262,41 @@ func TestForgejo_Finish_StoresTheEncryptedPairsSourceAndNamesTheAccount(t *testi
 	assert.Equal(t, "refresh-1", store.current().RefreshToken)
 }
 
-func TestForgejo_Finish_StoresNothingWhenTheCallbackCannotBeTrusted(t *testing.T) {
+func TestForgejo_FinishWith_StoresNothingWhenTheCallbackCannotBeTrusted(t *testing.T) {
 	t.Parallel()
 
-	for name, run := range map[string]func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, state string) error{
-		"a state we never issued": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, _ string) error {
+	for name, run := range map[string]func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, store *memoryTokens, state string) error{
+		"a state we never issued": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, store *memoryTokens, _ string) error {
 			t.Helper()
-			_, _, err := conn.Finish(t.Context(), "forged-state", goodCode)
+			_, _, err := finish(t.Context(), conn, store, "forged-state", goodCode)
 
 			return wrapFinish(err)
 		},
-		"an empty state": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, _ string) error {
+		"an empty state": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, store *memoryTokens, _ string) error {
 			t.Helper()
-			_, _, err := conn.Finish(t.Context(), "", goodCode)
+			_, _, err := finish(t.Context(), conn, store, "", goodCode)
 
 			return wrapFinish(err)
 		},
-		"a verifier that does not match the challenge": func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, state string) error {
+		"a verifier that does not match the challenge": func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, store *memoryTokens, state string) error {
 			t.Helper()
 			forge.setChallenge("a-different-challenge")
-			_, _, err := conn.Finish(t.Context(), state, goodCode)
+			_, _, err := finish(t.Context(), conn, store, state, goodCode)
 
 			return wrapFinish(err)
 		},
-		"a code the instance refuses": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, state string) error {
+		"a code the instance refuses": func(t *testing.T, conn *oauth.Forgejo, _ *fakeForgejo, store *memoryTokens, state string) error {
 			t.Helper()
-			_, _, err := conn.Finish(t.Context(), state, "stolen-code")
+			_, _, err := finish(t.Context(), conn, store, state, "stolen-code")
 
 			return wrapFinish(err)
 		},
-		"an account that cannot be read": func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, state string) error {
+		"an account that cannot be read": func(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, store *memoryTokens, state string) error {
 			t.Helper()
 			forge.mu.Lock()
 			forge.userFails = true
 			forge.mu.Unlock()
-			_, _, err := conn.Finish(t.Context(), state, goodCode)
+			_, _, err := finish(t.Context(), conn, store, state, goodCode)
 
 			return wrapFinish(err)
 		},
@@ -282,46 +308,47 @@ func TestForgejo_Finish_StoresNothingWhenTheCallbackCannotBeTrusted(t *testing.T
 			conn := newForgejoConn(t, store)
 			q := begun(t, conn, forge, forge.server.URL)
 
-			require.Error(t, run(t, conn, forge, q.Get("state")))
+			require.Error(t, run(t, conn, forge, store, q.Get("state")))
 			assert.Nil(t, store.current(), "nothing may be stored")
 		})
 	}
 }
 
-func TestForgejo_Finish_AStateWorksOnce(t *testing.T) {
+func TestForgejo_FinishWith_AStateWorksOnce(t *testing.T) {
 	t.Parallel()
 
 	forge, store := newFakeForgejo(t), &memoryTokens{}
 	conn := newForgejoConn(t, store)
 	state := begun(t, conn, forge, forge.server.URL).Get("state")
 
-	_, _, err := conn.Finish(t.Context(), state, goodCode)
+	_, _, err := finish(t.Context(), conn, store, state, goodCode)
 	require.NoError(t, err)
 	require.NoError(t, store.DeleteOAuthToken(t.Context(), "forgejo"))
 
-	_, _, err = conn.Finish(t.Context(), state, goodCode)
+	_, _, err = finish(t.Context(), conn, store, state, goodCode)
 	require.ErrorIs(t, err, oauth.ErrInvalidState)
 	assert.Nil(t, store.current())
 }
 
-func TestForgejo_Finish_NamesWhyTheAccountReadFailed(t *testing.T) {
+func TestForgejo_FinishWith_NamesWhyTheAccountReadFailed(t *testing.T) {
 	t.Parallel()
 
 	forge := newFakeForgejo(t)
 	forge.userFails = true
-	conn := newForgejoConn(t, &memoryTokens{})
+	store := &memoryTokens{}
+	conn := newForgejoConn(t, store)
 	q := begun(t, conn, forge, forge.server.URL)
 
-	_, _, err := conn.Finish(t.Context(), q.Get("state"), goodCode)
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 
 	require.ErrorIs(t, err, oauth.ErrAccount)
 }
 
-func connected(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo) {
+func connected(t *testing.T, conn *oauth.Forgejo, store *memoryTokens, forge *fakeForgejo) {
 	t.Helper()
 
 	q := begun(t, conn, forge, forge.server.URL)
-	_, _, err := conn.Finish(t.Context(), q.Get("state"), goodCode)
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 	require.NoError(t, err)
 }
 
@@ -330,7 +357,7 @@ func TestForgejo_Bearer_HandsOutTheStoredAccessToken(t *testing.T) {
 
 	forge, store := newFakeForgejo(t), &memoryTokens{}
 	conn := newForgejoConn(t, store)
-	connected(t, conn, forge)
+	connected(t, conn, store, forge)
 
 	bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
 
@@ -441,7 +468,7 @@ func finishedAgainst(t *testing.T, forge *fakeForgejo, store *memoryTokens) *oau
 
 	conn := newForgejoConn(t, store)
 	state := beginAgainst(t, conn, forge)
-	_, _, err := conn.Finish(t.Context(), state, goodCode)
+	_, _, err := finish(t.Context(), conn, store, state, goodCode)
 	require.NoError(t, err)
 
 	return conn
@@ -517,10 +544,11 @@ func TestForgejo_TokenRequests_NeverFollowARedirect(t *testing.T) {
 
 	t.Run("requests", func(t *testing.T) {
 		t.Run("the code exchange", func(t *testing.T) {
-			conn := newForgejoConn(t, &memoryTokens{})
+			store := &memoryTokens{}
+			conn := newForgejoConn(t, store)
 			consent, err := url.Parse(conn.Begin(redirector.URL))
 			require.NoError(t, err)
-			_, _, err = conn.Finish(t.Context(), consent.Query().Get("state"), goodCode)
+			_, _, err = finish(t.Context(), conn, store, consent.Query().Get("state"), goodCode)
 
 			require.ErrorIs(t, err, oauth.ErrExchange)
 		})
@@ -553,9 +581,10 @@ func TestForgejo_ErrorsFromTheTokenEndpoint_CarryNoSecret(t *testing.T) {
 		t.Parallel()
 
 		forge := newFakeForgejo(t)
-		conn := newForgejoConn(t, &memoryTokens{})
+		store := &memoryTokens{}
+		conn := newForgejoConn(t, store)
 		state := beginAgainst(t, conn, forge)
-		_, _, err := conn.Finish(t.Context(), state, "stolen-code")
+		_, _, err := finish(t.Context(), conn, store, state, "stolen-code")
 
 		require.ErrorIs(t, err, oauth.ErrExchange)
 		for _, secret := range secrets {

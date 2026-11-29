@@ -208,12 +208,21 @@ from the instance is reduced to its status and error code before it is logged.
 
 Forgejo rotates the refresh token on every refresh. If the process stops after
 a refresh but before the new pair is saved, the old refresh token no longer
-works and the link is lost. Disconnect, then connect again.
+works and the link is lost. Sign in again.
 
-While an account is linked the Forgejo instance URL can't be changed: the
-token belongs to that instance and is never sent anywhere else. Disconnect
-first. The Settings screen for this is not built yet; the flow is
-available through the [API](api.md) (`POST /api/v1/connections/forgejo`).
+**Signing in again** replaces the link without disconnecting first: start the
+same flow while an account is linked. The old link stays saved until the new
+one is. If you used your own client, leave the Client ID out and the same
+instance gets the saved one. By default, Forgejo also retires a client's old
+refresh token as soon as it issues a new one. So if a sign-in fails after you
+approved it on the consent page, the old link may work only until its access
+token expires. Sign in again.
+
+While an account is linked, saving settings can't change the Forgejo instance
+URL: the token belongs to that instance and is never sent anywhere else. To
+move to another instance, sign in to it, or disconnect first. The Settings
+screen for this is not built yet; the flow is available through the
+[API](api.md) (`POST /api/v1/connections/forgejo`).
 
 ## GitHub account sign-in
 
@@ -247,8 +256,10 @@ account's 5,000 requests an hour.
 
 GitHub voids the old refresh token each time it issues a new pair. If the
 process stops after a refresh but before the new pair is saved, the link is
-lost. Disconnect, then connect again. Disconnecting deletes the pair and
-changes nothing else: a saved token and the installation ID stay.
+lost. Sign in again: starting the flow while an account is linked replaces the
+link, with no disconnect first, and the old one stays saved until the new one
+is. Disconnecting deletes the pair and changes nothing else: a saved token and
+the installation ID stay.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.

@@ -33,6 +33,10 @@ const oauthTokensSchema = `
 // it belongs to, and the whole blob is bound to forge, so it can't be moved to
 // another row.
 func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, token *oauth2.Token) error {
+	return s.writeOAuthToken(ctx, s.db, forge, instance, token)
+}
+
+func (s *Store) writeOAuthToken(ctx context.Context, q queryer, forge, instance string, token *oauth2.Token) error {
 	// The pair is sealed by the cipher below before it reaches the database.
 	raw, err := json.Marshal(sealedToken{Instance: instance, Token: token})
 	if err != nil {
@@ -44,7 +48,7 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 		return err
 	}
 
-	_, err = s.db.ExecContext(ctx, `
+	_, err = q.ExecContext(ctx, `
 		INSERT INTO oauth_tokens (forge, token, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT (forge) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at`,
 		forge, sealed,

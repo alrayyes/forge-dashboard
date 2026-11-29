@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -51,6 +52,22 @@ func forgejoStartProblem(deps Deps, clientID, raw string) (field, msg string) {
 	return "instanceUrl", forgejoURLProblem("instanceUrl", raw)
 }
 
+// forgejoClientID is the public client a start uses: the one the owner named,
+// else, when signing in again to the linked instance, the one that link was
+// granted to. A client id is never carried to another address.
+func forgejoClientID(ctx context.Context, deps Deps, named, instance string) (string, error) {
+	if named != "" || instance == "" {
+		return named, nil
+	}
+
+	id, err := deps.ForgejoOAuth.LinkedClientID(ctx, instance)
+	if err != nil {
+		return "", fmt.Errorf("api: read the linked client: %w", err)
+	}
+
+	return id, nil
+}
+
 // handleForgejoConnectionStart answers POST /api/v1/connections/forgejo.
 func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -63,24 +80,17 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		clientID := strings.TrimSpace(req.ClientID)
 		raw := strings.TrimSpace(req.InstanceURL)
 
-		if field, msg := forgejoStartProblem(deps, clientID, raw); msg != "" {
-			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, msg))
-
-			return
-		}
-
-		connected, err := deps.SettingsStore.HasOAuthToken(r.Context(), forgejoForge)
+		clientID, err := forgejoClientID(r.Context(), deps, strings.TrimSpace(req.ClientID), raw)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
 
 			return
 		}
 
-		if connected {
-			writeJSON(w, http.StatusConflict, errorBody("a Forgejo account is already connected; disconnect it first"))
+		if field, msg := forgejoStartProblem(deps, clientID, raw); msg != "" {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, msg))
 
 			return
 		}
@@ -123,32 +133,24 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		instance, account, err := deps.ForgejoOAuth.Finish(r.Context(), state, code)
+		// A forge may retire the earlier refresh token as soon as it exchanges a
+		// new code. Settings that can't be read are found out before that.
+		if _, err := loadSettings(r.Context(), deps.SettingsStore); err != nil {
+			redirectSetupError(w, r, setupErrSaveFailed)
+
+			return
+		}
+
+		var creds settings.Credentials
+
+		_, _, err := deps.ForgejoOAuth.FinishWith(r.Context(), state, code, func(ctx context.Context, link oauth.Link) error {
+			var saveErr error
+			creds, saveErr = saveForgejoLink(ctx, deps.SettingsStore, link)
+
+			return saveErr
+		})
 		if err != nil {
 			redirectSetupError(w, r, setupErrorFor("forgejo", err))
-
-			return
-		}
-
-		creds, err := deps.SettingsStore.Get(r.Context())
-		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			undoConnection(r.Context(), deps)
-			redirectSetupError(w, r, setupErrSaveFailed)
-
-			return
-		}
-
-		// A pasted token was issued by the instance saved with it. Pointing the
-		// settings at another one would pair that token with a host it was never
-		// meant for, and send it there once the link is gone.
-		if creds.ForgejoToken != "" && !sameInstance(creds.ForgejoURL, instance) {
-			creds.ForgejoToken = ""
-		}
-
-		creds.ForgejoURL, creds.ForgejoUsername = instance, account
-		if err := deps.SettingsStore.Set(r.Context(), creds); err != nil {
-			undoConnection(r.Context(), deps)
-			redirectSetupError(w, r, setupErrSaveFailed)
 
 			return
 		}
@@ -158,12 +160,39 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 	}
 }
 
-// undoConnection removes a token pair whose companion settings didn't save, so
-// the two never disagree.
-func undoConnection(ctx context.Context, deps Deps) {
-	if err := deps.ForgejoOAuth.Disconnect(ctx); err != nil {
-		slog.Warn("forgejo oauth: could not undo a half-made connection")
+// loadSettings is the saved settings, empty when none were ever saved.
+func loadSettings(ctx context.Context, store *settings.Store) (settings.Credentials, error) {
+	creds, err := store.Get(ctx)
+	if err != nil && !errors.Is(err, settings.ErrNotFound) {
+		return creds, fmt.Errorf("api: load settings: %w", err)
 	}
+
+	return creds, nil
+}
+
+// saveForgejoLink stores a finished sign-in with the settings that name it, in
+// one write, and returns those settings. On any error nothing has changed.
+func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) (settings.Credentials, error) {
+	creds, err := loadSettings(ctx, store)
+	if err != nil {
+		return creds, err
+	}
+
+	// A pasted token was issued by the instance saved with it. Pointing the
+	// settings at another one would pair that token with a host it was never
+	// meant for, and send it there once the link is gone.
+	if creds.ForgejoToken != "" && !sameInstance(creds.ForgejoURL, link.Instance) {
+		creds.ForgejoToken = ""
+	}
+
+	creds.ForgejoURL, creds.ForgejoUsername = link.Instance, link.Account
+	stored := settings.OAuthLink{Forge: forgejoForge, Instance: link.Instance, ClientID: link.ClientID, Token: link.Token}
+
+	if err := store.SaveOAuthLink(ctx, stored, creds); err != nil {
+		return creds, fmt.Errorf("api: save the link: %w", err)
+	}
+
+	return creds, nil
 }
 
 // handleForgejoConnectionDelete answers DELETE /api/v1/connections/forgejo.
