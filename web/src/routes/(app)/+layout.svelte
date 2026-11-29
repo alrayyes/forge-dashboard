@@ -5,6 +5,7 @@
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import Footer from "#lib/Footer.svelte";
+  import { forgetInstall } from "#lib/features/connections/index.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
@@ -133,7 +134,24 @@
   // gone too: Footer.svelte (imported above) is rendered directly at the
   // end of this layout's template instead (alrayyes/forge-dashboard's
   // shared-footer-component change).
+  // Where this page was opened, query and all. Taken now because Settings
+  // drops a sign-in's query before the gate below has answered.
+  const openedAt =
+    typeof window === "undefined"
+      ? undefined
+      : {
+          pathname: window.location.pathname,
+          search: window.location.search,
+        };
+
   onMount(() => {
+    // A dashboard page means any app install Settings started is over, so
+    // /setup must not send a later visit back there. pageshow covers Back.
+    forgetInstall();
+    const onShown = (e: PageTransitionEvent) => {
+      if (e.persisted) forgetInstall();
+    };
+    window.addEventListener("pageshow", onShown);
     // The header no longer has its own toggle (#352 — theme is a
     // Settings-only control now); this is the "did another device
     // change it" half, reconciling the fast local cookie theme the inline script
@@ -324,7 +342,7 @@
         // A board with nothing linked has nothing to show: the first-login
         // page is where it gets set up (#4026). Public pages stay put.
         if (!isPublicRoute()) {
-          boardNeedsSetup(fetch).then((needs) => {
+          boardNeedsSetup(fetch, openedAt).then((needs) => {
             if (needs && !gone) window.location.href = "/setup";
           });
         }
@@ -347,6 +365,7 @@
       navAbort?.abort();
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onShown);
     };
   });
 </script>

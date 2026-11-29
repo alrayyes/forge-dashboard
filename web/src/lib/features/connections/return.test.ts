@@ -1,0 +1,104 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  forgetInstall,
+  parseSignInReturn,
+  rememberInstall,
+  takeInstallReturn,
+} from './return';
+
+function memory() {
+  const held = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => held.get(k) ?? null,
+    setItem: (k: string, v: string) => void held.set(k, v),
+    removeItem: (k: string) => void held.delete(k),
+  };
+  return () => store;
+}
+
+describe('parseSignInReturn', () => {
+  test('reads a failed attempt and its forge', () => {
+    expect(parseSignInReturn('?error=access_denied&forge=forgejo')).toEqual({
+      forge: 'forgejo',
+      message:
+        'Authorization was cancelled or denied, so nothing was saved. Start again when you are ready.',
+      installRequested: false,
+      installationsUnreadable: false,
+    });
+  });
+
+  test('unreadable installations are left to the card, which can check again', () => {
+    expect(
+      parseSignInReturn('?error=installations_unavailable&forge=github'),
+    ).toEqual({
+      forge: 'github',
+      message: '',
+      installRequested: false,
+      installationsUnreadable: true,
+    });
+  });
+
+  test('an error with no or an unknown forge belongs to GitHub', () => {
+    expect(parseSignInReturn('?error=save_failed').forge).toBe('github');
+    expect(parseSignInReturn('?error=save_failed&forge=x').forge).toBe(
+      'github',
+    );
+  });
+
+  test('no error, and a pending install request', () => {
+    expect(parseSignInReturn('?install=requested')).toEqual({
+      forge: 'github',
+      message: '',
+      installRequested: true,
+      installationsUnreadable: false,
+    });
+  });
+});
+
+describe('the way back from a GitHub App install started in Settings', () => {
+  const minute = 60_000;
+
+  test('goes to Settings, once', () => {
+    const store = memory();
+    rememberInstall(store, 1000);
+    expect(takeInstallReturn(store, '', 2000)).toBe(
+      '/settings.html#connections',
+    );
+    expect(takeInstallReturn(store, '', 2000)).toBeNull();
+  });
+
+  test('keeps the error, naming GitHub, and the pending request', () => {
+    const store = memory();
+    rememberInstall(store, 0);
+    expect(takeInstallReturn(store, '?error=save_failed', 1)).toBe(
+      '/settings.html?error=save_failed&forge=github#connections',
+    );
+    rememberInstall(store, 0);
+    expect(takeInstallReturn(store, '?install=requested', 1)).toBe(
+      '/settings.html?install=requested#connections',
+    );
+  });
+
+  test('a marker older than half an hour is dropped', () => {
+    const store = memory();
+    rememberInstall(store, 0);
+    expect(takeInstallReturn(store, '', 31 * minute)).toBeNull();
+    expect(takeInstallReturn(store, '', 1)).toBeNull();
+  });
+
+  test('a forgotten marker takes nobody anywhere', () => {
+    const store = memory();
+    rememberInstall(store, 0);
+    forgetInstall(store);
+    expect(takeInstallReturn(store, '', 1)).toBeNull();
+  });
+
+  test('storage that throws is the same as none', () => {
+    const broken = () => {
+      throw new Error('blocked');
+    };
+    expect(() => rememberInstall(broken, 0)).not.toThrow();
+    expect(() => forgetInstall(broken)).not.toThrow();
+    expect(takeInstallReturn(broken, '', 1)).toBeNull();
+  });
+});

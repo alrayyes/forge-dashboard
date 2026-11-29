@@ -1,0 +1,82 @@
+// The way back to Settings after a sign-in or an install on a forge.
+import { parseSetupQuery, setupErrorMessage } from '#lib/setup.js';
+
+export type SignInReturn = {
+  // The card a failure belongs to.
+  forge: 'github' | 'forgejo';
+  // What went wrong, or "" when nothing did.
+  message: string;
+  installRequested: boolean;
+  // GitHub's installations could not be read. Settings can check again, so
+  // the card says it, not the setup page's wording.
+  installationsUnreadable: boolean;
+};
+
+export function parseSignInReturn(search: string): SignInReturn {
+  const { error, installRequested } = parseSetupQuery(search);
+  const forge = new URLSearchParams(search).get('forge');
+  const installationsUnreadable = error === 'installations_unavailable';
+  return {
+    forge: forge === 'forgejo' ? 'forgejo' : 'github',
+    message: error && !installationsUnreadable ? setupErrorMessage(error) : '',
+    installRequested,
+    installationsUnreadable,
+  };
+}
+
+// GitHub sends a finished App install to the App's one Setup URL, which lands
+// on /setup whichever page it was started from. So the browser notes that
+// Settings started it, and /setup sends the person back.
+const KEY = 'settings-github-install';
+// Long enough to install the app, short enough that a note left behind does
+// not take over a later first-run setup. Every other page also drops it.
+const FRESH_MS = 30 * 60_000;
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+// A function, because reading window.sessionStorage itself can throw.
+type OpenStore = () => Store;
+
+const session: OpenStore = () => window.sessionStorage;
+
+export function rememberInstall(open: OpenStore = session, now = Date.now()) {
+  try {
+    open().setItem(KEY, String(now));
+  } catch {
+    // Without storage the install ends on /setup, which works too.
+  }
+}
+
+export function forgetInstall(open: OpenStore = session) {
+  try {
+    open().removeItem(KEY);
+  } catch {
+    // Nothing was stored either.
+  }
+}
+
+// Where /setup should send the person instead, or null. It drops the note.
+export function takeInstallReturn(
+  open: OpenStore = session,
+  search: string = window.location.search,
+  now = Date.now(),
+): string | null {
+  let started: string | null;
+  try {
+    started = open().getItem(KEY);
+  } catch {
+    return null;
+  }
+  if (started === null) return null;
+  forgetInstall(open);
+  const age = now - Number(started);
+  if (!(age >= 0 && age <= FRESH_MS)) return null;
+  const { error, installRequested } = parseSetupQuery(search);
+  const query = new URLSearchParams();
+  if (error) {
+    query.set('error', error);
+    query.set('forge', 'github');
+  }
+  if (installRequested) query.set('install', 'requested');
+  const tail = query.size > 0 ? `?${query}` : '';
+  return `/settings.html${tail}#connections`;
+}

@@ -28,6 +28,13 @@
     MAX_PATTERN_LENGTH,
   } from "#lib/issue-settings.js";
   import type { Loose, Schema } from "#lib/data/api.js";
+  import {
+    ForgejoConnection,
+    GitHubConnection,
+    parseSignInReturn,
+    type SignInReturn,
+  } from "#lib/features/connections/index.js";
+  import { readSetupFacts } from "#lib/setup.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
     skippedAvatarHosts,
@@ -133,6 +140,35 @@
   let forgejoUsername = $state("");
   let forgejoTokenSet = $state(false);
   let skippedAvatarHostList = $state<string[]>([]);
+
+  // ---- Connections: signing in to each forge (#3951) ----
+  // The saved settings as the server last sent them, and the setup facts
+  // (accounts, installations, the redirect URI) the cards also need.
+  let savedSettings = $state.raw<SettingsResponse | null>(null);
+  let setupFacts = $state.raw<Schema<"SetupResponse"> | null>(null);
+  let setupFactsFailed = $state(false);
+  // What a sign-in came back with.
+  let signInReturn = $state.raw<SignInReturn>({
+    forge: "github",
+    message: "",
+    installRequested: false,
+    installationsUnreadable: false,
+  });
+
+  // The failure stays up until a read succeeds, so the button that retries
+  // it is not taken away mid-press.
+  async function loadSetupFacts() {
+    try {
+      const res = await fetch("/api/v1/setup", {
+        headers: { Accept: "application/json" },
+      });
+      const read = res.ok ? readSetupFacts(await res.json()) : null;
+      if (read) setupFacts = read;
+      setupFactsFailed = !read;
+    } catch {
+      setupFactsFailed = true;
+    }
+  }
 
   let renovateRebaseLabel = $state("");
 
@@ -469,6 +505,7 @@
       })
       .then((data) => {
         if (!data) return;
+        savedSettings = data;
         githubTokenSet = data.githubTokenSet;
         githubAppInstallationId = data.githubAppInstallationId
           ? String(data.githubAppInstallationId)
@@ -1009,6 +1046,20 @@
     mcpUrl = `${window.location.origin}/api/v1/mcp`;
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
+    // Read once, then dropped, so a reload doesn't repeat an old failure.
+    signInReturn = parseSignInReturn(window.location.search);
+    if (
+      signInReturn.message ||
+      signInReturn.installRequested ||
+      signInReturn.installationsUnreadable
+    ) {
+      history.replaceState(
+        history.state,
+        "",
+        window.location.pathname + window.location.hash,
+      );
+    }
+    loadSetupFacts();
     loadTimezone();
     const clock = setInterval(() => {
       previewNow = new Date().toISOString();
@@ -1029,6 +1080,7 @@
       .then((data: SettingsResponse | null) => {
         if (!data) return;
         settingsLoaded = true;
+        savedSettings = data;
         // Guarded, not a blind overwrite: onMount fires after hydration,
         // later relative to page load than a vanilla page's synchronous
         // bottom <script> — this fetch can resolve after a fast typist
@@ -1361,6 +1413,69 @@
     }
     .btn-primary:hover {
       filter: brightness(1.05);
+    }
+    .field input[readonly] {
+      background: var(--surface-sunken);
+      color: var(--ink-2);
+    }
+    /* The sign-in part of a forge's card, above its saved credentials. */
+    .connection {
+      font-size: 0.8125rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+    }
+    .connection p,
+    .connection li {
+      margin: 0 0 8px;
+      color: var(--ink-2);
+    }
+    .connection ul {
+      list-style: none;
+      margin: 0 0 8px;
+      padding: 0;
+    }
+    .connection .connection-status {
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .connection a {
+      color: var(--accent);
+    }
+    .connection code {
+      font-family: var(--mono, ui-monospace, monospace);
+      font-size: 0.78125rem;
+      overflow-wrap: anywhere;
+    }
+    .connection .btn-secondary {
+      background: var(--surface-sunken);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .connection .btn-small {
+      padding: 4px 10px;
+      font-size: 0.78125rem;
+    }
+    .connection .problem {
+      color: var(--critical);
+    }
+    .connection .setup-failed {
+      margin-bottom: 16px;
+    }
+    /* The card's last field has no margin of its own, but the sign-in's last
+       field has its button after it. */
+    .connection .field:last-of-type {
+      margin-bottom: 14px;
+    }
+    .connection .problem:focus {
+      outline: 2px solid var(--critical);
+      outline-offset: 2px;
+    }
+    @media (width <= 760px) {
+      .connection .btn-primary {
+        width: 100%;
+        justify-content: center;
+      }
     }
     .btn:disabled {
       opacity: 0.6;
@@ -1790,6 +1905,21 @@
         <div class="group" id="connections" hidden={group !== "connections"}>
           <div class="card">
             <h2>GitHub</h2>
+            {#if savedSettings}
+              <div class="connection">
+                <GitHubConnection
+                  settings={savedSettings}
+                  facts={setupFacts}
+                  factsFailed={setupFactsFailed}
+                  onretry={loadSetupFacts}
+                  installRequested={signInReturn.installRequested}
+                  installationsUnreadable={signInReturn.installationsUnreadable}
+                  error={signInReturn.forge === "github"
+                    ? signInReturn.message
+                    : ""}
+                />
+              </div>
+            {/if}
             <p class="hint">
               A token sees every repo it can push to, private included.
             </p>
@@ -1974,6 +2104,19 @@
 
           <div class="card">
             <h2>Forgejo</h2>
+            {#if savedSettings}
+              <div class="connection">
+                <ForgejoConnection
+                  settings={savedSettings}
+                  facts={setupFacts}
+                  factsFailed={setupFactsFailed}
+                  onretry={loadSetupFacts}
+                  error={signInReturn.forge === "forgejo"
+                    ? signInReturn.message
+                    : ""}
+                />
+              </div>
+            {/if}
             <p class="hint">
               Same trade-off as GitHub: a token sees private repos, a username
               alone sees public ones only.
@@ -1991,6 +2134,7 @@
                   ? `${describedBy("forgejoUrl", "forgejo-url")} forgejo-avatar-skipped`
                   : describedBy("forgejoUrl", "forgejo-url")}
                 bind:value={forgejoUrl}
+                readonly={savedSettings?.forgejoOAuthConnected}
               />
               <p
                 class="pattern-error"
@@ -2000,9 +2144,13 @@
                 {fieldErrors.forgejoUrl}
               </p>
               <p class="field-hint" id="forgejo-url-hint">
-                Required if you set a token or username below — otherwise
-                Forgejo is skipped entirely, with nothing to tell it which
-                instance to use.
+                {#if savedSettings?.forgejoOAuthConnected}
+                  Locked while a Forgejo account is connected.
+                {:else}
+                  Required if you set a token or username below — otherwise
+                  Forgejo is skipped entirely, with nothing to tell it which
+                  instance to use.
+                {/if}
               </p>
             </div>
             <div class="field">
