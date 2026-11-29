@@ -13,7 +13,8 @@ import (
 //
 // Reads overlap, and one rule orders them: each takes a number from fetchSeq as
 // it begins, and may not overwrite what a read with a larger number wrote.
-// scopedSeq, polled, branchSeq and fullSeq remember who wrote what.
+// scopedSeq, polled, branchSeq and fullSeq remember who wrote what. A repo a
+// full read listed only in part stays open whole to older reads (#5303).
 
 // board is the snapshot and what the ordering rules need to keep with it.
 type board struct {

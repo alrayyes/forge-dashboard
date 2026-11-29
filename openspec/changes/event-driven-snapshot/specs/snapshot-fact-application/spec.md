@@ -21,7 +21,9 @@ NOT change what the resulting snapshot holds.
   longer lists are removed
 
 Each read is ordered by when it began. It SHALL NOT overwrite what a read that
-began after it wrote.
+began after it wrote. A repository a full read listed only in part is the
+exception: older reads of it still apply, except to the pull requests a poll
+answered for.
 
 #### Scenario: Read that overtakes another
 
