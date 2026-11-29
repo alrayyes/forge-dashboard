@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.141.0](https://github.com/alrayyes/forge-dashboard/compare/v9.140.21...v9.141.0) (2026-11-29)
+
+
+### Features
+
+* **dashboard:** take forge facts in through one port ([#5275](https://github.com/alrayyes/forge-dashboard/issues/5275)) ([78e5386](https://github.com/alrayyes/forge-dashboard/commit/78e5386e42c69e4b496c33549cd8458934fdcc69)), closes [#5243](https://github.com/alrayyes/forge-dashboard/issues/5243)
+
 ## [9.140.21](https://github.com/alrayyes/forge-dashboard/compare/v9.140.20...v9.140.21) (2026-11-29)
 
 
