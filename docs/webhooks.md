@@ -115,8 +115,8 @@ about that pull request still updates live. Forgejo sends no commit status
 event at all
 ([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)),
 so a status from CI outside Actions reaches the dashboard through the CI poll
-while the pull request's CI is pending, and otherwise at the next refresh. Its
-own Actions runs send **Action Run Failure** and
+while the pull request's CI is pending, failed or cancelled, and otherwise at
+the next refresh. Its own Actions runs send **Action Run Failure** and
 **Action Run Success**, which refresh a branch's pill when a run finishes, a
 rerun included. Forgejo sends them on the final state only, so the pill can
 show the old result until then. A Forgejo that drops these names falls
@@ -312,10 +312,12 @@ tried again on a later refresh.
   rather than editing the hook on the forge.
 - **On Forgejo, a status from CI outside Actions shows up later than the rest
   of a pull request**: Forgejo has no commit status webhook event, so there's
-  nothing to add to the hook. While the pull request's CI is pending, the
-  dashboard re-checks it every `CI_POLL_INTERVAL`
-  ([Configuration](configuration.md)). A new status on a pull request that's
-  already green waits for the next refresh.
+  nothing to add to the hook. While the pull request's CI is pending, failed or
+  cancelled, the dashboard looks for it itself. It starts every
+  `CI_POLL_INTERVAL` ([Configuration](configuration.md)) and backs off while
+  nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
+  cancelled CI, which it only checks while someone's using the dashboard. A new
+  status on a pull request that's already green waits for the next refresh.
 - **The forge shows the delivery failing, or your dashboard never
   updates from it**: the hook's secret doesn't match the dashboard's. A
   mismatched secret is indistinguishable from an attacker's forged request
