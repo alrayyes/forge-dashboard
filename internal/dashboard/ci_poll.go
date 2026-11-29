@@ -457,9 +457,9 @@ func (a *Aggregator) pendingRefresherFor(forge Forge) PendingCheckRefresher {
 var checkEventNames = []string{"check_run"}
 
 // checksArriveByWebhook reports whether a poll of it can wait for the webhook:
-// the pull request waits on a check, the forge delivers check events by webhook (Forgejo's
-// hook drops the status event, #177), the app's hook on the repo is confirmed and
-// subscribes to check events, and a check delivery for this pull request's own
+// the pull request waits on a check, the forge delivers check events by webhook
+// (Forgejo has no commit status webhook event), the app's hook on the repo is
+// confirmed and subscribes to check events, and a check delivery for this pull request's own
 // head commit arrived within the overdue period. Another pull request's
 // deliveries, or an earlier commit's, say nothing about this one, so they do not
 // count. A delivery only counts once its signature was verified and its body
