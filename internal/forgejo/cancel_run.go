@@ -117,6 +117,9 @@ func (c *Client) listRunsForSHA(ctx context.Context, owner, name, sha string) (*
 			CommitSHA   string `json:"commit_sha"`
 			Started     string `json:"started"`
 			Stopped     string `json:"stopped"`
+			// TriggerEvent is the event the workflow names under "on:",
+			// where "event" can be the webhook's finer one.
+			TriggerEvent string `json:"trigger_event"`
 		} `json:"workflow_runs"`
 	}
 	if err := json.Unmarshal(body, &list); err != nil {
@@ -131,6 +134,9 @@ func (c *Client) listRunsForSHA(ctx context.Context, owner, name, sha string) (*
 		}
 		if run.DisplayTitle == "" {
 			run.DisplayTitle = entry.Title
+		}
+		if entry.TriggerEvent != "" {
+			run.Event = entry.TriggerEvent
 		}
 		if run.RunNumber == 0 {
 			run.RunNumber = entry.IndexInRepo

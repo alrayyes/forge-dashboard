@@ -144,6 +144,16 @@ it is never listed twice and its jobs carry the attempt. A run without a
 number, from an older Forgejo, is never replaced. As on GitHub, the row's
 duration is the run that finished last, from its own start.
 
+Forgejo applies the same rule to a pull request's head, keyed on workflow file
+and event. An event that posts a commit status names it in the context, so runs
+started by two events report side by side. Some post none, such as
+`workflow_dispatch`, `schedule` and reviews. The latest statuses on the head
+have the last word: a job of a replaced run that one still points at stays
+listed, counted and open to a rerun, as when the newer run did not run it or
+has not reported it yet. Every other job of that run is dropped. Statuses that
+can't be read in full replace nothing, and a rerun that can't read them at all
+restarts nothing.
+
 One more server-only fact never reaches the wire: on GitHub, whether held
 runs are the only reason CI reads as failing. The menu pill count reads it.
 

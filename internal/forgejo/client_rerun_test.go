@@ -25,6 +25,10 @@ type rerunServer struct {
 	runs    []map[string]any
 	mu      sync.Mutex
 	headSHA string
+	// statuses are the head commit's. Nil serves no status route.
+	statuses []map[string]string
+	// partialStatus makes the statuses readable only in part.
+	partialStatus bool
 }
 
 // withDefaultJobs gives every failed run a failed job and a passing one.
@@ -53,6 +57,14 @@ func (s *rerunServer) start(t *testing.T) *forgejo.Client {
 		s.mu.Unlock()
 		writeJSON(t, w, map[string]any{"total_count": len(s.runs), "workflow_runs": s.runs})
 	})
+	if s.statuses != nil {
+		mux.HandleFunc("/api/v1/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, r *http.Request) {
+			if s.partialStatus && firstPageOnly(w, r, len(s.statuses)) {
+				return
+			}
+			writeJSON(t, w, map[string]any{"state": "failure", "statuses": s.statuses})
+		})
+	}
 	s.withDefaultJobs()
 	s.register(t, mux)
 	srv := httptest.NewServer(mux)
