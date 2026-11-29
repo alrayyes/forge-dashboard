@@ -603,6 +603,9 @@ func TestWebhook_RefreshSurvivesTheTriggeringRequestEnding(t *testing.T) {
 	// A delivery landing while the first refresh runs would be folded into that
 	// run, on its context rather than the one the handler chose.
 	require.Eventually(t, service.FirstRefreshDone, hang, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	// FirstRefreshDone turns true before that run has ended. A synchronous
+	// refresh returns only once none is running.
+	require.True(t, service.RefreshNow(t.Context()))
 
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 	before := calls.Load()
@@ -624,8 +627,9 @@ func TestWebhook_RefreshSurvivesTheTriggeringRequestEnding(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 
 	// The sender hangs up right after getting its response — real Forgejo
-	// deliveries don't wait around either. The server has ended the request's
-	// context by now too, which is what a refresh tied to it would trip on.
+	// deliveries don't wait around either. The server ended the request's own
+	// context when the handler returned, which is what a refresh tied to it
+	// would trip on; this client-side cancel doesn't reach the server.
 	cancelReq()
 	release()
 
