@@ -250,8 +250,8 @@ ones with GitHub's auto-merge armed. It asks less than it used to in three ways.
   some other body counts as nothing. Once deliveries go quiet for longer than
   that, polling starts again by itself. This applies only
   to pull requests waiting on a check, never to an armed auto-merge, because the
-  merge itself isn't a check delivery. Forgejo is never skipped: its webhook
-  can't subscribe to the event CI status rides on.
+  merge itself isn't a check delivery. Forgejo is never skipped: it has no commit
+  status webhook event.
 - **What a replay can still do.** The event type travels in an unsigned header,
   but the body is signed, so a forged delivery is rejected. Someone who captured
   a genuine signed check delivery for a pull request's current head commit could

@@ -8,13 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestAggregator_PollCI_RefreshesRepoWithPendingCI is #177's own fix: a
-// real Forgejo instance silently drops the "status" webhook event
-// (confirmed live, twice — the original investigation and again against
-// git.higherlearning.eu), so a check finishing there never triggers the
-// scoped refresh a working webhook would. PollCI is the fallback —
-// scoped to exactly the repos where a finished check could actually
-// change something, not every tracked repo.
+// TestAggregator_PollCI_RefreshesRepoWithPendingCI is #177's own fix: Forgejo
+// has no commit status webhook event, so a check finishing there may trigger no
+// scoped refresh. PollCI is the fallback — scoped to exactly the repos where a
+// finished check could actually change something, not every tracked repo.
 func TestAggregator_PollCI_RefreshesRepoWithPendingCI(t *testing.T) {
 	t.Parallel()
 

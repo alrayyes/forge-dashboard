@@ -25,8 +25,8 @@ See `proposal.md` for why. Current state, read on 2026-11-29:
 - The GitHub hook does not subscribe to `push`; the Forgejo hook does.
 - Forgejo has
   [no commit status event](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
-  and reports an Actions run only when it finishes. Our docs and hook list still
-  name a `status` event; #5249 corrects both.
+  and reports an Actions run only when it finishes. The Forgejo hook list and
+  docs no longer name a `status` event (#5258).
 
 What the forges document:
 

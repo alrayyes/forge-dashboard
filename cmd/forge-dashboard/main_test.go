@@ -117,12 +117,9 @@ func TestResolveCIPollInterval_ExplicitZero_DoesNotLog(t *testing.T) {
 }
 
 // TestResolveCIPollInterval_NoEnv_UsesDefault pins the CI-poll
-// fallback's own default (#177): real Forgejo instances (confirmed
-// live, twice independently, against two separate instances) silently
-// drop the "status" webhook event even though the hook create/edit
-// call reports success, so a finished check there waits out the full
-// REFRESH_INTERVAL (20 minutes by default) before the dashboard
-// reflects it without this.
+// fallback's own default (#177): Forgejo has no commit status webhook event,
+// so without the poll a check finishing there can wait out the full
+// REFRESH_INTERVAL (20 minutes by default) before the dashboard reflects it.
 func TestResolveCIPollInterval_NoEnv_UsesDefault(t *testing.T) {
 	got := resolveCIPollInterval("")
 	assert.Equal(t, defaultCIPollInterval, got)

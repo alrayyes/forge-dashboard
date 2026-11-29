@@ -329,11 +329,12 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // comments. Names are Forgejo's own hook event types
 // (modules/webhook/type.go). The two action_run names are what make a rerun
 // of an Actions run reach us: a rerun posts no commit status of its own until
-// a job ends, so without them a branch pill stays on the old run.
+// a job ends, so without them a branch pill stays on the old run. Forgejo has
+// no commit status event, so the CI poll (dashboard.PollCI) reads those.
 var forgejoWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "pull_request_comment",
 	"pull_request_review_comment", "pull_request_review_approved",
-	"pull_request_review_rejected", "push", "status",
+	"pull_request_review_rejected", "push",
 	"action_run_failure", "action_run_success",
 }
 
@@ -419,7 +420,7 @@ func (c *Client) UpgradeWebhook(ctx context.Context, owner, name, targetURL, sec
 		return false, fmt.Errorf("forgejo: invalid webhook target URL: %w", err)
 	}
 	existing, err := c.findOwnHook(ctx, owner, name, u.Path)
-	if err != nil || existing == nil || (existing.Active && dashboard.WebhookCoversEvents(existing.Events, upgradeComparedEvents())) {
+	if err != nil || existing == nil || (existing.Active && dashboard.WebhookCoversEvents(existing.Events, forgejoWebhookEvents)) {
 		return false, err
 	}
 	config := map[string]string{"url": targetURL, "content_type": "json", "secret": secret}
@@ -449,14 +450,6 @@ func (c *Client) RewriteWebhookSecret(ctx context.Context, owner, name, targetUR
 	}
 
 	return true, nil
-}
-
-// upgradeComparedEvents is forgejoWebhookEvents without `status`: two real
-// Forgejo instances never persist that event however it is set
-// (docs/webhooks.md), so counting its absence would PATCH every covered hook at
-// every start for nothing.
-func upgradeComparedEvents() []string {
-	return slices.DeleteFunc(slices.Clone(forgejoWebhookEvents), func(e string) bool { return e == "status" })
 }
 
 // forgejoError turns a failed gitea SDK call into the reason a person

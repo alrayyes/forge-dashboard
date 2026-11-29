@@ -58,7 +58,7 @@ func TestRewriteWebhookSecret_UpToDateHook_IsStillPatchedWithTheNewSecret(t *tes
 	srv := rewriteServer(t, []map[string]any{
 		{"id": 7, "type": "forgejo", "active": true, "config": map[string]string{"url": rewriteTarget}, "events": []string{
 			"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment",
-			"pull_request_review_approved", "pull_request_review_rejected", "push", "status",
+			"pull_request_review_approved", "pull_request_review_rejected", "push",
 			"action_run_failure", "action_run_success",
 		}},
 	}, &patches, &posts, &patch)
