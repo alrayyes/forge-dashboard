@@ -189,7 +189,9 @@ action outcomes keep their own age limit. What outlives the row has a bound:
 
 - A removal is remembered until a read that began after it and listed its
   repository's items of that kind stops listing it, or the settle window passes
-  (`defaultSettleWindow`).
+  (`defaultSettleWindow`). A read left behind that began before the removal
+  doesn't bring the item back, and keeps the removal remembered until it lands
+  or is given up on.
 - Checks held for an unknown head are dropped once a complete read of the
   repository that started after they arrived does not name that commit, and
   after a day at the latest.

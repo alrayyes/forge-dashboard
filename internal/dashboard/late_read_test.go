@@ -297,6 +297,21 @@ func TestAggregator_ALateReadDoesNotBringBackAMergedPullRequest(t *testing.T) {
 	assert.Equal(t, []int{11}, numbers(f.agg.Get()))
 }
 
+// The settle window passing doesn't let a read taken before the merge bring it
+// back either (#5067, #5294).
+func TestAggregator_ALateReadPastTheSettleWindowDoesNotBringBackAMergedPullRequest(t *testing.T) {
+	t.Parallel()
+	f := newLateFixture(t, dashboard.WithSettleWindow(time.Nanosecond))
+	f.giveUp(t, func() { f.agg.Refresh(t.Context()) })
+	f.agg.MarkSettled(dashboard.ForgeForgejo, "o/r", 10)
+	f.agg.Refresh(t.Context()) // lands after the window, behind the running read
+
+	f.src.answer <- f.src.rows(10, 11)
+
+	f.shows(t, hasLateRow)
+	assert.Equal(t, []int{11}, numbers(f.agg.Get()))
+}
+
 // Shutting down, or replacing the Aggregator, ends a late read and applies
 // nothing from it.
 func TestAggregator_ALateReadEndsWithItsOwner(t *testing.T) {
