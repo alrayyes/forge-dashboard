@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.140.19](https://github.com/alrayyes/forge-dashboard/compare/v9.140.18...v9.140.19) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a removed pull request off after a read that missed it ([#5262](https://github.com/alrayyes/forge-dashboard/issues/5262)) ([dcdeb15](https://github.com/alrayyes/forge-dashboard/commit/dcdeb15dbac4e2f59ff353d124c86c0c51fbd0d5)), closes [#5260](https://github.com/alrayyes/forge-dashboard/issues/5260)
+
 ## [9.140.18](https://github.com/alrayyes/forge-dashboard/compare/v9.140.17...v9.140.18) (2026-11-28)
 
 
