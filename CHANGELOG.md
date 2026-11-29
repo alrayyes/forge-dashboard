@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.142.1](https://github.com/alrayyes/forge-dashboard/compare/v9.142.0...v9.142.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a full refresh's new rows when a CI poll overlaps it ([#5288](https://github.com/alrayyes/forge-dashboard/issues/5288)) ([97a212c](https://github.com/alrayyes/forge-dashboard/commit/97a212c99e260f4050505c7a5d2f74a164e054ae)), closes [#5261](https://github.com/alrayyes/forge-dashboard/issues/5261)
+
 ## [9.142.0](https://github.com/alrayyes/forge-dashboard/compare/v9.141.0...v9.142.0) (2026-11-29)
 
 
