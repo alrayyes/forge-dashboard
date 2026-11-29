@@ -389,7 +389,7 @@ func (a *Aggregator) mergePendingResult(ctx context.Context, forge Forge, seq ui
 
 // repoPullRequestsAfter is the repo's pull requests in snap with the replaced
 // ones swapped in and the closed ones dropped.
-func repoPullRequestsAfter(snap Snapshot, forge Forge, repo string, replaced map[string]PullRequest, closed map[string]struct{}) []PullRequest {
+func repoPullRequestsAfter(snap Snapshot, forge Forge, repo string, replaced map[string]PullRequest, closed map[string]string) []PullRequest {
 	var prs []PullRequest
 	for _, pr := range snap.PullRequests {
 		if pr.Forge != forge || pr.Repo != repo {

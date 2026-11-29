@@ -144,3 +144,138 @@ func TestApply_ARemovedPullRequestStaysGoneUntilAReadThatListsItsRepoDropsIt(t *
 	reopened, _ := apply(removed, reopening{forge: ForgeGitHub, repo: "o/a", number: 1}, applyNow)
 	assert.Empty(t, reopened.settled)
 }
+
+// pollOf is a CI poll numbered seq that found open and closed as given.
+func pollOf(seq uint64, open []PullRequest, closed ...PullRequestRef) pollRead {
+	return pollRead{forge: ForgeGitHub, seq: seq, result: PendingResult{Pulls: open, Closed: closed}}
+}
+
+func pull(repo string, number int, title string) PullRequest {
+	return PullRequest{Forge: ForgeGitHub, Repo: repo, Number: number, Title: title}
+}
+
+func fullReadOf(seq uint64, prs ...PullRequest) fullRead {
+	return fullRead{seq: seq, forges: []forgeRead{readOfAll(prs...)}}
+}
+
+func titles(prs []PullRequest) map[int]string {
+	out := make(map[int]string, len(prs))
+	for _, pr := range prs {
+		out[pr.Number] = pr.Title
+	}
+
+	return out
+}
+
+// applyAll applies changes in order, all at applyNow.
+func applyAll(b board, changes ...change) board {
+	for _, c := range changes {
+		b, _ = apply(b, c, applyNow)
+	}
+
+	return b
+}
+
+// The full read began at 2 and the poll at 3, so the poll's answers are newer
+// for the two it asked about, and only for those (#5261).
+func TestApply_AFullReadOlderThanAPollKeepsOnlyWhatThePollAnswered(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = append(b.snap.PullRequests, pull("o/a", 5, "old"))
+	polled := applyAll(b, pollOf(3, []PullRequest{pull("o/a", 1, "polled")}, PullRequestRef{FullName: "o/b", Number: 2}))
+
+	read := readOfAll(pull("o/a", 1, "read"), pull("o/b", 2, "read"), pull("o/a", 5, "read"), pull("o/a", 6, "new"))
+	read.result.Issues = []Issue{{Forge: ForgeGitHub, Repo: "o/a", Number: 7}}
+	want := map[int]string{1: "polled", 5: "read", 6: "new"}
+
+	full := applyAll(polled, fullRead{seq: 2, forges: []forgeRead{read}})
+	assert.Equal(t, want, titles(full.snap.PullRequests))
+	assert.Equal(t, read.result.Issues, full.snap.Issues)
+
+	late := applyAll(polled, lateRead{seq: 2, read: read})
+	assert.Equal(t, want, titles(late.snap.PullRequests))
+	assert.Equal(t, read.result.Issues, late.snap.Issues)
+}
+
+func TestApply_AFullReadNewerThanAPollReplacesItsAnswers(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(applyBoard(),
+		pollOf(2, []PullRequest{pull("o/a", 1, "polled")}, PullRequestRef{FullName: "o/b", Number: 2}),
+		fullReadOf(3, pull("o/a", 1, "read"), pull("o/b", 2, "read")))
+
+	assert.Equal(t, map[int]string{1: "read", 2: "read"}, titles(after.snap.PullRequests))
+}
+
+// An answer about a pull request the board doesn't hold wrote nothing, so it
+// must not take the row an older full read brings.
+func TestApply_APollAnswerThatWroteNothingTakesNoRowFromAFullRead(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(applyBoard(),
+		pollOf(3, []PullRequest{pull("o/a", 9, "polled")}),
+		fullReadOf(2, pull("o/a", 9, "read")))
+
+	assert.Equal(t, map[int]string{9: "read"}, titles(after.snap.PullRequests))
+}
+
+func TestApply_APollOlderThanAnotherPollLeavesWhatThatOneAnswered(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = append(b.snap.PullRequests, pull("o/a", 5, "old"))
+
+	newer := applyAll(b, pollOf(4, []PullRequest{pull("o/a", 1, "newer")}))
+
+	after := applyAll(newer, pollOf(3, []PullRequest{pull("o/a", 1, "older"), pull("o/a", 5, "older")}))
+	assert.Equal(t, map[int]string{1: "newer", 2: "", 5: "older"}, titles(after.snap.PullRequests))
+
+	later := applyAll(newer, pollOf(5, []PullRequest{pull("o/a", 1, "later")}))
+	assert.Equal(t, "later", titles(later.snap.PullRequests)[1])
+
+	closing := applyAll(newer, pollOf(3, nil, PullRequestRef{FullName: "o/a", Number: 1}))
+	assert.Equal(t, map[int]string{1: "newer", 2: "", 5: "old"}, titles(closing.snap.PullRequests))
+}
+
+// A scoped read of one repo ends the poll answers there and nowhere else.
+func TestApply_ARepoReadEndsThePollAnswersOfItsOwnRepo(t *testing.T) {
+	t.Parallel()
+	polled := applyAll(applyBoard(), pollOf(3, nil,
+		PullRequestRef{FullName: "o/a", Number: 1}, PullRequestRef{FullName: "o/b", Number: 2}))
+
+	// The scoped read began before the full read did and lands after the poll.
+	after := applyAll(polled,
+		repoRead{forge: ForgeGitHub, seq: 1, fullName: "o/b", pullRequests: []PullRequest{pull("o/b", 2, "scoped")}},
+		fullReadOf(2, pull("o/a", 1, "read"), pull("o/b", 2, "read")))
+
+	assert.Equal(t, map[int]string{2: "read"}, titles(after.snap.PullRequests))
+}
+
+func TestApply_PollAnswersAreForgottenOnceNoOlderReadCanLand(t *testing.T) {
+	t.Parallel()
+	polled := applyAll(applyBoard(), pollOf(3, []PullRequest{pull("o/a", 1, "polled")}))
+
+	assert.Len(t, applyAll(polled, fullReadOf(2)).polled, 1, "a read older than the poll")
+	assert.Len(t, applyAll(polled, fullRead{seq: 4, forges: []forgeRead{{
+		forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub}},
+	}}}).polled, 1, "a read that failed")
+	assert.Empty(t, applyAll(polled, fullReadOf(4)).polled)
+	assert.Len(t, polled.polled, 1, "the given board is left alone")
+}
+
+// The rows put back are ordered and stacked like any others.
+func TestApply_AFullReadWithPollAnswersPutBackIsOrderedAndStackedAgain(t *testing.T) {
+	t.Parallel()
+	base := PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 1, HeadBranch: "base", BaseBranch: "main", UpdatedAt: applyNow}
+	child := PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 5, HeadBranch: "child", BaseBranch: "base", UpdatedAt: applyNow.Add(-time.Hour)}
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{base, child}
+
+	moved := child
+	moved.UpdatedAt = applyNow.Add(time.Hour)
+	after := applyAll(b, pollOf(3, []PullRequest{moved}), fullReadOf(2, base, child))
+	assert.Equal(t, []int{5, 1}, numbers(after.snap.PullRequests))
+
+	closed := applyAll(b, pollOf(3, nil, PullRequestRef{FullName: "o/a", Number: 1}), fullReadOf(2, base, child))
+	assert.Equal(t, []int{5}, numbers(closed.snap.PullRequests))
+	assert.Nil(t, closed.snap.PullRequests[0].StackedOn)
+}

@@ -40,17 +40,22 @@ NOT change what the resulting snapshot holds.
 
 #### Scenario: Poll older than another read
 
-- **WHEN** a newer read of that repository was applied after the poll began
+- **WHEN** a full or repository-scoped read of that repository that began after
+  the poll has already been applied
 - **THEN** the poll changes nothing there
+
+#### Scenario: Poll older than another poll
+
+- **WHEN** a poll that began later has answered for a pull request
+- **THEN** the older poll changes nothing about that pull request
 
 #### Scenario: Poll during an older full read
 
 - **WHEN** a poll that began after a full read began is applied before that
   read finishes
-- **THEN** the full read keeps the stored pull requests, issues and repository
-  row of the polled repository, including the poll's answers, and drops what it
-  newly read there; the main branch row it read still applies (a known fault,
-  #5261)
+- **THEN** each pull request the poll answered for stays as the poll left it,
+  open or gone, and everything else the full read read in that repository
+  applies
 
 ### Requirement: A read removes only inside what it read completely
 
