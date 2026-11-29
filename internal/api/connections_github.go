@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
@@ -111,6 +112,25 @@ func rebuildSources(ctx context.Context, deps Deps) {
 	})
 }
 
+// disconnectTimeout bounds a disconnect, revocation included, once it no
+// longer ends with its request.
+const disconnectTimeout = 30 * time.Second
+
+// disconnect runs end, which removes what is saved for a forge, and rebuilds
+// the sources without it. A client leaving cancels neither: the grant may be
+// revoked already, and the running sources still hold what was removed.
+func disconnect(ctx context.Context, deps Deps, end func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), disconnectTimeout)
+	defer cancel()
+
+	err := end(ctx)
+	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
+		rebuildSources(ctx, deps)
+	}
+
+	return err
+}
+
 // handleGitHubConnectionDelete answers DELETE /api/v1/connections/github. It
 // revokes the grant at GitHub where it can and removes everything saved for
 // GitHub, however it was configured: the token pair, every installation, a
@@ -121,18 +141,18 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 			return deps.SettingsStore.DisconnectForge(ctx, githubForge)
 		}
 
-		// With no OAuth client there is no grant to revoke, only what is saved.
-		var err error
-		if deps.GitHubOAuth != nil {
-			err = deps.GitHubOAuth.DisconnectWith(r.Context(), remove)
-		} else {
-			err = remove(r.Context())
-		}
+		err := disconnect(r.Context(), deps, func(ctx context.Context) error {
+			// With no OAuth client there is no grant to revoke, only what is saved.
+			if deps.GitHubOAuth == nil {
+				return remove(ctx)
+			}
+
+			return deps.GitHubOAuth.DisconnectWith(ctx, remove)
+		})
 
 		// Everything is gone either way. When GitHub did not confirm the
 		// revocation the owner is told, so they can revoke it by hand.
 		if errors.Is(err, oauth.ErrNotRevoked) {
-			rebuildSources(r.Context(), deps)
 			writeJSON(w, http.StatusOK, map[string]any{
 				"revoked": false,
 				"message": "Disconnected here, but GitHub did not confirm the revocation. Revoke the app under GitHub's Settings, Applications, Authorized GitHub Apps.",
@@ -147,7 +167,6 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		rebuildSources(r.Context(), deps)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

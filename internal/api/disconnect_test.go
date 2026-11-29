@@ -44,38 +44,68 @@ func (h *hold) wait() {
 
 func (h *hold) letGo() { h.release.Do(func() { close(h.released) }) }
 
+// answer is what a request sent in the background came back with.
+type answer struct {
+	status   int
+	location string
+	err      error
+}
+
+// send runs req on its own goroutine, where require must not run. Redirects are
+// not followed.
+func send(t *testing.T, req *http.Request) <-chan answer {
+	t.Helper()
+
+	client := testClient(t)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	got := make(chan answer, 1)
+	go func() {
+		resp, err := client.Do(req)
+		if err != nil {
+			got <- answer{err: err}
+
+			return
+		}
+		_ = resp.Body.Close()
+		got <- answer{status: resp.StatusCode, location: resp.Header.Get("Location")}
+	}()
+
+	return got
+}
+
+// entered waits until h has stopped a request, and fails if the one answering
+// on got finished without ever reaching it.
+func entered(t *testing.T, h *hold, got <-chan answer) {
+	t.Helper()
+
+	select {
+	case <-h.entered:
+	case r := <-got:
+		require.FailNow(t, "the request finished before the fake was reached", "%+v", r)
+	}
+}
+
+func authed(t *testing.T, method, target string, cookie *http.Cookie) *http.Request {
+	t.Helper()
+
+	req, err := http.NewRequest(method, target, nil)
+	require.NoError(t, err)
+	req.AddCookie(cookie)
+
+	return req
+}
+
 // during sends a GET that h stops half way, runs meanwhile, then lets it finish
 // and returns where it redirected to.
 func during(t *testing.T, h *hold, cookie *http.Cookie, target string, meanwhile func()) string {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodGet, target, nil)
-	require.NoError(t, err)
-	req.AddCookie(cookie)
-	client := testClient(t)
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-
-	location := make(chan string, 1)
-	go func() {
-		resp, err := client.Do(req)
-		if err != nil {
-			location <- err.Error()
-
-			return
-		}
-		_ = resp.Body.Close()
-		location <- resp.Header.Get("Location")
-	}()
-
-	select {
-	case <-h.entered:
-	case got := <-location:
-		require.FailNow(t, "the request finished before the fake was reached", got)
-	}
+	got := send(t, authed(t, http.MethodGet, target, cookie))
+	entered(t, h, got)
 	meanwhile()
 	h.letGo()
 
-	return <-location
+	return (<-got).location
 }
 
 func deleteConnection(t *testing.T, srv *httptest.Server, cookie *http.Cookie, forge string) int {
@@ -326,24 +356,107 @@ func TestInstallationWebhook_Created_ADisconnectWhileItIsBeingCheckedStoresNothi
 	held := newHold(t)
 	h.conn.gh.holdInstallations.Store(held)
 
-	// Built here: require must not run on the delivering goroutine.
-	req := h.request(t, "installation", hookBody("created", 200, "x"))
-	client := testClient(t)
-	status := make(chan int, 1)
-	go func() {
-		resp, err := client.Do(req)
-		if err != nil {
-			status <- 0
-
-			return
-		}
-		_ = resp.Body.Close()
-		status <- resp.StatusCode
-	}()
-	<-held.entered
+	status := send(t, h.request(t, "installation", hookBody("created", 200, "x")))
+	entered(t, held, status)
 	require.Equal(t, http.StatusNoContent, ghDisconnect(t, h.conn))
 	held.letGo()
 
-	assert.Equal(t, http.StatusNoContent, <-status)
+	assert.Equal(t, http.StatusNoContent, (<-status).status)
 	assert.Empty(t, h.installations(t))
+}
+
+// The revocation is slow and runs unlocked, so a check can start while it is
+// going on and finish after everything has been removed.
+func TestGitHubInstalled_StartedDuringTheRevocationAndFinishedAfterIt_StoresNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.connect(t)
+	revoking, checking := newHold(t), newHold(t)
+	c.gh.holdGrant.Store(revoking)
+	c.gh.holdInstallations.Store(checking)
+
+	disconnected := send(t, authed(t, http.MethodDelete, c.srv.URL+"/api/v1/connections/github", c.cookie))
+	entered(t, revoking, disconnected)
+	installed := send(t, authed(t, http.MethodGet,
+		c.srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install", c.cookie))
+	entered(t, checking, installed)
+	revoking.letGo()
+	require.Equal(t, http.StatusNoContent, (<-disconnected).status)
+	checking.letGo()
+
+	assert.Equal(t, "/setup?error=not_connected", (<-installed).location)
+	assert.Empty(t, c.installationRows(t))
+}
+
+func TestInstallationWebhook_Created_StartedDuringTheRevocationAndFinishedAfterIt_StoresNothing(t *testing.T) {
+	t.Parallel()
+
+	h := newInstallationHook(t, true)
+	revoking, checking := newHold(t), newHold(t)
+	h.conn.gh.holdGrant.Store(revoking)
+	h.conn.gh.holdInstallations.Store(checking)
+
+	disconnected := send(t, authed(t, http.MethodDelete, h.srv+"/api/v1/connections/github", h.conn.cookie))
+	entered(t, revoking, disconnected)
+	delivered := send(t, h.request(t, "installation", hookBody("created", 200, "x")))
+	entered(t, checking, delivered)
+	revoking.letGo()
+	require.Equal(t, http.StatusNoContent, (<-disconnected).status)
+	checking.letGo()
+
+	assert.Equal(t, http.StatusNoContent, (<-delivered).status)
+	assert.Empty(t, h.installations(t))
+}
+
+// A closed tab must not stop half way: the grant may be revoked by then, and
+// the running sources still hold what is being removed. The handler is called
+// directly so the request is cancelled at a known point.
+func TestGitHubConnectionsDelete_TheClientLeavingDuringTheRevocation_StillFinishes(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.connect(t)
+	built := c.builds.Load()
+	revoking := newHold(t)
+	c.gh.holdGrant.Store(revoking)
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	req := authed(t, http.MethodDelete, c.srv.URL+"/api/v1/connections/github", c.cookie).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c.srv.Config.Handler.ServeHTTP(rec, req)
+	}()
+	<-revoking.entered
+
+	leave()
+	revoking.letGo()
+	<-done
+
+	assert.Equal(t, http.StatusNoContent, rec.Code, "revoked and removed")
+	assert.Zero(t, c.rows(t))
+	assert.Greater(t, c.builds.Load(), built, "the sources are rebuilt without it")
+}
+
+// A sign-in that saved during the revocation would report success and then be
+// removed, so it is refused from the moment the disconnect starts.
+func TestGitHubConnectionsDelete_ASignInFinishingDuringTheRevocation_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.connect(t)
+	state := c.begin(t)
+	revoking := newHold(t)
+	c.gh.holdGrant.Store(revoking)
+	disconnected := send(t, authed(t, http.MethodDelete, c.srv.URL+"/api/v1/connections/github", c.cookie))
+	entered(t, revoking, disconnected)
+
+	resp := c.callback(t, "code=good-code&state="+url.QueryEscape(state))
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, "invalid_state", setupErrorOf(t, resp))
+	revoking.letGo()
+	require.Equal(t, http.StatusNoContent, (<-disconnected).status)
 }

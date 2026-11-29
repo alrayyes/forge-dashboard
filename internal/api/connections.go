@@ -211,21 +211,20 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 			return deps.SettingsStore.DisconnectForge(ctx, forgejoForge)
 		}
 
-		// With no OAuth client there is no connection to end, only what is saved.
-		var err error
-		if deps.ForgejoOAuth != nil {
-			err = deps.ForgejoOAuth.DisconnectWith(r.Context(), remove)
-		} else {
-			err = remove(r.Context())
-		}
+		err := disconnect(r.Context(), deps, func(ctx context.Context) error {
+			// With no OAuth client there is no connection to end, only what is saved.
+			if deps.ForgejoOAuth == nil {
+				return remove(ctx)
+			}
 
+			return deps.ForgejoOAuth.DisconnectWith(ctx, remove)
+		})
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not disconnect"))
 
 			return
 		}
 
-		rebuildSources(r.Context(), deps)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -42,6 +42,7 @@ type fakeGitHubHost struct {
 	// Set by a test to hold a request half way through.
 	holdExchange      atomic.Pointer[hold]
 	holdInstallations atomic.Pointer[hold]
+	holdGrant         atomic.Pointer[hold]
 }
 
 // hangUp makes the fake drop every request unanswered, as an unreachable GitHub
@@ -81,6 +82,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 		})
 	})
 	mux.HandleFunc("/applications/gh-id/grant", func(w http.ResponseWriter, _ *http.Request) {
+		f.holdGrant.Load().wait()
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.grants++

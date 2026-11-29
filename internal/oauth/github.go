@@ -153,6 +153,9 @@ func (g *GitHub) DisconnectWith(ctx context.Context, remove func(context.Context
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
+	// Again, for whatever started during the revocation and has not saved yet.
+	// What already saved is about to be removed.
+	g.flow.DropAll()
 	g.gen++
 	g.source, g.login = nil, ""
 
