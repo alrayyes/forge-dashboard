@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.140.21](https://github.com/alrayyes/forge-dashboard/compare/v9.140.20...v9.140.21) (2026-11-29)
+
+
+### Bug Fixes
+
+* **forgejo:** stop asking webhooks for a status event ([#5263](https://github.com/alrayyes/forge-dashboard/issues/5263)) ([6e89c8a](https://github.com/alrayyes/forge-dashboard/commit/6e89c8a29d36c948ee5c6831b2cd82e87c51fc43)), closes [#5258](https://github.com/alrayyes/forge-dashboard/issues/5258)
+
 ## [9.140.20](https://github.com/alrayyes/forge-dashboard/compare/v9.140.19...v9.140.20) (2026-11-29)
 
 
