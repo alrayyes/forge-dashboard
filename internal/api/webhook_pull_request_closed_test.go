@@ -141,10 +141,15 @@ func pullRequestDelivery(action string, merged bool) []byte {
 
 func postGitHubDelivery(t *testing.T, srvURL, token, secret string, body []byte) {
 	t.Helper()
+	postGitHubEvent(t, srvURL, token, secret, "pull_request", body)
+}
+
+func postGitHubEvent(t *testing.T, srvURL, token, secret, event string, body []byte) {
+	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC(body, secret))
-	req.Header.Set("X-GitHub-Event", "pull_request")
+	req.Header.Set("X-GitHub-Event", event)
 	req.Header.Set("X-GitHub-Delivery", "delivery-966")
 	resp, err := testClient(t).Do(req)
 	require.NoError(t, err)

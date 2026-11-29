@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -36,6 +37,8 @@ func (*boardSource) Fetch(context.Context) dashboard.Result {
 
 	return dashboard.Result{
 		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		Repos:        []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/tempus-fugit"}},
+		MainBranches: []dashboard.MainBranch{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/tempus-fugit"}},
 		PullRequests: []dashboard.PullRequest{pr(1), pr(2)},
 		Issues:       []dashboard.Issue{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/tempus-fugit", Number: 12, Title: "an issue"}},
 	}
@@ -53,17 +56,46 @@ func (*boardSource) CommentIssue(context.Context, string, string, int, string) e
 func (*boardSource) ClosePullRequest(context.Context, string, string, int) error     { return nil }
 func (*boardSource) ReopenPullRequest(context.Context, string, string, int) error    { return nil }
 
+// boardNow is the dashboard, plus the default branch rows, which are served by
+// an endpoint of their own.
+func boardNow(t *testing.T, srvURL string, cookie *http.Cookie) map[string]any {
+	t.Helper()
+	board := fetchDashboardWith(t, srvURL, cookie, "")
+	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/main-branches", nil)
+	require.NoError(t, err)
+	req.AddCookie(cookie)
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	var page struct {
+		Branches []any `json:"branches"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&page))
+	board["mainBranches"] = page.Branches
+
+	return board
+}
+
 func listedBoard(t *testing.T, srvURL string, cookie *http.Cookie) map[string]any {
 	t.Helper()
 	var board map[string]any
 	require.Eventually(t, func() bool {
-		board = fetchDashboardWith(t, srvURL, cookie, "")
+		board = boardNow(t, srvURL, cookie)
 		prs, _ := board["pullRequests"].([]any)
 
 		return len(prs) == 2
 	}, pollBudget, 10*time.Millisecond, "the first refresh should list the board")
 
 	return board
+}
+
+// assertSameRows compares every part of the board but the time it was built.
+func assertSameRows(t *testing.T, before, after map[string]any) {
+	t.Helper()
+	for _, part := range []string{"pullRequests", "issues", "repos", "mainBranches", "forges"} {
+		require.NotEmpty(t, before[part], part)
+		assert.Equal(t, before[part], after[part], part)
+	}
 }
 
 func TestIssueActions_ASucceededWriteLeavesTheBoardUntilAForgeReadSaysOtherwise(t *testing.T) {
@@ -79,7 +111,6 @@ func TestIssueActions_ASucceededWriteLeavesTheBoardUntilAForgeReadSaysOtherwise(
 
 			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, &boardSource{})
 			before := listedBoard(t, srvURL, cookie)
-			require.NotEmpty(t, before["issues"])
 			payload := issuePayload(nil)
 			maps.Copy(payload, extra)
 
@@ -87,9 +118,7 @@ func TestIssueActions_ASucceededWriteLeavesTheBoardUntilAForgeReadSaysOtherwise(
 			_ = resp.Body.Close()
 			require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-			after := fetchDashboardWith(t, srvURL, cookie, "")
-			assert.Equal(t, before["issues"], after["issues"])
-			assert.Equal(t, before["pullRequests"], after["pullRequests"])
+			assertSameRows(t, before, boardNow(t, srvURL, cookie))
 		})
 	}
 }
@@ -116,16 +145,17 @@ func TestPullRequestReopen_ASucceededReopenLiftsTheHoldACloseLeft(t *testing.T) 
 	assert.ElementsMatch(t, []float64{1, 2}, refreshedNumbers(t, srvURL, cookie))
 }
 
-// Only a pull_request closed or reopened delivery changes the board by itself.
-// Anything else a payload says waits for the read that follows it.
+// Only a pull_request closed or reopened delivery changes a row's content by
+// itself. Anything else a payload says waits for the read that follows it. The
+// delivery does show that the repository's hook works.
 func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 
 	const repository = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","owner":{"login":"alrayyes"}}`
 
-	for name, body := range map[string]string{
-		"an edited pull request": `{"action":"edited","number":1,"pull_request":{"number":1,"title":"new title"},` + repository + `}`,
-		"a closed issue":         `{"action":"closed","issue":{"number":12,"state":"closed"},` + repository + `}`,
+	for name, delivery := range map[string]struct{ event, body string }{
+		"an edited pull request": {"pull_request", `{"action":"edited","number":1,"pull_request":{"number":1,"title":"new title"},` + repository + `}`},
+		"a closed issue":         {"issues", `{"action":"closed","issue":{"number":12,"state":"closed"},` + repository + `}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -135,13 +165,16 @@ func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) 
 			before := listedBoard(t, srvURL, cookie)
 			token, secret := webhookCredentials(t, srvURL, cookie)
 
-			postGitHubDelivery(t, srvURL, token, secret, []byte(body))
+			postGitHubEvent(t, srvURL, token, secret, delivery.event, []byte(delivery.body))
 			require.Eventually(t, func() bool { return source.repoReads.Load() > 0 }, pollBudget, 10*time.Millisecond,
 				"the delivery should ask for the repo")
 
-			after := fetchDashboardWith(t, srvURL, cookie, "")
-			assert.Equal(t, before["pullRequests"], after["pullRequests"])
-			assert.Equal(t, before["issues"], after["issues"])
+			require.Len(t, before["repos"], 1)
+			repo := before["repos"].([]any)[0].(map[string]any)
+			require.Equal(t, false, repo["hasWebhook"])
+			repo["hasWebhook"] = true
+			delete(repo, "webhookReason")
+			assertSameRows(t, before, boardNow(t, srvURL, cookie))
 		})
 	}
 }
