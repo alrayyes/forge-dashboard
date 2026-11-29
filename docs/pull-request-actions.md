@@ -1512,7 +1512,11 @@ workflow run on the head commit, and a job that passed isn't started again. On
 Forgejo 17 and later that takes one extra read per failed run to list its jobs,
 then one request per failed job. Forgejo restarts the jobs that need a rerun
 job along with it, so a job that passed but waits on a failed one goes again
-too. It answers when the forge has queued them: the button says "Rerun queued" and
+too. On
+Forgejo, a failed job that a newer run of the same workflow and event has since
+passed is left out of the panel and not restarted, even when that run was partly
+cancelled.
+It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in
 the pull request's detail view, until the pull request stops reading failed, is
