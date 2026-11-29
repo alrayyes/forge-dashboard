@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.142.0](https://github.com/alrayyes/forge-dashboard/compare/v9.141.0...v9.142.0) (2026-11-29)
+
+
+### Features
+
+* **api:** sign in over an existing link ([#5283](https://github.com/alrayyes/forge-dashboard/issues/5283)) ([4ea06e0](https://github.com/alrayyes/forge-dashboard/commit/4ea06e0050fbf40847fc83651d80d7b62a5b08d5))
+
+
+### Bug Fixes
+
+* **forgejo:** drop a replaced run's jobs from a pull request ([#5282](https://github.com/alrayyes/forge-dashboard/issues/5282)) ([6536808](https://github.com/alrayyes/forge-dashboard/commit/6536808c5b99ec89b35c6905fead80bde358c14b)), closes [#5277](https://github.com/alrayyes/forge-dashboard/issues/5277)
+
 ## [9.141.0](https://github.com/alrayyes/forge-dashboard/compare/v9.140.21...v9.141.0) (2026-11-29)
 
 
