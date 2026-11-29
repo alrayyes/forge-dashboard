@@ -2,10 +2,12 @@
 // Svelte holds on to a mount's target until it is unmounted, so a node thrown
 // away with innerHTML or replaceWith would stay in memory.
 
-import { mount, tick, unmount } from 'svelte';
+import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import type { StripChip } from '../strip-chip.js';
 import AttrChips from './AttrChips.svelte';
 import type { AttrChipModel, AttrIconName } from './attr-chip-model.js';
+import CiPill from './CiPill.svelte';
+import { listenCiPill } from './ci-pill-tip.js';
 import MergeState from './MergeState.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
 import StripChips from './StripChips.svelte';
@@ -40,6 +42,19 @@ export function createDrawnParts() {
       if (chips.length === 0) return;
       keep(host, mount(AttrChips, { target: host, props: { chips } }));
     },
+    /** Draws a CI pill at the end of `host`. The props are plain values: a
+     * row's pill stays as it was drawn until the board draws the row again. */
+    drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
+      keep(host, mount(CiPill, { target: host, props }));
+      // The pill listens in the turn it is drawn. Not by flushSync: that runs
+      // every waiting update in the middle of the board's redraw, and an error
+      // in any of them would stop the rows.
+      listenCiPill(
+        host.lastElementChild as HTMLElement,
+        props.onopen,
+        props.wire,
+      );
+    },
     /** Call once nodes have been taken off the page. */
     prune() {
       for (const host of drawn.keys()) if (!host.isConnected) release(host);
@@ -65,6 +80,10 @@ export function createHeaderParts() {
     },
     drawChips(host: HTMLElement, chips: AttrChipModel[]) {
       parts.drawChips(host, chips);
+      pruneAfterAdoption();
+    },
+    drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
+      parts.drawCi(host, props);
       pruneAfterAdoption();
     },
     /** Replaces everything in `list` with the strip's count chips. */

@@ -14,7 +14,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
-  import { ciFilterGlyph } from "#lib/ci-filter-glyph.js";
+  import { GLYPH_STATE } from "#lib/ci-filter-glyph.js";
+  import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
 
   // The one pill every filter group draws (#4279): 32px high, outlined, filled
   // with the accent when pressed, and a count in it. A group of these sits in a
@@ -46,9 +47,12 @@
   class="filter-pill {status ? 'ci-filter-pill' : ''} {className}"
   aria-pressed={pressed}
   data-status={status}
-  use:ciFilterGlyph={status}
 >
-  {#if countFirst && count !== undefined}<span class="filter-pill-count">
+  {#if status}<CheckGlyphs
+      state={GLYPH_STATE[status]}
+    />{/if}{#if countFirst && count !== undefined}<span
+      class="filter-pill-count"
+    >
       {count}
     </span>{" "}{/if}{@render children()}
   {#if !countFirst && count !== undefined}

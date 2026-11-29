@@ -10,11 +10,21 @@ import { readFileSync } from 'node:fs';
 // https://www.w3.org/TR/WCAG22/#contrast-minimum
 // https://www.w3.org/TR/WCAG22/#non-text-contrast
 
-const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+// The pill's rules live in CiPill.svelte; its :global() wrappers are dropped
+// so the selectors read as the browser gets them. They come first, as the rules
+// they were did.
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), 'utf8');
+const componentCss = (path: string) =>
+  (read(path).match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '').replace(
+    /:global\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g,
+    '$1',
+  );
+const css = componentCss('./ui/CiPill.svelte') + read('../style.css');
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
-  if (start < 0) throw new Error(`no ${selector} in style.css`);
+  if (start < 0) throw new Error(`no ${selector} in the stylesheets`);
   const open = source.indexOf('{', start);
   let depth = 0;
   for (let i = open; i < source.length; i++) {
@@ -33,7 +43,7 @@ function rule(source: string, selector: string): string {
       .map((part) => part.trim());
     if (list.includes(selector)) return m[2];
   }
-  throw new Error(`no ${selector} rule in style.css`);
+  throw new Error(`no ${selector} rule in the stylesheets`);
 }
 
 function tokens(body: string): Map<string, string> {

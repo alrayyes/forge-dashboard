@@ -10,6 +10,7 @@
   } from "./linked-pull-requests.js";
   import { mentionFold } from "./mentioned-issues.js";
   import { relatedBandData } from "./related-band.js";
+  import { ciPillModel } from "./ui/ci-pill-model.js";
 
   const { Story } = defineMeta({
     title: "RelatedBand",
@@ -44,12 +45,10 @@
   // A pipeline for the pill, as the page's renderer hands it over.
   const renderCi = (p: LinkedPullRequest) => {
     if (p.ci === "none") return null;
-    const badge = document.createElement("span");
-    badge.className = "ci-pill";
     const label = p.ci === "success" ? "Passed" : "Running";
-    badge.textContent = `${label} 3`;
+    const word = `${label} 3`;
     return {
-      badge,
+      badge: { model: ciPillModel({ cls: "none", glyph: "", word }) },
       label,
       segments: [{ kind: "passed" as const, n: 3 }],
     };

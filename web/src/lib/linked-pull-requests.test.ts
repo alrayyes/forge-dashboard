@@ -13,6 +13,7 @@ import {
   parsePullRequestAddress,
   withBoardState,
 } from './linked-pull-requests';
+import type { CiPillDraw } from './ui/ci-pill-model';
 
 // The issue row's pills and the address that opens a pull request's pop-up.
 // The server decides which pull requests close an issue and builds each
@@ -34,7 +35,7 @@ const pr = (overrides: Partial<LinkedPullRequest> = {}): LinkedPullRequest => ({
 
 describe('a pill that carries a pipeline', () => {
   const ci = {
-    badge: {} as HTMLElement,
+    badge: {} as CiPillDraw,
     label: 'Running',
     segments: [
       { kind: 'passed' as const, n: 3 },
@@ -398,7 +399,7 @@ describe('the forges a pull request address accepts', () => {
 // same words the row's pill says (#4220, AC7): one form for every pill.
 describe('linkedDialogName', () => {
   const ci = {
-    badge: {} as HTMLElement,
+    badge: {} as CiPillDraw,
     label: 'Running',
     segments: [
       { kind: 'passed' as const, n: 3 },
