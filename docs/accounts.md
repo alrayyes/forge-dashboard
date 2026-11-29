@@ -254,7 +254,7 @@ expired or already used sign-in ends on `/setup?error=<code>`.
 ## Connecting from Settings
 
 **Settings, Connections** shows on each forge's card whether you're signed in,
-and offers a sign-in where you aren't. You don't need the setup page for it.
+and signs you in from there. You don't need the setup page for it.
 
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
   deployment's [GitHub App sign-in](configuration.md#github-account-sign-in);
@@ -263,18 +263,24 @@ and offers a sign-in where you aren't. You don't need the setup page for it.
   repositories on GitHub**. Both open in the same tab. GitHub always comes back
   to `/setup` from there, so the browser notes that Settings started it and
   `/setup` sends you back. A browser that blocks session storage stays on
-  `/setup`. If your installations can't be read, **Check again** retries.
+  `/setup`. If your installations can't be read, **Check again** retries, and
+  the card says if they still can't.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
   Client ID can stay empty. While an account is connected the **Instance URL**
   field is read-only.
+- **Sign in again**: a connected card offers it, and you needn't disconnect
+  first. The old link stays until the new one is saved. On GitHub, it needs the
+  GitHub App sign-in, as connecting does. On Forgejo it goes to the same
+  instance, with the Client ID saved for it or the deployment's own, so there is
+  nothing to type.
 - **A failed sign-in** is named on the card of the forge it was for.
 - A forge that reads with a saved token or App installation says so, and still
   offers the sign-in.
 
-These buttons don't save the rest of the form. Disconnecting and signing in
-again have no controls here yet.
+These buttons don't save the rest of the form. Disconnecting has no control
+here yet.
 
 ## Credentials
 

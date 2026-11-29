@@ -245,6 +245,8 @@ test('Forgejo: the fields block no surrounding form, and Enter connects without 
   // The surrounding form has a button, as Settings has Save.
   form.appendChild(document.createElement('button')).textContent = 'Save';
 
+  // Nothing in it is required, so an empty card cannot hold up Save.
+  expect(form.checkValidity()).toBe(true);
   await screen.getByLabelText('Instance address').fill('not a url');
   expect(form.checkValidity()).toBe(true);
 
@@ -309,17 +311,18 @@ test('Forgejo: with a server client the Client ID is optional and left out when 
   ]);
 });
 
+const forgejoSignedIn = {
+  forgejoOAuthConnected: true,
+  forgejoUsername: 'octo-demo',
+  forgejoUrl: 'https://git.example.com',
+};
+
 test('Forgejo connected: the account and instance, and no sign-in fields', async () => {
-  const screen = await forgejo({
-    forgejoOAuthConnected: true,
-    forgejoUsername: 'octo-demo',
-    forgejoUrl: 'https://git.example.com',
-  });
+  const screen = await forgejo(forgejoSignedIn);
 
   await expect
     .element(screen.getByText('Connected as octo-demo on git.example.com'))
     .toBeVisible();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
   await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
 });
 
@@ -385,7 +388,11 @@ for (const [name, mount] of [
     const screen = await mount();
     const { form, seen } = insideForm(screen.container);
 
-    await screen.getByRole('button', { name }).click();
+    const button = screen.getByRole('button', { name });
+    // The click handler would prevent a submit button's default too, so
+    // only the attribute tells them apart.
+    await expect.element(button).toHaveAttribute('type', 'button');
+    await button.click();
 
     await expect.poll(() => sent.length).toBe(1);
     expect(seen.submitted).toBe(0);
@@ -481,11 +488,7 @@ test('GitHub: unreadable installations are said once, with a way to check again'
 });
 
 test('GitHub: after a sign-in that could not read them, checking again clears the message and keeps focus on the card', async () => {
-  const screen = await github(
-    signedIn,
-    { installations: [{ id: 1, accountLogin: 'octo-org', saved: true }] },
-    { installationsUnreadable: true },
-  );
+  const screen = await github(signedIn, {}, { installationsUnreadable: true });
   // Reads and takes focus like any other failed sign-in.
   await expect.element(screen.getByRole('alert')).toHaveFocus();
   await expect.element(screen.getByRole('alert')).toHaveClass('problem');
@@ -496,6 +499,218 @@ test('GitHub: after a sign-in that could not read them, checking again clears th
   await expect
     .element(screen.getByText('Connected as octo-demo'))
     .toHaveFocus();
+});
+
+const listed = {
+  installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+};
+
+test('GitHub: a listed installation is not under a message that it could not be read', async () => {
+  const screen = await github(signedIn, listed, {
+    installationsUnreadable: true,
+  });
+
+  await expect.element(screen.getByText('octo-org')).toBeVisible();
+  await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('button', { name: 'Check again' }))
+    .not.toBeInTheDocument();
+});
+
+test('GitHub: the message waits for the installations before it is announced', async () => {
+  const screen = await github(
+    signedIn,
+    {},
+    { facts: null, installationsUnreadable: true },
+  );
+
+  await expect
+    .element(screen.getByText('Connected as octo-demo'))
+    .toBeVisible();
+  await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
+});
+
+const stillUnreadable = 'Checked again. They still could not be read.';
+
+test('GitHub: a running check is busy and keeps focus, and one that still fails says so', async () => {
+  const answers: (() => void)[] = [];
+  const screen = await github(
+    signedIn,
+    { installationsUnavailable: true },
+    { onretry: () => new Promise<void>((done) => answers.push(done)) },
+  );
+  const button = screen.getByRole('button', { name: 'Check again' });
+  await expect.element(button).toHaveAttribute('type', 'button');
+  await button.click();
+
+  const busy = screen.getByRole('button', { name: 'Checking…' });
+  await expect.element(busy).toHaveAttribute('aria-busy', 'true');
+  await expect.element(busy).toHaveAttribute('aria-disabled', 'true');
+  await expect.element(busy).toHaveFocus();
+  // A second press while it runs asks nothing more.
+  await userEvent.keyboard('{Enter}');
+  expect(answers).toHaveLength(1);
+  await expect.element(screen.getByRole('status')).toHaveTextContent('');
+
+  answers[0]();
+
+  await expect
+    .element(screen.getByRole('status'))
+    .toHaveTextContent(stillUnreadable);
+  await expect.element(button).toHaveFocus();
+  await expect.element(button).not.toHaveAttribute('aria-disabled');
+
+  // Emptied while the next one runs, so the same words are said again.
+  await button.click();
+  await expect.element(screen.getByRole('status')).toHaveTextContent('');
+  answers[1]();
+  await expect
+    .element(screen.getByRole('status'))
+    .toHaveTextContent(stillUnreadable);
+});
+
+const again = {
+  GitHub: 'Sign in again to GitHub',
+  Forgejo: 'Sign in again to Forgejo',
+};
+
+test('GitHub connected: sign in again asks to come back to Settings', async () => {
+  const sent = answer({});
+  const screen = await github(signedIn, listed);
+
+  const button = screen.getByRole('button', { name: again.GitHub });
+  await expect.element(button).toHaveTextContent('Sign in again');
+  await expect.element(button).toHaveAttribute('type', 'button');
+  await button.click();
+
+  await expect.poll(() => location.hash).toBe('#authorize');
+  expect(sent).toEqual([{ returnTo: 'settings' }]);
+});
+
+test('Forgejo connected: sign in again names the same instance and no client', async () => {
+  const sent = answer({});
+  const screen = await forgejo(forgejoSignedIn);
+
+  const button = screen.getByRole('button', { name: again.Forgejo });
+  await expect.element(button).toHaveTextContent('Sign in again');
+  await expect.element(button).toHaveAttribute('type', 'button');
+  await button.click();
+
+  await expect.poll(() => location.hash).toBe('#authorize');
+  expect(sent).toEqual([
+    { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
+  ]);
+});
+
+test('GitHub connected: offered when not installed and without the setup details', async () => {
+  const screen = await github(signedIn);
+  await expect
+    .element(screen.getByRole('button', { name: again.GitHub }))
+    .toBeVisible();
+
+  await screen.rerender({
+    settings: { ...settings, ...signedIn },
+    facts: null,
+    factsFailed: true,
+  });
+  await expect
+    .element(screen.getByRole('button', { name: again.GitHub }))
+    .toBeVisible();
+});
+
+test('GitHub connected: a server without a GitHub App offers no sign in again', async () => {
+  const screen = await github(
+    { ...signedIn, githubOAuthConfigured: false },
+    listed,
+  );
+
+  await expect.element(screen.getByText('octo-org')).toBeVisible();
+  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+});
+
+for (const [forge, mount, status, refusal] of [
+  [
+    'GitHub',
+    (props = {}) => github(signedIn, listed, props),
+    'Connected as octo-demo',
+    'GitHub could not be reached from here. Nothing was saved. Try again.',
+  ],
+  [
+    'Forgejo',
+    (props = {}) => forgejo(forgejoSignedIn, props),
+    'Connected as octo-demo on git.example.com',
+    'The sign-in could not be started. Nothing was changed. Try again.',
+  ],
+] as const) {
+  test(`${forge} connected: the failed sign-in it came back from stands beside the connection`, async () => {
+    answer({ hang: true });
+    const screen = await mount({ error: 'It was cancelled.' });
+
+    const alert = screen.getByRole('alert');
+    await expect.element(alert).toHaveTextContent('It was cancelled.');
+    await expect.element(alert).toHaveFocus();
+    await expect.element(screen.getByText(status)).toBeVisible();
+
+    await screen.getByRole('button', { name: again[forge] }).click();
+
+    await expect.element(alert).not.toBeInTheDocument();
+  });
+
+  test(`${forge} connected: while signing in again the button is busy, and Back frees it`, async () => {
+    answer({ hang: true });
+    const screen = await mount();
+    await screen.getByRole('button', { name: again[forge] }).click();
+
+    const busy = screen.getByRole('button', { name: 'Signing in…' });
+    await expect.element(busy).toBeDisabled();
+    await expect.element(busy).toHaveAttribute('aria-busy', 'true');
+
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    );
+
+    await expect
+      .element(screen.getByRole('button', { name: again[forge] }))
+      .toBeEnabled();
+  });
+
+  test(`${forge} connected: a start that fails says so and keeps the connection`, async () => {
+    answer({ status: 500 });
+    const screen = await mount();
+    await screen.getByRole('button', { name: again[forge] }).click();
+
+    const alert = screen.getByRole('alert');
+    await expect.element(alert).toHaveTextContent(refusal);
+    await expect.element(alert).toHaveFocus();
+    await expect.element(screen.getByText(status)).toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: again[forge] }))
+      .toBeEnabled();
+  });
+
+  test(`${forge} connected: on a phone the button is 44px high and leaves room beside it`, async () => {
+    await page.viewport(390, 800);
+    const screen = await mount();
+    const button = screen.getByRole('button', { name: again[forge] });
+    await expect.element(button).toBeVisible();
+
+    const box = button.element().getBoundingClientRect();
+    const row = button.element().parentElement?.getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeLessThanOrEqual((row?.width ?? 0) / 2);
+    expect(box.width).toBeGreaterThan((row?.width ?? 0) / 2 - 8);
+    await page.viewport(1280, 800);
+  });
+}
+
+test('Forgejo connected: the server refusal to sign in again is shown', async () => {
+  answer({ status: 400, body: { error: 'clientId is the Client ID' } });
+  const screen = await forgejo(forgejoSignedIn);
+  await screen.getByRole('button', { name: again.Forgejo }).click();
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toHaveTextContent('clientId is the Client ID');
 });
 
 for (const [forge, component] of [

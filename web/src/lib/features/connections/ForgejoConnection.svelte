@@ -2,9 +2,12 @@
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
   import { forgejoAppsUrl } from "#lib/setup.js";
+  import ConnectionActions from "./ConnectionActions.svelte";
+  import ConnectionButton from "./ConnectionButton.svelte";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
+  import { startSignIn } from "./start.js";
   import { forgejoStatus } from "./state.js";
 
   // The sign-in part of Settings → Connections → Forgejo.
@@ -33,6 +36,9 @@
   } = $props();
 
   let retried = $state(false);
+  let failure = $state("");
+  let starting = $state(false);
+  const problem = $derived(failure || (retried ? "" : error));
 
   // What was typed, else the address already saved.
   let typed = $state<string | null>(null);
@@ -51,11 +57,35 @@
     await tick();
     if (document.activeElement === document.body) statusLine?.focus();
   }
+
+  // No Client ID: the server reuses the one saved for this instance, or its
+  // own.
+  async function signInAgain() {
+    starting = true;
+    retried = true;
+    failure = "";
+    const failed = await startSignIn("forgejo", {
+      instanceUrl: settings.forgejoUrl,
+      returnTo: "settings",
+    });
+    if (!failed) return;
+    starting = false;
+    failure =
+      failed.error ??
+      "The sign-in could not be started. Nothing was changed. Try again.";
+  }
 </script>
 
-{#if error && !retried}
+<!-- Back from the forge may restore this page as it was left, still busy. -->
+<svelte:window
+  onpageshow={(e) => {
+    if (e.persisted) starting = false;
+  }}
+/>
+
+{#if problem}
   <p class="problem" role="alert" tabindex="-1" {@attach (el) => el.focus()}>
-    {error}
+    {problem}
   </p>
 {/if}
 
@@ -63,7 +93,17 @@
   {status.text}
 </p>
 
-{#if !status.connected}
+{#if status.connected}
+  <ConnectionActions>
+    <ConnectionButton
+      label="Sign in again"
+      busyLabel="Signing in…"
+      name="Sign in again to Forgejo"
+      busy={starting}
+      onclick={signInAgain}
+    />
+  </ConnectionActions>
+{:else}
   {#if factsFailed}
     <SetupDetailsFailed forge="Forgejo" onretry={retry} />
   {/if}
