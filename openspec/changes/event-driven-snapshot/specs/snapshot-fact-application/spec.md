@@ -45,16 +45,20 @@ NOT change what the resulting snapshot holds.
 
 #### Scenario: Poll during an older full read
 
-- **WHEN** a poll is applied after a full read began and before it finishes
-- **THEN** the full read keeps the stored rows of the polled repository,
-  including the poll's answers, and its newly read rows there are dropped (a
-  known fault, #5261)
+- **WHEN** a poll that began after a full read began is applied before that
+  read finishes
+- **THEN** the full read keeps the stored pull requests, issues and repository
+  row of the polled repository, including the poll's answers, and drops what it
+  newly read there; the main branch row it read still applies (a known fault,
+  #5261)
 
 ### Requirement: A read removes only inside what it read completely
 
 A failed, partial or skipped read SHALL NOT remove anything it did not read.
-Rows kept that way SHALL be marked as old, except after the forge's own server
-error or a missed pass while fewer than three have happened in a row. A
+After a full read, kept rows SHALL be marked as
+old for a repository whose list failed, and for a forge that could not be read
+or was held back for budget, except after the forge's own server error or a
+missed pass while fewer than three have happened in a row. A
 repository-scoped read that fails to list either pull requests or issues SHALL
 change nothing.
 
@@ -71,7 +75,7 @@ change nothing.
 
 #### Scenario: Forge read fails
 
-- **WHEN** a forge cannot be read
+- **WHEN** a forge cannot be read, other than in the case below
 - **THEN** all its stored rows stay and say how old they are
 
 #### Scenario: Short server error or missed pass
@@ -174,9 +178,9 @@ fetch.
 
 A merged or closed pull request or issue SHALL be removed with what is stored
 about it. A read SHALL NOT bring it back until a read that listed its
-repository's items stops listing it or the settle window passes, and a reopen
-SHALL lift the hold. A failed, partial, skipped or single-item read SHALL NOT
-drop the hold.
+repository's items of that kind stops listing it or the settle window passes, and a reopen
+SHALL lift the hold. A read that did not
+list the repository's items of that kind SHALL NOT drop the hold.
 
 #### Scenario: Read still lists a merged pull request
 

@@ -21,13 +21,13 @@ callback or another live object.
 ### Requirement: Facts are forge-neutral and partial
 
 A fact SHALL NOT carry a forge's payload shape or event name. A field a fact
-does not mention SHALL stay as it was. Identifiers needed to act on a forge
+does not mention SHALL NOT be set from the fact. Identifiers needed to act on a forge
 SHALL stay opaque to the core.
 
 #### Scenario: Field not mentioned
 
 - **WHEN** a fact about a row leaves a field out
-- **THEN** the stored value of that field is unchanged
+- **THEN** the stored value of that field is not set from the fact
 
 ### Requirement: Dependencies point inwards
 
