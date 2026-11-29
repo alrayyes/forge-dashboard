@@ -191,8 +191,9 @@ stamp and be read at the next refresh.
 4. Replace repository refetches with targeted ones.
 5. Only then consider refreshing less often.
 
-Steps 2 and 3 cover check facts. The other kinds follow the same two steps, one
-at a time, as later work.
+Steps 2 and 3 start with check facts, then take the other kinds one at a time.
+Every subscribed event ends up with a declared handling (#5250): translated into
+facts, refetched, or ignored with a reason. A test fails when one has none.
 
 Anything unproven, and any unknown event, falls back to today's refetch.
 
