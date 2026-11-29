@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -30,6 +31,7 @@ type incrementalServer struct {
 	inactive   map[string]bool
 	missing    map[string]bool // repo name -> left out of the batch answer
 	probeFails bool
+	archived   map[string]bool
 	probes     int
 	listings   int
 	batches    [][]string // repo names per batch call
@@ -40,7 +42,7 @@ type incrementalServer struct {
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
 	t.Helper()
 
-	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}}
+	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}, archived: map[string]bool{}}
 	for _, r := range repos {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
@@ -95,7 +97,7 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 		var nodes []map[string]any
 		for name, pushed := range s.pushedAt {
 			nodes = append(nodes, map[string]any{
-				"name": name, "url": "https://github.com/alrayyes/" + name, "isArchived": false, "isFork": false,
+				"name": name, "url": "https://github.com/alrayyes/" + name, "isArchived": s.archived[name], "isFork": false,
 				"viewerPermission": "ADMIN", "owner": map[string]any{"login": "alrayyes"},
 				"pushedAt": pushed, "updatedAt": pushed,
 				"openPRs":    map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
@@ -314,4 +316,30 @@ func TestFetch_Incremental_ChangedRepoMissingFromTheAnswer_IsReportedFailed(t *t
 
 	assert.Equal(t, []dashboard.FailedRepo{{FullName: "alrayyes/a", PullRequests: true, Issues: true, MainBranch: true}},
 		result.FailedRepos, "its earlier rows are kept rather than dropped")
+}
+
+// A repository delivery runs an incremental pass, which has to take an
+// archived repository off the board all the same.
+func TestRefreshDebounced_ArchivedRepo_DropsUnderAnIncrementalPass(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a", "b")
+	fire := make(chan func(), 1)
+	agg := dashboard.NewAggregator([]dashboard.Source{s.client()}, dashboard.WithDebounceTimer(func(_ time.Duration, f func()) func() bool {
+		fire <- f
+
+		return func() bool { return true }
+	}))
+	agg.Refresh(t.Context())
+	require.Len(t, agg.Get().Repos, 2)
+	s.reset()
+	s.archived["b"] = true
+
+	require.True(t, agg.RefreshDebounced(t.Context()))
+	(<-fire)()
+
+	repos := agg.Get().Repos
+	require.Len(t, repos, 1)
+	assert.Equal(t, "alrayyes/a", repos[0].FullName)
+	assert.Zero(t, s.listings, "an incremental pass asks for no account-wide listing")
 }

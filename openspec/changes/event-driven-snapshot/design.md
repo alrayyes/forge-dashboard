@@ -22,7 +22,8 @@ See `proposal.md` for why. Current state, read on 2026-11-29:
   scheduled passes, GitHub repositories whose probe stamp is unchanged and whose
   webhook covers checks are skipped. The stamp does not move when a check run
   finishes.
-- The GitHub hook does not subscribe to `push`; the Forgejo hook does.
+- The GitHub hook did not subscribe to `push`; the Forgejo hook did. #5249
+  has since added it, with the other events the board needs.
 - Forgejo has
   [no commit status event](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
   and reports an Actions run only when it finishes. The Forgejo hook list and

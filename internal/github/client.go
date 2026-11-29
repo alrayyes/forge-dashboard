@@ -647,12 +647,17 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // (#1552). issue_comment covers conversation comments on issues and on pull
 // requests alike. pull_request_review_thread fires when a thread is resolved
 // or unresolved, which bumps no comment, so the unresolved count would
-// otherwise wait for the next poll.
+// otherwise wait for the next poll. The second line is what else a row is
+// built from (#5249): the main branch's commit, how far behind a pull request
+// is, the latest release, the repository itself, Dependabot alerts and branch
+// rules. workflow_run is there for a run held for approval, which has no check
+// run to report it.
 var githubWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
+	"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook

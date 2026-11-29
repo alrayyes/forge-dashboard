@@ -50,6 +50,9 @@ func (l *Lists) Put(key string, list dashboard.AdvisoryList, ttl time.Duration) 
 	return list
 }
 
+// ExpireKey has the next open of key's dialog read again.
+func (l *Lists) ExpireKey(key string) { l.clock().ExpireKey(key) }
+
 // Serve answers one open of the dialog. Unless fresh is asked for (see
 // dashboard.WithFreshAdvisories), a list still within its TTL answers with no
 // read. Otherwise read runs. A known answer is kept for TTL. An unknown one

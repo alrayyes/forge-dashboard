@@ -1,6 +1,8 @@
 package dashboard
 
 import (
+	"maps"
+	"strings"
 	"sync"
 	"time"
 )
@@ -76,4 +78,12 @@ func (c *UpToDateRuleCache) Store(key string, required *bool) {
 		}
 	}
 	c.answers[key] = upToDateAnswer{required: required, fetched: now}
+}
+
+// Forget drops every answer whose key starts with prefix, for a rule that
+// changed.
+func (c *UpToDateRuleCache) Forget(prefix string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.DeleteFunc(c.answers, func(key string, _ upToDateAnswer) bool { return strings.HasPrefix(key, prefix) })
 }

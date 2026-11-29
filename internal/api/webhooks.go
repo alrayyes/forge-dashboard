@@ -28,7 +28,7 @@ const maxWebhookBodyBytes = 5 << 20 // 5 MiB
 // webhookToken matches. The headers are read by the github adapter.
 func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeGitHub,
-		github.WebhookSignature, github.WebhookDelivery, installations)
+		github.WebhookSignature, github.WebhookDelivery, github.WebhookChange, installations)
 }
 
 // handleForgejoWebhook verifies a Forgejo repository webhook delivery and
@@ -36,8 +36,12 @@ func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service 
 // including the legacy Gitea-named ones, are read by the forgejo adapter.
 func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context)) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeForgejo,
-		forgejo.WebhookSignature, forgejo.WebhookDelivery, nil)
+		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.WebhookChange, nil)
 }
+
+// changeReader is a forge adapter's account of what a delivery's body says
+// moved, or false for a delivery it doesn't read.
+type changeReader func(body []byte) (dashboard.RepoChange, bool)
 
 // webhookPayload is the piece of a webhook delivery's body every event
 // that carries a repository (which is almost all of them — a few, like
@@ -203,7 +207,7 @@ func settleFromDelivery(service *dashboard.Service, forge dashboard.Forge, body 
 // forge fetch along with it. The delivery is acknowledged as soon as it's
 // verified; the refresh it triggers survives the delivery ending either
 // way.
-func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), installations *installationHandler) http.HandlerFunc {
+func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), changeOf changeReader, installations *installationHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
@@ -249,7 +253,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 			}
 		}
 
-		acknowledgeDelivery(appCtx, w, service, warmUp, forge, delivery, event, body)
+		acknowledgeDelivery(appCtx, w, service, warmUp, forge, delivery, event, body, changeOf)
 	}
 }
 
@@ -258,7 +262,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 // after a restart, before any page load or login), it first builds one from the
 // saved settings, as a page load does, because the forge won't redeliver a 204.
 // With no settings saved nothing starts and the delivery is still acknowledged.
-func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, delivery, event string, body []byte) {
+func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, delivery, event string, body []byte, changeOf changeReader) {
 	slog.Info("webhook accepted", "forge", forge, "event", event, "delivery", delivery)
 	warmUp(appCtx)
 	if !service.Running() {
@@ -272,6 +276,18 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	}
 	settleFromDelivery(service, forge, body)
 	w.WriteHeader(http.StatusNoContent)
+	if change, ok := changeOf(body); ok {
+		if change.Relisted && service.RefreshDebounced(appCtx) {
+			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", delivery, "repo", change.Repo, "scoped", false)
+
+			return
+		}
+		if !change.Relisted && !service.Delivered(change) {
+			slog.Info("webhook moves nothing shown, no refresh", "forge", forge, "delivery", delivery, "repo", change.Repo)
+
+			return
+		}
+	}
 	go triggerRefresh(appCtx, service, forge, delivery, body)
 }
 

@@ -93,8 +93,10 @@ refresh tries again.
   nothing about whether anyone is looking, and neither does the page's own timed
   read of its data. A tab becoming visible again makes the one catch-up refresh.
   What still runs while it rests:
-  - Webhook deliveries, which refresh the repository they name, unless the
-    budget is at its [reserve](#a-reserve-for-your-own-actions).
+  - Webhook deliveries, which refresh the repository they name, or everything
+    that changed when one is [renamed or
+    archived](webhooks.md#deliveries-that-fetch-nothing), unless the budget is
+    at its [reserve](#a-reserve-for-your-own-actions).
   - Refresh now.
   - The CI poll, for pull requests with checks still running or GitHub's
     auto-merge armed (the look for reruns of failed ones stops).
@@ -194,6 +196,11 @@ runs 30 seconds after the budget resets, once per repository however many
 deliveries arrived while it waited. The budget it checks is the one in GitHub's
 latest response, not the one the last full refresh saw. With the GitHub App on
 several accounts, each repository is judged by its own installation's budget.
+
+A repository being renamed, transferred, deleted or moved in or out of the
+archive asks for a background full refresh instead. At the reserve that one
+leaves the forge alone and isn't queued, so the scheduled refresh picks the
+change up after the reset. The per-repository share below doesn't apply to it.
 
 Webhook refreshes also have a share of their own: for each repository, a tenth
 of the GraphQL budget an hour, 500 points of 5000. After a refresh that read the
@@ -645,8 +652,10 @@ events) always counts as changed.
 
 Security advisories and the latest release live on the main-branch row, which
 a skipped repo keeps from its last fetch. Nothing the probe reads moves when
-an advisory is published, and a release may not move the push time, so both can
-lag by up to six refreshes on a skipped repo.
+an advisory is published, and a release may not move the push time. A webhook
+with the `dependabot_alert` and `release` events refreshes the repo when either
+happens; if a delivery is lost, both can lag by up to six refreshes on a
+skipped repo.
 
 Always a full pass:
 

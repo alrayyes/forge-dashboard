@@ -4266,8 +4266,9 @@ paths:
         that user's webhook secret. Every delivery GitHub can send for a
         repository webhook (a new pull request, a closed issue, a status or
         check-run update, even the `ping` event GitHub sends when the
-        webhook is first created) means the same thing here — something
-        changed, refresh — so nothing about the payload itself is parsed.
+        webhook is first created) refreshes the repository it names, except
+        one whose signed body shows nothing on the board can have changed
+        (a push to a branch nothing shown uses, say; see docs/webhooks.md).
       tags: [webhooks]
       # Not session-or-bearer authenticated like everything else in this
       # spec — the path's token is the instance's webhook token, and the request's
@@ -4283,10 +4284,10 @@ paths:
           application/json:
             schema:
               type: object
-              description: GitHub's own event payload — its shape isn't ours to describe, and nothing here reads it.
+              description: GitHub's own event payload — its shape isn't ours to describe.
       responses:
         "204":
-          description: Signature verified; a refresh was triggered.
+          description: Signature verified; a refresh was triggered unless nothing shown can have changed.
         "401":
           description: The X-Hub-Signature-256 header was missing or didn't verify against this user's webhook secret.
           content:
@@ -4310,9 +4311,9 @@ paths:
         once the request's signature header is verified against that
         user's webhook secret — `X-Forgejo-Signature` on a webhook set up
         with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-        legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-        delivery means the same thing here — something changed, refresh —
-        so nothing about the payload itself is parsed.
+        legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+        delivery refreshes the repository it names, except a release, which
+        no Forgejo row shows (see docs/webhooks.md).
       tags: [webhooks]
       # See receiveGitHubWebhook's own comment on this same field.
       security: []
@@ -4324,10 +4325,10 @@ paths:
           application/json:
             schema:
               type: object
-              description: Forgejo's own event payload — its shape isn't ours to describe, and nothing here reads it.
+              description: Forgejo's own event payload — its shape isn't ours to describe.
       responses:
         "204":
-          description: Signature verified; a refresh was triggered.
+          description: Signature verified; a refresh was triggered unless nothing shown can have changed.
         "401":
           description: Both signature headers were missing, or neither verified against this user's webhook secret.
           content:

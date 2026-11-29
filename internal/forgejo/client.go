@@ -331,11 +331,12 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // of an Actions run reach us: a rerun posts no commit status of its own until
 // a job ends, so without them a branch pill stays on the old run. Forgejo has
 // no commit status event, so the CI poll (dashboard.PollCI) reads those.
+// release is subscribed for when a row shows one (#5249).
 var forgejoWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "pull_request_comment",
 	"pull_request_review_comment", "pull_request_review_approved",
 	"pull_request_review_rejected", "push",
-	"action_run_failure", "action_run_success",
+	"action_run_failure", "action_run_success", "release",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
