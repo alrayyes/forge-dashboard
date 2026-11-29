@@ -2,6 +2,8 @@
   import { untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { dismissPillTip, hidePillTip, showPillTip } from "../pill-tip.js";
+  import CiPill from "./CiPill.svelte";
+  import type { CiPillDraw } from "./ci-pill-model.js";
   import type { LinkPillModel, PillModel } from "./pill-model.js";
 
   let {
@@ -29,28 +31,15 @@
     !tipLost && first.tipped && pill.tipped ? tipId : undefined,
   );
 
-  // A new draw brings a new badge. The one on show stays while it reads the
+  // A new draw brings a new badge. The one on show stays while it says the
   // same, so what is held on it stays too.
-  let shownBadge: HTMLElement | undefined;
-  const badgeNode = $derived.by(() => {
+  let shownBadge: CiPillDraw | undefined;
+  const badge = $derived.by(() => {
     const next = pill.badge;
-    if (!next || shownBadge?.outerHTML !== next.outerHTML) shownBadge = next;
+    if (!next || JSON.stringify(shownBadge) !== JSON.stringify(next))
+      shownBadge = next;
     return shownBadge;
   });
-
-  // The caller builds the badge. It goes after the text, with a space, and
-  // leaves with the pill.
-  function badge(node: HTMLElement | undefined): Attachment {
-    return (element) => {
-      if (!node) return;
-      const gap = document.createTextNode(" ");
-      element.append(gap, node);
-      return () => {
-        gap.remove();
-        node.remove();
-      };
-    };
-  }
 
   const wire: Attachment<HTMLAnchorElement> = (link) => {
     if ("wire" in first) untrack(() => first.wire?.(link));
@@ -74,6 +63,13 @@
       {pill.merged}
     </span>{/if}{/snippet}
 
+<!-- The pipeline goes after the text, with a space. -->
+{#snippet ci()}{#if badge}{#key badge}{" "}<CiPill
+        model={badge.model}
+        earlier={badge.earlier}
+        announce={false}
+      />{/key}{/if}{/snippet}
+
 <!-- The tip's listeners sit on the pill itself, so they answer a focus made
      in the turn the row is drawn. -->
 {#snippet control()}{#if "href" in pill}<a
@@ -88,9 +84,8 @@
       onblur={first.tipped ? hide : undefined}
       onkeydown={first.tipped ? dismiss : undefined}
       {@attach wire}
-      {@attach badge(badgeNode)}
     >
-      {@render words()}
+      {@render words()}{@render ci()}
     </a>{:else}<button
       type="button"
       class={pill.className}
@@ -102,9 +97,8 @@
       onfocus={first.tipped ? show : undefined}
       onblur={first.tipped ? hide : undefined}
       onkeydown={first.tipped ? dismiss : undefined}
-      {@attach badge(badgeNode)}
     >
-      {@render words()}
+      {@render words()}{@render ci()}
     </button>{/if}{/snippet}
 
 {#if first.tipped}<span class="pill-tip-host">

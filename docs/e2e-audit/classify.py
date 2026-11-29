@@ -5,7 +5,8 @@ import json,re,glob,os,csv,sys
 root=sys.argv[1]
 dur=json.load(open(f'{root}/tests/e2e-durations.json'))
 BROWSER=re.compile(r'toHaveCSS|getComputedStyle|boundingBox|\.focus\(|keyboard\.|\.press\(|AxeBuilder|axe|forcedColors|forced-colors|setViewportSize|\.hover\(|toBeFocused|toBeInViewport|scrollIntoView|scrollTo|emulateMedia|evaluate\(|offsetWidth|clientWidth|scrollWidth|reducedMotion|toHaveScreenshot|viewport')
-lib={os.path.basename(p)[:-8] for p in glob.glob(f'{root}/web/src/lib/*.test.ts')}
+# A test is matched on its subject: a unit's "-model" half counts as the unit.
+lib=sorted((os.path.basename(p)[:-8].removesuffix('-model'),os.path.relpath(p,root)) for p in glob.glob(f'{root}/web/src/lib/**/*.test.ts',recursive=True))
 gotests=[os.path.basename(p) for p in glob.glob(f'{root}/internal/**/*_test.go',recursive=True)]
 gostems={g[:-8].replace('_','-') for g in gotests}
 Bset={'settings-field-errors','filter-persistence','main-branches-server-copy'}
@@ -24,7 +25,7 @@ for p in sorted(glob.glob(f'{root}/tests/*.spec.ts')):
     nt=len(parts)
     nb=sum(1 for t in parts if BROWSER.search(t))
     d=dur.get(n)
-    lowers=[f'web/src/lib/{l}.test.ts' for l in sorted(lib) if l==stem or stem.startswith(l+'-') or l.startswith(stem)]
+    lowers=[path for l,path in lib if l==stem or stem.startswith(l+'-') or l.startswith(stem)]
     lowers+=ann.get(n,[])
     if stem in Dset: cls='D'; lowers=[Dset[stem]]
     elif stem in Bset: cls='B'

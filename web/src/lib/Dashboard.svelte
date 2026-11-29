@@ -89,7 +89,7 @@
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import type { CheckCounts } from "#lib/check-counts.js";
-  import { ciPillModel, renderCiPill } from "#lib/ci-pill.js";
+  import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -901,13 +901,10 @@
     // A pill that reports a forge's fact, marked as an earlier answer while the
     // forge can't be asked: the reason as its tooltip and as text for a screen
     // reader, since a tooltip is not announced.
-    // A pill with a name of its own (the pipeline button) gets the words in
-    // that name; one whose caller sets the name (announce false) gets the
-    // tooltip only.
+    // One with a name of its own gets the words in that name.
     function claimed<T extends HTMLElement>(
       pill: T,
       item: { forge: string },
-      announce = true,
     ): T {
       const claim = stateClaim(item);
       if (claim.state !== "carried_over") return pill;
@@ -916,31 +913,28 @@
       pill.title = pill.title ? `${pill.title}. ${earlier}` : earlier;
       const name = pill.getAttribute("aria-label");
       if (name) pill.setAttribute("aria-label", `${name} ${earlier}`);
-      else if (announce) pill.appendChild(el("span", "sr-only", ` ${earlier}`));
+      else pill.appendChild(el("span", "sr-only", ` ${earlier}`));
       return pill;
     }
 
-    // announce false leaves the words to a name the caller sets, as the pill
-    // on an issue row does: the hidden line would otherwise repeat in its text.
-    function ciPill(
+    // Draws a pull request's CI pill at the end of `host`. No CI, no pipeline
+    // to open: a plain badge (#1139). The button has a stable id:
+    // openPipelineDialog's "close" handler refocuses it by this id once a
+    // later render has rebuilt the row.
+    function drawCiPill(
+      parts: Pick<typeof rowCells, "drawCi">,
+      host: HTMLElement,
       item: PullRequestItem,
       interactive = true,
-      announce = true,
-    ): HTMLElement {
+    ) {
       const { status, model } = ciModel(item);
-      // No CI, no pipeline to open: a plain badge (#1139). Given a stable id:
-      // openPipelineDialog's "close" handler refocuses it by this id once a
-      // later render has rebuilt the row.
       const open = status !== "none" && interactive;
-      return claimed(
-        renderCiPill(model, {
-          onOpen: open ? () => openPipelineDialog(item) : undefined,
-          id: `pipeline-trigger-${domSafeId(prKey(item))}`,
-          announce,
-        }),
-        item,
-        announce,
-      );
+      parts.drawCi(host, {
+        model,
+        earlier: stateClaim(item).earlier,
+        id: `pipeline-trigger-${domSafeId(prKey(item))}`,
+        onopen: open ? () => openPipelineDialog(item) : undefined,
+      });
     }
 
     // The pipeline on the pill of the pull request that will close an issue:
@@ -952,7 +946,7 @@
       const { awaiting, model } = ciModel(item);
       if (model.segments.length === 0 && !awaiting) return null;
       return {
-        badge: ciPill(item, false, false),
+        badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,
         segments: model.segments,
       };
@@ -1503,7 +1497,7 @@
       state.setAttribute("role", "group");
       state.setAttribute("aria-label", "Status when opened");
       const slot = el("div", "ci-slot");
-      slot.appendChild(ciPill(item, false));
+      drawCiPill(headerParts, slot, item, false);
       state.appendChild(slot);
       // Mergeable draws nothing, as on the row.
       // Built in the dialog's scope, so the unconfirmed reason's id is the
@@ -3089,7 +3083,7 @@
         // cluster, side by side (#1563).
         const stateGroup = el("div", "state-group");
         const ciSlot = el("div", "ci-slot");
-        ciSlot.appendChild(ciPill(pr));
+        drawCiPill(rowCells, ciSlot, pr);
         stateGroup.appendChild(ciSlot);
         // Where the attribute chips go is placeNotes' call, once the row is
         // built (#4502).

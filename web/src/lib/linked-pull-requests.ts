@@ -8,12 +8,12 @@ import {
   type CheckSegment,
   pillName,
 } from './check-counts.js';
-import { COUNTING, COUNTING_NOTE } from './ci-pill';
 import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './forges';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { type RelatedSide, relationLabel } from './related-band.js';
+import { type CiPillDraw, COUNTING, COUNTING_NOTE } from './ui/ci-pill-model';
 import type {
   LinkPillModel,
   PillFold,
@@ -56,11 +56,11 @@ export type LinkedPullRequest = Omit<
 
 /**
  * The pipeline a pill carries, drawn by the same code as the pull request's own
- * row: the node to show, and the word and counts it says, so the pill's text
- * and name can contain them whole.
+ * row: what to draw, and the word and counts it says, so the pill's text and
+ * name can contain them whole.
  */
 export type PillCi = {
-  badge: HTMLElement;
+  badge: CiPillDraw;
   label: string;
   segments: CheckSegment[];
 };

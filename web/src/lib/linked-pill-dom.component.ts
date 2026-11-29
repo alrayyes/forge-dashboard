@@ -6,6 +6,7 @@ import {
   linkedRow,
   type PillCiRenderer,
 } from '#lib/linked-pull-requests.js';
+import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import ItemPill from './ui/ItemPill.svelte';
 import ItemPills from './ui/ItemPills.svelte';
 import type { PillRow } from './ui/pill-model.js';
@@ -144,9 +145,9 @@ test('in the band there is no relation word', async () => {
 });
 
 test('the pipeline badge follows the text after a space', async () => {
-  const badge = document.createElement('span');
-  badge.className = 'ci-pill';
-  badge.textContent = 'Running';
+  const badge = {
+    model: ciPillModel({ cls: 'none', glyph: '', word: 'Running' }),
+  };
   const pill = await rowPill(pr(), () => ({
     badge,
     label: 'Running',
@@ -155,7 +156,7 @@ test('the pipeline badge follows the text after a space', async () => {
 
   expect(pill.className).toBe('linked-pr with-ci');
   expect(tree(pill)).toMatchObject({
-    kids: [relationWord, ' #12', ' ', { class: 'ci-pill' }],
+    kids: [relationWord, ' #12', ' ', { class: 'ci-pill none' }],
   });
 });
 

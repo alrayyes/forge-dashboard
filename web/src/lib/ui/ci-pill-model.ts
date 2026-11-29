@@ -1,6 +1,6 @@
 // The CI pill every board draws: the pull request and bot rows, the issue
 // pills and the Main branches page. The model holds every decision (the word,
-// the classes, the counts and the spoken name); renderCiPill draws it, so a
+// the classes, the counts and the spoken name); CiPill.svelte draws it, so a
 // pill cannot be worded or classed differently on one page.
 //
 // The spoken word for queued checks stays "waiting". The pipeline dialog says
@@ -12,7 +12,6 @@
 // other.
 
 import {
-  CHECK_KIND_GLYPH,
   type CheckCounts,
   type CheckSegment,
   checkSegments,
@@ -20,9 +19,7 @@ import {
   pillName,
   pillWord,
   segmentTip,
-} from './check-counts';
-import { CHECK_GLYPHS } from './check-glyphs';
-import { attachSegmentTips } from './ci-pill-tip';
+} from '../check-counts';
 
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
@@ -146,104 +143,10 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
   };
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-export function checkGlyphElements(state: string): SVGElement[] {
-  return (CHECK_GLYPHS[state] ?? []).map(({ name, body }) => {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('class', `check-glyph check-glyph-${name}`);
-    svg.setAttribute('data-glyph', name);
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    // body comes only from the static CHECK_GLYPHS constant, never forge data.
-    svg.innerHTML = body;
-
-    return svg;
-  });
-}
-
-function span(className: string, text = ''): HTMLElement {
-  const e = document.createElement('span');
-  e.className = className;
-  if (text) e.textContent = text;
-
-  return e;
-}
-
-export type RenderOptions = {
-  // A button that opens the pipeline, or a badge that opens nothing.
-  onOpen?: () => void;
-  id?: string;
-  // False leaves the words to a name the caller sets (the issue pill).
-  announce?: boolean;
+/** One pill as a board draws it: what ItemPill is handed for a linked badge. */
+export type CiPillDraw = {
+  model: CiPillModel;
+  // The words that mark an earlier answer while the forge can't be asked, empty
+  // when the forge answered. Read once by the caller.
+  earlier?: string;
 };
-
-export function renderCiPill(
-  model: CiPillModel,
-  options: RenderOptions = {},
-): HTMLElement {
-  const { onOpen, id, announce = true } = options;
-  const segmented = model.segments.length > 0;
-  const root = onOpen ? document.createElement('button') : span('');
-  root.className = model.classes;
-  if (root instanceof HTMLButtonElement) root.type = 'button';
-
-  if (!segmented) {
-    const glyphs = checkGlyphElements(model.glyph);
-    if (glyphs.length > 0) for (const g of glyphs) root.appendChild(g);
-    else root.appendChild(span('dot'));
-    root.appendChild(document.createTextNode(model.word));
-  } else {
-    // The word sits in its own span so a phone can hide it and keep the marker.
-    const label = span('ci-seg ci-seg-label');
-    label.appendChild(span('ci-word', model.word));
-    if (model.live) {
-      // The same arc and still clock a running count uses, so the marker
-      // honours prefers-reduced-motion with no rule of its own. The name says
-      // "still running", so a screen reader skips the glyph.
-      const live = span('ci-live');
-      live.setAttribute('aria-hidden', 'true');
-      for (const g of checkGlyphElements('running')) live.appendChild(g);
-      label.appendChild(live);
-    }
-    root.appendChild(label);
-    for (const [i, { kind, n }] of model.segments.entries()) {
-      const seg = span(`ci-seg ci-seg-${kind}`);
-      seg.setAttribute('data-tip', model.tips[i]);
-      // The counts are said in words by the name (or, on a badge, by the hidden
-      // text after them), so a screen reader skips these.
-      seg.setAttribute('aria-hidden', 'true');
-      for (const g of checkGlyphElements(CHECK_KIND_GLYPH[kind])) {
-        seg.appendChild(g);
-      }
-      seg.appendChild(document.createTextNode(String(n)));
-      // A space before each count, so the text reads "Running 5 2 3" and the
-      // name contains it whole.
-      root.appendChild(document.createTextNode(' '));
-      root.appendChild(seg);
-    }
-  }
-
-  // The hover and focus tips. Always, not only when segmented: the Main
-  // branches page keeps one button and redraws its children, so a pill that
-  // gains counts later must already listen. It finds segments as it goes.
-  attachSegmentTips(root, Boolean(onOpen));
-
-  if (onOpen) {
-    if (id) root.id = id;
-    // The name contains the visible text (WCAG 2.5.3).
-    root.setAttribute(
-      'aria-label',
-      `${model.name}${model.name.endsWith('.') ? '' : '.'} Open pipeline`,
-    );
-    root.addEventListener('click', onOpen);
-  } else if (segmented && announce) {
-    // A badge has no name of its own, so a hidden line says it whole and the
-    // sighted word is hidden or a screen reader would hear it twice.
-    root.querySelector('.ci-seg-label')?.setAttribute('aria-hidden', 'true');
-    root.appendChild(span('sr-only', model.name));
-  }
-
-  return root;
-}

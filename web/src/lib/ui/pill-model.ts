@@ -2,6 +2,8 @@
 // opens an item, and the Related band's, which is a link. The words are the
 // caller's; the components only put them in place.
 
+import type { CiPillDraw } from './ci-pill-model.js';
+
 type PillContent = {
   className: string;
   /** The accessible name. */
@@ -19,8 +21,8 @@ type PillContent = {
   tail?: string;
   /** A last word drawn in the Merged colour. */
   merged?: string;
-  /** Built by the caller; the pill puts it after its text. */
-  badge?: HTMLElement;
+  /** A pipeline's CI pill, drawn after the text. */
+  badge?: CiPillDraw;
 };
 
 /** A list row's pill: a button. */

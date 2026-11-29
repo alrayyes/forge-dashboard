@@ -73,12 +73,13 @@ export function createRowCells(
     ) {
       if (row.items.length === 0) return;
       keep(host, mount(ItemPills<T>, { target: host, props: { row, onopen } }));
-      // A pill's badge goes in by attachment, which would otherwise run a
-      // microtask later, after the board has measured its rows.
+      // A badge's tips go on by attachment, which would otherwise run a
+      // microtask later than the row that holds it.
       flushSync();
     },
     drawMerge: parts.drawMerge,
     drawChips: parts.drawChips,
+    drawCi: parts.drawCi,
     /** Draws the comment pill at the end of `host`; nothing at zero. */
     drawReview(host: HTMLElement, props: ReviewProps) {
       if (commentCount(props.item) <= 0) return;

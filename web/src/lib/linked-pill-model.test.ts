@@ -10,6 +10,7 @@ import {
   type PillCi,
   type PillCiRenderer,
 } from './linked-pull-requests';
+import type { CiPillDraw } from './ui/ci-pill-model';
 import type { PillFold } from './ui/pill-model';
 
 // What a linked pill is named, described by and wired to, on a row and in the
@@ -30,7 +31,7 @@ const pr = (overrides: Partial<LinkedPullRequest> = {}): LinkedPullRequest => ({
 });
 
 const noCi = () => null;
-const badge = {} as HTMLElement;
+const badge = {} as CiPillDraw;
 const ci = (): PillCi => ({
   badge,
   label: 'Running',

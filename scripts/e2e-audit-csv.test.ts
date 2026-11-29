@@ -103,6 +103,20 @@ test('an annotation for a spec that exists is accepted', () => {
   }
 });
 
+test('a unit test in a lib subfolder counts for its specs, "-model" aside', () => {
+  const s = scratch('{}');
+  try {
+    mkdirSync(path.join(s.dir, 'web/src/lib/ui'), { recursive: true });
+    writeFileSync(path.join(s.dir, 'web/src/lib/ui/a-model.test.ts'), '');
+    expect(s.run().exitCode).toBe(0);
+    expect(readFileSync(path.join(s.dir, 'out.csv'), 'utf8')).toContain(
+      ',web/src/lib/ui/a-model.test.ts,',
+    );
+  } finally {
+    rmSync(s.dir, { recursive: true, force: true });
+  }
+});
+
 // Counts typed into the doc were edited by every pull request that added a
 // spec, a test or a lib unit test, so any two of them conflicted on the line
 // and every merge to main turned the rest DIRTY. The doc states none: the

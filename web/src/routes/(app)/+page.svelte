@@ -11,7 +11,8 @@
   import type { Check } from "#lib/pipeline-checks.js";
   import { splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
-  import { ciPillModel, renderCiPill } from "#lib/ci-pill.js";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason, rerunBlockedLock } from "#lib/forge-lock.js";
@@ -247,52 +248,6 @@
   });
 
   const rowKey = branchKey;
-
-  // The row each pill opens the panel for, read when it is clicked, so a pill
-  // redrawn in place opens the row as the latest poll left it.
-  const pillRows = new WeakMap<HTMLElement, MainBranch>();
-
-  // Redrawn when the branch's status or counts change, which the live refresh
-  // brings. The button stays the same node and only its contents change, so a
-  // click that a poll lands in the middle of still arrives, and focus, hover and
-  // the panel's way back to it need no handing over.
-  function drawPill(
-    host: HTMLElement,
-    b: MainBranch,
-    pill: BranchPill,
-    slot: { cls: string; glyphs: string },
-  ) {
-    const model = ciPillModel({
-      cls: slot.cls,
-      glyph: slot.glyphs,
-      word: STATUS_LABEL[pill.status],
-      counts: pill.counts,
-      segmented: SEGMENTED_STATUSES.has(pill.status),
-    });
-    const fresh = renderCiPill(model, {
-      onOpen: () => {
-        const row = pillRows.get(fresh);
-        if (row) openPipeline(row, fresh);
-      },
-    });
-    const current = host.firstElementChild;
-    if (current instanceof HTMLButtonElement) {
-      pillRows.set(current, b);
-      current.className = fresh.className;
-      current.setAttribute(
-        "aria-label",
-        fresh.getAttribute("aria-label") ?? "",
-      );
-      current.replaceChildren(...fresh.childNodes);
-      return;
-    }
-    // The first draw: the fresh button stays, and opens its own row.
-    pillRows.set(fresh, b);
-    // The button lives as long as the page; the page's own teardown clears the
-    // warmer, so the cleanup intentOn returns has nothing more to do here.
-    intentOn(fresh, checkWarmer, () => rowKey(pillRows.get(fresh) ?? b));
-    host.replaceChildren(fresh);
-  }
 
   // The open dialog's checks, as the stream last sent them.
   let dialogChecks: Check[] = [];
@@ -956,7 +911,7 @@
          let the block scroll sideways (#4638). */
       overflow-wrap: anywhere;
     }
-    /* The CI slot (#1563) sits top right; its look comes from style.css. */
+    /* The CI slot (#1563) sits top right; its look comes from CiPill.svelte. */
     .mb-row .ci-slot {
       grid-column: 2;
       grid-row: 1;
@@ -1295,13 +1250,26 @@
               <div class="ci-slot mb-status" data-status={pill.status}>
                 {#if CI_SLOT[pill.status]}
                   {@const slot = CI_SLOT[pill.status]!}
-                  <!-- The pull request pages' own pill, drawn by the same code
-                       (#lib/ci-pill): a native button that opens the pipeline
-                       panel, the visible word leading the name (WCAG 2.5.3). -->
-                  <span
-                    class="ci-host"
-                    {@attach (host) => drawPill(host, b, pill, slot)}
-                  ></span>
+                  {@const model = ciPillModel({
+                    cls: slot.cls,
+                    glyph: slot.glyphs,
+                    word: STATUS_LABEL[pill.status],
+                    counts: pill.counts,
+                    segmented: SEGMENTED_STATUSES.has(pill.status),
+                  })}
+                  <!-- The pull request pages' own pill: a native button that
+                       opens the pipeline panel, the visible word leading the
+                       name (WCAG 2.5.3). A poll changes only what is in the
+                       button, so a click it lands in the middle of still
+                       arrives, and focus, hover and the panel's way back to it
+                       need no handing over. The warmer goes with the page. -->
+                  <span class="ci-host">
+                    <CiPill
+                      {model}
+                      onopen={(button) => openPipeline(b, button)}
+                      wire={(el) => intentOn(el, checkWarmer, () => rowKey(b))}
+                    />
+                  </span>
                 {:else}
                   <AttrChip
                     name="mb-nopipe"

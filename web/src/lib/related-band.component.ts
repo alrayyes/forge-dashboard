@@ -10,6 +10,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import { type MentionedIssue, mentionFold } from '#lib/mentioned-issues.js';
 import { relatedBandData } from '#lib/related-band.js';
+import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import RelatedBand from './RelatedBand.svelte';
 
 // The band is drawn again while its dialog is open. Unlike a list row, which
@@ -46,12 +47,11 @@ const ticket = (
 
 const badgeOf =
   (word: string): PillCiRenderer =>
-  () => {
-    const badge = document.createElement('span');
-    badge.className = 'ci-pill';
-    badge.textContent = word;
-    return { badge, label: word, segments: [] };
-  };
+  () => ({
+    badge: { model: ciPillModel({ cls: 'none', glyph: '', word }) },
+    label: word,
+    segments: [],
+  });
 
 type Draw = {
   renderCi?: PillCiRenderer;

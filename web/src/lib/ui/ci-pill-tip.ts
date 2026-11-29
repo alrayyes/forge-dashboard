@@ -30,6 +30,7 @@ let watcher: ReturnType<typeof setInterval> | undefined;
 // screen reader's click has no press before it.
 const TAP_MS = 1000;
 const attached = new WeakSet<HTMLElement>();
+const listening = new WeakSet<HTMLElement>();
 
 function segments(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('.ci-seg[data-tip]'));
@@ -202,4 +203,21 @@ export function attachSegmentTips(root: HTMLElement, opens = false) {
     }
     if (owner === root) hide();
   });
+}
+
+// Everything a CI pill listens for, once per element. The segment tips listen
+// first, so a tap they keep never opens anything: both are listeners on the
+// element, so their order holds.
+export function listenCiPill(
+  element: HTMLElement,
+  onopen?: (button: HTMLElement) => void,
+  wire?: (pill: HTMLElement) => void,
+) {
+  if (listening.has(element)) return;
+  listening.add(element);
+  // Always, not only when segmented: a pill that gains counts later must
+  // already listen.
+  attachSegmentTips(element, Boolean(onopen));
+  if (onopen) element.addEventListener('click', () => onopen(element));
+  wire?.(element);
 }

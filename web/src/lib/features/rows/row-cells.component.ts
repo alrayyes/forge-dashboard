@@ -11,6 +11,7 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
+import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells } from './index.js';
 
 // The board still builds and clears its rows by hand, so what is drawn into a
@@ -530,9 +531,9 @@ test('a titled pill has a tip that shows on focus at once and Escape hides', () 
 
 test('a linked pill says its relation, cuts a long repository alone and carries the badge', () => {
   const el = host();
-  const badge = document.createElement('span');
-  badge.className = 'ci-pill success';
-  badge.textContent = 'Passed';
+  const badge = {
+    model: ciPillModel({ cls: 'success', glyph: '', word: 'Passed' }),
+  };
   const opened: number[] = [];
   cells.drawPills(
     el,
@@ -560,18 +561,19 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   expect(name?.nextElementSibling?.textContent).toBe('#41');
 
   // The board reads the row in the turn it draws it.
-  expect(withCi.contains(badge)).toBe(true);
+  const drawn = withCi.querySelector<HTMLElement>('.ci-pill');
+  expect(drawn?.getAttribute('class')).toBe('ci-pill success');
   expect(withCi.getAttribute('class')).toBe('linked-pr with-ci');
   expect(withCi.textContent).toBe('closes #42 Passed');
   expect(withCi.getAttribute('aria-label')).toBe(
     'closes #42 Passed, pull request, closes this issue',
   );
 
-  badge.click();
+  drawn?.click();
   expect(opened).toEqual([42]);
   cells.destroy();
   expect(el.childElementCount).toBe(0);
-  expect(badge.isConnected).toBe(false);
+  expect(drawn?.isConnected).toBe(false);
 });
 
 // The caller reads the page's live state to build a badge. A row held still
@@ -580,10 +582,9 @@ test('a drawn badge stays until the row is drawn again', () => {
   const el = host();
   const live = new SvelteMap([['state', 'Running']]);
   const renderCi = () => {
-    const badge = document.createElement('span');
-    badge.className = 'ci-pill';
-    badge.textContent = live.get('state') ?? '';
-    return { badge, label: badge.textContent, segments: [] };
+    const word = live.get('state') ?? '';
+    const model = ciPillModel({ cls: 'none', glyph: '', word });
+    return { badge: { model }, label: word, segments: [] };
   };
   cells.drawPills(
     el,
