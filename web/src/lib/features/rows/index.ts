@@ -1,7 +1,8 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Rows become components part by part. Until a whole row is one,
 // the board builds the row by hand and the finished parts are drawn into it.
-import { type ComponentProps, flushSync, mount } from 'svelte';
+import { type ComponentProps, mount } from 'svelte';
+import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
 import type { PillRow } from '#lib/ui/pill-model.js';
@@ -73,9 +74,12 @@ export function createRowCells(
     ) {
       if (row.items.length === 0) return;
       keep(host, mount(ItemPills<T>, { target: host, props: { row, onopen } }));
-      // A badge's tips go on by attachment, which would otherwise run a
-      // microtask later than the row that holds it.
-      flushSync();
+      // The badges listen in the turn they are drawn. Not by flushSync: that
+      // runs every waiting update in the middle of the board's redraw, and an
+      // error in any of them would stop the rows.
+      const pills = host.lastElementChild as HTMLElement;
+      for (const badge of pills.querySelectorAll<HTMLElement>('.ci-pill'))
+        listenCiPill(badge);
     },
     drawMerge: parts.drawMerge,
     drawChips: parts.drawChips,

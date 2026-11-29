@@ -1,4 +1,4 @@
-import { flushSync } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import {
@@ -11,6 +11,7 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
+import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells } from './index.js';
 
@@ -574,6 +575,64 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   cells.destroy();
   expect(el.childElementCount).toBe(0);
   expect(drawn?.isConnected).toBe(false);
+});
+
+const failedChecks = () =>
+  ciPillModel({
+    cls: 'failure',
+    glyph: 'failure',
+    word: 'Failed',
+    counts: { passed: 8, running: 0, waiting: 0, failed: 3 },
+  });
+const checkedPull = (expandKey: string) =>
+  linkedRow(expandKey, REPO, [pull(1)], () => ({
+    badge: { model: failedChecks() },
+    label: 'Failed',
+    segments: [],
+  }));
+
+test("a badge's tips listen in the turn the row is drawn", () => {
+  const el = host();
+  cells.drawPills(el, checkedPull('issue-tips'), () => {});
+
+  const badge = el.querySelector('.ci-pill') as HTMLElement;
+  badge.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+  );
+
+  expect(badge.getAttribute('aria-describedby')).toBe('ci-pill-tip');
+  expect(document.querySelector('#ci-pill-tip')?.textContent).toBe(
+    failedChecks().tips[0],
+  );
+  // One tip serves the page, so close it for the tests after this one.
+  badge.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  );
+});
+
+// The board draws rows in the middle of applying a read. Flushing there runs
+// every update that is waiting, and an error in any of them stops the rows.
+test('drawing pills runs no update that is waiting elsewhere', async () => {
+  const box = new SvelteMap([['word', 'Running']]);
+  const target = host();
+  const other = mount(CiPill, {
+    target,
+    props: {
+      get model() {
+        const word = box.get('word') ?? '';
+        return ciPillModel({ cls: 'none', glyph: '', word });
+      },
+    },
+  });
+  box.set('word', 'Passed');
+
+  cells.drawPills(host(), closingRow('waiting', REPO, [closing(1)]), () => {});
+  cells.drawPills(host(), checkedPull('issue-waiting'), () => {});
+
+  expect(target.textContent).toBe('Running');
+  await tick();
+  expect(target.textContent).toBe('Passed');
+  await unmount(other);
 });
 
 // The caller reads the page's live state to build a badge. A row held still
