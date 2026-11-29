@@ -1356,10 +1356,15 @@ func (c *Client) ciStatus(ctx context.Context, owner, name, sha, base string) (c
 		state, counts = c.excuseCancelled(ctx, owner, name, runs, combined.Statuses, state, counts)
 	}
 	if haveRuns {
-		counts = c.splitWaiting(ctx, owner, name, runs, combined.Statuses, counts)
-		counts = c.addUnstatusedJobs(ctx, owner, name, runs, combined.Statuses, counts)
+		var replaced replacement
+		if whole {
+			replaced = replacementOf(runs, combined.Statuses)
+		}
+		current := replaced.current(runs)
+		counts = c.splitWaiting(ctx, owner, name, runs, combined.Statuses, counts, replaced)
+		counts = c.addUnstatusedJobs(ctx, owner, name, current, combined.Statuses, counts)
 		state = settledState(state, counts, combined.Statuses)
-		incomplete = c.runsHaveUncountedJobs(ctx, owner, name, runs, combined.Statuses)
+		incomplete = c.runsHaveUncountedJobs(ctx, owner, name, current, combined.Statuses)
 	}
 	var pending []string
 	if whole {
@@ -1447,14 +1452,14 @@ func settledState(state dashboard.CIStatus, counts dashboard.CheckCounts, status
 // splitWaiting takes what the pending statuses don't wait on out of the
 // waiting count: the jobs blocked in a run that failed, which are counted as
 // not started so every job is in one count (#4064), and the ones running.
-func (c *Client) splitWaiting(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, statuses []*gitea.Status, counts dashboard.CheckCounts) dashboard.CheckCounts {
+func (c *Client) splitWaiting(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, statuses []*gitea.Status, counts dashboard.CheckCounts, replaced replacement) dashboard.CheckCounts {
 	if counts.Waiting > 0 {
 		blocked := min(blockedInFailedRuns(runs, statuses), counts.Waiting)
 		counts.Waiting -= blocked
 		counts.NotStarted += blocked
 	}
 	if counts.Waiting > 0 {
-		counts = c.splitRunning(ctx, owner, name, runs, counts)
+		counts = c.splitRunning(ctx, owner, name, runs, counts, replaced)
 	}
 
 	return counts
@@ -1895,17 +1900,17 @@ func statusedJobs(statuses []*gitea.Status) (jobs map[[2]int64]bool, runs map[in
 // from waiting to running, never more than were pending, as a pending status
 // can come from an external CI the jobs know nothing about. Any failure keeps
 // counts as it was.
-func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, counts dashboard.CheckCounts) dashboard.CheckCounts {
+func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, counts dashboard.CheckCounts, replaced replacement) dashboard.CheckCounts {
 	// Only a run that is running can hold a running job: a queued or blocked
 	// one has none, and a finished one is past it. This comes before the push
 	// runs are dropped, so a finished pull_request run doesn't hide a push run
 	// that is still going.
 	going := slices.DeleteFunc(slices.Clone(runs), func(r *gitea.ActionWorkflowRun) bool {
-		return checkStateFromWorkflowStatus(r.Status) != dashboard.CheckRunning
+		return checkStateFromWorkflowStatus(r.Status) != dashboard.CheckRunning || replaced.dropsRun(r)
 	})
 	going = withoutShadowedPushRuns(going)
 
-	running := c.countRunningJobs(ctx, owner, name, going)
+	running := c.countRunningJobs(ctx, owner, name, going, replaced)
 	running = min(running, counts.Waiting)
 	counts.Running += running
 	counts.Waiting -= running
@@ -1917,7 +1922,7 @@ func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*g
 // by side, at most dashboard.DefaultMaxConcurrency at once, so a commit with
 // several running runs doesn't stretch every poll by one round trip each. A run
 // whose jobs can't be read counts none.
-func (c *Client) countRunningJobs(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun) int {
+func (c *Client) countRunningJobs(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, replaced replacement) int {
 	perRun := make([]int, len(runs))
 	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
 	var wg sync.WaitGroup
@@ -1931,8 +1936,8 @@ func (c *Client) countRunningJobs(ctx context.Context, owner, name string, runs 
 
 				return
 			}
-			for _, j := range jobs {
-				if checkStateFromWorkflowStatus(j.Status) == dashboard.CheckRunning {
+			for position, j := range jobs {
+				if !replaced.dropsJob(run, position) && checkStateFromWorkflowStatus(j.Status) == dashboard.CheckRunning {
 					perRun[i]++
 				}
 			}
@@ -2037,8 +2042,51 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	return checks, nil
 }
 
+// runJobChecks is the jobs of run that still count, each with its probe, noting
+// in excerptKeys where each one's log excerpt is cached.
+func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gitea.ActionWorkflowJob, replaced replacement, excerptKeys map[int64]excerptKey) (checks []dashboard.Check, probes []string) {
+	for position, j := range jobs {
+		if replaced.dropsJob(run, position) {
+			continue
+		}
+		check := withRun(withJobTimes(dashboard.Check{
+			Name:       j.Name,
+			State:      checkStateFromWorkflowStatus(j.Status),
+			WaitingFor: jobWaiting(j.Status, run.Status),
+			URL:        j.HTMLURL,
+			JobID:      j.ID,
+			RunAttempt: j.RunAttempt,
+
+			ReportedConclusion: reportedConclusion(j.Status),
+			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
+		}, j), run.ID, workflowName(run), run.RunNumber)
+		checks = append(checks, withRunFacts(check, run.Status, run.StartedAt, run.CompletedAt))
+		probes = append(probes, workflowContext(run, j.Name))
+		excerptKeys[j.ID] = newExcerptKey(owner, name, j)
+	}
+
+	return checks, probes
+}
+
+// statusesAndReplaced reads the commit's statuses and what of runs they show as
+// replaced. Statuses that can't be read, or only in part, replace nothing.
+func (c *Client) statusesAndReplaced(ctx context.Context, owner, name, sha string, runs []*gitea.ActionWorkflowRun) ([]*gitea.Status, replacement) {
+	combined, whole, err := c.combinedStatus(ctx, owner, name, sha)
+	if err != nil {
+		slog.Debug("forgejo statuses unreadable, only jobs are listed", "repo", owner+"/"+name, "sha", sha, "error", err)
+
+		return nil, replacement{}
+	}
+	if !whole {
+		return combined.Statuses, replacement{}
+	}
+
+	return combined.Statuses, replacementOf(runs, combined.Statuses)
+}
+
 // listChecksForSHA is ListChecks' per-commit half: every Actions job for
-// the commit, or the legacy commit statuses when there are none. The
+// the commit that no newer run replaced (replacement), or the legacy commit
+// statuses when there are none. The
 // parallel probes slice holds, per check, the longer commit-status context
 // an Actions job reports under ("<workflow> / <job> (<event>)"), or ""
 // for a legacy status whose name already is its context.
@@ -2065,37 +2113,29 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		return c.statusChecks(ctx, owner, name, sha)
 	}
 
+	statuses, replaced := c.statusesAndReplaced(ctx, owner, name, sha, runs.WorkflowRuns)
+
 	var checks []dashboard.Check
 	var probes []string
 	excerptKeys := map[int64]excerptKey{}
 	for _, run := range runs.WorkflowRuns {
+		if replaced.dropsRun(run) {
+			continue
+		}
 		jobs, err := c.listActionRunJobs(ctx, owner, name, run.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		if stand, ok := queuedRunCheck(run, jobs); ok {
+		if stand, ok := queuedRunCheck(run, jobs); ok && !replaced.runs[run.ID] {
 			checks = append(checks, stand)
 			probes = append(probes, "")
 		}
-		for _, j := range jobs {
-			check := withRun(withJobTimes(dashboard.Check{
-				Name:       j.Name,
-				State:      checkStateFromWorkflowStatus(j.Status),
-				WaitingFor: jobWaiting(j.Status, run.Status),
-				URL:        j.HTMLURL,
-				JobID:      j.ID,
-				RunAttempt: j.RunAttempt,
-
-				ReportedConclusion: reportedConclusion(j.Status),
-				ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
-			}, j), run.ID, workflowName(run), run.RunNumber)
-			checks = append(checks, withRunFacts(check, run.Status, run.StartedAt, run.CompletedAt))
-			probes = append(probes, workflowContext(run, j.Name))
-			excerptKeys[j.ID] = newExcerptKey(owner, name, j)
-		}
+		jobChecks, jobProbes := runJobChecks(owner, name, run, jobs, replaced, excerptKeys)
+		checks = append(checks, jobChecks...)
+		probes = append(probes, jobProbes...)
 	}
 	c.rememberFailedJobs(owner, name, checks, excerptKeys)
-	checks, probes = c.withUnjobbedStatuses(ctx, owner, name, sha, checks, probes)
+	checks, probes = withUnjobbedStatuses(statuses, checks, probes)
 
 	return checks, probes, nil
 }
@@ -2104,15 +2144,9 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 // to the job list (#4433). The roll-up counts every status, so a pending one
 // from an external CI keeps the pull request pending; a list of jobs alone
 // would show it finished. A status that points at a job is that job, already
-// listed. A status read that fails leaves the jobs as they are.
-func (c *Client) withUnjobbedStatuses(ctx context.Context, owner, name, sha string, checks []dashboard.Check, probes []string) ([]dashboard.Check, []string) {
-	combined, _, err := c.combinedStatus(ctx, owner, name, sha)
-	if err != nil {
-		slog.Debug("forgejo statuses unreadable, only jobs are listed", "repo", owner+"/"+name, "sha", sha, "error", err)
-
-		return checks, probes
-	}
-	for _, s := range combined.Statuses {
+// listed.
+func withUnjobbedStatuses(statuses []*gitea.Status, checks []dashboard.Check, probes []string) ([]dashboard.Check, []string) {
+	for _, s := range statuses {
 		if s == nil {
 			continue
 		}

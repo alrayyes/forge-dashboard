@@ -62,6 +62,8 @@ type forge struct {
 	// required are the status contexts the base branch's rule requires. Nil
 	// serves no rule list at all, which the forge does for a token without admin.
 	required []string
+	// partialStatus makes the statuses readable only in part.
+	partialStatus bool
 }
 
 // jobsPageSize is how many jobs the fake forge serves a page when the request
@@ -141,7 +143,10 @@ func (f forge) serve(t *testing.T) served {
 			writeJSON(t, w, []map[string]any{{"rule_name": "main", "enable_status_check": true, "status_check_contexts": f.required}})
 		})
 	}
-	mux.HandleFunc("/api/v1/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, r *http.Request) {
+		if f.partialStatus && firstPageOnly(w, r, len(f.statuses)) {
+			return
+		}
 		state := cmp.Or(f.state, "failure")
 		writeJSON(t, w, map[string]any{"state": state, "statuses": f.statuses, "total_count": f.totalCount})
 	})
@@ -162,6 +167,19 @@ func (f forge) serve(t *testing.T) served {
 	s.client = forgejo.NewClient(srv.URL, "test-token", "")
 
 	return s
+}
+
+// firstPageOnly claims one status more than the first page holds and fails the
+// page that would have it, so the commit's statuses are read only in part. It
+// reports whether it answered the request.
+func firstPageOnly(w http.ResponseWriter, r *http.Request, served int) bool {
+	w.Header().Set("X-Total-Count", strconv.Itoa(served+1))
+	if r.URL.Query().Get("page") == "1" {
+		return false
+	}
+	w.WriteHeader(http.StatusInternalServerError)
+
+	return true
 }
 
 // serveJobs answers a run's jobs a page at a time, or 500 when one of them is

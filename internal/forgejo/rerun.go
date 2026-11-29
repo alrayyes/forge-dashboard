@@ -85,9 +85,33 @@ func (c *Client) CanRerunFailedChecks(ctx context.Context, owner, name string, n
 	return nil
 }
 
+// failedRun is a run a rerun works on.
+type failedRun struct {
+	id int64
+	// standing, for a run a newer one replaced, is the positions in its job
+	// list of the jobs whose failure still counts. Nil is every job.
+	standing map[int]bool
+}
+
+// toRerun is the ids of the failed jobs of the run, whose job list is jobs, that
+// a rerun asks for.
+func (r failedRun) toRerun(jobs []*gitea.ActionWorkflowJob) []int64 {
+	if r.standing == nil {
+		return failedJobIDs(jobs)
+	}
+	var standing []*gitea.ActionWorkflowJob
+	for position, j := range jobs {
+		if r.standing[position] {
+			standing = append(standing, j)
+		}
+	}
+
+	return failedJobIDs(standing)
+}
+
 // failedRunsOfPullRequest is the failed Actions runs on the pull request's head
 // commit, after the version check a rerun needs.
-func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string, number int) ([]int64, error) {
+func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string, number int) ([]failedRun, error) {
 	if err := c.rerunBlocked(ctx); err != nil {
 		return nil, err
 	}
@@ -105,7 +129,7 @@ func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string
 		sha = pr.Head.Sha
 	}
 
-	return c.failedRunIDs(ctx, owner, name, sha)
+	return c.failedRunsOfCommit(ctx, owner, name, sha)
 }
 
 // RerunFailedChecks implements dashboard.ChecksRerunner: it finds the Actions
@@ -151,7 +175,7 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 		return err
 	}
 	c = c.withContext(ctx)
-	var failed []int64
+	var failed []failedRun
 	if defaultBranch != "" {
 		runs, err := c.branchRunsList(ctx, dashboard.RepoRef{
 			FullName: owner + "/" + name, Owner: owner, Name: name, DefaultBranch: defaultBranch,
@@ -161,7 +185,7 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 		}
 		for _, run := range runs {
 			if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
-				failed = append(failed, run.ID)
+				failed = append(failed, failedRun{id: run.ID})
 			}
 		}
 	}
@@ -279,7 +303,7 @@ func withPartial(err error, partial partialNote) error {
 	return &cp
 }
 
-// rerunFailedJobs asks Forgejo to rerun each failed job of each run in ids, and
+// rerunFailedJobs asks Forgejo to rerun each failed job of each run in runs, and
 // says how many it asked for. A run's jobs are read once. Forgejo restarts the
 // jobs that need a rerun job along with it, and refuses to rerun one that is
 // going again, so before each job after the first the run's jobs are read
@@ -287,10 +311,10 @@ func withPartial(err error, partial partialNote) error {
 // cut to one: whether a rerun restarts other jobs depends on the run's
 // dependency graph, which the job list doesn't carry, so any job's rerun may
 // have started the next failed one.
-func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, ids []int64) (int, error) {
+func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, runs []failedRun) (int, error) {
 	progress := &rerunProgress{}
-	for i, runID := range ids {
-		err := c.rerunFailedJobsOfRun(ctx, owner, name, runID, progress, len(ids)-i-1)
+	for i, run := range runs {
+		err := c.rerunFailedJobsOfRun(ctx, owner, name, run, progress, len(runs)-i-1)
 		if err != nil {
 			return len(progress.restarted), err
 		}
@@ -301,15 +325,15 @@ func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, ids []
 
 // rerunFailedJobsOfRun does rerunFailedJobs for one run. laterRuns is how many
 // failed runs come after it.
-func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, runID int64, progress *rerunProgress, laterRuns int) error {
-	jobs, err := c.listWholeRunJobs(ctx, owner, name, runID)
+func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, run failedRun, progress *rerunProgress, laterRuns int) error {
+	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.id)
 	if err != nil {
 		return withPartial(err, progress.partial(nil, laterRuns+1, "", false))
 	}
-	failed := failedJobIDs(jobs)
+	failed := run.toRerun(jobs)
 	for i, jobID := range failed {
 		if i > 0 {
-			fresh, err := c.listWholeRunJobs(ctx, owner, name, runID)
+			fresh, err := c.listWholeRunJobs(ctx, owner, name, run.id)
 			if err != nil {
 				return withPartial(err, progress.partialUnknown(laterRuns))
 			}
@@ -427,30 +451,65 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 	return ids
 }
 
-// failedRunIDs is the id of every Actions run on commit sha that failed. A
-// commit nobody can name has none.
-func (c *Client) failedRunIDs(ctx context.Context, owner, name, sha string) ([]int64, error) {
+// failedRunsOfCommit is every Actions run on commit sha that failed and still
+// counts (replacement). A replaced run is left out unless a failure status still
+// points at one of its jobs, and then only those jobs go again. The statuses are
+// read only for a replaced run that failed; when they can't be, nothing is
+// restarted on a guess. A commit nobody can name has no run.
+func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
 	c = c.withContext(ctx)
 	if sha == "" {
 		return nil, nil
 	}
-	runsPath := fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name)
-	slog.Debug("forgejo request", "method", http.MethodGet, "url", runsPath)
-	runs, resp, err := c.sdk.ListRepoActionRuns(owner, name, gitea.ListRepoActionRunsOptions{
-		PageSize: pageLimit,
-		HeadSHA:  sha,
-	})
+	list, resp, err := c.listRunsForSHA(ctx, owner, name, sha)
 	if err != nil {
-		return nil, c.forgejoError(ctx, http.MethodGet, runsPath, resp, err)
+		return nil, c.forgejoError(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name), resp, err)
 	}
-	c.recordRequest(ctx, http.MethodGet, runsPath, resp.StatusCode, requestlog.OutcomeSuccess)
 
-	var ids []int64
-	for _, run := range runs.WorkflowRuns {
+	var failed []*gitea.ActionWorkflowRun
+	for _, run := range list.WorkflowRuns {
 		if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
-			ids = append(ids, run.ID)
+			failed = append(failed, run)
+		}
+	}
+	replaced := replacementOf(list.WorkflowRuns, nil)
+	var statuses []*gitea.Status
+	if slices.ContainsFunc(failed, func(r *gitea.ActionWorkflowRun) bool { return replaced.runs[r.ID] }) {
+		combined, whole, err := c.combinedStatus(ctx, owner, name, sha)
+		if err != nil {
+			return nil, err
+		}
+		statuses = combined.Statuses
+		if !whole {
+			// As the list has it: statuses read in part replace nothing.
+			replaced = replacement{}
 		}
 	}
 
-	return ids, nil
+	var out []failedRun
+	for _, run := range failed {
+		if !replaced.runs[run.ID] {
+			out = append(out, failedRun{id: run.ID})
+
+			continue
+		}
+		if standing := failedPositions(statuses, run.RunNumber); len(standing) > 0 {
+			out = append(out, failedRun{id: run.ID, standing: standing})
+		}
+	}
+
+	return out, nil
+}
+
+// failedPositions is the positions of the jobs of run number that a failure
+// status points at.
+func failedPositions(statuses []*gitea.Status, number int64) map[int]bool {
+	out := map[int]bool{}
+	for _, s := range statuses {
+		if run, job, ok := jobTarget(s); ok && run == number && isFailureStatus(s) {
+			out[job] = true
+		}
+	}
+
+	return out
 }
