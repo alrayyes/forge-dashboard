@@ -356,10 +356,15 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	b.finishScoped(c.forge, fetched, at)
 	b.dropHeld(at, func(h heldFact) bool {
 		return c.branchOK && h.fact.Forge == c.forge && h.fact.Repo == c.fullName &&
-			unnamed(h, c.seq, c.pullRequests, b.snap.MainBranches)
+			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
 	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}}
+}
+
+// mainBranchesOf is forge's rows of rows.
+func mainBranchesOf(rows []MainBranch, forge Forge) []MainBranch {
+	return slices.DeleteFunc(slices.Clone(rows), func(m MainBranch) bool { return m.Forge != forge })
 }
 
 // applyPoll leaves a repo alone that a newer scoped refresh has written since

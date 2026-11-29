@@ -24,8 +24,8 @@ const (
 	FactPullRequestChanged FactKind = "pullRequestChanged"
 	// FactPullRequestMerged is a pull request merged into its base.
 	FactPullRequestMerged FactKind = "pullRequestMerged"
-	// FactPullRequestClosed is a pull request that left the open list, merged or
-	// not, where that is all that is known.
+	// FactPullRequestClosed is a pull request closed without being merged, which
+	// leaves its base where it was. Whoever cannot tell reports a merge.
 	FactPullRequestClosed FactKind = "pullRequestClosed"
 	// FactPullRequestReopened is a closed pull request opened again.
 	FactPullRequestReopened FactKind = "pullRequestReopened"
@@ -126,7 +126,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	}
 
 	if !matched {
-		if f.Kind == FactCheck {
+		if f.Kind == FactCheck && f.Commit != "" {
 			b.hold(c, at)
 
 			return eff
@@ -175,6 +175,10 @@ func (b *board) reach(f Fact) []Item {
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
 	case FactIssueChanged:
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
+		if len(r.items) == 0 {
+			// Not stored, so it is to be fetched whoever links to it.
+			r.add(Item{ItemIssueRow, f.Repo, f.Number})
+		}
 		r.linking()
 	case FactRelease, FactAdvisory:
 		r.mainBranch(func(MainBranch) bool { return true })
@@ -367,14 +371,15 @@ func (b *board) dropHeldAfterFull(c fullRead, at time.Time) {
 	})
 }
 
-// droppedBy reports whether this read of h's forge, numbered seq, ends h.
+// droppedBy reports whether this read of h's forge, numbered seq, ends h. Only
+// a read that began after h arrived can.
 func (r forgeRead) droppedBy(h heldFact, seq uint64) bool {
 	repo := h.fact.Repo
 	if !r.asked || r.waiting || !r.result.Health.Reachable {
 		return false
 	}
 	if !slices.ContainsFunc(r.result.Repos, func(other Repo) bool { return other.FullName == repo }) {
-		return true
+		return seq > h.seq
 	}
 	complete := !slices.Contains(r.result.Unchanged, repo) &&
 		!slices.ContainsFunc(r.result.FailedRepos, func(f FailedRepo) bool {

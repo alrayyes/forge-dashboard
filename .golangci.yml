@@ -39,27 +39,22 @@ linters:
           - funlen
   settings:
     # The core takes what the forges say as plain data, so it may not import an
-    # adapter or an HTTP client itself. Direct imports only.
+    # adapter or an HTTP package itself. Only what is listed is allowed, which
+    # covers adapters and clients not written yet. apistats is the one named
+    # exception. Direct imports only.
     depguard:
       rules:
         core:
-          list-mode: lax
+          list-mode: strict
           files:
             - "**/internal/dashboard/**"
             - "!$test"
+          allow:
+            - $gostd
+            - github.com/alrayyes/forge-dashboard/internal/apistats$
           deny:
             - pkg: net/http
               desc: the core asks no one over HTTP
-            - pkg: github.com/alrayyes/forge-dashboard/internal/github
-              desc: the core does not know a forge adapter
-            - pkg: github.com/alrayyes/forge-dashboard/internal/forgejo
-              desc: the core does not know a forge adapter
-            - pkg: github.com/google/go-github
-              desc: the core does not know a forge's own types
-            - pkg: code.gitea.io/sdk/gitea
-              desc: the core does not know a forge's own types
-            - pkg: github.com/bradleyfalzon/ghinstallation
-              desc: the core does not know a forge's own types
     gocritic:
       enabled-checks:
         - emptyStringTest
