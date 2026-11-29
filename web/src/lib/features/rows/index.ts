@@ -99,6 +99,7 @@ export function createRowCells(
     drawMerge: parts.drawMerge,
     drawChips: parts.drawChips,
     drawCi: parts.drawCi,
+    drawStatusBlock: parts.drawStatusBlock,
     drawReview,
     /**
      * Draws the status cell at the end of `host`, with the merge state and the

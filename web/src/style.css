@@ -2291,7 +2291,9 @@ select.col-filter {
 }
 
 /* What a pull request is waiting on or blocked by, in one place on the row
-   (#1375): an icon and words, on a line of its own above the actions. */
+   (#1375): an icon and words, on a line of its own above the actions. This is
+   the box, which the dialog's closed and failure lines share. The look of the
+   icon and the words is StatusBlock's. */
 .status-area {
   display: flex;
   align-items: flex-start;
@@ -2311,28 +2313,6 @@ select.col-filter {
   .status-area.status-area-said-on-phone {
     display: none;
   }
-}
-.status-area svg {
-  flex: none;
-  margin-top: 2px;
-}
-.status-area-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.status-area-message {
-  color: var(--ink);
-  font-weight: 500;
-}
-/* The action that clears the warning, under its words (#1943). The slot
-   holds the button's height whether or not the button is there. */
-.status-area-fix {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  margin-top: 4px;
 }
 
 /* #4600: on a list narrower than the one-line row the block sits in the 280px

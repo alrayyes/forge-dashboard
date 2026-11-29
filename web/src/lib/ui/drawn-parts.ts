@@ -10,6 +10,7 @@ import CiPill from './CiPill.svelte';
 import { listenCiPill } from './ci-pill-tip.js';
 import MergeState from './MergeState.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
+import StatusBlock from './StatusBlock.svelte';
 import StripChips from './StripChips.svelte';
 
 export function createDrawnParts() {
@@ -30,6 +31,17 @@ export function createDrawnParts() {
   return {
     keep,
     release,
+    /** Draws what is inside a status block into `host`, and hands back the slot
+     * for the button under its words, or null when there is none. */
+    drawStatusBlock(
+      host: HTMLElement,
+      props: ComponentProps<typeof StatusBlock>,
+    ) {
+      keep(host, mount(StatusBlock, { target: host, props }));
+      return host.querySelector<HTMLElement>(
+        ':scope > .status-area-text > .status-area-fix',
+      );
+    },
     /** Draws the merge state at the end of `host`; nothing when there is none. */
     drawMerge(host: HTMLElement, facts: MergeFacts) {
       const merge = mergeParts(facts);
@@ -65,15 +77,25 @@ export function createDrawnParts() {
   };
 }
 
-// The details dialog's header, and the Rebase all strip. The page builds a
-// header and the dialog adopts it a flush later, and may be built one it never
-// shows. So building releases nothing: after the flush, whatever is off the
-// page goes, which is a header another took the place of, or one never used.
+// The details dialog's header and status block, and the Rebase all strip. The
+// page builds a header and the dialog adopts it a flush later, and may be built
+// one it never shows; the same goes for the status block, which is built again
+// to compare on every update. So building releases nothing: after the flush,
+// whatever is off the page goes, which is a part another took the place of, or
+// one never used.
 export function createHeaderParts() {
   const parts = createDrawnParts();
   const pruneAfterAdoption = () => void tick().then(parts.prune);
 
   return {
+    drawStatusBlock(
+      host: HTMLElement,
+      props: ComponentProps<typeof StatusBlock>,
+    ) {
+      const slot = parts.drawStatusBlock(host, props);
+      pruneAfterAdoption();
+      return slot;
+    },
     drawMerge(host: HTMLElement, facts: MergeFacts) {
       parts.drawMerge(host, facts);
       pruneAfterAdoption();

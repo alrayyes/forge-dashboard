@@ -143,6 +143,8 @@ once the row is gone. Each slice is one pull request:
    new model replaces what is inside the pill, never the pill.
 6. Status cell, wait chip slot and action bar. The actions stay imperative until
    their own area moves, and are put into the component's slot.
+   Several pull requests: the cell and the bar first, then what is inside the
+   status block, which the details dialog draws too, so it is in `lib/ui`.
 7. The whole row as one component, notes included. The per-part mounts go.
 8. The list as a keyed `{#each}`, stacks, group headings and pages included.
    Clearing the container and replacing single rows go, and with them the code
