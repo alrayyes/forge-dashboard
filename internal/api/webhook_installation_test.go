@@ -72,15 +72,23 @@ func newInstallationHook(t *testing.T, connected bool) *installationHook {
 func (h *installationHook) post(t *testing.T, event, body string) int {
 	t.Helper()
 
-	req, err := http.NewRequest(http.MethodPost, h.srv+"/api/webhooks/github/"+h.token, strings.NewReader(body))
-	require.NoError(t, err)
-	req.Header.Set("X-GitHub-Event", event)
-	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC([]byte(body), h.secret))
-	resp, err := testClient(t).Do(req)
+	resp, err := testClient(t).Do(h.request(t, event, body))
 	require.NoError(t, err)
 	_ = resp.Body.Close()
 
 	return resp.StatusCode
+}
+
+// request is a signed delivery of body as event.
+func (h *installationHook) request(t *testing.T, event, body string) *http.Request {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodPost, h.srv+"/api/webhooks/github/"+h.token, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("X-GitHub-Event", event)
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC([]byte(body), h.secret))
+
+	return req
 }
 
 func (h *installationHook) deliver(t *testing.T, event, body string) {

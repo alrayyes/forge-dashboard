@@ -38,6 +38,11 @@ type fakeGitHubHost struct {
 	grantCode int
 	exchanges int         // codes exchanged, so each sign-in gets its own pair
 	down      atomic.Bool // set by hangUp
+
+	// Set by a test to hold a request half way through.
+	holdExchange      atomic.Pointer[hold]
+	holdInstallations atomic.Pointer[hold]
+	holdGrant         atomic.Pointer[hold]
 }
 
 // hangUp makes the fake drop every request unanswered, as an unreachable GitHub
@@ -51,6 +56,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 	f := &fakeGitHubHost{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login/oauth/access_token", func(w http.ResponseWriter, r *http.Request) {
+		f.holdExchange.Load().wait()
 		_ = r.ParseForm()
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -76,6 +82,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 		})
 	})
 	mux.HandleFunc("/applications/gh-id/grant", func(w http.ResponseWriter, _ *http.Request) {
+		f.holdGrant.Load().wait()
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.grants++
@@ -100,6 +107,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 
 			return
 		}
+		f.holdInstallations.Load().wait()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"total_count": 2,
 			"installations": []map[string]any{
@@ -128,7 +136,7 @@ type ghConnFixture struct {
 	store  *settingspkg.Store
 }
 
-func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
+func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *ghConnFixture {
 	t.Helper()
 
 	gh := newFakeGitHubHost(t)
@@ -140,6 +148,9 @@ func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
 		return nil
 	}, false, 0,
 		func(d *api.Deps) {
+			for _, opt := range opts {
+				opt(d)
+			}
 			store = d.SettingsStore
 			if configured {
 				d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
@@ -368,12 +379,12 @@ func ghDisconnect(t *testing.T, c *ghConnFixture) int {
 	return resp.StatusCode
 }
 
-func TestGitHubConnectionsDelete_DeletesThePairAndLeavesTheOtherSettingsAlone(t *testing.T) {
+func TestGitHubConnectionsDelete_DeletesThePairAndLeavesForgejoAlone(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, true)
 	c.connect(t)
-	resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubUsername":"octocat"}`, c.cookie)
+	resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubUsername":"octocat","forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, c.cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -381,7 +392,9 @@ func TestGitHubConnectionsDelete_DeletesThePairAndLeavesTheOtherSettingsAlone(t 
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.GitHubOAuthConnected)
-	assert.Equal(t, "octocat", got.GitHubUsername)
+	assert.Empty(t, got.GitHubUsername)
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
+	assert.Equal(t, "alice", got.ForgejoUsername)
 	assert.Zero(t, c.rows(t))
 	assert.Equal(t, http.StatusNoContent, ghDisconnect(t, c), "nothing to disconnect is still fine")
 }

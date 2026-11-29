@@ -144,6 +144,9 @@ func (f *Forgejo) Begin(instance string, to ReturnTo) string {
 // hands the link to save. It returns the instance the attempt named and the
 // account's login. On any error an earlier link is still the one in use.
 func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveLink) (instance, account string, err error) {
+	// Read before the state is used up: a disconnect from here on wins.
+	epoch := f.flow.Epoch()
+
 	token, instance, clientID, err := f.flow.complete(ctx, state, code)
 	if err != nil {
 		return "", "", err
@@ -156,6 +159,10 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	if f.flow.Epoch() != epoch {
+		return "", "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
+	}
 
 	if err := save(ctx, Link{Instance: instance, Account: account, ClientID: clientID, Token: token}); err != nil {
 		return "", "", fmt.Errorf("oauth: store link: %w", err)
@@ -210,15 +217,27 @@ func (f *Forgejo) LinkedClientID(ctx context.Context, instance string) (string, 
 	return f.storedClientID(ctx)
 }
 
-// Disconnect deletes the token pair. A refresh already under way can no longer
-// save its result.
+// Disconnect deletes the token pair and client id, as DisconnectWith.
 func (f *Forgejo) Disconnect(ctx context.Context) error {
+	return f.DisconnectWith(ctx, f.deleteLink)
+}
+
+// DisconnectWith ends the link: it drops every pending sign-in and calls remove
+// to delete what is stored. A sign-in or a refresh already under way can no
+// longer save its result. remove runs under the connection's lock, so it must
+// not call back into the connection.
+func (f *Forgejo) DisconnectWith(ctx context.Context, remove func(context.Context) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	f.flow.DropAll()
 	f.gen++
 	f.source = nil
 
+	return remove(ctx)
+}
+
+func (f *Forgejo) deleteLink(ctx context.Context) error {
 	if err := f.store.DeleteOAuthToken(ctx, forgejoForge); err != nil {
 		return fmt.Errorf("oauth: delete token: %w", err)
 	}

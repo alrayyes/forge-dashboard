@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -31,6 +32,8 @@ const (
 
 // fakeForgejoInstance serves the OAuth endpoints and the account read.
 type fakeForgejoInstance struct {
+	holdExchange atomic.Pointer[hold] // set by a test to hold an exchange half way
+
 	server    *httptest.Server
 	mu        sync.Mutex
 	challenge string
@@ -60,6 +63,7 @@ func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 	f := &fakeForgejoInstance{refresh: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login/oauth/access_token", func(w http.ResponseWriter, r *http.Request) {
+		f.holdExchange.Load().wait()
 		_ = r.ParseForm()
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -407,7 +411,7 @@ func TestConnectionsDelete_DeletesTheTokensAndClearsTheInstance(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, c.disconnect(t), "disconnecting twice is fine")
 }
 
-func TestConnectionsDelete_FallsBackToThePastedToken(t *testing.T) {
+func TestConnectionsDelete_RemovesThePastedTokenToo(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
@@ -419,9 +423,9 @@ func TestConnectionsDelete_FallsBackToThePastedToken(t *testing.T) {
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.ForgejoOAuthConnected)
-	assert.True(t, got.ForgejoTokenSet)
-	assert.Equal(t, c.forge.server.URL, got.ForgejoURL)
-	assert.Equal(t, "alice", got.ForgejoUsername)
+	assert.False(t, got.ForgejoTokenSet)
+	assert.Empty(t, got.ForgejoURL)
+	assert.Empty(t, got.ForgejoUsername)
 }
 
 func TestConnectionsDelete_LeavesPasskeySignInAlone(t *testing.T) {

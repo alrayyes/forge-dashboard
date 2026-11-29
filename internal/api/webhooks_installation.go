@@ -14,9 +14,12 @@ import (
 )
 
 // userInstallationLister is what the gate on a `created` delivery needs from
-// the linked GitHub account: the installations GitHub lists for it.
+// the linked GitHub account: the installations GitHub lists for it, and a way
+// to not store one after the account was disconnected.
 type userInstallationLister interface {
 	UserInstallations(ctx context.Context) ([]oauth.UserInstallation, error)
+	Epoch() uint64
+	UnlessDisconnected(since uint64, save func() error) error
 }
 
 // installationHandler keeps the stored installation list in step with the
@@ -160,6 +163,7 @@ func (h *installationHandler) storeCreated(ctx context.Context, id int64) error 
 	if h.lister == nil {
 		return errNotOurs
 	}
+	epoch := h.lister.Epoch()
 	listed, err := h.lister.UserInstallations(ctx)
 	if errors.Is(err, oauth.ErrNotConnected) {
 		return errNotOurs
@@ -172,7 +176,13 @@ func (h *installationHandler) storeCreated(ctx context.Context, id int64) error 
 		return errNotOurs
 	}
 
-	if err := h.store.SaveInstallation(ctx, settings.Installation{ID: id, AccountLogin: login}); err != nil {
+	err = h.lister.UnlessDisconnected(epoch, func() error {
+		return h.store.SaveInstallation(ctx, settings.Installation{ID: id, AccountLogin: login})
+	})
+	if errors.Is(err, oauth.ErrNotConnected) {
+		return errNotOurs
+	}
+	if err != nil {
 		return fmt.Errorf("save installation: %w", err)
 	}
 

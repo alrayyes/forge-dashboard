@@ -180,8 +180,9 @@ Without these variables an owner can still link an account from the
 they register on their own Forgejo (**Confidential client** turned off). The Client
 ID is public and is kept so refreshes can name it.
 
-A linked account is used in place of a pasted token. Disconnecting deletes the
-pair and the dashboard goes back to the pasted token, if there is one.
+A linked account is used in place of a pasted token.
+[Disconnecting](accounts.md#disconnecting) removes everything saved for
+Forgejo, the pasted token included.
 
 To turn it on:
 
@@ -260,8 +261,8 @@ GitHub voids the old refresh token each time it issues a new pair. If the
 process stops after a refresh but before the new pair is saved, the link is
 lost. Sign in again: starting the flow while an account is linked replaces the
 link, with no disconnect first, and the old one stays saved until the new one
-is. Disconnecting deletes the pair and changes nothing else: a saved token and
-the installation ID stay.
+is. [Disconnecting](accounts.md#disconnecting) removes everything saved for
+GitHub, the saved token and installations included.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.

@@ -40,6 +40,7 @@ type Flow struct {
 
 	mu      sync.Mutex
 	pending map[string]attempt
+	epoch   uint64 // how many times DropAll has run.
 }
 
 // NewFlow builds a Flow for cfg. now is injected so expiry is testable.
@@ -127,6 +128,25 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
+}
+
+// DropAll forgets every pending attempt, so none started before now can be
+// completed, and moves the epoch on for one already past its state check.
+func (f *Flow) DropAll() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.epoch++
+	f.pending = map[string]attempt{}
+}
+
+// Epoch changes on every DropAll. A caller that reads it before a slow step and
+// finds it changed at the save must store nothing.
+func (f *Flow) Epoch() uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.epoch
 }
 
 // take removes and returns the unexpired attempt issued for state.
