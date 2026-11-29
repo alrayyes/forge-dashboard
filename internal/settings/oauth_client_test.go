@@ -3,8 +3,10 @@ package settings_test
 import (
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 func TestStore_OAuthClientID_RoundTripsAndForgets(t *testing.T) {
@@ -16,8 +18,12 @@ func TestStore_OAuthClientID_RoundTripsAndForgets(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, id, "nothing saved yet")
 
-	require.NoError(t, store.SaveOAuthClientID(t.Context(), "forgejo", "client-1"))
-	require.NoError(t, store.SaveOAuthClientID(t.Context(), "forgejo", "client-2"))
+	for _, clientID := range []string{"client-1", "client-2"} {
+		require.NoError(t, store.SaveOAuthLink(t.Context(), settings.OAuthLink{
+			Forge: "forgejo", Instance: "https://git.example.com", ClientID: clientID,
+			Token: &oauth2.Token{AccessToken: "access"},
+		}, settings.Credentials{}))
+	}
 
 	id, err = store.OAuthClientID(t.Context(), "forgejo")
 	require.NoError(t, err)

@@ -41,11 +41,10 @@ type TokenStore interface {
 	DeleteOAuthToken(ctx context.Context, forge string) error
 }
 
-// ClientStore remembers the client id of a public client the owner registered
-// on their own Forgejo, since a refresh has to name it. settings.Store
-// implements it.
+// ClientStore holds the client id of a public client the owner registered on
+// their own Forgejo, since a refresh has to name it. A sign-in's SaveLink writes
+// it. settings.Store implements it.
 type ClientStore interface {
-	SaveOAuthClientID(ctx context.Context, forge, clientID string) error
 	OAuthClientID(ctx context.Context, forge string) (string, error)
 	DeleteOAuthClientID(ctx context.Context, forge string) error
 }
@@ -140,17 +139,10 @@ func (f *Forgejo) Begin(instance string) string {
 	return f.flow.BeginWith(endpoint(instance), instance)
 }
 
-// Finish completes the sign-in the browser returns from and stores the token
-// pair and client id over any earlier link. It returns the instance the attempt
-// named and the account's login. On any error an earlier link is still the one
-// in use.
-func (f *Forgejo) Finish(ctx context.Context, state, code string) (instance, account string, err error) {
-	return f.FinishWith(ctx, state, code, f.saveLink)
-}
-
-// FinishWith is Finish for a caller that stores more than the pair. It checks
-// the state and PKCE verifier, exchanges the code, reads the account name, and
-// only then hands the link to save.
+// FinishWith completes the sign-in the browser returns from. It checks the state
+// and PKCE verifier, exchanges the code, reads the account name, and only then
+// hands the link to save. It returns the instance the attempt named and the
+// account's login. On any error an earlier link is still the one in use.
 func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveLink) (instance, account string, err error) {
 	token, instance, clientID, err := f.flow.complete(ctx, state, code)
 	if err != nil {
@@ -175,30 +167,6 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 	f.source = nil
 
 	return instance, account, nil
-}
-
-// saveLink stores the pair and the public client id it was granted to.
-func (f *Forgejo) saveLink(ctx context.Context, link Link) error {
-	previous, err := f.storedClientID(ctx)
-	if err != nil {
-		return err
-	}
-
-	// A public client's id goes first: a token with no id could not refresh.
-	if err := f.rememberClient(ctx, link.ClientID); err != nil {
-		return err
-	}
-
-	if err := f.store.SaveOAuthToken(ctx, forgejoForge, link.Instance, link.Token); err != nil {
-		// An earlier link refreshes under its own id, so that one goes back.
-		if restoreErr := f.rememberClient(ctx, previous); restoreErr != nil {
-			slog.Warn("oauth: could not put the client id back after a failed sign-in")
-		}
-
-		return fmt.Errorf("oauth: store token: %w", err)
-	}
-
-	return nil
 }
 
 // storedClientID is the public client id on file, empty when there is none.
@@ -240,29 +208,6 @@ func (f *Forgejo) LinkedClientID(ctx context.Context, instance string) (string, 
 	}
 
 	return f.storedClientID(ctx)
-}
-
-// rememberClient keeps the public client id this sign-in used. A sign-in
-// through the server's own client has none, so any id left from an earlier
-// link goes: a refresh must not pair an old id with the server's secret.
-func (f *Forgejo) rememberClient(ctx context.Context, clientID string) error {
-	if f.clients == nil {
-		return nil
-	}
-
-	if clientID == "" {
-		if err := f.clients.DeleteOAuthClientID(ctx, forgejoForge); err != nil {
-			return fmt.Errorf("oauth: forget client id: %w", err)
-		}
-
-		return nil
-	}
-
-	if err := f.clients.SaveOAuthClientID(ctx, forgejoForge, clientID); err != nil {
-		return fmt.Errorf("oauth: store client id: %w", err)
-	}
-
-	return nil
 }
 
 // Disconnect deletes the token pair. A refresh already under way can no longer

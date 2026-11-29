@@ -81,27 +81,27 @@ func forgejoMidRefresh(t *testing.T) (conn *oauth.Forgejo, forge *fakeForgejo, s
 	}
 }
 
-func TestForgejo_Finish_AFailedSignInKeepsARefreshOfTheOldPairThatWasUnderWay(t *testing.T) {
+func TestForgejo_FinishWith_AFailedSignInKeepsARefreshOfTheOldPairThatWasUnderWay(t *testing.T) {
 	t.Parallel()
 
 	conn, forge, store, release := forgejoMidRefresh(t)
 	q := begun(t, conn, forge, forge.server.URL)
 	store.failNext.Store(true)
 
-	_, _, err := conn.Finish(t.Context(), q.Get("state"), goodCode)
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 	require.ErrorIs(t, err, errDiskFull)
 
 	require.NoError(t, release())
 	assert.Equal(t, "refresh-2", store.current().RefreshToken, "the rotated pair is the only one that still works")
 }
 
-func TestForgejo_Finish_ASlowRefreshCannotOverwriteTheNewLink(t *testing.T) {
+func TestForgejo_FinishWith_ASlowRefreshCannotOverwriteTheNewLink(t *testing.T) {
 	t.Parallel()
 
 	conn, forge, store, release := forgejoMidRefresh(t)
 	q := begun(t, conn, forge, forge.server.URL)
 
-	_, _, err := conn.Finish(t.Context(), q.Get("state"), goodCode)
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 	require.NoError(t, err)
 
 	require.Error(t, release())
@@ -132,22 +132,7 @@ func TestGitHub_Finish_AFailedSignInKeepsARefreshOfTheOldPairThatWasUnderWay(t *
 	assert.NotEqual(t, "ghr-1", store.current().RefreshToken, "the rotated pair is the only one that still works")
 }
 
-func TestForgejo_Finish_AFailedTokenSaveKeepsThePreviousClientID(t *testing.T) {
-	t.Parallel()
-
-	forge, clients := newFakeForgejo(t), &memoryClients{id: "linked-client"}
-	forge.publicClient = "new-client"
-	conn := oauth.NewForgejo(t.Context(), "", "", testRedirect, failingTokens{&memoryTokens{}})
-	conn.UseClientStore(clients)
-	state := publicState(t, conn, forge, "new-client")
-
-	_, _, err := conn.Finish(t.Context(), state, goodCode)
-
-	require.Error(t, err)
-	assert.Equal(t, "linked-client", clients.current(), "the old link refreshes under it")
-}
-
-func TestForgejo_Finish_HandsTheWholeLinkToItsSaver(t *testing.T) {
+func TestForgejo_FinishWith_HandsTheWholeLinkToItsSaver(t *testing.T) {
 	t.Parallel()
 
 	forge, store, clients := newFakeForgejo(t), &memoryTokens{}, &memoryClients{}

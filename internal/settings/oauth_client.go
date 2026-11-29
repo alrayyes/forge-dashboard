@@ -17,11 +17,7 @@ const oauthClientsSchema = `
 	);
 `
 
-// SaveOAuthClientID remembers the client id forge's token pair was granted to.
-func (s *Store) SaveOAuthClientID(ctx context.Context, forge, clientID string) error {
-	return writeOAuthClientID(ctx, s.db, forge, clientID)
-}
-
+// writeOAuthClientID remembers the client id forge's token pair was granted to.
 func writeOAuthClientID(ctx context.Context, q queryer, forge, clientID string) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO oauth_clients (forge, client_id) VALUES (?, ?)

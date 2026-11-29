@@ -211,13 +211,14 @@ func TestConnections_AFirstSignInThatCannotReadTheSettingsStoresNothing(t *testi
 	assert.Zero(t, c.storedRows(t))
 }
 
-// A first sign-in has no earlier link to keep: a save that fails leaves nothing,
+// A first sign-in has no earlier link to keep: one that fails leaves nothing,
 // least of all a client id with no pair to refresh.
-func TestConnections_AFirstSignInThatCannotSaveStoresNothing(t *testing.T) {
+func TestConnections_AFailedFirstSignInStoresNothing(t *testing.T) {
 	t.Parallel()
 
 	for name, tt := range failedAttempts() {
-		if tt.breakStore == "" || tt.client == "owners-client" {
+		// A first sign-in has no settings row yet to be unreadable.
+		if name == "the settings can't be read" {
 			continue
 		}
 
@@ -228,13 +229,15 @@ func TestConnections_AFirstSignInThatCannotSaveStoresNothing(t *testing.T) {
 			status, body := c.startPublic(t, "owners-client")
 			require.Equal(t, http.StatusOK, status, "%v", body)
 			state := consent(t, c.forge, body)
-			exec(t, c, tt.breakStore)
+			if tt.breakStore != "" {
+				exec(t, c, tt.breakStore)
+			}
 
-			resp := c.callback(t, approved(state))
+			resp := c.callback(t, tt.query(state))
 			defer func() { _ = resp.Body.Close() }()
 
 			t.Run("says why", func(t *testing.T) {
-				assert.Equal(t, "save_failed", setupErrorOf(t, resp))
+				assert.Equal(t, tt.code, setupErrorOf(t, resp))
 			})
 			t.Run("no pair", func(t *testing.T) {
 				assert.Zero(t, c.storedRows(t))

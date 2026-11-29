@@ -24,14 +24,6 @@ type memoryClients struct {
 	id string
 }
 
-func (m *memoryClients) SaveOAuthClientID(_ context.Context, _, id string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.id = id
-
-	return nil
-}
-
 func (m *memoryClients) OAuthClientID(_ context.Context, _ string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -82,27 +74,6 @@ func TestForgejo_Scopes_ListsWhatTheCodeAsksFor(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t, forgejoScopes, strings.Join(oauth.ForgejoScopes(), " "))
-}
-
-func TestForgejo_Finish_PublicClientStoresItsClientIDOnlyOnSuccess(t *testing.T) {
-	t.Parallel()
-
-	forge, store, clients := newFakeForgejo(t), &memoryTokens{}, &memoryClients{}
-	forge.publicClient = "owner-client"
-	conn := newPublicConn(t, store, clients)
-
-	u, err := url.Parse(conn.BeginPublic(forge.server.URL, "owner-client"))
-	require.NoError(t, err)
-	forge.setChallenge(u.Query().Get("code_challenge"))
-
-	_, _, err = conn.Finish(t.Context(), "wrong-state", goodCode)
-	require.Error(t, err)
-	assert.Empty(t, clients.current(), "a failed attempt stores nothing")
-
-	_, account, err := conn.Finish(t.Context(), u.Query().Get("state"), goodCode)
-	require.NoError(t, err)
-	assert.Equal(t, "alice", account)
-	assert.Equal(t, "owner-client", clients.current())
 }
 
 func TestForgejo_Bearer_PublicClientRefreshesWithItsStoredClientIDAndNoSecret(t *testing.T) {
