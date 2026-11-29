@@ -116,7 +116,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	var eff effects
 	switch f.Kind {
 	case FactPullRequestMerged, FactPullRequestClosed:
-		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number}, at)
+		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, seq: c.seq}, at)
 		// It is gone, so there is nothing of it left to fetch.
 		reached = slices.DeleteFunc(reached, func(i Item) bool {
 			return i == Item{ItemPullRequest, f.Repo, f.Number}

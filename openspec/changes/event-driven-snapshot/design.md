@@ -187,8 +187,8 @@ The snapshot holds what is open now, not a history. A merged or closed pull
 request or issue is removed, together with what is stored about it. Finished
 action outcomes keep their own age limit. What outlives the row has a bound:
 
-- A removal is remembered until a read that listed its repository's items of
-  that kind stops listing it, or the settle window passes
+- A removal is remembered until a read that began after it and listed its
+  repository's items of that kind stops listing it, or the settle window passes
   (`defaultSettleWindow`).
 - Checks held for an unknown head are dropped once a complete read of the
   repository that started after they arrived does not name that commit, and

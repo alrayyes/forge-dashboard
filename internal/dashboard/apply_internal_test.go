@@ -279,3 +279,36 @@ func TestApply_AFullReadWithPollAnswersPutBackIsOrderedAndStackedAgain(t *testin
 	assert.Equal(t, []int{5}, numbers(closed.snap.PullRequests))
 	assert.Nil(t, closed.snap.PullRequests[0].StackedOn)
 }
+
+// holdReads is one read of each kind that can end a removal hold, numbered seq
+// and listing nothing.
+func holdReads(seq uint64) map[string]change {
+	return map[string]change{
+		"full read":       fullRead{seq: seq, forges: []forgeRead{readOfAll()}},
+		"late read":       lateRead{seq: seq, read: readOfAll()},
+		"repository read": repoRead{forge: ForgeGitHub, seq: seq, fullName: "o/a"},
+	}
+}
+
+func TestApply_OnlyAReadBegunAfterARemovalEndsItsHold(t *testing.T) {
+	t.Parallel()
+	removals := map[string]change{
+		"action": removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3},
+		"fact":   factArrived{fact: Fact{Kind: FactPullRequestMerged, Forge: ForgeGitHub, Repo: "o/a", Number: 1}, seq: 3},
+	}
+	for how, c := range removals {
+		removed, _ := apply(applyBoard(), c, applyNow)
+		for kind, begunBefore := range holdReads(3) {
+			after, _ := apply(removed, begunBefore, applyNow)
+			assert.Len(t, after.settled, 1, "%s, then a %s begun before it", how, kind)
+		}
+		for kind, begunAfter := range holdReads(4) {
+			after, _ := apply(removed, begunAfter, applyNow)
+			assert.Empty(t, after.settled, "%s, then a %s begun after it", how, kind)
+		}
+		for kind, begunBefore := range holdReads(3) {
+			after, _ := apply(removed, begunBefore, applyNow.Add(removed.settleWindow+time.Second))
+			assert.Empty(t, after.settled, "%s, then a %s once the window passed", how, kind)
+		}
+	}
+}
