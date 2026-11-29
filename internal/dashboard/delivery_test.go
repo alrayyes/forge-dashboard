@@ -86,3 +86,24 @@ func TestAggregator_Delivered(t *testing.T) {
 		})
 	}
 }
+
+// With no default-branch row to match, only the delivery says which branch is
+// the default one.
+func TestAggregator_Delivered_DefaultBranchWithNoStoredRow(t *testing.T) {
+	t.Parallel()
+
+	for name, kind := range map[string]dashboard.FactKind{"push": dashboard.FactPush, "branch rule": dashboard.FactBranchRule} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := shownRepoSource()
+			src.result.MainBranches, src.result.PullRequests = nil, nil
+			agg := dashboard.NewAggregator([]dashboard.Source{src})
+			agg.Refresh(t.Context())
+
+			assert.True(t, agg.Delivered(dashboard.RepoChange{
+				Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
+				Facts: []dashboard.Fact{{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: "main"}},
+			}))
+		})
+	}
+}

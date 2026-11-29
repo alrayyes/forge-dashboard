@@ -14,12 +14,13 @@ import (
 )
 
 // shownRepoCountingSource is a repoCountingSource whose full read puts one
-// repository on the board, so a delivery about it can be judged.
+// repository, o/r, on the board, so a delivery about it can be judged.
 type shownRepoCountingSource struct{ repoCountingSource }
 
 func (s *shownRepoCountingSource) Fetch(ctx context.Context) dashboard.Result {
 	res := s.repoCountingSource.Fetch(ctx)
-	res.MainBranches = []dashboard.MainBranch{{Forge: s.forgeOrGitHub(), FullName: "alrayyes/tempus-fugit", Branch: "main"}}
+	res.Repos = []dashboard.Repo{{Forge: s.forgeOrGitHub(), FullName: "o/r"}}
+	res.MainBranches = []dashboard.MainBranch{{Forge: s.forgeOrGitHub(), FullName: "o/r", Branch: "main"}}
 
 	return res
 }
@@ -27,7 +28,7 @@ func (s *shownRepoCountingSource) Fetch(ctx context.Context) dashboard.Result {
 func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testing.T) {
 	t.Parallel()
 
-	const repo = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","default_branch":"main","owner":{"login":"alrayyes"}}`
+	const repo = `"repository":{"full_name":"o/r","name":"r","default_branch":"main","owner":{"login":"o"}}`
 	for name, tc := range map[string]struct {
 		forge   dashboard.Forge
 		body    string
@@ -40,7 +41,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 		"protection rule":   {dashboard.ForgeGitHub, `{"action":"created","rule":{"name":"main"},` + repo + `}`, 1},
 		"ruleset":           {dashboard.ForgeGitHub, `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
 		"tag ruleset":       {dashboard.ForgeGitHub, `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
-		"held run":          {dashboard.ForgeGitHub, `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"alrayyes/tempus-fugit"}},` + repo + `}`, 1},
+		"held run":          {dashboard.ForgeGitHub, `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
 		"forgejo release":   {dashboard.ForgeForgejo, `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
 		"forgejo push":      {dashboard.ForgeForgejo, `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
 	} {
@@ -68,7 +69,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 			fetched := func() bool {
 				timers.fireAll()
 
-				return source.repoFetchCallCount("alrayyes/tempus-fugit") > 0
+				return source.repoFetchCallCount("o/r") > 0
 			}
 			if tc.fetches == 0 {
 				assert.Never(t, fetched, 200*time.Millisecond, 10*time.Millisecond)
@@ -76,7 +77,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 				return
 			}
 			assert.Eventually(t, fetched, time.Second, 5*time.Millisecond)
-			assert.Equal(t, tc.fetches, source.repoFetchCallCount("alrayyes/tempus-fugit"))
+			assert.Equal(t, tc.fetches, source.repoFetchCallCount("o/r"))
 		})
 	}
 }
@@ -92,7 +93,7 @@ func TestWebhook_RepositoryRenamed_RefreshesEveryRepoOnceTheBurstEnds(t *testing
 	require.Eventually(t, func() bool { return len(dashboardRepos(t, srvURL, sessionCookie)) == 1 }, time.Second, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 	before := source.fetchCalls.Load()
-	body := `{"action":"renamed","repository":{"full_name":"alrayyes/new-name","name":"new-name","owner":{"login":"alrayyes"}}}`
+	body := `{"action":"renamed","repository":{"full_name":"o/new-name","name":"new-name","owner":{"login":"o"}}}`
 
 	for range 2 {
 		req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(body))
@@ -110,5 +111,5 @@ func TestWebhook_RepositoryRenamed_RefreshesEveryRepoOnceTheBurstEnds(t *testing
 
 		return source.fetchCalls.Load() > before
 	}, time.Second, 5*time.Millisecond)
-	assert.Zero(t, source.repoFetchCallCount("alrayyes/new-name"))
+	assert.Zero(t, source.repoFetchCallCount("o/new-name"))
 }
