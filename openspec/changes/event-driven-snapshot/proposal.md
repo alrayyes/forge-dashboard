@@ -2,11 +2,11 @@
 
 ## Why
 
-The board is only as current as its last fetch. A webhook says what changed,
-but today it mostly triggers a refetch of the whole repository, and refreshes
-and webhooks change the snapshot by separate paths. We want data that is
-reliable first and current second, with one set of rules for what wins. Spending
-less forge budget is a likely benefit, not the goal.
+The board is only as current as its last fetch. A webhook says what changed, but
+today it mostly triggers a refetch of the whole repository, and refreshes and
+webhooks change the snapshot by separate paths. We want data that is reliable
+first and current second, with one set of rules for what wins. Spending less
+forge budget is a likely benefit, not the goal.
 
 ## What Changes
 
@@ -45,7 +45,7 @@ less forge budget is a likely benefit, not the goal.
 - `internal/dashboard` (snapshot, aggregator, debounce, CI poll),
   `internal/api/webhooks.go`, `internal/github`, `internal/forgejo`,
   `internal/settings` (saved snapshot data), `api/openapi.yaml` where doubtful
-  or unknown values appear.
+  or unknown values appear, and for per-row stream messages.
 - Existing webhooks and GitHub App settings need the new events and permissions.
 - Builds on `cut-forge-api-budget` (debounce, incremental refresh, refresh
   scheduling). Reconcile the two before writing specs, including the catch-up

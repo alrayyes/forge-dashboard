@@ -4,12 +4,13 @@
 
 See `proposal.md` for why. Current state, read on 2026-11-29:
 
-- A verified delivery starts a debounced refetch of the repository it names,
-  no sooner than 30 seconds after the last and held back by the budget reserve.
-  A delivery naming no repository starts a full refresh at once.
+- A verified delivery starts a debounced refetch of the repository it names, no
+  sooner than 30 seconds after the last and held back by the budget reserve. A
+  delivery naming no repository starts a full refresh at once.
 - A `closed` pull request delivery also takes the row off the board before the
   refetch, and `reopened` lifts that hold (`docs/webhooks.md`). This event fact
-  is already trusted and stays.
+  is already trusted and stays, and follows the ordering rules once it goes
+  through apply.
 - The delivery ID is logged, not used to skip duplicates.
 - The scheduled refresh stretches to four times `REFRESH_INTERVAL` (up to two
   hours) while every forge is reachable, every repository was fully read and
@@ -18,24 +19,25 @@ See `proposal.md` for why. Current state, read on 2026-11-29:
   (`docs/rate-limits.md`).
 - The first refresh after a start, a manual refresh, a sign-in, the catch-up
   after a rest and every sixth real refresh are full passes. In the other
-  scheduled passes, GitHub repositories whose
-  probe stamp is unchanged and whose webhook covers checks are skipped. The
-  stamp does not move when a check run finishes.
+  scheduled passes, GitHub repositories whose probe stamp is unchanged and whose
+  webhook covers checks are skipped. The stamp does not move when a check run
+  finishes.
 - The GitHub hook does not subscribe to `push`; the Forgejo hook does.
-- Forgejo has [no commit status
-  event](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
-  and reports an Actions run only when it finishes.
+- Forgejo has
+  [no commit status event](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
+  and reports an Actions run only when it finishes. Our docs and hook list still
+  name a `status` event; #5249 corrects both.
 
 What the forges document:
 
-- GitHub [does not redeliver failed deliveries
-  automatically](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries),
-  and a delivery fails after 10 seconds. [Manual redelivery covers three
-  days](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks).
-- A redelivery [keeps its delivery
-  ID](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks).
-- GitHub [says deliveries may arrive out of
-  order](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/troubleshooting-webhooks)
+- GitHub
+  [does not redeliver failed deliveries automatically](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries),
+  and a delivery fails after 10 seconds.
+  [Manual redelivery covers three days](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks).
+- A redelivery
+  [keeps its delivery ID](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks).
+- GitHub
+  [says deliveries may arrive out of order](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/troubleshooting-webhooks)
   and to order them by the timestamps in the payload. No sequence number was
   found.
 - [Forgejo's webhook page](https://forgejo.org/docs/latest/user/webhooks/) shows
@@ -69,12 +71,14 @@ What the forges document:
 Rejected: separate update code for webhooks and refreshes, which gives two
 versions of the truth.
 
-The stream keeps one message per subject, and the page decides what to redraw.
+Today the stream sends the whole snapshot, plus a `run` event per watched run.
+It will send one message per changed subject, and the page decides what to
+redraw (#5255).
 
 ### Translate on the way in
 
-An [anti-corruption
-layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)
+An
+[anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)
 at each adapter. A fact is partial: a field it does not mention stays as it was.
 Identifiers needed for actions stay opaque to the core. Rejected: translating
 only at the API, which lets forge shapes into the store and the rules.
@@ -107,8 +111,9 @@ other, shown on another page, so it needs no second update.
 | Repository           | Every row of that repository                                                                                    |
 
 Match checks by commit, not by the pull request list in the payload, which
-GitHub [leaves empty for a fork's branch](https://docs.github.com/en/webhooks/webhook-events-and-payloads#check_run).
-Each subject that changed gets its own stream message. Auto-merge and
+GitHub
+[leaves empty for a fork's branch](https://docs.github.com/en/webhooks/webhook-events-and-payloads#check_run).
+Each subject that changed gets its own stream message (#5255). Auto-merge and
 auto-update react to what apply changed, not to the raw event.
 
 Today's whole repository refetch covers all of this by accident. Targeted
@@ -119,19 +124,20 @@ confirm against real payloads.
 
 These rules apply to facts from events.
 
-| Case                          | Rule                                                           |
-| ----------------------------- | -------------------------------------------------------------- |
-| Pull request or issue         | Apply only if the forge's `updatedAt` is newer                 |
-| Same time, different content  | Mark doubtful and fetch                                        |
-| Older fact, field not yet set | Mark doubtful and fetch                                        |
-| Check                         | Key by commit, source (app or workflow) and name               |
-| Same run and attempt          | State only moves forward                                       |
-| Commit status                 | Order by ID or timestamp                                       |
-| Check for an unknown head     | Hold it, or fetch                                              |
-| New head commit               | Old checks no longer describe the row                          |
-| Closed or deleted             | Stays removed against older facts and reads; a newer reopen    |
-| Unknown item                  | After a restart or once removal is forgotten, fetch, no create |
-| Mergeable, behind, overall CI | Fetched, or computed from complete data only                   |
+| Case                          | Rule                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| Pull request or issue         | Apply only if the forge's `updatedAt` is newer                         |
+| Same time, different content  | Mark doubtful and fetch                                                |
+| Older fact, field not yet set | Mark doubtful and fetch                                                |
+| Check                         | Key by commit, source (app or workflow) and name                       |
+| Same run and attempt          | State only moves forward                                               |
+| Another run or attempt        | Later attempt of a run, or later start between runs; if unclear, fetch |
+| Commit status                 | Order by ID or timestamp                                               |
+| Check for an unknown head     | Hold it, or fetch                                                      |
+| New head commit               | Old checks no longer describe the row                                  |
+| Closed or deleted             | Stays removed against older facts and reads until a newer reopen       |
+| Unknown item                  | After a restart or once removal is forgotten, fetch, no create         |
+| Mergeable, behind, overall CI | Fetched, or computed from complete data only                           |
 
 Delivery IDs may be used to drop duplicates early. Correctness does not depend
 on it.
@@ -140,22 +146,25 @@ on it.
 
 It states what it read completely, and may remove only inside that scope. A
 failed, partial or skipped read removes nothing. A complete read replaces what
-is stored for its scope, and wins over an event unless the event is newer by the
-forge's own ordering (`updatedAt`, or run and attempt). Where the two can't be
-compared, such as a removal or a tie, the item is marked doubtful and fetched
-again. Polls and targeted fetches follow the same rule. Targeted fetches respect
-the debounce and the budget reserve like any other fetch.
+is stored for its scope and removes what it no longer lists. It loses only to an
+event that is strictly newer by the forge's own ordering (`updatedAt`, or run
+and attempt), and it does not bring back an item inside its removal bound. Where
+the two can't be compared, a read that started after the event arrived wins. One
+that started earlier causes one more fetch, whose answer stands. Polls and
+targeted fetches follow the same rule, and respect the debounce and the budget
+reserve like any other fetch.
 
 ### What is kept, and for how long
 
 The snapshot holds what is open now, not a history. A merged or closed pull
-request or issue is removed, together with what is stored about it. What
-outlives the row has a bound:
+request or issue is removed, together with what is stored about it. Finished
+action outcomes keep their own age limit. What outlives the row has a bound:
 
 - A removal is remembered until a complete read stops listing the item, or the
   settle window passes (`defaultSettleWindow`), as today.
 - Checks held for an unknown head are dropped once a complete read of the
-  repository does not name that commit, and after a day at the latest.
+  repository that started after they arrived does not name that commit, and
+  after a day at the latest.
 - The log of recent facts and the disagreement records are capped by age and
   count.
 - A repository that is no longer tracked takes its rows and held facts with it.
@@ -173,15 +182,15 @@ Each disagreement is recorded: which field, and which kind of fact last wrote
 it. Only items a refresh actually read are compared, so a skipped repository
 proves nothing. It counts as a disagreement only when the read describes the
 same version (same `updatedAt`, or same run and attempt); other differences are
-counted separately.
+counted separately. A state that only moved forward is not a disagreement.
 
-Known gap to close or accept: a lost check delivery can survive every
+Known gap to close or accept, on GitHub: a lost check delivery can survive every
 incremental pass, because the probe stamp does not move. With healthy webhooks
 at default settings the next scheduled full pass can be hours away (about eight
 by this arithmetic: six passes of 80 minutes). A manual refresh, a sign-in or
 the catch-up after a rest ends it sooner. The CI poll narrows this for checks it
-still watches, which leaves out reruns of finished checks. A lost pull request or issue change should move the
-stamp and be read at the next refresh.
+still watches, which on GitHub leaves out reruns of finished checks. A lost pull
+request or issue change should move the stamp and be read at the next refresh.
 
 ### Compare before showing
 
@@ -200,9 +209,9 @@ Anything unproven, and any unknown event, falls back to today's refetch.
 ### Not event sourcing
 
 Current state is stored. A short log of recent facts may help debugging.
-Rejected: [event
-sourcing](https://martinfowler.com/articles/201701-event-driven.html), where
-state is derived from the events. Ours can lose events.
+Rejected:
+[event sourcing](https://martinfowler.com/articles/201701-event-driven.html),
+where state is derived from the events. Ours can lose events.
 
 ### Subscribe to what the board needs
 
