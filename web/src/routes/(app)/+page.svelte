@@ -39,6 +39,8 @@
     pollingOnlyKeys,
   } from "#lib/polling-only.js";
   import StatusPills from "#lib/StatusPills.svelte";
+  import AttrChip from "#lib/ui/AttrChip.svelte";
+  import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -1301,16 +1303,11 @@
                     {@attach (host) => drawPill(host, b, pill, slot)}
                   ></span>
                 {:else}
-                  <span class="attr-chip mb-nopipe">
-                    <svg
-                      viewBox="0 0 16 16"
-                      class="attr-icon"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <circle cx="8" cy="8" r="6.25" stroke-dasharray="2 2" />
-                    </svg>{STATUS_LABEL[pill.status]}
-                  </span>
+                  <AttrChip
+                    name="mb-nopipe"
+                    icon="no-pipeline"
+                    label={STATUS_LABEL[pill.status]}
+                  />
                 {/if}
               </div>
               <div class="mb-main">
@@ -1364,18 +1361,9 @@
                       aria-label="Latest release {release.tag}, open details"
                       onclick={() => openRelease(b)}
                     >
-                      <svg
-                        viewBox="0 0 16 16"
-                        class="attr-icon"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path d="M2.5 2.5h5.2l6 6-5.2 5.2-6-6z" /><circle
-                          cx="5.5"
-                          cy="5.5"
-                          r="1"
-                        />
-                      </svg><span class="mb-release-tag">{release.tag}</span>
+                      <AttrIcon name="tag" /><span class="mb-release-tag">
+                        {release.tag}
+                      </span>
                     </button>
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}

@@ -75,6 +75,7 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
+  import AttrChip from "#lib/ui/AttrChip.svelte";
   import { onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
@@ -1057,6 +1058,21 @@
   }
 </script>
 
+{#snippet mergedGlyph()}<svg
+    class="merged-glyph"
+    viewBox="0 0 16 16"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <!-- The shapes of MERGE_GLYPH in check-glyphs.ts, drawn here as plain
+      markup, so no raw HTML is rendered. -->
+    <circle cx="8" cy="8" r="6.25" />
+    <circle cx="6" cy="5.4" r="1" />
+    <circle cx="6" cy="10.6" r="1" />
+    <circle cx="10.2" cy="8.6" r="1" />
+    <path d="M6 6.4v3.2M6 6.4c0 1.4 1.2 2.2 3.2 2.2" />
+  </svg>{/snippet}
+
 {#snippet reactionPills(reactions: Reactions, scope: string)}
   {#if reactions.thumbsUp.count > 0 || reactions.thumbsDown.count > 0}
     <div class="reactions">
@@ -1181,26 +1197,17 @@
                 aria-label={stateWord ? "Status" : undefined}
                 aria-hidden={stateWord ? undefined : true}
               >
-                <span
-                  class="attr-chip"
-                  class:held={!stateWord}
-                  class:merged-pill={stateWord === STATE_WORDS.merged}
-                >
-                  {#if stateWord === STATE_WORDS.merged}<svg
-                      class="merged-glyph"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <!-- The shapes of MERGE_GLYPH in check-glyphs.ts, drawn
-                        here as plain markup, so no raw HTML is rendered. -->
-                      <circle cx="8" cy="8" r="6.25" />
-                      <circle cx="6" cy="5.4" r="1" />
-                      <circle cx="6" cy="10.6" r="1" />
-                      <circle cx="10.2" cy="8.6" r="1" />
-                      <path d="M6 6.4v3.2M6 6.4c0 1.4 1.2 2.2 3.2 2.2" />
-                    </svg>{/if}{stateWord || "Open"}
-                </span>
+                <AttrChip
+                  name={stateWord === STATE_WORDS.merged
+                    ? "merged-pill"
+                    : !stateWord
+                      ? "held"
+                      : undefined}
+                  label={stateWord || "Open"}
+                  glyph={stateWord === STATE_WORDS.merged
+                    ? mergedGlyph
+                    : undefined}
+                />
               </div>
             </div>
           {/if}
@@ -2162,10 +2169,6 @@
   }
   .details-attributes {
     margin-top: 8px;
-  }
-  /* Holds the chip's height while the details are on the way. */
-  .attr-chip.held {
-    visibility: hidden;
   }
   .reaction-pill {
     display: inline-flex;

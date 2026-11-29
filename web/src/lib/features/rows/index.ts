@@ -1,10 +1,9 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Rows become components part by part. Until a whole row is one,
 // the board builds the row by hand and the finished parts are drawn into it.
-import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount } from 'svelte';
+import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
-import MergeState from '#lib/ui/MergeState.svelte';
-import { type MergeFacts, mergeParts } from '#lib/ui/merge-state.js';
 import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
@@ -25,21 +24,8 @@ export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
 ) {
   const { ago, titleHover, prefetch } = page;
-  // Svelte holds on to a mount's target until it is unmounted, so a row thrown
-  // away with innerHTML or replaceWith would stay in memory.
-  // A host can take more than one part: a Title cell has its start and its end.
-  const drawn = new Map<HTMLElement, ReturnType<typeof mount>[]>();
-  function keep(host: HTMLElement, part: ReturnType<typeof mount>) {
-    const parts = drawn.get(host);
-    if (parts) parts.push(part);
-    else drawn.set(host, [part]);
-  }
-  function release(host: HTMLElement) {
-    const parts = drawn.get(host);
-    if (!parts) return;
-    drawn.delete(host);
-    for (const part of parts) void unmount(part);
-  }
+  const parts = createDrawnParts();
+  const { keep } = parts;
 
   return {
     /** Draws the author, Created and Updated cells at the end of `host`. */
@@ -91,12 +77,8 @@ export function createRowCells(
       // microtask later, after the board has measured its rows.
       flushSync();
     },
-    /** Draws the merge state at the end of `host`; nothing when there is none. */
-    drawMerge(host: HTMLElement, facts: MergeFacts) {
-      const merge = mergeParts(facts);
-      if (!merge) return;
-      keep(host, mount(MergeState, { target: host, props: { merge } }));
-    },
+    drawMerge: parts.drawMerge,
+    drawChips: parts.drawChips,
     /** Draws the comment pill at the end of `host`; nothing at zero. */
     drawReview(host: HTMLElement, props: ReviewProps) {
       if (commentCount(props.item) <= 0) return;
@@ -111,11 +93,7 @@ export function createRowCells(
       keep(host, mount(ReleaseDetails, { target: host, props: { item } }));
     },
     /** Call once rows have been taken off the page. */
-    prune() {
-      for (const host of drawn.keys()) if (!host.isConnected) release(host);
-    },
-    destroy() {
-      for (const host of drawn.keys()) release(host);
-    },
+    prune: parts.prune,
+    destroy: parts.destroy,
   };
 }

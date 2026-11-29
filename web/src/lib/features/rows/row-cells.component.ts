@@ -845,3 +845,115 @@ test('the merge pill brings its own look, and goes with its row', () => {
   cells.prune();
   expect(el.querySelector('.merge-pill')).toBeNull();
 });
+
+const icon = (shapes: string) =>
+  `<svg viewBox="0 0 16 16" class="attr-icon" aria-hidden="true" focusable="false">${shapes}</svg>`;
+
+const drawnChips = (chips: Parameters<typeof cells.drawChips>[1]) => {
+  const el = host();
+  cells.drawChips(el, chips);
+  return el.innerHTML.replace(/<!--.*?-->/g, '');
+};
+
+test('draws each attribute chip at once, its icon and word touching', () => {
+  expect(
+    drawnChips([
+      { name: 'draft', icon: 'draft', label: 'Draft' },
+      { name: 'mono', label: 'v1.2.0' },
+      { label: 'Closed' },
+    ]),
+  ).toBe(
+    `<span class="attr-chip draft">${icon('<path d="M3 13l.7-3L11 2.7 13.3 5 6 12.3z"></path>')}Draft</span>` +
+      '<span class="attr-chip mono">v1.2.0</span>' +
+      '<span class="attr-chip">Closed</span>',
+  );
+});
+
+test('every icon name draws its own shapes, as SVG elements', () => {
+  const el = host();
+  const names = [
+    'auto-merge',
+    'draft',
+    'bot',
+    'behind',
+    'auto-update',
+  ] as const;
+  cells.drawChips(
+    el,
+    names.map((name) => ({ name, icon: name, label: name })),
+  );
+  const shapes = [...el.querySelectorAll('svg.attr-icon')].map((svg) =>
+    [...svg.children].map((c) => c.localName),
+  );
+  expect(shapes).toEqual([
+    ['circle', 'circle', 'circle', 'path'],
+    ['path'],
+    ['rect', 'path'],
+    ['path'],
+    ['path'],
+  ]);
+  for (const shape of el.querySelectorAll('svg.attr-icon *'))
+    expect(shape.namespaceURI).toBe('http://www.w3.org/2000/svg');
+});
+
+test('draws the holder note, then the earlier answer after it', () => {
+  const el = host();
+  cells.drawChips(el, [
+    {
+      name: 'auto-merge',
+      label: 'Auto-merge on',
+      note: 'Managed by Forge Dashboard',
+      earlier: 'Earlier.',
+    },
+  ]);
+
+  expect(el.innerHTML.replace(/<!--.*?-->/g, '')).toBe(
+    '<span class="attr-chip auto-merge" data-claim="carried_over" title="Earlier.">' +
+      'Auto-merge on<span class="pill-note">Managed by Forge Dashboard</span>' +
+      '<span class="sr-only"> Earlier.</span></span>',
+  );
+});
+
+test('a chip with no earlier answer has no claim, title or hidden words', () => {
+  expect(drawnChips([{ name: 'bot', label: 'Bot', earlier: '' }])).toBe(
+    '<span class="attr-chip bot">Bot</span>',
+  );
+});
+
+test('draws the earlier data marker with its sentence and its id', () => {
+  expect(
+    drawnChips([
+      {
+        name: 'earlier-data',
+        label: 'Earlier data',
+        stale: { forge: 'github', message: 'Read before.', id: 'why-1' },
+      },
+    ]),
+  ).toBe(
+    '<span class="attr-chip earlier-data" data-forge="github" title="Read before.">' +
+      'Earlier data <span class="sr-only" id="why-1">Read before.</span></span>',
+  );
+});
+
+test('draws nothing for no chips, so an empty cluster stays empty', () => {
+  const el = host();
+  cells.drawChips(el, []);
+  expect(el.hasChildNodes()).toBe(false);
+});
+
+test('the chips bring their own look, and go with their row', () => {
+  const el = host();
+  el.className = 'attr-cluster';
+  cells.drawChips(el, [{ name: 'behind', icon: 'behind', label: 'Out' }]);
+  const chip = el.querySelector('.attr-chip') as HTMLElement;
+
+  expect(getComputedStyle(el).display).toBe('flex');
+  expect(getComputedStyle(chip).fontWeight).toBe('700');
+  expect(
+    getComputedStyle(chip.querySelector('.attr-icon') as Element).width,
+  ).toBe('13px');
+
+  el.remove();
+  cells.prune();
+  expect(el.querySelector('.attr-chip')).toBeNull();
+});

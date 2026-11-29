@@ -1,0 +1,33 @@
+// What AttrChip.svelte draws: an attribute chip on a row, or one of the chips
+// in the details dialog's header. The facts are read once, as the caller
+// draws, so what is on screen stays as drawn.
+
+export type AttrIconName =
+  | 'auto-merge'
+  | 'draft'
+  | 'bot'
+  | 'behind'
+  | 'auto-update'
+  // The Main branches page's "No pipeline" and release tag.
+  | 'no-pipeline'
+  | 'tag';
+
+export type AttrChipModel = {
+  /** The class after attr-chip, if any. */
+  name?: string;
+  label: string;
+  icon?: AttrIconName;
+  /** A second line of the chip: who holds a Forgejo auto-merge. */
+  note?: string;
+  /** The "earlier answer" words while the forge can't be asked, else empty. */
+  earlier?: string;
+  /** A row's marker for earlier data: whose, and the server's sentence. */
+  stale?: { forge: string; message: string; id: string };
+};
+
+/** A chip for each of an item's labels. The server sends none as null. */
+export function labelChips(
+  labels: readonly { name: string }[] | null | undefined,
+): AttrChipModel[] {
+  return (labels ?? []).map(({ name }) => ({ name: 'label', label: name }));
+}
