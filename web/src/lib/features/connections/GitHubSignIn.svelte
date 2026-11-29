@@ -1,16 +1,22 @@
 <script lang="ts">
+  import ConnectionButton from "./ConnectionButton.svelte";
   import { startSignIn } from "./start.js";
 
   // The one GitHub sign-in button, on the setup page and in Settings.
   let {
     label,
     busyLabel,
+    variant = "primary",
+    name,
     returnTo,
     onstart,
     onfail,
   }: {
     label: string;
     busyLabel: string;
+    variant?: "primary" | "secondary";
+    // The accessible name, where it differs from the label.
+    name?: string;
     // Omitted means the setup page, as the API reads it.
     returnTo?: "settings";
     onstart: () => void;
@@ -38,12 +44,11 @@
   }}
 />
 
-<button
-  type="button"
-  class="btn btn-primary"
-  aria-busy={starting}
-  disabled={starting}
+<ConnectionButton
+  {variant}
+  {label}
+  {busyLabel}
+  {name}
+  busy={starting}
   onclick={authorize}
->
-  {starting ? busyLabel : label}
-</button>
+/>

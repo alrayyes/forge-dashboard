@@ -140,9 +140,21 @@ test('an app install started on Settings comes back to Settings from /setup', as
   ).toBeVisible();
 });
 
-test("a connected Forgejo's instance address cannot be edited", async ({
+test('signing in again to a connected Forgejo goes there and back, its address fixed', async ({
   page,
 }) => {
+  let sent: unknown;
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/forgejo',
+    (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({
+        json: {
+          authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=forgejo#connections`,
+        },
+      });
+    },
+  );
   await answerSettings(page, {
     forgejoOAuthConnected: true,
     forgejoUsername: 'octo-demo',
@@ -157,6 +169,20 @@ test("a connected Forgejo's instance address cannot be edited", async ({
   await expect(address).toHaveValue('https://git.example.com');
   await expect(address).not.toBeEditable();
   await expect(address).toBeEnabled();
+  await expectNoViolations(page);
+
+  // Cancelled at the forge: the connection that was there is still shown.
+  await page.getByRole('button', { name: 'Sign in again to Forgejo' }).click();
+  await expect(card(page, 'Forgejo').getByRole('alert')).toContainText(
+    'cancelled or denied',
+  );
+  await expect(
+    page.getByText('Connected as octo-demo on git.example.com'),
+  ).toBeVisible();
+  expect(sent).toEqual({
+    instanceUrl: 'https://git.example.com',
+    returnTo: 'settings',
+  });
   await expectNoViolations(page);
 });
 

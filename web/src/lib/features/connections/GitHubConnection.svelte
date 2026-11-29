@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
+  import ConnectionActions from "./ConnectionActions.svelte";
+  import ConnectionButton from "./ConnectionButton.svelte";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import { rememberInstall } from "./return.js";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
@@ -39,12 +41,15 @@
   let retried = $state(false);
   let failure = $state("");
   let checked = $state(false);
+  let checking = $state(false);
   let statusLine = $state<HTMLElement>();
 
   // The button that asked can be gone once the answer is in, which would
   // drop focus on the body.
   async function retry() {
+    checking = true;
     await onretry?.();
+    checking = false;
     checked = true;
     await tick();
     if (document.activeElement === document.body) statusLine?.focus();
@@ -57,7 +62,14 @@
       ? githubInstall(facts.github, installRequested)
       : null,
   );
-  const returnedUnreadable = $derived(installationsUnreadable && !checked);
+  // Waits for the setup details: a listing that has an installation by now
+  // leaves nothing to say.
+  const returnedUnreadable = $derived(
+    installationsUnreadable &&
+      !checked &&
+      facts !== null &&
+      install?.state !== "installed",
+  );
   const unreadable = $derived(
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
   );
@@ -88,9 +100,17 @@
     Your installations could not be read from GitHub just now.
   </p>
   <p>
-    <button type="button" class="btn btn-secondary" onclick={retry}>
-      Check again
-    </button>
+    <ConnectionButton
+      label="Check again"
+      busyLabel="Checking…"
+      busy={checking}
+      keepFocus
+      onclick={retry}
+    />
+  </p>
+  <!-- Here before it has anything to say, so that what it says is announced. -->
+  <p class="checked" role="status">
+    {checked && !checking ? "Checked again. They still could not be read." : ""}
   </p>
 {/if}
 
@@ -153,7 +173,27 @@
   {/if}
 {/if}
 
+{#if status.connected && settings.githubOAuthConfigured}
+  <ConnectionActions>
+    <GitHubSignIn
+      variant="secondary"
+      label="Sign in again"
+      busyLabel="Signing in…"
+      name="Sign in again to GitHub"
+      returnTo="settings"
+      onstart={() => {
+        retried = true;
+        failure = "";
+      }}
+      onfail={(message) => (failure = message)}
+    />
+  </ConnectionActions>
+{/if}
+
 <style>
+  .checked:empty {
+    margin: 0;
+  }
   .installs {
     list-style: none;
     margin: 0 0 8px;
