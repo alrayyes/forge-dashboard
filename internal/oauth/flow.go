@@ -3,7 +3,6 @@ package oauth
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"sync"
@@ -26,6 +25,7 @@ type attempt struct {
 	cfg      oauth2.Config
 	instance string
 	verifier string
+	returnTo ReturnTo
 	expires  time.Time
 }
 
@@ -48,15 +48,16 @@ func NewFlow(cfg oauth2.Config, ttl time.Duration, now func() time.Time) *Flow {
 }
 
 // Begin starts an attempt and returns the forge URL to send the browser to.
-func (f *Flow) Begin() string {
-	return f.BeginWith(f.cfg.Endpoint, "")
+// to is the page the sign-in goes back to.
+func (f *Flow) Begin(to ReturnTo) string {
+	return f.BeginWith(f.cfg.Endpoint, "", to)
 }
 
 // BeginWith is Begin against a forge whose endpoints are known only now, such
 // as a self-hosted instance the owner names. instance rides along with the
 // attempt and comes back from CompleteWith, so the callback knows which
 // instance the state was issued for without trusting anything in the request.
-func (f *Flow) BeginWith(endpoint oauth2.Endpoint, instance string) string {
+func (f *Flow) BeginWith(endpoint oauth2.Endpoint, instance string, to ReturnTo) string {
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
@@ -67,7 +68,7 @@ func (f *Flow) BeginWith(endpoint oauth2.Endpoint, instance string) string {
 	defer f.mu.Unlock()
 
 	f.dropExpired()
-	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, expires: f.now().Add(f.ttl)}
+	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
 }
@@ -112,7 +113,7 @@ func (f *Flow) complete(ctx context.Context, state, code string) (*oauth2.Token,
 
 // BeginAs is BeginWith for a client the owner named for this attempt only. It
 // has no secret and asks for scopes; the attempt remembers the client id.
-func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scopes []string) string {
+func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, to ReturnTo) string {
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
@@ -123,39 +124,22 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	defer f.mu.Unlock()
 
 	f.dropExpired()
-	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, expires: f.now().Add(f.ttl)}
+	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
 }
 
-// take removes and returns the attempt issued for state. The comparison runs
-// against every pending state in constant time, so the time it takes says
-// nothing about how much of a guess matched.
+// take removes and returns the unexpired attempt issued for state.
 func (f *Flow) take(state string) (attempt, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	var (
-		found attempt
-		key   string
-		ok    bool
-	)
-
-	for candidate, a := range f.pending {
-		if subtle.ConstantTimeCompare([]byte(candidate), []byte(state)) == 1 {
-			found, key, ok = a, candidate, true
-		}
-	}
-
+	key, found, ok := f.find(state)
 	if ok {
 		delete(f.pending, key)
 	}
 
-	if !ok || !f.now().Before(found.expires) {
-		return attempt{}, false
-	}
-
-	return found, true
+	return found, ok
 }
 
 // dropExpired keeps abandoned attempts from piling up. Callers hold f.mu.

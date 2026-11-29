@@ -236,9 +236,21 @@ always there, even when the page cannot load its details.
   saved token, a username, or an installation is never sent here.
 
 The page reads `GET /api/v1/setup`, which states facts only. Which step is
-current and whether Continue is open are worked out in the browser. The
-callbacks of both forges land back on `/setup`, with `?error=<code>` after a
-failure and `?install=requested` after an installation request.
+current and whether Continue is open are worked out in the browser. A sign-in
+started here lands back on `/setup`, with `?error=<code>` after a failure. The
+App's Setup URL lands here too, with `?install=requested` after an installation
+request.
+
+A sign-in can also be started to end on the Settings page: send
+`"returnTo": "settings"` when starting it
+(`POST /api/v1/connections/forgejo` or `.../github`). It then lands on
+`/settings.html#connections`, or after a failure on
+`/settings.html?error=<code>&forge=<forge>#connections`, where `<forge>` is
+`github` or `forgejo`. The only values are `setup`, the default, and
+`settings`; it is not a URL, and anything else is refused. The server remembers
+it with the pending sign-in and ignores whatever the callback URL says, so an
+expired or already used sign-in ends on `/setup?error=<code>`. The Settings
+page does not show the error yet.
 
 ## Credentials
 

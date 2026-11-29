@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -15,9 +17,15 @@ import (
 // githubForge is the key of GitHub's row in the OAuth token store.
 const githubForge = "github"
 
+// startGitHubConnectionRequest matches components.schemas.StartGitHubConnectionRequest.
+type startGitHubConnectionRequest struct {
+	// ReturnTo is the page the sign-in goes back to; see returnTarget.
+	ReturnTo *string `json:"returnTo"`
+}
+
 // handleGitHubConnectionStart answers POST /api/v1/connections/github.
 func handleGitHubConnectionStart(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
 		if !deps.GitHubOAuth.Configured() {
@@ -26,7 +34,22 @@ func handleGitHubConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.GitHubOAuth.Begin()})
+		// The body is optional; an empty one asks for nothing.
+		var req startGitHubConnectionRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeJSON(w, http.StatusBadRequest, errorBody("request body must be JSON"))
+
+			return
+		}
+
+		to, ok := returnTarget(req.ReturnTo)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody("returnTo", returnToProblem))
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.GitHubOAuth.Begin(to)})
 	}
 }
 
@@ -49,23 +72,26 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 
 		switch {
 		case q.Get("error") != "":
-			redirectSetupError(w, r, setupErrAccessDenied)
+			redirectSignInError(w, r, deps.GitHubOAuth.Abandon(state), githubForge, setupErrAccessDenied)
 
 			return
 		case state == "" || code == "":
-			redirectSetupError(w, r, setupErrInvalidState)
+			redirectSignInError(w, r, deps.GitHubOAuth.Abandon(state), githubForge, setupErrInvalidState)
 
 			return
 		}
 
+		// Read before Finish, which uses the attempt up.
+		to := deps.GitHubOAuth.ReturnFor(state)
+
 		if _, err := deps.GitHubOAuth.Finish(r.Context(), state, code); err != nil {
-			redirectSetupError(w, r, setupErrorFor("github", err))
+			redirectSignInError(w, r, to, githubForge, setupErrorFor(githubForge, err))
 
 			return
 		}
 
 		rebuildGitHubSources(r.Context(), deps)
-		http.Redirect(w, r, setupPath, http.StatusSeeOther)
+		redirectSignedIn(w, r, to)
 	}
 }
 

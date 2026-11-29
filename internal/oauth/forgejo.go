@@ -109,10 +109,10 @@ func (f *Forgejo) UseClientStore(c ClientStore) {
 
 // BeginPublic starts a sign-in with a public client the owner registered on
 // instance, and returns the consent page URL. There is no secret.
-func (f *Forgejo) BeginPublic(instance, clientID string) string {
+func (f *Forgejo) BeginPublic(instance, clientID string, to ReturnTo) string {
 	instance = strings.TrimSuffix(instance, "/")
 
-	return f.flow.BeginAs(endpoint(instance), instance, clientID, ForgejoScopes())
+	return f.flow.BeginAs(endpoint(instance), instance, clientID, ForgejoScopes(), to)
 }
 
 // Configured reports whether this server has an OAuth client to sign in with.
@@ -133,10 +133,10 @@ func endpoint(instance string) oauth2.Endpoint {
 }
 
 // Begin starts a sign-in against instance and returns the consent page URL.
-func (f *Forgejo) Begin(instance string) string {
+func (f *Forgejo) Begin(instance string, to ReturnTo) string {
 	instance = strings.TrimSuffix(instance, "/")
 
-	return f.flow.BeginWith(endpoint(instance), instance)
+	return f.flow.BeginWith(endpoint(instance), instance, to)
 }
 
 // FinishWith completes the sign-in the browser returns from. It checks the state

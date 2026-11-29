@@ -61,7 +61,7 @@ func TestForgejo_BeginPublic_AsksForTheOwnersClientWithNoSecret(t *testing.T) {
 	t.Parallel()
 
 	conn := newPublicConn(t, &memoryTokens{}, &memoryClients{})
-	u, err := url.Parse(conn.BeginPublic("https://git.example.com", "owner-client"))
+	u, err := url.Parse(conn.BeginPublic("https://git.example.com", "owner-client", oauth.ReturnSetup))
 	require.NoError(t, err)
 
 	assert.Equal(t, "owner-client", u.Query().Get("client_id"))
