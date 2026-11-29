@@ -1869,8 +1869,8 @@ paths:
         Forgejo's runs are found by the head commit instead. A failed check
         that isn't an Actions job (a third-party check, a legacy status, an
         external CI) can't be rerun here and is skipped. On Forgejo the
-        jobs of each failed or cancelled run are listed and each failed job is
-        rerun by itself, including a failed job of a run that reads cancelled
+        jobs of each failed or cancelled run that can still count are listed
+        and each failed job is rerun by itself, including a failed job of a run that reads cancelled
         because another of its jobs was. A cancelled job isn't asked for.
         Forgejo restarts the jobs that need a rerun one, so a job that passed
         or was cancelled but waits on a failed one goes again too. Forgejo
@@ -2532,7 +2532,7 @@ paths:
         Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
         nothing: on GitHub the failed check runs on the head commit, each mapped
         to its workflow run; on Forgejo the Actions runs on the head
-        commit and the jobs of the cancelled ones, after the same version check. The bulk "Rerun failed checks"
+        commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
         control asks it for each failing row, to sort them before it sends a
         request.
 

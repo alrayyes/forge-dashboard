@@ -292,12 +292,27 @@ func TestRerunFailedChecks_WhatPassedSinceCannotBeRead_IsAnError(t *testing.T) {
 	}
 }
 
-// Only a newer run can have taken a job over, so without one no status is read.
-func TestRerunFailedChecks_AnOlderCancelledRunNeedsNoStatuses(t *testing.T) {
+// Whether any of a replaced cancelled run still counts is for the statuses to
+// say, so without them nothing is restarted.
+func TestRerunFailedChecks_AReplacedCancelledRunNeedsTheStatuses(t *testing.T) {
 	t.Parallel()
 	s := lintPassedSinceRerun()
 	s.runs[0]["index_in_repo"] = 1
 	s.runs[1]["index_in_repo"] = 2
+	s.statuses = nil
+
+	err := s.start(t).RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.Error(t, err)
+	assert.Empty(t, s.rerunsSeen())
+}
+
+// Only a newer run can have replaced a run or taken a job over, so without one
+// no status is read.
+func TestRerunFailedChecks_RunsWithNoNewerOneNeedNoStatuses(t *testing.T) {
+	t.Parallel()
+	s := lintPassedSinceRerun()
+	s.runs[0]["workflow_id"] = "nightly.yaml"
 	s.statuses = nil
 
 	require.NoError(t, s.start(t).RerunFailedChecks(t.Context(), "alrayyes", "a", 5))

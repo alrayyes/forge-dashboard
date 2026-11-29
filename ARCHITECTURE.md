@@ -168,7 +168,8 @@ is listed. A name two jobs of one run share is left alone. Statuses that can't
 be read in full drop nothing here either. Forgejo grades a run
 with both a cancelled and a failed job as cancelled, so a rerun on a pull request
 also reads the jobs of each cancelled run on the head and restarts the failed
-ones, by the same two rules. It never asks for a cancelled job, though Forgejo
+ones, by the same two rules. A replaced run no failure status points at isn't
+read. It never asks for a cancelled job, though Forgejo
 restarts one that needs a rerun job. A job list that can't be read restarts
 nothing. A default branch's rerun still takes only runs that failed.
 

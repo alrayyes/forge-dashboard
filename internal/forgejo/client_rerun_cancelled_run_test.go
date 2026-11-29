@@ -65,10 +65,9 @@ func TestRerunFailedChecks_ACancelledRunWithNoFailedJobAddsNothing(t *testing.T)
 	t.Parallel()
 	s := cancelledRuns(nil,
 		[]map[string]any{namedJob(1, "lint", "success"), namedJob(2, "e2e", "cancelled")},
-		lintFailedE2ECancelled(),
+		[]map[string]any{namedJob(3, "lint", "failure"), namedJob(4, "e2e", "cancelled")},
 	)
 	s.runs[0]["workflow_id"] = "nightly.yaml"
-	s.jobs[12] = []map[string]any{namedJob(3, "lint", "failure"), namedJob(4, "e2e", "cancelled")}
 
 	assertRerunsOnPullRequest(t, s, "3")
 }
@@ -163,6 +162,57 @@ func TestRerunFailedChecks_AReplacedCancelledRun(t *testing.T) {
 
 		assertNothingToRerunOnPullRequest(t, s)
 	})
+}
+
+// A replaced run no failure status points at adds nothing whatever its jobs
+// say, so they aren't read, and a list that would fail stops nothing.
+func TestRerunFailedChecks_AReplacedCancelledRunNothingPointsAtIsNotRead(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		statuses []map[string]string
+	}{
+		{name: "no status points at it", statuses: []map[string]string{
+			jobStatus("failure", "ci / lint (pull_request)", 2, 0),
+		}},
+		{name: "only a passing status points at it", statuses: []map[string]string{
+			jobStatus("success", "ci / docs (pull_request)", 1, 0),
+			jobStatus("failure", "ci / lint (pull_request)", 2, 0),
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s := cancelledRuns(tt.statuses,
+				lintFailedE2ECancelled(),
+				[]map[string]any{namedJob(3, "lint", "failure")},
+			)
+			s.runs[1]["status"] = "failure"
+			s.listFail = map[int]int{11: 500}
+
+			assertRerunsOnPullRequest(t, s, "3")
+		})
+	}
+}
+
+// Statuses read in part replace nothing, so a cancelled run with a newer one
+// still has to show a failed job to count.
+func TestRerunFailedChecks_StatusesReadInPart_ACancelledRunWithNoFailedJobAddsNothing(t *testing.T) {
+	t.Parallel()
+	s := cancelledRuns(
+		[]map[string]string{
+			jobStatus("success", "ci / lint (pull_request)", 2, 0),
+			jobStatus("success", "ci / docs (pull_request)", 2, 1),
+		},
+		[]map[string]any{namedJob(1, "lint", "success"), namedJob(2, "e2e", "cancelled")},
+		[]map[string]any{namedJob(3, "lint", "success")},
+	)
+	s.runs[1]["status"] = "success"
+	s.partialStatus = true
+
+	assertNothingToRerunOnPullRequest(t, s)
 }
 
 // A cancelled run whose jobs can't be read may hold a failed one.
