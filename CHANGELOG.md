@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.146.0](https://github.com/alrayyes/forge-dashboard/compare/v9.145.0...v9.146.0) (2026-11-29)
+
+
+### Features
+
+* **settings:** sign in again from Connections ([#5321](https://github.com/alrayyes/forge-dashboard/issues/5321)) ([a83b575](https://github.com/alrayyes/forge-dashboard/commit/a83b575c5d023e5a985f6545748f2a72a929ffa7))
+
 ## [9.145.0](https://github.com/alrayyes/forge-dashboard/compare/v9.144.1...v9.145.0) (2026-11-29)
 
 
