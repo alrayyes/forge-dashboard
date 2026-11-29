@@ -1,0 +1,493 @@
+package dashboard
+
+import (
+	"maps"
+	"slices"
+	"time"
+)
+
+// A refresh changes the snapshot only through apply: what is stored, a read or
+// a removal, and the time go in; the new board and what happened come out. It
+// asks no forge, store or clock, so every rule about what a read may remove can
+// be shown with plain values.
+
+// board is the snapshot and what the ordering rules need to keep with it.
+type board struct {
+	snap Snapshot
+
+	// scopedSeq is, per repo, the fetchSeq of the newest scoped refresh merged
+	// into the snapshot. A full refresh that started before it holds older data
+	// for that repo and must not replace the newer (#966).
+	scopedSeq map[repoKey]uint64
+	// branchSeq is scopedSeq for the default branch row alone. A scoped refresh
+	// whose branch read failed wrote no row, so it leaves this one behind and a
+	// full read newer than the row on show can still replace it.
+	branchSeq map[repoKey]uint64
+	// fullSeq is, per forge, the fetchSeq of the newest full refresh that read
+	// it. A scoped refresh that began before it read the forge before that
+	// refresh did, so its rows must not replace the ones the full refresh wrote:
+	// a pull request merged in between would come back as open. A forge that
+	// was held back, skipped or failed has no entry advanced: nothing was read.
+	// unread names the repos that refresh could not read, whose rows are old
+	// ones, so a scoped read of them stays welcome.
+	fullSeq map[Forge]uint64
+	unread  map[repoKey]bool
+
+	// lastGood is when each forge last fetched successfully, so a failed
+	// refresh can carry its data over and say how old it is (#922).
+	lastGood map[Forge]time.Time
+	// failStreak counts each forge's consecutive failed fetches
+	// (ForgeFailureThreshold).
+	failStreak map[Forge]int
+
+	// settled holds pull requests a merge or close just succeeded on (#835),
+	// keyed by settledKey. The forge can go on listing one as open for a
+	// few seconds, so reads keep it off the board until the forge stops
+	// listing it or settleWindow passes.
+	settled      map[string]settledRemoval
+	settleWindow time.Duration
+}
+
+func newBoard() board {
+	return board{
+		snap:         newEmptySnapshot(),
+		scopedSeq:    make(map[repoKey]uint64),
+		branchSeq:    make(map[repoKey]uint64),
+		fullSeq:      make(map[Forge]uint64),
+		unread:       make(map[repoKey]bool),
+		lastGood:     make(map[Forge]time.Time),
+		failStreak:   make(map[Forge]int),
+		settled:      make(map[string]settledRemoval),
+		settleWindow: defaultSettleWindow,
+	}
+}
+
+// clone is b with maps of its own. The snapshot's slices are shared: they are
+// never edited in place.
+func (b board) clone() board {
+	b.scopedSeq = maps.Clone(b.scopedSeq)
+	b.branchSeq = maps.Clone(b.branchSeq)
+	b.fullSeq = maps.Clone(b.fullSeq)
+	b.unread = maps.Clone(b.unread)
+	b.lastGood = maps.Clone(b.lastGood)
+	b.failStreak = maps.Clone(b.failStreak)
+	b.settled = maps.Clone(b.settled)
+
+	return b
+}
+
+// change is one thing that can happen to a board.
+type change interface {
+	// whileBehind is the change as made while the named forges have a read
+	// left behind.
+	whileBehind(behind map[Forge]bool) change
+}
+
+// forgeRead is what one forge answered in a full or late read.
+type forgeRead struct {
+	forge  Forge
+	result Result
+	// asked and missed are those of sourceResult. waiting marks a read still
+	// running behind the pass, which answered nothing.
+	asked, missed, waiting bool
+	notes                  healthNotes
+}
+
+// healthNotes is what is put on a forge's health that no read answers.
+type healthNotes struct {
+	dependabotBlocked, rerunBlocked string
+	providerAsked                   bool
+	providerStatus                  *ProviderStatus
+}
+
+// fullRead is a full refresh, one entry per forge.
+type fullRead struct {
+	seq    uint64
+	forges []forgeRead
+	behind map[Forge]bool
+}
+
+// lateRead is one forge's part of a full refresh, answered after the pass.
+type lateRead struct {
+	seq    uint64
+	read   forgeRead
+	behind map[Forge]bool
+}
+
+// repoRead is a scoped refresh: everything the forge lists for one repo.
+type repoRead struct {
+	forge        Forge
+	seq          uint64
+	fullName     string
+	pullRequests []PullRequest
+	issues       []Issue
+	// branch is the default branch row, nil to leave it as it is. branchOK is
+	// false when reading it failed: the repo's stale mark then stays, since
+	// the branch row is still the old one.
+	branch   *MainBranch
+	branchOK bool
+	behind   map[Forge]bool
+}
+
+// pollRead is a CI poll: each answered pull request replaces its old row and
+// each closed one leaves, while the repo's other pull requests, its issues and
+// its main branch stay as they were.
+type pollRead struct {
+	forge  Forge
+	seq    uint64
+	result PendingResult
+	behind map[Forge]bool
+}
+
+// removal is a merge or close that succeeded, and reopening takes it back.
+type removal struct {
+	forge  Forge
+	repo   string
+	number int
+}
+
+type reopening removal
+
+func (c fullRead) whileBehind(behind map[Forge]bool) change {
+	c.behind = behind
+
+	return c
+}
+
+func (c lateRead) whileBehind(behind map[Forge]bool) change {
+	c.behind = behind
+
+	return c
+}
+
+func (c repoRead) whileBehind(behind map[Forge]bool) change {
+	c.behind = behind
+
+	return c
+}
+
+func (c pollRead) whileBehind(behind map[Forge]bool) change {
+	c.behind = behind
+
+	return c
+}
+
+func (c removal) whileBehind(map[Forge]bool) change   { return c }
+func (c reopening) whileBehind(map[Forge]bool) change { return c }
+
+// effects is what applying a change did.
+type effects struct {
+	// wrote is false when the change left the snapshot as it was.
+	wrote bool
+	// asRead is the pull requests of a full or late read before newer scoped
+	// rows are put back over them, which is what the requests made through
+	// this app are moved along by.
+	asRead []PullRequest
+	// coveredForges and coveredRepos are what the change answered for.
+	coveredForges map[Forge]bool
+	coveredRepos  map[repoKey]bool
+	// overtaken names the repos whose read a newer full refresh made too old.
+	overtaken []string
+}
+
+// covers reports whether the change answered for repo on forge.
+func (e effects) covers(forge Forge, repo string) bool {
+	return e.coveredForges[forge] || e.coveredRepos[repoKey{forge, repo}]
+}
+
+// apply is b after c happened at the time at. b is left as it was.
+func apply(b board, c change, at time.Time) (board, effects) {
+	next := b.clone()
+	var eff effects
+	switch c := c.(type) {
+	case fullRead:
+		eff = next.applyFull(c, at)
+	case lateRead:
+		eff = next.applyLate(c, at)
+	case repoRead:
+		eff = next.applyRepo(c, at)
+	case pollRead:
+		eff = next.applyPoll(c, at)
+	case removal:
+		eff = next.applyRemoval(c, at)
+	case reopening:
+		delete(next.settled, settledKey(c.forge, c.repo, c.number))
+	}
+
+	return next, eff
+}
+
+// settle is r's part of a refresh as the snapshot should show it, noting in b
+// when the forge was read and how often it has failed, in readForges the forge
+// that was read and in unread the repos it could not read.
+func (b *board) settle(r forgeRead, behind map[Forge]bool, at time.Time, readForges map[Forge]bool, unread map[repoKey]bool) Result {
+	if r.waiting {
+		return heldWhileReading(behind[r.forge], b.snap, b.lastGood, r.forge)
+	}
+
+	return settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
+}
+
+// noted is res with the notes of its read on its health.
+func noted(res Result, notes healthNotes) Result {
+	res.Health.DependabotCommandsBlocked = notes.dependabotBlocked
+	res.Health.RerunChecksBlocked = notes.rerunBlocked
+	if notes.providerAsked && providerCouldBeBehind(res.Health) {
+		res.Health.ProviderStatus = notes.providerStatus
+	}
+
+	return res
+}
+
+func (b *board) applyFull(c fullRead, at time.Time) effects {
+	previous := b.snap
+	readForges := make(map[Forge]bool)
+	unread := make(map[repoKey]bool)
+	listed := make(map[Forge]forgeRead, len(c.forges))
+	// A scoped refresh since the read ended may have set a later time (#4108).
+	good := maps.Clone(b.lastGood)
+	var notRead []Forge
+
+	snap := newEmptySnapshot()
+	snap.GeneratedAt = at.UTC()
+	for _, r := range c.forges {
+		snap.add(noted(b.settle(r, c.behind, at, readForges, unread), r.notes))
+		listed[r.forge] = r
+		if r.waiting {
+			notRead = append(notRead, r.forge)
+		}
+	}
+
+	b.keepLaterGood(good)
+
+	covered := reachableForges(snap.Forges)
+	for _, forge := range notRead {
+		delete(covered, forge)
+	}
+	snap.PullRequests = b.withoutHeld(snap.PullRequests, listedBy(listed), c.behind, at)
+	asRead := slices.Clone(snap.PullRequests)
+	AnnotateStacks(snap.PullRequests)
+	sortByRecency(snap.PullRequests, snap.Issues)
+	b.snap = b.keepNewerScopedRepos(snap, previous, c.seq)
+	b.noteFullRead(c.seq, readForges, unread)
+
+	return effects{wrote: true, asRead: asRead, coveredForges: covered}
+}
+
+// applyLate is applyFull for one forge: it replaces that forge's part of the
+// snapshot and leaves the rest as it is. A read a newer full refresh has
+// overtaken changes nothing.
+func (b *board) applyLate(c lateRead, at time.Time) effects {
+	forge := c.read.forge
+	if b.fullSeq[forge] > c.seq {
+		return effects{}
+	}
+	previous := b.snap
+	readForges := make(map[Forge]bool)
+	unread := make(map[repoKey]bool)
+	good := maps.Clone(b.lastGood)
+	r := noted(b.settle(c.read, c.behind, at, readForges, unread), c.read.notes)
+	b.keepLaterGood(good)
+	covered := map[Forge]bool{forge: r.Health.Reachable}
+
+	r.PullRequests = b.withoutHeld(slices.Clone(r.PullRequests), listedBy(map[Forge]forgeRead{forge: c.read}), c.behind, at)
+	snap := replaceForge(previous, forge, r)
+	snap.GeneratedAt = at.UTC()
+	asRead := slices.Clone(snap.PullRequests)
+	snap = b.keepNewerScopedRepos(snap, previous, c.seq)
+	AnnotateStacks(snap.PullRequests)
+	sortByRecency(snap.PullRequests, snap.Issues)
+	b.snap = snap
+	b.noteFullRead(c.seq, readForges, unread)
+
+	return effects{wrote: true, asRead: asRead, coveredForges: covered}
+}
+
+// keepLaterGood folds good into lastGood, per forge, keeping the later time.
+func (b *board) keepLaterGood(good map[Forge]time.Time) {
+	for forge, at := range good {
+		if at.After(b.lastGood[forge]) {
+			b.lastGood[forge] = at
+		}
+	}
+}
+
+// noteFullRead records which forges the full refresh with sequence number seq
+// read, and which of their repos it could not.
+func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[repoKey]bool) {
+	for forge := range readForges {
+		b.fullSeq[forge] = max(b.fullSeq[forge], seq)
+	}
+	for key := range b.unread {
+		if readForges[key.forge] {
+			delete(b.unread, key)
+		}
+	}
+	maps.Copy(b.unread, unread)
+}
+
+// tooOld reports whether a scoped read that began at seq is older than a full
+// refresh that read the repo.
+func (b *board) tooOld(forge Forge, repo string, seq uint64) bool {
+	return seq < b.fullSeq[forge] && !b.unread[repoKey{forge, repo}]
+}
+
+func (b *board) applyRepo(c repoRead, at time.Time) effects {
+	if b.tooOld(c.forge, c.fullName, c.seq) {
+		return effects{overtaken: []string{c.fullName}}
+	}
+	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
+		return f == c.forge && repo == c.fullName
+	}, c.behind, at)
+	fetched := map[string]bool{}
+	if c.branchOK {
+		fetched[c.fullName] = true
+	}
+	b.finishScoped(c.forge, fetched, at)
+
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}}
+}
+
+// applyPoll leaves a repo alone that a newer scoped refresh has written since
+// the poll began: that fetch is fresher than this poll's answer.
+func (b *board) applyPoll(c pollRead, at time.Time) effects {
+	repos := make(map[string]struct{})
+	replaced := make(map[string]PullRequest)
+	closed := make(map[string]struct{})
+	for _, pr := range c.result.Pulls {
+		repos[pr.Repo], replaced[pullRequestKey(c.forge, pr.Repo, pr.Number)] = struct{}{}, pr
+	}
+	for _, ref := range c.result.Closed {
+		repos[ref.FullName], closed[pullRequestKey(c.forge, ref.FullName, ref.Number)] = struct{}{}, struct{}{}
+	}
+
+	eff := effects{coveredRepos: make(map[repoKey]bool)}
+	for _, repo := range slices.Sorted(maps.Keys(repos)) {
+		if b.tooOld(c.forge, repo, c.seq) {
+			eff.overtaken = append(eff.overtaken, repo)
+
+			continue
+		}
+		if b.scopedSeq[repoKey{c.forge, repo}] > c.seq {
+			continue
+		}
+		var issues []Issue
+		for _, i := range b.snap.Issues {
+			if i.Forge == c.forge && i.Repo == repo {
+				issues = append(issues, i)
+			}
+		}
+		// The poll listed nothing, so it ends no removal hold.
+		b.mergeRepoRows(c.forge, repo, c.seq, nil, repoPullRequestsAfter(b.snap, c.forge, repo, replaced, closed), issues, func(Forge, string) bool { return false }, c.behind, at)
+		eff.coveredRepos[repoKey{c.forge, repo}] = true
+		eff.wrote = true
+	}
+	if eff.wrote {
+		b.finishScoped(c.forge, nil, at)
+	}
+
+	return eff
+}
+
+// mergeRepoRows replaces forge/fullName's own entries with prs and issues,
+// leaving every other repo's untouched. listed is that of withoutHeld.
+func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]bool, at time.Time) {
+	current := b.snap
+	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: at.UTC()}
+	for _, pr := range current.PullRequests {
+		if pr.Forge != forge || pr.Repo != fullName {
+			merged.PullRequests = append(merged.PullRequests, pr)
+		}
+	}
+	merged.PullRequests = append(merged.PullRequests, b.withoutHeld(prs, listed, behind, at)...)
+	for _, i := range current.Issues {
+		if i.Forge != forge || i.Repo != fullName {
+			merged.Issues = append(merged.Issues, i)
+		}
+	}
+	merged.Issues = append(merged.Issues, issues...)
+	AnnotateStacks(merged.PullRequests)
+	sortByRecency(merged.PullRequests, merged.Issues)
+
+	b.snap = merged
+	b.scopedSeq[repoKey{forge, fullName}] = seq
+	if branch != nil {
+		b.branchSeq[repoKey{forge, fullName}] = seq
+	}
+}
+
+// finishScoped ends the stale marks a scoped refresh made untrue. fetched names
+// the repos whose pull requests, issues and default branch were all read.
+func (b *board) finishScoped(forge Forge, fetched map[string]bool, at time.Time) {
+	b.snap.Repos = withoutStale(b.snap.Repos, forge, fetched)
+	forges, changed := clearMarkWhenFresh(b.snap.Forges, b.snap.Repos, forge)
+	if changed {
+		// Every repo on show is current as of now, so the next failed full
+		// refresh carries them over as read now, not at the last full read.
+		b.lastGood[forge] = at.UTC()
+	}
+	b.snap.Forges = forges
+}
+
+// applyRemoval takes the pull request off the board at once and holds it off.
+func (b *board) applyRemoval(c removal, at time.Time) effects {
+	key := settledKey(c.forge, c.repo, c.number)
+	b.settled[key] = settledRemoval{forge: c.forge, repo: c.repo, at: at}
+	b.snap.PullRequests = slices.DeleteFunc(slices.Clone(b.snap.PullRequests), func(pr PullRequest) bool {
+		return settledKey(pr.Forge, pr.Repo, pr.Number) == key
+	})
+	// A child of the pull request that just left is no longer stacked.
+	AnnotateStacks(b.snap.PullRequests)
+
+	return effects{wrote: true}
+}
+
+// withoutHeld drops from prs, which it edits, every pull request still held
+// off, and forgets the holds whose window has passed or that a read no longer
+// lists. covered says whether the read behind prs got the forge's own list of
+// a repo's pull requests: rows carried over, or polled one by one, say nothing
+// about what the forge lists, so they forget nothing (#5260). Nothing is
+// forgotten for a forge with a read left behind.
+func (b *board) withoutHeld(prs []PullRequest, covered func(Forge, string) bool, behind map[Forge]bool, at time.Time) []PullRequest {
+	if len(b.settled) == 0 {
+		return prs
+	}
+
+	listed := make(map[string]struct{}, len(prs))
+	for _, pr := range prs {
+		listed[settledKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
+	}
+
+	for key, held := range b.settled {
+		if behind[held.forge] {
+			continue
+		}
+		_, still := listed[key]
+		if at.Sub(held.at) > b.settleWindow || !still && covered(held.forge, held.repo) {
+			delete(b.settled, key)
+		}
+	}
+
+	return slices.DeleteFunc(prs, func(pr PullRequest) bool {
+		_, held := b.settled[settledKey(pr.Forge, pr.Repo, pr.Number)]
+
+		return held
+	})
+}
+
+// listedBy is the covered argument of withoutHeld for what the forges answered:
+// a repo is covered when its forge was asked, answered, and neither failed to
+// list the repo's pull requests nor skipped the repo as unchanged.
+func listedBy(reads map[Forge]forgeRead) func(Forge, string) bool {
+	return func(forge Forge, repo string) bool {
+		r, ok := reads[forge]
+		if !ok || !r.asked || r.waiting || !r.result.Health.Reachable {
+			return false
+		}
+		failed := slices.ContainsFunc(r.result.FailedRepos, func(f FailedRepo) bool {
+			return f.FullName == repo && f.PullRequests
+		})
+
+		return !failed && !slices.Contains(r.result.Unchanged, repo)
+	}
+}

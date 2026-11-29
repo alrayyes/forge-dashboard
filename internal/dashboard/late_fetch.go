@@ -3,9 +3,7 @@ package dashboard
 import (
 	"context"
 	"log/slog"
-	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -148,47 +146,34 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	defer a.foldMu.Unlock()
 	defer f.behind.Store(false)
 
-	src := a.sources[f.i]
-	forge := src.Forge()
+	forge := a.sources[f.i].Forge()
 
 	a.mu.RLock()
-	earlier := a.snap
-	goodAt := maps.Clone(a.lastGood)
-	streaks := cloneStreaks(a.failStreak)
-	overtaken := a.fullSeq[forge] > f.seq
+	before := a.board
 	a.mu.RUnlock()
-	if overtaken || ctx.Err() != nil || (a.debounceOwner != nil && a.debounceOwner.Err() != nil) {
+	if before.fullSeq[forge] > f.seq || ctx.Err() != nil || (a.debounceOwner != nil && a.debounceOwner.Err() != nil) {
 		return Snapshot{}, Snapshot{}, false
 	}
 
-	now := time.Now().UTC()
-	readForges := make(map[Forge]bool)
-	unread := make(map[repoKey]bool)
-	read := rowsRead([]sourceResult{sr})
+	at := time.Now()
 	logFailedRefresh(sr, forge)
-	r := settleOrHold(sr.Result, sr.asked, sr.missed, earlier, goodAt, streaks, now, readForges, unread, forge)
-	noteBlockedActions(&r.Health, src)
-	noteProviderStatus(ctx, &r.Health, src)
-	covers := func(other Forge, _ string) bool { return other == forge && r.Health.Reachable }
+	reads := []forgeRead{a.forgeReadOf(f.i, sr)}
+	a.noteHealth(ctx, before, reads, a.behindForges(), at)
+	read := rowsRead([]sourceResult{sr})
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	previous = a.snap
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	r.PullRequests = a.withoutSettled(r.PullRequests, a.listedBy(map[Forge]sourceResult{forge: sr}))
-	snap = replaceForge(previous, forge, r)
-	snap.GeneratedAt = now
-	a.applyBotRequests(snap.PullRequests, f.seq, covers)
-	snap = a.keepNewerScopedRepos(snap, previous, f.seq)
-	AnnotateStacks(snap.PullRequests)
-	sortByRecency(snap.PullRequests, snap.Issues)
-	a.annotateUnderLock(snap.PullRequests, f.seq, covers, read)
-	a.snap = snap
-	a.noteFullRead(f.seq, readForges, unread)
-	a.keepLaterGood(goodAt)
-	a.failStreak = streaks
+	next, eff := apply(a.board, lateRead{seq: f.seq, read: reads[0], behind: a.behindForges()}, at)
+	if !eff.wrote {
+		return Snapshot{}, Snapshot{}, false
+	}
+	a.applyBotRequests(eff.asRead, f.seq, eff.covers)
+	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
+	a.board = next
 
-	return previous, snap, true
+	return previous, next.snap, true
 }
 
 // replaceForge is snap with forge's health and rows replaced by r's, in new slices.
@@ -241,17 +226,4 @@ func heldWhileReading(behind bool, earlier Snapshot, goodAt map[Forge]time.Time,
 	}
 
 	return held
-}
-
-// readingBehind reports whether the pull request key belongs to a forge with a
-// read left behind. That read may have started before a merge, so nothing seen
-// meanwhile says the forge has stopped listing it.
-func (a *Aggregator) readingBehind(key string) bool {
-	for i := range a.flights {
-		if f := a.flights[i].Load(); f != nil && f.behind.Load() && strings.HasPrefix(key, string(a.sources[i].Forge())+"/") {
-			return true
-		}
-	}
-
-	return false
 }

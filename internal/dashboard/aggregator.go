@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -20,33 +19,16 @@ import (
 type Aggregator struct {
 	sources []Source
 
-	mu   sync.RWMutex
-	snap Snapshot
+	// mu guards board, which only apply (apply.go), the confirmed actions and
+	// the start-up restore write.
+	mu sync.RWMutex
+	board
 
 	subsMu sync.Mutex
 	subs   map[chan Snapshot]struct{}
 
 	refresh     *coalescer
 	repoRefresh *keyedCoalescer
-
-	// scopedSeq is, per repo, the fetchSeq of the newest scoped refresh merged
-	// into the snapshot. A full refresh that started before it holds older data
-	// for that repo and must not replace the newer (#966). Guarded by mu.
-	scopedSeq map[repoKey]uint64
-	// branchSeq is scopedSeq for the default branch row alone. A scoped refresh
-	// whose branch read failed wrote no row, so it leaves this one behind and a
-	// full read newer than the row on show can still replace it. Guarded by mu.
-	branchSeq map[repoKey]uint64
-
-	// fullSeq is, per forge, the fetchSeq of the newest full refresh that read
-	// it. A scoped refresh that began before it read the forge before that
-	// refresh did, so its rows must not replace the ones the full refresh wrote:
-	// a pull request merged in between would come back as open. A forge that
-	// was held back, skipped or failed has no entry advanced: nothing was read.
-	// unread names the repos that refresh could not read, whose rows are old
-	// ones, so a scoped read of them stays welcome.
-	fullSeq map[Forge]uint64
-	unread  map[repoKey]bool
 
 	// autoUpdate is nil unless EnableAutoUpdateBranch was called — see
 	// auto_update_branch.go.
@@ -98,14 +80,6 @@ type Aggregator struct {
 	pass   *fetchPass
 	passMu sync.Mutex
 
-	// settled holds pull requests a merge or close just succeeded on (#835),
-	// keyed by settledKey. The forge can go on listing one as open for a
-	// few seconds, so refreshes keep it off the board until the forge
-	// stops listing it or settleWindow passes.
-	settledMu    sync.Mutex
-	settled      map[string]settledRemoval
-	settleWindow time.Duration
-
 	// botRequests holds the Dependabot and Renovate rebases asked for
 	// through this app (#808), keyed by settledKey. fetchSeq numbers fetches
 	// as they start, so a request knows which answers came too early to
@@ -143,14 +117,6 @@ type Aggregator struct {
 	// than answer from the empty snapshot (WaitFirstRefresh).
 	firstRefreshedCh   chan struct{}
 	firstRefreshedOnce sync.Once
-
-	// lastGood is when each forge last fetched successfully, so a failed
-	// refresh can carry its data over and say how old it is (#922). Guarded
-	// by mu, like snap.
-	lastGood map[Forge]time.Time
-	// failStreak counts each forge's consecutive failed fetches
-	// (ForgeFailureThreshold).
-	failStreak map[Forge]int
 
 	// activity says whether anyone is using the dashboard, so Run can rest
 	// its scheduled refresh while nobody is. Nil means always in use.
@@ -291,24 +257,17 @@ func WithActivity(act *Activity) AggregatorOption {
 // until the first Refresh (or Run) completes.
 func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a := &Aggregator{
+		board:             newBoard(),
 		sources:           sources,
-		snap:              newEmptySnapshot(),
 		subs:              make(map[chan Snapshot]struct{}),
 		refresh:           newCoalescer(),
 		repoRefresh:       newKeyedCoalescer(),
-		scopedSeq:         make(map[repoKey]uint64),
-		branchSeq:         make(map[repoKey]uint64),
-		fullSeq:           make(map[Forge]uint64),
-		unread:            make(map[repoKey]bool),
-		settled:           make(map[string]settledRemoval),
-		settleWindow:      defaultSettleWindow,
 		botRequests:       make(map[string]*botEntry),
 		boxOverrides:      make(map[string]boxOverride),
 		updateRequests:    make(map[string]*updateEntry),
 		now:               time.Now,
 		after:             realAfterFunc,
 		newRunTimer:       func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
-		lastGood:          make(map[Forge]time.Time),
 		queuedBuffer:      backoffBuffer,
 		fetchDeadline:     defaultFetchDeadline,
 		userFetchDeadline: defaultUserFetchDeadline,
@@ -346,24 +305,13 @@ func settledKey(forge Forge, repo string, number int) string {
 // lists it as open. The server knows the action worked, so it decides what is
 // listed instead of leaving every client to wait for the forge to catch up.
 func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
-	key := settledKey(forge, repo, number)
-
-	a.settledMu.Lock()
-	a.settled[key] = settledRemoval{forge: forge, repo: repo, at: time.Now()}
-	a.settledMu.Unlock()
-
 	a.mu.Lock()
-	next := a.snap
-	next.PullRequests = slices.DeleteFunc(slices.Clone(a.snap.PullRequests), func(pr PullRequest) bool {
-		return settledKey(pr.Forge, pr.Repo, pr.Number) == key
-	})
-	// A child of the pull request that just left is no longer stacked.
-	AnnotateStacks(next.PullRequests)
-	a.snap = next
+	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number}, time.Now())
+	a.board = next
 	a.mu.Unlock()
 
-	a.notify(next)
-	a.forgetAutoUpdateChoice(key)
+	a.notify(next.snap)
+	a.forgetAutoUpdateChoice(settledKey(forge, repo, number))
 }
 
 // forgetAutoUpdateTimeout bounds the delete forgetAutoUpdateChoice makes.
@@ -393,45 +341,9 @@ func (a *Aggregator) forgetAutoUpdateChoice(key string) {
 // that was reopened: the next refresh lists it again instead of holding it
 // back. The snapshot itself is left to that refresh.
 func (a *Aggregator) Unsettle(forge Forge, repo string, number int) {
-	a.settledMu.Lock()
-	defer a.settledMu.Unlock()
-	delete(a.settled, settledKey(forge, repo, number))
-}
-
-// withoutSettled drops from prs every pull request MarkSettled is still
-// holding back, and forgets the ones whose window has passed or that a read no
-// longer lists. covered says whether the read behind prs got the forge's own
-// list of a repo's pull requests: rows carried over, or polled one by one, say
-// nothing about what the forge lists, so they forget nothing (#5260). Nothing is
-// forgotten for a forge with a read left behind.
-func (a *Aggregator) withoutSettled(prs []PullRequest, covered func(Forge, string) bool) []PullRequest {
-	a.settledMu.Lock()
-	defer a.settledMu.Unlock()
-
-	if len(a.settled) == 0 {
-		return prs
-	}
-
-	listed := make(map[string]struct{}, len(prs))
-	for _, pr := range prs {
-		listed[settledKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
-	}
-
-	for key, held := range a.settled {
-		if a.readingBehind(key) {
-			continue
-		}
-		_, still := listed[key]
-		if time.Since(held.at) > a.settleWindow || !still && covered(held.forge, held.repo) {
-			delete(a.settled, key)
-		}
-	}
-
-	return slices.DeleteFunc(prs, func(pr PullRequest) bool {
-		_, held := a.settled[settledKey(pr.Forge, pr.Repo, pr.Number)]
-
-		return held
-	})
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.board, _ = apply(a.board, reopening{forge: forge, repo: repo, number: number}, time.Now())
 }
 
 // settledRemoval is a pull request MarkSettled is holding back, and since when.
@@ -439,33 +351,6 @@ type settledRemoval struct {
 	forge Forge
 	repo  string
 	at    time.Time
-}
-
-// listedBy is the covered argument of withoutSettled for what the sources
-// answered: a repo is covered when its forge was asked, answered, and neither
-// failed to list the repo's pull requests nor skipped the repo as unchanged.
-func (a *Aggregator) listedBy(results map[Forge]sourceResult) func(Forge, string) bool {
-	return func(forge Forge, repo string) bool {
-		sr, ok := results[forge]
-		if !ok || !sr.asked || sr.late != nil || !sr.Health.Reachable {
-			return false
-		}
-		failed := slices.ContainsFunc(sr.FailedRepos, func(f FailedRepo) bool {
-			return f.FullName == repo && f.PullRequests
-		})
-
-		return !failed && !slices.Contains(sr.Unchanged, repo)
-	}
-}
-
-// bySource keys the results of a.sources by forge.
-func (a *Aggregator) bySource(results []sourceResult) map[Forge]sourceResult {
-	byForge := make(map[Forge]sourceResult, len(results))
-	for i, sr := range results {
-		byForge[a.sources[i].Forge()] = sr
-	}
-
-	return byForge
 }
 
 // FirstRefreshDone reports whether nothing is left to wait for from the first
@@ -755,89 +640,41 @@ func (a *Aggregator) fetchMainBranch(ctx context.Context, src RepoRefresher, for
 	return &branch, true
 }
 
-// mergeRepo replaces forge/fullName's own entries in the current snapshot
-// with prs and issues, leaving every other repo's data untouched.
-//
-// It reads the snapshot, merges and writes it back under one hold of mu. Two
-// scoped refreshes of different repos run side by side, and a read taken
-// before the lock was released let the later write drop the earlier one's
-// repo (#966).
-//
-// branchOK is false when the branch read failed: the repo's stale mark then
-// stays, since the branch row is still the old one.
+// mergeRepo puts a scoped refresh of forge/fullName into the snapshot.
 func (a *Aggregator) mergeRepo(ctx context.Context, forge Forge, fullName string, seq uint64, prs []PullRequest, issues []Issue, branch *MainBranch, branchOK bool) {
-	a.mergeReposFrom(ctx, forge, seq, []repoRows{{fullName: fullName, branch: branch, rows: func(Snapshot) ([]PullRequest, []Issue, bool) {
-		return prs, issues, true
-	}, fetched: branchOK}})
+	a.mergeRead(ctx, forge, seq, readRows{}, repoRead{forge: forge, seq: seq, fullName: fullName, pullRequests: prs, issues: issues, branch: branch, branchOK: branchOK})
 }
 
-// repoRows is one repo's share of a merge: its main branch row, if any, and the
-// rows to write in place of its own.
-type repoRows struct {
-	fullName string
-	branch   *MainBranch
-	rows     func(current Snapshot) ([]PullRequest, []Issue, bool)
-	// fetched is true when rows came from a fetch of the repo's pull requests,
-	// its issues and, where it reads one, its main branch, which is what a stale
-	// mark is about. A merge that re-feeds the snapshot's own issues leaves the
-	// mark alone.
-	fetched bool
-	// polled is true when the pull requests were asked for one by one, so they
-	// are not the forge's list of the repo's pull requests.
-	polled bool
-	// read says which pull requests rows read from the forge; the rest were
-	// carried over from the snapshot. The zero value means all.
-	read readRows
-}
-
-// mergeReposFrom merges several repos of one forge at once: every
-// repo is merged into the snapshot under one hold of mu, and the subscribers are
-// told and the after-merge sweeps run once for the lot, not once per repo.
-func (a *Aggregator) mergeReposFrom(ctx context.Context, forge Forge, seq uint64, repos []repoRows) {
+// mergeRead applies a read of some of one forge's repos, then tracks the
+// requests the rows it wrote carry. read names the pull requests the forge
+// answered for; the zero value means all.
+func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, read readRows, c change) {
 	a.checkDependabotAcks(ctx)
 
 	a.mu.Lock()
-	merged := a.snap
-	wrote := false
-	var fetched map[string]bool
-	olderThanFull := seq < a.fullSeq[forge]
-	for _, r := range repos {
-		if olderThanFull && !a.unread[repoKey{forge, r.fullName}] {
-			slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", r.fullName, "seq", seq, "full_seq", a.fullSeq[forge])
-
-			continue
-		}
-		prs, issues, ok := r.rows(merged)
-		if !ok {
-			continue
-		}
-		merged = a.mergedRepo(merged, forge, r.fullName, seq, r.branch, prs, issues, r.read, !r.polled)
-		if r.fetched {
-			if fetched == nil {
-				fetched = make(map[string]bool, len(repos))
-			}
-			fetched[r.fullName] = true
-		}
-		wrote = true
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()), time.Now())
+	if eff.wrote {
+		// Under mu, which every tick and request takes, so none lands between
+		// the settling and the swap (#976).
+		a.settleBoxOverrides(next.snap.PullRequests, seq, eff.covers, read)
+		a.applyBotRequests(next.snap.PullRequests, seq, eff.covers)
+		// A request recorded since applyBotRequests ran lives only in the
+		// registry and on the snapshot this one replaces (#976).
+		a.annotateBotRequests(next.snap.PullRequests)
+		a.board = next
 	}
-	if !wrote {
-		a.mu.Unlock()
-
-		return
-	}
-	merged.Repos = withoutStale(merged.Repos, forge, fetched)
-	forges, changed := clearMarkWhenFresh(merged.Forges, merged.Repos, forge)
-	if changed {
-		// Every repo on show is current as of now, so the next failed full
-		// refresh carries them over as read now, not at the last full read.
-		a.lastGood[forge] = time.Now().UTC()
-	}
-	merged.Forges = forges
-	a.snap = merged
+	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
 
-	a.notify(merged)
-	a.runWrites(ctx, merged)
+	for _, repo := range eff.overtaken {
+		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
+	}
+	if !eff.wrote {
+		return
+	}
+
+	a.notify(next.snap)
+	a.runWrites(ctx, next.snap)
 }
 
 // queuedWrite is the newest snapshot waiting for the running pass to end. It
@@ -929,46 +766,6 @@ func (a *Aggregator) finishWrites() {
 		slog.Warn("forge writes queued behind a running pass now run", "snapshots", queued.n)
 		a.startWrites(queued.ctx, queued.snap)
 	}
-}
-
-// mergedRepo is current with forge/fullName's own entries replaced by prs and
-// issues. The caller holds mu and writes the result back.
-func (a *Aggregator) mergedRepo(current Snapshot, forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, read readRows, listed bool) Snapshot {
-	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: time.Now().UTC()}
-	for _, pr := range current.PullRequests {
-		if pr.Forge == forge && pr.Repo == fullName {
-			continue
-		}
-		merged.PullRequests = append(merged.PullRequests, pr)
-	}
-	merged.PullRequests = append(merged.PullRequests, a.withoutSettled(prs, func(f Forge, repo string) bool {
-		return listed && f == forge && repo == fullName
-	})...)
-
-	for _, i := range current.Issues {
-		if i.Forge == forge && i.Repo == fullName {
-			continue
-		}
-		merged.Issues = append(merged.Issues, i)
-	}
-	merged.Issues = append(merged.Issues, issues...)
-	covers := func(f Forge, repo string) bool { return f == forge && repo == fullName }
-	a.settleBoxOverrides(merged.PullRequests, seq, covers, read)
-	a.applyBotRequests(merged.PullRequests, seq, covers)
-	AnnotateStacks(merged.PullRequests)
-	sortByRecency(merged.PullRequests, merged.Issues)
-
-	// A request recorded since applyBotRequests ran lives only in the registry
-	// and on the snapshot RecordBotRequest saw, which this one is about to
-	// replace. Annotating again under the lock that RecordBotRequest also
-	// holds leaves no gap between the two (#976).
-	a.annotateBotRequests(merged.PullRequests)
-	a.scopedSeq[repoKey{forge, fullName}] = seq
-	if branch != nil {
-		a.branchSeq[repoKey{forge, fullName}] = seq
-	}
-
-	return merged
 }
 
 // withMainBranch is rows with forge/fullName's row replaced by branch, or rows
@@ -1355,80 +1152,72 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 
 	a.foldMu.Lock()
 	a.mu.RLock()
-	earlier := a.snap
-	goodAt := maps.Clone(a.lastGood)
-	streaks := cloneStreaks(a.failStreak)
+	before := a.board
 	a.mu.RUnlock()
 
-	read := rowsRead(results)
-	readForges := make(map[Forge]bool)
-	unread := make(map[repoKey]bool)
-	snap, notRead := a.assemble(ctx, results, earlier, goodAt, streaks, readForges, unread)
-	reachable := reachableForges(snap.Forges)
-	for _, forge := range notRead {
-		delete(reachable, forge)
+	at := time.Now()
+	c := fullRead{seq: seq, forges: make([]forgeRead, len(results))}
+	for i, sr := range results {
+		logFailedRefresh(sr, a.sources[i].Forge())
+		c.forges[i] = a.forgeReadOf(i, sr)
 	}
+	// Asking a forge's status page is a request, so it is made here, on what
+	// apply is about to make of the read, and handed to apply as a value.
+	a.noteHealth(ctx, before, c.forges, a.behindForges(), at)
+	read := rowsRead(results)
 
 	a.mu.Lock()
 	previous := a.snap
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	snap.PullRequests = a.withoutSettled(snap.PullRequests, a.listedBy(a.bySource(results)))
-	a.applyBotRequests(snap.PullRequests, seq, func(f Forge, _ string) bool { return reachable[f] })
-	AnnotateStacks(snap.PullRequests)
-	sortByRecency(snap.PullRequests, snap.Issues)
-	snap = a.keepNewerScopedRepos(snap, previous, seq)
-	// Rows keepNewerScopedRepos brought back get their requests here (#976).
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()), at)
+	a.applyBotRequests(eff.asRead, seq, eff.covers)
 	// The box overrides are settled here too, under the lock every tick and
-	// cancel takes, so none can land between the settling and the swap.
-	a.annotateUnderLock(snap.PullRequests, seq, func(f Forge, _ string) bool { return reachable[f] }, read)
-	a.snap = snap
-	a.noteFullRead(seq, readForges, unread)
-	// Not an assignment: goodAt was copied before the compute, and a scoped
-	// refresh since may have set a later time (#4108).
-	a.keepLaterGood(goodAt)
-	a.failStreak = streaks
+	// cancel takes, so none can land between the settling and the swap. Rows
+	// a newer scoped refresh brought back get their requests here (#976).
+	a.annotateUnderLock(next.snap.PullRequests, seq, eff.covers, read)
+	a.board = next
 	a.mu.Unlock()
 	a.foldMu.Unlock()
 	a.markFirstRefreshed()
 
-	logRateLimitTransitions(previous.Forges, snap.Forges)
+	logRateLimitTransitions(previous.Forges, next.snap.Forges)
 
-	a.publish(ctx, snap)
-	a.runWrites(ctx, snap)
-	a.startWebhookUpgrade(snap)
+	a.publish(ctx, next.snap)
+	a.runWrites(ctx, next.snap)
+	a.startWebhookUpgrade(next.snap)
 }
 
-// assemble is the snapshot a full refresh's results make, before the board's own
-// marks go on it. notRead names the forges whose read is still running, which
-// say nothing new about their pull requests.
-func (a *Aggregator) assemble(ctx context.Context, results []sourceResult, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, readForges map[Forge]bool, unread map[repoKey]bool) (snap Snapshot, notRead []Forge) {
-	snap = newEmptySnapshot()
-	snap.GeneratedAt = time.Now().UTC()
-	for i, sr := range results {
-		r := sr.Result
-		forge := a.sources[i].Forge()
-		logFailedRefresh(sr, forge)
-		if sr.late != nil {
-			r = heldWhileReading(sr.late.behind.Load(), earlier, goodAt, forge)
-			notRead = append(notRead, forge)
-		} else {
-			r = settleOrHold(r, sr.asked, sr.missed, earlier, goodAt, streaks, snap.GeneratedAt, readForges, unread, forge)
+// forgeReadOf is what source i answered, as the plain value apply takes.
+func (a *Aggregator) forgeReadOf(i int, sr sourceResult) forgeRead {
+	return forgeRead{forge: a.sources[i].Forge(), result: sr.Result, asked: sr.asked, missed: sr.missed, waiting: sr.late != nil}
+}
+
+// behindForges names the forges with a read left behind. Such a read may have
+// started before a merge, so nothing seen meanwhile says the forge has stopped
+// listing it.
+func (a *Aggregator) behindForges() map[Forge]bool {
+	behind := make(map[Forge]bool)
+	for i := range a.flights {
+		if f := a.flights[i].Load(); f != nil && f.behind.Load() {
+			behind[a.sources[i].Forge()] = true
 		}
-		noteBlockedActions(&r.Health, a.sources[i])
-		noteProviderStatus(ctx, &r.Health, a.sources[i])
-		snap.add(r)
 	}
 
-	return snap, notRead
+	return behind
 }
 
-// keepLaterGood folds good into lastGood, per forge, keeping the later time.
-// Callers hold mu.
-func (a *Aggregator) keepLaterGood(good map[Forge]time.Time) {
-	for forge, at := range good {
-		if at.After(a.lastGood[forge]) {
-			a.lastGood[forge] = at
+// noteHealth puts on each read what its source says it can't do, and what the
+// forge's status page says where the read leaves the forge failing.
+func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forgeRead, behind map[Forge]bool, at time.Time) {
+	preview := before.clone()
+	for i, r := range reads {
+		src := a.sourceFor(r.forge)
+		health := preview.settle(r, behind, at, map[Forge]bool{}, map[repoKey]bool{}).Health
+		notes := healthNotes{dependabotBlocked: DependabotCommandsBlockedReason(src), rerunBlocked: RerunChecksBlockedReason(src)}
+		if ps, ok := src.(ProviderStatusSource); ok && providerCouldBeBehind(health) {
+			notes.providerAsked, notes.providerStatus = true, ps.ProviderStatus(ctx)
 		}
+		reads[i].notes = notes
 	}
 }
 
@@ -1455,14 +1244,6 @@ func (s *Snapshot) add(r Result) {
 	s.Issues = append(s.Issues, r.Issues...)
 	s.Repos = append(s.Repos, r.Repos...)
 	s.MainBranches = append(s.MainBranches, r.MainBranches...)
-}
-
-// cloneStreaks is a writable copy of m, empty when m is nil.
-func cloneStreaks(m map[Forge]int) map[Forge]int {
-	out := make(map[Forge]int, len(m))
-	maps.Copy(out, m)
-
-	return out
 }
 
 // settleOrHold is forge's result for the snapshot: held over from earlier for a
@@ -1542,7 +1323,7 @@ func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.
 			unread[repoKey{forge, f.FullName}] = true
 		}
 
-		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge), earlier, forge)
+		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge, now), earlier, forge)
 	case r.Health.Reachable:
 		// Held back (budget spent or at its reserve): nothing was read, so the
 		// rows are the old ones, and they say so instead of passing for this
@@ -1558,20 +1339,6 @@ func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.
 	}
 
 	return r
-}
-
-// noteFullRead records, under mu, which forges the full refresh with sequence
-// number seq read, and which of their repos it could not.
-func (a *Aggregator) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[repoKey]bool) {
-	for forge := range readForges {
-		a.fullSeq[forge] = max(a.fullSeq[forge], seq)
-	}
-	for key := range a.unread {
-		if readForges[key.forge] {
-			delete(a.unread, key)
-		}
-	}
-	maps.Copy(a.unread, unread)
 }
 
 // reachableForges says which forges answered, by forge.
@@ -1905,7 +1672,7 @@ func withoutStale(repos []Repo, forge Forge, fullNames map[string]bool) []Repo {
 // dropping it blanked the repo's rows until the next good fetch (#1194). The
 // repo says since when its rows are the old ones. A part that did fetch keeps
 // the forge's own answer.
-func keepFailedRepos(res Result, earlier Snapshot, forge Forge) Result {
+func keepFailedRepos(res Result, earlier Snapshot, forge Forge, now time.Time) Result {
 	res.Repos = slices.Clone(res.Repos)
 	for _, failed := range res.FailedRepos {
 		key := repoKey{forge, failed.FullName}
@@ -1924,7 +1691,7 @@ func keepFailedRepos(res Result, earlier Snapshot, forge Forge) Result {
 				return (repoKey{b.Forge, b.FullName}) != key
 			}), earlier.GeneratedAt)...)
 		}
-		markRepoStale(res.Repos, earlier, key)
+		markRepoStale(res.Repos, earlier, key, now)
 	}
 
 	return res
@@ -1934,9 +1701,9 @@ func keepFailedRepos(res Result, earlier Snapshot, forge Forge) Result {
 // last fetched, which is the earlier snapshot unless that was stale already,
 // and FailingSince: when the failure began, kept from the earlier snapshot while
 // the repo keeps failing.
-func markRepoStale(repos []Repo, earlier Snapshot, key repoKey) {
+func markRepoStale(repos []Repo, earlier Snapshot, key repoKey, now time.Time) {
 	since := earlier.GeneratedAt
-	failing := time.Now().UTC()
+	failing := now.UTC()
 	for _, r := range earlier.Repos {
 		if (repoKey{r.Forge, r.FullName}) != key {
 			continue
@@ -1975,9 +1742,9 @@ type repoKey struct {
 // current entries win, the repo's own row included, and so does a default
 // branch row such a refresh wrote (#5071). Every other repo takes the full
 // refresh's data.
-func (a *Aggregator) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
+func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
 	newer := make(map[repoKey]bool)
-	for key, scopedSeq := range a.scopedSeq {
+	for key, scopedSeq := range b.scopedSeq {
 		if scopedSeq > seq {
 			newer[key] = true
 		}
@@ -2006,9 +1773,9 @@ func (a *Aggregator) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Sn
 	repos := keepRows(snap.Repos, current.Repos, newer)
 
 	snap.PullRequests, snap.Issues, snap.Repos = prs, issues, repos
-	for _, b := range current.MainBranches {
-		if a.branchSeq[repoKey{b.Forge, b.FullName}] > seq {
-			snap.MainBranches = withMainBranch(snap.MainBranches, b.Forge, b.FullName, &b)
+	for _, branch := range current.MainBranches {
+		if b.branchSeq[repoKey{branch.Forge, branch.FullName}] > seq {
+			snap.MainBranches = withMainBranch(snap.MainBranches, branch.Forge, branch.FullName, &branch)
 		}
 	}
 	// The full refresh's forge row carries the failure mark. When scoped
@@ -2075,26 +1842,14 @@ func clearMarkWhenFresh(forges []ForgeHealth, repos []Repo, forge Forge) (out []
 	return out, true
 }
 
-// noteBlockedActions records on a forge's health what its source says it
-// can't do, so the page can lock those controls instead of letting a click
-// fail.
-func noteBlockedActions(h *ForgeHealth, src Source) {
-	h.DependabotCommandsBlocked = DependabotCommandsBlockedReason(src)
-	h.RerunChecksBlocked = RerunChecksBlockedReason(src)
-}
-
-// noteProviderStatus records what the forge's status page says, when the forge
-// has just failed for a reason its provider could be behind: it didn't answer,
-// or answered with a 5xx. A bad token, a spent rate limit and a restart that
-// hasn't asked yet are not the provider's incident, so they cost no request.
-func noteProviderStatus(ctx context.Context, h *ForgeHealth, src Source) {
+// providerCouldBeBehind reports whether a forge's status page is worth a
+// request: the forge has just failed for a reason its provider could be behind,
+// because it didn't answer or answered with a 5xx. A bad token, a spent rate
+// limit and a restart that hasn't asked yet are not the provider's incident.
+func providerCouldBeBehind(h ForgeHealth) bool {
 	if h.Reachable || h.Starting {
-		return
+		return false
 	}
-	if h.ErrorKind != ForgeErrorUnreachable && h.ErrorKind != ForgeErrorUpstream && h.ErrorKind != ForgeErrorUnknown {
-		return
-	}
-	if ps, ok := src.(ProviderStatusSource); ok {
-		h.ProviderStatus = ps.ProviderStatus(ctx)
-	}
+
+	return h.ErrorKind == ForgeErrorUnreachable || h.ErrorKind == ForgeErrorUpstream || h.ErrorKind == ForgeErrorUnknown
 }
