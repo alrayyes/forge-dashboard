@@ -207,19 +207,13 @@ func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link
 // no revocation endpoint, so the grant stays on the instance.
 func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		remove := func(ctx context.Context) error {
-			return deps.SettingsStore.DisconnectForge(ctx, forgejoForge)
+		// With no OAuth client there is no connection to end, only what is saved.
+		end := endLink(removeOnly)
+		if deps.ForgejoOAuth != nil {
+			end = deps.ForgejoOAuth.DisconnectWith
 		}
 
-		err := disconnect(r.Context(), deps, func(ctx context.Context) error {
-			// With no OAuth client there is no connection to end, only what is saved.
-			if deps.ForgejoOAuth == nil {
-				return remove(ctx)
-			}
-
-			return deps.ForgejoOAuth.DisconnectWith(ctx, remove)
-		})
-		if err != nil {
+		if err := disconnect(r.Context(), deps, forgejoForge, end); err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not disconnect"))
 
 			return

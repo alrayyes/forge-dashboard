@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 // hold stops a fake forge's handler half way, so a test can disconnect while
@@ -459,4 +461,31 @@ func TestGitHubConnectionsDelete_ASignInFinishingDuringTheRevocation_IsRefused(t
 	assert.Equal(t, "invalid_state", setupErrorOf(t, resp))
 	revoking.letGo()
 	require.Equal(t, http.StatusNoContent, (<-disconnected).status)
+}
+
+// The revocation has time limits of its own, which together can outlast the one
+// on the removal: here an expired token has to be refreshed at a GitHub that
+// does not answer. The removal still happens.
+func TestGitHubConnectionsDelete_ARevocationOutlastingTheTimeLimit_StillRemovesEverything(t *testing.T) {
+	t.Parallel()
+
+	const limit = time.Second
+	c := newGHConnFixture(t, true, func(d *api.Deps) { d.DisconnectTimeout = limit })
+	c.connect(t)
+	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
+	require.NoError(t, c.store.SaveOAuthToken(t.Context(), "github", c.gh.server.URL,
+		&oauth2.Token{AccessToken: "stale", RefreshToken: "stale", Expiry: time.Now().Add(-time.Hour)}))
+	built := c.builds.Load()
+	refreshing := newHold(t)
+	c.gh.holdExchange.Store(refreshing)
+
+	disconnected := send(t, authed(t, http.MethodDelete, c.srv.URL+"/api/v1/connections/github", c.cookie))
+	entered(t, refreshing, disconnected)
+	time.Sleep(limit + 100*time.Millisecond)
+	refreshing.letGo()
+
+	assert.Equal(t, http.StatusOK, (<-disconnected).status, "removed, not revoked")
+	assert.Zero(t, c.rows(t))
+	assert.Empty(t, c.installationRows(t))
+	assert.Greater(t, c.builds.Load(), built, "the sources are rebuilt without it")
 }

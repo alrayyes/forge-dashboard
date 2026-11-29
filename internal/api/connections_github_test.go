@@ -136,7 +136,7 @@ type ghConnFixture struct {
 	store  *settingspkg.Store
 }
 
-func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
+func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *ghConnFixture {
 	t.Helper()
 
 	gh := newFakeGitHubHost(t)
@@ -148,6 +148,9 @@ func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
 		return nil
 	}, false, 0,
 		func(d *api.Deps) {
+			for _, opt := range opts {
+				opt(d)
+			}
 			store = d.SettingsStore
 			if configured {
 				d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,

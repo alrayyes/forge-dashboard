@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -112,19 +113,38 @@ func rebuildSources(ctx context.Context, deps Deps) {
 	})
 }
 
-// disconnectTimeout bounds a disconnect, revocation included, once it no
-// longer ends with its request.
+// disconnectTimeout is how long a disconnect's removal, and then its rebuild,
+// may each take, once neither ends with its request.
 const disconnectTimeout = 30 * time.Second
 
-// disconnect runs end, which removes what is saved for a forge, and rebuilds
-// the sources without it. A client leaving cancels neither: the grant may be
-// revoked already, and the running sources still hold what was removed.
-func disconnect(ctx context.Context, deps Deps, end func(context.Context) error) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), disconnectTimeout)
-	defer cancel()
+// endLink ends a forge's sign-in and calls remove to delete what is saved.
+type endLink func(ctx context.Context, remove func(context.Context) error) error
 
-	err := end(ctx)
+// removeOnly is the endLink of a server with no OAuth client for the forge:
+// there is no grant to revoke, only what is saved.
+func removeOnly(ctx context.Context, remove func(context.Context) error) error {
+	return remove(ctx)
+}
+
+// disconnect removes everything saved for forge and rebuilds the sources
+// without it. A client leaving cancels neither: the grant may be revoked
+// already, and the running sources still hold what was removed. end has no
+// deadline here, since the revocation bounds its own calls. The removal's time
+// starts when the revocation is over, so a slow one can't use it up.
+func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error {
+	ctx = context.WithoutCancel(ctx)
+	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
+
+	err := end(ctx, func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+
+		return deps.SettingsStore.DisconnectForge(ctx, forge)
+	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+
 		rebuildSources(ctx, deps)
 	}
 
@@ -137,18 +157,12 @@ func disconnect(ctx context.Context, deps Deps, end func(context.Context) error)
 // pasted token and the username.
 func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		remove := func(ctx context.Context) error {
-			return deps.SettingsStore.DisconnectForge(ctx, githubForge)
+		end := endLink(removeOnly)
+		if deps.GitHubOAuth != nil {
+			end = deps.GitHubOAuth.DisconnectWith
 		}
 
-		err := disconnect(r.Context(), deps, func(ctx context.Context) error {
-			// With no OAuth client there is no grant to revoke, only what is saved.
-			if deps.GitHubOAuth == nil {
-				return remove(ctx)
-			}
-
-			return deps.GitHubOAuth.DisconnectWith(ctx, remove)
-		})
+		err := disconnect(r.Context(), deps, githubForge, end)
 
 		// Everything is gone either way. When GitHub did not confirm the
 		// revocation the owner is told, so they can revoke it by hand.
