@@ -84,6 +84,24 @@ test('a button is named by its model and opens the pipeline', () => {
   expect(opened).toEqual([pill]);
 });
 
+// The segment tips' click listener goes on first, so a tip is already gone
+// when the pipeline opens, and a tap they keep never opens it.
+test('the open click runs after the segment tips have had the click', () => {
+  const seen: (string | null)[] = [];
+  const pill = draw({
+    model: failed(),
+    onopen: (button) => seen.push(button.getAttribute('aria-describedby')),
+  });
+  pill.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+  );
+  expect(pill.getAttribute('aria-describedby')).toBe('ci-pill-tip');
+
+  pill.click();
+
+  expect(seen).toEqual([null]);
+});
+
 test('a badge never takes the id', () => {
   expect(draw({ model: failed(), id: 'p-1' }).id).toBe('');
 });
