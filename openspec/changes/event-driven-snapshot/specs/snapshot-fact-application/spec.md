@@ -20,6 +20,9 @@ NOT change what the resulting snapshot holds.
 - **THEN** the stored rows of that scope are replaced and rows the read no
   longer lists are removed
 
+Each read is ordered by when it began. It SHALL NOT overwrite what a read that
+began after it wrote.
+
 #### Scenario: Read that overtakes another
 
 - **WHEN** a full read finishes after a repository-scoped read that started
@@ -48,6 +51,21 @@ NOT change what the resulting snapshot holds.
 
 - **WHEN** a poll that began later has answered for a pull request
 - **THEN** the older poll changes nothing about that pull request
+
+#### Scenario: Poll during an older repository-scoped read
+
+- **WHEN** a poll that began after a repository-scoped read began is applied
+  before that read lands
+- **THEN** each pull request the poll answered for stays as the poll left it,
+  open or gone, and everything else the scoped read read applies
+- **AND** a full read that began before the poll and lands later leaves those
+  answers too
+
+#### Scenario: Repository a full read could not list
+
+- **WHEN** a full read could not list a repository after a poll answered there
+- **THEN** an older poll or scoped read landing before the forge's next full
+  read still changes nothing about the pull requests that poll answered for
 
 #### Scenario: Poll during an older full read
 
