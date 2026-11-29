@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.143.1](https://github.com/alrayyes/forge-dashboard/compare/v9.143.0...v9.143.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a removal hold when a read begun before it lands ([#5290](https://github.com/alrayyes/forge-dashboard/issues/5290)) ([e358857](https://github.com/alrayyes/forge-dashboard/commit/e3588576998928385c1ec5d4d7bdaf86f981aba2)), closes [#5266](https://github.com/alrayyes/forge-dashboard/issues/5266)
+
 ## [9.143.0](https://github.com/alrayyes/forge-dashboard/compare/v9.142.1...v9.143.0) (2026-11-29)
 
 
