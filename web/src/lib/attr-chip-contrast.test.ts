@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 
 // The attribute chips on a row (auto-merge on, draft, bot, out of date,
 // #1563): their text, and the icon drawn in the same colour, against the two
-// backgrounds a row has, in both themes, read from the stylesheet. The chip
+// backgrounds a row has, in both themes: the tokens read from style.css, the
+// chip's rules from its component and whatever style.css still adds. The chip
 // is outlined with no fill of its own, so the row's --surface (or
 // --surface-sunken on hover) is what sits behind it. 4.5:1 is WCAG 2.2
 // 1.4.3 for text, which also covers the icon's 3:1 (1.4.11).
@@ -16,7 +17,20 @@ import { readFileSync } from 'node:fs';
 // The outline of the other chips is not measured: the word names the chip, so the outline is not
 // needed to identify it (1.4.11 covers parts needed to understand a control).
 
-const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), 'utf8');
+
+const css = read('../style.css');
+
+// A component's rules as the page gets them: its <style> block with each
+// :global(selector) unwrapped.
+const componentCss = (path: string) =>
+  (read(path).match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '').replace(
+    /:global\(((?:[^()]|\([^()]*\))*)\)/g,
+    '$1',
+  );
+
+const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${css}`;
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
@@ -150,7 +164,7 @@ function behindFailures(source: string, theme: Map<string, string>): string[] {
 
 describe('attribute chip colours', () => {
   test('nothing else changes a chip colour, fill or opacity', () => {
-    const problems = chipProblems(css);
+    const problems = chipProblems(chipCss);
     if (problems.length > 0)
       throw new Error(
         `Extend attr-chip-contrast.test.ts to measure this first: ${problems.join('; ')}`,
@@ -159,11 +173,11 @@ describe('attribute chip colours', () => {
 
   for (const [name, theme] of themes) {
     test(`text and icon read at 4.5:1 in the ${name} theme`, () => {
-      expect(failures(css, theme)).toEqual([]);
+      expect(failures(chipCss, theme)).toEqual([]);
     });
 
     test(`the Out of date chip is readable in the ${name} theme`, () => {
-      expect(behindFailures(css, theme)).toEqual([]);
+      expect(behindFailures(chipCss, theme)).toEqual([]);
     });
   }
 });

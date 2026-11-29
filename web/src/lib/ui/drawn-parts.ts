@@ -1,0 +1,81 @@
+// Components drawn into DOM the board builds by hand, and let go of with it.
+// Svelte holds on to a mount's target until it is unmounted, so a node thrown
+// away with innerHTML or replaceWith would stay in memory.
+
+import { mount, tick, unmount } from 'svelte';
+import type { StripChip } from '../strip-chip.js';
+import AttrChips from './AttrChips.svelte';
+import type { AttrChipModel, AttrIconName } from './attr-chip-model.js';
+import MergeState from './MergeState.svelte';
+import { type MergeFacts, mergeParts } from './merge-state.js';
+import StripChips from './StripChips.svelte';
+
+export function createDrawnParts() {
+  // A host can take more than one part: a Title cell has its start and its end.
+  const drawn = new Map<HTMLElement, ReturnType<typeof mount>[]>();
+  function keep(host: HTMLElement, part: ReturnType<typeof mount>) {
+    const parts = drawn.get(host);
+    if (parts) parts.push(part);
+    else drawn.set(host, [part]);
+  }
+  function release(host: HTMLElement) {
+    const parts = drawn.get(host);
+    if (!parts) return;
+    drawn.delete(host);
+    for (const part of parts) void unmount(part);
+  }
+
+  return {
+    keep,
+    release,
+    /** Draws the merge state at the end of `host`; nothing when there is none. */
+    drawMerge(host: HTMLElement, facts: MergeFacts) {
+      const merge = mergeParts(facts);
+      if (!merge) return;
+      keep(host, mount(MergeState, { target: host, props: { merge } }));
+    },
+    /** Draws attribute chips at the end of `host`; nothing when there are none,
+     * so an empty cluster stays empty. */
+    drawChips(host: HTMLElement, chips: AttrChipModel[]) {
+      if (chips.length === 0) return;
+      keep(host, mount(AttrChips, { target: host, props: { chips } }));
+    },
+    /** Call once nodes have been taken off the page. */
+    prune() {
+      for (const host of drawn.keys()) if (!host.isConnected) release(host);
+    },
+    destroy() {
+      for (const host of drawn.keys()) release(host);
+    },
+  };
+}
+
+// The details dialog's header, and the Rebase all strip. The page builds a
+// header and the dialog adopts it a flush later, and may be built one it never
+// shows. So building releases nothing: after the flush, whatever is off the
+// page goes, which is a header another took the place of, or one never used.
+export function createHeaderParts() {
+  const parts = createDrawnParts();
+  const pruneAfterAdoption = () => void tick().then(parts.prune);
+
+  return {
+    drawMerge(host: HTMLElement, facts: MergeFacts) {
+      parts.drawMerge(host, facts);
+      pruneAfterAdoption();
+    },
+    drawChips(host: HTMLElement, chips: AttrChipModel[]) {
+      parts.drawChips(host, chips);
+      pruneAfterAdoption();
+    },
+    /** Replaces everything in `list` with the strip's count chips. */
+    drawStripChips(
+      list: HTMLElement,
+      chips: (StripChip & { glyph?: AttrIconName })[],
+    ) {
+      parts.release(list);
+      list.replaceChildren();
+      parts.keep(list, mount(StripChips, { target: list, props: { chips } }));
+    },
+    destroy: parts.destroy,
+  };
+}

@@ -50,7 +50,7 @@
           : "pull requests",
   );
 
-  import { mount, onMount, tick, unmount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -179,12 +179,9 @@
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
   import { avatarSrc } from "#lib/avatar.js";
   import { createRowCells } from "#lib/features/rows/index.js";
-  import MergeState from "#lib/ui/MergeState.svelte";
-  import {
-    mergeParts,
-    type ConflictFacts,
-    type MergeFacts,
-  } from "#lib/ui/merge-state.js";
+  import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
+  import { createHeaderParts } from "#lib/ui/drawn-parts.js";
+  import { type ConflictFacts, type MergeFacts } from "#lib/ui/merge-state.js";
   import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -354,7 +351,6 @@
     rerunProgressLabel,
     showRerunAll,
   } from "#lib/rerun-all.js";
-  import type { StripChip } from "#lib/strip-chip.js";
   import { remainingBand } from "#lib/rate-limit-band.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
@@ -1033,17 +1029,18 @@
 
     // A row's marker for earlier data (#5127): two words on the row, the
     // server's sentence for a screen reader. The notice above the list says
-    // it to everyone else.
-    function earlierDataMarker(item: PullRequestItem): HTMLElement | null {
+    // it to everyone else. No icon: an empty one would leave a gap.
+    function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
       if (!isEarlierData(item.status)) return null;
-      // Not attrChip: there is no icon for it, and an empty one leaves a gap.
-      const chip = el("span", "attr-chip earlier-data", EARLIER_DATA_LABEL);
-      chip.dataset.forge = item.forge;
-      chip.title = item.status?.message ?? "";
-      const why = el("span", "sr-only", item.status?.message ?? "");
-      why.id = earlierWhyId(item);
-      chip.append(" ", why);
-      return chip;
+      return {
+        name: "earlier-data",
+        label: EARLIER_DATA_LABEL,
+        stale: {
+          forge: item.forge,
+          message: item.status?.message ?? "",
+          id: earlierWhyId(item),
+        },
+      };
     }
 
     function conflictReasonId(item: PullRequestItem): string {
@@ -1063,7 +1060,7 @@
     function behindPill(
       item: PullRequestItem,
       onRow = false,
-    ): HTMLElement | null {
+    ): AttrChipModel | null {
       if (
         !showsBehindPill({
           outOfDate: !!item.outOfDate,
@@ -1074,7 +1071,21 @@
         })
       )
         return null;
-      return claimed(attrChip("behind", "Out of date"), item);
+      return behindChip(item);
+    }
+
+    function behindChip(item: PullRequestItem): AttrChipModel {
+      return claimedChip("behind", "Out of date", item);
+    }
+
+    // An attribute chip that reports a forge's fact, with the earlier-answer
+    // words claimed() puts on other pills. Read once, as the chip is drawn.
+    function claimedChip(
+      name: "auto-merge" | "behind",
+      label: string,
+      item: { forge: string },
+    ): AttrChipModel {
+      return { name, icon: name, label, earlier: stateClaim(item).earlier };
     }
 
     // A conflict a person has to fix by hand: the forge says conflicting and,
@@ -1163,98 +1174,60 @@
     // is `null` for a forge that can't report this at all (Forgejo,
     // today), which must never render as "not enabled": strict ===
     // true, not a truthy check.
-    function autoMergePill(pr: PullRequestItem): HTMLElement | null {
+    function autoMergePill(pr: PullRequestItem): AttrChipModel | null {
       if (pr.autoMergeEnabled !== true) return null;
       // On Forgejo this app does the merging, not the forge, and the chip
       // says so in words (it has no GitHub-style setting to point at).
-      if (appHoldsAutoMerge(pr.forge)) {
-        const chip = attrChip("auto-merge", "Auto-merge on");
-        const note = holderNote(pr);
-        if (note) chip.appendChild(el("span", "pill-note", note));
-        return claimed(chip, pr);
-      }
-      return claimed(attrChip("auto-merge", "Auto-merge"), pr);
-    }
-
-    // The attribute tier (#1563): something set on the pull request that
-    // holds until someone changes it. A quiet outlined chip with a small
-    // icon and its word, no fill, no motion and no state colour, so it never
-    // reads as a CI state. Not a button: there is nothing to press.
-    const ATTR_ICONS: Record<string, string> = {
-      "auto-merge":
-        '<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/>' +
-        '<circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M4 8h6.5"/>',
-      draft: '<path d="M3 13l.7-3L11 2.7 13.3 5 6 12.3z"/>',
-      bot:
-        '<rect x="2.5" y="5" width="11" height="8" rx="2"/>' +
-        '<path d="M8 2.5V5M5.8 8.5v1M10.2 8.5v1"/>',
-      behind: '<path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3.5 13.5h9"/>',
-      "auto-update": '<path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/>',
-    };
-    function attrIcon(name: string): SVGElement {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 16 16");
-      svg.setAttribute("class", "attr-icon");
-      svg.setAttribute("aria-hidden", "true");
-      svg.setAttribute("focusable", "false");
-      svg.innerHTML = ATTR_ICONS[name] ?? "";
-      return svg;
-    }
-    function attrChip(name: string, label: string): HTMLElement {
-      const chip = el("span", `attr-chip ${name}`);
-      chip.appendChild(attrIcon(name));
-      chip.appendChild(document.createTextNode(label));
-      return chip;
-    }
-
-    // The count chips of an Update all or Rebase all strip (#3276). Each is one
-    // list item: a count with its words, so it reads alone. The tint is extra;
-    // a zero count stays neutral. A glyph is optional and hidden from
-    // assistive technology.
-    function renderStripChips(
-      list: Element,
-      chips: (StripChip & { glyph?: string })[],
-    ) {
-      list.replaceChildren(
-        ...chips.map(({ text, tone, glyph }) => {
-          const li = el("li", tone ? `strip-chip ${tone}` : "strip-chip");
-          if (glyph) li.appendChild(attrIcon(glyph));
-          li.appendChild(document.createTextNode(text));
-          return li;
-        }),
-      );
+      if (appHoldsAutoMerge(pr.forge))
+        return {
+          ...claimedChip("auto-merge", "Auto-merge on", pr),
+          note: holderNote(pr),
+        };
+      return claimedChip("auto-merge", "Auto-merge", pr);
     }
 
     // Marks a pull request whose automatic update is its own choice, not the
     // repo's. Words as well as a glyph, so it reads without colour.
-    function autoUpdateChip(pr: PullRequestItem): HTMLElement | null {
+    function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
       const label = autoUpdateBadge(pr.autoUpdate);
-      return label ? attrChip("auto-update", label) : null;
+      return label ? { name: "auto-update", icon: "auto-update", label } : null;
     }
 
-    // The chips of a row's attribute cluster, in one order: auto-merge, draft,
-    // bot, out of date, auto-update. Draft and bot come from the fields the row
-    // already has (a bot's pull request is the server's `kind: dependency`).
-    // The Bots page is a bots-only overview, so its rows leave the bot chip
-    // out: it would say the same on every row. The dialog keeps it.
-    function attributeCluster(
+    // The attribute tier (#1563): something set on the pull request that holds
+    // until someone changes it. The chips of a row's cluster, in one order:
+    // auto-merge, draft, bot, out of date, auto-update. Draft and bot come
+    // from the fields the row already has (a bot's pull request is the
+    // server's `kind: dependency`). The Bots page is a bots-only overview, so
+    // its rows leave the bot chip out: it would say the same on every row. The
+    // dialog keeps it.
+    function attributeChips(
       pr: PullRequestItem,
       showBot = true,
       onRow = false,
-    ): HTMLElement {
-      const cluster = el("div", "attr-cluster");
+    ): AttrChipModel[] {
       // A row whose wait chip already says "armed" leaves the chip out, so
       // the state is announced once and the row keeps a normal row's height
       // (#4686). The dialog has no wait chip and keeps it.
-      const chips = [
+      const chips: (AttrChipModel | null)[] = [
         onRow ? earlierDataMarker(pr) : null,
         onRow && pr.autoMerge ? null : autoMergePill(pr),
-        pr.draft ? attrChip("draft", "Draft") : null,
-        showBot && pr.kind === "dependency" ? attrChip("bot", "Bot") : null,
+        pr.draft ? { name: "draft", icon: "draft", label: "Draft" } : null,
+        showBot && pr.kind === "dependency"
+          ? { name: "bot", icon: "bot", label: "Bot" }
+          : null,
         behindPill(pr, onRow),
         autoUpdateChip(pr),
       ];
-      for (const chip of chips) if (chip) cluster.appendChild(chip);
+      return chips.filter((chip) => chip !== null);
+    }
+
+    // A details header's own part of the attribute tier: the group the dialog
+    // adopts, with its chips.
+    function headerCluster(name: string, chips: AttrChipModel[]): HTMLElement {
+      const cluster = el("div", "attr-cluster");
+      cluster.setAttribute("role", "group");
+      cluster.setAttribute("aria-label", name);
+      headerParts.drawChips(cluster, chips);
       return cluster;
     }
 
@@ -1515,14 +1488,8 @@
       return info;
     }
 
-    // The header's merge state is a mounted component: the one before goes when
-    // the next header is built.
-    let headerMerge: ReturnType<typeof mount> | undefined;
-
-    function dropHeaderMerge() {
-      if (headerMerge) void unmount(headerMerge);
-      headerMerge = undefined;
-    }
+    // What the details header and the Rebase all strip draw with components.
+    const headerParts = createHeaderParts();
 
     // The details header (#1563) follows the row's three tiers, built by the
     // row's own builders so the two cannot drift: the CI slot and the merge
@@ -1542,36 +1509,29 @@
       // Built in the dialog's scope, so the unconfirmed reason's id is the
       // one the footer's buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
-      let merge: ReturnType<typeof mergeParts>;
+      let merge: MergeFacts;
       try {
-        merge = mergeParts(mergeFacts(item, false));
+        merge = mergeFacts(item, false);
       } finally {
         idScope = "";
       }
-      dropHeaderMerge();
-      if (merge)
-        headerMerge = mount(MergeState, { target: state, props: { merge } });
-      const attributes = attributeCluster(item);
-      attributes.setAttribute("role", "group");
-      attributes.setAttribute("aria-label", "Attributes when opened");
+      headerParts.drawMerge(state, merge);
+      const chips = attributeChips(item);
       // The dialog keeps saying a pull request is out of date even when it
       // is empty, which the row's badge leaves out. A confirmed conflict says
       // it already, here as on the row (#4531).
       if (
         item.behind &&
         !conflictShown(item) &&
-        !attributes.querySelector(".behind")
+        !chips.some((chip) => chip.name === "behind")
       )
-        attributes.appendChild(
-          claimed(attrChip("behind", "Out of date"), item),
-        );
+        chips.push(behindChip(item));
       if (item.kind === "release") {
         const version = releaseVersion(item.title);
-        if (version)
-          attributes.appendChild(el("span", "attr-chip mono", `v${version}`));
+        if (version) chips.push({ name: "mono", label: `v${version}` });
       }
-      for (const label of item.labels ?? [])
-        attributes.appendChild(el("span", "attr-chip label", label.name));
+      chips.push(...labelChips(item.labels));
+      const attributes = headerCluster("Attributes when opened", chips);
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
       const related = relatedBandData(
@@ -1911,7 +1871,7 @@
       const state = el("div", "details-state");
       state.setAttribute("role", "group");
       state.setAttribute("aria-label", "Status");
-      state.appendChild(el("span", "attr-chip", "Closed"));
+      headerParts.drawChips(state, [{ label: "Closed" }]);
       return state;
     }
 
@@ -2725,7 +2685,7 @@
       const state = el("div", "details-state");
       state.setAttribute("role", "group");
       state.setAttribute("aria-label", "Status");
-      state.appendChild(el("span", "attr-chip", closed ? "Closed" : "Open"));
+      headerParts.drawChips(state, [{ label: closed ? "Closed" : "Open" }]);
       return state;
     }
 
@@ -2818,11 +2778,10 @@
       item: IssueDialogItem,
       outgoing: OutgoingRows,
     ): Omit<DetailsStatus, "state"> {
-      const attributes = el("div", "attr-cluster");
-      attributes.setAttribute("role", "group");
-      attributes.setAttribute("aria-label", "Labels when opened");
-      for (const label of item.labels ?? [])
-        attributes.appendChild(el("span", "attr-chip label", label.name));
+      const attributes = headerCluster(
+        "Labels when opened",
+        labelChips(item.labels),
+      );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
       // tab, but a plain click swaps this dialog for the pull request's.
@@ -3134,7 +3093,11 @@
         stateGroup.appendChild(ciSlot);
         // Where the attribute chips go is placeNotes' call, once the row is
         // built (#4502).
-        const clusterEl = attributeCluster(pr, view !== "bots", true);
+        const clusterEl = el("div", "attr-cluster");
+        rowCells.drawChips(
+          clusterEl,
+          attributeChips(pr, view !== "bots", true),
+        );
         stateGroup.appendChild(clusterEl);
         statusCell.appendChild(stateGroup);
         const approveLink = approveOnGithubLink(pr);
@@ -6701,7 +6664,7 @@
       button.toggleAttribute("data-busy", rebaseAllRun !== null);
       const headline = summary.querySelector(".rebase-all-headline");
       const reason = summary.querySelector<HTMLElement>(".rebase-all-reason");
-      const chips = document.querySelector(".rebase-all-chips");
+      const chips = document.querySelector<HTMLElement>(".rebase-all-chips");
       if (headline) headline.textContent = summaryLine(plan.behind, plan.total);
       const reasons = [...plan.blockedReasons];
       if (plan.behind > 0 && asking === 0 && reasons.length === 0)
@@ -6718,7 +6681,7 @@
         reason.hidden = line === "";
       }
       if (chips)
-        renderStripChips(chips, [
+        headerParts.drawStripChips(chips, [
           {
             text: `${plan.behind} out of date`,
             tone: plan.behind > 0 ? "warn" : undefined,
@@ -10921,7 +10884,7 @@
       Filters.leavePage(page);
       titleHover.destroy();
       rowCells.destroy();
-      dropHeaderMerge();
+      headerParts.destroy();
       picks.destroy();
       stopTimezone();
       document.removeEventListener("keydown", onSlashShortcut);

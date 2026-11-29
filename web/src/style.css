@@ -2123,15 +2123,6 @@ select.col-filter {
 /* The title button, the label chips and the release details inside a title
    cell are styled by their components (lib/features/rows). */
 
-/* A label name has no length limit. A label chip in a details dialog wraps its
-   text inside its container at every width rather than running out of it
-   (#3403). */
-.attr-chip.label {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* The pull requests that will close an issue, after its labels. Links and a
    count, above .title::after's stretched overlay like .label-chip. The state
    is a word, and a draft's border is dashed, so neither rests on colour. */
@@ -2304,66 +2295,6 @@ select.col-filter {
   width: 104px;
   display: flex;
 }
-/* The attribute tier: quiet outlined chips with a small icon, in a group of
-   their own. Outline and --ink-2 only, no fill, no motion, no state colour,
-   and smaller than the CI slot. The colours are held to 4.5:1 by
-   web/src/lib/attr-chip-contrast.test.ts. */
-.attr-cluster {
-  /* Never narrower than its widest chip: when that doesn't fit beside the CI
-     slot, the cluster drops under it (the state group wraps) instead of
-     squeezing the chip (#3250). */
-  flex: 1 1 auto;
-  min-width: min-content;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.attr-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  box-sizing: border-box;
-  max-width: 100%;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  line-height: 1.2;
-  padding: 1px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-/* Out of date: the one chip that asks to be seen. Warning colour on its own
-   fill, with the icon and the words, so colour is never the only signal.
-   web/src/lib/attr-chip-contrast.test.ts holds it to 4.5:1 for the text and
-   3:1 for the outline against the row, in both themes. */
-.attr-chip.behind {
-  color: var(--warning);
-  background: var(--warning-bg);
-  border-color: var(--warning);
-  border-width: 1.5px;
-  font-size: 0.78125rem;
-  font-weight: 700;
-  padding: 2px 8px;
-}
-.attr-chip.behind .attr-icon {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2;
-}
-.attr-icon {
-  width: 11px;
-  height: 11px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .ci-pill {
   /* Above .title::after's stretched-link overlay, or the pill would be
      unreachable under it. */
@@ -2798,20 +2729,6 @@ a.ci-pill:hover {
   }
 }
 
-/* The one chip that wraps: its note sits on a second line by design, so the
-   chip needs a line to put it on. Every other chip keeps icon and words on
-   one line (#3250). */
-.attr-chip:has(> .pill-note) {
-  flex-wrap: wrap;
-}
-/* "Managed by Forge Dashboard": the app, not the forge, does this merge. */
-.attr-chip .pill-note {
-  font-weight: 400;
-  /* On a line of its own inside the chip, so the longest chip stays inside
-     its outline at every width instead of running past it. */
-  flex: 1 0 100%;
-  white-space: normal;
-}
 /* Why an armed pull request hasn't merged: the state leads in bold text, so
    it never rests on colour. */
 .auto-merge-status {

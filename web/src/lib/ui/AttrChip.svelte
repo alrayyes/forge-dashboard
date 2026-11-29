@@ -1,0 +1,118 @@
+<!--
+@component
+An attribute chip: something set on a pull request that holds until someone
+changes it. A quiet outlined chip with a small icon and its word, no fill, no
+motion and no state colour (Out of date aside), so it never reads as a CI
+state. Not a button: there is nothing to press. While the forge can't be
+asked, it is marked as an earlier answer, with the reason as its tooltip and,
+after the words, as text for a screen reader.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import type { AttrChipModel } from "./attr-chip-model.js";
+  import AttrIcon from "./AttrIcon.svelte";
+
+  let {
+    name,
+    label,
+    icon,
+    note,
+    earlier,
+    stale,
+    glyph,
+  }: AttrChipModel & {
+    /** A glyph of the caller's own, drawn where the icon goes. */
+    glyph?: Snippet;
+  } = $props();
+</script>
+
+<!-- No whitespace between the nodes. -->
+<span
+  class={name ? `attr-chip ${name}` : "attr-chip"}
+  data-claim={earlier ? "carried_over" : undefined}
+  data-forge={stale?.forge}
+  title={stale ? stale.message : earlier || undefined}
+>
+  {#if icon}<AttrIcon
+      name={icon}
+    />{/if}{@render glyph?.()}{label}{#if note}<span class="pill-note">
+      {note}
+    </span>{/if}{#if stale}{" "}<span class="sr-only" id={stale.id}>
+      {stale.message}
+    </span>{/if}{#if earlier}<span class="sr-only">
+      {` ${earlier}`}
+    </span>{/if}
+</span>
+
+<style>
+  /* Plain :global(), with no :where() to scope by: the classes say exactly
+     what these are, and the rules keep the specificity they had in
+     /style.css. The Merged chip's pair stays there, beside the row's. The
+     colours are held to 4.5:1 by web/src/lib/attr-chip-contrast.test.ts. */
+  /* A label name has no length limit. A label chip in a details dialog wraps
+     its text inside its container at every width rather than running out of
+     it (#3403). */
+  :global(.attr-chip.label) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.attr-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    max-width: 100%;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    padding: 1px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  /* Out of date: the one chip that asks to be seen. Warning colour on its own
+     fill, with the icon and the words, so colour is never the only signal.
+     web/src/lib/attr-chip-contrast.test.ts holds it to 4.5:1 for the text and
+     3:1 for the outline against the row, in both themes. */
+  :global(.attr-chip.behind) {
+    color: var(--warning);
+    background: var(--warning-bg);
+    border-color: var(--warning);
+    border-width: 1.5px;
+    font-size: 0.78125rem;
+    font-weight: 700;
+    padding: 2px 8px;
+  }
+
+  :global(.attr-chip.behind .attr-icon) {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2;
+  }
+
+  /* The one chip that wraps: its note sits on a second line by design, so the
+     chip needs a line to put it on. Every other chip keeps icon and words on
+     one line (#3250). */
+  :global(.attr-chip:has(> .pill-note)) {
+    flex-wrap: wrap;
+  }
+
+  /* "Managed by Forge Dashboard": the app, not the forge, does this merge. */
+  :global(.attr-chip .pill-note) {
+    font-weight: 400;
+    /* On a line of its own inside the chip, so the longest chip stays inside
+       its outline at every width instead of running past it. */
+    flex: 1 0 100%;
+    white-space: normal;
+  }
+
+  /* Holds the chip's height while the details are on the way. */
+  :global(.attr-chip.held) {
+    visibility: hidden;
+  }
+</style>
