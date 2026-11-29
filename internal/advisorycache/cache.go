@@ -107,6 +107,16 @@ func (c *Cache[E]) Expire() {
 	}
 }
 
+// ExpireKey ages one entry past its lifetime, keeping it to fall back on.
+func (c *Cache[E]) ExpireKey(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s, ok := c.entries[key]; ok {
+		s.expires = c.Clock().Add(-time.Second)
+		c.entries[key] = s
+	}
+}
+
 // Remaining is how long the entry has left to be fresh, zero or negative when
 // it is spent or missing.
 func (c *Cache[E]) Remaining(key string) time.Duration {
