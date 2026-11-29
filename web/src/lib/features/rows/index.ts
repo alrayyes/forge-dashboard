@@ -5,6 +5,7 @@ import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
+import { type MergeFacts, mergeParts } from '#lib/ui/merge-state.js';
 import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
@@ -12,6 +13,7 @@ import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
 import { commentCount } from './review-pill-tip.js';
 import StackLines from './StackLines.svelte';
+import StatusCell from './StatusCell.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
@@ -20,6 +22,11 @@ type TitleProps = ComponentProps<typeof TitleAndLabels>;
 type ReleaseProps = ComponentProps<typeof ReleaseDetails>;
 type StackProps = ComponentProps<typeof StackLines>;
 type ReviewProps = ComponentProps<typeof ReviewPill>;
+// Whether the flags slot is drawn follows from what goes into it.
+type StatusProps = Omit<ComponentProps<typeof StatusCell>, 'flags'> & {
+  merge: MergeFacts;
+  review: ReviewProps;
+};
 
 export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
@@ -27,6 +34,12 @@ export function createRowCells(
   const { ago, titleHover, prefetch } = page;
   const parts = createDrawnParts();
   const { keep } = parts;
+
+  /** Draws the comment pill at the end of `host`; nothing at zero. */
+  function drawReview(host: HTMLElement, props: ReviewProps) {
+    if (commentCount(props.item) <= 0) return;
+    keep(host, mount(ReviewPill, { target: host, props }));
+  }
 
   return {
     /** Draws the author, Created and Updated cells at the end of `host`. */
@@ -78,16 +91,40 @@ export function createRowCells(
       // runs every waiting update in the middle of the board's redraw, and an
       // error in any of them would stop the rows.
       const pills = host.lastElementChild as HTMLElement;
+      // No onopen or wire here, as these are badges. If ItemPill ever passes
+      // them to CiPill, the once-per-element guard would drop CiPill's own.
       for (const badge of pills.querySelectorAll<HTMLElement>('.ci-pill'))
         listenCiPill(badge);
     },
     drawMerge: parts.drawMerge,
     drawChips: parts.drawChips,
     drawCi: parts.drawCi,
-    /** Draws the comment pill at the end of `host`; nothing at zero. */
-    drawReview(host: HTMLElement, props: ReviewProps) {
-      if (commentCount(props.item) <= 0) return;
-      keep(host, mount(ReviewPill, { target: host, props }));
+    drawReview,
+    /**
+     * Draws the status cell at the end of `host`, with the merge state and the
+     * comment pill, and hands back the cell and the slots for what the board
+     * still builds. The bar is null when there is no action for it.
+     */
+    drawStatus(host: HTMLElement, { merge, review, ...props }: StatusProps) {
+      const flags = !!mergeParts(merge) || commentCount(review.item) > 0;
+      keep(
+        host,
+        mount(StatusCell, { target: host, props: { ...props, flags } }),
+      );
+      const cell = host.lastElementChild as HTMLElement;
+      const slot = (selector: string) =>
+        cell.querySelector<HTMLElement>(`:scope > ${selector}`);
+      const flagsSlot = slot('.status-flags');
+      if (flagsSlot) {
+        parts.drawMerge(flagsSlot, merge);
+        drawReview(flagsSlot, review);
+      }
+      return {
+        cell,
+        ciSlot: slot('.state-group > .ci-slot') as HTMLElement,
+        waitSlot: slot('.wait-slot') as HTMLElement,
+        bar: slot('.row-action-bar'),
+      };
     },
     /** Draws a stacked row's lines into `host`, which the board may move. */
     drawStack(host: HTMLElement, props: StackProps) {
