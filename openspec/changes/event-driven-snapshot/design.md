@@ -151,7 +151,8 @@ These rules apply to facts from events.
 | Older fact, field not yet set | Mark doubtful and fetch                                               |
 | Check                         | Key by commit, source (app or workflow), name, starting event and run |
 | Same run and attempt          | State only moves forward                                              |
-| Another run or attempt        | Replaces only what today's reads replace (below), else both are kept  |
+| Later attempt of a run        | Replaces the earlier attempt                                          |
+| Another run                   | Replaces only what today's reads replace (below), else both are kept  |
 | Commit status                 | Order by ID or timestamp                                              |
 | Check for an unknown head     | Hold it, or fetch                                                     |
 | New head commit               | Old checks no longer describe the row                                 |
@@ -171,12 +172,12 @@ on it.
 It states what it read completely, and may remove only inside that scope. A
 failed, partial or skipped read removes nothing. A complete read replaces what
 is stored for its scope and removes what it no longer lists. It loses only to an
-event that is strictly newer by the forge's own ordering (`updatedAt`, or run
-and attempt), and it does not bring back an item inside its removal bound. Where
-the two can't be compared, a read that started after the event arrived wins. One
-that started earlier causes one more fetch, whose answer stands. Polls and
-targeted fetches follow the same rule, and respect the debounce and the budget
-reserve like any other fetch.
+event that is strictly newer by the forge's own ordering (`updatedAt`, a later
+run or attempt, or a state further along in the same attempt), and it does not
+bring back an item inside its removal bound. Where the two can't be compared, a
+read that started after the event arrived wins. One that started earlier causes
+one more fetch, whose answer stands. Polls and targeted fetches follow the same
+rule, and respect the debounce and the budget reserve like any other fetch.
 
 ### What is kept, and for how long
 
@@ -205,9 +206,8 @@ forge, and a refresh recovers the same state.
 Each disagreement is recorded: which field, and which kind of fact last wrote
 it. Only items a refresh actually read are compared, so a skipped repository
 proves nothing. It counts as a disagreement only when the read describes the
-same version (same `updatedAt`, or same run, attempt and state); other
-differences are counted separately. A state that only moved forward is not a
-disagreement.
+same version (same `updatedAt`, or same run and attempt); other differences are
+counted separately. A state that only moved forward is not a disagreement.
 
 Known gap to close or accept, on GitHub: a lost check delivery can survive every
 incremental pass, because the probe stamp does not move. With healthy webhooks
