@@ -75,6 +75,23 @@ Today the stream sends the whole snapshot, plus a `run` event per watched run.
 It will send one message per changed subject, and the page decides what to
 redraw (#5255).
 
+### Ports and adapters
+
+- `apply` does no I/O. It takes stored state and a fact, and returns what
+  changed and what needs fetching.
+- Reading a forge's payload or event name happens in that forge's adapter, not
+  in the HTTP layer.
+- Dependencies point inwards: the core imports no adapter and no HTTP code.
+- Facts are plain data that can be serialised, and enter through one port. That
+  keeps open running webhook receipt as its own service later.
+
+No message broker now. The port is served in process, and a restart loses what
+is queued, which reconciliation already covers. A durable queue becomes worth
+its cost if receipt is split out, or if deliveries lost to restarts show up in
+the disagreement records. It would not replace reconciliation or the ordering
+rules: a delivery that never arrives is never queued, and the forge still sends
+them out of order.
+
 ### Translate on the way in
 
 An
