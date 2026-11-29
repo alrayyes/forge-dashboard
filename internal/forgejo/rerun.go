@@ -109,8 +109,9 @@ func (r failedRun) toRerun(jobs []*gitea.ActionWorkflowJob) []int64 {
 	return failedJobIDs(standing)
 }
 
-// failedRunsOfPullRequest is the failed Actions runs on the pull request's head
-// commit, after the version check a rerun needs.
+// failedRunsOfPullRequest is the Actions runs on the pull request's head commit
+// with a failed job to rerun (failedRunsOfCommit), after the version check a
+// rerun needs.
 func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string, number int) ([]failedRun, error) {
 	if err := c.rerunBlocked(ctx); err != nil {
 		return nil, err
@@ -133,11 +134,11 @@ func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string
 }
 
 // RerunFailedChecks implements dashboard.ChecksRerunner: it finds the Actions
-// runs on the pull request's head commit, reads the jobs of each run that
-// failed, and asks Forgejo to rerun each job that failed. A commit status
-// doesn't say which run it came from, so the runs are looked up by commit
-// instead. A status with no run behind it (an external CI) isn't there to find
-// and is skipped.
+// runs on the pull request's head commit, reads the jobs of each run that failed
+// or was cancelled, and asks Forgejo to rerun each job that failed. A commit
+// status doesn't say which run it came from, so the runs are looked up by
+// commit instead. A status with no run behind it (an external CI) isn't there to
+// find and is skipped.
 //
 // The rerun is a raw request, not an SDK call: the SDK drops the body of a
 // refusal, and Forgejo's own reason (a token without the Actions scope, an
@@ -470,27 +471,28 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 	return ids
 }
 
-// failedRunsOfCommit is every Actions run on commit sha that failed and still
-// counts (replacement). A replaced run is left out unless a failure status still
-// points at one of its jobs, and then only those jobs go again. Any other keeps
-// the jobs no newer run took over (standingFailures). The statuses are read only
-// for a failed run that has a newer one of its workflow; when they can't be,
-// nothing is restarted on a guess. A commit nobody can name has no run.
+// failedRunsOfCommit is every Actions run on commit sha with a failed job that
+// still counts (replacement): a run that failed, or a cancelled one whose job
+// list has a failure (runsWithFailures). A replaced run is left out unless a
+// failure status still points at one of its jobs, and then only those jobs go
+// again. Any other keeps the jobs no newer run took over (standingFailures). The statuses are read only
+// for such a run that has a newer one of its workflow; when they, or a job list,
+// can't be read, nothing is restarted on a guess. Each job list is read once
+// here, and the rerun reads its own afresh. A commit nobody can name has no run.
 func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
-	c = c.withContext(ctx)
 	if sha == "" {
 		return nil, nil
 	}
+	ctx = withJobPagesMemo(ctx)
+	c = c.withContext(ctx)
 	list, resp, err := c.listRunsForSHA(ctx, owner, name, sha)
 	if err != nil {
 		return nil, c.forgejoError(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name), resp, err)
 	}
 
-	var failed []*gitea.ActionWorkflowRun
-	for _, run := range list.WorkflowRuns {
-		if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
-			failed = append(failed, run)
-		}
+	failed, err := c.runsWithFailures(ctx, owner, name, list.WorkflowRuns)
+	if err != nil {
+		return nil, err
 	}
 	replaced := replacementOf(list.WorkflowRuns, nil)
 	var statuses []*gitea.Status
@@ -521,17 +523,46 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 	return out, nil
 }
 
-// standingFailures is the failed run as a rerun works on it, and left is false
-// when none of it still counts. A replaced run keeps the jobs a failure status
-// points at. Any other loses the jobs a newer run took over
+// runsWithFailures is the runs a rerun has to look at: those that failed, and
+// the cancelled ones with a failed job. Forgejo grades a run with both a
+// cancelled and a failed job as cancelled (AggregateJobStatus), so only its job
+// list tells (#5297).
+func (c *Client) runsWithFailures(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun) ([]*gitea.ActionWorkflowRun, error) {
+	var out []*gitea.ActionWorkflowRun
+	for _, run := range runs {
+		switch checkStateFromWorkflowStatus(run.Status) { //nolint:exhaustive // no other state has a failure to rerun
+		case dashboard.CheckFailure:
+			out = append(out, run)
+		case dashboard.CheckCancelled:
+			jobs, err := c.listWholeRunJobs(ctx, owner, name, run.ID)
+			if err != nil {
+				return nil, err
+			}
+			if len(failedJobIDs(jobs)) > 0 {
+				out = append(out, run)
+			}
+		}
+	}
+
+	return out, nil
+}
+
+// standingFailures is the run as a rerun works on it, and left is false when
+// none of it still counts. A replaced run keeps the jobs a failure status points
+// at, which in a cancelled run may be cancelled ones only, as Forgejo reports
+// those as failures too. Any other loses the jobs a newer run took over
 // (replacement.outdate), for which the job lists are read, only when there is a
 // newer run to compare with and the statuses were read, and have to be whole.
 func (c *Client) standingFailures(ctx context.Context, owner, name string, run *gitea.ActionWorkflowRun, runs []*gitea.ActionWorkflowRun, replaced replacement, statuses []*gitea.Status) (out failedRun, left bool, err error) {
 	out = failedRun{id: run.ID}
 	if replaced.runs[run.ID] {
 		out.standing = failedPositions(statuses, run.RunNumber)
+		if len(out.standing) == 0 || checkStateFromWorkflowStatus(run.Status) != dashboard.CheckCancelled {
+			return out, len(out.standing) > 0, nil
+		}
+		jobs, err := c.listWholeRunJobs(ctx, owner, name, run.ID)
 
-		return out, len(out.standing) > 0, nil
+		return out, len(out.toRerun(jobs)) > 0, err
 	}
 	newer := newerRunsOf(run, runs)
 	if len(newer) == 0 || replaced.standing == nil {

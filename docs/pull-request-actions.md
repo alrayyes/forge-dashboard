@@ -1510,9 +1510,11 @@ A pull request whose CI is failing also offers `Rerun failed checks` at the top
 of that panel on both GitHub and Forgejo. It reruns only the failed jobs of each
 workflow run on the head commit, and a job that passed isn't started again. On
 Forgejo 17 and later that takes one extra read per failed run to list its jobs,
-then one request per failed job. Forgejo restarts the jobs that need a rerun
-job along with it, so a job that passed but waits on a failed one goes again
-too. On
+then one request per failed job. A run with both a failed and a cancelled job
+reads as cancelled there, so the jobs of each cancelled run are read too, and a
+failed one is restarted. A cancelled job isn't asked for. Forgejo restarts the
+jobs that need a rerun job along with it, so a job that passed or was cancelled
+but waits on a failed one goes again too. On
 Forgejo, a failed job that a newer run of the same workflow and event has since
 passed is left out of the panel and not restarted, even when that run was partly
 cancelled.

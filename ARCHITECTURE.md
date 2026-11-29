@@ -165,8 +165,12 @@ reported since says nothing about an older failure. Forgejo writes no new
 status when a job's state and description are unchanged, so a job skipped both
 times still has its status on the older run: that one goes anyway and the newer
 is listed. A name two jobs of one run share is left alone. Statuses that can't
-be read in full drop nothing here either. A rerun takes only runs that failed,
-so a job that failed inside a cancelled run is not restarted.
+be read in full drop nothing here either. Forgejo grades a run
+with both a cancelled and a failed job as cancelled, so a rerun on a pull request
+also reads the jobs of each cancelled run on the head and restarts the failed
+ones, by the same two rules. It never asks for a cancelled job, though Forgejo
+restarts one that needs a rerun job. A job list that can't be read restarts
+nothing. A default branch's rerun still takes only runs that failed.
 
 One more server-only fact never reaches the wire: on GitHub, whether held
 runs are the only reason CI reads as failing. The menu pill count reads it.

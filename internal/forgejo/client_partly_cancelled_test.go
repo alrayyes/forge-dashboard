@@ -251,12 +251,13 @@ func TestRerunFailedChecks_APartlyCancelledRunsStatusesReadInPartDropNothing(t *
 	t.Parallel()
 	s := lintPassedSinceRerun()
 	s.partialStatus = true
-	// Nothing can be dropped, so the newer run's jobs are not asked for.
-	s.listFail = map[int]int{12: 500}
 
 	require.NoError(t, s.start(t).RerunFailedChecks(t.Context(), "alrayyes", "a", 5))
 
 	assert.Equal(t, []string{"1"}, s.rerunsSeen())
+	// Nothing can be dropped, so the runs are not compared: the cancelled run is
+	// read for a failed job of its own, then the failed one to rerun it.
+	assert.Equal(t, 2, s.listingsSeen())
 }
 
 // Without the statuses or the whole job lists there is no telling what passed
