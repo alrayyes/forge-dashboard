@@ -211,6 +211,62 @@ func TestConnections_AFirstSignInThatCannotReadTheSettingsStoresNothing(t *testi
 	assert.Zero(t, c.storedRows(t))
 }
 
+// A first sign-in has no earlier link to keep: a save that fails leaves nothing,
+// least of all a client id with no pair to refresh.
+func TestConnections_AFirstSignInThatCannotSaveStoresNothing(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range failedAttempts() {
+		if tt.breakStore == "" || tt.client == "owners-client" {
+			continue
+		}
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newPublicConnFixture(t)
+			status, body := c.startPublic(t, "owners-client")
+			require.Equal(t, http.StatusOK, status, "%v", body)
+			state := consent(t, c.forge, body)
+			exec(t, c, tt.breakStore)
+
+			resp := c.callback(t, approved(state))
+			defer func() { _ = resp.Body.Close() }()
+
+			t.Run("says why", func(t *testing.T) {
+				assert.Equal(t, "save_failed", setupErrorOf(t, resp))
+			})
+			t.Run("no pair", func(t *testing.T) {
+				assert.Zero(t, c.storedRows(t))
+			})
+			t.Run("no client id", func(t *testing.T) {
+				assert.Zero(t, c.storedClientIDs(t))
+			})
+		})
+	}
+}
+
+// The public client's id must not follow the link onto the server's client: a
+// refresh would then name the old client, with no secret.
+func TestConnections_MovingFromAPublicClientToTheServersForgetsTheClientID(t *testing.T) {
+	t.Parallel()
+
+	c := newConnFixture(t, true)
+	c.signIn(t, c.forge, "owners-client")
+	other := newFakeForgejoInstance(t)
+
+	c.signIn(t, other, "")
+
+	t.Run("no client id is stored", func(t *testing.T) {
+		assert.Zero(t, c.storedClientIDs(t))
+	})
+	t.Run("the new link refreshes as the server's client", func(t *testing.T) {
+		require.NoError(t, c.refreshStored(t))
+		forms := other.received()
+		assert.Equal(t, "client-id", forms[len(forms)-1].Get("client_id"))
+	})
+}
+
 func TestConnectionsStart_SigningInAgainReusesTheStoredClientID(t *testing.T) {
 	t.Parallel()
 
