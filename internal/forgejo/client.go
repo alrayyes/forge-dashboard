@@ -2085,7 +2085,7 @@ func (c *Client) statusesAndReplaced(ctx context.Context, owner, name, sha strin
 }
 
 // listChecksForSHA is ListChecks' per-commit half: every Actions job for
-// the commit that no newer run replaced (replacement), or the legacy commit
+// the commit that nothing newer took over (replacement), or the legacy commit
 // statuses when there are none. The
 // parallel probes slice holds, per check, the longer commit-status context
 // an Actions job reports under ("<workflow> / <job> (<event>)"), or ""
@@ -2115,17 +2115,23 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 
 	statuses, replaced := c.statusesAndReplaced(ctx, owner, name, sha, runs.WorkflowRuns)
 
-	var checks []dashboard.Check
-	var probes []string
-	excerptKeys := map[int64]excerptKey{}
-	for _, run := range runs.WorkflowRuns {
-		if replaced.dropsRun(run) {
-			continue
-		}
+	// A run's jobs can take over from another's, so all are read first.
+	listed := slices.DeleteFunc(slices.Clone(runs.WorkflowRuns), replaced.dropsRun)
+	jobsOf := map[int64][]*gitea.ActionWorkflowJob{}
+	for _, run := range listed {
 		jobs, err := c.listActionRunJobs(ctx, owner, name, run.ID)
 		if err != nil {
 			return nil, nil, err
 		}
+		jobsOf[run.ID] = jobs
+	}
+	replaced.outdate(runs.WorkflowRuns, jobsOf)
+
+	var checks []dashboard.Check
+	var probes []string
+	excerptKeys := map[int64]excerptKey{}
+	for _, run := range listed {
+		jobs := jobsOf[run.ID]
 		if stand, ok := queuedRunCheck(run, jobs); ok && !replaced.runs[run.ID] {
 			checks = append(checks, stand)
 			probes = append(probes, "")

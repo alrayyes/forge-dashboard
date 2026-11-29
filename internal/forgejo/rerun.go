@@ -88,8 +88,8 @@ func (c *Client) CanRerunFailedChecks(ctx context.Context, owner, name string, n
 // failedRun is a run a rerun works on.
 type failedRun struct {
 	id int64
-	// standing, for a run a newer one replaced, is the positions in its job
-	// list of the jobs whose failure still counts. Nil is every job.
+	// standing, when a newer run took some of it over (replacement), is the
+	// positions in its job list of the jobs that still count. Nil is every job.
 	standing map[int]bool
 }
 
@@ -472,9 +472,10 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 
 // failedRunsOfCommit is every Actions run on commit sha that failed and still
 // counts (replacement). A replaced run is left out unless a failure status still
-// points at one of its jobs, and then only those jobs go again. The statuses are
-// read only for a replaced run that failed; when they can't be, nothing is
-// restarted on a guess. A commit nobody can name has no run.
+// points at one of its jobs, and then only those jobs go again. Any other keeps
+// the jobs no newer run took over (standingFailures). The statuses are read only
+// for a failed run that has a newer one of its workflow; when they can't be,
+// nothing is restarted on a guess. A commit nobody can name has no run.
 func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
 	c = c.withContext(ctx)
 	if sha == "" {
@@ -493,31 +494,64 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 	}
 	replaced := replacementOf(list.WorkflowRuns, nil)
 	var statuses []*gitea.Status
-	if slices.ContainsFunc(failed, func(r *gitea.ActionWorkflowRun) bool { return replaced.runs[r.ID] }) {
+	if slices.ContainsFunc(failed, func(r *gitea.ActionWorkflowRun) bool { return len(newerRunsOf(r, list.WorkflowRuns)) > 0 }) {
 		combined, whole, err := c.combinedStatus(ctx, owner, name, sha)
 		if err != nil {
 			return nil, err
 		}
 		statuses = combined.Statuses
-		if !whole {
-			// As the list has it: statuses read in part replace nothing.
-			replaced = replacement{}
+		// As the list has it: statuses read in part replace nothing.
+		replaced = replacement{}
+		if whole {
+			replaced = replacementOf(list.WorkflowRuns, statuses)
 		}
 	}
 
 	var out []failedRun
 	for _, run := range failed {
-		if !replaced.runs[run.ID] {
-			out = append(out, failedRun{id: run.ID})
-
-			continue
+		standing, left, err := c.standingFailures(ctx, owner, name, run, list.WorkflowRuns, replaced, statuses)
+		if err != nil {
+			return nil, err
 		}
-		if standing := failedPositions(statuses, run.RunNumber); len(standing) > 0 {
-			out = append(out, failedRun{id: run.ID, standing: standing})
+		if left {
+			out = append(out, standing)
 		}
 	}
 
 	return out, nil
+}
+
+// standingFailures is the failed run as a rerun works on it, and left is false
+// when none of it still counts. A replaced run keeps the jobs a failure status
+// points at. Any other loses the jobs a newer run took over
+// (replacement.outdate), for which the job lists are read, only when there is a
+// newer run to compare with and the statuses were read, and have to be whole.
+func (c *Client) standingFailures(ctx context.Context, owner, name string, run *gitea.ActionWorkflowRun, runs []*gitea.ActionWorkflowRun, replaced replacement, statuses []*gitea.Status) (out failedRun, left bool, err error) {
+	out = failedRun{id: run.ID}
+	if replaced.runs[run.ID] {
+		out.standing = failedPositions(statuses, run.RunNumber)
+
+		return out, len(out.standing) > 0, nil
+	}
+	newer := newerRunsOf(run, runs)
+	if len(newer) == 0 || replaced.standing == nil {
+		return out, true, nil
+	}
+	jobs := map[int64][]*gitea.ActionWorkflowJob{}
+	for _, r := range append(newer, run) {
+		if jobs[r.ID], err = c.listWholeRunJobs(ctx, owner, name, r.ID); err != nil {
+			return out, false, err
+		}
+	}
+	replaced.outdate(runs, jobs)
+	out.standing = map[int]bool{}
+	for position := range jobs[run.ID] {
+		if !replaced.dropsJob(run, position) {
+			out.standing[position] = true
+		}
+	}
+
+	return out, len(out.toRerun(jobs[run.ID])) > 0, nil
 }
 
 // failedPositions is the positions of the jobs of run number that a failure

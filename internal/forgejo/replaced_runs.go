@@ -16,7 +16,8 @@ import (
 // report side by side. Some post none, such as workflow_dispatch, schedule and
 // reviews. A job of a replaced run that a commit status still points at stays:
 // it is the forge's latest word for that context, as when the newer run did not
-// run the job or has not reported it yet. The zero value replaces nothing.
+// run the job or has not reported it yet. A job can also be taken over on its
+// own, whatever became of its run (outdate). The zero value replaces nothing.
 type replacement struct {
 	// runs are the ids of the replaced runs.
 	runs map[int64]bool
@@ -24,6 +25,33 @@ type replacement struct {
 	// and named the run numbers some status points at.
 	standing map[[2]int64]bool
 	named    map[int64]bool
+	// outdated is the (run number, position) of every job outdate took over.
+	outdated map[[2]int64]bool
+}
+
+// workflowKey is what a newer run has to share with an older one to take
+// anything over from it: the workflow file and the event. It is empty for a run
+// that names no file, which nothing is taken over from.
+func workflowKey(r *gitea.ActionWorkflowRun) string {
+	file, _, _ := strings.Cut(r.Path, "@")
+	if file == "" {
+		return ""
+	}
+
+	return file + " " + r.Event
+}
+
+// newerRunsOf is the runs of run's workflow and event with a higher number. A
+// run with no number, from an older Forgejo, has none.
+func newerRunsOf(run *gitea.ActionWorkflowRun, runs []*gitea.ActionWorkflowRun) []*gitea.ActionWorkflowRun {
+	key := workflowKey(run)
+	if key == "" || run.RunNumber == 0 {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(runs), func(r *gitea.ActionWorkflowRun) bool {
+		return r.RunNumber <= run.RunNumber || workflowKey(r) != key
+	})
 }
 
 // replacementOf reads which of runs are replaced against statuses, the latest
@@ -32,16 +60,15 @@ type replacement struct {
 func replacementOf(runs []*gitea.ActionWorkflowRun, statuses []*gitea.Status) replacement {
 	checks := make([]dashboard.Check, len(runs))
 	for i, r := range runs {
-		file, _, _ := strings.Cut(r.Path, "@")
-		if file != "" {
-			checks[i] = dashboard.Check{RunName: file + " " + r.Event, RunNumber: r.RunNumber}
+		if key := workflowKey(r); key != "" {
+			checks[i] = dashboard.Check{RunName: key, RunNumber: r.RunNumber}
 		}
 		if checkStateFromWorkflowStatus(r.Status) == dashboard.CheckCancelled {
 			checks[i].Run = &dashboard.RunFacts{Conclusion: dashboard.CheckConclusionCancelled}
 		}
 	}
 
-	out := replacement{runs: map[int64]bool{}}
+	out := replacement{runs: map[int64]bool{}, outdated: map[[2]int64]bool{}}
 	for i, gone := range dashboard.SupersededRuns(checks) {
 		if gone {
 			out.runs[runs[i].ID] = true
@@ -59,7 +86,67 @@ func (r replacement) dropsRun(run *gitea.ActionWorkflowRun) bool {
 
 // dropsJob reports a job, at position in run's job list, that no longer counts.
 func (r replacement) dropsJob(run *gitea.ActionWorkflowRun, position int) bool {
+	return r.outdated[[2]int64{run.RunNumber, int64(position)}] || r.replacedJob(run, position)
+}
+
+// replacedJob is dropsJob for a job that went with its run.
+func (r replacement) replacedJob(run *gitea.ActionWorkflowRun, position int) bool {
 	return r.runs[run.ID] && !r.standing[[2]int64{run.RunNumber, int64(position)}]
+}
+
+// outdate takes over single jobs a newer run of the same workflow and event
+// reported again, which a partly cancelled run needs: it reads as cancelled, so
+// it replaces no run (#5284). jobs holds the job lists read, by run id. A job
+// that failed goes when a newer one of its name passed and no status points at
+// the older one any more, as one does after it ran again. A job skipped both
+// times goes whatever points at it: Forgejo writes no new status when a job's
+// state and description are unchanged, so the status still names the older one.
+// A job cancelled or not reported since says nothing, and neither does a name
+// two jobs of a run share, as they share a status context too. Nothing goes
+// when the statuses were not read whole.
+func (r replacement) outdate(runs []*gitea.ActionWorkflowRun, jobs map[int64][]*gitea.ActionWorkflowJob) {
+	if r.standing == nil {
+		return
+	}
+	for _, run := range runs {
+		newer := newerRunsOf(run, runs)
+		for name, position := range soleJobs(jobs[run.ID]) {
+			key := [2]int64{run.RunNumber, int64(position)}
+			state := checkStateFromWorkflowStatus(jobs[run.ID][position].Status)
+			var since dashboard.CheckState
+			switch {
+			case state == dashboard.CheckFailure && !r.standing[key]:
+				since = dashboard.CheckSuccess
+			case state == dashboard.CheckSkipped:
+				since = dashboard.CheckSkipped
+			default:
+				continue
+			}
+			if slices.ContainsFunc(newer, func(n *gitea.ActionWorkflowRun) bool {
+				at, ok := soleJobs(jobs[n.ID])[name]
+
+				return ok && !r.replacedJob(n, at) && checkStateFromWorkflowStatus(jobs[n.ID][at].Status) == since
+			}) {
+				r.outdated[key] = true
+			}
+		}
+	}
+}
+
+// soleJobs is the position of each job whose name no other job in jobs has.
+func soleJobs(jobs []*gitea.ActionWorkflowJob) map[string]int {
+	count := map[string]int{}
+	for _, j := range jobs {
+		count[j.Name]++
+	}
+	out := map[string]int{}
+	for position, j := range jobs {
+		if count[j.Name] == 1 {
+			out[j.Name] = position
+		}
+	}
+
+	return out
 }
 
 // current is runs without the replaced ones, whose jobs with no status are not
