@@ -306,7 +306,7 @@ func settledKey(forge Forge, repo string, number int) string {
 // listed instead of leaving every client to wait for the forge to catch up.
 func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
 	a.mu.Lock()
-	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number}, time.Now())
+	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.fetchSeq.Load()}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -346,10 +346,12 @@ func (a *Aggregator) Unsettle(forge Forge, repo string, number int) {
 	a.board, _ = apply(a.board, reopening{forge: forge, repo: repo, number: number}, time.Now())
 }
 
-// settledRemoval is a pull request MarkSettled is holding back, and since when.
+// settledRemoval is a pull request MarkSettled is holding back, and since when:
+// seq as removal has it, at for the settle window.
 type settledRemoval struct {
 	forge Forge
 	repo  string
+	seq   uint64
 	at    time.Time
 }
 

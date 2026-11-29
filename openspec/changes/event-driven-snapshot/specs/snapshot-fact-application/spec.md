@@ -182,10 +182,11 @@ fetch.
 ### Requirement: A removed item stays removed within a bound
 
 A merged or closed pull request or issue SHALL be removed with what is stored
-about it. A read SHALL NOT bring it back until a read that listed its
-repository's items of that kind stops listing it or the settle window passes, and a reopen
-SHALL lift the hold. A read that did not
-list the repository's items of that kind SHALL NOT drop the hold.
+about it. A read SHALL NOT bring it back until a read that began after the
+removal and listed its repository's items of that kind stops listing it, or the
+settle window passes, and a reopen SHALL lift the hold. A read that did not list
+the repository's items of that kind, or that began before the removal, SHALL NOT
+drop the hold.
 
 #### Scenario: Read still lists a merged pull request
 
@@ -198,10 +199,16 @@ list the repository's items of that kind SHALL NOT drop the hold.
   does not list a removed pull request
 - **THEN** the hold stays
 
+#### Scenario: Read begun before the removal
+
+- **WHEN** a read that began before the removal lands without listing the item,
+  inside the settle window
+- **THEN** the hold stays
+
 #### Scenario: Read no longer lists it
 
-- **WHEN** a read that listed the repository's items no longer lists the item
-  and no read of its forge is still behind
+- **WHEN** a read that began after the removal and listed the repository's items
+  no longer lists the item and no read of its forge is still behind
 - **THEN** the held removal is dropped
 
 #### Scenario: Window passes
