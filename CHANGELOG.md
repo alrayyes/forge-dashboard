@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.143.0](https://github.com/alrayyes/forge-dashboard/compare/v9.142.1...v9.143.0) (2026-11-29)
+
+
+### Features
+
+* **api:** return a sign-in to the page it started from ([#5291](https://github.com/alrayyes/forge-dashboard/issues/5291)) ([2871ef8](https://github.com/alrayyes/forge-dashboard/commit/2871ef8426bc26a55f8875f4244b7ab4b5ff7c2e)), closes [#3951](https://github.com/alrayyes/forge-dashboard/issues/3951)
+
 ## [9.142.1](https://github.com/alrayyes/forge-dashboard/compare/v9.142.0...v9.142.1) (2026-11-29)
 
 
