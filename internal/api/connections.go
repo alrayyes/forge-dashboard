@@ -22,6 +22,8 @@ const maxInstanceURLLen = 2048
 type startForgejoConnectionRequest struct {
 	InstanceURL string `json:"instanceUrl"`
 	ClientID    string `json:"clientId"`
+	// ReturnTo is the page the sign-in goes back to; see returnTarget.
+	ReturnTo *string `json:"returnTo"`
 }
 
 // maxClientIDLen caps the Client ID an owner can name.
@@ -80,6 +82,13 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		to, ok := returnTarget(req.ReturnTo)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody("returnTo", returnToProblem))
+
+			return
+		}
+
 		raw := strings.TrimSpace(req.InstanceURL)
 
 		clientID, err := forgejoClientID(r.Context(), deps, strings.TrimSpace(req.ClientID), raw)
@@ -96,12 +105,12 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 		}
 
 		if clientID != "" {
-			writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(raw, clientID)})
+			writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(raw, clientID, to)})
 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.Begin(raw)})
+		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.Begin(raw, to)})
 	}
 }
 
@@ -124,11 +133,11 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 
 		switch {
 		case q.Get("error") != "":
-			redirectSetupError(w, r, setupErrAccessDenied)
+			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrAccessDenied)
 
 			return
 		case state == "" || code == "":
-			redirectSetupError(w, r, setupErrInvalidState)
+			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrInvalidState)
 
 			return
 		}
@@ -136,10 +145,13 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 		// A forge may retire the earlier refresh token as soon as it exchanges a
 		// new code. Settings that can't be read are found out before that.
 		if _, err := loadSettings(r.Context(), deps.SettingsStore); err != nil {
-			redirectSetupError(w, r, setupErrSaveFailed)
+			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrSaveFailed)
 
 			return
 		}
+
+		// Read before FinishWith, which uses the attempt up.
+		to := deps.ForgejoOAuth.ReturnFor(state)
 
 		var creds settings.Credentials
 
@@ -150,13 +162,13 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 			return saveErr
 		})
 		if err != nil {
-			redirectSetupError(w, r, setupErrorFor("forgejo", err))
+			redirectSignInError(w, r, to, forgejoForge, setupErrorFor(forgejoForge, err))
 
 			return
 		}
 
 		deps.Service.Ensure(deps.AppContext, deps.BuildSources(creds))
-		http.Redirect(w, r, setupPath, http.StatusSeeOther)
+		redirectSignedIn(w, r, to)
 	}
 }
 

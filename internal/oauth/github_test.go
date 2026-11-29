@@ -254,7 +254,7 @@ func newGitHubConn(t *testing.T, gh *fakeGitHub, store *ghTokens) *oauth.GitHub 
 func ghBegin(t *testing.T, conn *oauth.GitHub, gh *fakeGitHub) url.Values {
 	t.Helper()
 
-	u, err := url.Parse(conn.Begin())
+	u, err := url.Parse(conn.Begin(oauth.ReturnSetup))
 	require.NoError(t, err)
 	gh.setChallenge(u.Query().Get("code_challenge"))
 
@@ -266,7 +266,7 @@ func TestGitHub_Begin_SendsTheBrowserToGitHubWithPKCEStateAndTheExactRedirect(t 
 
 	gh := newFakeGitHub(t)
 	conn := newGitHubConn(t, gh, &ghTokens{})
-	u, err := url.Parse(conn.Begin())
+	u, err := url.Parse(conn.Begin(oauth.ReturnSetup))
 	require.NoError(t, err)
 
 	assert.Equal(t, gh.server.URL+"/login/oauth/authorize", u.Scheme+"://"+u.Host+u.Path)
@@ -654,7 +654,7 @@ func TestGitHub_TokenRequests_NeverFollowARedirect(t *testing.T) {
 
 	conn := oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghRedirect, &ghTokens{},
 		oauth.GitHubURLs{Web: redirecting.URL, API: redirecting.URL})
-	u, err := url.Parse(conn.Begin())
+	u, err := url.Parse(conn.Begin(oauth.ReturnSetup))
 	require.NoError(t, err)
 
 	_, err = conn.Finish(t.Context(), u.Query().Get("state"), "good-code")

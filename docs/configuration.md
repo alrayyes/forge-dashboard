@@ -191,9 +191,10 @@ To turn it on:
    `/api/v1/connections/forgejo/callback`, for example
    `https://dash.example.com/api/v1/connections/forgejo/callback`. The match is
    exact, so a different scheme, host or port is refused.
-   The same redirect lands on the [first-login setup page](accounts.md#first-login-setup)
-   when the link is made or fails (`/setup`, with `?error=<code>` after a
-   failure).
+   When the link is made or fails, the browser goes back to the
+   [first-login setup page](accounts.md#first-login-setup) (`/setup`, with
+   `?error=<code>` after a failure), or to the Settings page if the sign-in was
+   started to end there.
 3. Set `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` and restart.
    With either missing the feature stays off and `forgejoOAuthConfigured` in
    `GET /api/v1/settings` is `false`.
@@ -240,8 +241,9 @@ To turn it on, on the App's settings page:
    `https://dash.example.com/api/v1/connections/github/callback`. The match is
    exact, so a different scheme, host or port is refused.
    After the sign-in the browser is sent to `/setup`, with `?error=<code>` after
-   a failure. Set `GITHUB_APP_SLUG` so that page can link to the App's install
-   page.
+   a failure, or to the Settings page if the sign-in was
+   [started to end there](accounts.md#first-login-setup). Set
+   `GITHUB_APP_SLUG` so the setup page can link to the App's install page.
 3. Leave **Expire user authorization tokens** on. GitHub then issues a token
    that lasts eight hours with a refresh token, and the dashboard relies on it.
 4. Set `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` and restart. With
@@ -264,8 +266,9 @@ the installation ID stay.
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.
 After someone installs the App, GitHub sends the browser there with the new
-installation's ID. The dashboard doesn't trust that ID: it stores it, with the
-account it belongs to, only when it appears in the linked account's own
+installation's ID, and the dashboard sends it on to `/setup`, wherever you
+started installing it. The dashboard doesn't trust that ID: it stores it,
+with the account it belongs to, only when it appears in the linked account's own
 installations (`GET /user/installations`). With no linked account, or an ID
 that isn't listed, nothing is stored. Each installation is one row, so you
 never paste an ID. Reads use every enabled installation, each with its own

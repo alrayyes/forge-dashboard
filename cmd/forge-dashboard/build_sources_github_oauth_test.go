@@ -214,7 +214,7 @@ func TestVisibleRepos_ARelinkAsAnotherUserIsNotFilteredByTheOldUsersList(t *test
 
 	require.NoError(t, conn.Disconnect(t.Context()))
 	f.setLogin("bob")
-	state, err := url.Parse(conn.Begin())
+	state, err := url.Parse(conn.Begin(oauth.ReturnSetup))
 	require.NoError(t, err)
 	_, err = conn.Finish(t.Context(), state.Query().Get("state"), "code")
 	require.NoError(t, err)

@@ -72,7 +72,13 @@ func newFlow(t *testing.T, f *fakeForge, now func() time.Time) *oauth.Flow {
 func begin(t *testing.T, flow *oauth.Flow) url.Values {
 	t.Helper()
 
-	u, err := url.Parse(flow.Begin())
+	return beginTo(t, flow, oauth.ReturnSetup)
+}
+
+func beginTo(t *testing.T, flow *oauth.Flow, to oauth.ReturnTo) url.Values {
+	t.Helper()
+
+	u, err := url.Parse(flow.Begin(to))
 	require.NoError(t, err)
 
 	return u.Query()
@@ -203,7 +209,7 @@ func TestFlow_BeginWith_SendsTheBrowserToTheNamedInstanceAndRemembersIt(t *testi
 	raw := flow.BeginWith(oauth2.Endpoint{
 		AuthURL:  "https://git.example.com/login/oauth/authorize",
 		TokenURL: forge.server.URL + "/login/oauth/access_token",
-	}, "https://git.example.com")
+	}, "https://git.example.com", oauth.ReturnSetup)
 	u, err := url.Parse(raw)
 	require.NoError(t, err)
 	assert.Equal(t, "git.example.com", u.Host)

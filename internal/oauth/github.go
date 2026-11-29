@@ -81,8 +81,8 @@ func (g *GitHub) Configured() bool {
 
 // Begin starts a sign-in and returns the consent page URL. No scope is sent: a
 // GitHub App's user token is limited by the App's own permissions.
-func (g *GitHub) Begin() string {
-	return g.flow.Begin()
+func (g *GitHub) Begin(to ReturnTo) string {
+	return g.flow.Begin(to)
 }
 
 // Finish completes the sign-in the browser returns from. It checks the state
