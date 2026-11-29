@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.144.0](https://github.com/alrayyes/forge-dashboard/compare/v9.143.3...v9.144.0) (2026-11-29)
+
+
+### Features
+
+* **connections:** remove everything saved for a forge on disconnect ([#5300](https://github.com/alrayyes/forge-dashboard/issues/5300)) ([0a3d96f](https://github.com/alrayyes/forge-dashboard/commit/0a3d96fe1e5b3641a7be5e4f3dc841b6c9483e26))
+
 ## [9.143.3](https://github.com/alrayyes/forge-dashboard/compare/v9.143.2...v9.143.3) (2026-11-29)
 
 
