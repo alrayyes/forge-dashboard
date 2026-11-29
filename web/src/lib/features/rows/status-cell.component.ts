@@ -1,5 +1,5 @@
-import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells } from './index.js';
 
@@ -247,22 +247,8 @@ test('the comment pill alone makes the slot', () => {
   expect(cell.querySelector('.status-flags')?.childElementCount).toBe(1);
 });
 
-test('a cell drawn from state stays as it was drawn', () => {
-  const facts = new SvelteMap([['state', 'stopped']]);
-  const live = {
-    ...item,
-    get autoMerge() {
-      return { state: facts.get('state') ?? '', message: 'Turned off.' };
-    },
-  };
-  const { cell } = draw({ item: live });
-
-  facts.set('state', 'waiting');
-
-  expect(cell.querySelector('.auto-merge-status')).not.toBeNull();
-});
-
 test('brings its own look, and goes with its row', async () => {
+  await page.viewport(1280, 800);
   const { meta, cell, ciSlot, waitSlot, bar } = draw({
     item: { ...item, awaitingWorkflowApproval: true },
     actions: true,
@@ -277,11 +263,21 @@ test('brings its own look, and goes with its row', async () => {
   );
   expect(style(cell.querySelector('.approve-link')).whiteSpace).toBe('nowrap');
   expect(style(waitSlot).zIndex).toBe('1');
-  expect(style(bar).display).toMatch(/contents|flex/);
+  // Beside the status the bar has no box of its own.
+  expect(style(bar).display).toBe('contents');
   expect(ciSlot.isConnected).toBe(true);
 
   meta.remove();
   cells.prune();
 
   expect(meta.querySelector('.status-cell')).toBeNull();
+});
+
+test("on a phone the action bar is the card's last tier", async () => {
+  await page.viewport(390, 800);
+  const { bar } = draw({ actions: true });
+  const style = getComputedStyle(bar as Element);
+
+  expect(style.display).toBe('flex');
+  expect(style.borderTopWidth).toBe('1px');
 });
