@@ -45,7 +45,7 @@ func TestWebhookChange(t *testing.T) {
 		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "main", ""))},
 		// GitHub doesn't say what an edited rule covered before, so none is named.
 		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "", ""))},
-		"repository renamed":     {`{"action":"renamed",` + repo + `}`, relisted},
+		"repository renamed":     {`{"action":"renamed","changes":{},"sender":{},"organization":{},"installation":{},"enterprise":{},` + repo + `}`, relisted},
 		"repository transferred": {`{"action":"transferred",` + repo + `}`, relisted},
 		"repository archived":    {`{"action":"archived",` + repo + `}`, relisted},
 		"repository unarchived":  {`{"action":"unarchived",` + repo + `}`, relisted},
@@ -81,6 +81,12 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 		`{"action":"transferred","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		// Other subjects share a repository delivery's action names.
+		`{"action":"deleted","starred_at":null,"sender":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"deleted","label":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"deleted","milestone":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"transferred","discussion":{},"changes":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"deleted","hook_id":1,"hook":{},"repository":{"full_name":"o/r"}}`,
 		`{"ref":"refs/heads/main","before":"1","after":"2"}`,
 		`not json`,
 	} {

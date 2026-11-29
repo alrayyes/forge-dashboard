@@ -46,8 +46,6 @@ type webhookBody struct {
 	Rule *struct {
 		Name string `json:"name"`
 	} `json:"rule"`
-	Issue       json.RawMessage `json:"issue"`
-	PullRequest json.RawMessage `json:"pull_request"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
 }
@@ -77,7 +75,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
 			addFact(&c, dashboard.FactPush, branch, "")
 		}
-	case p.relists():
+	case relists(p.Action, body):
 		c.Relisted = true
 	default:
 		return dashboard.RepoChange{}, false
@@ -132,19 +130,33 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 	addFact(c, dashboard.FactBranchRule, name, "")
 }
 
-// relists reports whether a delivery with no subject of its own is a repository
-// one that changes which repositories there are. Issues and pull requests share
-// some of its action names.
-func (p *webhookBody) relists() bool {
-	if p.Issue != nil || p.PullRequest != nil {
-		return false
-	}
-	switch p.Action {
+// repositoryKeys are the top-level keys a repository delivery can have.
+var repositoryKeys = map[string]bool{
+	"action": true, "changes": true, "repository": true, "sender": true,
+	"organization": true, "installation": true, "enterprise": true,
+}
+
+// relists reports whether a delivery is a repository one that changes which
+// repositories there are. Stars, labels, discussions and more share its action
+// names, so it is told by having no subject but the repository: any other key
+// rules it out.
+func relists(action string, body []byte) bool {
+	switch action {
 	case "renamed", "transferred", "archived", "unarchived", "deleted":
-		return true
 	default:
 		return false
 	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(body, &keys); err != nil {
+		return false
+	}
+	for key := range keys {
+		if !repositoryKeys[key] {
+			return false
+		}
+	}
+
+	return true
 }
 
 // addTo records a ruleset change. Which branches a ruleset covers takes its
