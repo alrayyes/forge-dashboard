@@ -4,6 +4,7 @@
     ForgejoAppGuide,
     ForgejoSignIn,
     GitHubSignIn,
+    takeInstallReturn,
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import {
@@ -63,6 +64,13 @@
   }
 
   onMount(() => {
+    // An app install started from Settings ends here too, because GitHub has
+    // one address for it. Send the person back.
+    const back = takeInstallReturn();
+    if (back) {
+      window.location.replace(back);
+      return;
+    }
     const query = parseSetupQuery(window.location.search);
     if (query.error) failure = setupErrorMessage(query.error);
     installRequested = query.installRequested;

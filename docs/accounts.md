@@ -249,8 +249,30 @@ A sign-in can also be started to end on the Settings page: send
 `github` or `forgejo`. The only values are `setup`, the default, and
 `settings`; it is not a URL, and anything else is refused. The server remembers
 it with the pending sign-in and ignores whatever the callback URL says, so an
-expired or already used sign-in ends on `/setup?error=<code>`. The Settings
-page does not show the error yet.
+expired or already used sign-in ends on `/setup?error=<code>`.
+
+## Connecting from Settings
+
+**Settings, Connections** shows on each forge's card whether you're signed in,
+and offers a sign-in where you aren't. You don't need the setup page for it.
+
+- **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
+  deployment's [GitHub App sign-in](configuration.md#github-account-sign-in);
+  without it the card says so. If you're signed in and the App isn't installed,
+  the card offers to install it. GitHub always comes back to `/setup` from
+  there, so the browser notes that Settings started it and `/setup` sends you
+  back. A browser that blocks session storage stays on `/setup`.
+- **Forgejo**: type the instance address and the Client ID of an app you
+  register there, as on the setup page, then **Connect Forgejo**. Where the
+  deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
+  Client ID can stay empty. While an account is connected the **Instance URL**
+  field is read-only.
+- **A failed sign-in** is named on the card of the forge it was for.
+- A forge that reads with a saved token or App installation says so, and still
+  offers the sign-in.
+
+These buttons don't save the rest of the form. Disconnecting and signing in
+again have no controls here yet.
 
 ## Credentials
 

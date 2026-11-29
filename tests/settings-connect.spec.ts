@@ -1,0 +1,161 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { linkedSetupFacts } from './fixtures';
+import { test } from './server-fixture';
+
+// Connecting a forge from Settings -> Connections (#3951). What each card says
+// and sends is web/src/lib/features/connections/; what only a browser can show
+// is here: the app layout's gate, the real page around the cards, and the way
+// back through /setup after a GitHub App install.
+
+const notAuthorized = {
+  ...linkedSetupFacts,
+  github: {
+    ...linkedSetupFacts.github,
+    authorized: false,
+    account: '',
+    installations: [],
+    repositoryCount: 0,
+  },
+};
+
+const notInstalled = {
+  ...notAuthorized,
+  github: { ...notAuthorized.github, authorized: true, account: 'octo-demo' },
+};
+
+async function answerSetup(page: Page, facts: typeof linkedSetupFacts) {
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) => route.fulfill({ json: facts }),
+  );
+}
+
+// The test server has no GitHub App and no connection, so what the server says
+// about those is laid over its own settings answer.
+async function answerSettings(page: Page, over: Record<string, unknown>) {
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), ...over },
+      });
+    },
+  );
+}
+
+async function expectNoViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+}
+
+const card = (page: Page, forge: 'GitHub' | 'Forgejo') =>
+  page.locator('.card').filter({
+    has: page.getByRole('heading', { level: 2, name: forge, exact: true }),
+  });
+
+for (const [width, scheme] of [
+  [390, 'light'],
+  [1280, 'dark'],
+] as const) {
+  test(`a failed sign-in with nothing linked stays on Settings and connecting returns there, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    // The real setup answer, nothing linked, which sends other pages away.
+    await page.route(
+      (url) => url.pathname === '/api/v1/setup',
+      (route) => route.continue(),
+    );
+    await answerSettings(page, { githubOAuthConfigured: true });
+    let sent: unknown;
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/github',
+      (route) => {
+        sent = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=github#connections`,
+          },
+        });
+      },
+    );
+
+    await page.goto(
+      '/settings.html?error=access_denied&forge=forgejo#connections',
+    );
+    await expect(card(page, 'Forgejo').getByRole('alert')).toContainText(
+      'cancelled or denied',
+    );
+    await expect(page).toHaveURL(/\/settings\.html#connections$/);
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL(/\/settings\.html/);
+    await expectNoViolations(page);
+
+    await page.getByRole('button', { name: 'Connect GitHub' }).click();
+    await expect(card(page, 'GitHub').getByRole('alert')).toContainText(
+      'cancelled or denied',
+    );
+    expect(sent).toEqual({ returnTo: 'settings' });
+  });
+}
+
+test('an app install started on Settings comes back to Settings from /setup', async ({
+  page,
+}) => {
+  await answerSetup(page, notInstalled);
+  await answerSettings(page, {
+    githubOAuthConfigured: true,
+    githubOAuthConnected: true,
+    githubLogin: 'octo-demo',
+  });
+  // Stands in for GitHub, which sends a finished or requested install to the
+  // App's one Setup URL.
+  await page.route(notInstalled.github.installUrl, (route) =>
+    route.fulfill({
+      status: 302,
+      headers: {
+        location: `${new URL(page.url()).origin}/setup?install=requested`,
+      },
+    }),
+  );
+  await page.goto('/settings.html#connections');
+  await page.getByRole('link', { name: 'Install the app' }).click();
+
+  await expect(
+    page.getByText('Waiting for an organization owner to approve the install.'),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\.html#connections$/);
+  await expectNoViolations(page);
+
+  // The note is spent: /setup now shows itself.
+  await page.goto('/setup');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set up your board' }),
+  ).toBeVisible();
+});
+
+test("a connected Forgejo's instance address cannot be edited", async ({
+  page,
+}) => {
+  await answerSettings(page, {
+    forgejoOAuthConnected: true,
+    forgejoUsername: 'octo-demo',
+    forgejoUrl: 'https://git.example.com',
+  });
+  await page.goto('/settings.html#connections');
+
+  await expect(
+    page.getByText('Connected as octo-demo on git.example.com'),
+  ).toBeVisible();
+  const address = page.getByRole('textbox', { name: 'Instance URL' });
+  await expect(address).toHaveValue('https://git.example.com');
+  await expect(address).not.toBeEditable();
+  await expect(address).toBeEnabled();
+  await expectNoViolations(page);
+});

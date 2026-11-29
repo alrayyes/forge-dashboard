@@ -172,13 +172,14 @@ no budget, so nothing is held back there. See [Rate limits](rate-limits.md).
 
 ## Forgejo OAuth
 
-Instead of pasting a Forgejo token you can link your account from Settings. The
+Instead of pasting a Forgejo token you can link your account
+[from Settings](accounts.md#connecting-from-settings). The
 dashboard then holds a short-lived access token and a refresh token, encrypted
 with the same key as the other saved credentials, and renews the pair itself.
 Without these variables an owner can still link an account from the
-[setup page](accounts.md#first-login-setup), with the Client ID of an OAuth app
-they register on their own Forgejo (**Confidential client** turned off). The Client
-ID is public and is kept so refreshes can name it.
+[setup page](accounts.md#first-login-setup) or Settings, with the Client ID of
+an OAuth app they register on their own Forgejo (**Confidential client** turned
+off). The Client ID is public and is kept so refreshes can name it.
 
 A linked account is used in place of a pasted token.
 [Disconnecting](accounts.md#disconnecting) removes everything saved for
@@ -222,17 +223,17 @@ token expires. Sign in again.
 
 While an account is linked, saving settings can't change the Forgejo instance
 URL: the token belongs to that instance and is never sent anywhere else. To
-move to another instance, sign in to it, or disconnect first. The Settings
-screen for this is not built yet; the flow is available through the
-[API](api.md) (`POST /api/v1/connections/forgejo`).
+move to another instance, sign in to it, or disconnect first. Settings can't
+do either yet for a linked account; use the [API](api.md)
+(`POST /api/v1/connections/forgejo`, or `DELETE` on the same path).
 
 ## GitHub account sign-in
 
 Instead of pasting a personal access token you can link your GitHub account
-from Settings, through the same GitHub App as
-[GitHub App support](#github-app-support). The dashboard holds a user token and
-a refresh token, encrypted with the same key as the other saved credentials,
-and renews the pair itself.
+[from Settings](accounts.md#connecting-from-settings), through the same GitHub
+App as [GitHub App support](#github-app-support).
+The dashboard holds a user token and a refresh token, encrypted with the same
+key as the other saved credentials, and renews the pair itself.
 
 To turn it on, on the App's settings page:
 
@@ -268,20 +269,21 @@ GitHub, the saved token and installations included.
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.
 After someone installs the App, GitHub sends the browser there with the new
 installation's ID, and the dashboard sends it on to `/setup`, wherever you
-started installing it. The dashboard doesn't trust that ID: it stores it,
-with the account it belongs to, only when it appears in the linked account's own
-installations (`GET /user/installations`). With no linked account, or an ID
-that isn't listed, nothing is stored. Each installation is one row, so you
-never paste an ID. Reads use every enabled installation, each with its own
-installation token, and the results are merged into one GitHub board. If one
-installation fails to read, the others still load, its last rows stay on the
-board, and the health response names it under `failedInstallations`. All the
-installations share the App's one private key, so a key that can't be read
-fails them all together: the dashboard then falls back to a saved token, and
-with none it reports GitHub as unreachable. A repo is read through
-one installation: if two see the same repo, the first one added keeps it. An
-action on a repo no installation has reported yet is refused with a 404. The
-"waiting for owner approval" state and the Settings screen are not built yet.
+started installing it. The page itself returns you to Settings if you started
+there. The dashboard doesn't trust that ID: it stores it, with the account it
+belongs to, only when it appears in the linked account's own installations
+(`GET /user/installations`). With no linked account, or an ID that isn't
+listed, nothing is stored. Each installation is one row, so you never paste an
+ID. Reads use every enabled installation, each with its own installation token,
+and the results are merged into one GitHub board. If one installation fails to
+read, the others still load, its last rows stay on the board, and the health
+response names it under `failedInstallations`. All the installations share the
+App's one private key, so a key that can't be read fails them all together: the
+dashboard then falls back to a saved token, and with none it reports GitHub as
+unreachable. A repo is read through one installation: if two see the same repo,
+the first one added keeps it. An action on a repo no installation has reported
+yet is refused with a 404. Right after you ask an organization owner to approve
+the App, `/setup` and Settings show it as waiting.
 
 **Keeping the list current.** Point the App's webhook at the dashboard's GitHub
 webhook URL, with the same secret (see [webhooks.md](webhooks.md)), and
@@ -324,9 +326,6 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
   keep using the installation's token. A GitHub App's user token reaches only
   the repos where the App is installed, so with no installation the dashboard
   may find few or none.
-
-The Settings screen for connecting is not built; the flow is available through
-the [API](api.md) (`POST /api/v1/connections/github`).
 
 ## GitHub App support
 

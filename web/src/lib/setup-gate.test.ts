@@ -64,6 +64,49 @@ describe('boardNeedsSetup', () => {
     ).toBe(true);
   });
 
+  test('Settings reached from a failed or pending sign-in keeps the person there', async () => {
+    for (const search of ['?error=access_denied', '?install=requested']) {
+      expect(
+        await boardNeedsSetup(answering(unlinked), {
+          pathname: '/settings.html',
+          search,
+        }),
+      ).toBe(false);
+    }
+    // The same query anywhere else, or Settings without one, still goes.
+    expect(
+      await boardNeedsSetup(answering(unlinked), {
+        pathname: '/pull-requests.html',
+        search: '?error=access_denied',
+      }),
+    ).toBe(true);
+    expect(
+      await boardNeedsSetup(answering(unlinked), {
+        pathname: '/settings.html',
+        search: '',
+      }),
+    ).toBe(true);
+  });
+
+  test('Settings with GitHub signed in but not installed stays, so it can offer the install', async () => {
+    const signedIn = {
+      ...unlinked,
+      github: { ...unlinked.github, authorized: true },
+    };
+    expect(
+      await boardNeedsSetup(answering(signedIn), {
+        pathname: '/settings',
+        search: '',
+      }),
+    ).toBe(false);
+    expect(
+      await boardNeedsSetup(answering(signedIn), {
+        pathname: '/',
+        search: '',
+      }),
+    ).toBe(true);
+  });
+
   test('settings that cannot be read: no, an upgraded owner is not bounced', async () => {
     expect(await boardNeedsSetup(answering(unlinked, {}, false))).toBe(false);
   });
