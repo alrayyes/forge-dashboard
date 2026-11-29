@@ -461,9 +461,16 @@ any other Forgejo call, so a `429` on it counts as rate limiting. A rerun click
 reads the version again under its own request when the answer has gone stale,
 and does so before it asks for anything else. A rerun then costs one request to
 find the pull request, one to list the Actions runs, one to list the jobs of each
-failed run, and one `POST` per failed job. A failed run with a newer run of its
-workflow on the commit also costs a read of the statuses on that commit and,
-when the newer run was cancelled, a listing of the jobs of both.
+cancelled run on the commit that wasn't replaced, to see whether one failed, one
+to list the jobs of each run it reruns, and one `POST` per failed job. A failed
+run, a replaced cancelled one, or a cancelled one with a failed job, that has a
+newer run of its workflow on the commit also costs a read of the statuses on that
+commit. A replaced cancelled run has its jobs listed only when a failure status
+points at it, or when the statuses can't be read in full. When the newer run was
+cancelled, a failed run or one with a failed job also costs a listing of the jobs
+of both. A run's jobs are listed once to find the failures, however many of those
+reasons ask for them. The bulk control's check for something to rerun costs the
+same up to there.
 A run with two or more failed jobs
 lists its jobs once more before each job after the first, because Forgejo
 restarts the jobs that need a rerun job and refuses to rerun one that is
