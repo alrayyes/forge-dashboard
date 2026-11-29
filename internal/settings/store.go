@@ -187,6 +187,25 @@ func (s *Store) Init(ctx context.Context) error {
 // Set replaces the entire credential row — a Settings save is always
 // a full form submit, not a partial patch.
 func (s *Store) Set(ctx context.Context, c Credentials) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: save credentials: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := s.writeCredentials(ctx, tx, c); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: save credentials: %w", err)
+	}
+
+	return nil
+}
+
+// writeCredentials is Set inside the caller's transaction.
+func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) error {
 	encGitHubToken, err := s.cipher.Encrypt(c.GitHubToken)
 	if err != nil {
 		return err
@@ -201,13 +220,7 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 		return fmt.Errorf("settings: encode ignored titles: %w", err)
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("settings: save credentials: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx, `
+	_, err = q.ExecContext(ctx, `
 		INSERT INTO settings
 			(id, github_token, github_username, forgejo_url, forgejo_token, forgejo_username, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, github_app_installation_id, updated_at)
 		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -231,15 +244,7 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 		return fmt.Errorf("settings: save credentials: %w", err)
 	}
 
-	if err := syncSavedInstallation(ctx, tx, c.GitHubAppInstallationID); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("settings: save credentials: %w", err)
-	}
-
-	return nil
+	return syncSavedInstallation(ctx, q, c.GitHubAppInstallationID)
 }
 
 // Get returns ErrNotFound when no credentials were ever saved.

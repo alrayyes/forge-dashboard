@@ -289,7 +289,8 @@ and puts focus on that input. The page holds no copy of those rules.
   ([setup](configuration.md#github-account-sign-in)). The user token renews
   itself and is stored encrypted. It is never in `GET /api/v1/settings`, which
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
-  `githubLogin`. Disconnect asks GitHub to revoke the App's grant, so the
+  `githubLogin`. Signing in again replaces the link without disconnecting
+  first. Disconnect asks GitHub to revoke the App's grant, so the
   access and refresh token stop working at once, then removes the link and
   leaves a saved token and the installation alone. If GitHub can't be reached
   or refuses, the link is still removed, Settings is told the grant was not
@@ -329,9 +330,11 @@ scope(s): [read:user]`, before it was added to the token.
   instance until you remove it under Settings, Applications, Authorized OAuth2
   Applications. Tokens are stored encrypted and are never in
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
-  `forgejoOAuthConnected`. The instance URL is locked while linked. A
-  pasted token saved for a different instance is cleared when you link, since
-  it was issued for another host.
+  `forgejoOAuthConnected`. Signing in again replaces the link without
+  disconnecting first. Saving settings can't change the instance URL while
+  linked; signing in to another instance moves the link there. A pasted token
+  saved for a different instance is cleared when you link, since it was issued
+  for another host.
 - **Username only** (token left blank, instance URL still set): shows
   that account's public repositories on the configured instance,
   unauthenticated — same trade-off as GitHub's username mode. Verified

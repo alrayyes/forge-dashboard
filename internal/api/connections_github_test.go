@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -35,6 +36,7 @@ type fakeGitHubHost struct {
 	challenge string
 	grants    int
 	grantCode int
+	exchanges int         // codes exchanged, so each sign-in gets its own pair
 	down      atomic.Bool // set by hangUp
 }
 
@@ -66,9 +68,10 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 
 			return
 		}
+		f.exchanges++
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"access_token": ghAccessTok, "refresh_token": ghRefreshTok, "token_type": "bearer",
+			"access_token": pairToken(ghAccessTok, f.exchanges), "refresh_token": pairToken(ghRefreshTok, f.exchanges), "token_type": "bearer",
 			"expires_in": 28800, "refresh_token_expires_in": 15811200,
 		})
 	})
@@ -84,7 +87,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/user", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+ghAccessTok {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)
 
 			return
@@ -92,7 +95,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 		_ = json.NewEncoder(w).Encode(map[string]string{"login": "octocat"})
 	})
 	mux.HandleFunc("/user/installations", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+ghAccessTok {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)
 
 			return
@@ -122,6 +125,7 @@ type ghConnFixture struct {
 	gh     *fakeGitHubHost
 	db     *sql.DB
 	builds *atomic.Int32
+	store  *settingspkg.Store
 }
 
 func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
@@ -129,12 +133,14 @@ func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
 
 	gh := newFakeGitHubHost(t)
 	builds := &atomic.Int32{}
+	var store *settingspkg.Store
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
 		builds.Add(1)
 
 		return nil
 	}, false, 0,
 		func(d *api.Deps) {
+			store = d.SettingsStore
 			if configured {
 				d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 					oauth.GitHubURLs{Web: gh.server.URL, API: gh.server.URL})
@@ -142,7 +148,7 @@ func newGHConnFixture(t *testing.T, configured bool) *ghConnFixture {
 		})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	return &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db, builds: builds}
+	return &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db, builds: builds, store: store}
 }
 
 func (c *ghConnFixture) start(t *testing.T) (int, map[string]any, http.Header) {
@@ -360,16 +366,6 @@ func ghDisconnect(t *testing.T, c *ghConnFixture) int {
 	defer func() { _ = resp.Body.Close() }()
 
 	return resp.StatusCode
-}
-
-func TestGitHubConnectionsStart_WhileConnected_Is409(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.connect(t)
-	status, _, _ := c.start(t)
-
-	assert.Equal(t, http.StatusConflict, status)
 }
 
 func TestGitHubConnectionsDelete_DeletesThePairAndLeavesTheOtherSettingsAlone(t *testing.T) {

@@ -87,6 +87,10 @@ type fakeForgejo struct {
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
+	// gate, when set, holds every refresh call at the token endpoint until it
+	// is closed. entered is closed when the first one arrives.
+	gate    chan struct{}
+	entered chan struct{}
 }
 
 func newFakeForgejo(t *testing.T) *fakeForgejo {
@@ -108,6 +112,18 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 }
 
 func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	gate, entered := f.gate, f.entered
+	f.mu.Unlock()
+	if gate != nil && r.PostFormValue("grant_type") == "refresh_token" {
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		<-gate
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 

@@ -17,24 +17,11 @@ const githubForge = "github"
 
 // handleGitHubConnectionStart answers POST /api/v1/connections/github.
 func handleGitHubConnectionStart(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
 		if !deps.GitHubOAuth.Configured() {
 			writeJSON(w, http.StatusBadRequest, errorBody("this server has no GitHub App OAuth client configured"))
-
-			return
-		}
-
-		connected, err := deps.SettingsStore.HasOAuthToken(r.Context(), githubForge)
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
-
-			return
-		}
-
-		if connected {
-			writeJSON(w, http.StatusConflict, errorBody("a GitHub account is already connected; disconnect it first"))
 
 			return
 		}

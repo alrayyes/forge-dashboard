@@ -18,14 +18,17 @@ import (
 func newPublicConnFixture(t *testing.T) *connFixture {
 	t.Helper()
 
+	c := &connFixture{forge: newFakeForgejoInstance(t)}
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
+			c.store, c.conn = d.SettingsStore, d.ForgejoOAuth
 		})
-	cookie, _, _ := registerViaRealCeremony(t, srv)
+	c.srv, c.db = srv, db
+	c.cookie, _, _ = registerViaRealCeremony(t, srv)
 
-	return &connFixture{srv: srv, cookie: cookie, forge: newFakeForgejoInstance(t), db: db}
+	return c
 }
 
 // setupErrorOf is the error code a callback put in its redirect to /setup.

@@ -87,7 +87,8 @@ func (g *GitHub) Begin() string {
 
 // Finish completes the sign-in the browser returns from. It checks the state
 // and PKCE verifier, exchanges the code, reads the account's login, and only
-// then stores the pair. On any error nothing has been stored.
+// then stores the pair over any earlier one. On any error an earlier link is
+// still the one in use.
 func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, err error) {
 	token, err := g.flow.Complete(ctx, state, code)
 	if err != nil {
@@ -102,14 +103,14 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	g.gen++
-	g.source, g.login = nil, ""
-
 	if err := g.store.SaveOAuthToken(ctx, githubForge, g.urls.Web, token); err != nil {
 		return "", fmt.Errorf("oauth: store token: %w", err)
 	}
 
-	g.login = login
+	// Only now is an earlier link gone. After a failed save a refresh of its
+	// pair, already under way, still has to be stored: it has spent the old one.
+	g.gen++
+	g.source, g.login = nil, login
 
 	return login, nil
 }
