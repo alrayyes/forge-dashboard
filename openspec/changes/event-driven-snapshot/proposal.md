@@ -22,7 +22,8 @@ less forge budget is a likely benefit, not the goal.
   detected. Every disagreement it finds is counted.
 - Facts are compared with later fetches before they are ever shown. A kind of
   event is trusted one at a time; the rest keeps today's behaviour.
-- Actions such as merge confirm with the forge first.
+- An action's result is applied only after the forge accepts it.
+- Both webhooks subscribe to the events the board's data needs.
 
 ## Capabilities
 
@@ -42,15 +43,17 @@ less forge budget is a likely benefit, not the goal.
 ## Impact
 
 - `internal/dashboard` (snapshot, aggregator, debounce, CI poll),
-  `internal/api/webhooks.go`, `internal/github`, `internal/forgejo`, saved
-  snapshot data, `api/openapi.yaml` where doubtful or unknown values appear.
+  `internal/api/webhooks.go`, `internal/github`, `internal/forgejo`,
+  `internal/settings` (saved snapshot data), `api/openapi.yaml` where doubtful
+  or unknown values appear.
+- Existing webhooks and GitHub App settings need the new events and permissions.
 - Builds on `cut-forge-api-budget` (debounce, incremental refresh, refresh
-  scheduling). Reconcile the two before writing specs.
+  scheduling). Reconcile the two before writing specs, including the catch-up
+  after a rest, which that change calls incremental and the code runs as full.
 - Starts after `split-frontend-by-feature`. That change already owns the
   forge-agnostic frontend (its section 4); this one does not plan a second
-  version. One addition to carry into it: the API should send the answer for a
-  row (allowed actions, auto-merge state, whether a log is available) rather
-  than a capability flag the page has to interpret.
+  version. It also has the API send answers per row instead of capability flags
+  (#5235, #5236, #5248), which this one relies on.
 
 ## Out of scope
 
