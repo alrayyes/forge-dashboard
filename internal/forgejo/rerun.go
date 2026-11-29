@@ -168,8 +168,9 @@ var errNothingToRerunOnBranch = errors.New("no failed job to rerun on this branc
 // RerunFailedDefaultBranchChecks implements dashboard.DefaultBranchRerunner: it
 // asks Forgejo to rerun the failed jobs of every failed Actions run on the
 // newest commit of owner/name's default branch that has one, the commit the
-// Main branches row reports. The row names the branch, so the repository isn't
-// read to learn it.
+// Main branches row reports. Only the runs that row goes by count
+// (shownBranchRuns), so a run a newer one replaced stays as it is. The row
+// names the branch, so the repository isn't read to learn it.
 func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name, defaultBranch string) error {
 	if err := c.rerunBlocked(ctx); err != nil {
 		return err
@@ -177,16 +178,12 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 	c = c.withContext(ctx)
 	var failed []failedRun
 	if defaultBranch != "" {
-		runs, err := c.branchRunsList(ctx, dashboard.RepoRef{
+		var err error
+		failed, err = c.failedRunsOfBranch(ctx, dashboard.RepoRef{
 			FullName: owner + "/" + name, Owner: owner, Name: name, DefaultBranch: defaultBranch,
-		}, true)
+		})
 		if err != nil {
 			return err
-		}
-		for _, run := range runs {
-			if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
-				failed = append(failed, failedRun{id: run.ID})
-			}
 		}
 	}
 	if len(failed) == 0 {
@@ -201,6 +198,28 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 	}
 
 	return nil
+}
+
+// failedRunsOfBranch is the failed runs among those repo's row shows. Only a run
+// listed as running needs its jobs read to be graded (settledRuns).
+func (c *Client) failedRunsOfBranch(ctx context.Context, repo dashboard.RepoRef) ([]failedRun, error) {
+	runs, err := c.branchRunsList(ctx, repo, true)
+	if err != nil {
+		return nil, err
+	}
+	going := slices.DeleteFunc(slices.Clone(runs), func(r *branchRun) bool {
+		return checkStateFromWorkflowStatus(r.Status) != dashboard.CheckRunning
+	})
+	jobs, cut := c.runJobs(ctx, repo, going)
+
+	var failed []failedRun
+	for _, run := range shownBranchRuns(runs, jobs, cut) {
+		if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
+			failed = append(failed, failedRun{id: run.ID})
+		}
+	}
+
+	return failed, nil
 }
 
 // partialNote is the sentence for a refusal that came partway, and whether it

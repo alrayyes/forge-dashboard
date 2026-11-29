@@ -1,8 +1,16 @@
 package forgejo
 
 import (
+	gitea "code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
+
+// shownBranchRuns is the runs the Main branches row and its dialog go by:
+// settledRuns, then the replaced ones dropped (newestBranchRuns). A rerun takes
+// the same ones, so it never restarts a run neither of them shows.
+func shownBranchRuns(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob, cut map[int64]bool) []*branchRun {
+	return newestBranchRuns(settledRuns(runs, jobs, cut))
+}
 
 // newestBranchRuns is runs without the ones a newer run of the same workflow
 // replaces (dashboard.SupersededRuns), in order. Forgejo's runs list names a

@@ -466,7 +466,9 @@ lists its jobs once more before each job after the first, because Forgejo
 restarts the jobs that need a rerun job and refuses to rerun one that is
 already going again, and the job list doesn't say which jobs depend on which,
 so no rerun can be known to leave the next one alone. An instance older than
-17 gets no `POST`.
+17 gets no `POST`. On a default branch there is no pull request to find. Its
+runs are listed, and the jobs of a run listed as running are read to grade it,
+as for the Main branches row.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,
