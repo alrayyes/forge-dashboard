@@ -7,15 +7,20 @@ export type SignInReturn = {
   // What went wrong, or "" when nothing did.
   message: string;
   installRequested: boolean;
+  // GitHub's installations could not be read. Settings can check again, so
+  // the card says it, not the setup page's wording.
+  installationsUnreadable: boolean;
 };
 
 export function parseSignInReturn(search: string): SignInReturn {
   const { error, installRequested } = parseSetupQuery(search);
   const forge = new URLSearchParams(search).get('forge');
+  const installationsUnreadable = error === 'installations_unavailable';
   return {
     forge: forge === 'forgejo' ? 'forgejo' : 'github',
-    message: error ? setupErrorMessage(error) : '',
+    message: error && !installationsUnreadable ? setupErrorMessage(error) : '',
     installRequested,
+    installationsUnreadable,
   };
 }
 

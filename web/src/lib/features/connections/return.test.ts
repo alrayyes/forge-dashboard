@@ -23,6 +23,18 @@ describe('parseSignInReturn', () => {
       message:
         'Authorization was cancelled or denied, so nothing was saved. Start again when you are ready.',
       installRequested: false,
+      installationsUnreadable: false,
+    });
+  });
+
+  test('unreadable installations are left to the card, which can check again', () => {
+    expect(
+      parseSignInReturn('?error=installations_unavailable&forge=github'),
+    ).toEqual({
+      forge: 'github',
+      message: '',
+      installRequested: false,
+      installationsUnreadable: true,
     });
   });
 
@@ -38,6 +50,7 @@ describe('parseSignInReturn', () => {
       forge: 'github',
       message: '',
       installRequested: true,
+      installationsUnreadable: false,
     });
   });
 });

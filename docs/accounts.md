@@ -259,9 +259,11 @@ and offers a sign-in where you aren't. You don't need the setup page for it.
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
   deployment's [GitHub App sign-in](configuration.md#github-account-sign-in);
   without it the card says so. If you're signed in and the App isn't installed,
-  the card offers to install it. GitHub always comes back to `/setup` from
-  there, so the browser notes that Settings started it and `/setup` sends you
-  back. A browser that blocks session storage stays on `/setup`.
+  the card links to **Install the app**; once it is, to **Add or change
+  repositories on GitHub**. Both open in the same tab. GitHub always comes back
+  to `/setup` from there, so the browser notes that Settings started it and
+  `/setup` sends you back. A browser that blocks session storage stays on
+  `/setup`. If your installations can't be read, **Check again** retries.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the

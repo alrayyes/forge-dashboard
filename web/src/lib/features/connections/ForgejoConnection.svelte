@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
   import { forgejoAppsUrl } from "#lib/setup.js";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
@@ -25,7 +26,8 @@
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
-    onretry?: () => void;
+    // Reads the setup details again.
+    onretry?: () => void | Promise<void>;
     // Why the sign-in this page came back from failed.
     error?: string;
   } = $props();
@@ -39,6 +41,16 @@
   );
 
   const status = $derived(forgejoStatus(settings));
+
+  let statusLine = $state<HTMLElement>();
+
+  // The button that asked is gone once the details load, which would drop
+  // focus on the body.
+  async function retry() {
+    await onretry?.();
+    await tick();
+    if (document.activeElement === document.body) statusLine?.focus();
+  }
 </script>
 
 {#if error && !retried}
@@ -47,11 +59,13 @@
   </p>
 {/if}
 
-<p class="connection-status">{status.text}</p>
+<p class="connection-status" tabindex="-1" bind:this={statusLine}>
+  {status.text}
+</p>
 
 {#if !status.connected}
   {#if factsFailed}
-    <SetupDetailsFailed {onretry} />
+    <SetupDetailsFailed forge="Forgejo" onretry={retry} />
   {/if}
   {#if settings.forgejoOAuthConfigured}
     <p>

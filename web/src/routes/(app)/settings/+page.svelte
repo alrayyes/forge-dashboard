@@ -152,17 +152,19 @@
     forge: "github",
     message: "",
     installRequested: false,
+    installationsUnreadable: false,
   });
 
+  // The failure stays up until a read succeeds, so the button that retries
+  // it is not taken away mid-press.
   async function loadSetupFacts() {
-    setupFactsFailed = false;
     try {
       const res = await fetch("/api/v1/setup", {
         headers: { Accept: "application/json" },
       });
       const read = res.ok ? readSetupFacts(await res.json()) : null;
       if (read) setupFacts = read;
-      else setupFactsFailed = true;
+      setupFactsFailed = !read;
     } catch {
       setupFactsFailed = true;
     }
@@ -1046,7 +1048,11 @@
     window.addEventListener("hashchange", openFromHash);
     // Read once, then dropped, so a reload doesn't repeat an old failure.
     signInReturn = parseSignInReturn(window.location.search);
-    if (signInReturn.message || signInReturn.installRequested) {
+    if (
+      signInReturn.message ||
+      signInReturn.installRequested ||
+      signInReturn.installationsUnreadable
+    ) {
       history.replaceState(
         history.state,
         "",
@@ -1436,13 +1442,6 @@
     .connection a {
       color: var(--accent);
     }
-    .connection a.btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--ink);
-      text-decoration: none;
-    }
     .connection code {
       font-family: var(--mono, ui-monospace, monospace);
       font-size: 0.78125rem;
@@ -1460,13 +1459,20 @@
     .connection .problem {
       color: var(--critical);
     }
+    .connection .setup-failed {
+      margin-bottom: 16px;
+    }
+    /* The card's last field has no margin of its own, but the sign-in's last
+       field has its button after it. */
+    .connection .field:last-of-type {
+      margin-bottom: 14px;
+    }
     .connection .problem:focus {
       outline: 2px solid var(--critical);
       outline-offset: 2px;
     }
     @media (width <= 760px) {
-      .connection .btn-primary,
-      .connection a.btn {
+      .connection .btn-primary {
         width: 100%;
         justify-content: center;
       }
@@ -1907,6 +1913,7 @@
                   factsFailed={setupFactsFailed}
                   onretry={loadSetupFacts}
                   installRequested={signInReturn.installRequested}
+                  installationsUnreadable={signInReturn.installationsUnreadable}
                   error={signInReturn.forge === "github"
                     ? signInReturn.message
                     : ""}

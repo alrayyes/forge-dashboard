@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { linkedSetupFacts } from './fixtures';
 import { test } from './server-fixture';
 
@@ -158,4 +158,97 @@ test("a connected Forgejo's instance address cannot be edited", async ({
   await expect(address).not.toBeEditable();
   await expect(address).toBeEnabled();
   await expectNoViolations(page);
+});
+
+// The cards' spacing comes from the Settings page's own CSS, and keeping or
+// moving focus across a retry from how the page loads the setup details.
+for (const width of [390, 1280]) {
+  test(`the sign-in controls keep apart and a retry keeps focus, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await answerSettings(page, { githubOAuthConfigured: true });
+    let broken = true;
+    await page.route(
+      (url) => url.pathname === '/api/v1/setup',
+      (route) =>
+        broken
+          ? route.fulfill({ status: 500, json: {} })
+          : route.fulfill({ json: notAuthorized }),
+    );
+    await page.goto('/settings.html#connections');
+
+    const gap = async (above: Locator, below: Locator) => {
+      const a = await above.boundingBox();
+      const b = await below.boundingBox();
+      return (b?.y ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0));
+    };
+    const github = card(page, 'GitHub');
+    const forgejo = card(page, 'Forgejo');
+    const retry = (forge: string) =>
+      page.getByRole('button', { name: `Try again: ${forge} setup details` });
+    const connect = forgejo.getByRole('button', { name: 'Connect Forgejo' });
+    await expect(retry('GitHub')).toBeVisible();
+
+    expect
+      .soft(await gap(forgejo.getByLabel('Client ID'), connect), 'Client ID')
+      .toBeGreaterThanOrEqual(12);
+    expect
+      .soft(
+        await gap(
+          retry('GitHub'),
+          github.getByRole('button', { name: 'Connect GitHub' }),
+        ),
+        'GitHub retry',
+      )
+      .toBeGreaterThanOrEqual(12);
+    expect
+      .soft(
+        await gap(
+          retry('Forgejo'),
+          forgejo.getByText('Instance address', { exact: true }),
+        ),
+        'Forgejo retry',
+      )
+      .toBeGreaterThanOrEqual(12);
+
+    // Still failing: the button stays, and so does focus.
+    await retry('GitHub').focus();
+    const again = page.waitForResponse((r) =>
+      r.url().endsWith('/api/v1/setup'),
+    );
+    await page.keyboard.press('Enter');
+    await again;
+    await expect(retry('GitHub')).toBeFocused();
+
+    broken = false;
+    await page.keyboard.press('Enter');
+    await expect(retry('GitHub')).toBeHidden();
+    await expect(github.getByText('Not connected.')).toBeFocused();
+  });
+}
+
+test('any dashboard page drops a note an install left behind', async ({
+  page,
+}) => {
+  const KEY = 'settings-github-install';
+  const note = () => page.evaluate((k) => sessionStorage.getItem(k), KEY);
+  const leave = () =>
+    page.evaluate((k) => sessionStorage.setItem(k, String(Date.now())), KEY);
+  // Planted on an answer that runs no script, so only the page under test can
+  // drop it: an earlier page could still be mounting when the note is left.
+  await page.goto('/changelog.json');
+  await leave();
+
+  await page.goto('/');
+  await expect.poll(note).toBeNull();
+
+  // Back may restore a page as it was left, without mounting it again.
+  await leave();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  );
+  expect(await note()).toBeNull();
 });
