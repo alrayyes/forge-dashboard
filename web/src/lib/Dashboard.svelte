@@ -1083,7 +1083,7 @@
         conflictShown(item) &&
         item.status?.code === "conflict" &&
         !isSettled(item) &&
-        statusArea(item, withFix) !== null
+        statusShown(item, withFix) !== null
       );
     }
 
@@ -1380,7 +1380,7 @@
 
     function dialogStatus(item: PullRequestItem): HTMLElement | null {
       if (isSettled(item)) return null;
-      const status = statusArea(item, false);
+      const status = statusArea(item, headerParts, false);
       const armed = autoMergeDetails(item, status);
       if (!armed || !status) return armed ?? status;
       const both = el("div");
@@ -3045,7 +3045,7 @@
         // nothing else on the row has anything left to do.
         const settledRow = isSettled(pr);
         // What it is waiting on, in its own place above the actions (#1375).
-        const statusAreaEl = settledRow ? null : statusArea(pr);
+        const statusAreaEl = settledRow ? null : statusArea(pr, rowCells);
         // A wait the pill has already seen end keeps a chip too, saying it
         // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
         // A queued action (Update branch at the rate-limit reset) keeps its
@@ -3854,10 +3854,7 @@
 
     // The pop-up passes withFix false: its footer already lists every action,
     // and it keeps the behind message while a rebase is requested.
-    function statusArea(
-      item: PullRequestItem,
-      withFix = true,
-    ): HTMLElement | null {
+    function statusShown(item: PullRequestItem, withFix: boolean) {
       const status = item.status;
       if (!status) return null;
       // The row's marker and the notice above the list say it (#5127).
@@ -3882,59 +3879,43 @@
         return null;
       // The pill already says it, and holds the reason (#3965).
       if (unconfirmedConflict(item) && status.code === "conflict") return null;
+      return status;
+    }
+
+    // The block is the board's own node, as placeNotes moves it. What is
+    // inside is drawn by `parts`, the rows' or the dialog's.
+    function statusArea(
+      item: PullRequestItem,
+      parts: Pick<typeof rowCells, "drawStatusBlock">,
+      withFix = true,
+    ): HTMLElement | null {
+      const status = statusShown(item, withFix);
+      if (!status) return null;
       const area = el("div", "status-area");
-      if (saidByStopped) area.classList.add("status-area-said-on-phone");
+      // On a phone card a stopped auto-merge's text line already says it
+      // (#5088).
+      if (stoppedBlockedReason(item) !== null)
+        area.classList.add("status-area-said-on-phone");
       // A stacked pull request's reason is a sentence, and the row gives it
       // the width of the row (#4775).
       if (status.code === "stacked") area.classList.add("status-area-stacked");
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("width", "14");
-      svg.setAttribute("height", "14");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const circle = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "circle",
-      );
-      circle.setAttribute("cx", "12");
-      circle.setAttribute("cy", "12");
-      circle.setAttribute("r", "10");
-      const mark = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "path",
-      );
-      mark.setAttribute("d", "M12 16v-4M12 8h.01");
-      svg.appendChild(circle);
-      svg.appendChild(mark);
-      area.appendChild(svg);
-      const text = el("span", "status-area-text");
-      // Merge is described by the words alone, never by the button beside them.
-      text.id = statusAreaId(item);
-      text.appendChild(el("span", "status-area-message", status.message));
-      if (status.next)
-        text.appendChild(el("span", "status-area-next", status.next));
       // The action that clears the warning sits under its words (#1943). The
       // server names it; the row leaves its own copy out. The slot keeps the
       // button's height while the server names an action, so the block keeps
       // its size when the button goes (queued, hidden).
       // An armed row's one button is Cancel auto-merge, so its warning is
       // words only (#4971).
-      if (
-        withFix &&
-        item.status?.action &&
-        !findAction(item, "cancel_auto_merge")
-      ) {
-        const slot = el("span", "status-area-fix");
-        const fix = statusFixCell(item);
-        if (fix) slot.appendChild(fix);
-        text.appendChild(slot);
-      }
-      area.appendChild(text);
+      const slot = parts.drawStatusBlock(area, {
+        // Merge is described by the words alone, never by the button beside
+        // them.
+        id: statusAreaId(item),
+        message: status.message,
+        next: status.next,
+        fix:
+          withFix && !!status.action && !findAction(item, "cancel_auto_merge"),
+      });
+      const fix = slot ? statusFixCell(item) : null;
+      if (fix) slot?.appendChild(fix);
       // The block took the Conflicting pill's place, so it carries the same
       // earlier-answer claim while the forge can't be asked (#3994, #4655).
       return status.code === "conflict" ? claimed(area, item) : area;
