@@ -373,46 +373,18 @@ func (a *Aggregator) refreshRepoOf(ctx context.Context, forge Forge, group []pen
 	return read
 }
 
-// mergePendingResult puts a PendingResult into the snapshot: each answered pull
-// request replaces its old row and each closed one leaves, while the repo's
-// other pull requests, its issues and its main branch stay as they were.
-//
-// The rows are built and written under one hold of the snapshot lock, and a repo
-// that a newer scoped refresh has written since the poll began is left alone: a
-// webhook's fetch is fresher than this poll's answer.
+// mergePendingResult puts a PendingResult into the snapshot.
 func (a *Aggregator) mergePendingResult(ctx context.Context, forge Forge, seq uint64, res PendingResult) {
-	repos := make(map[string]struct{})
-	replaced := make(map[string]PullRequest)
-	closed := make(map[string]struct{})
 	// Only these were read from the forge. The repo's other rows are the
 	// snapshot's own, so they say nothing about a rebase box (settleBoxOverrides).
 	read := make(map[string]bool)
 	for _, pr := range res.Pulls {
-		key := pullRequestKey(forge, pr.Repo, pr.Number)
-		repos[pr.Repo], replaced[key], read[key] = struct{}{}, pr, true
+		read[pullRequestKey(forge, pr.Repo, pr.Number)] = true
 	}
 	for _, ref := range res.Closed {
-		key := pullRequestKey(forge, ref.FullName, ref.Number)
-		repos[ref.FullName], closed[key], read[key] = struct{}{}, struct{}{}, true
+		read[pullRequestKey(forge, ref.FullName, ref.Number)] = true
 	}
-
-	merges := make([]repoRows, 0, len(repos))
-	for repo := range repos {
-		merges = append(merges, repoRows{fullName: repo, read: onlyRead(read), polled: true, rows: func(current Snapshot) ([]PullRequest, []Issue, bool) {
-			if a.scopedSeq[repoKey{forge, repo}] > seq {
-				return nil, nil, false
-			}
-			var issues []Issue
-			for _, i := range current.Issues {
-				if i.Forge == forge && i.Repo == repo {
-					issues = append(issues, i)
-				}
-			}
-
-			return repoPullRequestsAfter(current, forge, repo, replaced, closed), issues, true
-		}})
-	}
-	a.mergeReposFrom(ctx, forge, seq, merges)
+	a.mergeRead(ctx, forge, seq, onlyRead(read), pollRead{forge: forge, seq: seq, result: res})
 }
 
 // repoPullRequestsAfter is the repo's pull requests in snap with the replaced

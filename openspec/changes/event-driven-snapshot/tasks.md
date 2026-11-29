@@ -7,17 +7,17 @@ each; their specs are written when the ticket starts.
 
 ## 1. Apply path (#5243)
 
-- [ ] 1.1 Pin today's results for full, partial, failed, skipped, late,
+- [x] 1.1 Pin today's results for full, partial, failed, skipped, late,
       repository-scoped and CI poll reads, including reads that overtake each
       other and a poll during an older full read (today's result, a fault
       tracked as #5261); verify the tests pass before any code moves.
-- [ ] 1.2 Add apply as a pure function of stored state, a read or fact, and a
+- [x] 1.2 Add apply as a pure function of stored state, a read or fact, and a
       given time, returning what changed and what needs fetching; verify its
       tests use plain values only.
-- [ ] 1.3 Move every refresh write of the snapshot (full, repository-scoped,
+- [x] 1.3 Move every refresh write of the snapshot (full, repository-scoped,
       late, CI poll) onto apply; verify 1.1 stays green and no refresh path
       assigns the snapshot itself.
-- [ ] 1.4 Move the settled and reopened holds onto apply's removal rule; keeping
+- [x] 1.4 Move the settled and reopened holds onto apply's removal rule; keeping
       the behaviour of #5260; verify with tests for each way a held removal is
       dropped. Issues have no removal event yet: their hold goes live with
       #5251.
