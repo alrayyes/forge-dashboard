@@ -24,19 +24,20 @@ each; their specs are written when the ticket starts.
 
 ## 2. Facts and boundaries (#5243)
 
-- [ ] 2.1 Define facts as plain data behind one port; verify with a serialise
+- [x] 2.1 Define facts as plain data behind one port; verify with a serialise
       and read-back test. No adapter produces new facts yet.
-- [ ] 2.2 Resolve the rows a fact reaches by repository, number, branch and
+- [x] 2.2 Resolve the rows a fact reaches by repository, number, branch and
       commit, following the design's table; verify one test per table row, and
       that nothing is created or derived from a fact that can't carry it.
-- [ ] 2.3 Hold facts that reach no row, with the bounds in the spec; verify each
+- [x] 2.3 Hold facts that reach no row, with the bounds in the spec; verify each
       bound, and that an untracked repository drops them.
-- [ ] 2.4 Fail CI when `internal/dashboard` or a package holding apply directly
+- [x] 2.4 Fail CI when `internal/dashboard` or a package holding apply directly
       imports a forge adapter or an HTTP package; verify by adding a forbidden
       import locally and seeing it fail.
-- [ ] 2.5 Bump `cacheSchemaVersion` if the saved shape changes; verify an older
-      saved snapshot is discarded.
-- [ ] 2.6 Update the docs that describe how the snapshot is written.
+- [x] 2.5 Bump `cacheSchemaVersion` if the saved shape changes; verify an older
+      saved snapshot is discarded. No change to the saved shape: held facts live
+      only in memory.
+- [x] 2.6 Update the docs that describe how the snapshot is written.
 
 ## 3. Check events, compared only (#5244)
 
