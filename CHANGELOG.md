@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.140.20](https://github.com/alrayyes/forge-dashboard/compare/v9.140.19...v9.140.20) (2026-11-29)
+
+
+### Bug Fixes
+
+* **web:** keep the list when a row's pills are drawn ([#5269](https://github.com/alrayyes/forge-dashboard/issues/5269)) ([45010c5](https://github.com/alrayyes/forge-dashboard/commit/45010c53b228c88cddb84bba852b99b23dd3964b)), closes [#5265](https://github.com/alrayyes/forge-dashboard/issues/5265) [#5182](https://github.com/alrayyes/forge-dashboard/issues/5182)
+
 ## [9.140.19](https://github.com/alrayyes/forge-dashboard/compare/v9.140.18...v9.140.19) (2026-11-29)
 
 
