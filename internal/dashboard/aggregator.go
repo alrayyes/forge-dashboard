@@ -1194,14 +1194,14 @@ func (a *Aggregator) forgeReadOf(i int, sr sourceResult) forgeRead {
 	return forgeRead{forge: a.sources[i].Forge(), result: sr.Result, asked: sr.asked, missed: sr.missed, waiting: sr.late != nil}
 }
 
-// behindForges names the forges with a read left behind. Such a read may have
-// started before a merge, so nothing seen meanwhile says the forge has stopped
-// listing it.
-func (a *Aggregator) behindForges() map[Forge]bool {
-	behind := make(map[Forge]bool)
+// behindForges names the forges with a read left behind, each with that read's
+// number. Such a read may have started before a merge, so nothing seen
+// meanwhile says the forge has stopped listing it.
+func (a *Aggregator) behindForges() map[Forge]uint64 {
+	behind := make(map[Forge]uint64)
 	for i := range a.flights {
 		if f := a.flights[i].Load(); f != nil && f.behind.Load() {
-			behind[a.sources[i].Forge()] = true
+			behind[a.sources[i].Forge()] = f.seq
 		}
 	}
 
@@ -1210,7 +1210,7 @@ func (a *Aggregator) behindForges() map[Forge]bool {
 
 // noteHealth puts on each read what its source says it can't do, and what the
 // forge's status page says where the read leaves the forge failing.
-func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forgeRead, behind map[Forge]bool, at time.Time) {
+func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forgeRead, behind map[Forge]uint64, at time.Time) {
 	preview := before.clone()
 	for i, r := range reads {
 		src := a.sourceFor(r.forge)

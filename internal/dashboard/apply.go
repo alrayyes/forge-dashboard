@@ -100,8 +100,8 @@ type pollAnswer struct {
 // change is one thing that can happen to a board.
 type change interface {
 	// whileBehind is the change as made while the named forges have a read
-	// left behind.
-	whileBehind(behind map[Forge]bool) change
+	// left behind, each with that read's number.
+	whileBehind(behind map[Forge]uint64) change
 }
 
 // forgeRead is what one forge answered in a full or late read.
@@ -125,14 +125,14 @@ type healthNotes struct {
 type fullRead struct {
 	seq    uint64
 	forges []forgeRead
-	behind map[Forge]bool
+	behind map[Forge]uint64
 }
 
 // lateRead is one forge's part of a full refresh, answered after the pass.
 type lateRead struct {
 	seq    uint64
 	read   forgeRead
-	behind map[Forge]bool
+	behind map[Forge]uint64
 }
 
 // repoRead is a scoped refresh: everything the forge lists for one repo.
@@ -147,7 +147,7 @@ type repoRead struct {
 	// the branch row is still the old one.
 	branch   *MainBranch
 	branchOK bool
-	behind   map[Forge]bool
+	behind   map[Forge]uint64
 }
 
 // pollRead is a CI poll: each answered pull request replaces its old row and
@@ -157,7 +157,7 @@ type pollRead struct {
 	forge  Forge
 	seq    uint64
 	result PendingResult
-	behind map[Forge]bool
+	behind map[Forge]uint64
 }
 
 // removal is a merge or close that succeeded, and reopening takes it back.
@@ -171,32 +171,32 @@ type removal struct {
 
 type reopening removal
 
-func (c fullRead) whileBehind(behind map[Forge]bool) change {
+func (c fullRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
 
 	return c
 }
 
-func (c lateRead) whileBehind(behind map[Forge]bool) change {
+func (c lateRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
 
 	return c
 }
 
-func (c repoRead) whileBehind(behind map[Forge]bool) change {
+func (c repoRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
 
 	return c
 }
 
-func (c pollRead) whileBehind(behind map[Forge]bool) change {
+func (c pollRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
 
 	return c
 }
 
-func (c removal) whileBehind(map[Forge]bool) change   { return c }
-func (c reopening) whileBehind(map[Forge]bool) change { return c }
+func (c removal) whileBehind(map[Forge]uint64) change   { return c }
+func (c reopening) whileBehind(map[Forge]uint64) change { return c }
 
 // effects is what applying a change did.
 type effects struct {
@@ -248,9 +248,11 @@ func apply(b board, c change, at time.Time) (board, effects) {
 // settle is r's part of a refresh as the snapshot should show it, noting in b
 // when the forge was read and how often it has failed, in readForges the forge
 // that was read and in unread the repos it could not read.
-func (b *board) settle(r forgeRead, behind map[Forge]bool, at time.Time, readForges map[Forge]bool, unread map[repoKey]bool) Result {
+func (b *board) settle(r forgeRead, behind map[Forge]uint64, at time.Time, readForges map[Forge]bool, unread map[repoKey]bool) Result {
 	if r.waiting {
-		return heldWhileReading(behind[r.forge], b.snap, b.lastGood, r.forge)
+		_, left := behind[r.forge]
+
+		return heldWhileReading(left, b.snap, b.lastGood, r.forge)
 	}
 
 	return settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
@@ -506,7 +508,7 @@ func (b *board) notePolled(repo repoKey, seq uint64, prs []PullRequest, replaced
 // mergeRepoRows replaces forge/fullName's own entries with prs and issues,
 // leaving every other repo's untouched. seq and listed are those of
 // withoutHeld.
-func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]bool, at time.Time) {
+func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]uint64, at time.Time) {
 	current := b.snap
 	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: at.UTC()}
 	for _, pr := range current.PullRequests {
@@ -559,9 +561,12 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // repository before the pull request was there, so it forgets nothing (#5266).
 // covered says whether the read behind prs got the forge's own list of
 // a repo's pull requests: rows carried over, or polled one by one, say nothing
-// about what the forge lists, so they forget nothing (#5260). Nothing is
-// forgotten for a forge with a read left behind.
-func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, string) bool, behind map[Forge]bool, at time.Time) []PullRequest {
+// about what the forge lists, so they forget nothing (#5260).
+//
+// The window bounds what a read begun since the removal is held to (#5294). One
+// begun before it was taken before the merge, so the hold still applies to it,
+// and is kept past the window while such a read is left behind (#5067).
+func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, string) bool, behind map[Forge]uint64, at time.Time) []PullRequest {
 	if len(b.settled) == 0 {
 		return prs
 	}
@@ -571,20 +576,20 @@ func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, s
 		listed[settledKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
 	}
 
+	hidden := make(map[string]bool, len(b.settled))
 	for key, held := range b.settled {
-		if behind[held.forge] {
-			continue
-		}
 		_, still := listed[key]
-		if at.Sub(held.at) > b.settleWindow || !still && seq > held.seq && covered(held.forge, held.repo) {
+		oldest, left := behind[held.forge]
+		expired := at.Sub(held.at) > b.settleWindow
+		hidden[key] = !expired || seq <= held.seq
+		unlisted := !still && !left && seq > held.seq && covered(held.forge, held.repo)
+		if unlisted || expired && (!left || oldest > held.seq) {
 			delete(b.settled, key)
 		}
 	}
 
 	return slices.DeleteFunc(prs, func(pr PullRequest) bool {
-		_, held := b.settled[settledKey(pr.Forge, pr.Repo, pr.Number)]
-
-		return held
+		return hidden[settledKey(pr.Forge, pr.Repo, pr.Number)]
 	})
 }
 

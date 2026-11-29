@@ -206,7 +206,9 @@ about it. A read SHALL NOT bring it back until a read that began after the
 removal and listed its repository's items of that kind stops listing it, or the
 settle window passes, and a reopen SHALL lift the hold. A read that did not list
 the repository's items of that kind, or that began before the removal, SHALL NOT
-drop the hold.
+drop the hold inside the window. A read left behind that began before the
+removal SHALL NOT bring the item back even after the window, and the hold SHALL
+be kept past the window only while such a read of its forge is still behind.
 
 #### Scenario: Read still lists a merged pull request
 
@@ -233,7 +235,20 @@ drop the hold.
 
 #### Scenario: Window passes
 
-- **WHEN** the settle window has passed
+- **WHEN** a read that began after the removal lands after the settle window has
+  passed, whether or not a read of its forge is still behind
+- **THEN** it may list the item again
+
+#### Scenario: Read begun before the removal lands after the window
+
+- **WHEN** a read that began before the removal was left behind and lands after
+  the settle window has passed, still listing the item
+- **THEN** the item stays off the snapshot
+
+#### Scenario: Nothing begun before the removal is left
+
+- **WHEN** a read lands after the settle window has passed and no read of its
+  forge that began before the removal is still behind
 - **THEN** the held removal is dropped
 
 ### Requirement: What is held for later is bounded

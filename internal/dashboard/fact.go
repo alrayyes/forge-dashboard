@@ -106,7 +106,7 @@ type factArrived struct {
 	seq  uint64
 }
 
-func (c factArrived) whileBehind(map[Forge]bool) change { return c }
+func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
 
 func (b *board) applyFact(c factArrived, at time.Time) effects {
 	f := c.fact

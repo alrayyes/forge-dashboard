@@ -130,7 +130,7 @@ func TestApply_ARemovedPullRequestStaysGoneUntilAReadThatListsItsRepoDropsIt(t *
 	}}, applyNow)
 	assert.Len(t, polled.settled, 1, "a poll lists nothing, so it drops no hold")
 
-	behind := repoRead{forge: ForgeGitHub, seq: 4, fullName: "o/a", behind: map[Forge]bool{ForgeGitHub: true}}
+	behind := repoRead{forge: ForgeGitHub, seq: 4, fullName: "o/a", behind: map[Forge]uint64{ForgeGitHub: 4}}
 	waiting, _ := apply(removed, behind, applyNow)
 	assert.Len(t, waiting.settled, 1, "a read of the forge is still behind")
 
@@ -311,4 +311,69 @@ func TestApply_OnlyAReadBegunAfterARemovalEndsItsHold(t *testing.T) {
 			assert.Empty(t, after.settled, "%s, then a %s once the window passed", how, kind)
 		}
 	}
+}
+
+// The window is the bound on a hold for a read begun since the removal, even
+// while a read is left behind (#5294). Within the window that read keeps the
+// hold even against a later read that no longer lists the pull request.
+func TestApply_TheSettleWindowEndsAHoldWhileAReadIsStillBehind(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+	since := map[Forge]uint64{ForgeGitHub: 4}
+	before := map[Forge]uint64{ForgeGitHub: 3}
+	past := applyNow.Add(removed.settleWindow + time.Second)
+
+	for kind, read := range holdReads(5) {
+		inside, _ := apply(removed, read.whileBehind(since), applyNow.Add(removed.settleWindow))
+		assert.Len(t, inside.settled, 1, "a %s inside the window", kind)
+
+		after, _ := apply(removed, read.whileBehind(since), past)
+		assert.Empty(t, after.settled, "a %s once the window passed", kind)
+
+		owed, _ := apply(removed, read.whileBehind(before), past)
+		assert.Len(t, owed.settled, 1, "a %s while a read begun before the removal is behind", kind)
+	}
+
+	for left, behind := range map[string]map[Forge]uint64{"since": since, "before": before} {
+		stillListed, _ := apply(removed, repoRead{
+			forge: ForgeGitHub, seq: 5, fullName: "o/a", behind: behind,
+			pullRequests: []PullRequest{{Forge: ForgeGitHub, Repo: "o/a", Number: 1}},
+		}, past)
+		assert.ElementsMatch(t, []int{1, 2}, numbers(stillListed.snap.PullRequests), "behind a read begun %s the removal", left)
+	}
+}
+
+// After the window a read begun since the removal may list the pull request
+// again, but one begun before it still may not: it was taken before the merge.
+func TestApply_ALateReadBegunBeforeARemovalNeverBringsItBack(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+	behind := map[Forge]uint64{ForgeGitHub: 3}
+	past := applyNow.Add(removed.settleWindow + time.Second)
+	late := lateRead{seq: 3, read: readOfAll(
+		PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 1},
+		PullRequest{Forge: ForgeGitHub, Repo: "o/b", Number: 2},
+	), behind: behind}
+
+	alone, _ := apply(removed, late, past)
+	assert.Equal(t, []int{2}, numbers(alone.snap.PullRequests))
+
+	other, _ := apply(removed, repoRead{forge: ForgeGitHub, seq: 4, fullName: "o/b", behind: behind}, past)
+	afterOther, _ := apply(other, late, past)
+	assert.NotContains(t, numbers(afterOther.snap.PullRequests), 1)
+}
+
+type githubSource struct{ Source }
+
+func (githubSource) Forge() Forge { return ForgeGitHub }
+
+// apply tells a read begun before a removal from a later one by this number.
+func TestAggregator_AReadLeftBehindIsNamedWithItsNumber(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+	f := &flight{seq: 7}
+	f.behind.Store(true)
+	agg.flights[0].Store(f)
+
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.behindForges())
 }
