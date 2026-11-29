@@ -142,7 +142,9 @@ have all finished, is settled. Forgejo's runs list gives a run's workflow
 file and its number in the repo, but no attempt: a rerun is the same run, so
 it is never listed twice and its jobs carry the attempt. A run without a
 number, from an older Forgejo, is never replaced. As on GitHub, the row's
-duration is the run that finished last, from its own start.
+duration is the run that finished last, from its own start. "Rerun failed
+checks" on a default branch takes the failed runs among those same ones, so it
+never restarts a replaced run.
 
 Forgejo applies the same rule to a pull request's head, keyed on workflow file
 and event. An event that posts a commit status names it in the context, so runs

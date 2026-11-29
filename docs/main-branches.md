@@ -481,8 +481,9 @@ the first seven.
 
 `POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns the
 failed workflow runs on that same commit, only their failed jobs (on Forgejo,
-the jobs that need a failed job restart with it),
-and answers 204 when the forge has queued them. The pipeline panel of a failed
+the jobs that need a failed job restart with it). On Forgejo, a run that a
+newer run of its workflow replaced on the row is left alone. The call
+answers 204 when the forge has queued them. The pipeline panel of a failed
 row offers it as `Rerun failed checks`. It has the same permission needs and the
 same reasons on a refusal as the pull request button (see
 [Pull request actions](pull-request-actions.md)). The button reads "Rerun

@@ -63,7 +63,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 	}
 
 	jobs, cut := c.runJobs(ctx, repo, runs)
-	runs = newestBranchRuns(settledRuns(runs, jobs, cut))
+	runs = shownBranchRuns(runs, jobs, cut)
 	row.Status = mainBranchStatus(runs)
 	checks := branchChecks(runs, jobs)
 	row.Checks = countChecks(checks)
@@ -131,7 +131,7 @@ func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string
 	// and the pill can't describe different pipelines. branchRuns sorts newest
 	// first and keeps one commit's runs, so runs[0] is the commit the row reports.
 	jobs, cut := c.runJobs(ctx, ref, runs)
-	runs = newestBranchRuns(settledRuns(runs, jobs, cut))
+	runs = shownBranchRuns(runs, jobs, cut)
 	checks := branchChecks(runs, jobs)
 	c.rememberFailedJobs(owner, name, checks, jobExcerptKeys(ref, jobs))
 
