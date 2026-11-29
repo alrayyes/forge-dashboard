@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.143.2](https://github.com/alrayyes/forge-dashboard/compare/v9.143.1...v9.143.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **forgejo:** drop an older failed job a newer run has passed ([#5298](https://github.com/alrayyes/forge-dashboard/issues/5298)) ([9f98186](https://github.com/alrayyes/forge-dashboard/commit/9f981863c8ca82105ea609dbf28853b4ba725c34)), closes [#5284](https://github.com/alrayyes/forge-dashboard/issues/5284)
+* **forgejo:** leave replaced runs alone on a default-branch rerun ([#5296](https://github.com/alrayyes/forge-dashboard/issues/5296)) ([3ac5908](https://github.com/alrayyes/forge-dashboard/commit/3ac59088aef0aeab624d8f94b05c84f99b61ef0c)), closes [#5279](https://github.com/alrayyes/forge-dashboard/issues/5279)
+
 ## [9.143.1](https://github.com/alrayyes/forge-dashboard/compare/v9.143.0...v9.143.1) (2026-11-29)
 
 
