@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -154,4 +155,61 @@ func TestAggregator_EverythingALateReadDoesToTheSnapshot(t *testing.T) {
 	failed := health(f.agg.Get(), dashboard.ForgeForgejo)
 	require.NotNil(t, failed.StaleSince)
 	assert.Equal(t, got.GeneratedAt, *failed.StaleSince)
+}
+
+// rebasedResult is a read of two pull requests at head, behind their base or not.
+func rebasedResult(head string, behind bool) dashboard.Result {
+	forge := dashboard.ForgeForgejo
+	pr := func(number int) dashboard.PullRequest {
+		return dashboard.PullRequest{Forge: forge, Repo: "o/r", Number: number, HeadSHA: head, Behind: behind}
+	}
+
+	return dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: forge, Reachable: true},
+		PullRequests: []dashboard.PullRequest{pr(11), pr(12)},
+		Repos:        []dashboard.Repo{{Forge: forge, FullName: "o/r"}},
+	}
+}
+
+func TestAggregator_ALateReadMovesTheRequestsMadeBeforeItStarted(t *testing.T) {
+	t.Parallel()
+
+	timers := newFakeTimers()
+	src := &listedSource{
+		hookedCtxSource: &hookedCtxSource{ctxSource: newCtxSource()},
+		first:           rebasedResult("old", true),
+	}
+	f := lateFixture{src: src.ctxSource, timers: timers}
+	f.agg = dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(timers.Now),
+		dashboard.WithFetchDeadline(lateScheduledDeadline, timers.After),
+		dashboard.WithUserFetchDeadline(lateUserDeadline))
+	f.agg.Refresh(t.Context())
+	f.agg.RecordBotRequest(dashboard.ForgeForgejo, "o/r", 11, dashboard.BotDependabot, dashboard.BotRebase)
+	f.agg.RecordUpdateRequest(dashboard.ForgeForgejo, "o/r", 12)
+	src.slow.Store(true)
+	f.giveUp(t, func() { f.agg.Refresh(t.Context()) })
+	require.NotNil(t, pullRequestNumbered(t, f.agg.Get(), 12).UpdateRequest)
+	changes, unsubscribe := f.agg.Subscribe()
+	defer unsubscribe()
+	for len(changes) > 0 {
+		<-changes
+	}
+
+	src.answer <- rebasedResult("new", false)
+
+	<-changes
+	got := f.agg.Get()
+	require.NotNil(t, pullRequestNumbered(t, got, 11).BotRequest)
+	assert.Equal(t, dashboard.BotRebasing, pullRequestNumbered(t, got, 11).BotRequest.Phase)
+	assert.Nil(t, pullRequestNumbered(t, got, 12).UpdateRequest, "the branch is no longer behind")
+}
+
+func pullRequestNumbered(t *testing.T, snap dashboard.Snapshot, number int) dashboard.PullRequest {
+	t.Helper()
+
+	i := slices.IndexFunc(snap.PullRequests, func(pr dashboard.PullRequest) bool { return pr.Number == number })
+	require.GreaterOrEqual(t, i, 0, "pull request #%d is on the board", number)
+
+	return snap.PullRequests[i]
 }
