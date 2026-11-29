@@ -312,6 +312,76 @@ func TestAggregator_ALateReadPastTheSettleWindowDoesNotBringBackAMergedPullReque
 	assert.Equal(t, []int{11}, numbers(f.agg.Get()))
 }
 
+// lateRepoSource is ctxSource that also reads one repository: o/r waits to be
+// let through and lists what the forge did before the merge.
+type lateRepoSource struct {
+	*ctxSource
+	reading, release chan struct{}
+}
+
+func (s lateRepoSource) FetchRepo(_ context.Context, _, _, fullName string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	if fullName != "o/r" {
+		return nil, nil, nil
+	}
+	s.reading <- struct{}{}
+	<-s.release
+
+	return s.rows(10, 11).PullRequests, nil, nil
+}
+
+// newLateRepoFixture is newLateFixture over a lateRepoSource, with a settle
+// window that has passed by the time anything lands.
+func newLateRepoFixture(t *testing.T) (lateFixture, lateRepoSource) {
+	t.Helper()
+
+	f := lateFixture{src: newCtxSource(), timers: newFakeTimers()}
+	src := lateRepoSource{ctxSource: f.src, reading: make(chan struct{}), release: make(chan struct{})}
+	f.agg = dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.timers.Now),
+		dashboard.WithFetchDeadline(lateScheduledDeadline, f.timers.After),
+		dashboard.WithUserFetchDeadline(lateUserDeadline),
+		dashboard.WithSettleWindow(time.Nanosecond),
+	)
+	f.agg.Refresh(t.Context())
+	f.src.slow.Store(true)
+
+	return f, src
+}
+
+// A webhook's read of another repository past the window must leave the hold
+// for the read still behind.
+func TestAggregator_ARepoReadPastTheSettleWindowKeepsTheHoldForALateRead(t *testing.T) {
+	t.Parallel()
+	f, _ := newLateRepoFixture(t)
+	f.giveUp(t, func() { f.agg.Refresh(t.Context()) })
+	f.agg.MarkSettled(dashboard.ForgeForgejo, "o/r", 10)
+	require.True(t, f.agg.RefreshRepo(t.Context(), dashboard.ForgeForgejo, "o", "other", "o/other"))
+
+	f.src.answer <- f.src.rows(10, 11)
+
+	f.shows(t, hasLateRow)
+	assert.Equal(t, []int{11}, numbers(f.agg.Get()))
+}
+
+// The late read landing leaves the hold for another read begun before the
+// merge that lands after it.
+func TestAggregator_ALateReadKeepsTheHoldForAnOlderRepoReadStillOut(t *testing.T) {
+	t.Parallel()
+	f, src := newLateRepoFixture(t)
+	f.giveUp(t, func() { f.agg.Refresh(t.Context()) })
+	done := make(chan bool, 1)
+	go func() { done <- f.agg.RefreshRepo(t.Context(), dashboard.ForgeForgejo, "o", "r", "o/r") }()
+	<-src.reading
+	f.agg.MarkSettled(dashboard.ForgeForgejo, "o/r", 10)
+	f.src.answer <- f.src.rows(10, 11)
+	f.shows(t, hasLateRow)
+
+	close(src.release)
+
+	require.True(t, <-done)
+	assert.Equal(t, []int{11}, numbers(f.agg.Get()))
+}
+
 // Shutting down, or replacing the Aggregator, ends a late read and applies
 // nothing from it.
 func TestAggregator_ALateReadEndsWithItsOwner(t *testing.T) {
