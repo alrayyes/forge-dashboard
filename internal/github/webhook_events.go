@@ -91,7 +91,7 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "branch_protection_rule", Actions: []string{"created", "deleted", "edited"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactBranchRule},
-		Reason: "A new or deleted rule for a branch no row has as base fetches nothing.",
+		Reason: "A new or deleted rule for one named branch that isn't the default and that no row has as base fetches nothing.",
 	},
 	{
 		Event: "repository_ruleset", Actions: []string{"created", "deleted", "edited"},
@@ -112,7 +112,9 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "installation", Actions: []string{"new_permissions_accepted"},
-		Handling: dashboard.HandlingIgnored, Reason: "Which installations there are, and what they read, doesn't change.",
+		Handling: dashboard.HandlingIgnored,
+		Reason: "The stored installation list holds no permissions, so nothing in it changes. What a new permission lets " +
+			"the App read is left to later refreshes.",
 	},
 	{
 		Event: "installation_repositories", Actions: []string{"added", "removed"},
