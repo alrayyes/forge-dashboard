@@ -162,9 +162,33 @@
     installationsUnreadable: false,
   });
 
+  // A setup read can save installations (#5315), and a Save sends back what the
+  // form holds, so the settings are read again after one.
+  async function loadSetupFacts() {
+    await readSetup();
+    const before = savedSettings;
+    try {
+      const res = await fetch("/api/v1/settings", {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      const after: SettingsResponse | null = res.ok ? await res.json() : null;
+      if (typeof after?.githubTokenSet !== "boolean") return;
+      // A Save or a disconnect since then knows better than this answer.
+      if (saving || disconnecting || (before && savedSettings !== before))
+        return;
+      if (savedSettings) followServer(after);
+      // The first read is still out: it fills only what is empty.
+      else if (!githubAppInstallationId && after.githubAppInstallationId)
+        githubAppInstallationId = String(after.githubAppInstallationId);
+    } catch {
+      // The form keeps what it last heard.
+    }
+  }
+
   // The failure stays up until a read succeeds, so the button that retries
   // it is not taken away mid-press.
-  async function loadSetupFacts() {
+  async function readSetup() {
     try {
       const res = await fetch("/api/v1/setup", {
         headers: { Accept: "application/json" },
@@ -224,7 +248,7 @@
     else doubted.add(forge);
     const after = result.settings as SettingsResponse | null;
     if (after) followServer(after, removed ? forge : undefined);
-    loadSetupFacts();
+    readSetup();
     if (result.kind !== "removed") return;
     githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
     const at = {
@@ -254,7 +278,7 @@
       return false;
     }
     followServer(now.settings as SettingsResponse);
-    loadSetupFacts();
+    readSetup();
     const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
     status = `What is saved for ${changed.join(" and ")} changed on the server, so nothing was saved. Check the fields, then save.`;
     return false;

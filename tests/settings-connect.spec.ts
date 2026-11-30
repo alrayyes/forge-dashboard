@@ -1054,3 +1054,106 @@ test('any dashboard page drops a note an install left behind', async ({
   );
   expect(await note()).toBeNull();
 });
+
+// A sign-in that couldn't list the installations leaves the next setup read to
+// save them (#5315). The form sends the installation ID with every Save, so it
+// has to follow what that read saved, or the Save takes it away again.
+for (const when of [
+  'on Check again',
+  'while the page loads',
+  'before the first settings read answers',
+] as const) {
+  const early = when === 'before the first settings read answers';
+  test(`an installation a setup read saves ${when} survives the next Save`, async ({
+    page,
+  }) => {
+    const github = {
+      ...notInstalled.github,
+      installations: [],
+      installationsUnavailable: true,
+    };
+    let canList = early;
+    let reads = 0;
+    let installationId = 0;
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/setup',
+      async (route) => {
+        if (when === 'while the page loads') {
+          await held;
+          canList = true;
+        }
+        if (canList) installationId = 100;
+        await route.fulfill({
+          json: {
+            ...notInstalled,
+            github: canList
+              ? {
+                  ...github,
+                  installations: [
+                    { id: 100, accountLogin: 'octo-demo', saved: true },
+                  ],
+                  installationsUnavailable: false,
+                }
+              : github,
+          },
+        });
+      },
+    );
+    let answered: Record<string, unknown> = {};
+    let sent: Record<string, unknown> | undefined;
+    await page.route(
+      (url) => url.pathname === '/api/v1/settings',
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          sent = route.request().postDataJSON();
+          return route.fulfill({ json: answered });
+        }
+        reads += 1;
+        const first = reads === 1;
+        const response = await route.fetch();
+        answered = {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: true,
+          githubLogin: 'octo-demo',
+          githubAppConfigured: true,
+          // The first read left before the setup read saved anything.
+          githubAppInstallationId: early && first ? 0 : installationId,
+        };
+        const json = answered;
+        if (early && first) await held;
+        await route.fulfill({ json });
+      },
+    );
+
+    await page.goto(
+      '/settings.html?error=installations_unavailable&forge=github#connections',
+    );
+    const save = page.locator('#save-connections-button');
+    if (!early) await expect(save).toBeEnabled();
+    const unsaved = page.locator('input[name="forgejoUsername"]');
+    await unsaved.fill('not-yet-saved');
+    if (when === 'on Check again') {
+      canList = true;
+      await page.getByRole('button', { name: 'Check again' }).click();
+    } else if (when === 'while the page loads') release();
+
+    await expect(
+      page.locator('input[name="githubAppInstallationId"]'),
+    ).toHaveValue('100');
+    if (early) {
+      await expect(save).toBeDisabled();
+      release();
+      await expect(save).toBeEnabled();
+    }
+    await expect(unsaved).toHaveValue('not-yet-saved');
+    await save.click();
+
+    await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
+    expect(sent?.forgejoUsername).toBe('not-yet-saved');
+  });
+}
