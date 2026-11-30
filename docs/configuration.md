@@ -393,14 +393,16 @@ To use it:
    deployment and restart it — a malformed key fails at startup, not on
    your first save.
 4. Install the App and add the installation, in one of two ways.
-   - **With [GitHub account sign-in](#github-account-sign-in)** (set its
-     Callback URL and Setup URL first): choose **Connect GitHub** under
-     **Settings, Connections**, sign in, then choose **Install the app**.
-     That link needs `GITHUB_APP_SLUG`; without it, use **Install App** on the
-     App's own settings page. GitHub sends your browser back and the dashboard
-     saves the installation, so there is no ID to paste. If the App was
-     installed before you signed in, change which repositories it can reach on
-     GitHub. **Redirect on update** then brings you back the same way.
+   - **With [GitHub account sign-in](#github-account-sign-in)**: first do all
+     of that section's steps, restart included, and set the **Setup URL** with
+     **Redirect on update** on, as it describes under **Installations**. Then
+     choose **Connect GitHub** under **Settings, Connections**, sign in, and
+     choose **Install the app**. That link needs `GITHUB_APP_SLUG`; without it,
+     use **Install App** on the App's own settings page. GitHub sends your
+     browser back and the dashboard saves the installation, so there is no ID
+     to paste. If the App was installed before you signed in, change which
+     repositories it can reach on GitHub. **Redirect on update** then brings
+     you back the same way.
    - **Without it**: choose **Install App** on the App's own settings page.
      Paste the installation ID into **GitHub App installation ID** under
      **Settings, Connections**, and save. The ID is the number at the end of
