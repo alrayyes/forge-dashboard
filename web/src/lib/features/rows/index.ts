@@ -1,6 +1,7 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Rows become components part by part. Until a whole row is one,
-// the board builds the row by hand and the finished parts are drawn into it.
+// rows (#5182). An issue row is one component. A pull request row becomes one
+// part by part: until it is whole, the board builds it by hand and the finished
+// parts are drawn into it.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
@@ -8,6 +9,7 @@ import ItemPills from '#lib/ui/ItemPills.svelte';
 import { type MergeFacts, mergeParts } from '#lib/ui/merge-state.js';
 import type { PillRow } from '#lib/ui/pill-model.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
+import IssueRow from './IssueRow.svelte';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
@@ -21,6 +23,7 @@ type RepoProps = ComponentProps<typeof RepositoryCell>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
 type ReleaseProps = ComponentProps<typeof ReleaseDetails>;
 type StackProps = ComponentProps<typeof StackLines>;
+type IssueProps<T> = ComponentProps<typeof IssueRow<T>>;
 type ReviewProps = ComponentProps<typeof ReviewPill>;
 // Whether the flags slot is drawn follows from what goes into it.
 type StatusProps = Omit<ComponentProps<typeof StatusCell>, 'flags'> & {
@@ -34,6 +37,16 @@ export function createRowCells(
   const { ago, titleHover, prefetch } = page;
   const parts = createDrawnParts();
   const { keep } = parts;
+
+  // The badges listen in the turn they are drawn. Not by flushSync: that runs
+  // every waiting update in the middle of the board's redraw, and an error in
+  // any of them would stop the rows.
+  function listenBadges(pills: Element) {
+    // No onopen or wire here, as these are badges. If ItemPill ever passes
+    // them to CiPill, the once-per-element guard would drop CiPill's own.
+    for (const badge of pills.querySelectorAll<HTMLElement>('.ci-pill'))
+      listenCiPill(badge);
+  }
 
   /** Draws the comment pill at the end of `host`; nothing at zero. */
   function drawReview(host: HTMLElement, props: ReviewProps) {
@@ -87,14 +100,21 @@ export function createRowCells(
     ) {
       if (row.items.length === 0) return;
       keep(host, mount(ItemPills<T>, { target: host, props: { row, onopen } }));
-      // The badges listen in the turn they are drawn. Not by flushSync: that
-      // runs every waiting update in the middle of the board's redraw, and an
-      // error in any of them would stop the rows.
-      const pills = host.lastElementChild as HTMLElement;
-      // No onopen or wire here, as these are badges. If ItemPill ever passes
-      // them to CiPill, the once-per-element guard would drop CiPill's own.
-      for (const badge of pills.querySelectorAll<HTMLElement>('.ci-pill'))
-        listenCiPill(badge);
+      listenBadges(host.lastElementChild as HTMLElement);
+    },
+    /** Draws the whole of an issue row into `row`. */
+    drawIssueRow<T>(
+      row: HTMLElement,
+      props: Omit<IssueProps<T>, 'ago' | 'titleHover' | 'prefetch'>,
+    ) {
+      keep(
+        row,
+        mount(IssueRow<T>, {
+          target: row,
+          props: { ...props, ago, titleHover, prefetch },
+        }),
+      );
+      listenBadges(row);
     },
     drawMerge: parts.drawMerge,
     drawChips: parts.drawChips,
