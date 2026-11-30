@@ -232,11 +232,17 @@ opens Repositories.
 
 Each adapter declares what every event and action of its forge does: it is read
 into what changed, fetched for, or ignored with a reason. A delivery of an event
-or action that isn't declared, one a forge has added since for instance, is
-never skipped or narrowed because of what its body seems to say. It refreshes
-the repository it names, or everything. The one exception is an
-installation delivery with an unknown action, which changes no installation and
-is only logged.
+or action that isn't declared, one a forge has added since for instance, is not
+skipped or filtered because of what its body seems to say. It refreshes the
+repository it names, or everything, with two exceptions on GitHub:
+
+- a body with no subject but the repository, whose action is `renamed`,
+  `transferred`, `archived`, `unarchived` or `deleted`, is still taken as a
+  change to which repositories there are. It refreshes everything the way
+  [those do](#deliveries-that-fetch-nothing), held back and leaving a forge at
+  its reserve alone;
+- a delivery of the `installation` event with an unknown action changes no
+  installation and fetches nothing.
 
 The log says `webhook event not declared, fetching as before` with the forge,
 event and action, once for each different one: the first time it arrives since

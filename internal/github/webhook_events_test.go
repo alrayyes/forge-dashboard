@@ -301,6 +301,13 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 		require.NotNil(t, d.Unknown)
 		assert.Nil(t, d.Change)
 	})
+	t.Run("an unknown event whose body says the repository list changed", func(t *testing.T) {
+		d := read("deployment", `{"action":"deleted","repository":{"full_name":"o/r"}}`)
+
+		require.NotNil(t, d.Unknown)
+		require.NotNil(t, d.Change)
+		assert.True(t, d.Change.Relisted)
+	})
 	t.Run("an unknown installation action", func(t *testing.T) {
 		d := read("installation", sampleBody("installation", "moved"))
 
