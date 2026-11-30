@@ -24,6 +24,7 @@ func FuzzReadDelivery(f *testing.F) {
 		{"pull_request", `{"action":"closed","pull_request":{"number":7}}`},
 		{"check_run", `{"check_run":{"head_sha":"aaaaaaa000000000000000000000000000000000"}}`},
 		{"status", `{"sha":"aaaaaaa000000000000000000000000000000000"}`},
+		{"action_run_success", `{"action":"success","run":{"repository":{"name":"a","full_name":"x/a","owner":{"login":"x"}}},"prior_status":"running"}`},
 		{"push", `[]`},
 		{"check_run", `null`},
 		{"", ``},

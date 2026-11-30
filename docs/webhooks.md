@@ -263,10 +263,12 @@ Forgejo signs with `X-Forgejo-Signature` (or `X-Gitea-Signature` on an
 instance whose webhook was set up with the legacy "Gitea" type) — both
 are an HMAC-SHA256 of the raw request body, keyed with the dashboard's secret. Once
 verified, the payload's `repository` field is read to refresh just that
-one repo instead of everything you track — a delivery whose payload
-doesn't carry one (the initial "ping", most concretely) falls back to a
-full refresh instead, so every event type still results in _something_
-refreshing either way.
+one repo instead of everything you track. A Forgejo Actions run delivery has no
+such field and names the repo under `run.repository`
+([its payload](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/structs/hook.go)),
+which is read from that payload only. A delivery that names no repo (the
+initial "ping", most concretely) falls back to a full refresh instead, so every
+event type still results in _something_ refreshing either way.
 
 A single push sends several deliveries within a moment: the push itself, the
 pull request update, and a check suite for each CI system. Refreshing the repo

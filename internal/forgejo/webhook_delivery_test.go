@@ -43,6 +43,15 @@ func TestReadDelivery(t *testing.T) {
 	unnamed := func(event string) dashboard.Delivery {
 		return dashboard.Delivery{ID: "d1", Event: event, Class: dashboard.EventClassOther}
 	}
+	// An Actions run delivery is Forgejo's ActionPayload
+	// (modules/structs/hook.go, v16): no top-level repository.
+	run := func(extra string) string {
+		return `"run":{"id":9,"index_in_repo":4,"status":"success","commit_sha":"` + sha + `",` + extra + `}`
+	}
+	finished := func(action string) string {
+		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + repo + `}}`
+	}
+	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
 	// An installation is a GitHub App's. Forgejo has none, whatever the header says.
 	installation := dashboard.Delivery{ID: "d1", Event: "installation", Action: "created", Class: dashboard.EventClassOther}
 
@@ -73,6 +82,23 @@ func TestReadDelivery(t *testing.T) {
 		"shortest commit id":          {"X-Forgejo-", "status", `{"sha":"abcdeF0",` + repo + `}`, checked("status", "", "abcdeF0")},
 		"longest commit id":           {"X-Forgejo-", "status", `{"sha":"` + longest + `",` + repo + `}`, checked("status", "", longest)},
 		"commit id too long":          {"X-Forgejo-", "status", `{"sha":"` + longest + `a",` + repo + `}`, named("status", "")},
+
+		"action run succeeded":      {"X-Forgejo-", "action_run_success", finished("success"), named("action_run_success", "success")},
+		"action run failed":         {"X-Gitea-", "action_run_failure", finished("failure"), named("action_run_failure", "failure")},
+		"action run, other header":  {"X-Forgejo-", "push", finished("success"), named("push", "success")},
+		"action run, status header": {"X-Forgejo-", "status", finished("success"), named("status", "success")},
+		"repository beats the run's": {
+			"X-Forgejo-", "action_run_success", `{"action":"success","prior_status":"running",` + run(other) + `,` + repo + `}`,
+			named("action_run_success", "success"),
+		},
+		"null repository beside a run":  {"X-Forgejo-", "push", `{"repository":null,"prior_status":"running",` + run(repo) + `}`, unnamed("push")},
+		"empty repository beside a run": {"X-Forgejo-", "push", `{"repository":{},"prior_status":"running",` + run(repo) + `}`, unnamed("push")},
+		"run without a prior status":    {"X-Forgejo-", "push", `{` + run(repo) + `}`, unnamed("push")},
+		"run without a repository":      {"X-Forgejo-", "push", `{"prior_status":"running",` + run(`"title":"t"`) + `}`, unnamed("push")},
+		"run repository, no owner": {
+			"X-Forgejo-", "push", `{"prior_status":"running",` + run(`"repository":{"name":"r","full_name":"o/r"}`) + `}`, unnamed("push"),
+		},
+		"null run": {"X-Forgejo-", "push", `{"prior_status":"running","run":null}`, unnamed("push")},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
