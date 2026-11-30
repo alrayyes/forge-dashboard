@@ -22,19 +22,6 @@ const (
 	EventClassOther EventClass = "other"
 )
 
-// ClassifyEvent returns the class of a webhook event name as the forge sent
-// it in its event header.
-func ClassifyEvent(event string) EventClass {
-	switch event {
-	case "check_run", "status":
-		return EventClassCheck
-	case "pull_request":
-		return EventClassPullRequest
-	default:
-		return EventClassOther
-	}
-}
-
 // CredentialLabeler is implemented by a Source that can name the credential it
 // talks to, the same label the API counters use. It never carries a secret.
 type CredentialLabeler interface {
@@ -193,10 +180,10 @@ func (a *Aggregator) credentialFor(forge Forge) string {
 	return ""
 }
 
-// RecordDelivery notes that a webhook delivery of event arrived for
-// forge/fullName, under the class the event belongs to.
-func (a *Aggregator) RecordDelivery(forge Forge, fullName, event string) {
-	a.markSeen(forge, a.credentialFor(forge), fullName, ClassifyEvent(event), a.now())
+// RecordDelivery notes that a webhook delivery of class arrived for
+// forge/fullName. The forge's adapter says which class.
+func (a *Aggregator) RecordDelivery(forge Forge, fullName string, class EventClass) {
+	a.markSeen(forge, a.credentialFor(forge), fullName, class, a.now())
 }
 
 // RecordCheckDelivery notes that a check delivery arrived for forge/fullName

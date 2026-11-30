@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -41,28 +40,18 @@ func newInstallationHandler(deps Deps) *installationHandler {
 	return h
 }
 
-// installationEvent is the part of an installation or installation_repositories
-// delivery the dashboard reads: what happened, and to which installation.
-type installationEvent struct {
-	Action       string `json:"action"`
-	Installation struct {
-		ID int64 `json:"id"`
-	} `json:"installation"`
-}
-
-// wants says whether a verified delivery is one this handler takes: a GitHub
-// installation event. A nil handler, as the Forgejo route has, takes nothing.
-func (h *installationHandler) wants(forge dashboard.Forge, event string) bool {
-	return h != nil && forge == dashboard.ForgeGitHub &&
-		(event == "installation" || event == "installation_repositories")
+// wants says whether a delivery is one this handler takes: an installation one.
+// A nil handler, as the Forgejo route has, takes nothing.
+func (h *installationHandler) wants(d dashboard.Delivery) bool {
+	return h != nil && d.Installation != nil
 }
 
 // respond applies a verified delivery and writes the answer: 204, or 500 when a
 // redelivery could fix the failure.
-func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter, forge dashboard.Forge, event, delivery string, body []byte) {
-	slog.Info("webhook accepted", "forge", forge, "event", event, "delivery", delivery)
-	if err := h.apply(ctx, event, body); err != nil {
-		slog.Warn("installation webhook failed", "event", event, "delivery", delivery, "error", err)
+func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter, forge dashboard.Forge, d dashboard.Delivery) {
+	slog.Info("webhook accepted", "forge", forge, "event", d.Event, "delivery", d.ID)
+	if err := h.apply(ctx, *d.Installation); err != nil {
+		slog.Warn("installation webhook failed", "event", d.Event, "delivery", d.ID, "error", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("could not update the installation list"))
 
 		return
@@ -84,19 +73,17 @@ func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter
 //     lists the installation.
 //   - deleted, suspend and unsuspend change a stored row only.
 //   - installation_repositories refreshes the board for a stored installation.
-func (h *installationHandler) apply(ctx context.Context, event string, body []byte) error {
-	var ev installationEvent
-	if err := json.Unmarshal(body, &ev); err != nil || ev.Installation.ID <= 0 {
+func (h *installationHandler) apply(ctx context.Context, ev dashboard.InstallationEvent) error {
+	if ev.ID <= 0 {
 		return nil
 	}
-	id := ev.Installation.ID
 
-	known, err := h.knows(ctx, id)
+	known, err := h.knows(ctx, ev.ID)
 	if err != nil {
 		return err
 	}
 
-	if event == "installation_repositories" {
+	if ev.Kind == dashboard.InstallationRepositoriesChanged {
 		if known {
 			go h.service.RefreshNow(ctx)
 		}
@@ -104,7 +91,7 @@ func (h *installationHandler) apply(ctx context.Context, event string, body []by
 		return nil
 	}
 
-	changed, err := h.change(ctx, ev.Action, id, known)
+	changed, err := h.change(ctx, ev.Kind, ev.ID, known)
 	if err != nil || !changed {
 		return err
 	}
@@ -112,25 +99,25 @@ func (h *installationHandler) apply(ctx context.Context, event string, body []by
 	return h.rebuild(ctx)
 }
 
-// change applies an installation action to the store. It reports whether a row
+// change applies what happened to an installation to the store. It reports whether a row
 // changed, so a delivery that needs nothing doesn't rebuild the sources.
-func (h *installationHandler) change(ctx context.Context, action string, id int64, known bool) (bool, error) {
+func (h *installationHandler) change(ctx context.Context, kind dashboard.InstallationKind, id int64, known bool) (bool, error) {
 	switch {
-	case action == "created" && !known:
+	case kind == dashboard.InstallationCreated && !known:
 		err := h.storeCreated(ctx, id)
 		if errors.Is(err, errNotOurs) {
 			return false, nil
 		}
 
 		return err == nil, err
-	case action == "deleted" && known:
+	case kind == dashboard.InstallationDeleted && known:
 		if err := h.store.RemoveInstallation(ctx, id); err != nil {
 			return false, fmt.Errorf("remove installation: %w", err)
 		}
 
 		return true, nil
-	case (action == "suspend" || action == "unsuspend") && known:
-		if err := h.store.SetInstallationSuspended(ctx, id, action == "suspend"); err != nil {
+	case (kind == dashboard.InstallationSuspended || kind == dashboard.InstallationUnsuspended) && known:
+		if err := h.store.SetInstallationSuspended(ctx, id, kind == dashboard.InstallationSuspended); err != nil {
 			return false, fmt.Errorf("set installation suspended: %w", err)
 		}
 

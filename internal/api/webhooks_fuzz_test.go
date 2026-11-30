@@ -17,39 +17,8 @@ import (
 // the code that reads them must never panic and must hold its own promises
 // whatever it is handed (#892). Seeds: real payload shapes and the edge cases
 // that matter; testdata/fuzz holds more. Run one for longer with
-// go test -fuzz=FuzzRepoFromPayload ./internal/api.
-
-func FuzzRepoFromPayload(f *testing.F) {
-	for _, seed := range []string{
-		`{"repository":{"name":"a","full_name":"alrayyes/a","owner":{"login":"alrayyes"}}}`,
-		`{"zen":"Keep it logically awesome.","hook_id":1}`, // GitHub's ping carries no repository
-		`{"repository":null}`,
-		`{"repository":{"owner":{"login":""},"name":"","full_name":""}}`,
-		`{"repository":{"name":"a","full_name":"x/a","owner":{"login":"x"}}} trailing`,
-		`[]`,
-		`null`,
-		``,
-	} {
-		f.Add([]byte(seed))
-	}
-
-	f.Fuzz(func(t *testing.T, body []byte) {
-		owner, name, fullName, ok := api.RepoFromPayload(body)
-		if !ok {
-			require.Empty(t, owner+name+fullName, "a refused payload names no repository")
-
-			return
-		}
-		require.NotEmpty(t, owner)
-		require.NotEmpty(t, name)
-		require.NotEmpty(t, fullName)
-
-		// Reading is deterministic.
-		owner2, name2, fullName2, ok2 := api.RepoFromPayload(body)
-		require.True(t, ok2)
-		require.Equal(t, [3]string{owner, name, fullName}, [3]string{owner2, name2, fullName2})
-	})
-}
+// go test -fuzz=FuzzValidSignature ./internal/api. The body's own reading is
+// fuzzed in each forge's adapter.
 
 func FuzzValidSignature(f *testing.F) {
 	body := []byte(`{"zen":"hello"}`)

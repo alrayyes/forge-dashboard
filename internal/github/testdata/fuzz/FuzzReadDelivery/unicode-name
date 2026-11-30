@@ -1,0 +1,3 @@
+go test fuzz v1
+string("push")
+[]byte("{\"repository\":{\"name\":\"\xe2\x82\xac\",\"full_name\":\"o/\xe2\x82\xac\",\"owner\":{\"login\":\"o\"}}}")

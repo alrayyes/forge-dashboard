@@ -277,7 +277,9 @@ On GitHub a repository whose refreshes are costly waits longer still, even with
 On GitHub a delivery's refresh also waits while the budget is at its
 [reserve](rate-limits.md#a-reserve-for-your-own-actions), until 30 seconds
 after the reset. The deliveries that arrive meanwhile still cost one refresh per
-repository.
+repository. The exception is the full refresh for a
+[repository that's renamed, transferred, deleted, or moved in or out of the
+archive](#deliveries-that-fetch-nothing): it isn't retried at the reserve.
 
 A `pull_request` delivery whose action is `closed` also takes that pull
 request off the board before the refresh runs (merged or not). GitHub can go

@@ -55,7 +55,7 @@ func TestAggregator_AfterARestart_RemembersWhenDeliveriesLastArrived(t *testing.
 	source := func() dashboard.Source { return tokenSource{&flakySource{forge: dashboard.ForgeGitHub}} }
 	before := dashboard.NewAggregator([]dashboard.Source{source()},
 		dashboard.WithWebhookSeenStore(store), dashboard.WithClock(func() time.Time { return at }))
-	before.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+	before.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 	before.RecordCheckDelivery(dashboard.ForgeGitHub, "o/r", "abc")
 
 	after := dashboard.NewAggregator([]dashboard.Source{source()}, dashboard.WithWebhookSeenStore(store))
@@ -81,9 +81,9 @@ func TestAggregator_ADeliveryForARepoSeenAMomentAgoIsNotWrittenAgain(t *testing.
 	agg := dashboard.NewAggregator([]dashboard.Source{tokenSource{&flakySource{forge: dashboard.ForgeGitHub}}},
 		dashboard.WithWebhookSeenStore(store), dashboard.WithClock(func() time.Time { return now }))
 
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 	now = now.Add(5 * time.Second)
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 
 	assert.Equal(t, 1, store.saveCount())
 	got, _ := agg.LastDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
@@ -97,9 +97,9 @@ func TestAggregator_ADeliveryLongAfterTheLastIsWritten(t *testing.T) {
 	agg := dashboard.NewAggregator([]dashboard.Source{tokenSource{&flakySource{forge: dashboard.ForgeGitHub}}},
 		dashboard.WithWebhookSeenStore(store), dashboard.WithClock(func() time.Time { return now }))
 
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 	now = now.Add(10 * time.Minute)
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 
 	assert.Equal(t, 2, store.saveCount())
 }
@@ -111,8 +111,8 @@ func TestAggregator_ADeliveryOfAnotherClassIsWritten(t *testing.T) {
 	agg := dashboard.NewAggregator([]dashboard.Source{tokenSource{&flakySource{forge: dashboard.ForgeGitHub}}},
 		dashboard.WithWebhookSeenStore(store), dashboard.WithClock(func() time.Time { return now }))
 
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
-	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "pull_request")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
+	agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassPullRequest)
 
 	assert.Equal(t, 2, store.saveCount())
 }
@@ -125,7 +125,7 @@ func TestAggregator_ASteadyStreamOfDeliveriesStillReachesTheStore(t *testing.T) 
 		dashboard.WithWebhookSeenStore(store), dashboard.WithClock(func() time.Time { return now }))
 
 	for range 8 {
-		agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", "check_run")
+		agg.RecordDelivery(dashboard.ForgeGitHub, "o/r", dashboard.EventClassCheck)
 		now = now.Add(30 * time.Second)
 	}
 

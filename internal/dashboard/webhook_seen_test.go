@@ -8,31 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestClassifyEvent(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]dashboard.EventClass{
-		"check_run":     dashboard.EventClassCheck,
-		"check_suite":   dashboard.EventClassOther,
-		"status":        dashboard.EventClassCheck,
-		"pull_request":  dashboard.EventClassPullRequest,
-		"issue_comment": dashboard.EventClassOther,
-		"ping":          dashboard.EventClassOther,
-		"":              dashboard.EventClassOther,
-	}
-	for event, want := range cases {
-		t.Run(event, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, want, dashboard.ClassifyEvent(event))
-		})
-	}
-}
-
 func TestAggregator_RecordDelivery_CommentDoesNotMarkChecksSeen(t *testing.T) {
 	t.Parallel()
 
 	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()})
-	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", "issue_comment")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassOther)
 
 	_, seen := agg.LastDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
 
@@ -45,7 +25,7 @@ func TestAggregator_RecordDelivery_CheckEventMarksChecksSeenAtTheClockTime(t *te
 	at := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
 	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
 		dashboard.WithClock(func() time.Time { return at }))
-	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
 
 	got, seen := agg.LastDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
 
@@ -99,7 +79,7 @@ func TestAggregator_RecordDelivery_KeepsReposAndForgesApart(t *testing.T) {
 	t.Parallel()
 
 	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()})
-	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
 
 	_, otherRepo := agg.LastDelivery(dashboard.ForgeGitHub, "alrayyes/b", dashboard.EventClassCheck)
 	_, otherForge := agg.LastDelivery(dashboard.ForgeForgejo, "alrayyes/a", dashboard.EventClassCheck)
@@ -113,7 +93,7 @@ func TestAggregator_RecordDelivery_KeysByTheSourcesCredential(t *testing.T) {
 
 	src := &labeledSource{fakeRepoRefresherSource: newFakeRepoRefresherSource(), label: "tok-1"}
 	agg := dashboard.NewAggregator([]dashboard.Source{src})
-	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", "check_run")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
 
 	src.label = "tok-2"
 	_, seen := agg.LastDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassCheck)
