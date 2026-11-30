@@ -89,3 +89,13 @@ func TestServiceBoundsUnknownEvents(t *testing.T) {
 	assert.Zero(t, s.UnknownEventCount(dashboard.ForgeGitHub, "e199", ""))
 	assert.Equal(t, 101, s.UnknownEventCount(dashboard.ForgeGitHub, "other", ""))
 }
+
+func TestServiceCutsAnUnknownEventNameBetweenCharacters(t *testing.T) {
+	s := dashboard.NewService(0)
+	// The two bytes of the last character straddle the 64th.
+	short := strings.Repeat("x", 63)
+
+	s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: short + "é"})
+
+	assert.Equal(t, 1, s.UnknownEventCount(dashboard.ForgeGitHub, short, ""))
+}

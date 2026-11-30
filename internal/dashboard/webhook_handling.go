@@ -3,6 +3,7 @@ package dashboard
 import (
 	"log/slog"
 	"slices"
+	"unicode/utf8"
 )
 
 // Handling is what a delivery of an event does.
@@ -121,10 +122,14 @@ func (s *Service) UnknownEventCount(forge Forge, event, action string) int {
 	return s.unknownEvents[unknownEventKey{forge, event, action}]
 }
 
+// truncate cuts s to at most n bytes without splitting a character.
 func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
 
-	return s
+	return s[:n]
 }
