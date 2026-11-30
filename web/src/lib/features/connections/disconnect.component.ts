@@ -252,6 +252,84 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await page.viewport(1280, 800);
   });
 
+  // The page is saving, or disconnecting the other forge.
+  test(`${forge}: while the page is writing, nothing can be disconnected`, async () => {
+    const { screen } = await card(forge, signedIn, { blocked: true });
+    await expect
+      .element(button(screen, `Disconnect from ${forge}`))
+      .toBeDisabled();
+  });
+
+  test(`${forge}: a confirmation left open cannot be confirmed while the page is writing`, async () => {
+    const sent = answer({});
+    const props = {
+      settings: signedIn,
+      facts,
+    };
+    const component = (
+      forge === 'GitHub' ? GitHubConnection : ForgejoConnection
+    ) as typeof GitHubConnection;
+    const screen = await render(component, props);
+    await button(screen, `Disconnect from ${forge}`).click();
+
+    await screen.rerender({ ...props, blocked: true });
+
+    await expect
+      .element(button(screen, `Confirm disconnect from ${forge}`))
+      .toBeDisabled();
+    await expect
+      .element(button(screen, `Cancel disconnect from ${forge}`))
+      .toBeEnabled();
+    expect(sent).toEqual([]);
+  });
+
+  test(`${forge}: the repeats of a held Enter press nothing`, async () => {
+    const { screen } = await card(forge);
+    await button(screen, `Disconnect from ${forge}`).click();
+    const confirm = button(screen, `Confirm disconnect from ${forge}`);
+    await expect.element(confirm).toHaveFocus();
+
+    const press = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat,
+        bubbles: true,
+        cancelable: true,
+      });
+      confirm.element().dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(true)).toBe(true);
+    expect(press(false)).toBe(false);
+  });
+
+  test(`${forge}: Escape elsewhere on the page leaves the confirmation open`, async () => {
+    const { screen } = await card(forge);
+    await button(screen, `Disconnect from ${forge}`).click();
+    const confirm = button(screen, `Confirm disconnect from ${forge}`);
+    await expect.element(confirm).toHaveFocus();
+
+    (confirm.element() as HTMLElement).blur();
+    await userEvent.keyboard('{Escape}');
+
+    await expect.element(confirm).toBeVisible();
+  });
+
+  test(`${forge}: a failure is dropped once nothing is saved`, async () => {
+    answer({ status: 500 }, signedIn);
+    const props = { settings: signedIn, facts };
+    const component = (
+      forge === 'GitHub' ? GitHubConnection : ForgejoConnection
+    ) as typeof GitHubConnection;
+    const screen = await render(component, props);
+    await (await arm(screen, forge)).click();
+    await expect.element(screen.getByRole('alert')).toBeVisible();
+
+    await screen.rerender({ ...props, settings: nothing });
+
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+  });
+
   test(`${forge}: none of the buttons submits the form around it`, async () => {
     const { screen } = await card(forge);
     const only = () => screen.container.querySelectorAll('button');
@@ -289,6 +367,48 @@ test('GitHub: an unconfirmed revocation is said where it was already listening',
   await button(screen, 'Connect GitHub').click();
   await expect.element(screen.getByText(warning)).not.toBeInTheDocument();
 });
+
+// The page found a disconnect had happened after all.
+test('GitHub: the page can say the revocation is unconfirmed', async () => {
+  const screen = await render(GitHubConnection, {
+    settings: nothing,
+    facts,
+    unconfirmed: true,
+  });
+
+  await expect.element(screen.getByText(warning)).toBeVisible();
+});
+
+// Enter in a field is not stopped by the inert button beside it.
+for (const [when, over] of [
+  ['its own disconnect runs', {}],
+  ['the page is writing', { blocked: true }],
+] as const) {
+  test(`Forgejo: Enter in a sign-in field starts nothing while ${when}`, async () => {
+    const sent: string[] = [];
+    restore = mockFetch([
+      {
+        match: /\/api\/v1\/connections\//,
+        // The DELETE, which has no body, stays in flight.
+        delayMs: 60_000,
+        body: { authorizeUrl: '#authorize' },
+        onCall: (body) => sent.push(body ? 'sign-in' : 'delete'),
+      },
+    ]);
+    const own = !('blocked' in over);
+    const { screen } = await card(
+      'Forgejo',
+      { ...nothing, forgejoUrl: 'https://git.example.com' },
+      over,
+    );
+    if (own) await (await arm(screen, 'Forgejo')).click();
+
+    await screen.getByLabelText('Client ID').fill('demo-client');
+    await userEvent.keyboard('{Enter}');
+
+    expect(sent).toEqual(own ? ['delete'] : []);
+  });
+}
 
 test('GitHub: with no login known "Connected" is said once', async () => {
   const { screen } = await card(

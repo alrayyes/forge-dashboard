@@ -18,6 +18,7 @@
     factsFailed = false,
     onretry,
     error = "",
+    blocked = false,
     onbusy,
     ondisconnected,
   }: {
@@ -30,6 +31,8 @@
     onretry?: () => void | Promise<void>;
     // Why the sign-in this page came back from failed.
     error?: string;
+    // The page is writing, so no disconnect may start.
+    blocked?: boolean;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -59,6 +62,12 @@
   }
 
   let disconnectError = $state("");
+  let disconnecting = $state(false);
+
+  function busyDisconnecting(busy: boolean) {
+    disconnecting = busy;
+    onbusy?.(busy);
+  }
 
   // The button that disconnected is gone with the connection.
   async function disconnected(result: Disconnected) {
@@ -116,7 +125,8 @@
     {settings}
     connected={status.connected}
     bind:error={disconnectError}
-    {onbusy}
+    {blocked}
+    onbusy={busyDisconnecting}
     ondisconnected={disconnected}
   >
     {#if connect}
@@ -156,6 +166,7 @@
     bind:instanceUrl={() => address, (value) => (typed = value)}
     returnTo="settings"
     serverClient={settings.forgejoOAuthConfigured}
+    blocked={blocked || disconnecting}
     label="Connect Forgejo"
     busyLabel="Connecting…"
     onstart={() => {

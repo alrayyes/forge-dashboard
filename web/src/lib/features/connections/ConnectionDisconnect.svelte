@@ -20,6 +20,7 @@
     connected,
     children,
     error = $bindable(""),
+    blocked = false,
     onbusy,
     ondisconnected,
   }: {
@@ -29,6 +30,8 @@
     children?: Snippet;
     // Why the last disconnect did not happen.
     error?: string;
+    // The page is writing: a Save, or the other forge's disconnect.
+    blocked?: boolean;
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
@@ -41,6 +44,7 @@
   let armedAt = 0;
   let confirmButton = $state<HTMLButtonElement>();
   let disconnectButton = $state<HTMLButtonElement>();
+  let scope = $state<HTMLElement>();
 
   async function open() {
     error = "";
@@ -58,7 +62,7 @@
 
   async function confirm() {
     // The second half of a double click on Disconnect.
-    if (Date.now() - armedAt < CONFIRM_GUARD_MS) return;
+    if (blocked || Date.now() - armedAt < CONFIRM_GUARD_MS) return;
     busy = true;
     onbusy?.(true);
     const result = await disconnect(forge, settings);
@@ -74,58 +78,65 @@
   }
 </script>
 
+<!-- Escape closes the confirmation it is pressed in, not every open one. -->
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === "Escape" && confirming && !busy) cancel();
+    if (e.key !== "Escape" || !confirming || busy) return;
+    if (scope?.contains(e.target as Node)) cancel();
   }}
 />
 
 {#if !saved}
   {@render children?.()}
 {:else}
-  {#if confirming}
-    <div class="confirmation" id={`disconnect-${forge}-text`}>
-      {#each disconnectConfirmation(forge, settings) as paragraph (paragraph)}
-        <p>{paragraph}</p>
-      {/each}
-    </div>
-  {/if}
-  <ConnectionActions stacked={confirming || !connected}>
-    {#if children}
-      <span class="others" inert={busy}>{@render children()}</span>
-    {/if}
+  <div class="scope" bind:this={scope}>
     {#if confirming}
-      <ConnectionButton
-        variant="warning"
-        label="Confirm disconnect"
-        busyLabel="Disconnecting…"
-        name={`Confirm disconnect from ${name}`}
-        describedby={`disconnect-${forge}-text`}
-        {busy}
-        keepFocus
-        bind:element={confirmButton}
-        onclick={confirm}
-      />
-      <ConnectionButton
-        label="Cancel"
-        busyLabel="Cancel"
-        name={`Cancel disconnect from ${name}`}
-        disabled={busy}
-        onclick={cancel}
-      />
-    {:else}
-      <ConnectionButton
-        label="Disconnect"
-        busyLabel="Disconnect"
-        name={`Disconnect from ${name}`}
-        bind:element={disconnectButton}
-        onclick={open}
-      />
+      <div class="confirmation" id={`disconnect-${forge}-text`}>
+        {#each disconnectConfirmation(forge, settings) as paragraph (paragraph)}
+          <p>{paragraph}</p>
+        {/each}
+      </div>
     {/if}
-  </ConnectionActions>
+    <ConnectionActions stacked={confirming || !connected}>
+      {#if children}
+        <span class="others" inert={busy}>{@render children()}</span>
+      {/if}
+      {#if confirming}
+        <ConnectionButton
+          variant="warning"
+          label="Confirm disconnect"
+          busyLabel="Disconnecting…"
+          name={`Confirm disconnect from ${name}`}
+          describedby={`disconnect-${forge}-text`}
+          {busy}
+          keepFocus
+          disabled={blocked && !busy}
+          bind:element={confirmButton}
+          onclick={confirm}
+        />
+        <ConnectionButton
+          label="Cancel"
+          busyLabel="Cancel"
+          name={`Cancel disconnect from ${name}`}
+          disabled={busy}
+          onclick={cancel}
+        />
+      {:else}
+        <ConnectionButton
+          label="Disconnect"
+          busyLabel="Disconnect"
+          name={`Disconnect from ${name}`}
+          disabled={blocked}
+          bind:element={disconnectButton}
+          onclick={open}
+        />
+      {/if}
+    </ConnectionActions>
+  </div>
 {/if}
 
-{#if error}
+<!-- With nothing left saved, it did happen after all. -->
+{#if error && saved}
   <p class="problem" role="alert" tabindex="-1" {@attach (el) => el.focus()}>
     {error}
   </p>
@@ -135,6 +146,7 @@
   .confirmation {
     margin-top: 12px;
   }
+  .scope,
   .others {
     display: contents;
   }

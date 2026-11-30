@@ -41,6 +41,10 @@
   onclick={() => {
     if (!busy) onclick();
   }}
+  onkeydown={(e) => {
+    // A held Enter would press this, and then whatever took its place.
+    if (e.key === "Enter" && e.repeat) e.preventDefault();
+  }}
 >
   {busy ? busyLabel : label}
 </button>

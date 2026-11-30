@@ -16,6 +16,7 @@
     busyLabel,
     onstart,
     actions,
+    blocked = false,
   }: {
     idPrefix?: string;
     instanceUrl?: string;
@@ -28,6 +29,8 @@
     onstart?: () => void;
     // Puts the button in a row with others.
     actions?: Snippet<[Snippet]>;
+    // Nothing may start now, not even by Enter in a field.
+    blocked?: boolean;
   } = $props();
 
   let clientId = $state("");
@@ -37,7 +40,7 @@
   const problemId = $derived(`${idPrefix}-problem`);
 
   async function authorize() {
-    if (starting) return;
+    if (starting || blocked) return;
     starting = true;
     problem = "";
     onstart?.();

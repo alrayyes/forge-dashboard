@@ -33,6 +33,7 @@
     ForgejoConnection,
     GitHubConnection,
     parseSignInReturn,
+    recheck,
     rememberRevokeUnconfirmed,
     savedFields,
     type SignInReturn,
@@ -174,44 +175,90 @@
     }
   }
 
-  // A Save while this runs could put back what is being removed.
-  let disconnecting = $state(false);
+  // One write at a time: a Save, or one forge's disconnect. Either could put
+  // back what the other removes.
+  type Forge = "github" | "forgejo";
+  let disconnecting = $state<Forge | null>(null);
+  // A disconnect that seemed to fail may have happened since, so a Save reads
+  // the server again first.
+  const doubted = new Set<Forge>();
+  // Kept here, not on the card: whichever forge is disconnected last carries
+  // it to the setup page.
+  let githubRevokeUnconfirmed = false;
+  // Found out at a Save rather than from the card's own disconnect.
+  let revokeFoundLater = $state(false);
 
   // The form has to follow the server: a field left as it was would put the
   // value back on the next Save. Edits to anything else stay unsaved.
-  async function afterDisconnect(
-    forge: "github" | "forgejo",
-    result: Disconnected,
+  function followServer(
+    forge: Forge,
+    removed: boolean,
+    after: SettingsResponse,
   ) {
+    const fields = savedFields(forge, removed, savedSettings, after);
+    savedSettings = after;
+    githubToken = fields.githubToken ?? githubToken;
+    githubUsername = fields.githubUsername ?? githubUsername;
+    githubAppInstallationId =
+      fields.githubAppInstallationId ?? githubAppInstallationId;
+    forgejoToken = fields.forgejoToken ?? forgejoToken;
+    forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
+    forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
+    githubTokenSet = after.githubTokenSet;
+    githubAppConfigured = after.githubAppConfigured;
+    forgejoTokenSet = after.forgejoTokenSet;
+    skippedAvatarHostList = skippedAvatarHosts(after);
+    rememberSaved(fields);
+    fieldErrors = {};
+  }
+
+  async function afterDisconnect(forge: Forge, result: Disconnected) {
+    const removed = result.kind === "removed";
+    if (removed) doubted.delete(forge);
+    else doubted.add(forge);
     const after = result.settings as SettingsResponse | null;
-    if (after) {
-      const removed = result.kind === "removed";
-      const fields = savedFields(forge, removed, savedSettings, after);
-      savedSettings = after;
-      githubToken = fields.githubToken ?? githubToken;
-      githubUsername = fields.githubUsername ?? githubUsername;
-      githubAppInstallationId =
-        fields.githubAppInstallationId ?? githubAppInstallationId;
-      forgejoToken = fields.forgejoToken ?? forgejoToken;
-      forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
-      forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
-      githubTokenSet = after.githubTokenSet;
-      githubAppConfigured = after.githubAppConfigured;
-      forgejoTokenSet = after.forgejoTokenSet;
-      skippedAvatarHostList = skippedAvatarHosts(after);
-      rememberSaved(fields);
-      fieldErrors = {};
-    }
+    if (after) followServer(forge, removed, after);
     loadSetupFacts();
     if (result.kind !== "removed") return;
+    githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
     const at = {
       pathname: window.location.pathname,
       search: window.location.search,
     };
     if (!(await boardNeedsSetup(fetch, at))) return;
     // Without storage the warning would be lost on the way, so stay here.
-    if (!result.revokeUnconfirmed || rememberRevokeUnconfirmed())
+    if (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
       window.location.href = "/setup";
+  }
+
+  // Whether the form still matches the server where a disconnect is in doubt.
+  // When not, it says why and nothing is saved.
+  async function readBeforeSaving(): Promise<boolean> {
+    for (const forge of doubted) {
+      if (!savedSettings) break;
+      const now = await recheck(forge, savedSettings);
+      if (now.kind === "unchanged") continue;
+      if (now.kind === "signed-out") {
+        window.location.href = "/login.html";
+        return false;
+      }
+      statusKind = "error";
+      if (now.kind === "unread") {
+        status =
+          "Could not check what is still saved, so nothing was saved. Try again.";
+        return false;
+      }
+      followServer(forge, now.removed, now.settings as SettingsResponse);
+      if (now.removed) doubted.delete(forge);
+      if (now.revokeUnconfirmed) {
+        githubRevokeUnconfirmed = true;
+        revokeFoundLater = true;
+      }
+      loadSetupFacts();
+      status = `What is saved for ${forge === "github" ? "GitHub" : "Forgejo"} changed on the server, so nothing was saved. Check the fields, then save.`;
+      return false;
+    }
+    return true;
   }
 
   let renovateRebaseLabel = $state("");
@@ -464,9 +511,10 @@
     return `${base}/user/settings/applications`;
   });
 
-  function handleSave(e: SubmitEvent) {
+  async function handleSave(e: SubmitEvent) {
     e.preventDefault();
-    if (!settingsLoaded) return;
+    // Enter in a field can submit while the button is disabled.
+    if (!settingsLoaded || saving) return;
     if (disconnecting) {
       status = "Wait for the disconnect to finish, then save.";
       statusKind = "error";
@@ -509,6 +557,10 @@
     saving = true;
     status = "Saving…";
     statusKind = "";
+    if (!(await readBeforeSaving())) {
+      saving = false;
+      return;
+    }
 
     const body = {
       githubToken,
@@ -1976,7 +2028,9 @@
                   error={signInReturn.forge === "github"
                     ? signInReturn.message
                     : ""}
-                  onbusy={(busy) => (disconnecting = busy)}
+                  blocked={saving || disconnecting === "forgejo"}
+                  unconfirmed={revokeFoundLater}
+                  onbusy={(busy) => (disconnecting = busy ? "github" : null)}
                   ondisconnected={(result) => afterDisconnect("github", result)}
                 />
               </div>
@@ -2175,7 +2229,8 @@
                   error={signInReturn.forge === "forgejo"
                     ? signInReturn.message
                     : ""}
-                  onbusy={(busy) => (disconnecting = busy)}
+                  blocked={saving || disconnecting === "github"}
+                  onbusy={(busy) => (disconnecting = busy ? "forgejo" : null)}
                   ondisconnected={(result) =>
                     afterDisconnect("forgejo", result)}
                 />

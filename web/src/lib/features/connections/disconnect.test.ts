@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { disconnect, savedFields } from './disconnect';
+import { disconnect, recheck, savedFields } from './disconnect';
 
 const linked = {
   githubOAuthConnected: true,
@@ -132,6 +132,58 @@ describe('disconnect', () => {
       settings: null,
       message:
         'It is unknown whether Forgejo was disconnected. Reload the page to see.',
+    });
+  });
+});
+
+// Before the Save that follows a failed disconnect.
+describe('recheck', () => {
+  const read = (settings: unknown) => server(noContent(), settings).fetcher;
+
+  test('nothing to trust: not read', async () => {
+    expect(await recheck('forgejo', linked, read('lost'))).toEqual({
+      kind: 'unread',
+    });
+    const broken = async () => status(500);
+    expect(await recheck('forgejo', linked, broken)).toEqual({
+      kind: 'unread',
+    });
+  });
+
+  test('401 is a session that ended', async () => {
+    const ended = async () => status(401);
+    expect(await recheck('forgejo', linked, ended)).toEqual({
+      kind: 'signed-out',
+    });
+  });
+
+  test('the forge is as it was, whatever else changed', async () => {
+    const now = { ...linked, githubUsername: 'someone-else' };
+    expect(await recheck('forgejo', linked, read(now))).toEqual({
+      kind: 'unchanged',
+    });
+  });
+
+  test('gone after all: removed, and nobody confirmed a revocation', async () => {
+    expect(await recheck('forgejo', linked, read(forgejoGone))).toEqual({
+      kind: 'changed',
+      removed: true,
+      settings: forgejoGone,
+      revokeUnconfirmed: false,
+    });
+    expect(await recheck('github', linked, read(githubGone))).toMatchObject({
+      removed: true,
+      revokeUnconfirmed: true,
+    });
+  });
+
+  test('partly gone is a change that removed nothing', async () => {
+    const now = { ...linked, forgejoTokenSet: false };
+    expect(await recheck('forgejo', linked, read(now))).toEqual({
+      kind: 'changed',
+      removed: false,
+      settings: now,
+      revokeUnconfirmed: false,
     });
   });
 });

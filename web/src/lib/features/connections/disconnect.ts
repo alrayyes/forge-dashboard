@@ -117,6 +117,60 @@ export async function disconnect<S extends SavedConnection>(
   };
 }
 
+export type Recheck<S extends SavedConnection = SavedConnection> =
+  | { kind: 'unread' }
+  | { kind: 'signed-out' }
+  | { kind: 'unchanged' }
+  | {
+      kind: 'changed';
+      settings: S;
+      removed: boolean;
+      revokeUnconfirmed: boolean;
+    };
+
+const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
+  github: [
+    'githubOAuthConnected',
+    'githubTokenSet',
+    'githubAppInstallationId',
+    'githubUsername',
+  ],
+  forgejo: [
+    'forgejoOAuthConnected',
+    'forgejoTokenSet',
+    'forgejoUsername',
+    'forgejoUrl',
+  ],
+};
+
+// A disconnect that seemed to fail may have happened since, and a Save of what
+// the form still holds would then put the connection back. So the page reads
+// again before saving.
+export async function recheck<S extends SavedConnection>(
+  forge: Forge,
+  before: S,
+  fetcher: Fetcher = fetch,
+): Promise<Recheck<S>> {
+  let status = 0;
+  const now = await readSettings<S>(async (url, init) => {
+    const res = await fetcher(url, init);
+    status = res.status;
+    return res;
+  });
+  if (status === 401) return { kind: 'signed-out' };
+  if (!now) return { kind: 'unread' };
+  if (KEPT[forge].every((key) => before[key] === now[key]))
+    return { kind: 'unchanged' };
+  const removed = !hasSaved(forge, now);
+  return {
+    kind: 'changed',
+    settings: now,
+    removed,
+    revokeUnconfirmed:
+      removed && forge === 'github' && before.githubOAuthConnected,
+  };
+}
+
 // The Settings form's fields for a forge.
 export type ConnectionFields = Partial<{
   githubToken: string;

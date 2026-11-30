@@ -24,6 +24,8 @@
     installRequested = false,
     installationsUnreadable = false,
     error = "",
+    blocked = false,
+    unconfirmed = false,
     onbusy,
     ondisconnected,
   }: {
@@ -39,6 +41,10 @@
     installationsUnreadable?: boolean;
     // Why the sign-in this page came back from failed.
     error?: string;
+    // The page is writing, so no disconnect may start.
+    blocked?: boolean;
+    // The page learned of a revocation nobody confirmed.
+    unconfirmed?: boolean;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -105,8 +111,8 @@
 </script>
 
 <!-- There while there is something to disconnect, so it is listening. -->
-{#if revokeUnconfirmed || hasSaved("github", settings)}
-  <RevokeWarning show={revokeUnconfirmed} />
+{#if unconfirmed || revokeUnconfirmed || hasSaved("github", settings)}
+  <RevokeWarning show={unconfirmed || revokeUnconfirmed} />
 {/if}
 
 {#if problem}
@@ -204,6 +210,7 @@
   {settings}
   connected={status.connected}
   bind:error={disconnectError}
+  {blocked}
   {onbusy}
   ondisconnected={disconnected}
 >

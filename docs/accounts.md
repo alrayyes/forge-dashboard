@@ -288,8 +288,12 @@ card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
 that Forge Board can't revoke the access you granted.
 
 - Disconnecting can take a while when the forge is slow. The button stays busy,
-  and **Save** asks you to wait until it's done. If no answer comes back, the
-  card reads your settings again and says what's still saved.
+  **Save** asks you to wait until it's done, and the other forge's
+  **Disconnect** waits too, as both do while a Save is running.
+- If no answer comes back, the card reads your settings again and says what's
+  still saved. The server may still be at it, so the next **Save** checks again
+  first. If it can't check, or something has changed since, it saves nothing
+  and says so.
 - The form's fields for that forge are emptied, so a later **Save** can't put
   anything back. Edits elsewhere in the form stay unsaved.
 - If GitHub can't confirm that it revoked the grant, the card says the link was
