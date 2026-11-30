@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.3](https://github.com/alrayyes/forge-dashboard/compare/v9.149.2...v9.149.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **settings:** warn before a sign-in loses data ([#5363](https://github.com/alrayyes/forge-dashboard/issues/5363)) ([cd0367e](https://github.com/alrayyes/forge-dashboard/commit/cd0367e3aa734da86da193f1261b698afe8be331))
+
 ## [9.149.2](https://github.com/alrayyes/forge-dashboard/compare/v9.149.1...v9.149.2) (2026-11-30)
 
 
