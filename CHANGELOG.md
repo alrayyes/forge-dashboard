@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.4](https://github.com/alrayyes/forge-dashboard/compare/v9.149.3...v9.149.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* **api:** save a GitHub App's existing installations at sign-in ([#5357](https://github.com/alrayyes/forge-dashboard/issues/5357)) ([0d4b4ec](https://github.com/alrayyes/forge-dashboard/commit/0d4b4ec85fbc52e89fd2915ee6c548c2c41c93ef)), closes [#5315](https://github.com/alrayyes/forge-dashboard/issues/5315)
+
 ## [9.149.3](https://github.com/alrayyes/forge-dashboard/compare/v9.149.2...v9.149.3) (2026-11-30)
 
 
