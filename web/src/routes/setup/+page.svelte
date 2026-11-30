@@ -56,6 +56,12 @@
       if (read) {
         facts = read;
         loadFailed = false;
+        // That one failure is over once a read lists them.
+        if (
+          !read.github.installationsUnavailable &&
+          failure === setupErrorMessage("installations_unavailable")
+        )
+          failure = "";
         if (!instanceUrl) instanceUrl = read.forgejo.instanceUrl;
       } else {
         loadFailed = true;
