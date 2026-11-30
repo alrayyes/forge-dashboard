@@ -12,7 +12,7 @@ config file, and nothing forge-related, since that's set from Settings now (see
 | `RP_ORIGIN`                     | no                                           | `http://localhost:8080`    | The WebAuthn relying party origin — set to the real `https://` origin users reach this at.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `TRUSTED_PROXIES`               | no                                           | private ranges             | The reverse proxies whose `X-Forwarded-For` is believed when the sign-in and registration endpoints count a client's requests: comma-separated addresses or CIDR ranges, or `none` to trust no proxy. By default, the private and link-local ranges (the local machine included), where a proxy in front of this service sits. Set it to the proxy's own address when it connects from elsewhere. A request from any other address is counted by its connection address, whatever it sends. The proxy must forward the client address in `X-Forwarded-For`. A request from a trusted proxy that sends none shares one bucket with every other such request (20 at once, then one every 6 seconds), so a flood can delay a sign-in, and the server logs a warning. Direct Docker with the default settings is this case, since the gateway address is in the default ranges. Use `none` when nothing sits in front and the real client address reaches the service. See [Rate limit](accounts.md#rate-limit).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `ENCRYPTION_KEY`                | **yes**                                      | —                          | Base64-encoded 32-byte key for encrypting forge tokens at rest. Generate with `openssl rand -base64 32`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GITHUB_APP_ID`                 | no                                           | —                          | The numeric ID of a GitHub App this deployment lets you connect instead of pasting a personal access token — see **GitHub App support** below. Unset means the option doesn't exist at all; no other GitHub behaviour changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `GITHUB_APP_ID`                 | no                                           | —                          | The numeric ID of a GitHub App this deployment lets you connect instead of pasting a personal access token — see **GitHub App support** below. Unset greys out the installation ID field; no other GitHub behaviour changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GITHUB_APP_PRIVATE_KEY_BASE64` | **yes, if `GITHUB_APP_ID` is set**           | —                          | Base64-encoded PEM private key for that App, downloaded from its GitHub settings page. Validated at startup — a malformed key fails loudly there, the same way a bad `ENCRYPTION_KEY` does.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `FORGEJO_OAUTH_CLIENT_ID`       | no                                           | —                          | The client ID of an OAuth app registered on your Forgejo. Setting both this and the secret turns on Connect with Forgejo. See [Forgejo OAuth](#forgejo-oauth).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `FORGEJO_OAUTH_CLIENT_SECRET`   | **yes, if `FORGEJO_OAUTH_CLIENT_ID` is set** | —                          | That app's client secret. Never shown by the API or written to logs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -288,10 +288,24 @@ the first one added keeps it. An action on a repo no installation has reported
 yet is refused with a 404. Right after you ask an organization owner to approve
 the App, `/setup` and Settings show it as waiting.
 
-**Keeping the list current.** Point the App's webhook at the dashboard's GitHub
-webhook URL, with the same secret (see [webhooks.md](webhooks.md)), and
-subscribe it to the **Installation** and **Installation repositories** events.
-A signed `installation` delivery then updates the list:
+**Keeping the list current.** Leave the App's own webhook off. Pointing it at
+the dashboard takes the dashboard's webhook URL and secret, and the dashboard
+doesn't show you them. So it isn't told when an installation is removed or
+suspended on GitHub: that installation stays in the list and fails to read.
+
+To drop a removed one that shows in the **GitHub App installation ID** field,
+clear the field and save. Then restart the dashboard and reload Settings before
+you save again. Until the restart no installation is read, and saving the old
+page again removes the next one. Your saved token stays. For any other,
+[disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
+for it, and sign in again. The rest are still installed, so for each one, change
+which repositories it can reach on GitHub. No installation is saved until
+something changes there.
+
+An App webhook that already reaches the dashboard, with the matching secret,
+keeps working. GitHub sends `installation` and `installation_repositories` to
+every App with an active webhook, so there is nothing to subscribe to. A signed
+`installation` delivery updates the list:
 
 - `created` adds the row only for an installation the owner made or allowed:
   GitHub has to list it for the linked account, the same check the Setup URL
@@ -340,8 +354,9 @@ once your account's own usage is bumping into the shared limit. See
 
 To use it:
 
-1. [Register a GitHub App](https://github.com/settings/apps/new) —
-   any name, no webhook of its own needed. Under **Repository
+1. [Register a GitHub App](https://github.com/settings/apps/new) with any
+   name. Under **Webhook**, clear **Active**: the App needs no webhook of its
+   own ([why](#github-account-sign-in)). Under **Repository
    permissions**, grant Contents, Issues, and Pull requests (read and
    write) for repo discovery, and for closing an issue or commenting on one
    from its pop-up (the Issues write permission), plus
@@ -353,8 +368,10 @@ To use it:
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
    results; plus **Administration (Read-only)** for the events that report a
-   branch rule changing; Metadata (read) comes along automatically. (GitHub also
-   has an _organization_ Webhooks permission; that is not the one.) An
+   branch rule changing; plus **Workflows (Read and write)**, optional, for
+   **Update branch** on a pull request that changes files under
+   `.github/workflows/`; Metadata (read) comes along automatically. (GitHub
+   also has an _organization_ Webhooks permission; that is not the one.) An
    installation has no role on a repo, so the dashboard tries a repo
    wherever listing its webhooks works. That proves read access only; write
    is confirmed when it creates one. If you add or change
@@ -367,9 +384,8 @@ To use it:
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `release`, `repository`, `dependabot_alert`,
    `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
-   subscribe the App's own webhook to them, or each change is delivered twice;
-   it needs only the two events under [Keeping the list
-   current](#github-account-sign-in). GitHub documents a
+   subscribe the App's own webhook to them, or each change is delivered twice.
+   GitHub documents a
    [permission for each
    event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Checks for `check_run`, Commit statuses for `status`, Contents for
@@ -384,16 +400,29 @@ To use it:
    and `GITHUB_APP_PRIVATE_KEY_BASE64` (the value from step 2) on the
    deployment and restart it — a malformed key fails at startup, not on
    your first save.
+4. Install the App and add the installation, in one of two ways.
+   - **With [GitHub account sign-in](#github-account-sign-in)**: first do all
+     of that section's steps, restart included, and set the **Setup URL** with
+     **Redirect on update** on, as it describes under **Installations**. Then
+     choose **Connect GitHub** under **Settings, Connections**, sign in, and
+     choose **Install the app**. That link needs `GITHUB_APP_SLUG`; without it,
+     use **Install App** on the App's own settings page. GitHub sends your
+     browser back and the dashboard saves the installation, so there is no ID
+     to paste. If the App was installed before you signed in, change which
+     repositories it can reach on GitHub. **Redirect on update** then brings
+     you back the same way.
+   - **Without it**: choose **Install App** on the App's own settings page.
+     Paste the installation ID into **GitHub App installation ID** under
+     **Settings, Connections**, and save. The ID is the number at the end of
+     the address of the installation's settings page on GitHub. This way holds
+     one installation: saving another ID replaces it. For a second account or
+     organization, use sign-in.
 
-From there it's from Settings: install the App
-on your GitHub account (its own settings page → **Install App**)
-and paste the installation ID GitHub shows you into the new field
-next to their token (or, with a linked account, use the Setup URL above).
 An installation always wins over a saved token
 when both are set for polling and every other action — the token stays
 saved rather than being cleared, and is used for one thing only:
 sending `@dependabot` comments, which Dependabot refuses from a GitHub
 App (see the Dependabot buttons in
 [Pull request actions](pull-request-actions.md)). Leave `GITHUB_APP_ID`
-unset and the field simply doesn't appear; nothing else about GitHub credentials
-changes.
+unset and the installation ID field is greyed out; nothing else about GitHub
+credentials changes.

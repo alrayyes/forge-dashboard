@@ -371,8 +371,10 @@ and puts focus on that input. The page holds no copy of those rules.
   restart. Running it again for an installation you already have changes
   nothing but its account name: a suspended or disabled one stays that way
   until GitHub's `unsuspend` webhook lifts the suspension.
-  Installation webhooks keep the rows current: an installation removed on
-  GitHub drops its row, and a suspended one is skipped until GitHub lifts the suspension.
+  Installation webhooks, where they
+  [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
+  current: an installation removed on GitHub drops its row, and a suspended one
+  is skipped until GitHub lifts the suspension.
   A new installation is added from the webhook only when GitHub lists it for
   the linked account, so only installations the owner made or allowed reach the
   board (see [configuration.md](configuration.md)).
