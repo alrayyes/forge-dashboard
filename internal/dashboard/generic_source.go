@@ -76,6 +76,9 @@ type GenericSource struct {
 	// repo's default branch and URL.
 	refsMu sync.Mutex
 	refs   map[string]RepoRef
+
+	// credential is what CredentialLabel answers.
+	credential string
 }
 
 // NewGenericSource returns a Source reporting as forge, driving client with
@@ -86,6 +89,15 @@ func NewGenericSource(forge Forge, client ForgeClient, maxConcurrency int) *Gene
 
 // Forge implements Source.
 func (s *GenericSource) Forge() Forge { return s.forge }
+
+// SetCredentialLabel names what the client reads with. What is saved between
+// restarts is keyed by it, so it has to differ wherever the same repository name
+// means another repository, or another account's view of one. Call it right
+// after construction.
+func (s *GenericSource) SetCredentialLabel(label string) { s.credential = label }
+
+// CredentialLabel implements CredentialLabeler.
+func (s *GenericSource) CredentialLabel() string { return s.credential }
 
 // Fetch implements Source by listing repos, then fetching each one's open
 // pull requests and issues concurrently, bounded by maxConcurrency. A
