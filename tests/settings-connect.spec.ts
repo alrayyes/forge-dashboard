@@ -186,6 +186,566 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
+async function seedForgejo(page: Page) {
+  const saved = await page.request.put('/api/v1/settings', {
+    data: {
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+      forgejoToken: 'not-a-real-token',
+    },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+// The fixture answers "linked"; this lets the gate see the server's own answer,
+// so a board with nothing left goes to /setup.
+async function realSetupAnswer(page: Page) {
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) => route.continue(),
+  );
+}
+
+// Past the guard against a double click, so the clock has to be installed.
+async function disconnect(page: Page, forge: 'GitHub' | 'Forgejo') {
+  await page
+    .getByRole('button', { name: `Disconnect from ${forge}`, exact: true })
+    .click();
+  await page.clock.runFor(500);
+  await page
+    .getByRole('button', { name: `Confirm disconnect from ${forge}` })
+    .click();
+}
+
+const revokeWarning = (page: Page) =>
+  page
+    .getByRole('status')
+    .filter({ hasText: 'GitHub did not confirm the revocation.' });
+
+// Disconnecting, as far as only a browser can show it: the real server forgets
+// the connection and the form around the card follows, and the last one goes to
+// /setup with the revocation warning, kept across the page load.
+test('disconnecting empties the form, and the last forge opens /setup with the warning', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.clock.install();
+  const saved = await page.request.put('/api/v1/settings', {
+    data: {
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+      forgejoToken: 'not-a-real-token',
+    },
+  });
+  expect(saved.ok()).toBe(true);
+
+  // GitHub is stood in for: it cannot confirm the revocation.
+  let github = true;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: github,
+          githubLogin: github ? 'octo-demo' : '',
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({ json: github ? linkedSetupFacts : notAuthorized }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    async (route) => {
+      await held;
+      github = false;
+      await route.fulfill({ json: { revoked: false } });
+    },
+  );
+  const disconnect = async (forge: 'GitHub' | 'Forgejo') => {
+    await page
+      .getByRole('button', { name: `Disconnect from ${forge}`, exact: true })
+      .click();
+    const confirm = page.getByRole('button', {
+      name: `Confirm disconnect from ${forge}`,
+    });
+    await expect(confirm).toBeFocused();
+    await expectNoViolations(page);
+    await page.clock.runFor(500);
+    await confirm.click();
+  };
+
+  await page.goto('/settings.html#connections');
+  const address = page.getByRole('textbox', { name: 'Instance URL' });
+  await expect(address).toHaveValue('https://git.example.com');
+  await disconnect('Forgejo');
+
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
+  await expect(address).toHaveValue('');
+  await expect(page.locator('#forgejo-username')).toHaveValue('');
+  await expect(page).toHaveURL(/\/settings\.html/);
+
+  // A Save now must not put anything back, and one made while a disconnect is
+  // still running is held off.
+  const save = page.locator('#save-connections-button');
+  await save.click();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  const after = await (await page.request.get('/api/v1/settings')).json();
+  expect(after).toMatchObject({
+    forgejoUrl: '',
+    forgejoUsername: '',
+    forgejoTokenSet: false,
+  });
+
+  await disconnect('GitHub');
+  await save.click();
+  await expect(page.locator('#connections-status')).toHaveText(
+    'Wait for the disconnect to finish, then save.',
+  );
+  release();
+
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'GitHub did not confirm the revocation.' }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+});
+
+// The same warning inside the Settings card, where its colours sit on the
+// page's own CSS, which no component test has. The page remembers it until the
+// other forge, now the last, is gone too.
+test('the revocation warning stays on the card, then goes to /setup with the last forge', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.clock.install();
+  await seedForgejo(page);
+  await realSetupAnswer(page);
+  let github = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubOAuthConnected: github,
+          githubLogin: github ? 'octo-demo' : '',
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      github = false;
+      return route.fulfill({ json: { revoked: false } });
+    },
+  );
+
+  await page.goto('/settings.html#connections');
+  await disconnect(page, 'GitHub');
+
+  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
+    'GitHub did not confirm the revocation.',
+  );
+  await expect(page).toHaveURL(/\/settings\.html/);
+  await expectNoViolations(page);
+
+  await disconnect(page, 'Forgejo');
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(revokeWarning(page)).toBeVisible();
+});
+
+test('a confirmed disconnect of the last forge opens /setup without a warning', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  await realSetupAnswer(page);
+  await page.goto('/settings.html#connections');
+  await disconnect(page, 'Forgejo');
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set up your board' }),
+  ).toBeVisible();
+  await expect(revokeWarning(page)).toHaveCount(0);
+});
+
+// Without storage the warning cannot be carried to /setup. Also what the page
+// says about saved credentials, which sits outside the cards.
+test('with storage blocked the page stays on Settings and shows nothing as saved', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+  });
+  await seedForgejo(page);
+  await realSetupAnswer(page);
+  let github = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      const real = await response.json();
+      await route.fulfill({
+        json: {
+          ...real,
+          githubOAuthConnected: github,
+          githubTokenSet: github,
+          githubAppConfigured: github,
+          forgejoSkippedAvatarHosts: real.forgejoTokenSet
+            ? ['avatars.example.com']
+            : [],
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      github = false;
+      return route.fulfill({ json: { revoked: false } });
+    },
+  );
+  await page.goto('/settings.html#connections');
+
+  const forgejoSaved = [
+    page.locator('#forgejo-token-badge'),
+    page.locator('#forgejo-token-saved'),
+    page.locator('#forgejo-avatar-skipped'),
+  ];
+  for (const shown of forgejoSaved) await expect(shown).toBeVisible();
+  await disconnect(page, 'Forgejo');
+  for (const shown of forgejoSaved) await expect(shown).toBeHidden();
+
+  const installation = page.locator('#github-app-installation-id');
+  await expect(installation).toBeEnabled();
+  await expect(page.locator('#github-token-badge')).toBeVisible();
+  await disconnect(page, 'GitHub');
+
+  await expect(card(page, 'GitHub').getByText('Not connected.')).toBeFocused();
+  await expect(revokeWarning(page)).toBeVisible();
+  await expect(page.locator('#github-token-badge')).toBeHidden();
+  await expect(page.locator('#github-token-saved')).toBeHidden();
+  await expect(installation).toBeDisabled();
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(/\/settings\.html/);
+});
+
+// A disconnect that seemed to fail may still happen: Save must not put the
+// connection back, nor throw away what was typed meanwhile.
+test('after a lost answer, Save waits until it knows what is still saved', async ({
+  page,
+}) => {
+  await page.clock.install();
+  // An address alone, which the setup gate does not count as a board.
+  const seeded = await page.request.put('/api/v1/settings', {
+    data: { forgejoUrl: 'https://git.example.com' },
+  });
+  expect(seeded.ok()).toBe(true);
+  let linked = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({ json: linked ? linkedSetupFacts : notAuthorized }),
+  );
+  let offline = false;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => (offline ? route.abort() : route.continue()),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/forgejo',
+    (route) => {
+      // Even a board that would need setup stays on Settings after a failure.
+      linked = false;
+      return route.abort();
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const typed = page.locator('#github-username');
+  await typed.fill('typed-not-saved');
+  await disconnect(page, 'Forgejo');
+
+  await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
+  await expect(typed).toHaveValue('typed-not-saved');
+  await expect(page).toHaveURL(/\/settings\.html/);
+
+  const save = page.locator('#save-connections-button');
+  const status = page.locator('#connections-status');
+  offline = true;
+  await save.click();
+  await expect(status).toHaveText(
+    'Could not check what is still saved, so nothing was saved. Try again.',
+  );
+
+  // The server gets to it after all.
+  const removed = await page.request.delete('/api/v1/connections/forgejo');
+  expect(removed.ok()).toBe(true);
+  offline = false;
+  await save.click();
+  await expect(status).toHaveText(
+    'What is saved for Forgejo changed on the server, so nothing was saved. Check the fields, then save.',
+  );
+  await expect(page.locator('#forgejo-username')).toHaveValue('');
+  await expect(typed).toHaveValue('typed-not-saved');
+  await expect(card(page, 'Forgejo').getByRole('alert')).toBeHidden();
+  await expectNoViolations(page);
+
+  await save.click();
+  await expect(status).toHaveText('Saved.');
+  expect(
+    await (await page.request.get('/api/v1/settings')).json(),
+  ).toMatchObject({
+    githubUsername: 'typed-not-saved',
+    forgejoUrl: '',
+    forgejoTokenSet: false,
+  });
+});
+
+// The server finishes a lost disconnect before the other forge's is made, so
+// the read for that one is what brings the news. Only the page holds the form
+// and both cards, so no lower layer sees one answer reach the other forge.
+test('what one disconnect reads also empties the other forge, so Save restores nothing', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const saved = await page.request.put('/api/v1/settings', {
+    data: {
+      githubUsername: 'octo-demo',
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+      forgejoToken: 'not-a-real-token',
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  // The test server has no GitHub sign-in to lose, so one is laid over.
+  let github = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConnected: github },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => route.abort(),
+  );
+  await page.goto('/settings.html#connections');
+  const username = page.locator('#github-username');
+  await expect(username).toHaveValue('octo-demo');
+  await disconnect(page, 'GitHub');
+  await expect(card(page, 'GitHub').getByRole('alert')).toBeVisible();
+
+  const removed = await page.request.delete('/api/v1/connections/github');
+  expect(removed.ok()).toBe(true);
+  github = false;
+  await disconnect(page, 'Forgejo');
+
+  await expect(username).toHaveValue('');
+  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
+    'GitHub did not confirm the revocation.',
+  );
+  await page.locator('#save-connections-button').click();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  expect(
+    await (await page.request.get('/api/v1/settings')).json(),
+  ).toMatchObject({ githubUsername: '', forgejoUrl: '' });
+});
+
+// Found at a Save instead, the same news has to reach the card.
+test('a Save that reads first says what it found, or goes to sign in', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  let github = true;
+  let ended = false;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (ended) return route.fulfill({ status: 401, json: {} });
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConnected: github },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.startsWith('/api/v1/connections/'),
+    (route) => route.abort(),
+  );
+  await page.route('**/login.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+  );
+  await page.goto('/settings.html#connections');
+  await disconnect(page, 'GitHub');
+  await expect(card(page, 'GitHub').getByRole('alert')).toBeVisible();
+
+  const save = page.locator('#save-connections-button');
+  github = false;
+  await save.click();
+  await expect(page.locator('#connections-status')).toHaveText(
+    'What is saved for GitHub changed on the server, so nothing was saved. Check the fields, then save.',
+  );
+  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
+    'GitHub did not confirm the revocation.',
+  );
+
+  // A session that ended meanwhile goes to sign in, and saves nothing.
+  await disconnect(page, 'Forgejo');
+  await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
+  ended = true;
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+// What the page holds beside the cards goes with the connection too: only the
+// real page has the form, its field errors and its two groups.
+test('after a disconnect the page forgets what it held about the forge', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  let instanceUrl = 'https://git.example.com';
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...linkedSetupFacts,
+          forgejo: { ...linkedSetupFacts.forgejo, instanceUrl },
+        },
+      }),
+  );
+  // One Save is refused, naming a field, as the server would.
+  let refuse = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => {
+      if (route.request().method() !== 'PUT' || !refuse)
+        return route.continue();
+      refuse = false;
+      return route.fulfill({
+        status: 400,
+        json: { error: 'forgejoUsername is refused', field: 'forgejoUsername' },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  await page.locator('#save-connections-button').click();
+  const refused = page.locator('#forgejo-username-error');
+  await expect(refused).toBeVisible();
+
+  instanceUrl = '';
+  await disconnect(page, 'Forgejo');
+
+  await expect(refused).toBeHidden();
+  // The setup details were read again, or the old address would be offered.
+  await expect(page.getByLabel('Instance address')).toHaveValue('');
+  // The emptied fields are what is saved, not an edit still to be made.
+  await page.getByRole('link', { name: 'Behaviour' }).click();
+  await page.locator('#save-button').click();
+  await expect(page.locator('#status')).toHaveText('Saved.');
+});
+
+// Either write could undo the other, and only the page knows both are there.
+test('a Save or a disconnect holds off the other disconnects', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  const gate = () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { held, release: () => release() };
+  };
+  const put = gate();
+  const removal = gate();
+  const other = gate();
+  let puts = 0;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() === 'PUT') {
+        puts++;
+        await put.held;
+      }
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConnected: true },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    async (route) => {
+      await removal.held;
+      await route.fulfill({ status: 500, json: {} });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/forgejo',
+    async (route) => {
+      await other.held;
+      await route.fulfill({ status: 500, json: {} });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const github = page.getByRole('button', {
+    name: 'Disconnect from GitHub',
+    exact: true,
+  });
+  const forgejo = page.getByRole('button', {
+    name: 'Disconnect from Forgejo',
+    exact: true,
+  });
+  await expect(forgejo).toBeEnabled();
+
+  await page.locator('#save-connections-button').click();
+  await expect(github).toBeDisabled();
+  await expect(forgejo).toBeDisabled();
+  // A second submit, however it comes, sends nothing while one is under way.
+  await page
+    .locator('#settings-form')
+    .evaluate((form: HTMLFormElement) => form.requestSubmit());
+  put.release();
+  await expect(forgejo).toBeEnabled();
+  expect(puts).toBe(1);
+
+  await disconnect(page, 'GitHub');
+  await expect(forgejo).toBeDisabled();
+  removal.release();
+  await expect(forgejo).toBeEnabled();
+
+  await disconnect(page, 'Forgejo');
+  await expect(github).toBeDisabled();
+  other.release();
+  await expect(github).toBeEnabled();
+});
+
 // The cards' spacing comes from the Settings page's own CSS, and keeping or
 // moving focus across a retry from how the page loads the setup details.
 for (const width of [390, 1280]) {

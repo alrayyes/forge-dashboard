@@ -29,12 +29,19 @@
   } from "#lib/issue-settings.js";
   import type { Loose, Schema } from "#lib/data/api.js";
   import {
+    type Disconnected,
     ForgejoConnection,
     GitHubConnection,
     parseSignInReturn,
+    recheck,
+    rememberRevokeUnconfirmed,
+    follow,
+    type Forge,
+    FORGE_NAMES,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
   import { readSetupFacts } from "#lib/setup.js";
+  import { boardNeedsSetup } from "#lib/setup-gate.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
     skippedAvatarHosts,
@@ -168,6 +175,87 @@
     } catch {
       setupFactsFailed = true;
     }
+  }
+
+  // One write at a time: a Save, or one forge's disconnect. Either could put
+  // back what the other removes.
+  let disconnecting = $state<Forge | null>(null);
+  // A disconnect that seemed to fail may have happened since, so a Save reads
+  // the server again first.
+  const doubted = new Set<Forge>();
+  // Kept here, not on the card: whichever forge is disconnected last carries
+  // it to the setup page.
+  let githubRevokeUnconfirmed = false;
+  // Found out at a Save rather than from the card's own disconnect.
+  let revokeFoundLater = $state(false);
+
+  // The form has to follow the server: a field left as it was would put the
+  // value back on the next Save. Edits to anything else stay unsaved. Every
+  // answer from the server comes through here, whatever asked for it.
+  function followServer(after: SettingsResponse, removed?: Forge) {
+    const taken = follow(savedSettings, after, doubted, removed);
+    const { fields } = taken;
+    savedSettings = after;
+    githubToken = fields.githubToken ?? githubToken;
+    githubUsername = fields.githubUsername ?? githubUsername;
+    githubAppInstallationId =
+      fields.githubAppInstallationId ?? githubAppInstallationId;
+    forgejoToken = fields.forgejoToken ?? forgejoToken;
+    forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
+    forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
+    githubTokenSet = after.githubTokenSet;
+    githubAppConfigured = after.githubAppConfigured;
+    forgejoTokenSet = after.forgejoTokenSet;
+    skippedAvatarHostList = skippedAvatarHosts(after);
+    rememberSaved(fields);
+    for (const forge of taken.gone) doubted.delete(forge);
+    if (taken.revokeUnconfirmed) {
+      githubRevokeUnconfirmed = true;
+      revokeFoundLater = true;
+    }
+    fieldErrors = {};
+  }
+
+  async function afterDisconnect(forge: Forge, result: Disconnected) {
+    const removed = result.kind === "removed";
+    if (removed) doubted.delete(forge);
+    else doubted.add(forge);
+    const after = result.settings as SettingsResponse | null;
+    if (after) followServer(after, removed ? forge : undefined);
+    loadSetupFacts();
+    if (result.kind !== "removed") return;
+    githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
+    const at = {
+      pathname: window.location.pathname,
+      search: window.location.search,
+    };
+    if (!(await boardNeedsSetup(fetch, at))) return;
+    // Without storage the warning would be lost on the way, so stay here.
+    if (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
+      window.location.href = "/setup";
+  }
+
+  // Whether the form still matches the server where a disconnect is in doubt.
+  // When not, it says why and nothing is saved.
+  async function readBeforeSaving(): Promise<boolean> {
+    if (!doubted.size || !savedSettings) return true;
+    const now = await recheck(doubted, savedSettings);
+    if (now.kind === "unchanged") return true;
+    if (now.kind === "signed-out") {
+      window.location.href = "/login.html";
+      return false;
+    }
+    statusKind = "error";
+    if (now.kind === "unread") {
+      status =
+        "Could not check what is still saved, so nothing was saved. Try again.";
+      return false;
+    }
+    followServer(now.settings as SettingsResponse);
+    loadSetupFacts();
+    const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
+    status = `What is saved for ${changed.join(" and ")} changed on the server, so nothing was saved. Check the fields, then save.`;
+    return false;
   }
 
   let renovateRebaseLabel = $state("");
@@ -420,9 +508,15 @@
     return `${base}/user/settings/applications`;
   });
 
-  function handleSave(e: SubmitEvent) {
+  async function handleSave(e: SubmitEvent) {
     e.preventDefault();
-    if (!settingsLoaded) return;
+    // Enter in a field can submit while the button is disabled.
+    if (!settingsLoaded || saving) return;
+    if (disconnecting) {
+      status = "Wait for the disconnect to finish, then save.";
+      statusKind = "error";
+      return;
+    }
 
     // A pattern typed but not added yet counts: add it now, and stop here
     // when it can't be kept.
@@ -460,6 +554,10 @@
     saving = true;
     status = "Saving…";
     statusKind = "";
+    if (!(await readBeforeSaving())) {
+      saving = false;
+      return;
+    }
 
     const body = {
       githubToken,
@@ -505,14 +603,10 @@
       })
       .then((data) => {
         if (!data) return;
-        savedSettings = data;
-        githubTokenSet = data.githubTokenSet;
+        followServer(data);
         githubAppInstallationId = data.githubAppInstallationId
           ? String(data.githubAppInstallationId)
           : "";
-        githubAppConfigured = data.githubAppConfigured;
-        forgejoTokenSet = data.forgejoTokenSet;
-        skippedAvatarHostList = skippedAvatarHosts(data);
         // The token fields never get pre-filled with a real value, so
         // they're cleared after a successful save rather than left
         // showing whatever was just typed — the "Configured" badge is
@@ -1007,16 +1101,26 @@
     connections: "Connections",
     behaviour: "Behaviour",
   };
+  function connectionFields() {
+    return {
+      githubToken,
+      githubUsername,
+      githubAppInstallationId,
+      forgejoUrl,
+      forgejoToken,
+      forgejoUsername,
+    };
+  }
+  // Counts only these fields as saved, so another edit still reads as one.
+  function rememberSaved(fields: Partial<ReturnType<typeof connectionFields>>) {
+    savedSnapshots.connections = JSON.stringify({
+      ...JSON.parse(savedSnapshots.connections || "{}"),
+      ...fields,
+    });
+  }
   function groupSnapshots() {
     return {
-      connections: JSON.stringify([
-        githubToken,
-        githubUsername,
-        githubAppInstallationId,
-        forgejoUrl,
-        forgejoToken,
-        forgejoUsername,
-      ]),
+      connections: JSON.stringify(connectionFields()),
       behaviour: JSON.stringify([
         renovateRebaseLabel,
         hideDependencyDashboard,
@@ -1917,6 +2021,10 @@
                   error={signInReturn.forge === "github"
                     ? signInReturn.message
                     : ""}
+                  blocked={saving || disconnecting === "forgejo"}
+                  unconfirmed={revokeFoundLater}
+                  onbusy={(busy) => (disconnecting = busy ? "github" : null)}
+                  ondisconnected={(result) => afterDisconnect("github", result)}
                 />
               </div>
             {/if}
@@ -2059,13 +2167,13 @@
               </p>
               <p class="field-hint" id="github-app-installation-id-hint">
                 {#if githubAppConfigured}
-                  Uses the alrayyes-automation GitHub App's own independent
-                  rate-limit pool instead of your account's shared budget.
-                  Install the App, then paste the installation ID GitHub shows
-                  you here. Your token above stays saved as a fallback but is
-                  ignored while this is set. To create webhooks the App also
-                  needs Repository permissions, Webhooks (Read and write);
-                  accept the change on the installation if you added it later.
+                  Uses this server's GitHub App's own independent rate-limit
+                  pool instead of your account's shared budget. Install the App,
+                  then paste the installation ID GitHub shows you here. Your
+                  token above stays saved as a fallback but is ignored while
+                  this is set. To create webhooks the App also needs Repository
+                  permissions, Webhooks (Read and write); accept the change on
+                  the installation if you added it later.
                 {:else}
                   Not available — this server has no GitHub App configured.
                 {/if}
@@ -2114,6 +2222,10 @@
                   error={signInReturn.forge === "forgejo"
                     ? signInReturn.message
                     : ""}
+                  blocked={saving || disconnecting === "github"}
+                  onbusy={(busy) => (disconnecting = busy ? "forgejo" : null)}
+                  ondisconnected={(result) =>
+                    afterDisconnect("forgejo", result)}
                 />
               </div>
             {/if}
@@ -2145,7 +2257,7 @@
               </p>
               <p class="field-hint" id="forgejo-url-hint">
                 {#if savedSettings?.forgejoOAuthConnected}
-                  Locked while a Forgejo account is connected.
+                  Disconnect to use a different instance.
                 {:else}
                   Required if you set a token or username below — otherwise
                   Forgejo is skipped entirely, with nothing to tell it which

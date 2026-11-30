@@ -3,7 +3,9 @@ import {
   forgetInstall,
   parseSignInReturn,
   rememberInstall,
+  rememberRevokeUnconfirmed,
   takeInstallReturn,
+  takeRevokeUnconfirmed,
 } from './return';
 
 function memory() {
@@ -52,6 +54,25 @@ describe('parseSignInReturn', () => {
       installRequested: true,
       installationsUnreadable: false,
     });
+  });
+});
+
+describe('the revocation warning carried to /setup', () => {
+  const blocked = () => {
+    throw new Error('blocked');
+  };
+
+  test('is read once', () => {
+    const store = memory();
+    expect(takeRevokeUnconfirmed(store)).toBe(false);
+    expect(rememberRevokeUnconfirmed(store)).toBe(true);
+    expect(takeRevokeUnconfirmed(store)).toBe(true);
+    expect(takeRevokeUnconfirmed(store)).toBe(false);
+  });
+
+  test('without storage it says it could not be kept', () => {
+    expect(rememberRevokeUnconfirmed(blocked)).toBe(false);
+    expect(takeRevokeUnconfirmed(blocked)).toBe(false);
   });
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { startSignIn } from "./start.js";
 
   // The address, Client ID and button of a Forgejo sign-in. The setup page
@@ -14,6 +15,8 @@
     label,
     busyLabel,
     onstart,
+    actions,
+    blocked = false,
   }: {
     idPrefix?: string;
     instanceUrl?: string;
@@ -24,6 +27,10 @@
     label: string;
     busyLabel: string;
     onstart?: () => void;
+    // Puts the button in a row with others.
+    actions?: Snippet<[Snippet]>;
+    // Nothing may start now, not even by Enter in a field.
+    blocked?: boolean;
   } = $props();
 
   let clientId = $state("");
@@ -33,7 +40,7 @@
   const problemId = $derived(`${idPrefix}-problem`);
 
   async function authorize() {
-    if (starting) return;
+    if (starting || blocked) return;
     starting = true;
     problem = "";
     onstart?.();
@@ -109,11 +116,19 @@
       {problem}
     </p>
   {/if}
+  {#if actions}
+    {@render actions(button)}
+  {:else}
+    {@render button()}
+  {/if}
+{/snippet}
+
+{#snippet button()}
   <button
     type={asForm ? "submit" : "button"}
     class="btn btn-primary"
     aria-busy={starting}
-    disabled={starting}
+    disabled={starting || blocked}
     onclick={asForm ? undefined : authorize}
   >
     {starting ? busyLabel : label}

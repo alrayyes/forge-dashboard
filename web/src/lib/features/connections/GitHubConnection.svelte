@@ -1,12 +1,19 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
-  import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
+  import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
+  import type { Disconnected } from "./disconnect.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import { rememberInstall } from "./return.js";
+  import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
-  import { githubInstall, githubStatus } from "./state.js";
+  import {
+    githubInstall,
+    githubStatus,
+    hasSaved,
+    type SavedConnection,
+  } from "./state.js";
 
   // The sign-in part of Settings → Connections → GitHub.
   let {
@@ -17,15 +24,13 @@
     installRequested = false,
     installationsUnreadable = false,
     error = "",
+    blocked = false,
+    unconfirmed = false,
+    onbusy,
+    ondisconnected,
   }: {
-    settings: Pick<
-      Schema<"SettingsResponse">,
-      | "githubOAuthConfigured"
-      | "githubOAuthConnected"
-      | "githubLogin"
-      | "githubTokenSet"
-      | "githubAppInstallationId"
-    >;
+    settings: SavedConnection &
+      Pick<Schema<"SettingsResponse">, "githubOAuthConfigured" | "githubLogin">;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
@@ -36,6 +41,13 @@
     installationsUnreadable?: boolean;
     // Why the sign-in this page came back from failed.
     error?: string;
+    // The page is writing, so no disconnect or sign-in may start.
+    blocked?: boolean;
+    // The page learned of a revocation nobody confirmed.
+    unconfirmed?: boolean;
+    // A disconnect is under way, and then what came of it.
+    onbusy?: (busy: boolean) => void;
+    ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
 
   let retried = $state(false);
@@ -56,6 +68,29 @@
   }
   const problem = $derived(failure || (retried ? "" : error));
 
+  let disconnectError = $state("");
+  let revokeUnconfirmed = $state(false);
+
+  function startingSignIn() {
+    retried = true;
+    failure = "";
+    disconnectError = "";
+    revokeUnconfirmed = false;
+  }
+
+  // The button that disconnected is gone with the connection.
+  async function disconnected(result: Disconnected) {
+    if (result.kind === "removed") {
+      retried = true;
+      failure = "";
+      revokeUnconfirmed = result.revokeUnconfirmed;
+    }
+    await ondisconnected?.(result);
+    if (result.kind !== "removed") return;
+    await tick();
+    statusLine?.focus();
+  }
+
   const status = $derived(githubStatus(settings, facts?.github.account ?? ""));
   const install = $derived(
     status.connected && facts
@@ -74,6 +109,11 @@
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
   );
 </script>
+
+<!-- There while there is something to disconnect, so it is listening. -->
+{#if unconfirmed || revokeUnconfirmed || hasSaved("github", settings)}
+  <RevokeWarning show={unconfirmed || revokeUnconfirmed} />
+{/if}
 
 {#if problem}
   <p class="problem" role="alert" tabindex="-1" {@attach (el) => el.focus()}>
@@ -115,19 +155,12 @@
 {/if}
 
 {#if !status.connected}
-  {#if settings.githubOAuthConfigured}
-    <GitHubSignIn
-      label="Connect GitHub"
-      busyLabel="Connecting…"
-      returnTo="settings"
-      onstart={() => {
-        retried = true;
-        failure = "";
-      }}
-      onfail={(message) => (failure = message)}
-    />
-  {:else}
-    <p>This server has no GitHub App configured.</p>
+  {#if !settings.githubOAuthConfigured}
+    <p>
+      Sign-in with GitHub is not set up on this server. It needs
+      <code>GITHUB_APP_CLIENT_ID</code> and
+      <code>GITHUB_APP_CLIENT_SECRET</code>.
+    </p>
   {/if}
 {:else if install?.state === "installed"}
   <p>App installed on</p>
@@ -135,7 +168,10 @@
     {#each install.accounts as account (account)}
       <li>
         <strong>{account}</strong>
-        <span class="badge">Connected</span>
+        <!-- With no login known the line above already says just that. -->
+        {#if status.text !== "Connected"}
+          <span class="badge">Connected</span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -173,22 +209,28 @@
   {/if}
 {/if}
 
-{#if status.connected && settings.githubOAuthConfigured}
-  <ConnectionActions>
+<ConnectionDisconnect
+  forge="github"
+  {settings}
+  connected={status.connected}
+  bind:error={disconnectError}
+  {blocked}
+  {onbusy}
+  ondisconnected={disconnected}
+>
+  {#if settings.githubOAuthConfigured}
     <GitHubSignIn
-      variant="secondary"
-      label="Sign in again"
-      busyLabel="Signing in…"
-      name="Sign in again to GitHub"
+      variant={status.connected ? "secondary" : "primary"}
+      label={status.connected ? "Sign in again" : "Connect GitHub"}
+      busyLabel={status.connected ? "Signing in…" : "Connecting…"}
+      name={status.connected ? "Sign in again to GitHub" : undefined}
       returnTo="settings"
-      onstart={() => {
-        retried = true;
-        failure = "";
-      }}
+      {blocked}
+      onstart={startingSignIn}
       onfail={(message) => (failure = message)}
     />
-  </ConnectionActions>
-{/if}
+  {/if}
+</ConnectionDisconnect>
 
 <style>
   .checked:empty {

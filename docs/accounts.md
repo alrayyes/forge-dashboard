@@ -269,7 +269,7 @@ and signs you in from there. You don't need the setup page for it.
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
   Client ID can stay empty. While an account is connected the **Instance URL**
-  field is read-only.
+  field is read-only: disconnect to use a different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
   first. The old link stays until the new one is saved. On GitHub, it needs the
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
@@ -279,8 +279,31 @@ and signs you in from there. You don't need the setup page for it.
 - A forge that reads with a saved token or App installation says so, and still
   offers the sign-in.
 
-These buttons don't save the rest of the form. Disconnecting has no control
-here yet.
+These buttons don't save the rest of the form.
+
+**Disconnect** is on a card as soon as anything is saved for that forge: a
+sign-in, a token, a username, an App installation or an instance address. It
+says what it [removes](#disconnecting) and asks you to confirm, there on the
+card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
+that Forge Board can't revoke the access you granted.
+
+- Disconnecting can take a while when the forge is slow. The button stays busy,
+  **Save** asks you to wait until it's done, and the other forge's sign-in and
+  **Disconnect** buttons wait too, as both forges' do while a Save is running.
+- If no answer comes back, the card reads your settings again and says what's
+  still saved. The server may still be at it, so the next **Save** checks again
+  first. If it can't check, or something has changed since, it saves nothing
+  and says so.
+- The form's fields for that forge are emptied, so a later **Save** can't put
+  anything back. The same goes for a removal that shows up later, whichever
+  button turned it up. Edits elsewhere in the form stay unsaved.
+- If GitHub can't confirm that it revoked the grant, the card says the link was
+  removed all the same, and where to revoke the App yourself: GitHub's
+  **Settings, Applications, Authorized GitHub Apps**.
+- Disconnecting the last forge the board reads opens the
+  [setup page](#first-login-setup), with that warning on it if it applies. A
+  browser that blocks session storage stays on Settings when there is a warning
+  to show.
 
 ## Credentials
 
