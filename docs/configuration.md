@@ -276,31 +276,42 @@ started installing it. The page itself returns you to Settings if you started
 there. The dashboard doesn't trust that ID: it stores it, with the account it
 belongs to, only when it appears in the linked account's own installations
 (`GET /user/installations`). With no linked account, or an ID that isn't
-listed, nothing is stored. Each installation is one row, so you never paste an
-ID. Reads use every enabled installation, each with its own installation token,
-and the results are merged into one GitHub board. If one installation fails to
-read, the others still load, its last rows stay on the board, and the health
-response names it under `failedInstallations`. All the installations share the
-App's one private key, so a key that can't be read fails them all together: the
-dashboard then falls back to a saved token, and with none it reports GitHub as
-unreachable. A repo is read through one installation: if two see the same repo,
-the first one added keeps it. An action on a repo no installation has reported
-yet is refused with a 404. Right after you ask an organization owner to approve
-the App, `/setup` and Settings show it as waiting.
+listed, nothing is stored.
+
+Signing in saves every installation on that list too, so you don't install an
+App again if it was installed beforehand. A suspended one is saved as
+suspended. One stored already keeps whether it is enabled, except that a
+suspended one GitHub no longer lists as suspended is enabled again. If the list
+can't be read or saved, the sign-in still succeeds, and the next setup read
+that can list it (**Check again**) saves it. A restart forgets that, so sign in
+again then.
+
+Each installation is one row, so you never paste an ID. Reads use every enabled
+installation, each with its own installation token, and the results are merged
+into one GitHub board. If one installation fails to read, the others still
+load, its last rows stay on the board, and the health response names it under
+`failedInstallations`. All the installations share the App's one private key,
+so a key that can't be read fails them all together: the dashboard then falls
+back to a saved token, and with none it reports GitHub as unreachable. A repo
+is read through one installation: if two see the same repo, the first one added
+keeps it. An action on a repo no installation has reported yet is refused with
+a 404. Right after you ask an organization owner to approve the App, `/setup`
+and Settings show it as waiting.
 
 **Keeping the list current.** Leave the App's own webhook off. Pointing it at
 the dashboard takes the dashboard's webhook URL and secret, and the dashboard
 doesn't show you them. So it isn't told when an installation is removed or
 suspended on GitHub: that installation stays in the list and fails to read.
+One that was already suspended when sign-in saved it is skipped instead. After
+you lift the suspension on GitHub, choose **Sign in again** under **Settings,
+Connections**, and the dashboard reads it.
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
 clear the field and save. Then restart the dashboard and reload Settings before
 you save again. Until the restart no installation is read, and saving the old
 page again removes the next one. Your saved token stays. For any other,
 [disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
-for it, and sign in again. The rest are still installed, so for each one, change
-which repositories it can reach on GitHub. No installation is saved until
-something changes there.
+for it, and sign in again. That saves the ones still installed.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to
@@ -311,9 +322,9 @@ every App with an active webhook, so there is nothing to subscribe to. A signed
   GitHub has to list it for the linked account, the same check the Setup URL
   makes. The App's webhook fires for every installation of the App, so any
   other `created` is ignored and nothing is stored. With no linked account
-  nothing is stored either; the Setup URL adds it later. A `created` for an
-  installation already stored changes nothing, and a replay after a `deleted`
-  is ignored because GitHub no longer lists it.
+  nothing is stored either; the Setup URL or signing in adds it later. A
+  `created` for an installation already stored changes nothing, and a replay
+  after a `deleted` is ignored because GitHub no longer lists it.
 - `deleted` removes the row. `suspend` marks it suspended and stops reads from
   using it. `unsuspend` lifts that.
 
@@ -408,9 +419,9 @@ To use it:
      choose **Install the app**. That link needs `GITHUB_APP_SLUG`; without it,
      use **Install App** on the App's own settings page. GitHub sends your
      browser back and the dashboard saves the installation, so there is no ID
-     to paste. If the App was installed before you signed in, change which
-     repositories it can reach on GitHub. **Redirect on update** then brings
-     you back the same way.
+     to paste. If the App was installed before you signed in, signing in saves
+     the installation, and the card offers **Add or change repositories on
+     GitHub** instead.
    - **Without it**: choose **Install App** on the App's own settings page.
      Paste the installation ID into **GitHub App installation ID** under
      **Settings, Connections**, and save. The ID is the number at the end of

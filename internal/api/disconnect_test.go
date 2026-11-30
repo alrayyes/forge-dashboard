@@ -471,7 +471,6 @@ func TestGitHubConnectionsDelete_ARevocationOutlastingTheTimeLimit_StillRemovesE
 
 	const limit = time.Second
 	c := newGHConnFixture(t, true, func(d *api.Deps) { d.DisconnectTimeout = limit })
-	c.connect(t)
 	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
 	require.NoError(t, c.store.SaveOAuthToken(t.Context(), "github", c.gh.server.URL,
 		&oauth2.Token{AccessToken: "stale", RefreshToken: "stale", Expiry: time.Now().Add(-time.Hour)}))
