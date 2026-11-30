@@ -1,9 +1,9 @@
 package github
 
 import (
-	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -37,61 +37,166 @@ func TestDeclaredHandlingsAreComplete(t *testing.T) {
 		default:
 			t.Errorf("%s %v has handling %q", h.Event, h.Actions, h.Handling)
 		}
-		actions := h.Actions
-		if len(actions) == 0 {
-			actions = []string{""}
-		}
-		for _, action := range actions {
+		for _, action := range actionsOf(h) {
 			assert.False(t, seen[h.Event+"."+action], "%s %s is declared twice", h.Event, action)
 			seen[h.Event+"."+action] = true
 		}
 	}
 }
 
-// The rows each event reaches, as the design's table names them
-// (openspec/changes/event-driven-snapshot/design.md). A workflow run is a
+// declared is every "event.action" with its handling and the rows it reaches,
+// the rows sorted so the order they are written in doesn't matter.
+func declared() map[string]string {
+	got := map[string]string{}
+	for _, h := range webhookHandlings {
+		kinds := make([]string, 0, len(h.Reaches))
+		for _, kind := range h.Reaches {
+			kinds = append(kinds, string(kind))
+		}
+		slices.Sort(kinds)
+		for _, action := range actionsOf(h) {
+			got[h.Event+"."+action] = strings.TrimSpace(string(h.Handling) + " " + strings.Join(kinds, ","))
+		}
+	}
+
+	return got
+}
+
+// Every event and action GitHub is declared for, spelled out, so losing one,
+// adding one or changing what one does fails here. The rows are the design's
+// table (openspec/changes/event-driven-snapshot/design.md): a workflow run is a
 // check, and one held on a branch of the repository also reaches what a push to
 // it does.
-func TestDeclaredRowsMatchTheDesign(t *testing.T) {
+func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
-	want := map[string][]dashboard.FactKind{
-		"check_run":                   {dashboard.FactCheck},
-		"status":                      {dashboard.FactCheck},
-		"workflow_run":                {dashboard.FactCheck, dashboard.FactPush},
-		"push":                        {dashboard.FactPush},
-		"pull_request":                {dashboard.FactPullRequestChanged, dashboard.FactPullRequestClosed, dashboard.FactPullRequestMerged, dashboard.FactPullRequestReopened},
-		"pull_request_review":         {dashboard.FactReview},
-		"pull_request_review_comment": {dashboard.FactReview},
-		"pull_request_review_thread":  {dashboard.FactReview},
-		"issue_comment":               {dashboard.FactComment},
-		"issues":                      {dashboard.FactIssueChanged},
-		"release":                     {dashboard.FactRelease},
-		"dependabot_alert":            {dashboard.FactAdvisory},
-		"branch_protection_rule":      {dashboard.FactBranchRule},
-		"repository_ruleset":          {dashboard.FactBranchRule},
-		"repository":                  {dashboard.FactRepository},
-		"installation":                {dashboard.FactRepository},
-		"installation_repositories":   {dashboard.FactRepository},
-		"installation_target":         {dashboard.FactRepository},
-		"github_app_authorization":    {dashboard.FactRepository},
-		"ping":                        {dashboard.FactRepository},
+	const (
+		changed      = "refetched pullRequestChanged"
+		closed       = "refetched pullRequestClosed,pullRequestMerged"
+		reopened     = "refetched pullRequestReopened"
+		review       = "refetched review"
+		comment      = "refetched comment"
+		issue        = "refetched issueChanged"
+		check        = "refetched check"
+		run          = "translated check,push"
+		ignored      = "ignored"
+		push         = "translated push"
+		release      = "translated release"
+		advisory     = "translated advisory"
+		rule         = "translated branchRule"
+		repositories = "translated repository"
+		everything   = "refetched repository"
+	)
+	want := map[string]string{
+		"pull_request.assigned":                 changed,
+		"pull_request.auto_merge_disabled":      changed,
+		"pull_request.auto_merge_enabled":       changed,
+		"pull_request.converted_to_draft":       changed,
+		"pull_request.demilestoned":             changed,
+		"pull_request.dequeued":                 changed,
+		"pull_request.edited":                   changed,
+		"pull_request.enqueued":                 changed,
+		"pull_request.labeled":                  changed,
+		"pull_request.locked":                   changed,
+		"pull_request.milestoned":               changed,
+		"pull_request.opened":                   changed,
+		"pull_request.ready_for_review":         changed,
+		"pull_request.review_request_removed":   changed,
+		"pull_request.review_requested":         changed,
+		"pull_request.stacked":                  changed,
+		"pull_request.synchronize":              changed,
+		"pull_request.unassigned":               changed,
+		"pull_request.unlabeled":                changed,
+		"pull_request.unlocked":                 changed,
+		"pull_request.closed":                   closed,
+		"pull_request.reopened":                 reopened,
+		"pull_request_review.dismissed":         review,
+		"pull_request_review.edited":            review,
+		"pull_request_review.submitted":         review,
+		"pull_request_review_comment.created":   review,
+		"pull_request_review_comment.deleted":   review,
+		"pull_request_review_comment.edited":    review,
+		"pull_request_review_thread.resolved":   review,
+		"pull_request_review_thread.unresolved": review,
+		"issue_comment.created":                 comment,
+		"issue_comment.deleted":                 comment,
+		"issue_comment.edited":                  comment,
+		"issue_comment.pinned":                  comment,
+		"issue_comment.unpinned":                comment,
+		"issues.assigned":                       issue,
+		"issues.closed":                         issue,
+		"issues.deleted":                        issue,
+		"issues.demilestoned":                   issue,
+		"issues.edited":                         issue,
+		"issues.field_added":                    issue,
+		"issues.field_removed":                  issue,
+		"issues.labeled":                        issue,
+		"issues.locked":                         issue,
+		"issues.milestoned":                     issue,
+		"issues.opened":                         issue,
+		"issues.pinned":                         issue,
+		"issues.reopened":                       issue,
+		"issues.status_changed":                 issue,
+		"issues.transferred":                    issue,
+		"issues.typed":                          issue,
+		"issues.unassigned":                     issue,
+		"issues.unlabeled":                      issue,
+		"issues.unlocked":                       issue,
+		"issues.unpinned":                       issue,
+		"issues.untyped":                        issue,
+		"status.":                               check,
+		"check_run.completed":                   check,
+		"check_run.created":                     check,
+		"check_run.requested_action":            check,
+		"check_run.rerequested":                 check,
+		"workflow_run.completed":                run,
+		"workflow_run.requested":                run,
+		"workflow_run.in_progress":              ignored,
+		"dependabot_alert.assignees_changed":    ignored,
+		"installation.new_permissions_accepted": ignored,
+		"push.":                                 push,
+		"release.created":                       release,
+		"release.deleted":                       release,
+		"release.edited":                        release,
+		"release.prereleased":                   release,
+		"release.published":                     release,
+		"release.released":                      release,
+		"release.unpublished":                   release,
+		"dependabot_alert.auto_dismissed":       advisory,
+		"dependabot_alert.auto_reopened":        advisory,
+		"dependabot_alert.created":              advisory,
+		"dependabot_alert.dismissed":            advisory,
+		"dependabot_alert.fixed":                advisory,
+		"dependabot_alert.reintroduced":         advisory,
+		"dependabot_alert.reopened":             advisory,
+		"dependabot_alert.withdrawn":            advisory,
+		"branch_protection_rule.created":        rule,
+		"branch_protection_rule.deleted":        rule,
+		"branch_protection_rule.edited":         rule,
+		"repository_ruleset.created":            rule,
+		"repository_ruleset.deleted":            rule,
+		"repository_ruleset.edited":             rule,
+		"repository.archived":                   repositories,
+		"repository.deleted":                    repositories,
+		"repository.renamed":                    repositories,
+		"repository.transferred":                repositories,
+		"repository.unarchived":                 repositories,
+		"installation.created":                  repositories,
+		"installation.deleted":                  repositories,
+		"installation.suspend":                  repositories,
+		"installation.unsuspend":                repositories,
+		"installation_repositories.added":       repositories,
+		"installation_repositories.removed":     repositories,
+		"repository.created":                    everything,
+		"repository.edited":                     everything,
+		"repository.privatized":                 everything,
+		"repository.publicized":                 everything,
+		"installation_target.renamed":           everything,
+		"github_app_authorization.revoked":      everything,
+		"ping.":                                 everything,
 	}
 
-	got := map[string]map[dashboard.FactKind]bool{}
-	for _, h := range webhookHandlings {
-		if got[h.Event] == nil {
-			got[h.Event] = map[dashboard.FactKind]bool{}
-		}
-		for _, kind := range h.Reaches {
-			got[h.Event][kind] = true
-		}
-	}
-
-	require.ElementsMatch(t, slices.Collect(maps.Keys(want)), slices.Collect(maps.Keys(got)))
-	for event, kinds := range want {
-		assert.ElementsMatch(t, kinds, slices.Collect(maps.Keys(got[event])), event)
-	}
+	assert.Equal(t, want, declared())
 }
 
 // sampleBody is a delivery with the keys that tell an event's body apart.

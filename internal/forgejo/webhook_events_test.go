@@ -1,9 +1,9 @@
 package forgejo
 
 import (
-	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -57,46 +57,85 @@ func actionsOf(h dashboard.EventHandling) []string {
 	return h.Actions
 }
 
-// The rows each event reaches, as the design's table names them
-// (openspec/changes/event-driven-snapshot/design.md). A Forgejo release shows
-// on no row, so it is ignored and reaches none.
-func TestDeclaredRowsMatchTheDesign(t *testing.T) {
+// declared is every "event.action" with its handling and the rows it reaches,
+// the rows sorted so the order they are written in doesn't matter.
+func declared() map[string]string {
+	got := map[string]string{}
+	for _, h := range webhookHandlings {
+		kinds := make([]string, 0, len(h.Reaches))
+		for _, kind := range h.Reaches {
+			kinds = append(kinds, string(kind))
+		}
+		slices.Sort(kinds)
+		for _, action := range actionsOf(h) {
+			got[h.Event+"."+action] = strings.TrimSpace(string(h.Handling) + " " + strings.Join(kinds, ","))
+		}
+	}
+
+	return got
+}
+
+// Every event type and action Forgejo is declared for, spelled out, so losing
+// one, adding one or changing what one does fails here. The rows are the
+// design's table (openspec/changes/event-driven-snapshot/design.md). A Forgejo
+// row shows no release, so that one reaches none.
+func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
-	changed := []dashboard.FactKind{dashboard.FactPullRequestChanged}
-	review := []dashboard.FactKind{dashboard.FactReview}
-	issue := []dashboard.FactKind{dashboard.FactIssueChanged}
-	comment := []dashboard.FactKind{dashboard.FactComment}
-	check := []dashboard.FactKind{dashboard.FactCheck}
-	want := map[string][]dashboard.FactKind{
-		"push": {dashboard.FactPush},
-		"pull_request": {
-			dashboard.FactPullRequestChanged, dashboard.FactPullRequestClosed,
-			dashboard.FactPullRequestMerged, dashboard.FactPullRequestReopened,
-		},
-		"pull_request_assign": changed, "pull_request_label": changed, "pull_request_milestone": changed,
-		"pull_request_review_request": changed, "pull_request_sync": changed,
-		"pull_request_review_approved": review, "pull_request_review_rejected": review, "pull_request_review_comment": review,
-		"issues": issue, "issue_assign": issue, "issue_label": issue, "issue_milestone": issue,
-		"issue_comment": comment, "pull_request_comment": comment,
-		"action_run_failure": check, "action_run_success": check,
-		"release": nil,
+	const (
+		push     = "refetched push"
+		changed  = "refetched pullRequestChanged"
+		closed   = "refetched pullRequestClosed,pullRequestMerged"
+		reopened = "refetched pullRequestReopened"
+		review   = "refetched review"
+		issue    = "refetched issueChanged"
+		comment  = "refetched comment"
+		check    = "refetched check"
+		ignored  = "ignored"
+	)
+	want := map[string]string{
+		"push.":                                              push,
+		"pull_request.edited":                                changed,
+		"pull_request.opened":                                changed,
+		"pull_request_assign.assigned":                       changed,
+		"pull_request_assign.unassigned":                     changed,
+		"pull_request_label.label_cleared":                   changed,
+		"pull_request_label.label_updated":                   changed,
+		"pull_request_milestone.demilestoned":                changed,
+		"pull_request_milestone.milestoned":                  changed,
+		"pull_request_review_request.review_request_removed": changed,
+		"pull_request_review_request.review_requested":       changed,
+		"pull_request_sync.synchronized":                     changed,
+		"pull_request.closed":                                closed,
+		"pull_request.reopened":                              reopened,
+		"pull_request_review_approved.reviewed":              review,
+		"pull_request_review_rejected.reviewed":              review,
+		"pull_request_review_comment.reviewed":               review,
+		"issues.closed":                                      issue,
+		"issues.edited":                                      issue,
+		"issues.opened":                                      issue,
+		"issues.reopened":                                    issue,
+		"issue_assign.assigned":                              issue,
+		"issue_assign.unassigned":                            issue,
+		"issue_label.label_cleared":                          issue,
+		"issue_label.label_updated":                          issue,
+		"issue_milestone.demilestoned":                       issue,
+		"issue_milestone.milestoned":                         issue,
+		"issue_comment.created":                              comment,
+		"issue_comment.deleted":                              comment,
+		"issue_comment.edited":                               comment,
+		"pull_request_comment.created":                       comment,
+		"pull_request_comment.deleted":                       comment,
+		"pull_request_comment.edited":                        comment,
+		"pull_request_comment.reviewed":                      comment,
+		"action_run_failure.failure":                         check,
+		"action_run_success.success":                         check,
+		"release.deleted":                                    ignored,
+		"release.published":                                  ignored,
+		"release.updated":                                    ignored,
 	}
 
-	got := map[string]map[dashboard.FactKind]bool{}
-	for _, h := range webhookHandlings {
-		if got[h.Event] == nil {
-			got[h.Event] = map[dashboard.FactKind]bool{}
-		}
-		for _, kind := range h.Reaches {
-			got[h.Event][kind] = true
-		}
-	}
-
-	require.ElementsMatch(t, slices.Collect(maps.Keys(want)), slices.Collect(maps.Keys(got)))
-	for event, kinds := range want {
-		assert.ElementsMatch(t, kinds, slices.Collect(maps.Keys(got[event])), event)
-	}
+	assert.Equal(t, want, declared())
 }
 
 func read(event, eventType, body string) dashboard.Delivery {
