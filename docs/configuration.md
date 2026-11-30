@@ -226,7 +226,9 @@ URL: the token belongs to that instance and is never sent anywhere else. To
 move to another instance, disconnect on
 [Settings, Connections](accounts.md#connecting-from-settings), then connect to
 the new one. The [API](api.md) can also sign in to the new instance directly
-(`POST /api/v1/connections/forgejo`), which Settings doesn't offer.
+(`POST /api/v1/connections/forgejo`), which Settings doesn't offer. Either way,
+the [choices made on the old instance are
+deleted](accounts.md#moving-to-another-forgejo-instance).
 
 ## GitHub account sign-in
 

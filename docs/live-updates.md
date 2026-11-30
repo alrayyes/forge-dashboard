@@ -305,7 +305,9 @@ as down, a pass that hits its deadline logs one.
 A restarted server starts from the snapshot its last run saved, so the board
 shows those rows at once. Their forge reads as starting up, with a stale time,
 until a fetch from it answers in time; one that fails, or three passes in a row
-with no answer, is shown in the unreachable banner. The rest of this section
+with no answer, is shown in the unreachable banner. Saved Forgejo rows come back
+only for the instance and credential they were read with, so after either changes,
+Forgejo's rows wait for the first read. The rest of this section
 covers a start with nothing saved (for example a first install or a new database).
 There the first snapshot is empty. While the snapshot's `firstRefreshDone` is `false`,
 Pull requests, Releases, Bots, Issues and Branches show placeholder rows and one

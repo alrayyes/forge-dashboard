@@ -398,9 +398,10 @@ scope(s): [read:user]`, before it was added to the token.
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
   `forgejoOAuthConnected`. Signing in again replaces the link without
   disconnecting first. Saving settings can't change the instance URL while
-  linked; signing in to another instance moves the link there. A pasted token
-  saved for a different instance is cleared when you link, since it was issued
-  for another host.
+  linked; signing in to another instance moves the link there and
+  [drops the choices made on the old one](#moving-to-another-forgejo-instance).
+  A pasted token saved for a different instance is cleared when you link, since
+  it was issued for another host.
 - **Username only** (token left blank, instance URL still set): shows
   that account's public repositories on the configured instance,
   unauthenticated — same trade-off as GitHub's username mode. Verified
@@ -420,5 +421,30 @@ Nothing is deleted on the forge itself. The GitHub App stays installed, a
 Forgejo grant stays valid until you remove it there, and webhooks stay on their
 repositories. The dashboard keeps its webhook token and secret, which both
 forges share, and your per-repository choices (ignored repositories,
-auto-update and so on), so they apply again if you reconnect. Remove the hooks
-by hand if you aren't coming back.
+auto-update and so on), so they apply again if you reconnect. On Forgejo that
+holds for [the same instance](#moving-to-another-forgejo-instance) only. Remove
+the hooks by hand if you aren't coming back.
+
+### Moving to another Forgejo instance
+
+A choice made about `owner/repo` belongs to the instance you made it on. When
+the dashboard saves a different Forgejo address, from a sign-in or from
+Settings, with or without a disconnect first, it deletes these for Forgejo:
+
+- armed auto-merges and queued actions
+- ignored repositories
+- branch auto-update, for repositories and for single pull requests
+- rebase-bot settings
+- hidden pull requests
+- the times webhook deliveries last arrived
+
+So nothing armed or queued on one instance acts on a repository of the same name
+on another. Going back doesn't restore them. GitHub's choices aren't touched.
+
+The same instance keeps them all, whichever account you use. Capitals in the
+scheme and host, the default port and a trailing slash make no difference.
+Another host, scheme, port or path is another instance.
+
+An upgrade takes the address saved at that moment as the owner of the choices
+you already have. If Forgejo was disconnected then, nothing says where they were
+made, and your next Forgejo connection deletes them.

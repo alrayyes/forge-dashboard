@@ -173,15 +173,24 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + installationsSchema + hookLedgerSchema
+	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + installationsSchema + hookLedgerSchema + choiceInstancesSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	if err := s.addQueuedFirstDue(ctx); err != nil {
+	if err := s.upgrade(ctx); err != nil {
 		return err
 	}
 
 	return s.initCache(ctx)
+}
+
+// upgrade brings a database an earlier release created up to the schema.
+func (s *Store) upgrade(ctx context.Context) error {
+	if err := s.addQueuedFirstDue(ctx); err != nil {
+		return err
+	}
+
+	return s.rememberSavedInstance(ctx)
 }
 
 // Set replaces the entire credential row — a Settings save is always
@@ -242,6 +251,10 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 	)
 	if err != nil {
 		return fmt.Errorf("settings: save credentials: %w", err)
+	}
+
+	if err := moveForgejoChoices(ctx, q, c.ForgejoURL); err != nil {
+		return err
 	}
 
 	return syncSavedInstallation(ctx, q, c.GitHubAppInstallationID)

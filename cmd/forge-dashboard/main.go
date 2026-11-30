@@ -819,7 +819,13 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 		client.SetWebhookPath("/api/webhooks/forgejo/" + c.WebhookToken)
 	}
 
-	return dashboard.NewGenericSource(dashboard.ForgeForgejo, client, dashboard.DefaultMaxConcurrency)
+	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, dashboard.DefaultMaxConcurrency)
+	// Saved rows and delivery times come back only for the instance and the
+	// credential they were read with: an account name alone repeats across
+	// instances.
+	source.SetCredentialLabel(credential + "@" + settings.InstanceIdentity(c.ForgejoURL))
+
+	return source
 }
 
 // newAdvisoryScanner returns the OSV client that matches Forgejo lockfiles
