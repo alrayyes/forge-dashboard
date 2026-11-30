@@ -30,8 +30,8 @@ integration pipeline SHALL fail when a subscribed event has no handling.
 A delivery of an event, or of an action, that nothing declares SHALL be fetched
 as a delivery whose body was not read: nothing its body appears to say may skip
 or narrow that fetch. A change to the list of repositories that the adapter read
-from it SHALL be kept. An app installation delivery with an unknown action
-SHALL fetch nothing, as it did before.
+from it SHALL be kept. A delivery of the `installation` event with an unknown
+action SHALL change no installation and fetch nothing, as it did before.
 
 #### Scenario: Unknown action of a known event
 
@@ -40,8 +40,10 @@ SHALL fetch nothing, as it did before.
 
 #### Scenario: Unknown event
 
-- **WHEN** a delivery names an event nothing declares
-- **THEN** it is fetched as before handlings were declared
+- **WHEN** a delivery names an event nothing declares, with a body that does not
+  change the list of repositories
+- **THEN** the repository it names, or everything when it names none, is fetched
+  in full, even where its body is shaped like one that is skipped or filtered
 
 ### Requirement: Undeclared deliveries are counted and logged
 
@@ -61,10 +63,11 @@ logged together for each forge.
 - **WHEN** the same undeclared delivery arrives for the tenth time
 - **THEN** it is logged again with its count
 
-### Requirement: Forge event names stay in the adapters
+### Requirement: Only adapters read deliveries
 
-Only a forge's adapter SHALL read its event names and payloads. The HTTP layer
-and the core SHALL act on the forge-neutral delivery the adapter returns.
+Only a forge's adapter SHALL read the event name and payload of a delivery. The
+HTTP layer and the core SHALL act on the forge-neutral delivery the adapter
+returns.
 
 #### Scenario: A delivery arrives
 
