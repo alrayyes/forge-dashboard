@@ -242,6 +242,92 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
   expect(starts).toBe(1);
 });
 
+// What the page counts as saved: only a browser has the real page around the
+// cards, so what a load, a Save or a disconnect leaves unsaved is seen here.
+
+// GitHub sign-in is set up, and starting one comes straight back.
+async function answerSignIn(page: Page) {
+  const sent: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: {
+          authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=github#connections`,
+        },
+      });
+    },
+  );
+  return sent;
+}
+
+// Holds the answers to one method of the settings until released, and offers
+// the GitHub sign-in on all of them.
+async function holdSettings(page: Page, method: 'GET' | 'PUT') {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: string[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() === method) {
+        asked.push(method);
+        await held;
+      }
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  return { asked, release: () => release() };
+}
+
+const discards = (page: Page, what: string) =>
+  card(page, 'GitHub').getByText(`discards your unsaved changes in ${what}.`);
+
+test('only what a Save sent counts as saved, not what was typed while it ran', async ({
+  page,
+}) => {
+  const sent = await answerSignIn(page);
+  const settings = await holdSettings(page, 'PUT');
+  await page.goto('/settings.html#behaviour');
+  const label = page.getByLabel('Renovate rebase label');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeEnabled();
+  await label.fill('refresh');
+  await save.click();
+  await expect.poll(() => settings.asked.length).toBe(1);
+  await label.fill('rescan');
+  settings.release();
+  await expect(page.locator('#status')).toHaveText('Saved.');
+
+  await page.goto('/settings.html#connections');
+  const connect = page.getByRole('button', { name: 'Connect GitHub' });
+  await connect.click();
+  await expect(discards(page, 'Behaviour')).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+
+  // Sent trimmed, left on screen as typed: saved all the same.
+  await page.goto('/settings.html#behaviour');
+  await label.fill('rescan ');
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'PUT',
+  );
+  await save.click();
+  await answered;
+  await expect(page.locator('#status')).toHaveText('Saved.');
+  await expect(label).toHaveValue('rescan ');
+  await page.goto('/settings.html#connections');
+  await connect.click();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
 async function seedForgejo(page: Page) {
   const saved = await page.request.put('/api/v1/settings', {
     data: {
