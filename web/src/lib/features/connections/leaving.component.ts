@@ -27,6 +27,11 @@ const forgejoSignedIn = {
   forgejoUsername: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
+const tokenSaved = {
+  forgejoTokenSet: true,
+  forgejoUrl: 'https://git.example.com',
+};
+
 const facts = {
   refreshed: true,
   github: {
@@ -213,6 +218,55 @@ test('an install link does nothing while the page is writing', async () => {
   expect(sessionStorage.length).toBe(0);
 });
 
+test('Forgejo: another instance than the saved token is said before anything starts', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const sent = answer();
+  const screen = await forgejo(tokenSaved);
+  const address = screen.getByLabelText('Instance address');
+  await address.fill('https://other.example.com');
+  await screen.getByLabelText(/^Client ID/).fill('demo-client');
+
+  await userEvent.keyboard('{Enter}');
+
+  const warning = screen.getByText(
+    'The saved Forgejo token belongs to https://git.example.com. Signing in to https://other.example.com removes it.',
+  );
+  await expect.element(warning).toBeVisible();
+  expect(sent).toEqual([]);
+
+  // What it says follows the address that would be sent.
+  await address.fill('https://third.example.com');
+  await expect
+    .element(screen.getByText(/Signing in to https:\/\/third\.example\.com/))
+    .toBeVisible();
+
+  await goOn('Forgejo');
+  await expect.poll(() => location.hash).toBe('#authorize');
+  expect(sent).toEqual([
+    {
+      instanceUrl: 'https://third.example.com',
+      clientId: 'demo-client',
+      returnTo: 'settings',
+    },
+  ]);
+});
+
+test('Forgejo: going back to the saved instance takes the warning away', async () => {
+  const sent = answer();
+  const screen = await forgejo(tokenSaved);
+  const address = screen.getByLabelText('Instance address');
+  await address.fill('https://other.example.com');
+  await button('Connect Forgejo').click();
+  await expect.element(button('Continue to Forgejo')).toBeVisible();
+
+  await address.fill('https://git.example.com/');
+
+  await expect.element(button('Continue to Forgejo')).not.toBeInTheDocument();
+  await button('Connect Forgejo').click();
+  await expect.poll(() => location.hash).toBe('#authorize');
+  expect(sent).toHaveLength(1);
+});
+
 test('Escape closes the warning and starts nothing', async () => {
   const sent = answer();
   const screen = await github({}, { unsaved });
@@ -254,7 +308,10 @@ for (const width of [320, 390]) {
   test(`at ${width}px the warning fits and both buttons are 44px high`, async () => {
     await page.viewport(width, 800);
     const screen = await forgejo(
-      { forgejoUrl: `https://${'a'.repeat(60)}.example.com` },
+      {
+        ...tokenSaved,
+        forgejoUrl: `https://${'a'.repeat(60)}.example.com`,
+      },
       { unsaved },
     );
     await screen

@@ -208,7 +208,12 @@ describe('githubInstall', () => {
 });
 
 describe('signInWarnings', () => {
-  test('nothing to say with nothing unsaved', () => {
+  const token = {
+    forgejoTokenSet: true,
+    forgejoUrl: 'https://git.example.com',
+  };
+
+  test('nothing to say with nothing unsaved and no token to lose', () => {
     expect(signInWarnings('GitHub', [])).toEqual([]);
   });
 
@@ -219,5 +224,72 @@ describe('signInWarnings', () => {
     expect(signInWarnings('GitHub', unsaved)).toEqual([
       `This leaves Settings for GitHub and discards your unsaved changes in ${named}. To keep them, cancel, then save.`,
     ]);
+  });
+
+  test('another Forgejo instance removes the saved token', () => {
+    expect(
+      signInWarnings('Forgejo', [], {
+        saved: token,
+        address: 'https://other.example.com',
+      }),
+    ).toEqual([
+      'The saved Forgejo token belongs to https://git.example.com. Signing in to https://other.example.com removes it.',
+    ]);
+  });
+
+  test('both are said, the unsaved changes first', () => {
+    const said = signInWarnings('Forgejo', ['Behaviour'], {
+      saved: token,
+      address: 'https://other.example.com',
+    });
+    expect(said).toHaveLength(2);
+    expect(said[0]).toContain('unsaved changes in Behaviour');
+    expect(said[1]).toContain('saved Forgejo token');
+  });
+
+  // The server's rule (saveForgejoLink and sameInstance): the typed address
+  // trimmed of spaces, then a trailing slash is not a difference. Nothing else
+  // is normalised.
+  test.each([
+    ['https://git.example.com', 'https://git.example.com'],
+    ['https://git.example.com', '  https://git.example.com/ '],
+    ['https://git.example.com/', 'https://git.example.com'],
+    // One slash comes off when the sign-in starts, one when they are compared.
+    ['https://git.example.com', 'https://git.example.com//'],
+    ['https://git.example.com/forge', 'https://git.example.com/forge/'],
+  ])('a token saved for %s stays when signing in to "%s"', (saved, address) => {
+    expect(
+      signInWarnings('Forgejo', [], {
+        saved: { ...token, forgejoUrl: saved },
+        address,
+      }),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ['https://git.example.com', 'http://git.example.com'],
+    ['https://git.example.com', 'https://GIT.example.com'],
+    ['https://git.example.com', 'https://git.example.com:443'],
+    ['https://git.example.com', 'https://git.example.com/forge'],
+    ['https://git.example.com', 'https://git.example.com///'],
+    ['https://git.example.com//', 'https://git.example.com'],
+  ])('a token saved for %s goes when signing in to %s', (saved, address) => {
+    expect(
+      signInWarnings('Forgejo', [], {
+        saved: { ...token, forgejoUrl: saved },
+        address,
+      }),
+    ).toHaveLength(1);
+  });
+
+  test.each([
+    [
+      'no token is saved',
+      { ...token, forgejoTokenSet: false },
+      'https://b.test',
+    ],
+    ['no address is typed, which the server refuses', token, '  '],
+  ])('no token warning when %s', (_, saved, address) => {
+    expect(signInWarnings('Forgejo', [], { saved, address })).toEqual([]);
   });
 });
