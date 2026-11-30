@@ -230,6 +230,16 @@ Each such row in Repositories says why, and links to the fix:
 On Branches the repo carries a "Polling only" chip, and "See why in Settings"
 opens Repositories.
 
+Each adapter declares what every event and action of its forge does: it is read
+into what changed, fetched for, or ignored with a reason. A delivery of an event
+or action that isn't declared, one a forge has added since for instance, is
+never skipped or narrowed because of what its body seems to say. It refreshes
+the repository it names, or everything, and the log says
+`webhook event not declared, fetching as before` with the event, the action and
+how many have arrived since the dashboard started. The one exception is an
+installation delivery with an unknown action, which changes no installation and
+is only logged.
+
 ## How a delivery is verified
 
 Every delivery's signature is checked against the dashboard's secret before

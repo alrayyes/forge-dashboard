@@ -59,7 +59,10 @@ func TestReadDelivery(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, delivery(tt.event, tt.body))
+			got := delivery(tt.event, tt.body)
+			// What is declared is TestDeclaredHandlingIsWhatADeliveryDoes's.
+			got.Unknown = nil
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

@@ -81,7 +81,10 @@ func TestReadDelivery(t *testing.T) {
 			h.Set(tt.prefix+"Delivery", "d1")
 			h.Set(tt.prefix+"Event", tt.event)
 
-			assert.Equal(t, tt.want, forgejo.ReadDelivery(h, []byte(tt.body)))
+			got := forgejo.ReadDelivery(h, []byte(tt.body))
+			// What is declared is TestDeclaredHandlingIsWhatADeliveryDoes's.
+			got.Unknown = nil
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

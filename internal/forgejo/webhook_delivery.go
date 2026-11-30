@@ -23,6 +23,10 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	if change, ok := WebhookChange(body); ok {
 		d.Change = &change
 	}
+	declaredAs := webhookEventType(h, event)
+	if _, declared := webhookHandlings.Find(declaredAs, d.Action); !declared {
+		d.FallBack(declaredAs)
+	}
 
 	return d
 }

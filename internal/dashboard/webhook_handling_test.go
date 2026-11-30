@@ -1,0 +1,66 @@
+package dashboard_test
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestDeliveryFallBack(t *testing.T) {
+	fact := dashboard.Fact{Kind: dashboard.FactRelease}
+	tests := []struct {
+		name   string
+		change *dashboard.RepoChange
+		want   *dashboard.RepoChange
+	}{
+		{"nothing read stays to be fetched", nil, nil},
+		{"a change that would skip is dropped", &dashboard.RepoChange{Repo: "a/b"}, nil},
+		{
+			"a change with facts fetches anyway",
+			&dashboard.RepoChange{Facts: []dashboard.Fact{fact}},
+			&dashboard.RepoChange{Facts: []dashboard.Fact{fact}, Unfiltered: true},
+		},
+		{"a change to the repository list stays", &dashboard.RepoChange{Relisted: true}, &dashboard.RepoChange{Relisted: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := dashboard.Delivery{Action: "new", Change: tt.change}
+
+			d.FallBack("release")
+
+			assert.Equal(t, tt.want, d.Change)
+			assert.Equal(t, &dashboard.UnknownEvent{Event: "release", Action: "new"}, d.Unknown)
+		})
+	}
+}
+
+func TestServiceCountsUnknownEvents(t *testing.T) {
+	s := dashboard.NewService(0)
+	e := &dashboard.UnknownEvent{Event: "release", Action: "new"}
+
+	s.CountUnknownEvent(dashboard.ForgeGitHub, e)
+	s.CountUnknownEvent(dashboard.ForgeGitHub, e)
+	s.CountUnknownEvent(dashboard.ForgeGitHub, nil)
+
+	assert.Equal(t, 2, s.UnknownEventCount(dashboard.ForgeGitHub, "release", "new"))
+	assert.Zero(t, s.UnknownEventCount(dashboard.ForgeForgejo, "release", "new"))
+}
+
+// The event name is a header, which nothing signs, so the count is bounded in
+// both the length of a name and the number of them.
+func TestServiceBoundsUnknownEvents(t *testing.T) {
+	s := dashboard.NewService(0)
+	long := strings.Repeat("x", 500)
+
+	s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: long})
+	for i := range 200 {
+		s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: "e" + strconv.Itoa(i)})
+	}
+
+	assert.Equal(t, 1, s.UnknownEventCount(dashboard.ForgeGitHub, long[:64], ""))
+	assert.Zero(t, s.UnknownEventCount(dashboard.ForgeGitHub, "e199", ""))
+	assert.Equal(t, 101, s.UnknownEventCount(dashboard.ForgeGitHub, "other", ""))
+}
