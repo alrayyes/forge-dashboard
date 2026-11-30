@@ -177,11 +177,17 @@ export function signInWarnings(
     saved: Pick<Settings, 'forgejoTokenSet' | 'forgejoUrl'>;
     address: string;
   },
+  // For a GitHub sign-in: something is typed in the Forgejo sign-in fields.
+  typedForgejo = false,
 ): string[] {
   const said: string[] = [];
   if (unsaved.length > 0)
     said.push(
       `This leaves Settings for ${to} and discards your unsaved changes in ${unsaved.join(' and ')}. To keep them, cancel, then save.`,
+    );
+  if (typedForgejo)
+    said.push(
+      `This leaves Settings for ${to} and discards what you typed in the Forgejo sign-in fields.`,
     );
   if (forgejo && dropsForgejoToken(forgejo.saved, forgejo.address))
     said.push(

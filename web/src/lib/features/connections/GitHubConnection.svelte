@@ -29,6 +29,7 @@
     blocked = false,
     unconfirmed = false,
     unsaved = [],
+    typedForgejo = false,
     onbusy,
     ondisconnected,
   }: {
@@ -50,6 +51,8 @@
     unconfirmed?: boolean;
     // The Settings groups holding changes that are not saved.
     unsaved?: string[];
+    // Something is typed in the Forgejo sign-in fields, which leaving loses.
+    typedForgejo?: boolean;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -74,7 +77,9 @@
   const problem = $derived(failure || (retried ? "" : error));
 
   let check = $state<SignInCheck>();
-  const warnings = $derived(signInWarnings("GitHub", unsaved));
+  const warnings = $derived(
+    signInWarnings("GitHub", unsaved, undefined, typedForgejo),
+  );
   const mayLeave = async () => (await check?.ask()) ?? true;
 
   async function followInstall(e: MouseEvent) {

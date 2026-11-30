@@ -25,6 +25,7 @@
     error = "",
     blocked = false,
     unsaved = [],
+    onpending,
     onbusy,
     ondisconnected,
   }: {
@@ -41,6 +42,8 @@
     blocked?: boolean;
     // The Settings groups holding changes that are not saved.
     unsaved?: string[];
+    // Whether something typed in the sign-in fields would be lost by leaving.
+    onpending?: (pending: boolean) => void;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -53,11 +56,23 @@
 
   // What was typed, else the address already saved.
   let typed = $state<string | null>(null);
-  const address = $derived(
-    typed ?? (settings.forgejoUrl || facts?.forgejo.instanceUrl || ""),
+  const filledIn = $derived(
+    settings.forgejoUrl || facts?.forgejo.instanceUrl || "",
   );
+  const address = $derived(typed ?? filledIn);
+  let clientId = $state("");
 
   const status = $derived(forgejoStatus(settings));
+
+  // Only the sign-in form's fields can hold something: signed in, it is gone.
+  const pending = $derived.by(() => {
+    if (status.connected) return false;
+    const other = typed?.trim();
+    return clientId.trim() !== "" || (!!other && other !== filledIn);
+  });
+  $effect(() => {
+    onpending?.(pending);
+  });
 
   let statusLine = $state<HTMLElement>();
 
@@ -93,6 +108,7 @@
       retried = true;
       failure = "";
       typed = null;
+      clientId = "";
     }
     await ondisconnected?.(result);
     if (result.kind !== "removed") return;
@@ -184,6 +200,7 @@
   <ForgejoSignIn
     idPrefix="forgejo-signin"
     bind:instanceUrl={() => address, (value) => (typed = value)}
+    bind:clientId
     returnTo="settings"
     serverClient={settings.forgejoOAuthConfigured}
     blocked={blocked || disconnecting}

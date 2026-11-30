@@ -208,6 +208,12 @@ describe('githubInstall', () => {
 });
 
 describe('signInWarnings', () => {
+  test('names what is typed for Forgejo, which cannot be saved', () => {
+    expect(signInWarnings('GitHub', [], undefined, true)).toEqual([
+      'This leaves Settings for GitHub and discards what you typed in the Forgejo sign-in fields.',
+    ]);
+  });
+
   const token = {
     forgejoTokenSet: true,
     forgejoUrl: 'https://git.example.com',

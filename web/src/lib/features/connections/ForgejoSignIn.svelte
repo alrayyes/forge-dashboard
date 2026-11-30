@@ -9,6 +9,7 @@
   let {
     idPrefix = "forgejo",
     instanceUrl = $bindable(""),
+    clientId = $bindable(""),
     asForm = false,
     returnTo,
     serverClient = false,
@@ -21,6 +22,7 @@
   }: {
     idPrefix?: string;
     instanceUrl?: string;
+    clientId?: string;
     asForm?: boolean;
     returnTo?: "settings";
     // The server has a Forgejo client of its own, so none need be named.
@@ -36,7 +38,6 @@
     confirm?: () => Promise<boolean>;
   } = $props();
 
-  let clientId = $state("");
   let problem = $state("");
   let starting = $state(false);
 

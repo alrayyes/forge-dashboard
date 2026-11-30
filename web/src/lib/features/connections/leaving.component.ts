@@ -328,3 +328,49 @@ for (const width of [320, 390]) {
     await page.viewport(1280, 720);
   });
 }
+
+test('what is typed for Forgejo is something a GitHub sign-in would lose', async () => {
+  const sent = answer();
+  const screen = await github({}, { typedForgejo: true });
+
+  await button('Connect GitHub').click();
+
+  await expect
+    .element(screen.getByText(/what you typed in the Forgejo sign-in fields/))
+    .toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+for (const [field, value] of [
+  ['Client ID', 'client-123'],
+  ['Instance address', 'https://other.example.com'],
+] as const) {
+  test(`Forgejo reports a typed ${field}, and its removal`, async () => {
+    const told: boolean[] = [];
+    const screen = await forgejo(
+      {},
+      { onpending: (pending: boolean) => told.push(pending) },
+    );
+    const input = screen.getByRole('textbox', { name: field });
+
+    await input.fill(value);
+    await expect.poll(() => told.at(-1)).toBe(true);
+
+    await input.fill('');
+    await expect.poll(() => told.at(-1)).toBe(false);
+  });
+}
+
+test('Forgejo reports nothing typed for the address it filled in itself', async () => {
+  const told: boolean[] = [];
+  const screen = await forgejo(tokenSaved, {
+    onpending: (pending: boolean) => told.push(pending),
+  });
+  const address = screen.getByRole('textbox', { name: 'Instance address' });
+
+  await address.fill('https://other.example.com');
+  await expect.poll(() => told.at(-1)).toBe(true);
+  await address.fill('https://git.example.com');
+
+  await expect.poll(() => told.at(-1)).toBe(false);
+});

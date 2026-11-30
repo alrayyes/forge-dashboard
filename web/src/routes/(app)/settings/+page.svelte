@@ -180,6 +180,8 @@
   // One write at a time: a Save, or one forge's disconnect. Either could put
   // back what the other removes.
   let disconnecting = $state<Forge | null>(null);
+  // Typed in the Forgejo sign-in fields, so a GitHub sign-in would lose it.
+  let typedForgejo = $state(false);
   // A disconnect that seemed to fail may have happened since, so a Save reads
   // the server again first.
   const doubted = new Set<Forge>();
@@ -2078,6 +2080,7 @@
                   blocked={saving || disconnecting === "forgejo"}
                   unconfirmed={revokeFoundLater}
                   unsaved={unsavedGroups}
+                  {typedForgejo}
                   onbusy={(busy) => (disconnecting = busy ? "github" : null)}
                   ondisconnected={(result) => afterDisconnect("github", result)}
                 />
@@ -2279,6 +2282,7 @@
                     : ""}
                   blocked={saving || disconnecting === "github"}
                   unsaved={unsavedGroups}
+                  onpending={(pending) => (typedForgejo = pending)}
                   onbusy={(busy) => (disconnecting = busy ? "forgejo" : null)}
                   ondisconnected={(result) =>
                     afterDisconnect("forgejo", result)}

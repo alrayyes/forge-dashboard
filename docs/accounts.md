@@ -282,10 +282,11 @@ and signs you in from there. You don't need the setup page for it.
 These buttons don't save the rest of the form, and each of them leaves the
 page, as the installation links do. With changes in **Connections** or
 **Behaviour** that aren't saved, the card says they'll be discarded and waits
-for **Continue**; **Cancel** or Escape keeps you there. It asks the same before
-signing in to another Forgejo instance than the one your pasted token is saved
-for, since linking [removes that token](#forgejo). A link you open
-in another tab isn't held back.
+for **Continue**; **Cancel** or Escape keeps you there. The GitHub card also
+asks when you've typed in the Forgejo card's **Instance address** or **Client
+ID**, which **Save** doesn't keep. The Forgejo card asks before signing in to
+another instance than the one your pasted token is saved for, since linking
+[removes that token](#forgejo). A link you open in another tab isn't held back.
 
 **Disconnect** is on a card as soon as anything is saved for that forge: a
 sign-in, a token, a username, an App installation or an instance address. It

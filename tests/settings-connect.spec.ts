@@ -377,6 +377,31 @@ test('a disconnect leaves nothing unsaved behind', async ({ page }) => {
   await expect.poll(() => sent.length).toBe(1);
 });
 
+test('a GitHub sign-in asks before it drops what is typed for Forgejo, 390px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const sent = await answerSignIn(page);
+  await answerSettings(page, { githubOAuthConfigured: true });
+  await page.goto('/settings.html#connections');
+  await card(page, 'Forgejo')
+    .getByRole('textbox', { name: 'Client ID' })
+    .fill('client-123');
+
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
+  await expect(
+    card(page, 'GitHub').getByText(
+      'discards what you typed in the Forgejo sign-in fields.',
+    ),
+  ).toBeVisible();
+  await expectNoViolations(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  expect(sent).toEqual([]);
+});
+
 async function seedForgejo(page: Page) {
   const saved = await page.request.put('/api/v1/settings', {
     data: {
