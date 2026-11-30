@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.2](https://github.com/alrayyes/forge-dashboard/compare/v9.149.1...v9.149.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* keep per-repository choices on the instance they were made on ([#5359](https://github.com/alrayyes/forge-dashboard/issues/5359)) ([734c761](https://github.com/alrayyes/forge-dashboard/commit/734c761403cc6c88640d6c9821b9b74ad402b3cc)), closes [#5286](https://github.com/alrayyes/forge-dashboard/issues/5286)
+
 ## [9.149.1](https://github.com/alrayyes/forge-dashboard/compare/v9.149.0...v9.149.1) (2026-11-30)
 
 
