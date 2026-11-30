@@ -1113,10 +1113,13 @@
   }
   // Counts only these fields as saved, so another edit still reads as one.
   function rememberSaved(fields: Partial<ReturnType<typeof connectionFields>>) {
-    savedSnapshots.connections = JSON.stringify({
-      ...JSON.parse(savedSnapshots.connections || "{}"),
-      ...fields,
-    });
+    savedSnapshots = {
+      ...savedSnapshots,
+      connections: JSON.stringify({
+        ...JSON.parse(savedSnapshots.connections || "{}"),
+        ...fields,
+      }),
+    };
   }
   function groupSnapshots() {
     return {
@@ -1128,7 +1131,41 @@
       ]),
     };
   }
-  let savedSnapshots = { connections: "", behaviour: "" };
+  // What the server holds, not what the fields show: something typed while
+  // the answer was on its way is still unsaved.
+  function loadedSnapshots(data: SettingsResponse) {
+    const issueSettings = issueSettingsFrom(data);
+    return {
+      connections: JSON.stringify({
+        githubToken: "",
+        githubUsername: data.githubUsername || "",
+        githubAppInstallationId: data.githubAppInstallationId
+          ? String(data.githubAppInstallationId)
+          : "",
+        forgejoUrl: data.forgejoUrl || "",
+        forgejoToken: "",
+        forgejoUsername: data.forgejoUsername || "",
+      } satisfies ReturnType<typeof connectionFields>),
+      behaviour: JSON.stringify([
+        data.renovateRebaseLabel || "",
+        issueSettings.hideDependencyDashboard,
+        issueSettings.ignoredTitles,
+      ]),
+    };
+  }
+  let savedSnapshots = $state.raw({ connections: "", behaviour: "" });
+  // The groups a sign-in would discard: it leaves the page. A pattern typed
+  // but not added counts, as it does for a Save.
+  const unsavedGroups = $derived.by(() => {
+    const now = groupSnapshots();
+    return Object.entries(GROUP_LABELS)
+      .filter(([g]) => {
+        const key = g as keyof typeof now;
+        if (key === "behaviour" && ignoredPattern.trim()) return true;
+        return now[key] !== savedSnapshots[key];
+      })
+      .map(([, label]) => label);
+  });
 
   async function openFromHash() {
     const target = groupFromHash(window.location.hash);
@@ -1211,7 +1248,7 @@
           ignoredCounts = ignoredCountsFrom(data);
           savedTitles = new Set(issueSettings.ignoredTitles);
         }
-        savedSnapshots = groupSnapshots();
+        savedSnapshots = loadedSnapshots(data);
         // Just the control's own displayed value — (app)/+layout.svelte's
         // syncThemeFromServer already applies the theme itself and syncs
         // the cookie on every page, this one included. Skipped while a
@@ -2023,6 +2060,7 @@
                     : ""}
                   blocked={saving || disconnecting === "forgejo"}
                   unconfirmed={revokeFoundLater}
+                  unsaved={unsavedGroups}
                   onbusy={(busy) => (disconnecting = busy ? "github" : null)}
                   ondisconnected={(result) => afterDisconnect("github", result)}
                 />
@@ -2223,6 +2261,7 @@
                     ? signInReturn.message
                     : ""}
                   blocked={saving || disconnecting === "github"}
+                  unsaved={unsavedGroups}
                   onbusy={(busy) => (disconnecting = busy ? "forgejo" : null)}
                   ondisconnected={(result) =>
                     afterDisconnect("forgejo", result)}

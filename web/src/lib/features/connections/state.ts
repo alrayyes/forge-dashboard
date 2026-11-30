@@ -147,3 +147,19 @@ export function githubInstall(
     url,
   };
 }
+
+// As the server's strings.TrimSuffix: one slash at most.
+// The paragraphs a person reads before leaving Settings to sign in or install,
+// or none when nothing would be lost.
+export function signInWarnings(
+  to: (typeof FORGE_NAMES)[Forge],
+  // The Settings groups holding changes that are not saved.
+  unsaved: string[],
+): string[] {
+  const said: string[] = [];
+  if (unsaved.length > 0)
+    said.push(
+      `This leaves Settings for ${to} and discards your unsaved changes in ${unsaved.join(' and ')}. To keep them, cancel, then save.`,
+    );
+  return said;
+}

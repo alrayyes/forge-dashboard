@@ -186,6 +186,62 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
+test('a sign-in asks before it discards unsaved edits, and a Save ends the asking, 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  let starts = 0;
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      starts += 1;
+      return route.fulfill({
+        json: {
+          authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=github#connections`,
+        },
+      });
+    },
+  );
+  // Laid over the answer to the Save as well, or the card loses its button.
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  await page.goto('/settings.html#behaviour');
+  const label = page.getByLabel('Renovate rebase label');
+  await label.fill('refresh');
+  await page.goto('/settings.html#connections');
+
+  const connect = page.getByRole('button', { name: 'Connect GitHub' });
+  await connect.click();
+  const warning = card(page, 'GitHub').getByText(
+    'discards your unsaved changes in Behaviour.',
+  );
+  await expect(warning).toBeVisible();
+  await expectNoViolations(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+  await expect(connect).toBeFocused();
+  expect(starts).toBe(0);
+  await expect(label).toHaveValue('refresh');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await connect.click();
+  await expect(card(page, 'GitHub').getByRole('alert')).toContainText(
+    'cancelled or denied',
+  );
+  expect(starts).toBe(1);
+});
+
 async function seedForgejo(page: Page) {
   const saved = await page.request.put('/api/v1/settings', {
     data: {

@@ -5,6 +5,7 @@ import {
   githubInstall,
   githubStatus,
   hasSaved,
+  signInWarnings,
 } from './state';
 
 const nothing = {
@@ -203,5 +204,20 @@ describe('githubInstall', () => {
       accounts: [],
       url: app.installUrl,
     });
+  });
+});
+
+describe('signInWarnings', () => {
+  test('nothing to say with nothing unsaved', () => {
+    expect(signInWarnings('GitHub', [])).toEqual([]);
+  });
+
+  test.each([
+    [['Connections'], 'Connections'],
+    [['Connections', 'Behaviour'], 'Connections and Behaviour'],
+  ])('unsaved changes in %o are named', (unsaved, named) => {
+    expect(signInWarnings('GitHub', unsaved)).toEqual([
+      `This leaves Settings for GitHub and discards your unsaved changes in ${named}. To keep them, cancel, then save.`,
+    ]);
   });
 });

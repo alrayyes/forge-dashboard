@@ -10,6 +10,7 @@
     name,
     returnTo,
     blocked = false,
+    confirm,
     onstart,
     onfail,
   }: {
@@ -22,6 +23,8 @@
     returnTo?: "settings";
     // Nothing may start now: leaving the page would lose what it has to say.
     blocked?: boolean;
+    // Asked first; false starts nothing.
+    confirm?: () => Promise<boolean>;
     onstart: () => void;
     onfail: (message: string) => void;
   } = $props();
@@ -29,6 +32,7 @@
   let starting = $state(false);
 
   async function authorize() {
+    if (confirm && !(await confirm())) return;
     starting = true;
     onstart();
     const failed = await startSignIn("github", returnTo ? { returnTo } : {});

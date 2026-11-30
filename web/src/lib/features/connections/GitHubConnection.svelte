@@ -8,11 +8,13 @@
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
+  import SignInCheck from "./SignInCheck.svelte";
   import {
     githubInstall,
     githubStatus,
     hasSaved,
     type SavedConnection,
+    signInWarnings,
   } from "./state.js";
 
   // The sign-in part of Settings → Connections → GitHub.
@@ -26,6 +28,7 @@
     error = "",
     blocked = false,
     unconfirmed = false,
+    unsaved = [],
     onbusy,
     ondisconnected,
   }: {
@@ -45,6 +48,8 @@
     blocked?: boolean;
     // The page learned of a revocation nobody confirmed.
     unconfirmed?: boolean;
+    // The Settings groups holding changes that are not saved.
+    unsaved?: string[];
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -67,6 +72,34 @@
     if (document.activeElement === document.body) statusLine?.focus();
   }
   const problem = $derived(failure || (retried ? "" : error));
+
+  let check = $state<SignInCheck>();
+  const warnings = $derived(signInWarnings("GitHub", unsaved));
+  const mayLeave = async () => (await check?.ask()) ?? true;
+
+  async function followInstall(e: MouseEvent) {
+    // With a modifier the link opens elsewhere, and this page stays.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      rememberInstall();
+      return;
+    }
+    if (!blocked && warnings.length === 0) {
+      rememberInstall();
+      return;
+    }
+    e.preventDefault();
+    if (blocked) return;
+    const link = e.currentTarget as HTMLAnchorElement;
+    if (!(await check?.ask(link))) return;
+    rememberInstall();
+    window.location.href = link.href;
+  }
+
+  let disconnecting = $state(false);
+  function busyDisconnecting(busy: boolean) {
+    disconnecting = busy;
+    onbusy?.(busy);
+  }
 
   let disconnectError = $state("");
   let revokeUnconfirmed = $state(false);
@@ -183,7 +216,7 @@
         class="install-link"
         href={install.url}
         rel="external"
-        onclick={() => rememberInstall()}
+        onclick={followInstall}
       >
         Add or change repositories on GitHub
       </a>
@@ -201,7 +234,7 @@
         class="install-link"
         href={install.url}
         rel="external"
-        onclick={() => rememberInstall()}
+        onclick={followInstall}
       >
         Install the app
       </a>
@@ -215,7 +248,7 @@
   connected={status.connected}
   bind:error={disconnectError}
   {blocked}
-  {onbusy}
+  onbusy={busyDisconnecting}
   ondisconnected={disconnected}
 >
   {#if settings.githubOAuthConfigured}
@@ -225,12 +258,20 @@
       busyLabel={status.connected ? "Signing in…" : "Connecting…"}
       name={status.connected ? "Sign in again to GitHub" : undefined}
       returnTo="settings"
-      {blocked}
+      blocked={blocked || disconnecting}
+      confirm={mayLeave}
       onstart={startingSignIn}
       onfail={(message) => (failure = message)}
     />
   {/if}
 </ConnectionDisconnect>
+
+<SignInCheck
+  bind:this={check}
+  forge="github"
+  {warnings}
+  blocked={blocked || disconnecting}
+/>
 
 <style>
   .checked:empty {

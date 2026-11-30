@@ -279,7 +279,11 @@ and signs you in from there. You don't need the setup page for it.
 - A forge that reads with a saved token or App installation says so, and still
   offers the sign-in.
 
-These buttons don't save the rest of the form.
+These buttons don't save the rest of the form, and each of them leaves the
+page, as the installation links do. With changes in **Connections** or
+**Behaviour** that aren't saved, the card says they'll be discarded and waits
+for **Continue**; **Cancel** or Escape keeps you there. A link you open in
+another tab isn't held back.
 
 **Disconnect** is on a card as soon as anything is saved for that forge: a
 sign-in, a token, a username, an App installation or an instance address. It
