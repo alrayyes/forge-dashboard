@@ -638,9 +638,9 @@ func (s *Service) Delivered(c RepoChange) bool {
 
 // RecordDelivery delegates to the Aggregator — see Aggregator.RecordDelivery.
 // A no-op if none is running.
-func (s *Service) RecordDelivery(forge Forge, fullName, event string) {
+func (s *Service) RecordDelivery(forge Forge, fullName string, class EventClass) {
 	if agg := s.aggregator(); agg != nil {
-		agg.RecordDelivery(forge, fullName, event)
+		agg.RecordDelivery(forge, fullName, class)
 	}
 }
 

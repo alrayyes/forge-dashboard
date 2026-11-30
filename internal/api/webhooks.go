@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -28,7 +27,7 @@ const maxWebhookBodyBytes = 5 << 20 // 5 MiB
 // webhookToken matches. The headers are read by the github adapter.
 func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeGitHub,
-		github.WebhookSignature, github.WebhookDelivery, github.WebhookChange, installations)
+		github.WebhookSignature, github.WebhookDelivery, github.ReadDelivery, installations)
 }
 
 // handleForgejoWebhook verifies a Forgejo repository webhook delivery and
@@ -36,130 +35,22 @@ func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service 
 // including the legacy Gitea-named ones, are read by the forgejo adapter.
 func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context)) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeForgejo,
-		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.WebhookChange, nil)
+		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.ReadDelivery, nil)
 }
 
-// changeReader is a forge adapter's account of what a delivery's body says
-// moved, or false for a delivery it doesn't read.
-type changeReader func(body []byte) (dashboard.RepoChange, bool)
+// deliveryReader is a forge adapter's account of a verified delivery. The
+// payload and the event names are read there, never here.
+type deliveryReader func(h http.Header, body []byte) dashboard.Delivery
 
-// webhookPayload is the piece of a webhook delivery's body every event
-// that carries a repository (which is almost all of them — a few, like
-// "ping", don't) shares. Forgejo models its webhook payloads on GitHub's
-// own for the same reason its REST API does, so one shape covers both.
-type webhookPayload struct {
-	Repository struct {
-		FullName string `json:"full_name"`
-		Name     string `json:"name"`
-		Owner    struct {
-			Login string `json:"login"`
-		} `json:"owner"`
-	} `json:"repository"`
-}
-
-// repoFromPayload extracts the repository a webhook delivery names, if
-// its body has one — a malformed body already failed signature
-// verification before this runs, so a parse failure here just means an
-// event shape with no repository (a "ping", most likely), not a real
-// error.
-func repoFromPayload(body []byte) (owner, name, fullName string, ok bool) {
-	var payload webhookPayload
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return "", "", "", false
-	}
-	r := payload.Repository
-	if r.FullName == "" || r.Name == "" || r.Owner.Login == "" {
-		return "", "", "", false
-	}
-
-	return r.Owner.Login, r.Name, r.FullName, true
-}
-
-// pullRequestEvent is a pull_request delivery's own account of what happened
-// to a pull request. GitHub and Forgejo share the shape.
-type pullRequestEvent struct {
-	Action      string `json:"action"`
-	PullRequest *struct {
-		Number int `json:"number"`
-	} `json:"pull_request"`
-}
-
-// pullRequestAction returns the action and number of the pull request a
-// delivery is about, or ok false for any other event. It reads the body
-// rather than the event header: the body is what the signature covers.
-func pullRequestAction(body []byte) (action string, number int, ok bool) {
-	var ev pullRequestEvent
-	if err := json.Unmarshal(body, &ev); err != nil || ev.PullRequest == nil || ev.PullRequest.Number == 0 {
-		return "", 0, false
-	}
-
-	return ev.Action, ev.PullRequest.Number, true
-}
-
-// checkEvent is the shape of the two check events: each names the commit its
-// checks ran against, in a different place. check_suite is not one of them: a
-// hook the app creates is not subscribed to it, since check_run already
-// reports every run and rerun.
-type checkEvent struct {
-	CheckRun *struct {
-		HeadSHA string `json:"head_sha"`
-	} `json:"check_run"`
-	SHA string `json:"sha"`
-}
-
-// checkCommit returns the commit a check delivery is about, read from the
-// object that event is about, and false when the body is not that event. The
-// signature covers the body but not the event header, so a signed body can be
-// replayed under another header; a check event is only believed when its body
-// names a commit where that event keeps it. A replayed comment, push or
-// pull_request body then cannot pass for a check delivery.
-func checkCommit(event string, body []byte) (string, bool) {
-	var ev checkEvent
-	if err := json.Unmarshal(body, &ev); err != nil {
-		return "", false
-	}
-	var sha string
-	switch event {
-	case "check_run":
-		if ev.CheckRun != nil {
-			sha = ev.CheckRun.HeadSHA
-		}
-	case "status":
-		sha = ev.SHA
-	}
-
-	return sha, isCommitSHA(sha)
-}
-
-// isCommitSHA reports whether s looks like a git object id: 7 to 64 hex digits.
-func isCommitSHA(s string) bool {
-	if len(s) < 7 || len(s) > 64 {
-		return false
-	}
-	for _, r := range s {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
-			return false
-		}
-	}
-
-	return true
-}
-
-// recordDelivery notes a verified delivery with the dashboard. A check event
-// whose body backs it up marks its commit; one whose body does not is recorded
-// as an event of no particular class.
-func recordDelivery(service *dashboard.Service, forge dashboard.Forge, fullName, event string, body []byte) {
-	if dashboard.ClassifyEvent(event) != dashboard.EventClassCheck {
-		service.RecordDelivery(forge, fullName, event)
+// recordDelivery notes a verified delivery with the dashboard. A check delivery
+// that names its commit marks the commit too.
+func recordDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
+	if d.CheckCommit != "" {
+		service.RecordCheckDelivery(forge, d.FullName, d.CheckCommit)
 
 		return
 	}
-	if sha, ok := checkCommit(event, body); ok {
-		service.RecordCheckDelivery(forge, fullName, sha)
-
-		return
-	}
-	service.RecordDelivery(forge, fullName, "")
+	service.RecordDelivery(forge, d.FullName, d.Class)
 }
 
 // settleFromDelivery applies what a signed pull_request delivery says about
@@ -169,27 +60,22 @@ func recordDelivery(service *dashboard.Service, forge dashboard.Forge, fullName,
 // request as open for a while after it merged, and a failed fetch shows
 // nothing at all, either of which kept a merged pull request's Merge button on
 // the board (#966). Dropped by the aggregator once a fetch stops listing it.
-func settleFromDelivery(service *dashboard.Service, forge dashboard.Forge, body []byte) {
-	_, _, fullName, ok := repoFromPayload(body)
-	if !ok {
+func settleFromDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
+	if d.FullName == "" {
 		return
 	}
-	action, number, ok := pullRequestAction(body)
-	if !ok {
-		return
-	}
-	switch action {
-	case "closed":
-		service.MarkSettled(forge, fullName, number)
-	case "reopened":
-		service.Unsettle(forge, fullName, number)
+	switch {
+	case d.Closed:
+		service.MarkSettled(forge, d.FullName, d.PullRequest)
+	case d.Reopened:
+		service.Unsettle(forge, d.FullName, d.PullRequest)
 	}
 }
 
 // handleWebhook is what handleGitHubWebhook and handleForgejoWebhook
 // share: look up the user by the path token, verify the body against
 // their webhook secret using whatever signatureOf extracts from the
-// request's headers, and refresh on success.
+// request's headers, have the forge's adapter read it, and refresh on success.
 //
 // Every delivery is logged, verified or not — the only way to answer "did
 // my webhook even arrive" from the process's own logs instead of
@@ -207,7 +93,7 @@ func settleFromDelivery(service *dashboard.Service, forge dashboard.Forge, body 
 // forge fetch along with it. The delivery is acknowledged as soon as it's
 // verified; the refresh it triggers survives the delivery ending either
 // way.
-func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), changeOf changeReader, installations *installationHandler) http.HandlerFunc {
+func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), read deliveryReader, installations *installationHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
@@ -241,19 +127,20 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 			return
 		}
 
-		if installations.wants(forge, event) {
-			installations.respond(appCtx, w, forge, event, delivery, body)
+		d := read(r.Header, body)
+		if installations.wants(d) {
+			installations.respond(appCtx, w, forge, d)
 
 			return
 		}
 
-		if _, _, fullName, ok := repoFromPayload(body); ok {
-			if err := store.RecordWebhookDelivery(r.Context(), string(forge), fullName); err != nil {
-				slog.Warn("recording webhook delivery failed", "forge", forge, "repo", fullName, "error", err)
+		if d.FullName != "" {
+			if err := store.RecordWebhookDelivery(r.Context(), string(forge), d.FullName); err != nil {
+				slog.Warn("recording webhook delivery failed", "forge", forge, "repo", d.FullName, "error", err)
 			}
 		}
 
-		acknowledgeDelivery(appCtx, w, service, warmUp, forge, delivery, event, body, changeOf)
+		acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
 	}
 }
 
@@ -262,33 +149,33 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 // after a restart, before any page load or login), it first builds one from the
 // saved settings, as a page load does, because the forge won't redeliver a 204.
 // With no settings saved nothing starts and the delivery is still acknowledged.
-func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, delivery, event string, body []byte, changeOf changeReader) {
-	slog.Info("webhook accepted", "forge", forge, "event", event, "delivery", delivery)
+func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, d dashboard.Delivery) {
+	slog.Info("webhook accepted", "forge", forge, "event", d.Event, "delivery", d.ID)
 	warmUp(appCtx)
 	if !service.Running() {
-		slog.Warn("webhook delivery acknowledged but ignored: no dashboard could be started", "forge", forge, "delivery", delivery)
+		slog.Warn("webhook delivery acknowledged but ignored: no dashboard could be started", "forge", forge, "delivery", d.ID)
 		w.WriteHeader(http.StatusNoContent)
 
 		return
 	}
-	if _, _, fullName, ok := repoFromPayload(body); ok {
-		recordDelivery(service, forge, fullName, event, body)
+	if d.FullName != "" {
+		recordDelivery(service, forge, d)
 	}
-	settleFromDelivery(service, forge, body)
+	settleFromDelivery(service, forge, d)
 	w.WriteHeader(http.StatusNoContent)
-	if change, ok := changeOf(body); ok {
+	if change := d.Change; change != nil {
 		if change.Relisted && service.RefreshDebounced(appCtx) {
-			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", delivery, "repo", change.Repo, "scoped", false)
+			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", change.Repo, "scoped", false)
 
 			return
 		}
-		if !change.Relisted && !service.Delivered(change) {
-			slog.Info("webhook moves nothing shown, no refresh", "forge", forge, "delivery", delivery, "repo", change.Repo)
+		if !change.Relisted && !service.Delivered(*change) {
+			slog.Info("webhook moves nothing shown, no refresh", "forge", forge, "delivery", d.ID, "repo", change.Repo)
 
 			return
 		}
 	}
-	go triggerRefresh(appCtx, service, forge, delivery, body)
+	go triggerRefresh(appCtx, service, forge, d)
 }
 
 // triggerRefresh scopes a webhook-triggered refresh to just the repo the
@@ -305,22 +192,22 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 // A scoped refresh is held back briefly and merged with the repo's other
 // deliveries (Aggregator.RefreshRepoDebounced), because one push sends several
 // deliveries in a burst. The fallback to a full refresh is not held back.
-func triggerRefresh(ctx context.Context, service *dashboard.Service, forge dashboard.Forge, delivery string, body []byte) {
-	if owner, name, fullName, ok := repoFromPayload(body); ok {
+func triggerRefresh(ctx context.Context, service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
+	if d.FullName != "" {
 		// A failed fetch says which delivery and pull request it was for (#966).
-		attrs := []any{"delivery", delivery}
-		if _, number, isPR := pullRequestAction(body); isPR {
-			attrs = append(attrs, "pull_request", number)
+		attrs := []any{"delivery", d.ID}
+		if d.PullRequest != 0 {
+			attrs = append(attrs, "pull_request", d.PullRequest)
 		}
-		if service.RefreshRepoDebounced(ctx, forge, owner, name, fullName, attrs...) {
-			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", delivery, "repo", fullName, "scoped", true)
+		if service.RefreshRepoDebounced(ctx, forge, d.Owner, d.Name, d.FullName, attrs...) {
+			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", d.FullName, "scoped", true)
 
 			return
 		}
-		slog.Info("webhook scoped refresh unavailable, falling back to a full refresh", "forge", forge, "delivery", delivery, "repo", fullName)
+		slog.Info("webhook scoped refresh unavailable, falling back to a full refresh", "forge", forge, "delivery", d.ID, "repo", d.FullName)
 	}
 	ok := service.RefreshNow(ctx)
-	slog.Info("webhook refresh dispatched", "forge", forge, "delivery", delivery, "scoped", false, "ok", ok)
+	slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "scoped", false, "ok", ok)
 }
 
 func validSignature(body []byte, secret, signatureHex string) bool {

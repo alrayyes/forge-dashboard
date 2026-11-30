@@ -506,7 +506,7 @@ func TestAggregator_PollCI_CommentDeliveriesDoNotKeepARepoSkipped(t *testing.T) 
 	src := healthyHookSource()
 	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.Now), dashboard.WithCIPollInterval(pollBase))
 	agg.Refresh(t.Context())
-	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", "issue_comment")
+	agg.RecordDelivery(dashboard.ForgeGitHub, "alrayyes/a", dashboard.EventClassOther)
 
 	agg.PollCI(t.Context())
 

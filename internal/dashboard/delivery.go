@@ -90,3 +90,58 @@ func (b *board) moves(f Fact, c RepoChange) bool {
 		return true
 	}
 }
+
+// Delivery is one webhook delivery as a forge's adapter read it, in no forge's
+// payload shape. What the delivery says comes from its signed body. ID, Event
+// and Action are the forge's own words, kept to log and count a delivery by,
+// and nothing branches on them outside the adapter.
+type Delivery struct {
+	ID     string
+	Event  string
+	Action string
+	// Owner, Name and FullName are the repository's, all empty when the body
+	// doesn't name one in full.
+	Owner    string
+	Name     string
+	FullName string
+	// PullRequest is the number of the pull request the body is about, or 0.
+	// Closed and Reopened say it left or came back.
+	PullRequest int
+	Closed      bool
+	Reopened    bool
+	// Class is what the delivery proves arrives. CheckCommit is the commit a
+	// check delivery names.
+	Class       EventClass
+	CheckCommit string
+	// Change is what the body says moved. Nil leaves the delivery to be fetched.
+	Change *RepoChange
+	// Installation is set for a delivery about an app installation, which is
+	// not about a repository.
+	Installation *InstallationEvent
+}
+
+// InstallationKind is what happened to an app installation.
+type InstallationKind string
+
+const (
+	// InstallationCreated is a new installation.
+	InstallationCreated InstallationKind = "created"
+	// InstallationDeleted is an installation removed.
+	InstallationDeleted InstallationKind = "deleted"
+	// InstallationSuspended is an installation switched off.
+	InstallationSuspended InstallationKind = "suspended"
+	// InstallationUnsuspended is an installation switched back on.
+	InstallationUnsuspended InstallationKind = "unsuspended"
+	// InstallationRepositoriesChanged is a change to what an installation can
+	// read.
+	InstallationRepositoriesChanged InstallationKind = "repositoriesChanged"
+	// InstallationUnchanged is anything the stored list doesn't change for.
+	InstallationUnchanged InstallationKind = "unchanged"
+)
+
+// InstallationEvent is a delivery about an app installation. ID is 0 when the
+// body can't be read.
+type InstallationEvent struct {
+	ID   int64
+	Kind InstallationKind
+}
