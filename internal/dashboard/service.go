@@ -73,6 +73,8 @@ type Service struct {
 	snapshotCache SnapshotCache
 	// seenStore is nil until SetWebhookSeenStore is called.
 	seenStore WebhookSeenStore
+	// unknownEvents counts the deliveries of events nothing declares.
+	unknownEvents map[unknownEventKey]int
 }
 
 // defaultFirstRefreshGrace is how long readiness waits for a first refresh. A

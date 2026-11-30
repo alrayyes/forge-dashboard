@@ -31,19 +31,22 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 	const repo = `"repository":{"full_name":"o/r","name":"r","default_branch":"main","owner":{"login":"o"}}`
 	for name, tc := range map[string]struct {
 		forge   dashboard.Forge
+		event   string
 		body    string
 		fetches int64
 	}{
-		"push":              {dashboard.ForgeGitHub, `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
-		"push nothing uses": {dashboard.ForgeGitHub, `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
-		"release":           {dashboard.ForgeGitHub, `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 1},
-		"dependabot alert":  {dashboard.ForgeGitHub, `{"action":"created","alert":{"security_advisory":{}},` + repo + `}`, 1},
-		"protection rule":   {dashboard.ForgeGitHub, `{"action":"created","rule":{"name":"main"},` + repo + `}`, 1},
-		"ruleset":           {dashboard.ForgeGitHub, `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
-		"tag ruleset":       {dashboard.ForgeGitHub, `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
-		"held run":          {dashboard.ForgeGitHub, `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
-		"forgejo release":   {dashboard.ForgeForgejo, `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
-		"forgejo push":      {dashboard.ForgeForgejo, `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
+		"push":              {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
+		"push nothing uses": {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
+		"release":           {dashboard.ForgeGitHub, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 1},
+		"dependabot alert":  {dashboard.ForgeGitHub, "dependabot_alert", `{"action":"created","alert":{"security_advisory":{}},` + repo + `}`, 1},
+		"protection rule":   {dashboard.ForgeGitHub, "branch_protection_rule", `{"action":"created","rule":{"name":"main"},` + repo + `}`, 1},
+		"ruleset":           {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
+		"tag ruleset":       {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
+		"held run":          {dashboard.ForgeGitHub, "workflow_run", `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
+		"forgejo release":   {dashboard.ForgeForgejo, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
+		"forgejo push":      {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
+		// Nothing says what an undeclared event leaves alone, so it is fetched.
+		"undeclared event": {dashboard.ForgeGitHub, "deployment", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -60,6 +63,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 			req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/"+string(tc.forge)+"/"+token, strings.NewReader(tc.body))
 			require.NoError(t, err)
 			req.Header.Set(header, prefix+hexHMAC([]byte(tc.body), secret))
+			req.Header.Set(map[dashboard.Forge]string{dashboard.ForgeGitHub: "X-GitHub-Event", dashboard.ForgeForgejo: "X-Forgejo-Event"}[tc.forge], tc.event)
 			resp, err := testClient(t).Do(req)
 			require.NoError(t, err)
 			_ = resp.Body.Close()

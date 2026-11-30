@@ -33,7 +33,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (`WebhookSignature`, `WebhookDelivery`) and its event name and payload
   (`ReadDelivery`, which answers with a `dashboard.Delivery`). The webhook
   handler verifies the signature and acts on that, and holds no header, event
-  or payload names of either forge.
+  or payload names of either forge. Each adapter also declares how it handles
+  every event it is sent (`webhook_events.go`), with the kinds of fact that name
+  the rows it reaches. A test fails when a subscribed event has no declaration,
+  and an undeclared delivery is fetched as an unread one and counted.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where

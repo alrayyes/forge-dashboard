@@ -118,6 +118,8 @@ type Delivery struct {
 	// Installation is set for a delivery about an app installation, which is
 	// not about a repository.
 	Installation *InstallationEvent
+	// Unknown is set for an event or action the adapter declares nothing about.
+	Unknown *UnknownEvent
 }
 
 // InstallationKind is what happened to an app installation.

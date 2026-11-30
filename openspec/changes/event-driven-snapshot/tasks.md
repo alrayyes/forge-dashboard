@@ -50,7 +50,7 @@ each; their specs are written when the ticket starts.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 
-- [ ] 5.1 Translate, refetch or ignore with a reason; parsing only in adapters.
+- [x] 5.1 Translate, refetch or ignore with a reason; parsing only in adapters.
 
 ## 6. Subscribe to what the board needs (#5249)
 

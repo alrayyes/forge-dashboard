@@ -30,3 +30,18 @@ func WebhookDelivery(h http.Header) (id, event string) {
 
 	return id, event
 }
+
+// webhookEventType names the event a delivery is exactly. The event header is
+// coarser: a comment on a pull request is sent as issue_comment, and a label
+// change as pull_request. event, from WebhookDelivery, names it where the type
+// isn't sent.
+func webhookEventType(h http.Header, event string) string {
+	if t := h.Get("X-Forgejo-Event-Type"); t != "" {
+		return t
+	}
+	if t := h.Get("X-Gitea-Event-Type"); t != "" {
+		return t
+	}
+
+	return event
+}

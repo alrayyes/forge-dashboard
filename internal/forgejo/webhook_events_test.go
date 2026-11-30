@@ -1,0 +1,204 @@
+package forgejo
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// Subscribing "issues" or "pull_request" also gets these types
+// (routers/api/v1/utils/hook.go, issuesHook and pullHook).
+var coveredEvents = []string{
+	"issue_assign", "issue_label", "issue_milestone", "issue_comment",
+	"pull_request_assign", "pull_request_label", "pull_request_milestone", "pull_request_comment",
+	"pull_request_review_request", "pull_request_sync",
+}
+
+func TestEveryEventHasADeclaredHandling(t *testing.T) {
+	t.Parallel()
+
+	for _, event := range slices.Concat(forgejoWebhookEvents, coveredEvents) {
+		assert.True(t, slices.ContainsFunc(webhookHandlings, func(h dashboard.EventHandling) bool { return h.Event == event }),
+			"%s has no declared handling", event)
+	}
+}
+
+func TestDeclaredHandlingsAreComplete(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, h := range webhookHandlings {
+		switch h.Handling {
+		case dashboard.HandlingIgnored:
+			assert.NotEmpty(t, h.Reason, "%s %v is ignored without a reason", h.Event, h.Actions)
+			assert.Empty(t, h.Reaches, "%s %v is ignored and reaches rows", h.Event, h.Actions)
+		case dashboard.HandlingTranslated, dashboard.HandlingRefetched:
+			assert.NotEmpty(t, h.Reaches, "%s %v names no rows", h.Event, h.Actions)
+		default:
+			t.Errorf("%s %v has handling %q", h.Event, h.Actions, h.Handling)
+		}
+		for _, action := range actionsOf(h) {
+			assert.False(t, seen[h.Event+"."+action], "%s %s is declared twice", h.Event, action)
+			seen[h.Event+"."+action] = true
+		}
+	}
+}
+
+func actionsOf(h dashboard.EventHandling) []string {
+	if len(h.Actions) == 0 {
+		return []string{""}
+	}
+
+	return h.Actions
+}
+
+// declared is every "event.action" with its handling and the rows it reaches,
+// the rows sorted so the order they are written in doesn't matter.
+func declared() map[string]string {
+	got := map[string]string{}
+	for _, h := range webhookHandlings {
+		kinds := make([]string, 0, len(h.Reaches))
+		for _, kind := range h.Reaches {
+			kinds = append(kinds, string(kind))
+		}
+		slices.Sort(kinds)
+		for _, action := range actionsOf(h) {
+			got[h.Event+"."+action] = strings.TrimSpace(string(h.Handling) + " " + strings.Join(kinds, ","))
+		}
+	}
+
+	return got
+}
+
+// Every event type and action Forgejo is declared for, spelled out, so losing
+// one, adding one or changing what one does fails here. The rows are the
+// design's table (openspec/changes/event-driven-snapshot/design.md). A Forgejo
+// row shows no release, so that one reaches none.
+func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
+	t.Parallel()
+
+	const (
+		push     = "refetched push"
+		changed  = "refetched pullRequestChanged"
+		closed   = "refetched pullRequestClosed,pullRequestMerged"
+		reopened = "refetched pullRequestReopened"
+		review   = "refetched review"
+		issue    = "refetched issueChanged"
+		comment  = "refetched comment"
+		check    = "refetched check"
+		ignored  = "ignored"
+	)
+	want := map[string]string{
+		"push.":                                              push,
+		"pull_request.edited":                                changed,
+		"pull_request.opened":                                changed,
+		"pull_request_assign.assigned":                       changed,
+		"pull_request_assign.unassigned":                     changed,
+		"pull_request_label.label_cleared":                   changed,
+		"pull_request_label.label_updated":                   changed,
+		"pull_request_milestone.demilestoned":                changed,
+		"pull_request_milestone.milestoned":                  changed,
+		"pull_request_review_request.review_request_removed": changed,
+		"pull_request_review_request.review_requested":       changed,
+		"pull_request_sync.synchronized":                     changed,
+		"pull_request.closed":                                closed,
+		"pull_request.reopened":                              reopened,
+		"pull_request_review_approved.reviewed":              review,
+		"pull_request_review_rejected.reviewed":              review,
+		"pull_request_review_comment.reviewed":               review,
+		"issues.closed":                                      issue,
+		"issues.edited":                                      issue,
+		"issues.opened":                                      issue,
+		"issues.reopened":                                    issue,
+		"issue_assign.assigned":                              issue,
+		"issue_assign.unassigned":                            issue,
+		"issue_label.label_cleared":                          issue,
+		"issue_label.label_updated":                          issue,
+		"issue_milestone.demilestoned":                       issue,
+		"issue_milestone.milestoned":                         issue,
+		"issue_comment.created":                              comment,
+		"issue_comment.deleted":                              comment,
+		"issue_comment.edited":                               comment,
+		"pull_request_comment.created":                       comment,
+		"pull_request_comment.deleted":                       comment,
+		"pull_request_comment.edited":                        comment,
+		"action_run_failure.failure":                         check,
+		"action_run_success.success":                         check,
+		"release.deleted":                                    ignored,
+		"release.published":                                  ignored,
+		"release.updated":                                    ignored,
+	}
+
+	assert.Equal(t, want, declared())
+}
+
+func read(event, eventType, body string) dashboard.Delivery {
+	h := http.Header{}
+	h.Set("X-Forgejo-Event", event)
+	h.Set("X-Forgejo-Event-Type", eventType)
+
+	return ReadDelivery(h, []byte(body))
+}
+
+const repoKey = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+
+// What each declaration says is what reading a delivery of it does.
+func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
+	t.Parallel()
+
+	for _, h := range webhookHandlings {
+		for _, action := range actionsOf(h) {
+			t.Run(h.Event+" "+action, func(t *testing.T) {
+				t.Parallel()
+
+				subject := `"` + h.Event + `":{}`
+				d := read("", h.Event, `{"action":"`+action+`",`+subject+`,`+repoKey+`}`)
+
+				assert.Nil(t, d.Unknown)
+				if h.Handling == dashboard.HandlingIgnored {
+					require.NotNil(t, d.Change)
+					assert.Empty(t, d.Change.Facts)
+
+					return
+				}
+				assert.Equal(t, dashboard.HandlingRefetched, h.Handling)
+				assert.Nil(t, d.Change)
+			})
+		}
+	}
+}
+
+// The event type names the event exactly; the coarser event header is the same
+// for a review comment as for others.
+func TestDeliveryIsDeclaredByItsEventType(t *testing.T) {
+	t.Parallel()
+
+	d := read("pull_request_approved", "pull_request_review_approved", `{"action":"reviewed",`+repoKey+`}`)
+	assert.Nil(t, d.Unknown)
+
+	h := http.Header{}
+	h.Set("X-Gitea-Event", "push")
+	assert.Nil(t, ReadDelivery(h, []byte(`{}`)).Unknown, "with no event type, the event names it")
+}
+
+func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an unknown event", func(t *testing.T) {
+		d := read("wiki", "wiki", `{"action":"created",`+repoKey+`}`)
+
+		assert.Equal(t, &dashboard.UnknownEvent{Event: "wiki", Action: "created"}, d.Unknown)
+		assert.Nil(t, d.Change)
+	})
+	t.Run("an unknown action of an ignored event", func(t *testing.T) {
+		d := read("release", "release", `{"action":"yanked","release":{},`+repoKey+`}`)
+
+		require.NotNil(t, d.Unknown)
+		assert.Nil(t, d.Change)
+	})
+}

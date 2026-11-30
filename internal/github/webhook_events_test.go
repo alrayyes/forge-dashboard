@@ -1,0 +1,318 @@
+package github
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// An App is also sent these, whatever it subscribes to.
+var appEvents = []string{"installation", "installation_repositories", "installation_target", "github_app_authorization", "ping"}
+
+func TestEveryEventHasADeclaredHandling(t *testing.T) {
+	t.Parallel()
+
+	for _, event := range slices.Concat(githubWebhookEvents, appEvents) {
+		assert.True(t, slices.ContainsFunc(webhookHandlings, func(h dashboard.EventHandling) bool { return h.Event == event }),
+			"%s has no declared handling", event)
+	}
+}
+
+func TestDeclaredHandlingsAreComplete(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, h := range webhookHandlings {
+		switch h.Handling {
+		case dashboard.HandlingIgnored:
+			assert.NotEmpty(t, h.Reason, "%s %v is ignored without a reason", h.Event, h.Actions)
+			assert.Empty(t, h.Reaches, "%s %v is ignored and reaches rows", h.Event, h.Actions)
+		case dashboard.HandlingTranslated, dashboard.HandlingRefetched:
+			assert.NotEmpty(t, h.Reaches, "%s %v names no rows", h.Event, h.Actions)
+		default:
+			t.Errorf("%s %v has handling %q", h.Event, h.Actions, h.Handling)
+		}
+		for _, action := range actionsOf(h) {
+			assert.False(t, seen[h.Event+"."+action], "%s %s is declared twice", h.Event, action)
+			seen[h.Event+"."+action] = true
+		}
+	}
+}
+
+// declared is every "event.action" with its handling and the rows it reaches,
+// the rows sorted so the order they are written in doesn't matter.
+func declared() map[string]string {
+	got := map[string]string{}
+	for _, h := range webhookHandlings {
+		kinds := make([]string, 0, len(h.Reaches))
+		for _, kind := range h.Reaches {
+			kinds = append(kinds, string(kind))
+		}
+		slices.Sort(kinds)
+		for _, action := range actionsOf(h) {
+			got[h.Event+"."+action] = strings.TrimSpace(string(h.Handling) + " " + strings.Join(kinds, ","))
+		}
+	}
+
+	return got
+}
+
+// Every event and action GitHub is declared for, spelled out, so losing one,
+// adding one or changing what one does fails here. The rows are the design's
+// table (openspec/changes/event-driven-snapshot/design.md): a workflow run is a
+// check, and one held on a branch of the repository also reaches what a push to
+// it does.
+func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
+	t.Parallel()
+
+	const (
+		changed      = "refetched pullRequestChanged"
+		closed       = "refetched pullRequestClosed,pullRequestMerged"
+		reopened     = "refetched pullRequestReopened"
+		review       = "refetched review"
+		comment      = "refetched comment"
+		issue        = "refetched issueChanged"
+		check        = "refetched check"
+		run          = "translated check,push"
+		ignored      = "ignored"
+		push         = "translated push"
+		release      = "translated release"
+		advisory     = "translated advisory"
+		rule         = "translated branchRule"
+		repositories = "translated repository"
+		everything   = "refetched repository"
+	)
+	want := map[string]string{
+		"pull_request.assigned":                 changed,
+		"pull_request.auto_merge_disabled":      changed,
+		"pull_request.auto_merge_enabled":       changed,
+		"pull_request.converted_to_draft":       changed,
+		"pull_request.demilestoned":             changed,
+		"pull_request.dequeued":                 changed,
+		"pull_request.edited":                   changed,
+		"pull_request.enqueued":                 changed,
+		"pull_request.labeled":                  changed,
+		"pull_request.locked":                   changed,
+		"pull_request.milestoned":               changed,
+		"pull_request.opened":                   changed,
+		"pull_request.ready_for_review":         changed,
+		"pull_request.review_request_removed":   changed,
+		"pull_request.review_requested":         changed,
+		"pull_request.stacked":                  changed,
+		"pull_request.synchronize":              changed,
+		"pull_request.unassigned":               changed,
+		"pull_request.unlabeled":                changed,
+		"pull_request.unlocked":                 changed,
+		"pull_request.closed":                   closed,
+		"pull_request.reopened":                 reopened,
+		"pull_request_review.dismissed":         review,
+		"pull_request_review.edited":            review,
+		"pull_request_review.submitted":         review,
+		"pull_request_review_comment.created":   review,
+		"pull_request_review_comment.deleted":   review,
+		"pull_request_review_comment.edited":    review,
+		"pull_request_review_thread.resolved":   review,
+		"pull_request_review_thread.unresolved": review,
+		"issue_comment.created":                 comment,
+		"issue_comment.deleted":                 comment,
+		"issue_comment.edited":                  comment,
+		"issue_comment.pinned":                  comment,
+		"issue_comment.unpinned":                comment,
+		"issues.assigned":                       issue,
+		"issues.closed":                         issue,
+		"issues.deleted":                        issue,
+		"issues.demilestoned":                   issue,
+		"issues.edited":                         issue,
+		"issues.field_added":                    issue,
+		"issues.field_removed":                  issue,
+		"issues.labeled":                        issue,
+		"issues.locked":                         issue,
+		"issues.milestoned":                     issue,
+		"issues.opened":                         issue,
+		"issues.pinned":                         issue,
+		"issues.reopened":                       issue,
+		"issues.status_changed":                 issue,
+		"issues.transferred":                    issue,
+		"issues.typed":                          issue,
+		"issues.unassigned":                     issue,
+		"issues.unlabeled":                      issue,
+		"issues.unlocked":                       issue,
+		"issues.unpinned":                       issue,
+		"issues.untyped":                        issue,
+		"status.":                               check,
+		"check_run.completed":                   check,
+		"check_run.created":                     check,
+		"check_run.requested_action":            check,
+		"check_run.rerequested":                 check,
+		"workflow_run.completed":                run,
+		"workflow_run.requested":                run,
+		"workflow_run.in_progress":              ignored,
+		"dependabot_alert.assignees_changed":    ignored,
+		"installation.new_permissions_accepted": ignored,
+		"push.":                                 push,
+		"release.created":                       release,
+		"release.deleted":                       release,
+		"release.edited":                        release,
+		"release.prereleased":                   release,
+		"release.published":                     release,
+		"release.released":                      release,
+		"release.unpublished":                   release,
+		"dependabot_alert.auto_dismissed":       advisory,
+		"dependabot_alert.auto_reopened":        advisory,
+		"dependabot_alert.created":              advisory,
+		"dependabot_alert.dismissed":            advisory,
+		"dependabot_alert.fixed":                advisory,
+		"dependabot_alert.reintroduced":         advisory,
+		"dependabot_alert.reopened":             advisory,
+		"dependabot_alert.withdrawn":            advisory,
+		"branch_protection_rule.created":        rule,
+		"branch_protection_rule.deleted":        rule,
+		"branch_protection_rule.edited":         rule,
+		"repository_ruleset.created":            rule,
+		"repository_ruleset.deleted":            rule,
+		"repository_ruleset.edited":             rule,
+		"repository.archived":                   repositories,
+		"repository.deleted":                    repositories,
+		"repository.renamed":                    repositories,
+		"repository.transferred":                repositories,
+		"repository.unarchived":                 repositories,
+		"installation.created":                  repositories,
+		"installation.deleted":                  repositories,
+		"installation.suspend":                  repositories,
+		"installation.unsuspend":                repositories,
+		"installation_repositories.added":       repositories,
+		"installation_repositories.removed":     repositories,
+		"repository.created":                    everything,
+		"repository.edited":                     everything,
+		"repository.privatized":                 everything,
+		"repository.publicized":                 everything,
+		"installation_target.renamed":           everything,
+		"github_app_authorization.revoked":      everything,
+		"ping.":                                 everything,
+	}
+
+	assert.Equal(t, want, declared())
+}
+
+// sampleBody is a delivery with the keys that tell an event's body apart.
+func sampleBody(event, action string) string {
+	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+	subject := map[string]string{
+		"push":                   `"ref":"refs/heads/main","before":"a","after":"b"`,
+		"release":                `"release":{"tag_name":"v1"}`,
+		"dependabot_alert":       `"alert":{"security_advisory":{}}`,
+		"branch_protection_rule": `"rule":{"name":"main"}`,
+		"repository_ruleset":     `"repository_ruleset":{"target":"branch"}`,
+		"workflow_run":           `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
+		"repository":             `"sender":{}`,
+		"installation":           `"installation":{"id":1}`,
+		"installation_target":    `"account":{}`,
+	}[event]
+	if event == "workflow_run" && action == "in_progress" {
+		subject = `"workflow_run":{"status":"in_progress"}`
+	}
+	if subject == "" {
+		subject = `"` + event + `_subject":{}`
+	}
+
+	return `{"action":"` + action + `",` + subject + `,` + repo + `}`
+}
+
+func read(event, body string) dashboard.Delivery {
+	h := http.Header{}
+	h.Set("X-GitHub-Event", event)
+
+	return ReadDelivery(h, []byte(body))
+}
+
+func actionsOf(h dashboard.EventHandling) []string {
+	if len(h.Actions) == 0 {
+		return []string{""}
+	}
+
+	return h.Actions
+}
+
+// What each declaration says is what reading a delivery of it does.
+func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
+	t.Parallel()
+
+	for _, h := range webhookHandlings {
+		for _, action := range actionsOf(h) {
+			t.Run(h.Event+" "+action, func(t *testing.T) {
+				t.Parallel()
+
+				d := read(h.Event, sampleBody(h.Event, action))
+
+				assert.Nil(t, d.Unknown)
+				if d.Installation == nil {
+					assertReadAs(t, h, d.Change)
+				}
+			})
+		}
+	}
+}
+
+func assertReadAs(t *testing.T, h dashboard.EventHandling, change *dashboard.RepoChange) {
+	t.Helper()
+
+	if h.Handling == dashboard.HandlingRefetched {
+		assert.Nil(t, change)
+
+		return
+	}
+	require.NotNil(t, change)
+	if h.Handling == dashboard.HandlingIgnored {
+		assert.Empty(t, change.Facts)
+		assert.False(t, change.Relisted)
+
+		return
+	}
+	assert.True(t, change.Relisted || len(change.Facts) > 0)
+	for _, fact := range change.Facts {
+		assert.Contains(t, h.Reaches, fact.Kind)
+	}
+}
+
+func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an unknown event", func(t *testing.T) {
+		d := read("deployment", sampleBody("deployment", "created"))
+
+		assert.Equal(t, &dashboard.UnknownEvent{Event: "deployment", Action: "created"}, d.Unknown)
+		assert.Nil(t, d.Change)
+	})
+	t.Run("an unknown action of an event that is filtered", func(t *testing.T) {
+		d := read("release", sampleBody("release", "yanked"))
+
+		require.NotNil(t, d.Unknown)
+		require.NotNil(t, d.Change)
+		assert.True(t, d.Change.Unfiltered)
+	})
+	t.Run("an unknown action of an event that would be skipped", func(t *testing.T) {
+		d := read("workflow_run", `{"action":"paused","workflow_run":{"status":"in_progress"},"repository":{"full_name":"o/r"}}`)
+
+		require.NotNil(t, d.Unknown)
+		assert.Nil(t, d.Change)
+	})
+	t.Run("an unknown event whose body says the repository list changed", func(t *testing.T) {
+		d := read("deployment", `{"action":"deleted","repository":{"full_name":"o/r"}}`)
+
+		require.NotNil(t, d.Unknown)
+		require.NotNil(t, d.Change)
+		assert.True(t, d.Change.Relisted)
+	})
+	t.Run("an unknown installation action", func(t *testing.T) {
+		d := read("installation", sampleBody("installation", "moved"))
+
+		require.NotNil(t, d.Unknown)
+		require.NotNil(t, d.Installation)
+		assert.Equal(t, dashboard.InstallationUnchanged, d.Installation.Kind)
+	})
+}

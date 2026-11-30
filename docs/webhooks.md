@@ -230,6 +230,30 @@ Each such row in Repositories says why, and links to the fix:
 On Branches the repo carries a "Polling only" chip, and "See why in Settings"
 opens Repositories.
 
+Each adapter declares what every event and action of its forge does: it is read
+into what changed, fetched for, or ignored with a reason. A delivery of an event
+or action that isn't declared, one a forge has added since for instance, is not
+skipped or filtered because of what its body seems to say. It refreshes the
+repository it names, or everything, with two exceptions on GitHub:
+
+- a body with no subject but the repository, whose action is `renamed`,
+  `transferred`, `archived`, `unarchived` or `deleted`, is still taken as a
+  change to which repositories there are. It refreshes everything the way
+  [those do](#deliveries-that-fetch-nothing), held back and leaving a forge at
+  its reserve alone;
+- a delivery of the `installation` event with an unknown action changes no
+  installation and fetches nothing.
+
+The log says `webhook event not declared, fetching as before` with the forge,
+event, action and `count`, for each different one: the first time it arrives
+since the dashboard started, then when its count reaches ten, a hundred, a
+thousand and so on. The count is kept in memory, and only those lines show it.
+The event name comes from a header the signature doesn't cover, so each name is
+cut to 64 bytes and only 100 different ones are told apart, across both forges.
+After that, every further new one is counted and logged as `event=other` with an
+empty action, one count for each forge on the same schedule, and its own name
+never reaches the log. Restarting the dashboard starts over.
+
 ## How a delivery is verified
 
 Every delivery's signature is checked against the dashboard's secret before

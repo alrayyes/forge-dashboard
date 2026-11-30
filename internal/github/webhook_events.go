@@ -1,0 +1,132 @@
+package github
+
+import "github.com/alrayyes/forge-dashboard/internal/dashboard"
+
+// webhookHandlings declares every event and action GitHub sends the webhooks
+// this dashboard creates and its App: the ones in githubWebhookEvents, and the
+// ones an App is sent whatever it subscribes to. Actions are GitHub's webhook
+// descriptions (github.com/github/rest-api-description). What a delivery does
+// is read from its body (WebhookChange); a delivery of anything not listed here
+// is fetched as an unread one and counted.
+var webhookHandlings = dashboard.EventHandlings{
+	{
+		Event: "pull_request",
+		Actions: []string{
+			"assigned", "auto_merge_disabled", "auto_merge_enabled", "converted_to_draft", "demilestoned", "dequeued", "edited",
+			"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
+			"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
+		},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+	},
+	{
+		Event: "pull_request", Actions: []string{"closed"},
+		Handling: dashboard.HandlingRefetched,
+		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestMerged, dashboard.FactPullRequestClosed},
+	},
+	{
+		Event: "pull_request", Actions: []string{"reopened"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestReopened},
+	},
+	{
+		Event: "pull_request_review", Actions: []string{"dismissed", "edited", "submitted"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+	},
+	{
+		Event: "pull_request_review_comment", Actions: []string{"created", "deleted", "edited"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+	},
+	{
+		Event: "pull_request_review_thread", Actions: []string{"resolved", "unresolved"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+	},
+	{
+		Event: "issue_comment", Actions: []string{"created", "deleted", "edited", "pinned", "unpinned"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
+	},
+	{
+		Event: "issues",
+		Actions: []string{
+			"assigned", "closed", "deleted", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked",
+			"milestoned", "opened", "pinned", "reopened", "status_changed", "transferred", "typed", "unassigned", "unlabeled",
+			"unlocked", "unpinned", "untyped",
+		},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
+	{Event: "status", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck}},
+	{
+		Event: "check_run", Actions: []string{"completed", "created", "requested_action", "rerequested"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck},
+	},
+	{
+		Event: "workflow_run", Actions: []string{"completed", "requested"},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactCheck, dashboard.FactPush},
+		Reason:   "A run that succeeded, or on a commit and branch no row has, fetches nothing: check runs report the first.",
+	},
+	{
+		Event: "workflow_run", Actions: []string{"in_progress"},
+		Handling: dashboard.HandlingIgnored,
+		Reason:   "Check runs already report a run that is going.",
+	},
+	{
+		Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush},
+		Reason: "A tag, or a branch that isn't the default and that no row has as base or head, fetches nothing: no row shows it.",
+	},
+	{
+		Event: "release", Actions: []string{"created", "deleted", "edited", "prereleased", "published", "released", "unpublished"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRelease},
+		Reason: "A draft or pre-release fetches nothing unless a row shows its tag: it is never the latest release.",
+	},
+	{
+		Event: "dependabot_alert",
+		Actions: []string{
+			"auto_dismissed", "auto_reopened", "created", "dismissed", "fixed", "reintroduced", "reopened", "withdrawn",
+		},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactAdvisory},
+	},
+	{
+		Event: "dependabot_alert", Actions: []string{"assignees_changed"},
+		Handling: dashboard.HandlingIgnored, Reason: "An alert's assignees show on no row.",
+	},
+	{
+		Event: "branch_protection_rule", Actions: []string{"created", "deleted", "edited"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactBranchRule},
+		Reason: "A new or deleted rule for one named branch that isn't the default and that no row has as base fetches nothing.",
+	},
+	{
+		Event: "repository_ruleset", Actions: []string{"created", "deleted", "edited"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactBranchRule},
+		Reason: "A tag, push or repository ruleset fetches nothing: it rules nothing a row shows.",
+	},
+	{
+		Event: "repository", Actions: []string{"archived", "deleted", "renamed", "transferred", "unarchived"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "repository", Actions: []string{"created", "edited", "privatized", "publicized"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "installation", Actions: []string{"created", "deleted", "suspend", "unsuspend"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "installation", Actions: []string{"new_permissions_accepted"},
+		Handling: dashboard.HandlingIgnored,
+		Reason: "The stored installation list holds no permissions, so nothing in it changes. What a new permission lets " +
+			"the App read is left to later refreshes.",
+	},
+	{
+		Event: "installation_repositories", Actions: []string{"added", "removed"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "installation_target", Actions: []string{"renamed"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "github_app_authorization", Actions: []string{"revoked"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{Event: "ping", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository}},
+}
