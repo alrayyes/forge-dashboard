@@ -38,7 +38,10 @@
   aria-busy={busy}
   aria-disabled={busy && keepFocus ? "true" : undefined}
   disabled={disabled || (busy && !keepFocus)}
-  onclick={() => {
+  onclick={(e) => {
+    // WebKit leaves a clicked button unfocused, and a question this asks
+    // hands focus back to whatever had it.
+    e.currentTarget.focus();
     if (!busy) onclick();
   }}
   onkeydown={(e) => {

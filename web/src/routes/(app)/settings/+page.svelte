@@ -180,6 +180,8 @@
   // One write at a time: a Save, or one forge's disconnect. Either could put
   // back what the other removes.
   let disconnecting = $state<Forge | null>(null);
+  // Typed in the Forgejo sign-in fields, so a GitHub sign-in would lose it.
+  let typedForgejo = $state(false);
   // A disconnect that seemed to fail may have happened since, so a Save reads
   // the server again first.
   const doubted = new Set<Forge>();
@@ -548,9 +550,6 @@
       )
       .map((g) => GROUP_LABELS[g]);
 
-    const trimmedForgejoUrl = forgejoUrl.trim();
-    const trimmedForgejoUsername = forgejoUsername.trim();
-
     saving = true;
     status = "Saving…";
     statusKind = "";
@@ -559,13 +558,16 @@
       return;
     }
 
+    // What a Save counts as saved is what it sent, not what the fields show
+    // when the answer arrives.
+    const sent = { fields: connectionFields(), label: renovateRebaseLabel };
     const body = {
       githubToken,
       githubUsername: githubUsername.trim(),
       githubAppInstallationId: installationIdPayload(githubAppInstallationId),
-      forgejoUrl: trimmedForgejoUrl,
+      forgejoUrl: forgejoUrl.trim(),
       forgejoToken,
-      forgejoUsername: trimmedForgejoUsername,
+      forgejoUsername: forgejoUsername.trim(),
       renovateRebaseLabel: renovateRebaseLabel.trim(),
       hideDependencyDashboard,
       ignoredTitles,
@@ -603,22 +605,32 @@
       })
       .then((data) => {
         if (!data) return;
+        const issueSettings = issueSettingsFrom(data);
+        // The sent values, tokens cleared. What the server answered
+        // differently is laid over them below.
+        savedSnapshots = snapshotsOf(
+          { ...sent.fields, githubToken: "", forgejoToken: "" },
+          [
+            sent.label,
+            issueSettings.hideDependencyDashboard,
+            issueSettings.ignoredTitles,
+          ],
+        );
         followServer(data);
         githubAppInstallationId = data.githubAppInstallationId
           ? String(data.githubAppInstallationId)
           : "";
+        rememberSaved({ githubAppInstallationId });
         // The token fields never get pre-filled with a real value, so
         // they're cleared after a successful save rather than left
         // showing whatever was just typed — the "Configured" badge is
         // what confirms it took.
         githubToken = "";
         forgejoToken = "";
-        const issueSettings = issueSettingsFrom(data);
         hideDependencyDashboard = issueSettings.hideDependencyDashboard;
         ignoredTitles = issueSettings.ignoredTitles;
         ignoredCounts = ignoredCountsFrom(data);
         savedTitles = new Set(issueSettings.ignoredTitles);
-        savedSnapshots = groupSnapshots();
         if (countsArePending(issueSettings.ignoredTitles, ignoredCounts))
           startCounting();
         status = alsoSaved.length
@@ -1113,22 +1125,66 @@
   }
   // Counts only these fields as saved, so another edit still reads as one.
   function rememberSaved(fields: Partial<ReturnType<typeof connectionFields>>) {
-    savedSnapshots.connections = JSON.stringify({
-      ...JSON.parse(savedSnapshots.connections || "{}"),
-      ...fields,
-    });
-  }
-  function groupSnapshots() {
-    return {
-      connections: JSON.stringify(connectionFields()),
-      behaviour: JSON.stringify([
-        renovateRebaseLabel,
-        hideDependencyDashboard,
-        ignoredTitles,
-      ]),
+    savedSnapshots = {
+      ...savedSnapshots,
+      connections: JSON.stringify({
+        ...JSON.parse(savedSnapshots.connections || "{}"),
+        ...fields,
+      }),
     };
   }
-  let savedSnapshots = { connections: "", behaviour: "" };
+  // One shape for every snapshot, since they are compared as text.
+  function snapshotsOf(
+    connections: ReturnType<typeof connectionFields>,
+    behaviour: [string, boolean, string[]],
+  ) {
+    return {
+      connections: JSON.stringify(connections),
+      behaviour: JSON.stringify(behaviour),
+    };
+  }
+  function groupSnapshots() {
+    return snapshotsOf(connectionFields(), [
+      renovateRebaseLabel,
+      hideDependencyDashboard,
+      ignoredTitles,
+    ]);
+  }
+  // What the server holds, not what the fields show: something typed while
+  // the answer was on its way is still unsaved.
+  function loadedSnapshots(data: SettingsResponse) {
+    const issueSettings = issueSettingsFrom(data);
+    return snapshotsOf(
+      {
+        githubToken: "",
+        githubUsername: data.githubUsername || "",
+        githubAppInstallationId: data.githubAppInstallationId
+          ? String(data.githubAppInstallationId)
+          : "",
+        forgejoUrl: data.forgejoUrl || "",
+        forgejoToken: "",
+        forgejoUsername: data.forgejoUsername || "",
+      },
+      [
+        data.renovateRebaseLabel || "",
+        issueSettings.hideDependencyDashboard,
+        issueSettings.ignoredTitles,
+      ],
+    );
+  }
+  let savedSnapshots = $state.raw({ connections: "", behaviour: "" });
+  // The groups a sign-in would discard: it leaves the page. A pattern typed
+  // but not added counts, as it does for a Save.
+  const unsavedGroups = $derived.by(() => {
+    const now = groupSnapshots();
+    return Object.entries(GROUP_LABELS)
+      .filter(([g]) => {
+        const key = g as keyof typeof now;
+        if (key === "behaviour" && ignoredPattern.trim()) return true;
+        return now[key] !== savedSnapshots[key];
+      })
+      .map(([, label]) => label);
+  });
 
   async function openFromHash() {
     const target = groupFromHash(window.location.hash);
@@ -1211,7 +1267,7 @@
           ignoredCounts = ignoredCountsFrom(data);
           savedTitles = new Set(issueSettings.ignoredTitles);
         }
-        savedSnapshots = groupSnapshots();
+        savedSnapshots = loadedSnapshots(data);
         // Just the control's own displayed value — (app)/+layout.svelte's
         // syncThemeFromServer already applies the theme itself and syncs
         // the cookie on every page, this one included. Skipped while a
@@ -2023,6 +2079,8 @@
                     : ""}
                   blocked={saving || disconnecting === "forgejo"}
                   unconfirmed={revokeFoundLater}
+                  unsaved={unsavedGroups}
+                  {typedForgejo}
                   onbusy={(busy) => (disconnecting = busy ? "github" : null)}
                   ondisconnected={(result) => afterDisconnect("github", result)}
                 />
@@ -2223,6 +2281,8 @@
                     ? signInReturn.message
                     : ""}
                   blocked={saving || disconnecting === "github"}
+                  unsaved={unsavedGroups}
+                  onpending={(pending) => (typedForgejo = pending)}
                   onbusy={(busy) => (disconnecting = busy ? "forgejo" : null)}
                   ondisconnected={(result) =>
                     afterDisconnect("forgejo", result)}

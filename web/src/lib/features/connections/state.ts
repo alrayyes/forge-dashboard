@@ -147,3 +147,51 @@ export function githubInstall(
     url,
   };
 }
+
+// As the server's strings.TrimSuffix: one slash at most.
+const trimSlash = (address: string) => address.replace(/\/$/, '');
+
+// The server drops a pasted Forgejo token when a sign-in finishes on another
+// instance than the one saved with it (saveForgejoLink and sameInstance in
+// internal/api/connections.go, and Begin in internal/oauth/forgejo.go). It
+// compares text: one slash comes off the typed address when the sign-in
+// starts, then one off each side. Host case, scheme and port all count.
+function dropsForgejoToken(
+  saved: Pick<Settings, 'forgejoTokenSet' | 'forgejoUrl'>,
+  address: string,
+): boolean {
+  const sent = address.trim();
+  // The server refuses a start with no address, so nothing is dropped.
+  if (!saved.forgejoTokenSet || !sent) return false;
+  return trimSlash(saved.forgejoUrl) !== trimSlash(trimSlash(sent));
+}
+
+// The paragraphs a person reads before leaving Settings to sign in or install,
+// or none when nothing would be lost.
+export function signInWarnings(
+  to: (typeof FORGE_NAMES)[Forge],
+  // The Settings groups holding changes that are not saved.
+  unsaved: string[],
+  // For a Forgejo sign-in: what is saved, and the address it goes to.
+  forgejo?: {
+    saved: Pick<Settings, 'forgejoTokenSet' | 'forgejoUrl'>;
+    address: string;
+  },
+  // For a GitHub sign-in: something is typed in the Forgejo sign-in fields.
+  typedForgejo = false,
+): string[] {
+  const said: string[] = [];
+  if (unsaved.length > 0)
+    said.push(
+      `This leaves Settings for ${to} and discards your unsaved changes in ${unsaved.join(' and ')}. To keep them, cancel, then save.`,
+    );
+  if (typedForgejo)
+    said.push(
+      `This leaves Settings for ${to} and discards what you typed in the Forgejo sign-in fields.`,
+    );
+  if (forgejo && dropsForgejoToken(forgejo.saved, forgejo.address))
+    said.push(
+      `The saved Forgejo token belongs to ${forgejo.saved.forgejoUrl}. Signing in to ${forgejo.address.trim()} removes it.`,
+    );
+  return said;
+}

@@ -186,6 +186,222 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
+test('a sign-in asks before it discards unsaved edits, and a Save ends the asking, 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  let starts = 0;
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      starts += 1;
+      return route.fulfill({
+        json: {
+          authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=github#connections`,
+        },
+      });
+    },
+  );
+  // Laid over the answer to the Save as well, or the card loses its button.
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  await page.goto('/settings.html#behaviour');
+  const label = page.getByLabel('Renovate rebase label');
+  await label.fill('refresh');
+  await page.goto('/settings.html#connections');
+
+  const connect = page.getByRole('button', { name: 'Connect GitHub' });
+  await connect.click();
+  const warning = card(page, 'GitHub').getByText(
+    'discards your unsaved changes in Behaviour.',
+  );
+  await expect(warning).toBeVisible();
+  await expectNoViolations(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+  await expect(connect).toBeFocused();
+  expect(starts).toBe(0);
+  await expect(label).toHaveValue('refresh');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await connect.click();
+  await expect(card(page, 'GitHub').getByRole('alert')).toContainText(
+    'cancelled or denied',
+  );
+  expect(starts).toBe(1);
+});
+
+// What the page counts as saved: only a browser has the real page around the
+// cards, so what a load, a Save or a disconnect leaves unsaved is seen here.
+
+// GitHub sign-in is set up, and starting one comes straight back.
+async function answerSignIn(page: Page) {
+  const sent: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: {
+          authorizeUrl: `${new URL(page.url()).origin}/settings.html?error=access_denied&forge=github#connections`,
+        },
+      });
+    },
+  );
+  return sent;
+}
+
+// Holds the answers to one method of the settings until released, and offers
+// the GitHub sign-in on all of them.
+async function holdSettings(page: Page, method: 'GET' | 'PUT') {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: string[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() === method) {
+        asked.push(method);
+        await held;
+      }
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  return { asked, release: () => release() };
+}
+
+const discards = (page: Page, what: string) =>
+  card(page, 'GitHub').getByText(`discards your unsaved changes in ${what}.`);
+
+test('something typed while the settings load still counts as unsaved', async ({
+  page,
+}) => {
+  const sent = await answerSignIn(page);
+  const settings = await holdSettings(page, 'GET');
+  await page.goto('/settings.html#behaviour');
+  // Filled in by the page's own script, so typing from here on is kept.
+  await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
+  await page.getByLabel('Renovate rebase label').fill('refresh');
+  settings.release();
+
+  await page.goto('/settings.html#connections');
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
+  await expect(discards(page, 'Behaviour')).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+test('only what a Save sent counts as saved, not what was typed while it ran', async ({
+  page,
+}) => {
+  const sent = await answerSignIn(page);
+  const settings = await holdSettings(page, 'PUT');
+  await page.goto('/settings.html#behaviour');
+  const label = page.getByLabel('Renovate rebase label');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeEnabled();
+  await label.fill('refresh');
+  await save.click();
+  await expect.poll(() => settings.asked.length).toBe(1);
+  await label.fill('rescan');
+  settings.release();
+  await expect(page.locator('#status')).toHaveText('Saved.');
+
+  await page.goto('/settings.html#connections');
+  const connect = page.getByRole('button', { name: 'Connect GitHub' });
+  await connect.click();
+  await expect(discards(page, 'Behaviour')).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+
+  // Sent trimmed, left on screen as typed: saved all the same.
+  await page.goto('/settings.html#behaviour');
+  await label.fill('rescan ');
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'PUT',
+  );
+  await save.click();
+  await answered;
+  await expect(page.locator('#status')).toHaveText('Saved.');
+  await expect(label).toHaveValue('rescan ');
+  await page.goto('/settings.html#connections');
+  await connect.click();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test('a disconnect leaves nothing unsaved behind', async ({ page }) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  const sent = await answerSignIn(page);
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  // Emptied by hand first, so the disconnect itself changes no field.
+  const address = page.getByRole('textbox', { name: 'Instance URL' });
+  await expect(address).toHaveValue('https://git.example.com');
+  await address.fill('');
+  await page.locator('#forgejo-username').fill('');
+  // The page counts these as unsaved until the disconnect saves the same.
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+  expect(sent).toHaveLength(0);
+  await disconnect(page, 'Forgejo');
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test('a GitHub sign-in asks before it drops what is typed for Forgejo, 390px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const sent = await answerSignIn(page);
+  await answerSettings(page, { githubOAuthConfigured: true });
+  await page.goto('/settings.html#connections');
+  await card(page, 'Forgejo')
+    .getByRole('textbox', { name: 'Client ID' })
+    .fill('client-123');
+
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
+  await expect(
+    card(page, 'GitHub').getByText(
+      'discards what you typed in the Forgejo sign-in fields.',
+    ),
+  ).toBeVisible();
+  await expectNoViolations(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  expect(sent).toEqual([]);
+});
+
 async function seedForgejo(page: Page) {
   const saved = await page.request.put('/api/v1/settings', {
     data: {

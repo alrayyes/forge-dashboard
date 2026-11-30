@@ -8,8 +8,13 @@
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
+  import SignInCheck from "./SignInCheck.svelte";
   import { startSignIn } from "./start.js";
-  import { forgejoStatus, type SavedConnection } from "./state.js";
+  import {
+    forgejoStatus,
+    type SavedConnection,
+    signInWarnings,
+  } from "./state.js";
 
   // The sign-in part of Settings → Connections → Forgejo.
   let {
@@ -19,6 +24,8 @@
     onretry,
     error = "",
     blocked = false,
+    unsaved = [],
+    onpending,
     onbusy,
     ondisconnected,
   }: {
@@ -33,6 +40,10 @@
     error?: string;
     // The page is writing, so no disconnect or sign-in may start.
     blocked?: boolean;
+    // The Settings groups holding changes that are not saved.
+    unsaved?: string[];
+    // Whether something typed in the sign-in fields would be lost by leaving.
+    onpending?: (pending: boolean) => void;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
@@ -45,13 +56,35 @@
 
   // What was typed, else the address already saved.
   let typed = $state<string | null>(null);
-  const address = $derived(
-    typed ?? (settings.forgejoUrl || facts?.forgejo.instanceUrl || ""),
+  const filledIn = $derived(
+    settings.forgejoUrl || facts?.forgejo.instanceUrl || "",
   );
+  const address = $derived(typed ?? filledIn);
+  let clientId = $state("");
 
   const status = $derived(forgejoStatus(settings));
 
+  // Only the sign-in form's fields can hold something: signed in, it is gone.
+  const pending = $derived.by(() => {
+    if (status.connected) return false;
+    const other = typed?.trim();
+    return clientId.trim() !== "" || (!!other && other !== filledIn);
+  });
+  $effect(() => {
+    onpending?.(pending);
+  });
+
   let statusLine = $state<HTMLElement>();
+
+  let check = $state<SignInCheck>();
+  const warnings = $derived(
+    signInWarnings("Forgejo", unsaved, {
+      saved: settings,
+      // The address a sign-in from here would send.
+      address: status.connected ? settings.forgejoUrl : address,
+    }),
+  );
+  const mayLeave = async () => (await check?.ask()) ?? true;
 
   // The button that asked is gone once the details load, which would drop
   // focus on the body.
@@ -75,6 +108,7 @@
       retried = true;
       failure = "";
       typed = null;
+      clientId = "";
     }
     await ondisconnected?.(result);
     if (result.kind !== "removed") return;
@@ -85,6 +119,7 @@
   // No Client ID: the server reuses the one saved for this instance, or its
   // own.
   async function signInAgain() {
+    if (!(await mayLeave())) return;
     starting = true;
     retried = true;
     failure = "";
@@ -165,9 +200,11 @@
   <ForgejoSignIn
     idPrefix="forgejo-signin"
     bind:instanceUrl={() => address, (value) => (typed = value)}
+    bind:clientId
     returnTo="settings"
     serverClient={settings.forgejoOAuthConfigured}
     blocked={blocked || disconnecting}
+    confirm={mayLeave}
     label="Connect Forgejo"
     busyLabel="Connecting…"
     onstart={() => {
@@ -177,3 +214,10 @@
     {actions}
   />
 {/if}
+
+<SignInCheck
+  bind:this={check}
+  forge="forgejo"
+  {warnings}
+  blocked={blocked || disconnecting}
+/>

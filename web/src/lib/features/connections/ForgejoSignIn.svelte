@@ -9,6 +9,7 @@
   let {
     idPrefix = "forgejo",
     instanceUrl = $bindable(""),
+    clientId = $bindable(""),
     asForm = false,
     returnTo,
     serverClient = false,
@@ -17,9 +18,11 @@
     onstart,
     actions,
     blocked = false,
+    confirm,
   }: {
     idPrefix?: string;
     instanceUrl?: string;
+    clientId?: string;
     asForm?: boolean;
     returnTo?: "settings";
     // The server has a Forgejo client of its own, so none need be named.
@@ -31,9 +34,10 @@
     actions?: Snippet<[Snippet]>;
     // Nothing may start now, not even by Enter in a field.
     blocked?: boolean;
+    // Asked first; false starts nothing.
+    confirm?: () => Promise<boolean>;
   } = $props();
 
-  let clientId = $state("");
   let problem = $state("");
   let starting = $state(false);
 
@@ -41,6 +45,7 @@
 
   async function authorize() {
     if (starting || blocked) return;
+    if (confirm && !(await confirm())) return;
     starting = true;
     problem = "";
     onstart?.();
@@ -129,7 +134,14 @@
     class="btn btn-primary"
     aria-busy={starting}
     disabled={starting || blocked}
-    onclick={asForm ? undefined : authorize}
+    onclick={asForm
+      ? undefined
+      : (e) => {
+          // WebKit leaves a clicked button unfocused, and Cancel hands focus
+          // back to whatever had it.
+          e.currentTarget.focus();
+          authorize();
+        }}
   >
     {starting ? busyLabel : label}
   </button>
