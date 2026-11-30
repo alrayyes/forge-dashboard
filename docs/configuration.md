@@ -289,10 +289,14 @@ the App, `/setup` and Settings show it as waiting.
 **Keeping the list current.** Leave the App's own webhook off. Pointing it at
 the dashboard takes the dashboard's webhook URL and secret, and the dashboard
 doesn't show you them. So it isn't told when an installation is removed or
-suspended on GitHub: that installation stays in the list and fails to read. To
-drop a removed one, [disconnect](accounts.md#disconnecting) GitHub, which
-clears everything saved for it, then add the others again
-([step 4](#github-app-support)).
+suspended on GitHub: that installation stays in the list and fails to read.
+
+To drop a removed one that shows in the **GitHub App installation ID** field,
+clear the field and save. Your saved token stays. For any other,
+[disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
+for it, and sign in again. The rest are still installed, so for each one, change
+which repositories it can reach on GitHub. Nothing is saved until something
+changes there.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to
@@ -406,7 +410,9 @@ To use it:
    - **Without it**: choose **Install App** on the App's own settings page.
      Paste the installation ID into **GitHub App installation ID** under
      **Settings, Connections**, and save. The ID is the number at the end of
-     the address of the installation's settings page on GitHub.
+     the address of the installation's settings page on GitHub. This way holds
+     one installation: saving another ID replaces it. For a second account or
+     organization, use sign-in.
 
 An installation always wins over a saved token
 when both are set for polling and every other action — the token stays
