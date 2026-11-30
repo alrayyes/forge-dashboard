@@ -427,7 +427,7 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 
 // settingsFieldError says which field of merged can never work, and why, or
 // returns an empty field when all of it can.
-func settingsFieldError(merged settings.Credentials, req settingsPutRequest, githubAppConfigured bool) (field, message string) {
+func settingsFieldError(merged, existing settings.Credentials, req settingsPutRequest, githubAppConfigured bool) (field, message string) {
 	switch {
 	case merged.ForgejoURL == "" && (merged.ForgejoToken != "" || merged.ForgejoUsername != ""):
 		// buildSources skips Forgejo entirely once ForgejoURL is
@@ -439,11 +439,13 @@ func settingsFieldError(merged settings.Credentials, req settingsPutRequest, git
 		return "githubAppInstallationId", "githubAppInstallationId must be positive"
 	case req.GitHubAppInstallationID > maxInstallationID:
 		return "githubAppInstallationId", "githubAppInstallationId is too large"
-	case merged.GitHubAppInstallationID != 0 && !githubAppConfigured:
+	case merged.GitHubAppInstallationID != 0 && merged.GitHubAppInstallationID != existing.GitHubAppInstallationID && !githubAppConfigured:
 		// #620: a saved installation ID this server can never actually
 		// exercise (no GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64
 		// configured) is worse than an error at save time — the same
 		// "this can never work" reasoning as the Forgejo-URL check above.
+		// The saved one passes: a sign-in saves what GitHub lists (#5315),
+		// and the form sends it back with every save.
 		return "githubAppInstallationId", "this server has no GitHub App configured; githubAppInstallationId cannot be set"
 	}
 
@@ -468,7 +470,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		if !keepsLinkedInstance(r.Context(), w, deps, existing, merged) {
 			return
 		}
-		if field, message := settingsFieldError(merged, req, deps.GitHubAppConfigured); field != "" {
+		if field, message := settingsFieldError(merged, existing, req, deps.GitHubAppConfigured); field != "" {
 			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, message))
 
 			return

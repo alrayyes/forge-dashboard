@@ -184,6 +184,8 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 	}
 
 	gh.Authorized = true
+	// Read before asking GitHub: a disconnect from here on wins.
+	epoch := deps.GitHubOAuth.Epoch()
 
 	if account, err := deps.GitHubOAuth.Account(ctx); err == nil {
 		gh.Account = account
@@ -197,6 +199,8 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 
 		return gh, nil
 	}
+
+	savePendingInstallations(ctx, deps, epoch, listed)
 
 	stored, err := deps.SettingsStore.Installations(ctx)
 	if err != nil {

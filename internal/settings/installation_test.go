@@ -256,3 +256,30 @@ func TestStore_Get_ASavedIDWithNoTableRows_IsTheOnlyListedInstallation(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, []int64{9}, c.GitHubAppInstallationIDs)
 }
+
+// An installation can arrive before any settings are saved, and Get is what the
+// board and the Settings form read it through.
+func TestStore_SaveInstallation_BeforeAnySettings_IsReadByGet(t *testing.T) {
+	t.Parallel()
+
+	store, _ := newTokenStore(t)
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 77, AccountLogin: "acme"}))
+
+	got, err := store.Get(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []int64{77}, got.GitHubAppInstallationIDs)
+}
+
+func TestStore_SaveInstallation_OverSavedSettings_LeavesThemAlone(t *testing.T) {
+	t.Parallel()
+
+	store, _ := newTokenStore(t)
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "octocat"}))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 77, AccountLogin: "acme"}))
+
+	got, err := store.Get(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, "octocat", got.GitHubUsername)
+}

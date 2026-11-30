@@ -43,6 +43,25 @@ type fakeGitHubHost struct {
 	holdExchange      atomic.Pointer[hold]
 	holdInstallations atomic.Pointer[hold]
 	holdGrant         atomic.Pointer[hold]
+
+	// Under mu. installations replaces the default two once lists is called,
+	// and installationsCode makes the list answer that status instead.
+	installations     []map[string]any
+	installationsCode int
+}
+
+// lists sets what GET /user/installations answers from now on: a status other
+// than 0 in place of the list, or the given installations.
+func (f *fakeGitHubHost) lists(code int, installations ...map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.installationsCode = code
+	f.installations = append([]map[string]any{}, installations...)
+}
+
+func ghInstallation(id int64, login string) map[string]any {
+	return map[string]any{"id": id, "account": map[string]string{"login": login}}
 }
 
 // hangUp makes the fake drop every request unanswered, as an unreachable GitHub
@@ -108,13 +127,19 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 			return
 		}
 		f.holdInstallations.Load().wait()
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"total_count": 2,
-			"installations": []map[string]any{
-				{"id": 100, "account": map[string]string{"login": "octocat"}},
-				{"id": 200, "account": map[string]string{"login": "acme-org"}},
-			},
-		})
+		f.mu.Lock()
+		code, listed := f.installationsCode, f.installations
+		f.mu.Unlock()
+
+		if code != 0 {
+			w.WriteHeader(code)
+
+			return
+		}
+		if listed == nil {
+			listed = []map[string]any{ghInstallation(100, "octocat"), ghInstallation(200, "acme-org")}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"total_count": len(listed), "installations": listed})
 	})
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if f.down.Load() {
@@ -133,6 +158,7 @@ type ghConnFixture struct {
 	gh     *fakeGitHubHost
 	db     *sql.DB
 	builds *atomic.Int32
+	built  *atomic.Pointer[settingspkg.Credentials] // what the last build was given
 	store  *settingspkg.Store
 }
 
@@ -141,8 +167,10 @@ func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *g
 
 	gh := newFakeGitHubHost(t)
 	builds := &atomic.Int32{}
+	built := &atomic.Pointer[settingspkg.Credentials]{}
 	var store *settingspkg.Store
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(creds settingspkg.Credentials) []dashboard.Source {
+		built.Store(&creds)
 		builds.Add(1)
 
 		return nil
@@ -159,7 +187,7 @@ func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *g
 		})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	return &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db, builds: builds, store: store}
+	return &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db, builds: builds, built: built, store: store}
 }
 
 func (c *ghConnFixture) start(t *testing.T) (int, map[string]any, http.Header) {
@@ -202,12 +230,16 @@ func (c *ghConnFixture) callback(t *testing.T, query string) *http.Response {
 	return resp
 }
 
+// connect links the account and leaves no installation saved, as for one signed
+// in before the App was installed.
 func (c *ghConnFixture) connect(t *testing.T) {
 	t.Helper()
 
 	resp := c.callback(t, "code=good-code&state="+url.QueryEscape(c.begin(t)))
 	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	_, err := c.db.ExecContext(t.Context(), `DELETE FROM github_app_installations`)
+	require.NoError(t, err)
 }
 
 func (c *ghConnFixture) rows(t *testing.T) int {

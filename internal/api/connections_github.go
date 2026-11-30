@@ -85,6 +85,8 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 
 		// Read before Finish, which uses the attempt up.
 		to := deps.GitHubOAuth.ReturnFor(state)
+		// Read before asking GitHub for anything: a disconnect from here on wins.
+		epoch := deps.GitHubOAuth.Epoch()
 
 		if _, err := deps.GitHubOAuth.Finish(r.Context(), state, code); err != nil {
 			redirectSignInError(w, r, to, githubForge, setupErrorFor(githubForge, err))
@@ -92,7 +94,15 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		err := saveSignInInstallations(r.Context(), deps, epoch)
 		rebuildSources(r.Context(), deps)
+
+		if err != nil {
+			redirectSignInError(w, r, to, githubForge, setupErrInstallationsUnavailable)
+
+			return
+		}
+
 		redirectSignedIn(w, r, to)
 	}
 }

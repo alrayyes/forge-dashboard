@@ -21,6 +21,8 @@ const maxInstallationPages = 10
 type UserInstallation struct {
 	ID           int64
 	AccountLogin string
+	// Suspended says its owner has suspended it on GitHub.
+	Suspended bool
 }
 
 // UserInstallations lists the App's installations the connected user can
@@ -88,6 +90,7 @@ func (g *GitHub) installationsPage(ctx context.Context, token string, page int) 
 			Account struct {
 				Login string `json:"login"`
 			} `json:"account"`
+			SuspendedAt *string `json:"suspended_at"`
 		} `json:"installations"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAccountBody)).Decode(&body); err != nil {
@@ -96,7 +99,7 @@ func (g *GitHub) installationsPage(ctx context.Context, token string, page int) 
 
 	out := make([]UserInstallation, 0, len(body.Installations))
 	for _, in := range body.Installations {
-		out = append(out, UserInstallation{ID: in.ID, AccountLogin: in.Account.Login})
+		out = append(out, UserInstallation{ID: in.ID, AccountLogin: in.Account.Login, Suspended: in.SuspendedAt != nil})
 	}
 
 	return out, nil
