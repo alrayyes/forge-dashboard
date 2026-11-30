@@ -384,16 +384,25 @@ To use it:
    and `GITHUB_APP_PRIVATE_KEY_BASE64` (the value from step 2) on the
    deployment and restart it — a malformed key fails at startup, not on
    your first save.
+4. Install the App and add the installation, in one of two ways.
+   - **With [GitHub account sign-in](#github-account-sign-in)** (set its
+     Callback URL and Setup URL first): choose **Connect GitHub** under
+     **Settings, Connections**, sign in, then choose **Install the app**.
+     That link needs `GITHUB_APP_SLUG`; without it, use **Install App** on the
+     App's own settings page. GitHub sends your browser back and the dashboard
+     saves the installation, so there is no ID to paste. If the App was
+     installed before you signed in, change which repositories it can reach on
+     GitHub. **Redirect on update** then brings you back the same way.
+   - **Without it**: choose **Install App** on the App's own settings page.
+     Paste the installation ID into **GitHub App installation ID** under
+     **Settings, Connections**, and save. The ID is the number at the end of
+     the address of the installation's settings page on GitHub.
 
-From there it's from Settings: install the App
-on your GitHub account (its own settings page → **Install App**)
-and paste the installation ID GitHub shows you into the new field
-next to their token (or, with a linked account, use the Setup URL above).
 An installation always wins over a saved token
 when both are set for polling and every other action — the token stays
 saved rather than being cleared, and is used for one thing only:
 sending `@dependabot` comments, which Dependabot refuses from a GitHub
 App (see the Dependabot buttons in
 [Pull request actions](pull-request-actions.md)). Leave `GITHUB_APP_ID`
-unset and the field simply doesn't appear; nothing else about GitHub credentials
-changes.
+unset and the installation ID field is greyed out; nothing else about GitHub
+credentials changes.
