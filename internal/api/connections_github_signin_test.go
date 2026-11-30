@@ -276,3 +276,62 @@ func TestSettingsPut_TheSavedInstallationIDSentBackWithoutAServerApp_IsAccepted(
 	defer func() { _ = other.Body.Close() }()
 	assert.Equal(t, http.StatusBadRequest, other.StatusCode)
 }
+
+func TestGitHubSignIn_AfterAnUnsuspend_LiftsTheSavedSuspension(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	suspended := ghInstallation(100, "octocat")
+	suspended["suspended_at"] = "2026-01-02T03:04:05Z"
+	c.gh.lists(0, suspended)
+	c.signIn(t, "setup")
+
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+
+	assert.Equal(t, []installationRow{{ID: 100, Login: "octocat", Status: "connected", Enabled: true}}, c.savedInstallations(t))
+	assert.Equal(t, []int64{100}, c.built.Load().GitHubAppInstallationIDs)
+}
+
+func TestSetup_WhenInstallationsStillCannotBeSaved_AnswersAndTriesAgain(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	_, err := c.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_installation
+		BEFORE INSERT ON github_app_installations BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	require.NoError(t, err)
+	c.signIn(t, "setup")
+	before := c.builds.Load()
+
+	saved, unavailable := c.setupSaved(t)
+
+	assert.Equal(t, []bool{false, false}, saved)
+	assert.False(t, unavailable)
+	assert.Equal(t, before, c.builds.Load())
+
+	_, err = c.db.ExecContext(t.Context(), `DROP TRIGGER refuse_installation`)
+	require.NoError(t, err)
+
+	saved, _ = c.setupSaved(t)
+
+	assert.Equal(t, []bool{true, true}, saved)
+}
+
+func TestSetup_ADisconnectWhileAReadListsInstallationsStoresNone(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(http.StatusBadGateway)
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	h := newHold(t)
+	c.gh.holdInstallations.Store(h)
+
+	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie))
+	entered(t, h, read)
+	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
+	h.letGo()
+	<-read
+
+	assert.Empty(t, c.savedInstallations(t))
+}

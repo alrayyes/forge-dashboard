@@ -280,11 +280,11 @@ listed, nothing is stored.
 
 Signing in saves every installation on that list too, so you don't install an
 App again if it was installed beforehand. A suspended one is saved as
-suspended, and one stored already keeps whether it is enabled. If the list
+suspended. One stored already keeps whether it is enabled, except that a
+suspended one GitHub no longer lists as suspended is enabled again. If the list
 can't be read or saved, the sign-in still succeeds, and the next setup read
 that can list it (**Check again**) saves it. A restart forgets that, so sign in
-again then. GitHub also lists an installation you only reach as a collaborator
-on one of its repositories.
+again then.
 
 Each installation is one row, so you never paste an ID. Reads use every enabled
 installation, each with its own installation token, and the results are merged

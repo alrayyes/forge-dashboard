@@ -235,7 +235,8 @@ always there, even when the page cannot load its details.
   URI that does not match what the page shows are the usual causes on Forgejo:
   fix the app on Forgejo, then try again. If GitHub signed you in but your
   installations couldn't be read or saved, you stay signed in, and **Check
-  again** reads them and saves them.
+  again** reads them and saves them. After a server restart, sign in again
+  instead.
 - **Why the board is not empty on upgrade**: a board that already reads a
   saved token, a username, or an installation is never sent here.
 
@@ -269,7 +270,7 @@ and signs you in from there. You don't need the setup page for it.
   `/setup` sends you back. A browser that blocks session storage stays on
   `/setup`. Signing in saves the installations your account already has. If
   they can't be read, **Check again** retries and saves them, and the card says
-  if they still can't.
+  if they still can't. After a server restart, sign in again instead.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
@@ -382,12 +383,12 @@ and puts focus on that input. The page holds no copy of those rules.
   read with its own installation token and the results are merged. Finishing
   the Setup URL page starts reading the new installation at once, with no
   restart. Running it again for an installation you already have changes
-  nothing but its account name: a suspended or disabled one stays that way
-  until GitHub's `unsuspend` webhook lifts the suspension.
-  Installation webhooks, where they
+  nothing but its account name: a suspended or disabled one stays that way.
+  Signing in once GitHub no longer lists it as suspended lifts the suspension,
+  and so does GitHub's `unsuspend` webhook. Installation webhooks, where they
   [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
   current: an installation removed on GitHub drops its row, and a suspended one
-  is skipped until GitHub lifts the suspension.
+  is skipped until the suspension is lifted.
   A new installation is added from the webhook only when GitHub lists it for
   the linked account, so only installations the owner made or allowed reach the
   board (see [configuration.md](configuration.md)).

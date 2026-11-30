@@ -929,9 +929,10 @@ paths:
         are stored stores nothing and redirects there with an error code.
 
         A suspended installation is saved as suspended, which reads skip. One
-        saved already keeps whether it is enabled. When the installations
-        can't be listed or saved, the account stays linked and the browser
-        goes there with `installations_unavailable`; the next `GET
+        saved already keeps whether it is enabled, except that a suspended one
+        GitHub no longer lists as suspended is enabled again. When the
+        installations can't be listed or saved, the account stays linked and
+        the browser goes there with `installations_unavailable`; the next `GET
         /api/v1/setup` that can list them saves them, unless the server has
         restarted since.
 

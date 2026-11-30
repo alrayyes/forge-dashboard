@@ -49,30 +49,66 @@ func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, list
 	}
 }
 
+// saveListedInstallations stores what GitHub listed, unless there has been a
+// disconnect since epoch.
 func saveListedInstallations(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) error {
 	err := deps.GitHubOAuth.UnlessDisconnected(epoch, func() error {
-		for _, in := range listed {
-			if in.ID <= 0 || in.ID > maxInstallationID {
-				continue
-			}
-
-			status := settings.InstallationConnected
-			if in.Suspended {
-				status = settings.InstallationSuspended
-			}
-
-			err := deps.SettingsStore.SaveInstallation(ctx,
-				settings.Installation{ID: in.ID, AccountLogin: in.AccountLogin, Status: status})
-			if err != nil {
-				return fmt.Errorf("save installation: %w", err)
-			}
-		}
-
-		return nil
+		return storeInstallations(ctx, deps.SettingsStore, listed)
 	})
 	if err != nil {
 		return fmt.Errorf("save installations: %w", err)
 	}
 
 	return nil
+}
+
+// storeInstallations saves each listed installation. It also lifts a stored
+// suspension GitHub no longer reports, in case the webhook that says so never
+// arrived.
+func storeInstallations(ctx context.Context, store *settings.Store, listed []oauth.UserInstallation) error {
+	suspended, err := suspendedInstallations(ctx, store)
+	if err != nil {
+		return err
+	}
+
+	for _, in := range listed {
+		if in.ID <= 0 || in.ID > maxInstallationID {
+			continue
+		}
+
+		status := settings.InstallationConnected
+		if in.Suspended {
+			status = settings.InstallationSuspended
+		}
+
+		err := store.SaveInstallation(ctx, settings.Installation{ID: in.ID, AccountLogin: in.AccountLogin, Status: status})
+		if err != nil {
+			return fmt.Errorf("save installation: %w", err)
+		}
+
+		if !in.Suspended && suspended[in.ID] {
+			if err := store.SetInstallationSuspended(ctx, in.ID, false); err != nil {
+				return fmt.Errorf("lift suspension: %w", err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// suspendedInstallations are the IDs stored as suspended.
+func suspendedInstallations(ctx context.Context, store *settings.Store) (map[int64]bool, error) {
+	stored, err := store.Installations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read installations: %w", err)
+	}
+
+	out := map[int64]bool{}
+	for _, in := range stored {
+		if in.Status == settings.InstallationSuspended {
+			out[in.ID] = true
+		}
+	}
+
+	return out, nil
 }
