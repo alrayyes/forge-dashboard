@@ -189,6 +189,37 @@ test('installations_unavailable goes once Check again reads them', async ({
   await expect(alert).toHaveCount(0);
 });
 
+test('installations_unavailable stays while what is listed is not saved', async ({
+  page,
+}) => {
+  let unavailable = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...installApp,
+          github: {
+            ...installApp.github,
+            installations: unavailable
+              ? []
+              : [{ id: 100, accountLogin: 'octo-demo', saved: false }],
+            installationsUnavailable: unavailable,
+          },
+        },
+      }),
+  );
+  await page.goto('/setup?error=installations_unavailable');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('could not be read from GitHub');
+  unavailable = false;
+  const answered = page.waitForResponse('**/api/v1/setup');
+  await page.getByRole('button', { name: 'Check again' }).first().click();
+  await answered;
+  await page.waitForLoadState('networkidle');
+  await expect(alert).toContainText('could not be read from GitHub');
+});
+
 test('a pending organization request shows as waiting', async ({ page }) => {
   await answerWith(page, installApp);
   await page.goto('/setup?install=requested');
