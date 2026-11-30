@@ -1264,3 +1264,54 @@ for (const when of [
     await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
   });
 }
+
+// The settings read that follows a setup read changes nothing the Save refused,
+// so what the server said about a field stays beside it.
+test('a refused field keeps its error through Check again', async ({
+  page,
+}) => {
+  await answerSetup(page, {
+    ...notInstalled,
+    github: {
+      ...notInstalled.github,
+      installations: [],
+      installationsUnavailable: true,
+    },
+  });
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() === 'PUT')
+        return route.fulfill({
+          status: 400,
+          json: {
+            error: 'forgejoUsername is refused',
+            field: 'forgejoUsername',
+          },
+        });
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: true,
+          githubLogin: 'octo-demo',
+        },
+      });
+      reads += 1;
+    },
+  );
+  await page.goto('/settings.html#connections');
+  await page.waitForLoadState('networkidle');
+  await page.locator('#save-connections-button').click();
+  const refused = page.locator('#forgejo-username-error');
+  await expect(refused).toBeVisible();
+
+  const before = reads;
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await page.waitForLoadState('networkidle');
+
+  await expect(refused).toBeVisible();
+});

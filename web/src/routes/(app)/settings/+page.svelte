@@ -181,7 +181,12 @@
       // A Save or a disconnect since then knows better than this answer.
       if (saving || disconnecting || (before && savedSettings !== before))
         return;
-      if (savedSettings) followServer(after);
+      if (savedSettings) {
+        // This answers no Save, so what the last one refused still stands.
+        const refused = fieldErrors;
+        followServer(after);
+        fieldErrors = refused;
+      }
       // The first read is still out: it fills only what is empty.
       else if (!githubAppInstallationId && after.githubAppInstallationId)
         githubAppInstallationId = String(after.githubAppInstallationId);
