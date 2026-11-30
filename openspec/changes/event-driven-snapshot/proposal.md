@@ -35,6 +35,8 @@ forge budget is a likely benefit, not the goal.
   including ordering, duplicates, removal and doubtful values.
 - `forge-neutral-facts`: what adapters translate and what may reach the core and
   the API.
+- `webhook-event-handling`: what a delivery of each event does, and what happens
+  to one nothing declares.
 
 ### Modified Capabilities
 

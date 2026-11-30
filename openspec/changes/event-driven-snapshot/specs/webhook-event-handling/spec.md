@@ -1,0 +1,66 @@
+# Spec Delta
+
+## Purpose
+
+What a webhook delivery of each event does, and what happens to one nothing
+declares.
+
+## ADDED Requirements
+
+### Requirement: Every subscribed event has a declared handling
+
+Each forge's adapter SHALL declare a handling for every event the dashboard
+subscribes to, the app's events included: translated into facts, refetched, or
+ignored. A translated or refetched handling SHALL name the kinds of row it can
+move. An ignored one SHALL reach none and SHALL give a reason. The continuous
+integration pipeline SHALL fail when a subscribed event has no handling.
+
+#### Scenario: New subscription without a handling
+
+- **WHEN** a change subscribes to an event and declares no handling for it
+- **THEN** the pipeline fails
+
+#### Scenario: Ignored without a reason
+
+- **WHEN** a handling is declared ignored and gives no reason
+- **THEN** the pipeline fails
+
+### Requirement: Undeclared deliveries fetch as before
+
+A delivery of an event, or of an action, that nothing declares SHALL be fetched
+as a delivery whose body was not read: nothing its body appears to say may skip
+or narrow that fetch. A change to the list of repositories that the adapter read
+from it SHALL be kept. An app installation delivery with an unknown action
+SHALL fetch nothing, as it did before.
+
+#### Scenario: Unknown action of a known event
+
+- **WHEN** a delivery names a declared event with an action nothing declares
+- **THEN** the repository it names is fetched in full
+
+#### Scenario: Unknown event
+
+- **WHEN** a delivery names an event nothing declares
+- **THEN** it is fetched as before handlings were declared
+
+### Requirement: Undeclared deliveries are counted and logged once
+
+Each undeclared delivery SHALL be counted by forge, event and action. Each
+different one SHALL be logged the first time only. The number of different ones
+told apart and the length of their names SHALL be bounded, further ones being
+counted and logged together for each forge.
+
+#### Scenario: Repeated delivery
+
+- **WHEN** the same undeclared delivery arrives again
+- **THEN** it is counted and not logged
+
+### Requirement: Forge event names stay in the adapters
+
+Only a forge's adapter SHALL read its event names and payloads. The HTTP layer
+and the core SHALL act on the forge-neutral delivery the adapter returns.
+
+#### Scenario: A delivery arrives
+
+- **WHEN** a signed delivery is received
+- **THEN** the forge's adapter reads it before anything acts on it
