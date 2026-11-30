@@ -9,6 +9,7 @@
     variant = "primary",
     name,
     returnTo,
+    blocked = false,
     onstart,
     onfail,
   }: {
@@ -19,6 +20,8 @@
     name?: string;
     // Omitted means the setup page, as the API reads it.
     returnTo?: "settings";
+    // Nothing may start now: leaving the page would lose what it has to say.
+    blocked?: boolean;
     onstart: () => void;
     onfail: (message: string) => void;
   } = $props();
@@ -50,5 +53,6 @@
   {busyLabel}
   {name}
   busy={starting}
+  disabled={blocked}
   onclick={authorize}
 />

@@ -62,7 +62,7 @@
 
   async function confirm() {
     // The second half of a double click on Disconnect.
-    if (blocked || Date.now() - armedAt < CONFIRM_GUARD_MS) return;
+    if (Date.now() - armedAt < CONFIRM_GUARD_MS) return;
     busy = true;
     onbusy?.(true);
     const result = await disconnect(forge, settings);

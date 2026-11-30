@@ -260,6 +260,18 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       .toBeDisabled();
   });
 
+  // Leaving for the forge would lose what the other write has to say.
+  test(`${forge}: while the page is writing, no sign-in can start`, async () => {
+    for (const [settings, name] of [
+      [signedIn, `Sign in again to ${forge}`],
+      [nothing, `Connect ${forge}`],
+    ] as const) {
+      const { screen } = await card(forge, settings, { blocked: true });
+      await expect.element(button(screen, name)).toBeDisabled();
+      await screen.unmount();
+    }
+  });
+
   test(`${forge}: a confirmation left open cannot be confirmed while the page is writing`, async () => {
     const sent = answer({});
     const props = {

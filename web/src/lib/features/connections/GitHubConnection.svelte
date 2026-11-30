@@ -41,7 +41,7 @@
     installationsUnreadable?: boolean;
     // Why the sign-in this page came back from failed.
     error?: string;
-    // The page is writing, so no disconnect may start.
+    // The page is writing, so no disconnect or sign-in may start.
     blocked?: boolean;
     // The page learned of a revocation nobody confirmed.
     unconfirmed?: boolean;
@@ -225,6 +225,7 @@
       busyLabel={status.connected ? "Signing in…" : "Connecting…"}
       name={status.connected ? "Sign in again to GitHub" : undefined}
       returnTo="settings"
+      {blocked}
       onstart={startingSignIn}
       onfail={(message) => (failure = message)}
     />

@@ -288,8 +288,8 @@ card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
 that Forge Board can't revoke the access you granted.
 
 - Disconnecting can take a while when the forge is slow. The button stays busy,
-  **Save** asks you to wait until it's done, and the other forge's
-  **Disconnect** waits too, as both do while a Save is running.
+  **Save** asks you to wait until it's done, and the other forge's sign-in and
+  **Disconnect** buttons wait too, as both forges' do while a Save is running.
 - If no answer comes back, the card reads your settings again and says what's
   still saved. The server may still be at it, so the next **Save** checks again
   first. If it can't check, or something has changed since, it saves nothing

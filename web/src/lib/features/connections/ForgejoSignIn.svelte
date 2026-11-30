@@ -128,7 +128,7 @@
     type={asForm ? "submit" : "button"}
     class="btn btn-primary"
     aria-busy={starting}
-    disabled={starting}
+    disabled={starting || blocked}
     onclick={asForm ? undefined : authorize}
   >
     {starting ? busyLabel : label}

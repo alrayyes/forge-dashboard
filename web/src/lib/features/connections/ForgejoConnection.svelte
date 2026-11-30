@@ -31,7 +31,7 @@
     onretry?: () => void | Promise<void>;
     // Why the sign-in this page came back from failed.
     error?: string;
-    // The page is writing, so no disconnect may start.
+    // The page is writing, so no disconnect or sign-in may start.
     blocked?: boolean;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
@@ -137,6 +137,7 @@
         busyLabel="Signing in…"
         name="Sign in again to Forgejo"
         busy={starting}
+        disabled={blocked}
         onclick={signInAgain}
       />
     {/if}
