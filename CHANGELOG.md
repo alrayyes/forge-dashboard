@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.0](https://github.com/alrayyes/forge-dashboard/compare/v9.148.0...v9.149.0) (2026-11-30)
+
+
+### Features
+
+* declare how every webhook event is handled ([#5334](https://github.com/alrayyes/forge-dashboard/issues/5334)) ([f45b7a6](https://github.com/alrayyes/forge-dashboard/commit/f45b7a6690f9950781f8acc23b371e46abff16ec)), closes [#5250](https://github.com/alrayyes/forge-dashboard/issues/5250)
+
 ## [9.148.0](https://github.com/alrayyes/forge-dashboard/compare/v9.147.1...v9.148.0) (2026-11-30)
 
 
