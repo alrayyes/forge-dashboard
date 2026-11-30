@@ -127,7 +127,6 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request_comment.created":                       comment,
 		"pull_request_comment.deleted":                       comment,
 		"pull_request_comment.edited":                        comment,
-		"pull_request_comment.reviewed":                      comment,
 		"action_run_failure.failure":                         check,
 		"action_run_success.success":                         check,
 		"release.deleted":                                    ignored,

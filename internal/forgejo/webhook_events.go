@@ -77,7 +77,7 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
-		Event: "pull_request_comment", Actions: []string{"created", "deleted", "edited", "reviewed"},
+		Event: "pull_request_comment", Actions: []string{"created", "deleted", "edited"},
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
