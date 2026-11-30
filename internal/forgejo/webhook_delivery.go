@@ -42,22 +42,46 @@ func readAction(body []byte) string {
 	return p.Action
 }
 
+// payloadRepository is a repository as a delivery's body writes it.
+type payloadRepository struct {
+	FullName string `json:"full_name"`
+	Name     string `json:"name"`
+	Owner    struct {
+		Login string `json:"login"`
+	} `json:"owner"`
+}
+
 // readRepository is the repository the body names, all empty unless it names it
 // in full. A ping may name none.
+//
+// An Actions run delivery has no repository key of its own: it names the
+// repository at run.repository, beside prior_status (Forgejo's ActionPayload,
+// modules/structs/hook.go). The run's is read only from a body shaped like
+// that, so a body with a repository key, whatever it holds, is never narrowed
+// to another one.
 func readRepository(body []byte) (owner, name, fullName string) {
 	var p struct {
-		Repository struct {
-			FullName string `json:"full_name"`
-			Name     string `json:"name"`
-			Owner    struct {
-				Login string `json:"login"`
-			} `json:"owner"`
-		} `json:"repository"`
+		Repository  json.RawMessage `json:"repository"`
+		PriorStatus string          `json:"prior_status"`
+		Run         json.RawMessage `json:"run"`
 	}
 	if err := json.Unmarshal(body, &p); err != nil {
 		return "", "", ""
 	}
-	r := p.Repository
+	raw := p.Repository
+	if raw == nil && p.PriorStatus != "" {
+		var run struct {
+			Repository json.RawMessage `json:"repository"`
+		}
+		if err := json.Unmarshal(p.Run, &run); err != nil {
+			return "", "", ""
+		}
+		raw = run.Repository
+	}
+	var r payloadRepository
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return "", "", ""
+	}
 	if r.FullName == "" || r.Name == "" || r.Owner.Login == "" {
 		return "", "", ""
 	}
