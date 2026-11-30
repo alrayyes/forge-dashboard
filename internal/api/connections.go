@@ -180,22 +180,9 @@ func loadSettings(ctx context.Context, store *settings.Store) (settings.Credenti
 // saveForgejoLink stores a finished sign-in with the settings that name it, in
 // one write. On any error nothing has changed.
 func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) error {
-	creds, err := loadSettings(ctx, store)
-	if err != nil {
-		return err
-	}
+	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, ClientID: link.ClientID, Token: link.Token}
 
-	// A pasted token was issued by the instance saved with it. Pointing the
-	// settings at another one would pair that token with a host it was never
-	// meant for, and send it there once the link is gone.
-	if creds.ForgejoToken != "" && !sameInstance(creds.ForgejoURL, link.Instance) {
-		creds.ForgejoToken = ""
-	}
-
-	creds.ForgejoURL, creds.ForgejoUsername = link.Instance, link.Account
-	stored := settings.OAuthLink{Forge: forgejoForge, Instance: link.Instance, ClientID: link.ClientID, Token: link.Token}
-
-	if err := store.SaveOAuthLink(ctx, stored, creds); err != nil {
+	if err := store.SaveForgejoLink(ctx, stored); err != nil {
 		return fmt.Errorf("api: save the link: %w", err)
 	}
 
@@ -249,34 +236,18 @@ func addOAuthStatus(ctx context.Context, w http.ResponseWriter, deps Deps, resp 
 	return true
 }
 
-// keepsLinkedInstance answers 400 itself, and returns false, when a save would
-// move a linked account's instance. The token belongs to the instance it was
-// granted by; it must never be sent to another address.
-func keepsLinkedInstance(ctx context.Context, w http.ResponseWriter, deps Deps, existing, merged settings.Credentials) bool {
-	if merged.ForgejoURL == existing.ForgejoURL {
-		return true
+// keepsLinkedInstance refuses a save that would move a linked account's
+// instance. The token belongs to the instance it was granted by; it must never
+// be sent to another address.
+func keepsLinkedInstance(existing, merged settings.Credentials, linked bool) error {
+	if linked && merged.ForgejoURL != existing.ForgejoURL {
+		return &settingsRejection{
+			field:   "forgejoUrl",
+			message: "forgejoUrl can't change while a Forgejo account is connected; disconnect it first",
+		}
 	}
 
-	connected, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
-
-		return false
-	}
-
-	if connected {
-		writeJSON(w, http.StatusBadRequest, fieldErrorBody("forgejoUrl", "forgejoUrl can't change while a Forgejo account is connected; disconnect it first"))
-
-		return false
-	}
-
-	return true
-}
-
-// sameInstance compares two instance addresses the way the OAuth code stores
-// them, without a trailing slash.
-func sameInstance(a, b string) bool {
-	return strings.TrimSuffix(a, "/") == strings.TrimSuffix(b, "/")
+	return nil
 }
 
 // githubLogin is the linked account's login, asked only when a pair is on file.

@@ -108,10 +108,10 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 }
 
 // rebuildSources swaps the running sources for ones built after a link, a
-// disconnect or a saved installation. Which credential reads is chosen when the
-// sources are built, so without this the running source keeps the old one until
-// the next settings save or restart. Nothing saved reads as empty settings: a
-// linked account can read with no other setting.
+// disconnect, a saved installation or saved settings. Which credential reads is
+// chosen when the sources are built, so without this the running source keeps the
+// old one until the next settings save or restart. Nothing saved reads as empty
+// settings: a linked account can read with no other setting.
 func rebuildSources(ctx context.Context, deps Deps) {
 	deps.Service.EnsureFrom(deps.AppContext, func() ([]dashboard.Source, bool) {
 		creds, err := deps.SettingsStore.Get(ctx)

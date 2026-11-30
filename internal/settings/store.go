@@ -193,8 +193,8 @@ func (s *Store) upgrade(ctx context.Context) error {
 	return s.rememberSavedInstance(ctx)
 }
 
-// Set replaces the entire credential row — a Settings save is always
-// a full form submit, not a partial patch.
+// Set replaces the entire credential row. A caller that builds c from the saved
+// row uses Update, or another save can land in between and be undone.
 func (s *Store) Set(ctx context.Context, c Credentials) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -262,12 +262,17 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 
 // Get returns ErrNotFound when no credentials were ever saved.
 func (s *Store) Get(ctx context.Context) (Credentials, error) {
+	return s.read(ctx, s.db)
+}
+
+// read is Get through q, so Update can make it part of its transaction.
+func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 	var (
 		c                               Credentials
 		encGitHubToken, encForgejoToken string
 	)
 	var authors, titles string
-	err := s.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT github_token, github_username, forgejo_url, forgejo_token, forgejo_username, webhook_token, webhook_secret, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, github_app_installation_id, updated_at
 		FROM settings WHERE id = 1`,
 	).Scan(&encGitHubToken, &c.GitHubUsername, &c.ForgejoURL, &encForgejoToken, &c.ForgejoUsername, &c.WebhookToken, &c.WebhookSecret, &c.RenovateRebaseLabel, &authors, &c.HideDependencyDashboard, &titles, &c.Theme, &c.Timezone, &c.GitHubAppInstallationID, &c.UpdatedAt)
@@ -290,7 +295,7 @@ func (s *Store) Get(ctx context.Context) (Credentials, error) {
 
 	// The installations table is the source; the saved column is only what an
 	// older release left, and still answers when the table has no enabled row.
-	rows, err := listInstallations(ctx, s.db)
+	rows, err := listInstallations(ctx, q)
 	if err != nil {
 		return Credentials{}, err
 	}
