@@ -1,8 +1,6 @@
 package dashboard_test
 
 import (
-	"bytes"
-	"log/slog"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,12 +49,27 @@ func TestServiceCountsUnknownEvents(t *testing.T) {
 	assert.Zero(t, s.UnknownEventCount(dashboard.ForgeForgejo, "release", "new"))
 }
 
+// A frequent one stays visible: it is logged again each time its count reaches
+// the next power of ten. Not parallel: it takes the default logger.
+func TestServiceLogsAFrequentUnknownEventAtEachPowerOfTen(t *testing.T) {
+	logs := captureLogs(t)
+	s := dashboard.NewService(0)
+
+	for range 1001 {
+		s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: "release", Action: "new"})
+	}
+
+	var counts []string
+	for line := range strings.SplitSeq(strings.TrimSpace(logs.String()), "\n") {
+		_, count, _ := strings.Cut(line, " count=")
+		counts = append(counts, count)
+	}
+	assert.Equal(t, []string{"1", "10", "100", "1000"}, counts)
+}
+
 // Not parallel: it takes the default logger.
-func TestServiceLogsAnUnknownEventOnce(t *testing.T) {
-	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+func TestServiceBoundsTheUnknownEventLog(t *testing.T) {
+	logs := captureLogs(t)
 	s := dashboard.NewService(0)
 
 	for range 3 {
@@ -68,10 +81,11 @@ func TestServiceLogsAnUnknownEventOnce(t *testing.T) {
 	s.CountUnknownEvent(dashboard.ForgeForgejo, &dashboard.UnknownEvent{Event: "late"})
 
 	assert.Equal(t, 1, strings.Count(logs.String(), "event=release action=new"))
-	assert.Equal(t, 1, strings.Count(logs.String(), "forge=github event=other"))
+	// The 101 others of one forge: the 1st, 10th and 100th.
+	assert.Equal(t, 3, strings.Count(logs.String(), "forge=github event=other"))
 	assert.Equal(t, 1, strings.Count(logs.String(), "forge=forgejo event=other"))
-	// 100 told apart, and one line for each forge's others.
-	assert.Equal(t, 102, strings.Count(logs.String(), "webhook event not declared"))
+	// One for each of the 100 told apart, three for GitHub's others, one for Forgejo's.
+	assert.Equal(t, 104, strings.Count(logs.String(), "webhook event not declared"))
 }
 
 // The event name is a header, which nothing signs, so the count is bounded in

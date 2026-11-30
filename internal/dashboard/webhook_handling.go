@@ -84,11 +84,12 @@ type unknownEventKey struct {
 	event, action string
 }
 
-// CountUnknownEvent counts a delivery nothing declares, and logs each different
-// one the first time only: anyone replaying a delivery can name it in the header
-// as they like. Past maxUnknownEvents different ones, each forge's further new
-// ones are counted and logged together as "other". A nil event is a declared
-// one, and is not counted.
+// CountUnknownEvent counts a delivery nothing declares. It logs each different
+// one the first time, then at the 10th, 100th, 1000th and so on, with the count:
+// a frequent one stays visible, and replaying a delivery adds ever fewer lines.
+// Past maxUnknownEvents different ones, each forge's further new ones are
+// counted and logged together as "other". A nil event is a declared one, and is
+// not counted.
 func (s *Service) CountUnknownEvent(forge Forge, e *UnknownEvent) {
 	if e == nil {
 		return
@@ -103,18 +104,27 @@ func (s *Service) CountUnknownEvent(forge Forge, e *UnknownEvent) {
 		key = unknownEventKey{forge: forge, event: otherUnknownEvents}
 	}
 	s.unknownEvents[key]++
-	first := s.unknownEvents[key] == 1
+	count := s.unknownEvents[key]
 	s.mu.Unlock()
 
-	if first {
-		slog.Warn("webhook event not declared, fetching as before", "forge", forge, "event", key.event, "action", key.action)
+	if powerOfTen(count) {
+		slog.Warn("webhook event not declared, fetching as before", "forge", forge, "event", key.event, "action", key.action, "count", count)
 	}
+}
+
+// powerOfTen reports whether n, at least 1, is 1, 10, 100 and so on.
+func powerOfTen(n int) bool {
+	for n%10 == 0 {
+		n /= 10
+	}
+
+	return n == 1
 }
 
 // UnknownEventCount is how many deliveries of an undeclared event have arrived
 // since the process started. Only tests read it so far: serving the count would
-// change the API. It is how they tell a delivery was counted, the log naming it
-// only once.
+// change the API. It is how they tell a delivery was counted, the log not naming
+// every one.
 func (s *Service) UnknownEventCount(forge Forge, event, action string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

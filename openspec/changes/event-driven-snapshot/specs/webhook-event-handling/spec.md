@@ -43,17 +43,23 @@ SHALL fetch nothing, as it did before.
 - **WHEN** a delivery names an event nothing declares
 - **THEN** it is fetched as before handlings were declared
 
-### Requirement: Undeclared deliveries are counted and logged once
+### Requirement: Undeclared deliveries are counted and logged
 
 Each undeclared delivery SHALL be counted by forge, event and action. Each
-different one SHALL be logged the first time only. The number of different ones
-told apart and the length of their names SHALL be bounded, further ones being
-counted and logged together for each forge.
+different one SHALL be logged the first time, and again each time its count
+reaches a power of ten, with the count. The number of different ones told apart
+and the length of their names SHALL be bounded, further ones being counted and
+logged together for each forge.
 
 #### Scenario: Repeated delivery
 
-- **WHEN** the same undeclared delivery arrives again
+- **WHEN** the same undeclared delivery arrives a second time
 - **THEN** it is counted and not logged
+
+#### Scenario: Frequent delivery
+
+- **WHEN** the same undeclared delivery arrives for the tenth time
+- **THEN** it is logged again with its count
 
 ### Requirement: Forge event names stay in the adapters
 

@@ -245,13 +245,14 @@ repository it names, or everything, with two exceptions on GitHub:
   installation and fetches nothing.
 
 The log says `webhook event not declared, fetching as before` with the forge,
-event and action, once for each different one: the first time it arrives since
-the dashboard started. Later ones are counted in memory but not logged, and
-nothing shows the count. The event name comes from a header the signature doesn't
-cover, so each name is cut to 64 bytes and only 100 different ones are told
-apart, across both forges. After that, every further new one is logged as
-`event=other` with an empty action, once for each forge, and its own name never
-reaches the log. Restarting the dashboard starts over.
+event, action and `count`, for each different one: the first time it arrives
+since the dashboard started, then when its count reaches ten, a hundred, a
+thousand and so on. The count is kept in memory, and only those lines show it.
+The event name comes from a header the signature doesn't cover, so each name is
+cut to 64 bytes and only 100 different ones are told apart, across both forges.
+After that, every further new one is counted and logged as `event=other` with an
+empty action, one count for each forge on the same schedule, and its own name
+never reaches the log. Restarting the dashboard starts over.
 
 ## How a delivery is verified
 
