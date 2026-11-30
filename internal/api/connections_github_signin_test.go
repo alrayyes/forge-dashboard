@@ -1,10 +1,14 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -334,4 +338,44 @@ func TestSetup_ADisconnectWhileAReadListsInstallationsStoresNone(t *testing.T) {
 	<-read
 
 	assert.Empty(t, c.savedInstallations(t))
+}
+
+// The read that saves is the only one that rebuilds, so a browser leaving the
+// page meanwhile mustn't cancel the rebuild.
+func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) {
+	t.Parallel()
+
+	var service *dashboard.Service
+	c := newGHConnFixture(t, true, func(d *api.Deps) { service = d.Service })
+	c.gh.lists(http.StatusBadGateway)
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	before := c.builds.Load()
+
+	listing := newHold(t)
+	c.gh.holdInstallations.Store(listing)
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie).WithContext(ctx))
+	entered(t, listing, read)
+
+	// Another rebuild starts, so the read's own has to wait for it. The read
+	// is past its own look at the service by now.
+	busy := newHold(t)
+	go service.EnsureFrom(context.Background(), func() ([]dashboard.Source, bool) {
+		busy.wait()
+
+		return nil, false
+	})
+	<-busy.entered
+	listing.letGo()
+
+	require.Eventually(t, func() bool { return len(c.savedInstallations(t)) == 1 }, 5*time.Second, 10*time.Millisecond)
+	leave()
+	<-read
+	// Long enough for the server to notice the connection closed.
+	time.Sleep(200 * time.Millisecond)
+	busy.letGo()
+
+	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 2*time.Second, 10*time.Millisecond)
 }
