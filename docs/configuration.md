@@ -286,10 +286,18 @@ the first one added keeps it. An action on a repo no installation has reported
 yet is refused with a 404. Right after you ask an organization owner to approve
 the App, `/setup` and Settings show it as waiting.
 
-**Keeping the list current.** Point the App's webhook at the dashboard's GitHub
-webhook URL, with the same secret (see [webhooks.md](webhooks.md)), and
-subscribe it to the **Installation** and **Installation repositories** events.
-A signed `installation` delivery then updates the list:
+**Keeping the list current.** Leave the App's own webhook off. Pointing it at
+the dashboard takes the dashboard's webhook URL and secret, and the dashboard
+doesn't show you them. So it isn't told when an installation is removed or
+suspended on GitHub: that installation stays in the list and fails to read. To
+drop a removed one, [disconnect](accounts.md#disconnecting) GitHub, which
+clears everything saved for it, then add the others again
+([step 4](#github-app-support)).
+
+An App webhook that already reaches the dashboard, with the matching secret,
+keeps working. GitHub sends `installation` and `installation_repositories` to
+every App with an active webhook, so there is nothing to subscribe to. A signed
+`installation` delivery updates the list:
 
 - `created` adds the row only for an installation the owner made or allowed:
   GitHub has to list it for the linked account, the same check the Setup URL
@@ -338,8 +346,9 @@ once your account's own usage is bumping into the shared limit. See
 
 To use it:
 
-1. [Register a GitHub App](https://github.com/settings/apps/new) —
-   any name, no webhook of its own needed. Under **Repository
+1. [Register a GitHub App](https://github.com/settings/apps/new) with any
+   name. Under **Webhook**, clear **Active**: the App needs no webhook of its
+   own ([why](#github-account-sign-in)). Under **Repository
    permissions**, grant Contents, Issues, and Pull requests (read and
    write) for repo discovery, and for closing an issue or commenting on one
    from its pop-up (the Issues write permission), plus
@@ -367,9 +376,8 @@ To use it:
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `release`, `repository`, `dependabot_alert`,
    `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
-   subscribe the App's own webhook to them, or each change is delivered twice;
-   it needs only the two events under [Keeping the list
-   current](#github-account-sign-in). GitHub documents a
+   subscribe the App's own webhook to them, or each change is delivered twice.
+   GitHub documents a
    [permission for each
    event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Checks for `check_run`, Commit statuses for `status`, Contents for
