@@ -290,6 +290,24 @@ async function holdSettings(page: Page, method: 'GET' | 'PUT') {
 const discards = (page: Page, what: string) =>
   card(page, 'GitHub').getByText(`discards your unsaved changes in ${what}.`);
 
+test('something typed while the settings load still counts as unsaved', async ({
+  page,
+}) => {
+  const sent = await answerSignIn(page);
+  const settings = await holdSettings(page, 'GET');
+  await page.goto('/settings.html#behaviour');
+  // Filled in by the page's own script, so typing from here on is kept.
+  await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
+  await page.getByLabel('Renovate rebase label').fill('refresh');
+  settings.release();
+
+  await page.goto('/settings.html#connections');
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
+  await expect(discards(page, 'Behaviour')).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
 test('only what a Save sent counts as saved, not what was typed while it ran', async ({
   page,
 }) => {
@@ -325,6 +343,37 @@ test('only what a Save sent counts as saved, not what was typed while it ran', a
   await expect(label).toHaveValue('rescan ');
   await page.goto('/settings.html#connections');
   await connect.click();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test('a disconnect leaves nothing unsaved behind', async ({ page }) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  const sent = await answerSignIn(page);
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConfigured: true },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  // Emptied by hand first, so the disconnect itself changes no field.
+  const address = page.getByRole('textbox', { name: 'Instance URL' });
+  await expect(address).toHaveValue('https://git.example.com');
+  await address.fill('');
+  await page.locator('#forgejo-username').fill('');
+  // The page counts these as unsaved until the disconnect saves the same.
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+  await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
+  expect(sent).toHaveLength(0);
+  await disconnect(page, 'Forgejo');
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+
   await expect.poll(() => sent.length).toBe(1);
 });
 
