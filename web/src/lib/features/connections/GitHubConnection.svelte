@@ -156,7 +156,11 @@
 
 {#if !status.connected}
   {#if !settings.githubOAuthConfigured}
-    <p>This server has no GitHub App configured.</p>
+    <p>
+      Sign-in with GitHub is not set up on this server. It needs
+      <code>GITHUB_APP_CLIENT_ID</code> and
+      <code>GITHUB_APP_CLIENT_SECRET</code>.
+    </p>
   {/if}
 {:else if install?.state === "installed"}
   <p>App installed on</p>

@@ -372,8 +372,10 @@
                 />
               {:else}
                 <p>
-                  This server has no GitHub App configured. Use Forgejo, or see
-                  the configuration guide.
+                  Sign-in with GitHub is not set up on this server. It needs
+                  <code>GITHUB_APP_CLIENT_ID</code> and
+                  <code>GITHUB_APP_CLIENT_SECRET</code>. Use Forgejo, or see the
+                  configuration guide.
                 </p>
               {/if}
             </div>

@@ -122,12 +122,14 @@ test('GitHub: a start that fails says so and can be tried again', async () => {
     .toBeEnabled();
 });
 
-test('GitHub: a server without a GitHub App says so and offers no button', async () => {
+test('GitHub: without sign-in set up it names what is missing and offers no button', async () => {
   const screen = await github({ githubOAuthConfigured: false });
 
   await expect
-    .element(screen.getByText('This server has no GitHub App configured.'))
-    .toBeVisible();
+    .element(screen.getByText(/Sign-in with GitHub is not set up/))
+    .toHaveTextContent(
+      'Sign-in with GitHub is not set up on this server. It needs GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET.',
+    );
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
