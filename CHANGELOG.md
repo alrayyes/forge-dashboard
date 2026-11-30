@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.1](https://github.com/alrayyes/forge-dashboard/compare/v9.149.0...v9.149.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **webhooks:** refresh only the repository a Forgejo run delivery names ([#5356](https://github.com/alrayyes/forge-dashboard/issues/5356)) ([38f5f11](https://github.com/alrayyes/forge-dashboard/commit/38f5f1118f8e93f1e6c58cfe591236bfca0cd21e)), closes [#5333](https://github.com/alrayyes/forge-dashboard/issues/5333)
+
 ## [9.149.0](https://github.com/alrayyes/forge-dashboard/compare/v9.148.0...v9.149.0) (2026-11-30)
 
 
