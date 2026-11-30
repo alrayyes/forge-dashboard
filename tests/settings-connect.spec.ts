@@ -817,6 +817,8 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   await page.goto('/settings.html#connections');
   await disconnect(page, 'GitHub');
   await expect(card(page, 'GitHub').getByRole('alert')).toBeVisible();
+  // The reads after the disconnect are over, so the Save finds the change.
+  await page.waitForLoadState('networkidle');
 
   const save = page.locator('#save-connections-button');
   github = false;
@@ -1155,5 +1157,110 @@ for (const when of [
 
     await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
     expect(sent?.forgejoUsername).toBe('not-yet-saved');
+  });
+}
+
+// A disconnect, and a Save that reads first, also read the setup again, and the
+// disconnect asks the setup gate, which reads it once more. Either read can be
+// the one that saves.
+for (const when of [
+  'after a disconnect',
+  'through the setup gate after a disconnect',
+  'after a disconnect that failed',
+  'at a Save that finds a change',
+] as const) {
+  test(`an installation saved ${when} survives the next Save`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const atSave = when === 'at a Save that finds a change';
+    const lost = atSave || when === 'after a disconnect that failed';
+    // Which setup read, counted from the disconnect, is the first to save.
+    const saving = when === 'through the setup gate after a disconnect' ? 2 : 1;
+    let armed = false;
+    let reads = 0;
+    let installationId = 0;
+    let forgejo = true;
+    await page.route(
+      (url) => url.pathname === '/api/v1/setup',
+      async (route) => {
+        if (armed && ++reads >= saving) installationId = 100;
+        // The gate's read is the slow one, so reading the settings before it
+        // answers would miss what it saved.
+        if (reads === 2) await new Promise((done) => setTimeout(done, 500));
+        await route.fulfill({
+          json: {
+            ...notInstalled,
+            github: {
+              ...notInstalled.github,
+              installations: installationId
+                ? [{ id: 100, accountLogin: 'octo-demo', saved: true }]
+                : [],
+              installationsUnavailable: !installationId,
+            },
+          },
+        });
+      },
+    );
+    let answered: Record<string, unknown> = {};
+    let sent: Record<string, unknown> | undefined;
+    await page.route(
+      (url) => url.pathname === '/api/v1/settings',
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          sent = route.request().postDataJSON();
+          return route.fulfill({ json: answered });
+        }
+        const response = await route.fetch();
+        answered = {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: true,
+          githubLogin: 'octo-demo',
+          githubAppConfigured: true,
+          githubAppInstallationId: installationId,
+          forgejoUrl: forgejo ? 'https://git.example.com' : '',
+          forgejoUsername: forgejo ? 'octo-demo' : '',
+          forgejoTokenSet: forgejo,
+        };
+        await route.fulfill({ json: answered });
+      },
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/forgejo',
+      (route) => {
+        if (lost) {
+          armed = !atSave;
+          return route.abort();
+        }
+        armed = true;
+        forgejo = false;
+        return route.fulfill({ status: 204 });
+      },
+    );
+
+    await page.goto('/settings.html#connections');
+    const save = page.locator('#save-connections-button');
+    await expect(save).toBeEnabled();
+    await page.waitForLoadState('networkidle');
+    await disconnect(page, 'Forgejo');
+    if (atSave) {
+      await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      // The server gets to the disconnect after all.
+      forgejo = false;
+      armed = true;
+      await save.click();
+      await expect(page.locator('#connections-status')).toContainText(
+        'changed on the server',
+      );
+    }
+
+    await expect(
+      page.locator('input[name="githubAppInstallationId"]'),
+    ).toHaveValue('100');
+    await save.click();
+
+    await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
   });
 }

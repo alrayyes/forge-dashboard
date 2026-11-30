@@ -91,6 +91,9 @@ async function firstSave(page: Page, pattern: string) {
   await expect(
     section(page).getByRole('heading', { name: 'Issues' }),
   ).toBeVisible();
+  // Loading reads the settings again after the setup details. Not a re-read to
+  // count.
+  await page.waitForLoadState('networkidle');
   await addPattern(page, pattern);
   await save(page).click();
   await expect(page.locator('#status')).toHaveText('Saved.');

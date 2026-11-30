@@ -166,6 +166,10 @@
   // form holds, so the settings are read again after one.
   async function loadSetupFacts() {
     await readSetup();
+    await followSetup();
+  }
+
+  async function followSetup() {
     const before = savedSettings;
     try {
       const res = await fetch("/api/v1/settings", {
@@ -248,17 +252,26 @@
     else doubted.add(forge);
     const after = result.settings as SettingsResponse | null;
     if (after) followServer(after, removed ? forge : undefined);
-    readSetup();
-    if (result.kind !== "removed") return;
-    githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
-    const at = {
-      pathname: window.location.pathname,
-      search: window.location.search,
-    };
-    if (!(await boardNeedsSetup(fetch, at))) return;
-    // Without storage the warning would be lost on the way, so stay here.
-    if (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
-      window.location.href = "/setup";
+    // The card gets its facts now. The form is followed once every setup read,
+    // the gate's included, has had its chance to save. Not awaited: the card
+    // moves focus when this returns.
+    const read = readSetup();
+    if (removed) {
+      githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
+      const at = {
+        pathname: window.location.pathname,
+        search: window.location.search,
+      };
+      // Without storage the warning would be lost on the way, so stay here.
+      if (
+        (await boardNeedsSetup(fetch, at)) &&
+        (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
+      ) {
+        window.location.href = "/setup";
+        return;
+      }
+    }
+    void read.then(followSetup);
   }
 
   // Whether the form still matches the server where a disconnect is in doubt.
@@ -278,7 +291,7 @@
       return false;
     }
     followServer(now.settings as SettingsResponse);
-    readSetup();
+    loadSetupFacts();
     const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
     status = `What is saved for ${changed.join(" and ")} changed on the server, so nothing was saved. Check the fields, then save.`;
     return false;
