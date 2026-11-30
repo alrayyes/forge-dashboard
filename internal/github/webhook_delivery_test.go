@@ -52,6 +52,9 @@ func TestReadDelivery(t *testing.T) {
 		"ping":                        {"ping", `{"zen":"hello"}`, dashboard.Delivery{ID: "d1", Event: "ping", Class: dashboard.EventClassOther}},
 		"not JSON":                    {"push", `{`, dashboard.Delivery{ID: "d1", Event: "push", Class: dashboard.EventClassOther}},
 		"half a repository":           {"issues", `{"repository":{"full_name":"o/r"}}`, dashboard.Delivery{ID: "d1", Event: "issues", Class: dashboard.EventClassOther}},
+		"repository, no owner":        {"issues", `{"repository":{"name":"r","full_name":"o/r"}}`, dashboard.Delivery{ID: "d1", Event: "issues", Class: dashboard.EventClassOther}},
+		"closed issue":                {"issues", `{"action":"closed","issue":{"number":3},` + repo + `}`, named("issues", "closed")},
+		"reopened issue":              {"issues", `{"action":"reopened","issue":{"number":3},` + repo + `}`, named("issues", "reopened")},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
