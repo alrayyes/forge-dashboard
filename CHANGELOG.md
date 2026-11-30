@@ -1,5 +1,14 @@
 # Changelog
 
+## [9.147.1](https://github.com/alrayyes/forge-dashboard/compare/v9.147.0...v9.147.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** bump golang from `4fa7c96` to `ce59b41` ([#5331](https://github.com/alrayyes/forge-dashboard/issues/5331)) ([261fc52](https://github.com/alrayyes/forge-dashboard/commit/261fc522ead44c82fd17352458783dff1c8c5eda))
+* **deps:** bump modernc.org/sqlite ([#5329](https://github.com/alrayyes/forge-dashboard/issues/5329)) ([aed8d4e](https://github.com/alrayyes/forge-dashboard/commit/aed8d4e47626aa206bb0381da280719585ab3525))
+* **deps:** bump the bun-dependencies group across 1 directory with 14 updates ([#5330](https://github.com/alrayyes/forge-dashboard/issues/5330)) ([af40fca](https://github.com/alrayyes/forge-dashboard/commit/af40fca5a159285089fae251560652b5d74b9f9c))
+
 ## [9.147.0](https://github.com/alrayyes/forge-dashboard/compare/v9.146.0...v9.147.0) (2026-11-29)
 
 
