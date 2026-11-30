@@ -1,0 +1,278 @@
+package api_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// signIn runs a whole sign-in started from returnTo and answers where the
+// browser was sent.
+func (c *ghConnFixture) signIn(t *testing.T, returnTo string) string {
+	t.Helper()
+
+	resp := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/github", `{"returnTo":"`+returnTo+`"}`, c.cookie)
+	defer func() { _ = resp.Body.Close() }()
+	var start struct {
+		AuthorizeURL string `json:"authorizeUrl"`
+	}
+	require.NoError(t, readJSON(resp, &start))
+	u, err := url.Parse(start.AuthorizeURL)
+	require.NoError(t, err)
+	c.gh.mu.Lock()
+	c.gh.challenge = u.Query().Get("code_challenge")
+	c.gh.mu.Unlock()
+
+	back := c.callback(t, "code=good-code&state="+url.QueryEscape(u.Query().Get("state")))
+	defer func() { _ = back.Body.Close() }()
+	require.Equal(t, http.StatusSeeOther, back.StatusCode)
+
+	return back.Header.Get("Location")
+}
+
+type installationRow struct {
+	ID      int64
+	Login   string
+	Status  string
+	Enabled bool
+}
+
+func (c *ghConnFixture) savedInstallations(t *testing.T) []installationRow {
+	t.Helper()
+
+	stored, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+
+	var out []installationRow
+	for _, in := range stored {
+		out = append(out, installationRow{ID: in.ID, Login: in.AccountLogin, Status: in.Status, Enabled: in.Enabled})
+	}
+
+	return out
+}
+
+// setupSaved is what GET /api/v1/setup, the read behind both pages' "Check
+// again", says of each installation, and whether it could list them.
+func (c *ghConnFixture) setupSaved(t *testing.T) (saved []bool, unavailable bool) {
+	t.Helper()
+
+	resp := doJSON(t, http.MethodGet, c.srv.URL+"/api/v1/setup", "", c.cookie)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var body struct {
+		GitHub struct {
+			Installations []struct {
+				Saved bool `json:"saved"`
+			} `json:"installations"`
+			InstallationsUnavailable bool `json:"installationsUnavailable"`
+		} `json:"github"`
+	}
+	require.NoError(t, readJSON(resp, &body))
+	for _, in := range body.GitHub.Installations {
+		saved = append(saved, in.Saved)
+	}
+
+	return saved, body.GitHub.InstallationsUnavailable
+}
+
+func TestGitHubSignIn_SavesTheInstallationsTheAccountAlreadyHas(t *testing.T) {
+	t.Parallel()
+
+	for _, returnTo := range []string{"setup", "settings"} {
+		t.Run(returnTo, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+
+			assert.NotContains(t, c.signIn(t, returnTo), "error=")
+			assert.Equal(t, []installationRow{
+				{ID: 100, Login: "octocat", Status: "connected", Enabled: true},
+				{ID: 200, Login: "acme-org", Status: "connected", Enabled: true},
+			}, c.savedInstallations(t))
+			saved, unavailable := c.setupSaved(t)
+			assert.Equal(t, []bool{true, true}, saved)
+			assert.False(t, unavailable)
+		})
+	}
+}
+
+func TestGitHubSignIn_ASuspendedInstallationIsSavedAsSuspended(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	suspended := ghInstallation(100, "octocat")
+	suspended["suspended_at"] = "2026-01-02T03:04:05Z"
+	c.gh.lists(0, suspended)
+
+	c.signIn(t, "setup")
+
+	assert.Equal(t, []installationRow{{ID: 100, Login: "octocat", Status: "suspended", Enabled: false}}, c.savedInstallations(t))
+}
+
+func TestGitHubSignIn_Again_KeepsADisabledInstallationDisabled(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+	_, err := c.db.ExecContext(t.Context(), `UPDATE github_app_installations SET enabled = 0`)
+	require.NoError(t, err)
+
+	c.signIn(t, "setup")
+
+	rows := c.savedInstallations(t)
+	require.Len(t, rows, 2)
+	for _, row := range rows {
+		assert.False(t, row.Enabled, "installation %d", row.ID)
+	}
+}
+
+func TestGitHubSignIn_WithNoInstallation_SavesNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0)
+
+	assert.Equal(t, "/setup", c.signIn(t, "setup"))
+	assert.Empty(t, c.savedInstallations(t))
+	saved, unavailable := c.setupSaved(t)
+	assert.Empty(t, saved)
+	assert.False(t, unavailable)
+}
+
+func TestGitHubSignIn_WhenInstallationsCannotBeListed_LinksTheAccountAndSaysSo(t *testing.T) {
+	t.Parallel()
+
+	for returnTo, location := range map[string]string{
+		"setup":    "/setup?error=installations_unavailable",
+		"settings": "/settings.html?error=installations_unavailable&forge=github#connections",
+	} {
+		t.Run(returnTo, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.gh.lists(http.StatusBadGateway)
+			before := c.builds.Load()
+
+			assert.Equal(t, location, c.signIn(t, returnTo))
+			assert.Equal(t, 1, c.rows(t))
+			assert.Greater(t, c.builds.Load(), before)
+			assert.Empty(t, c.savedInstallations(t))
+		})
+	}
+}
+
+func TestGitHubSignIn_WhenInstallationsCannotBeSaved_LinksTheAccountAndSaysSo(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	_, err := c.db.ExecContext(t.Context(), `DROP TABLE github_app_installations`)
+	require.NoError(t, err)
+
+	assert.Equal(t, "/setup?error=installations_unavailable", c.signIn(t, "setup"))
+	assert.Equal(t, 1, c.rows(t))
+}
+
+// "Check again" on the setup page and in Settings only reads GET /api/v1/setup,
+// so after either sign-in failed to list, that read has to save what it lists.
+func TestSetup_AfterASignInThatCouldNotListInstallations_SavesThemOnceItCan(t *testing.T) {
+	t.Parallel()
+
+	for _, returnTo := range []string{"setup", "settings"} {
+		t.Run(returnTo, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.gh.lists(http.StatusBadGateway)
+			c.signIn(t, returnTo)
+
+			saved, unavailable := c.setupSaved(t)
+			assert.Empty(t, saved)
+			assert.True(t, unavailable)
+			assert.Empty(t, c.savedInstallations(t))
+
+			c.gh.lists(0, ghInstallation(100, "octocat"))
+			before := c.builds.Load()
+
+			saved, unavailable = c.setupSaved(t)
+
+			assert.Equal(t, []bool{true}, saved)
+			assert.False(t, unavailable)
+			assert.Len(t, c.savedInstallations(t), 1)
+			assert.Equal(t, before+1, c.builds.Load())
+
+			c.setupSaved(t)
+			assert.Equal(t, before+1, c.builds.Load(), "a later read rebuilds nothing")
+		})
+	}
+}
+
+// Only a sign-in that failed to save leaves anything for a read to do, so an
+// installation removed here stays removed.
+func TestSetup_AfterASignInThatSaved_SavesNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(http.StatusBadGateway)
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.RemoveInstallation(t.Context(), 100))
+
+	saved, _ := c.setupSaved(t)
+
+	assert.Equal(t, []bool{false, true}, saved)
+}
+
+func TestGitHubSignIn_ADisconnectWhileInstallationsAreListedStoresNone(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	state := c.begin(t)
+	h := newHold(t)
+	c.gh.holdInstallations.Store(h)
+
+	signedIn := send(t, authed(t, http.MethodGet,
+		c.srv.URL+"/api/v1/connections/github/callback?code=good-code&state="+url.QueryEscape(state), c.cookie))
+	entered(t, h, signedIn)
+	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
+	h.letGo()
+	<-signedIn
+
+	assert.Empty(t, c.savedInstallations(t))
+}
+
+// On a new server nothing has saved any settings yet. The board and the
+// Settings form still have to see what the sign-in saved, or the form's first
+// Save would send no installation and so remove one.
+func TestGitHubSignIn_BeforeAnySettingsAreSaved_TheBoardAndSettingsSeeTheInstallations(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+
+	c.signIn(t, "setup")
+
+	built := c.built.Load()
+	require.NotNil(t, built)
+	assert.Equal(t, []int64{100, 200}, built.GitHubAppInstallationIDs)
+	assert.Equal(t, int64(100), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
+}
+
+// A server with no App key can't read with an installation, but a sign-in can
+// still have saved one. The Settings form sends it back with every save.
+func TestSettingsPut_TheSavedInstallationIDSentBackWithoutAServerApp_IsAccepted(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+
+	same := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":100}`, c.cookie)
+	defer func() { _ = same.Body.Close() }()
+	assert.Equal(t, http.StatusOK, same.StatusCode, connBodyText(t, same))
+
+	other := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":42}`, c.cookie)
+	defer func() { _ = other.Body.Close() }()
+	assert.Equal(t, http.StatusBadRequest, other.StatusCode)
+}

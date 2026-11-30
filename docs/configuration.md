@@ -276,17 +276,27 @@ started installing it. The page itself returns you to Settings if you started
 there. The dashboard doesn't trust that ID: it stores it, with the account it
 belongs to, only when it appears in the linked account's own installations
 (`GET /user/installations`). With no linked account, or an ID that isn't
-listed, nothing is stored. Each installation is one row, so you never paste an
-ID. Reads use every enabled installation, each with its own installation token,
-and the results are merged into one GitHub board. If one installation fails to
-read, the others still load, its last rows stay on the board, and the health
-response names it under `failedInstallations`. All the installations share the
-App's one private key, so a key that can't be read fails them all together: the
-dashboard then falls back to a saved token, and with none it reports GitHub as
-unreachable. A repo is read through one installation: if two see the same repo,
-the first one added keeps it. An action on a repo no installation has reported
-yet is refused with a 404. Right after you ask an organization owner to approve
-the App, `/setup` and Settings show it as waiting.
+listed, nothing is stored.
+
+Signing in saves every installation on that list too, so you don't install an
+App again if it was installed beforehand. A suspended one is saved as
+suspended, and one stored already keeps whether it is enabled. If the list
+can't be read or saved, the sign-in still succeeds, and the next setup read
+that can list it (**Check again**) saves it. A restart forgets that, so sign in
+again then. GitHub also lists an installation you only reach as a collaborator
+on one of its repositories.
+
+Each installation is one row, so you never paste an ID. Reads use every enabled
+installation, each with its own installation token, and the results are merged
+into one GitHub board. If one installation fails to read, the others still
+load, its last rows stay on the board, and the health response names it under
+`failedInstallations`. All the installations share the App's one private key,
+so a key that can't be read fails them all together: the dashboard then falls
+back to a saved token, and with none it reports GitHub as unreachable. A repo
+is read through one installation: if two see the same repo, the first one added
+keeps it. An action on a repo no installation has reported yet is refused with
+a 404. Right after you ask an organization owner to approve the App, `/setup`
+and Settings show it as waiting.
 
 **Keeping the list current.** Leave the App's own webhook off. Pointing it at
 the dashboard takes the dashboard's webhook URL and secret, and the dashboard

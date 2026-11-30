@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
@@ -86,6 +87,9 @@ type Deps struct {
 	skipped *skippedAvatars
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
+	// installationsPending says a sign-in could not list or save the account's
+	// installations, so a setup read still has to. Set by NewMux.
+	installationsPending *atomic.Bool
 
 	// Database and Dashboard back GET /readyz. Either may be nil, in which
 	// case that check is skipped.
@@ -154,6 +158,7 @@ type Deps struct {
 func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
+	deps.installationsPending = &atomic.Bool{}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", handleHealth)

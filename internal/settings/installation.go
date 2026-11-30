@@ -114,8 +114,9 @@ func listInstallations(ctx context.Context, q queryer) ([]Installation, error) {
 
 // SaveInstallation adds an installation, or updates the account of the one
 // with the same ID in place. A row that exists keeps its status and whether it
-// is enabled. A blank Status means InstallationConnected. It makes the settings
-// row if there is none, since Get reads no installation without it.
+// is enabled. A blank Status means InstallationConnected, and a new suspended
+// one starts disabled. It makes the settings row if there is none, since Get
+// reads no installation without it.
 func (s *Store) SaveInstallation(ctx context.Context, in Installation) error {
 	if _, err := s.db.ExecContext(ctx,
 		`INSERT OR IGNORE INTO settings (id, updated_at) VALUES (1, ?)`, time.Now().UTC()); err != nil {
@@ -133,10 +134,10 @@ func upsertInstallation(ctx context.Context, q queryer, in Installation) error {
 
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO github_app_installations (installation_id, account_login, enabled, status, position)
-		VALUES (?, ?, 1, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM github_app_installations))
+		VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM github_app_installations))
 		ON CONFLICT (installation_id) DO UPDATE SET
 			account_login = excluded.account_login`,
-		in.ID, in.AccountLogin, status)
+		in.ID, in.AccountLogin, status != InstallationSuspended, status)
 	if err != nil {
 		return fmt.Errorf("settings: save installation: %w", err)
 	}
