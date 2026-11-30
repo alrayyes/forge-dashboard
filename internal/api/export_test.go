@@ -16,6 +16,7 @@ var (
 	RecoverPanics    = recoverPanics
 
 	BotActionNotOffered = botActionNotOffered
+	SettleFromDelivery  = settleFromDelivery
 
 	StaticFiles = staticFiles
 )

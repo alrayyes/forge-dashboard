@@ -41,6 +41,7 @@ func TestWebhook_RecordsTheEventClassPerRepo(t *testing.T) {
 	}
 	send("checked", "check_run")
 	send("chatty", "issue_comment")
+	send("pulls", "pull_request")
 
 	seen := func(repo string, class dashboard.EventClass) bool {
 		_, ok := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/"+repo, class)
@@ -49,6 +50,8 @@ func TestWebhook_RecordsTheEventClassPerRepo(t *testing.T) {
 	}
 	require.Eventually(t, func() bool { return seen("checked", dashboard.EventClassCheck) }, time.Second, 5*time.Millisecond, "a check_run delivery marks checks seen")
 	require.Eventually(t, func() bool { return seen("chatty", dashboard.EventClassOther) }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return seen("pulls", dashboard.EventClassPullRequest) }, time.Second, 5*time.Millisecond,
+		"the class the adapter read is the one recorded")
 	assert.False(t, seen("chatty", dashboard.EventClassCheck), "a comment delivery must not mark checks seen")
 
 	_, shaSeen := service.LastCheckDelivery(dashboard.ForgeGitHub, "alrayyes/checked", headSHA)
