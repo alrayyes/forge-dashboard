@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.148.0](https://github.com/alrayyes/forge-dashboard/compare/v9.147.1...v9.148.0) (2026-11-30)
+
+
+### Features
+
+* **settings:** disconnect GitHub or Forgejo from Connections ([#5326](https://github.com/alrayyes/forge-dashboard/issues/5326)) ([5d53359](https://github.com/alrayyes/forge-dashboard/commit/5d5335964672141a2460aa584569c0786c784824))
+
 ## [9.147.1](https://github.com/alrayyes/forge-dashboard/compare/v9.147.0...v9.147.1) (2026-11-30)
 
 
