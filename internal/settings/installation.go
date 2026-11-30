@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dbmigrate"
 )
@@ -113,8 +114,14 @@ func listInstallations(ctx context.Context, q queryer) ([]Installation, error) {
 
 // SaveInstallation adds an installation, or updates the account of the one
 // with the same ID in place. A row that exists keeps its status and whether it
-// is enabled. A blank Status means InstallationConnected.
+// is enabled. A blank Status means InstallationConnected. It makes the settings
+// row if there is none, since Get reads no installation without it.
 func (s *Store) SaveInstallation(ctx context.Context, in Installation) error {
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT OR IGNORE INTO settings (id, updated_at) VALUES (1, ?)`, time.Now().UTC()); err != nil {
+		return fmt.Errorf("settings: save installation: %w", err)
+	}
+
 	return upsertInstallation(ctx, s.db, in)
 }
 
