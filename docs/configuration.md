@@ -351,8 +351,10 @@ To use it:
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
    results; plus **Administration (Read-only)** for the events that report a
-   branch rule changing; Metadata (read) comes along automatically. (GitHub also
-   has an _organization_ Webhooks permission; that is not the one.) An
+   branch rule changing; plus **Workflows (Read and write)**, optional, for
+   **Update branch** on a pull request that changes files under
+   `.github/workflows/`; Metadata (read) comes along automatically. (GitHub
+   also has an _organization_ Webhooks permission; that is not the one.) An
    installation has no role on a repo, so the dashboard tries a repo
    wherever listing its webhooks works. That proves read access only; write
    is confirmed when it creates one. If you add or change
