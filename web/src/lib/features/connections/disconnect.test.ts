@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { disconnect, recheck, savedFields } from './disconnect';
+import { disconnect, follow, recheck, savedFields } from './disconnect';
 
 const linked = {
   githubOAuthConnected: true,
@@ -139,52 +139,201 @@ describe('disconnect', () => {
 // Before the Save that follows a failed disconnect.
 describe('recheck', () => {
   const read = (settings: unknown) => server(noContent(), settings).fetcher;
+  const both = ['github', 'forgejo'] as const;
 
   test('nothing to trust: not read', async () => {
-    expect(await recheck('forgejo', linked, read('lost'))).toEqual({
+    expect(await recheck(['forgejo'], linked, read('lost'))).toEqual({
       kind: 'unread',
     });
     const broken = async () => status(500);
-    expect(await recheck('forgejo', linked, broken)).toEqual({
+    expect(await recheck(['forgejo'], linked, broken)).toEqual({
       kind: 'unread',
     });
+  });
+
+  // A Save waits on this read, with every other write held off.
+  test('a read that never answers is given up on', async () => {
+    const hangs = (_: string, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error()));
+      });
+    const gaveUp = new AbortController();
+    const answer = recheck(['forgejo'], linked, hangs, gaveUp.signal);
+    gaveUp.abort();
+    expect(await answer).toEqual({ kind: 'unread' });
+  });
+
+  test('and it sets a time limit of its own', async () => {
+    const { calls, fetcher } = server(noContent(), linked);
+    await recheck(['forgejo'], linked, fetcher);
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   test('401 is a session that ended', async () => {
     const ended = async () => status(401);
-    expect(await recheck('forgejo', linked, ended)).toEqual({
+    expect(await recheck(['forgejo'], linked, ended)).toEqual({
       kind: 'signed-out',
     });
   });
 
-  test('the forge is as it was, whatever else changed', async () => {
+  test('the doubted forges are as they were, whatever else changed', async () => {
     const now = { ...linked, githubUsername: 'someone-else' };
-    expect(await recheck('forgejo', linked, read(now))).toEqual({
+    expect(await recheck(['forgejo'], linked, read(now))).toEqual({
       kind: 'unchanged',
     });
   });
 
-  test('gone after all: removed, and nobody confirmed a revocation', async () => {
-    expect(await recheck('forgejo', linked, read(forgejoGone))).toEqual({
+  test('names each doubted forge that changed, partly or wholly', async () => {
+    const now = { ...githubGone, forgejoTokenSet: false };
+    expect(await recheck(both, linked, read(now))).toEqual({
       kind: 'changed',
-      removed: true,
-      settings: forgejoGone,
-      revokeUnconfirmed: false,
+      settings: now,
+      forges: ['github', 'forgejo'],
     });
-    expect(await recheck('github', linked, read(githubGone))).toMatchObject({
-      removed: true,
-      revokeUnconfirmed: true,
+  });
+});
+
+describe('follow', () => {
+  // One answer can carry news of both: all of it lands on the form at once.
+  test('every forge the server changed has its fields follow', () => {
+    const neither = {
+      ...githubGone,
+      forgejoOAuthConnected: false,
+      forgejoTokenSet: false,
+      forgejoUsername: '',
+      forgejoUrl: '',
+    };
+    expect(follow(linked, neither, [], 'github').fields).toEqual({
+      githubToken: '',
+      githubUsername: '',
+      githubAppInstallationId: '',
+      forgejoToken: '',
+      forgejoUsername: '',
+      forgejoUrl: '',
     });
   });
 
-  test('partly gone is a change that removed nothing', async () => {
-    const now = { ...linked, forgejoTokenSet: false };
-    expect(await recheck('forgejo', linked, read(now))).toEqual({
-      kind: 'changed',
-      removed: false,
-      settings: now,
+  test('an answer that changed nothing touches no field', () => {
+    expect(follow(linked, linked, ['github', 'forgejo'])).toEqual({
+      fields: {},
+      gone: [],
       revokeUnconfirmed: false,
     });
+  });
+
+  test('a doubted forge found gone is settled, GitHub unconfirmed', () => {
+    expect(follow(linked, githubGone, ['github'])).toMatchObject({
+      gone: ['github'],
+      revokeUnconfirmed: true,
+    });
+    expect(follow(linked, forgejoGone, ['forgejo'])).toMatchObject({
+      gone: ['forgejo'],
+      revokeUnconfirmed: false,
+    });
+    const token = { ...linked, githubOAuthConnected: false };
+    expect(follow(token, githubGone, ['github']).revokeUnconfirmed).toBe(false);
+  });
+});
+
+// Save never sends a value the server has removed, whatever order two
+// disconnects, their late finishes and the Saves come in.
+describe('two forges', () => {
+  type Name = 'github' | 'forgejo';
+  type Answer = 'done' | 'lost' | 'refused';
+  const gone = { github: githubGone, forgejo: forgejoGone };
+  const keys = {
+    github: ['githubUsername', 'githubAppInstallationId'],
+    forgejo: ['forgejoUsername', 'forgejoUrl'],
+  } as const;
+
+  async function play(
+    order: Name[],
+    answers: Answer[],
+    // When each lost one finishes: before the second disconnect, before the
+    // first Save, or before the second.
+    finishes: number[],
+  ) {
+    let held: typeof linked = { ...linked };
+    const remove = (forge: Name) => {
+      const empty = Object.fromEntries(
+        Object.entries(gone[forge]).filter(([key]) => key.startsWith(forge)),
+      );
+      held = { ...held, ...empty };
+    };
+    const form: Record<string, unknown> = {
+      githubUsername: linked.githubUsername,
+      githubAppInstallationId: String(linked.githubAppInstallationId),
+      forgejoUsername: linked.forgejoUsername,
+      forgejoUrl: linked.forgejoUrl,
+    };
+    let known = { ...linked };
+    const doubted = new Set<Name>();
+    const take = (after: typeof linked, removed?: Name) => {
+      const taken = follow(known, after, doubted, removed);
+      known = after;
+      Object.assign(form, taken.fields);
+      for (const forge of taken.gone) doubted.delete(forge);
+    };
+    const late: [number, Name][] = [];
+    const finish = (at: number) => {
+      for (const [when, forge] of late) if (when === at) remove(forge);
+    };
+    const fetcher =
+      (answer: Answer) => async (url: string, i?: RequestInit) => {
+        if (i?.method !== 'DELETE') return Response.json(held);
+        if (answer === 'refused') return status(500);
+        if (answer === 'lost') throw new TypeError('network');
+        remove(url.endsWith('github') ? 'github' : 'forgejo');
+        return noContent();
+      };
+
+    for (const [turn, forge] of order.entries()) {
+      if (turn === 1) finish(0);
+      const answer = answers[turn] as Answer;
+      if (answer === 'lost') late.push([finishes[turn] as number, forge]);
+      const result = await disconnect(forge, known, fetcher(answer));
+      if (result.kind === 'signed-out') throw new Error('signed out');
+      if (result.kind === 'removed') doubted.delete(forge);
+      else doubted.add(forge);
+      if (result.settings)
+        take(result.settings, result.kind === 'removed' ? forge : undefined);
+    }
+
+    let sent = 0;
+    for (const at of [1, 2, 3]) {
+      finish(at);
+      const now = await recheck(doubted, known, fetcher('done'));
+      if (now.kind === 'changed') {
+        take(now.settings as typeof linked);
+        continue;
+      }
+      sent += 1;
+      for (const name of order)
+        for (const key of keys[name])
+          if (!held[key]) expect(form[key] || '').toBe('');
+    }
+    expect(sent).toBeGreaterThan(0);
+  }
+
+  const answers: Answer[] = ['done', 'lost', 'refused'];
+  const times = (answer: Answer) => (answer === 'lost' ? [0, 1, 2] : [0]);
+  const cases = (
+    [
+      ['github', 'forgejo'],
+      ['forgejo', 'github'],
+    ] as Name[][]
+  ).flatMap((order) =>
+    answers.flatMap((a) =>
+      answers.flatMap((b) =>
+        times(a).flatMap((at) =>
+          times(b).map((bt) => ({ order, given: [a, b], when: [at, bt] })),
+        ),
+      ),
+    ),
+  );
+
+  test.each(cases)('$order, answered $given, finishing $when', async (c) => {
+    await play(c.order, c.given, c.when);
   });
 });
 

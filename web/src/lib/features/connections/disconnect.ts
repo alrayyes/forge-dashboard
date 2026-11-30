@@ -18,12 +18,17 @@ export type DisconnectResult<S extends SavedConnection = SavedConnection> =
 // What a card hands the page: anything but being sent to sign in.
 export type Disconnected = Exclude<DisconnectResult, { kind: 'signed-out' }>;
 
+// How long a read of the settings may take. Writes are held off meanwhile.
+const READ_TIMEOUT_MS = 15_000;
+
 async function readSettings<S extends SavedConnection>(
   fetcher: Fetcher,
+  signal: AbortSignal = AbortSignal.timeout(READ_TIMEOUT_MS),
 ): Promise<S | null> {
   try {
     const res = await fetcher('/api/v1/settings', {
       headers: { Accept: 'application/json' },
+      signal,
     });
     if (!res.ok) return null;
     const body = await res.json();
@@ -121,12 +126,8 @@ export type Recheck<S extends SavedConnection = SavedConnection> =
   | { kind: 'unread' }
   | { kind: 'signed-out' }
   | { kind: 'unchanged' }
-  | {
-      kind: 'changed';
-      settings: S;
-      removed: boolean;
-      revokeUnconfirmed: boolean;
-    };
+  // `forges` are those in doubt that are no longer as they were.
+  | { kind: 'changed'; settings: S; forges: Forge[] };
 
 const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
   github: [
@@ -147,28 +148,24 @@ const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
 // the form still holds would then put the connection back. So the page reads
 // again before saving.
 export async function recheck<S extends SavedConnection>(
-  forge: Forge,
+  doubted: Iterable<Forge>,
   before: S,
   fetcher: Fetcher = fetch,
+  signal?: AbortSignal,
 ): Promise<Recheck<S>> {
   let status = 0;
   const now = await readSettings<S>(async (url, init) => {
     const res = await fetcher(url, init);
     status = res.status;
     return res;
-  });
+  }, signal);
   if (status === 401) return { kind: 'signed-out' };
   if (!now) return { kind: 'unread' };
-  if (KEPT[forge].every((key) => before[key] === now[key]))
-    return { kind: 'unchanged' };
-  const removed = !hasSaved(forge, now);
-  return {
-    kind: 'changed',
-    settings: now,
-    removed,
-    revokeUnconfirmed:
-      removed && forge === 'github' && before.githubOAuthConnected,
-  };
+  const forges = [...doubted].filter((forge) =>
+    KEPT[forge].some((key) => before[key] !== now[key]),
+  );
+  if (forges.length === 0) return { kind: 'unchanged' };
+  return { kind: 'changed', settings: now, forges };
 }
 
 // The Settings form's fields for a forge.
@@ -206,4 +203,31 @@ export function savedFields(
     if (changed('forgejoUrl')) out.forgejoUrl = after.forgejoUrl;
   }
   return out;
+}
+
+// What an answer from the server means for the page. `before` is what the page
+// last heard, and the form holds what came with it, so every answer is applied
+// to both forges at once: moving one on without the other would leave a stale
+// field that no later read could tell from a current one.
+export function follow(
+  before: SavedConnection | null,
+  after: SavedConnection,
+  doubted: Iterable<Forge>,
+  // The forge a disconnect has just removed.
+  removed?: Forge,
+): { fields: ConnectionFields; gone: Forge[]; revokeUnconfirmed: boolean } {
+  const wiped = (forge: Forge) =>
+    forge === removed ||
+    (before !== null && hasSaved(forge, before) && !hasSaved(forge, after));
+  const gone = [...doubted].filter((forge) => !hasSaved(forge, after));
+  return {
+    fields: {
+      ...savedFields('github', wiped('github'), before, after),
+      ...savedFields('forgejo', wiped('forgejo'), before, after),
+    },
+    gone,
+    // Gone with nobody to say so, so nobody confirmed a revocation either.
+    revokeUnconfirmed:
+      gone.includes('github') && Boolean(before?.githubOAuthConnected),
+  };
 }

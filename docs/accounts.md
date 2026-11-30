@@ -295,7 +295,8 @@ that Forge Board can't revoke the access you granted.
   first. If it can't check, or something has changed since, it saves nothing
   and says so.
 - The form's fields for that forge are emptied, so a later **Save** can't put
-  anything back. Edits elsewhere in the form stay unsaved.
+  anything back. The same goes for a removal that shows up later, whichever
+  button turned it up. Edits elsewhere in the form stay unsaved.
 - If GitHub can't confirm that it revoked the grant, the card says the link was
   removed all the same, and where to revoke the App yourself: GitHub's
   **Settings, Applications, Authorized GitHub Apps**.

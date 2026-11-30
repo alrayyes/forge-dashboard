@@ -35,7 +35,9 @@
     parseSignInReturn,
     recheck,
     rememberRevokeUnconfirmed,
-    savedFields,
+    follow,
+    type Forge,
+    FORGE_NAMES,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
   import { readSetupFacts } from "#lib/setup.js";
@@ -177,7 +179,6 @@
 
   // One write at a time: a Save, or one forge's disconnect. Either could put
   // back what the other removes.
-  type Forge = "github" | "forgejo";
   let disconnecting = $state<Forge | null>(null);
   // A disconnect that seemed to fail may have happened since, so a Save reads
   // the server again first.
@@ -189,13 +190,11 @@
   let revokeFoundLater = $state(false);
 
   // The form has to follow the server: a field left as it was would put the
-  // value back on the next Save. Edits to anything else stay unsaved.
-  function followServer(
-    forge: Forge,
-    removed: boolean,
-    after: SettingsResponse,
-  ) {
-    const fields = savedFields(forge, removed, savedSettings, after);
+  // value back on the next Save. Edits to anything else stay unsaved. Every
+  // answer from the server comes through here, whatever asked for it.
+  function followServer(after: SettingsResponse, removed?: Forge) {
+    const taken = follow(savedSettings, after, doubted, removed);
+    const { fields } = taken;
     savedSettings = after;
     githubToken = fields.githubToken ?? githubToken;
     githubUsername = fields.githubUsername ?? githubUsername;
@@ -209,6 +208,11 @@
     forgejoTokenSet = after.forgejoTokenSet;
     skippedAvatarHostList = skippedAvatarHosts(after);
     rememberSaved(fields);
+    for (const forge of taken.gone) doubted.delete(forge);
+    if (taken.revokeUnconfirmed) {
+      githubRevokeUnconfirmed = true;
+      revokeFoundLater = true;
+    }
     fieldErrors = {};
   }
 
@@ -217,7 +221,7 @@
     if (removed) doubted.delete(forge);
     else doubted.add(forge);
     const after = result.settings as SettingsResponse | null;
-    if (after) followServer(forge, removed, after);
+    if (after) followServer(after, removed ? forge : undefined);
     loadSetupFacts();
     if (result.kind !== "removed") return;
     githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
@@ -234,31 +238,24 @@
   // Whether the form still matches the server where a disconnect is in doubt.
   // When not, it says why and nothing is saved.
   async function readBeforeSaving(): Promise<boolean> {
-    for (const forge of doubted) {
-      if (!savedSettings) break;
-      const now = await recheck(forge, savedSettings);
-      if (now.kind === "unchanged") continue;
-      if (now.kind === "signed-out") {
-        window.location.href = "/login.html";
-        return false;
-      }
-      statusKind = "error";
-      if (now.kind === "unread") {
-        status =
-          "Could not check what is still saved, so nothing was saved. Try again.";
-        return false;
-      }
-      followServer(forge, now.removed, now.settings as SettingsResponse);
-      if (now.removed) doubted.delete(forge);
-      if (now.revokeUnconfirmed) {
-        githubRevokeUnconfirmed = true;
-        revokeFoundLater = true;
-      }
-      loadSetupFacts();
-      status = `What is saved for ${forge === "github" ? "GitHub" : "Forgejo"} changed on the server, so nothing was saved. Check the fields, then save.`;
+    if (!doubted.size || !savedSettings) return true;
+    const now = await recheck(doubted, savedSettings);
+    if (now.kind === "unchanged") return true;
+    if (now.kind === "signed-out") {
+      window.location.href = "/login.html";
       return false;
     }
-    return true;
+    statusKind = "error";
+    if (now.kind === "unread") {
+      status =
+        "Could not check what is still saved, so nothing was saved. Try again.";
+      return false;
+    }
+    followServer(now.settings as SettingsResponse);
+    loadSetupFacts();
+    const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
+    status = `What is saved for ${changed.join(" and ")} changed on the server, so nothing was saved. Check the fields, then save.`;
+    return false;
   }
 
   let renovateRebaseLabel = $state("");
@@ -606,14 +603,10 @@
       })
       .then((data) => {
         if (!data) return;
-        savedSettings = data;
-        githubTokenSet = data.githubTokenSet;
+        followServer(data);
         githubAppInstallationId = data.githubAppInstallationId
           ? String(data.githubAppInstallationId)
           : "";
-        githubAppConfigured = data.githubAppConfigured;
-        forgejoTokenSet = data.forgejoTokenSet;
-        skippedAvatarHostList = skippedAvatarHosts(data);
         // The token fields never get pre-filled with a real value, so
         // they're cleared after a successful save rather than left
         // showing whatever was just typed — the "Configured" badge is
