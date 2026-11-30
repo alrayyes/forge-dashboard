@@ -1,6 +1,8 @@
 package dashboard_test
 
 import (
+	"bytes"
+	"log/slog"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,6 +49,29 @@ func TestServiceCountsUnknownEvents(t *testing.T) {
 
 	assert.Equal(t, 2, s.UnknownEventCount(dashboard.ForgeGitHub, "release", "new"))
 	assert.Zero(t, s.UnknownEventCount(dashboard.ForgeForgejo, "release", "new"))
+}
+
+// Not parallel: it takes the default logger.
+func TestServiceLogsAnUnknownEventOnce(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	s := dashboard.NewService(0)
+
+	for range 3 {
+		s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: "release", Action: "new"})
+	}
+	for i := range 200 {
+		s.CountUnknownEvent(dashboard.ForgeGitHub, &dashboard.UnknownEvent{Event: "e" + strconv.Itoa(i)})
+	}
+	s.CountUnknownEvent(dashboard.ForgeForgejo, &dashboard.UnknownEvent{Event: "late"})
+
+	assert.Equal(t, 1, strings.Count(logs.String(), "event=release action=new"))
+	assert.Equal(t, 1, strings.Count(logs.String(), "forge=github event=other"))
+	assert.Equal(t, 1, strings.Count(logs.String(), "forge=forgejo event=other"))
+	// 100 told apart, and one line for each forge's others.
+	assert.Equal(t, 102, strings.Count(logs.String(), "webhook event not declared"))
 }
 
 // The event name is a header, which nothing signs, so the count is bounded in

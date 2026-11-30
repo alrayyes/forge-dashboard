@@ -83,8 +83,11 @@ type unknownEventKey struct {
 	event, action string
 }
 
-// CountUnknownEvent counts and logs a delivery nothing declares. A nil event is
-// a declared one, and is not counted.
+// CountUnknownEvent counts a delivery nothing declares, and logs each different
+// one the first time only: anyone replaying a delivery can name it in the header
+// as they like. Past maxUnknownEvents different ones, each forge's further new
+// ones are counted and logged together as "other". A nil event is a declared
+// one, and is not counted.
 func (s *Service) CountUnknownEvent(forge Forge, e *UnknownEvent) {
 	if e == nil {
 		return
@@ -99,13 +102,18 @@ func (s *Service) CountUnknownEvent(forge Forge, e *UnknownEvent) {
 		key = unknownEventKey{forge: forge, event: otherUnknownEvents}
 	}
 	s.unknownEvents[key]++
-	count := s.unknownEvents[key]
+	first := s.unknownEvents[key] == 1
 	s.mu.Unlock()
 
-	slog.Warn("webhook event not declared, fetching as before", "forge", forge, "event", key.event, "action", key.action, "count", count)
+	if first {
+		slog.Warn("webhook event not declared, fetching as before", "forge", forge, "event", key.event, "action", key.action)
+	}
 }
 
-// UnknownEventCount is how many deliveries of an undeclared event have arrived.
+// UnknownEventCount is how many deliveries of an undeclared event have arrived
+// since the process started. Only tests read it so far: serving the count would
+// change the API. It is how they tell a delivery was counted, the log naming it
+// only once.
 func (s *Service) UnknownEventCount(forge Forge, event, action string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

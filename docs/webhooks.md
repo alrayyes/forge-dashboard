@@ -234,11 +234,18 @@ Each adapter declares what every event and action of its forge does: it is read
 into what changed, fetched for, or ignored with a reason. A delivery of an event
 or action that isn't declared, one a forge has added since for instance, is
 never skipped or narrowed because of what its body seems to say. It refreshes
-the repository it names, or everything, and the log says
-`webhook event not declared, fetching as before` with the event, the action and
-how many have arrived since the dashboard started. The one exception is an
+the repository it names, or everything. The one exception is an
 installation delivery with an unknown action, which changes no installation and
 is only logged.
+
+The log says `webhook event not declared, fetching as before` with the forge,
+event and action, once for each different one: the first time it arrives since
+the dashboard started. Later ones are counted in memory but not logged, and
+nothing shows the count. The event name comes from a header the signature doesn't
+cover, so each name is cut to 64 bytes and only 100 different ones are told
+apart, across both forges. After that, every further new one is logged as
+`event=other` with an empty action, once for each forge, and its own name never
+reaches the log. Restarting the dashboard starts over.
 
 ## How a delivery is verified
 
