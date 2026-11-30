@@ -169,7 +169,14 @@
     await followSetup();
   }
 
+  // Settled by the first settings read, which sets what counts as saved.
+  let firstReadDone = () => {};
+  const firstRead = new Promise<void>((done) => {
+    firstReadDone = done;
+  });
+
   async function followSetup() {
+    await firstRead;
     const before = savedSettings;
     try {
       const res = await fetch("/api/v1/settings", {
@@ -179,17 +186,11 @@
       const after: SettingsResponse | null = res.ok ? await res.json() : null;
       if (typeof after?.githubTokenSet !== "boolean") return;
       // A Save or a disconnect since then knows better than this answer.
-      if (saving || disconnecting || (before && savedSettings !== before))
-        return;
-      if (savedSettings) {
-        // This answers no Save, so what the last one refused still stands.
-        const refused = fieldErrors;
-        followServer(after);
-        fieldErrors = refused;
-      }
-      // The first read is still out: it fills only what is empty.
-      else if (!githubAppInstallationId && after.githubAppInstallationId)
-        githubAppInstallationId = String(after.githubAppInstallationId);
+      if (saving || disconnecting || savedSettings !== before) return;
+      // This answers no Save, so what the last one refused still stands.
+      const refused = fieldErrors;
+      followServer(after);
+      fieldErrors = refused;
     } catch {
       // The form keeps what it last heard.
     }
@@ -1310,6 +1311,7 @@
           savedTitles = new Set(issueSettings.ignoredTitles);
         }
         savedSnapshots = loadedSnapshots(data);
+        firstReadDone();
         // Just the control's own displayed value — (app)/+layout.svelte's
         // syncThemeFromServer already applies the theme itself and syncs
         // the cookie on every page, this one included. Skipped while a

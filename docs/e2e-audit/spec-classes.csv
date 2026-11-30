@@ -293,7 +293,7 @@ search-box-clear.spec.ts,7.899,6,5,A,,1.3
 search-single-row.spec.ts,16.916,8,4,A,,8.5
 segment-single-choice.spec.ts,30.241,22,18,A,,5.5
 settings-avatar-skipped.spec.ts,7.473,4,3,A,,1.9
-settings-connect.spec.ts,4.5,22,9,C,,2.7
+settings-connect.spec.ts,4.5,23,9,C,,2.7
 settings-control-border.spec.ts,1.061,2,2,A,,0.0
 settings-counts-after-save.spec.ts,9.331,6,2,C,,6.2
 settings-field-buttons-inside.spec.ts,70.579,1,1,A,,0.0

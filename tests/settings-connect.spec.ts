@@ -1144,14 +1144,15 @@ for (const when of [
       await page.getByRole('button', { name: 'Check again' }).click();
     } else if (when === 'while the page loads') release();
 
-    await expect(
-      page.locator('input[name="githubAppInstallationId"]'),
-    ).toHaveValue('100');
     if (early) {
+      await expect.poll(() => installationId).toBe(100);
       await expect(save).toBeDisabled();
       release();
       await expect(save).toBeEnabled();
     }
+    await expect(
+      page.locator('input[name="githubAppInstallationId"]'),
+    ).toHaveValue('100');
     await expect(unsaved).toHaveValue('not-yet-saved');
     await save.click();
 
@@ -1315,3 +1316,81 @@ test('a refused field keeps its error through Check again', async ({
 
   await expect(refused).toBeVisible();
 });
+
+// What a followed setup read brought in is the server's, so a sign-in doesn't
+// ask about it. What was typed meanwhile still counts as unsaved.
+for (const when of [
+  'on Check again',
+  'before the first settings read answers',
+] as const) {
+  test(`an installation a setup read saves ${when} isn't an unsaved change`, async ({
+    page,
+  }) => {
+    const early = when === 'before the first settings read answers';
+    let canList = early;
+    let installationId = 0;
+    await page.route(
+      (url) => url.pathname === '/api/v1/setup',
+      (route) => {
+        if (canList) installationId = 100;
+        return route.fulfill({
+          json: {
+            ...notInstalled,
+            github: {
+              ...notInstalled.github,
+              installations: canList
+                ? [{ id: 100, accountLogin: 'octo-demo', saved: true }]
+                : [],
+              installationsUnavailable: !canList,
+            },
+          },
+        });
+      },
+    );
+    let reads = 0;
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/settings',
+      async (route) => {
+        reads += 1;
+        const first = reads === 1;
+        const response = await route.fetch();
+        const json = {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          githubOAuthConnected: true,
+          githubLogin: 'octo-demo',
+          githubAppConfigured: true,
+          githubAppInstallationId: early && first ? 0 : installationId,
+        };
+        if (early && first) await held;
+        await route.fulfill({ json });
+      },
+    );
+
+    await page.goto('/settings.html#behaviour');
+    // Filled in by the page's own script, so typing from here on is kept.
+    await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
+    await page.getByLabel('Renovate rebase label').fill('refresh');
+    if (early) {
+      await expect.poll(() => installationId).toBe(100);
+      release();
+    }
+    await page.goto('/settings.html#connections');
+    if (!early) {
+      await page.waitForLoadState('networkidle');
+      canList = true;
+      await page.getByRole('button', { name: 'Check again' }).click();
+    }
+    await expect(
+      page.locator('input[name="githubAppInstallationId"]'),
+    ).toHaveValue('100');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Sign in again to GitHub' }).click();
+
+    await expect(discards(page, 'Behaviour')).toBeVisible();
+  });
+}
