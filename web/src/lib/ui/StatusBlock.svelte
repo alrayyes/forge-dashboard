@@ -2,10 +2,10 @@
 @component
 What is inside a pull request's status block, on a row and in the details
 dialog: an icon and, in words, what the pull request is waiting on or blocked
-by (#1375), with what to do next. The block itself is the board's, which gives
-it its classes and moves it between a row's cells. The slot under the words is
-empty here; the board appends the button that clears the warning (#1943). It
-is all drawn once, from plain values.
+by (#1375), with what to do next. The box around it, with its classes, is the
+caller's: a row's status cell, or the board for the dialog. The slot under the
+words is empty here; the button that clears the warning, which the board
+builds, goes into it (#1943). It is all drawn once, from plain values.
 -->
 <script lang="ts">
   interface Props {

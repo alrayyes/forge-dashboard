@@ -1375,7 +1375,7 @@
 
     function dialogStatus(item: PullRequestItem): HTMLElement | null {
       if (isSettled(item)) return null;
-      const status = statusArea(item, headerParts, false);
+      const status = dialogStatusArea(item);
       const armed = autoMergeDetails(item, status);
       if (!armed || !status) return armed ?? status;
       const both = el("div");
@@ -1421,19 +1421,14 @@
     }
 
     // ---- stacked pull requests (#861) ----
-    // The block is the board's, because placeNotes moves it between the title
-    // cell and the band under the row. The rows feature draws what is in it,
-    // and lets go of that with the row.
-    function stackBlock(item: PullRequestItem): HTMLElement {
-      const info = el("div", "stack-info");
+    function stackLines(item: PullRequestItem) {
       const { stack } = item;
-      if (!stack) return info;
-      rowCells.drawStack(info, {
+      if (!stack) return null;
+      return {
         item: { ...item, stack },
         listId: `stack-members-${domSafeId(prKey(item))}`,
         members: Stacks.stackMembers(item, dashboard.pulls),
-      });
-      return info;
+      };
     }
 
     // What the details header and the Rebase all strip draw with components.
@@ -2845,27 +2840,9 @@
       }, 0);
     };
 
-    // On a list wide enough for the one-line row (#4502) the attribute chips
-    // and the status note sit under the title, so the status cell is three
-    // fixed slots. Anywhere else they stay in the status cell, where the
-    // narrower layouts have always had room for them. The width is the one
-    // the stylesheet's container query measures, root font size included.
-    const notePlacements = new WeakMap<
-      HTMLElement,
-      {
-        cluster: HTMLElement;
-        area: HTMLElement | null;
-        ciSlot: HTMLElement;
-        waitSlot: HTMLElement;
-        titleCell: HTMLElement;
-        // The stack chip and its note, where the row has them (#4775).
-        row: HTMLElement;
-        stack: HTMLElement | null;
-        // Holds the stack block and the stacked reason side by side above a
-        // phone, so the row grows by one band and not two (#4775).
-        band: HTMLElement | null;
-      }
-    >();
+    // Whether the list is wide enough for the one-line row (#4502). The width
+    // is the one the stylesheet's container query measures, root font size
+    // included.
     function oneLineList(): boolean {
       const list = document.getElementById("pr-rows");
       if (!list) return false;
@@ -2880,41 +2857,8 @@
         (Number.parseFloat(style.paddingRight) || 0);
       return inner >= Math.max(1191, 74.5 * rem);
     }
-    // The chips are under the title on the one-line row and on the phone
-    // card; the status note only on the one-line row, since on a phone it
-    // stays below the pills, on the side of the pill the waiting chip is on.
     function onPhone(): boolean {
       return window.matchMedia("(width <= 760px)").matches;
-    }
-    function placeNotes(statusCell: HTMLElement, oneLine: boolean) {
-      const parts = notePlacements.get(statusCell);
-      if (!parts) return;
-      // The stack note is a sentence: on a wider screen it sits under the
-      // row across its title and status tracks, where it reads at a measure
-      // of its own instead of in the narrow title track. On a phone the
-      // title cell is as wide as the card, so it stays there (#4775).
-      const stackedArea =
-        parts.area?.classList.contains("status-area-stacked") ?? false;
-      if (parts.stack && parts.band) {
-        const focused = parts.stack.contains(document.activeElement)
-          ? (document.activeElement as HTMLElement)
-          : null;
-        if (onPhone()) {
-          parts.titleCell.appendChild(parts.stack);
-          parts.band.remove();
-        } else {
-          parts.band.appendChild(parts.stack);
-          if (stackedArea && parts.area) parts.band.appendChild(parts.area);
-          parts.row.appendChild(parts.band);
-        }
-        focused?.focus();
-      }
-      if (oneLine || onPhone()) parts.titleCell.appendChild(parts.cluster);
-      else parts.ciSlot.after(parts.cluster);
-      if (!parts.area) return;
-      if (stackedArea && parts.band && !onPhone()) return;
-      if (oneLine) parts.titleCell.appendChild(parts.area);
-      else statusCell.insertBefore(parts.area, parts.waitSlot);
     }
     // Building a row must not read layout: a read there lays the page out in
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
@@ -2922,11 +2866,9 @@
     // measures once the list is laid out, before the next paint.
     let oneLineKnown = false;
     function placeAllNotes() {
-      const oneLine = oneLineKnown;
-      for (const cell of document.querySelectorAll<HTMLElement>(
-        "#pr-rows .row .status-cell",
-      ))
-        placeNotes(cell, oneLine);
+      const layout = { oneLine: oneLineKnown, phone: onPhone() };
+      for (const row of document.querySelectorAll<HTMLElement>("#pr-rows .row"))
+        rowCells.placeNotes(row, layout);
     }
 
     function buildRow(
@@ -2942,15 +2884,13 @@
       row.dataset.prKey = prKey(pr);
 
       const mergeAction = mergeActionCell(pr);
-      // Where the attribute chips go is placeNotes' call, once the row is
-      // built (#4502).
-      const clusterEl = el("div", "attr-cluster");
-      rowCells.drawChips(clusterEl, attributeChips(pr, view !== "bots", true));
+      const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
       // nothing else on the row has anything left to do.
       const settledRow = isSettled(pr);
       // What it is waiting on, in its own place above the actions (#1375).
-      const statusAreaEl = settledRow ? null : statusArea(pr, rowCells);
+      const status = settledRow ? null : statusModel(pr, true);
+      const fix = status?.fix ? statusFixCell(pr) : null;
       // A wait the pill has already seen end keeps a chip too, saying it
       // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
       // A queued action (Update branch at the rate-limit reset) keeps its
@@ -2985,8 +2925,9 @@
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queueCell = armed ? null : queueActionCell(pr);
 
-      const { titleCell, statusCell, ciSlot, waitSlot, bar } =
-        rowCells.drawPullRequestRow(row, {
+      const { titleCell, statusCell } = rowCells.drawPullRequestRow(
+        row,
+        {
           item: pr,
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
@@ -3011,8 +2952,10 @@
           // Cancel button, which the "Cancelling" chip replaces while the
           // request runs.
           armed,
-          actions: !!(rowAction || update || rowCancel),
           blockedReason: stoppedBlockedReason(pr),
+          chips,
+          status,
+          stack: stackLines(pr),
           closeLock,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
@@ -3025,40 +2968,22 @@
             triggerId: `review-pill-${domSafeId(prKey(pr))}`,
             onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
           },
-        });
+        },
+        {
+          wait: rowWait,
+          actions: [rowAction, rowCancel, rebase, update].filter(
+            (cell) => cell !== null,
+          ),
+          queue: queueCell,
+          fix,
+        },
+        { oneLine: oneLineKnown, phone: onPhone() },
+      );
       // The row's main keyboard target says why a marked row is earlier data.
       if (isEarlierData(pr.status))
         titleCell
           .querySelector("button.title")
           ?.setAttribute("aria-describedby", earlierWhyId(pr));
-      // The action area's slot: the waiting chip lives here. The slot
-      // takes room only while a chip is in it (#4590). It follows the
-      // status in the markup, and on a phone and a narrow list that is the
-      // order on screen (#3264). On a list wide enough for the one-line row
-      // placeNotes moves the status area under the title, so a fix button
-      // in it (Update branch) takes Tab before the CI and comment pills.
-      // That matches the screen, and tests/pr-row-centering.spec.ts pins it.
-      if (rowWait) waitSlot.appendChild(rowWait);
-      // In a bar of its own: on a phone it is the card's last tier, after a
-      // divider; on a wider screen the bar adds no box of its own.
-      if (rowAction) bar?.appendChild(rowAction);
-      if (rowCancel) bar?.appendChild(rowCancel);
-      if (rebase) bar?.appendChild(rebase);
-      if (update) bar?.appendChild(update);
-      if (queueCell) statusCell.appendChild(queueCell);
-      const stackEl = pr.stack ? stackBlock(pr) : null;
-      notePlacements.set(statusCell, {
-        cluster: clusterEl,
-        area: statusAreaEl,
-        ciSlot,
-        waitSlot,
-        titleCell,
-        row,
-        stack: stackEl,
-        band: stackEl ? el("div", "stack-band") : null,
-      });
-      // Puts the cluster, the status area and the stack block in their places.
-      placeNotes(statusCell, oneLineKnown);
       dedupeRetryButtons(statusCell);
       feedbackUI.decorateRow(row, prKey(pr));
       return row;
@@ -3833,43 +3758,49 @@
       return status;
     }
 
-    // The block is the board's own node, as placeNotes moves it. What is
-    // inside is drawn by `parts`, the rows' or the dialog's.
-    function statusArea(
-      item: PullRequestItem,
-      parts: Pick<typeof rowCells, "drawStatusBlock">,
-      withFix = true,
-    ): HTMLElement | null {
+    // What the status block is drawn from, on a row and in the dialog; null
+    // when there is nothing to say.
+    function statusModel(item: PullRequestItem, withFix: boolean) {
       const status = statusShown(item, withFix);
       if (!status) return null;
-      const area = el("div", "status-area");
-      // On a phone card a stopped auto-merge's text line already says it
-      // (#5088).
-      if (stoppedBlockedReason(item) !== null)
-        area.classList.add("status-area-said-on-phone");
-      // A stacked pull request's reason is a sentence, and the row gives it
-      // the width of the row (#4775).
-      if (status.code === "stacked") area.classList.add("status-area-stacked");
-      // The action that clears the warning sits under its words (#1943). The
-      // server names it; the row leaves its own copy out. The slot keeps the
-      // button's height while the server names an action, so the block keeps
-      // its size when the button goes (queued, hidden).
-      // An armed row's one button is Cancel auto-merge, so its warning is
-      // words only (#4971).
-      const slot = parts.drawStatusBlock(area, {
+      const claim = status.code === "conflict" ? stateClaim(item) : null;
+      return {
         // Merge is described by the words alone, never by the button beside
         // them.
         id: statusAreaId(item),
         message: status.message,
         next: status.next,
+        // The action that clears the warning sits under its words (#1943).
+        // The server names it; the row leaves its own copy out. The slot
+        // keeps the button's height while the server names an action, so the
+        // block keeps its size when the button goes (queued, hidden). An
+        // armed row's one button is Cancel auto-merge, so its warning is
+        // words only (#4971).
         fix:
           withFix && !!status.action && !findAction(item, "cancel_auto_merge"),
-      });
-      const fix = slot ? statusFixCell(item) : null;
-      if (fix) slot?.appendChild(fix);
-      // The block took the Conflicting pill's place, so it carries the same
-      // earlier-answer claim while the forge can't be asked (#3994, #4655).
-      return status.code === "conflict" ? claimed(area, item) : area;
+        // On a phone card a stopped auto-merge's text line already says it
+        // (#5088).
+        saidOnPhone: stoppedBlockedReason(item) !== null,
+        // A stacked pull request's reason is a sentence, and the row gives it
+        // the width of the row (#4775).
+        stacked: status.code === "stacked",
+        // The block took the Conflicting pill's place, so it carries the same
+        // earlier-answer claim while the forge can't be asked (#3994, #4655).
+        earlier: claim?.state === "carried_over" ? claim.earlier : null,
+      };
+    }
+
+    // The dialog's block, a node its footer adopts. Its footer already lists
+    // every action, so it has no button.
+    function dialogStatusArea(item: PullRequestItem): HTMLElement | null {
+      const model = statusModel(item, false);
+      if (!model) return null;
+      const { saidOnPhone, stacked, earlier, ...block } = model;
+      const area = el("div", "status-area");
+      if (saidOnPhone) area.classList.add("status-area-said-on-phone");
+      if (stacked) area.classList.add("status-area-stacked");
+      headerParts.drawStatusBlock(area, block);
+      return earlier === null ? area : claimed(area, item);
     }
 
     // The action the server says clears this pull request's status, or null.

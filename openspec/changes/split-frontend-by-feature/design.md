@@ -156,14 +156,14 @@ once the row is gone. Each slice is one pull request:
 Focus is kept by today's re-finding code until slice 8.
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
-band under it, as the width changes. Until the last part of slice 7 the board
-owns the nodes it moves: the stack block, the attribute chip cluster, the status
-area and the band. A component that draws what goes in one of them mounts inside
-that board-owned node, which moves whole, so nothing Svelte drew is moved from
-one mount's place to another. A title or status cell drawn by a component is only
-somewhere the board appends those nodes: it keeps the slots they are placed
-against, and has no `{#each}` as the only content of an element they go into,
-since Svelte can empty such an element whole.
+band under it, as the width changes. The row component draws them (the stack
+block, the attribute chip cluster, the status area and the band), and
+`place-notes.ts` moves the same nodes. It takes hold of them as the row is
+drawn. None is where Svelte finds the start or end of what to take down: each is
+inside an element that stays, or alone in its own block. The band is appended
+after that end, so it leaves the page with the discarded row. A cell the nodes move into keeps
+the slots they are placed against, and has no `{#each}` as the only content of an
+element they go into, since Svelte can empty such an element whole.
 
 ### Forge-agnostic
 

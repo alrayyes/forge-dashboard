@@ -1,8 +1,9 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to three label chips. The board owns the cell and appends the pills, the stack
-and its placed nodes after these, so no whitespace sits between elements.
+to three label chips. The row draws the cell and puts its pills after these,
+and the one-line row and a phone move more nodes in after those, so no
+whitespace sits between elements.
 -->
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";
@@ -112,7 +113,7 @@ and its placed nodes after these, so no whitespace sits between elements.
 <style>
   /* :global(...):where(*), as in AuthorAndTimes.svelte: the row layout rules in
      the global stylesheet (.row .title-cell and friends) still place these.
-     The cell itself, .title-cell, is the board's and stays there. */
+     The cell itself, .title-cell, is the row's, and its look stays there. */
 
   /* Deliberately no overflow:hidden on .title itself — .title::after's
      stretched overlay is this element's own generated content, and

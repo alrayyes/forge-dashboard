@@ -2,8 +2,8 @@
 @component
 A stacked row's lines (#861): its place in the stack as a chip, what it waits
 for, and the members on demand, so nothing hides behind hover. They are drawn
-inside the board's .stack-info block, which moves whole between the title cell
-and the band under the row.
+inside the row's .stack-info block, which moves whole between the title cell and
+the band under the row.
 -->
 <script lang="ts">
   interface Props {
@@ -83,8 +83,8 @@ and the band under the row.
   </ul>{/if}
 
 <style>
-  /* :global(...):where(*), as in AuthorAndTimes.svelte. The board's own
-     .stack-info block and the band under a row stay in /style.css. */
+  /* :global(...):where(*), as in AuthorAndTimes.svelte. The
+     .stack-info block and the band under a row are styled in /style.css. */
   :global(.stack-chip):where(*) {
     /* Above .title::after's stretched-link overlay, like .label-chip. */
     position: relative;

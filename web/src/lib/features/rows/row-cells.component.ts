@@ -20,10 +20,10 @@ import { createRowCells } from './index.js';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
+import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
-// The parts of a row, each drawn on its own, and what the board still has the
-// rows feature draw into the nodes it builds by hand.
+// The parts of a row, each drawn on its own.
 
 const item = {
   forge: 'github',
@@ -48,6 +48,10 @@ const prefetch = {
 };
 const cells = createRowCells({ ago, titleHover, prefetch });
 const parts = createDrawnParts();
+
+type StackProps = ComponentProps<typeof StackLines>;
+const drawStack = (el: HTMLElement, props: StackProps) =>
+  part(mount(StackLines, { target: el, props }));
 
 const mounted: ReturnType<typeof mount>[] = [];
 // Takes a part drawn on its own, to be let go of after the test.
@@ -334,7 +338,7 @@ const members = [
 
 test('draws the stack chip, summary, note and hidden members, text touching', () => {
   const el = host();
-  cells.drawStack(el, { item: stacked, listId: 'stack-members-x', members });
+  drawStack(el, { item: stacked, listId: 'stack-members-x', members });
 
   expect([...el.children].map((c) => c.tagName)).toEqual([
     'BUTTON',
@@ -370,7 +374,7 @@ test('draws the stack chip, summary, note and hidden members, text touching', ()
 // stackMembers hands both on.
 test('draws every member, one listed twice included', () => {
   const el = host();
-  cells.drawStack(el, {
+  drawStack(el, {
     item: stacked,
     listId: 'l',
     members: [...members, members[0]],
@@ -383,7 +387,7 @@ test('draws every member, one listed twice included', () => {
 
 test('the bottom of a stack merges first and has no note', () => {
   const el = host();
-  cells.drawStack(el, {
+  drawStack(el, {
     item: {
       number: 838,
       stack: { position: 1, size: 2 },
@@ -397,22 +401,17 @@ test('the bottom of a stack merges first and has no note', () => {
   expect(el.querySelector('.stack-note')).toBeNull();
 });
 
-test('the chip still opens the list after the board moves its block', async () => {
+test('the chip opens the list of members, and closes it again', async () => {
   const el = host();
-  cells.drawStack(el, { item: stacked, listId: 'l', members });
-  host().appendChild(el);
-  cells.prune();
-
+  drawStack(el, { item: stacked, listId: 'l', members });
   const chip = el.querySelector('button');
+
   chip?.click();
   await expect.poll(() => el.querySelector('ul')?.hidden).toBe(false);
   expect(chip?.getAttribute('aria-expanded')).toBe('true');
   chip?.click();
   await expect.poll(() => el.querySelector('ul')?.hidden).toBe(true);
-
-  el.remove();
-  cells.prune();
-  expect(el.childElementCount).toBe(0);
+  expect(chip?.getAttribute('aria-expanded')).toBe('false');
 });
 
 const REPO = 'demo-owner/demo-repo';
@@ -884,9 +883,9 @@ test('the merge pill brings its own look, and goes with its row', () => {
 const icon = (shapes: string) =>
   `<svg viewBox="0 0 16 16" class="attr-icon" aria-hidden="true" focusable="false">${shapes}</svg>`;
 
-const drawnChips = (chips: Parameters<typeof cells.drawChips>[1]) => {
+const drawnChips = (chips: Parameters<typeof parts.drawChips>[1]) => {
   const el = host();
-  cells.drawChips(el, chips);
+  parts.drawChips(el, chips);
   return el.innerHTML.replace(/<!--.*?-->/g, '');
 };
 
@@ -913,7 +912,7 @@ test('every icon name draws its own shapes, as SVG elements', () => {
     'behind',
     'auto-update',
   ] as const;
-  cells.drawChips(
+  parts.drawChips(
     el,
     names.map((name) => ({ name, icon: name, label: name })),
   );
@@ -933,7 +932,7 @@ test('every icon name draws its own shapes, as SVG elements', () => {
 
 test('draws the holder note, then the earlier answer after it', () => {
   const el = host();
-  cells.drawChips(el, [
+  parts.drawChips(el, [
     {
       name: 'auto-merge',
       label: 'Auto-merge on',
@@ -972,14 +971,14 @@ test('draws the earlier data marker with its sentence and its id', () => {
 
 test('draws nothing for no chips, so an empty cluster stays empty', () => {
   const el = host();
-  cells.drawChips(el, []);
+  parts.drawChips(el, []);
   expect(el.hasChildNodes()).toBe(false);
 });
 
 test('the chips bring their own look, and go with their row', () => {
   const el = host();
   el.className = 'attr-cluster';
-  cells.drawChips(el, [{ name: 'behind', icon: 'behind', label: 'Out' }]);
+  parts.drawChips(el, [{ name: 'behind', icon: 'behind', label: 'Out' }]);
   const chip = el.querySelector('.attr-chip') as HTMLElement;
 
   expect(getComputedStyle(el).display).toBe('flex');
@@ -989,6 +988,6 @@ test('the chips bring their own look, and go with their row', () => {
   ).toBe('13px');
 
   el.remove();
-  cells.prune();
+  parts.prune();
   expect(el.querySelector('.attr-chip')).toBeNull();
 });
