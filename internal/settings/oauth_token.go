@@ -108,9 +108,13 @@ func (s *Store) DeleteOAuthToken(ctx context.Context, forge string) error {
 
 // HasOAuthToken reports whether forge is linked, without decrypting anything.
 func (s *Store) HasOAuthToken(ctx context.Context, forge string) (bool, error) {
+	return hasOAuthToken(ctx, s.db, forge)
+}
+
+func hasOAuthToken(ctx context.Context, q queryer, forge string) (bool, error) {
 	var one int
 
-	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM oauth_tokens WHERE forge = ?`, forge).Scan(&one)
+	err := q.QueryRowContext(ctx, `SELECT 1 FROM oauth_tokens WHERE forge = ?`, forge).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

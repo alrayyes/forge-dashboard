@@ -3,31 +3,34 @@ package settings
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"golang.org/x/oauth2"
 )
 
-// OAuthLink is a finished sign-in to store.
-type OAuthLink struct {
-	Forge    string
+// ForgejoLink is a finished Forgejo sign-in to store.
+type ForgejoLink struct {
 	Instance string
+	// Account is the name of the signed-in account.
+	Account string
 	// ClientID is the public client the pair was granted to. Empty forgets any
 	// stored one.
 	ClientID string
 	Token    *oauth2.Token
 }
 
-// SaveOAuthLink stores a sign-in and the settings that name its account in one
-// transaction, so a failure leaves an earlier link exactly as it was.
-func (s *Store) SaveOAuthLink(ctx context.Context, link OAuthLink, c Credentials) error {
+// SaveForgejoLink stores a sign-in and the settings that name its account in one
+// transaction, so a failure leaves an earlier link exactly as it was. Of the
+// settings it writes the Forgejo address and username, and clears a pasted token
+// saved for another instance. Every other setting keeps what it holds.
+func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("settings: save oauth link: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// A write goes first, taking SQLite's write lock before anything is read.
-	if err := s.writeOAuthToken(ctx, tx, link.Forge, link.Instance, link.Token); err != nil {
+	if err := s.writeOAuthToken(ctx, tx, forgejoForge, link.Instance, link.Token); err != nil {
 		return err
 	}
 
@@ -38,11 +41,28 @@ func (s *Store) SaveOAuthLink(ctx context.Context, link OAuthLink, c Credentials
 		}
 	}
 
-	if err := writeClient(ctx, tx, link.Forge); err != nil {
+	if err := writeClient(ctx, tx, forgejoForge); err != nil {
 		return err
 	}
 
-	if err := s.writeCredentials(ctx, tx, c); err != nil {
+	// A pasted token was issued by the instance saved with it. Pointing the
+	// settings at another one would pair that token with a host it was never
+	// meant for, and send it there once the link is gone. The right-hand sides
+	// all read the row as it was.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO settings (id, forgejo_url, forgejo_username, updated_at) VALUES (1, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			forgejo_token = CASE
+				WHEN rtrim(settings.forgejo_url, '/') = rtrim(excluded.forgejo_url, '/') THEN settings.forgejo_token
+				ELSE '' END,
+			forgejo_url = excluded.forgejo_url,
+			forgejo_username = excluded.forgejo_username,
+			updated_at = excluded.updated_at`,
+		link.Instance, link.Account, time.Now().UTC()); err != nil {
+		return fmt.Errorf("settings: save oauth link: %w", err)
+	}
+
+	if err := moveForgejoChoices(ctx, tx, link.Instance); err != nil {
 		return err
 	}
 

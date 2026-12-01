@@ -145,21 +145,13 @@ func handleThemePut(store *settings.Store) http.HandlerFunc {
 			return
 		}
 
-		existing, err := store.Get(r.Context())
-		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load existing settings"))
-
-			return
-		}
-		existing.Theme = req.Theme
-
-		if err := store.Set(r.Context(), existing); err != nil {
+		if err := store.SetTheme(r.Context(), req.Theme); err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not save theme"))
 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, ThemeResponse{Theme: existing.Theme})
+		writeJSON(w, http.StatusOK, ThemeResponse(req))
 	}
 }
 
@@ -392,7 +384,7 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	return req, true
 }
 
-// mergeSettings is what Set is given: the request's fields, with a blank token
+// mergeSettings is what a save writes: the request's fields, with a blank token
 // left as it was.
 func mergeSettings(req settingsPutRequest, existing settings.Credentials) settings.Credentials {
 	return settings.Credentials{
@@ -410,14 +402,13 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 		// dedicated PUT /api/v1/settings/theme (handleThemePut) so
 		// picking it applies and saves instantly rather than
 		// waiting on this form's Save button. Carried over
-		// untouched here for the same reason WebhookToken/
-		// WebhookSecret are below: Store.Set writes every column
-		// on every call, so leaving Theme out of this struct
+		// untouched here because the store writes the theme with
+		// the rest of the form, so leaving it out of this struct
 		// would silently reset it to "" on every ordinary save.
 		Theme: existing.Theme,
 		// Same for the timezone and PUT /api/v1/settings/timezone (#996).
 		Timezone: existing.Timezone,
-		// Set doesn't touch these columns (see settings.Store.Set) —
+		// No save writes these two columns (see settings.Store.Set) —
 		// carried over here only so this response reflects them
 		// too, rather than reporting them blank until the next GET.
 		WebhookToken:  existing.WebhookToken,
@@ -452,6 +443,32 @@ func settingsFieldError(merged, existing settings.Credentials, req settingsPutRe
 	return "", ""
 }
 
+// settingsRejection is why a save was refused, naming the field.
+type settingsRejection struct{ field, message string }
+
+func (e *settingsRejection) Error() string { return e.message }
+
+// saveSettings writes req over what is saved at that moment: a blank token keeps
+// the one saved then, never one a disconnect removed since the request came in.
+func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (settings.Credentials, error) {
+	saved, err := deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, error) {
+		merged := mergeSettings(req, existing)
+		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
+			return settings.Credentials{}, err
+		}
+		if field, message := settingsFieldError(merged, existing, req, deps.GitHubAppConfigured); field != "" {
+			return settings.Credentials{}, &settingsRejection{field: field, message: message}
+		}
+
+		return merged, nil
+	})
+	if err != nil {
+		return settings.Credentials{}, fmt.Errorf("api: save settings: %w", err)
+	}
+
+	return saved, nil
+}
+
 func handleSettingsPut(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		req, ok := decodeSettingsPut(w, r)
@@ -459,38 +476,26 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		existing, err := deps.SettingsStore.Get(r.Context())
-		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load existing settings"))
-
-			return
-		}
-
-		merged := mergeSettings(req, existing)
-		if !keepsLinkedInstance(r.Context(), w, deps, existing, merged) {
-			return
-		}
-		if field, message := settingsFieldError(merged, existing, req, deps.GitHubAppConfigured); field != "" {
-			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, message))
-
-			return
-		}
-
-		// Taken before Ensure below, which swaps in an Aggregator with no
+		// Taken before the rebuild below, which swaps in an Aggregator with no
 		// snapshot yet: the counts answer the list just saved, against the
 		// issues the viewer was looking at when they saved it.
 		snap := deps.Service.Get()
 
-		if err := deps.SettingsStore.Set(r.Context(), merged); err != nil {
+		merged, err := saveSettings(r.Context(), deps, req)
+		if rejected, ok := errors.AsType[*settingsRejection](err); ok {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody(rejected.field, rejected.message))
+
+			return
+		}
+		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not save settings"))
 
 			return
 		}
 
-		// deps.AppContext: see the identical comment in auth.go's
-		// startSession — this background refresh loop has to outlive the
-		// request that started it.
-		deps.Service.Ensure(deps.AppContext, deps.BuildSources(merged))
+		// Built from what is saved by now, so a disconnect that landed since
+		// the save isn't undone. A client leaving doesn't cancel it.
+		rebuildSources(context.WithoutCancel(r.Context()), deps)
 
 		counts := ignoredTitleCounts(r.Context(), deps, merged.IgnoredTitles, snap)
 		resp := settingsResponseOf(merged, deps.GitHubAppConfigured, counts)
@@ -645,21 +650,13 @@ func handleTimezonePut(store *settings.Store) http.HandlerFunc {
 			return
 		}
 
-		existing, err := store.Get(r.Context())
-		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load existing settings"))
-
-			return
-		}
-		existing.Timezone = req.Timezone
-
-		if err := store.Set(r.Context(), existing); err != nil {
+		if err := store.SetTimezone(r.Context(), req.Timezone); err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not save timezone"))
 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, TimezoneResponse{Timezone: existing.Timezone})
+		writeJSON(w, http.StatusOK, TimezoneResponse(req))
 	}
 }
 

@@ -20,9 +20,9 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 		RenovateRebaseLabel: "kept",
 	}
 	require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
-	require.NoError(t, store.SaveOAuthLink(t.Context(), settings.OAuthLink{
-		Forge: "forgejo", Instance: "https://git.example.com", ClientID: "client-1", Token: sampleToken(),
-	}, creds))
+	require.NoError(t, store.SaveForgejoLink(t.Context(), settings.ForgejoLink{
+		Instance: "https://git.example.com", Account: "alice", ClientID: "client-1", Token: sampleToken(),
+	}))
 	require.NoError(t, store.Set(t.Context(), creds))
 	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 1, AccountLogin: "octocat"}))
 	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 2, AccountLogin: "acme"}))

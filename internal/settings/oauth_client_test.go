@@ -19,10 +19,10 @@ func TestStore_OAuthClientID_RoundTripsAndForgets(t *testing.T) {
 	assert.Empty(t, id, "nothing saved yet")
 
 	for _, clientID := range []string{"client-1", "client-2"} {
-		require.NoError(t, store.SaveOAuthLink(t.Context(), settings.OAuthLink{
-			Forge: "forgejo", Instance: "https://git.example.com", ClientID: clientID,
+		require.NoError(t, store.SaveForgejoLink(t.Context(), settings.ForgejoLink{
+			Instance: "https://git.example.com", ClientID: clientID,
 			Token: &oauth2.Token{AccessToken: "access"},
-		}, settings.Credentials{}))
+		}))
 	}
 
 	id, err = store.OAuthClientID(t.Context(), "forgejo")

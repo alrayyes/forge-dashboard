@@ -110,8 +110,8 @@ func forgejoAt(instance string) settings.Credentials {
 func signIn(t *testing.T, store *settings.Store, instance string) {
 	t.Helper()
 
-	require.NoError(t, store.SaveOAuthLink(t.Context(),
-		settings.OAuthLink{Forge: "forgejo", Instance: instance, Token: sampleToken()}, forgejoAt(instance)))
+	require.NoError(t, store.SaveForgejoLink(t.Context(),
+		settings.ForgejoLink{Instance: instance, Account: "alice", Token: sampleToken()}))
 }
 
 // linkedWithChoices is a store linked to instance A with every kind of choice
@@ -237,8 +237,8 @@ func TestStore_AFailedSignInElsewhere_KeepsTheChoices(t *testing.T) {
 		`CREATE TRIGGER refuse_settings BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'refused'); END`)
 	require.NoError(t, err)
 
-	require.Error(t, store.SaveOAuthLink(t.Context(),
-		settings.OAuthLink{Forge: "forgejo", Instance: instanceB, Token: sampleToken()}, forgejoAt(instanceB)))
+	require.Error(t, store.SaveForgejoLink(t.Context(),
+		settings.ForgejoLink{Instance: instanceB, Account: "alice", Token: sampleToken()}))
 
 	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
 }
