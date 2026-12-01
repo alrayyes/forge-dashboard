@@ -168,3 +168,57 @@ test('focus moved off the pager before it redraws is not taken back', async () =
 
   expect(document.activeElement).toBe(other);
 });
+
+// The guard for this comes after the buttons have changed: focus can be taken
+// while the redraw is under way.
+test('focus taken while the pager redraws is not taken back', async () => {
+  const { show, button } = draw(2, 3);
+  const other = document.body.appendChild(document.createElement('button'));
+  const next = button('Next');
+  next.focus();
+  const disabled = Object.getOwnPropertyDescriptor(
+    HTMLButtonElement.prototype,
+    'disabled',
+  ) as PropertyDescriptor;
+  Object.defineProperty(next, 'disabled', {
+    get: () => disabled.get?.call(next),
+    set: (value: boolean) => {
+      disabled.set?.call(next, value);
+      other.focus();
+    },
+  });
+
+  await show(3);
+
+  expect(next.disabled).toBe(true);
+  expect(document.activeElement).toBe(other);
+});
+
+test('moving focus does not scroll the page to the buttons', async () => {
+  const { el, show, button } = draw(2, 3);
+  el.style.marginTop = '200vh';
+  button('Next').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+
+  await show(3);
+
+  expect(said()).toBe('Previous');
+  expect(window.scrollY).toBe(0);
+});
+
+test('a focused button leaves with the pager when one page is left', async () => {
+  const { el, show, button } = draw(2, 3);
+  button('Next').focus();
+
+  await show(1, 1);
+
+  expect(el.querySelectorAll('button')).toHaveLength(0);
+  expect(document.activeElement).toBe(document.body);
+
+  // The buttons that left are forgotten: the new ones take focus as before.
+  await show(2, 3);
+  button('Next').focus();
+  await show(3);
+
+  expect(said()).toBe('Previous');
+});
