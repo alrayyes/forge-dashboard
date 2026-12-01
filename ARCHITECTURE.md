@@ -74,7 +74,9 @@ One Go binary serves all of it. `web/` builds to static files that
   contents of an issue row are one component, and so are a pull request row's.
   The page still builds a pull request row's actions, wait chip, queue button
   and the status block's fix button by hand and hands them over to be put into
-  the row. It makes every row element itself.
+  the row. It makes every row element itself. What the list holds, in order
+  (rows, whole stacks, groups and pages), is worked out by `list-layout.ts`, and
+  the page makes the elements for it.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.

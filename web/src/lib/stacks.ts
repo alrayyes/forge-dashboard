@@ -85,19 +85,19 @@ export function arrange<T extends StackItem>(
   return out;
 }
 
-export function entryRows<T>(entry: Entry<T>): number {
+export function entryRows(entry: Entry<unknown>): number {
   return entry.kind === 'single' ? 1 : entry.members.length;
 }
 
 // Splits entries into pages of about `pageSize` rows without splitting a
 // stack: a stack starts on the page it would have started on, and one bigger
 // than a page gets a page of its own.
-export function pagesOf<T>(
-  entries: Entry<T>[],
+export function pagesOf<E extends Entry<unknown>>(
+  entries: E[],
   pageSize: number,
-): Entry<T>[][] {
-  const pages: Entry<T>[][] = [];
-  let current: Entry<T>[] = [];
+): E[][] {
+  const pages: E[][] = [];
+  let current: E[] = [];
   let rows = 0;
   for (const entry of entries) {
     const size = entryRows(entry);
