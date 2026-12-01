@@ -177,7 +177,13 @@
   } from "#lib/allowed-actions.js";
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
   import { avatarSrc } from "#lib/avatar.js";
-  import { createRowCells } from "#lib/features/rows/index.js";
+  import {
+    createRowCells,
+    type ListEntry,
+    listEntries,
+    listGroups,
+    pageHolding,
+  } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { type ConflictFacts, type MergeFacts } from "#lib/ui/merge-state.js";
@@ -8278,12 +8284,6 @@
         sizeChosen: boolean;
       } = { items: [], page: 1, pageSize: 25, sizeChosen: false };
 
-      // Grouped by repo or by forge, alphabetically (forge by its
-      // display label, not the raw "github"/"forgejo" value, since
-      // that's what a screen reader announces), under a real heading
-      // (not a styled div) so it's announced as structure, not
-      // decoration. Off by default — this is a chosen mode, not a
-      // permanent change to how the flat list already reads.
       // Forge badge, instance host chip, repo name and sync status
       // (#679). Host and status come from repos[]; a repo missing from
       // it gets neither rather than a guess.
@@ -8308,22 +8308,9 @@
         }
       }
 
-      // What goes on screen for these items: stacked pull requests laid out
-      // together, everything else as it came (#861).
-      function entriesFor(
-        items: (PullRequestItem | IssueItem)[],
-      ): Stacks.Entry<PullRequestItem | IssueItem>[] {
-        if (!isPR)
-          return items.map((item) => ({ kind: "single" as const, item }));
-        return Stacks.arrange(
-          items as PullRequestItem[],
-          state.items as PullRequestItem[],
-        );
-      }
-
       function appendEntries(
         container: HTMLElement,
-        entries: Stacks.Entry<PullRequestItem | IssueItem>[],
+        entries: ListEntry<PullRequestItem | IssueItem>[],
       ) {
         const build = (item: PullRequestItem | IssueItem) =>
           buildRow(item, isPR, handleLabelClick, sharedState.shared.label);
@@ -8342,12 +8329,7 @@
           for (const member of entry.members) {
             const li = el("li", "stack-member");
             const row = build(member.item);
-            const position =
-              (member.item as PullRequestItem).stack?.position ?? 1;
-            li.style.setProperty(
-              "--stack-depth",
-              String(Math.min(position - 1, 3)),
-            );
+            li.style.setProperty("--stack-depth", String(member.depth));
             if (!member.matched) {
               // Kept so the stack stays whole, but not what was asked for.
               row.classList.add("stack-dim");
@@ -8364,52 +8346,36 @@
         }
       }
 
+      // Under a real heading, not a styled div, so a group is announced as
+      // structure. Off by default: a chosen mode, not a change to how the
+      // flat list reads.
       function renderGrouped(
         container: HTMLElement,
         items: (PullRequestItem | IssueItem)[],
-        groupBy: string,
+        groupBy: "repo" | "forge",
       ) {
-        const keyOf =
-          groupBy === "forge"
-            ? (item: FilterableItem) => forgeLabelOf(item.forge)
-            : (item: FilterableItem) => Filters.repoKey(item.forge, item.repo);
-
-        const groups: Record<string, (PullRequestItem | IssueItem)[]> = {};
-        const order: string[] = [];
-        for (const item of items) {
-          const key = keyOf(item);
-          if (!groups[key]) {
-            groups[key] = [];
-            order.push(key);
-          }
-          groups[key].push(item);
-        }
-        // Sorted by what the heading reads, so "forge:" prefixes on a
-        // repo key never change the visible order.
-        const labelOf = (key: string) => {
-          const first = groups[key][0];
-
-          return groupBy === "forge" ? key : first.repo;
-        };
-        order.sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
-
-        for (const key of order) {
-          const first = groups[key][0];
+        for (const group of listGroups(items, state.items, groupBy, isPR)) {
           const heading = document.createElement("h3");
           heading.className = "group-heading";
           if (groupBy === "repo") {
-            appendRepoHeading(heading, first.forge, first.repo);
+            appendRepoHeading(heading, group.forge, group.repo);
           } else {
-            heading.appendChild(document.createTextNode(key));
+            heading.appendChild(document.createTextNode(group.name));
           }
-          heading.appendChild(
-            el("span", "group-count", String(groups[key].length)),
-          );
+          heading.appendChild(el("span", "group-count", String(group.count)));
           container.appendChild(heading);
-          const callout = isPR ? groupAutoMergeCallout(first.forge) : null;
+          const callout = isPR ? groupAutoMergeCallout(group.forge) : null;
           if (callout) container.appendChild(callout);
-          appendEntries(container, entriesFor(groups[key]));
+          appendEntries(container, group.entries);
         }
+      }
+
+      // Pages hold whole stacks (#861).
+      function pagesFor(items: (PullRequestItem | IssueItem)[]) {
+        return Stacks.pagesOf(
+          listEntries(items, state.items, isPR),
+          state.pageSize,
+        );
       }
 
       // Set by a person's page move so the next render speaks the new page
@@ -8511,13 +8477,17 @@
       // The saved grouping, while it would make more than one group over
       // these rows. Otherwise the list is flat and the saved choice waits
       // (#4680).
-      function groupByFor(rows: { forge: string; repo: string }[]): string {
+      function groupByFor(
+        rows: {
+          forge: string;
+          repo: string;
+        }[],
+      ): "repo" | "forge" | "" {
         const saved = sharedState.shared.groupBy;
         const choices = Filters.groupChoices(rows);
-        return (saved === "repo" && choices.repo) ||
-          (saved === "forge" && choices.forge)
-          ? saved
-          : "";
+        if (saved === "repo" && choices.repo) return "repo";
+        if (saved === "forge" && choices.forge) return "forge";
+        return "";
       }
 
       // A saved Repository sort over rows from one repo is not on offer, so
@@ -8567,8 +8537,7 @@
           );
           if (groupedPagination) groupedPagination.hidden = true;
         } else {
-          // Pages hold whole stacks (#861).
-          const pages = Stacks.pagesOf(entriesFor(visible), state.pageSize);
+          const pages = pagesFor(visible);
           const totalPages = Math.max(1, pages.length);
           if (state.page > totalPages) state.page = totalPages;
           appendEntries(container, pages[state.page - 1] ?? []);
@@ -8738,15 +8707,7 @@
             Filters.matchesFilters(item, isPR, sharedState.shared, ruleState()),
           );
           if (groupByFor(visible)) return null;
-          const pages = Stacks.pagesOf(entriesFor(visible), state.pageSize);
-          const page =
-            pages.findIndex((entries) =>
-              entries.some((entry) =>
-                entry.kind === "single"
-                  ? prKey(entry.item) === key
-                  : entry.members.some((m) => prKey(m.item) === key),
-              ),
-            ) + 1;
+          const page = pageHolding(pagesFor(visible), key);
           if (page === 0 || page === state.page) return null;
           state.page = page;
           render();

@@ -12,6 +12,13 @@ import PullRequestRow from './PullRequestRow.svelte';
 import { type RowLayout, rowNotes } from './place-notes.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export {
+  type ListEntry,
+  listEntries,
+  listGroups,
+  pageHolding,
+} from './list-layout.js';
+
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
 type IssueProps<T> = ComponentProps<typeof IssueRow<T>>;
