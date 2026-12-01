@@ -231,6 +231,12 @@ always there, even when the page cannot load its details.
   Client ID is public. Nothing on this page takes a token.
 - **Already installed**: signing in saves the installations your account
   already has, so there is nothing to install again.
+- **A suspended installation** is marked **Suspended** and doesn't count, so
+  step 2 stays open until you have one that isn't. Lift the suspension on
+  GitHub.
+- **When GitHub can't list your installations**, the page says so and offers
+  **Check again**. It shows none as connected. One stored as suspended reads
+  **Suspended when last checked**.
 - **When it fails**, the page names the cause. A wrong Client ID or a redirect
   URI that does not match what the page shows are the usual causes on Forgejo:
   fix the app on Forgejo, then try again. If GitHub signed you in but your
@@ -272,7 +278,11 @@ and signs you in from there. You don't need the setup page for it.
   `/setup` sends you back. A browser that blocks session storage stays on
   `/setup`. Signing in saves the installations your account already has. If
   they can't be read, **Check again** retries and saves them, and the card says
-  if they still can't. After a server restart, sign in again instead.
+  if they still can't. After a server restart, sign in again instead. A
+  suspended installation reads **Suspended** and isn't listed as installed:
+  lift the suspension on GitHub, then sign in again. While GitHub can't be
+  asked, the card lists no installation as connected, and one stored as
+  suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
