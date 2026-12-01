@@ -14,7 +14,8 @@ import StatusBlock from './StatusBlock.svelte';
 import StripChips from './StripChips.svelte';
 
 export function createDrawnParts() {
-  // A host can take more than one part: a Title cell has its start and its end.
+  // A host can take more than one part: the dialog header's merge state and its
+  // chips can share one.
   const drawn = new Map<HTMLElement, ReturnType<typeof mount>[]>();
   function keep(host: HTMLElement, part: ReturnType<typeof mount>) {
     const parts = drawn.get(host);
