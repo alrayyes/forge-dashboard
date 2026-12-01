@@ -135,6 +135,33 @@ describe('listGroups', () => {
     expect(group.entries.map((e) => e.kind)).toEqual(['stack']);
   });
 
+  test('brings the whole stack into a group, counting only the rows that matched', () => {
+    const rows = stack(1, 3);
+    const [group] = listGroups([rows[1], rows[2]], rows, 'repo', true);
+
+    expect(group.count).toBe(2);
+    expect(group.entries).toEqual([
+      {
+        kind: 'stack',
+        members: [
+          { item: rows[0], matched: false, depth: 0 },
+          { item: rows[1], matched: true, depth: 1 },
+          { item: rows[2], matched: true, depth: 2 },
+        ],
+      },
+    ]);
+  });
+
+  test('does not stack the groups of a list that has no stacks', () => {
+    const rows = stack(1, 2);
+    const [group] = listGroups(rows, rows, 'repo', false);
+
+    expect(group.entries).toEqual([
+      { kind: 'single', item: rows[0] },
+      { kind: 'single', item: rows[1] },
+    ]);
+  });
+
   test('is empty for no rows', () => {
     expect(listGroups([], [], 'repo', true)).toEqual([]);
   });
