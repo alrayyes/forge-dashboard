@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.10](https://github.com/alrayyes/forge-dashboard/compare/v9.149.9...v9.149.10) (2026-12-01)
+
+
+### Bug Fixes
+
+* **github:** count commit statuses beside check runs without a token ([#5411](https://github.com/alrayyes/forge-dashboard/issues/5411)) ([6bb755d](https://github.com/alrayyes/forge-dashboard/commit/6bb755d8dc79ab400ca6219b1aee9d494fbad01b)), closes [#5152](https://github.com/alrayyes/forge-dashboard/issues/5152)
+
 ## [9.149.9](https://github.com/alrayyes/forge-dashboard/compare/v9.149.8...v9.149.9) (2026-12-01)
 
 
