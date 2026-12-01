@@ -622,6 +622,9 @@ type ForgeHealth struct {
 	// Capabilities is what this forge can do, filled in when a response is
 	// built (WithCapabilities), so no refresh path has to set it.
 	Capabilities ForgeCapabilities `json:"capabilities"`
+	// rowsHeld marks rows kept from an earlier read because this one failed,
+	// while the forge is still shown as it was (holdUpstreamError).
+	rowsHeld bool
 }
 
 // NeverRead reports a forge whose first read is still to be answered: it is
@@ -767,6 +770,9 @@ type Repo struct {
 	// saved, so after a restart the clock starts again.
 	// A row rebuilt from another must carry it over.
 	FailingSince *time.Time `json:"-"`
+	// pullsUnread marks a repo whose pull requests the last read of the forge
+	// could not fetch, so any on show are older and none says nothing.
+	pullsUnread bool
 }
 
 // Snapshot matches components.schemas.Dashboard — the whole body

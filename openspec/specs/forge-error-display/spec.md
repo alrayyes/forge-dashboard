@@ -225,6 +225,33 @@ person uses on a slow forge SHALL stay as they are.
 - **WHEN** no read has succeeded and the give-up time has passed
 - **THEN** the action fails, saying the forge did not answer
 
+### Requirement: A queued action is not decided from rows kept over a failed read
+
+A due queued action SHALL NOT be run, skipped or failed from rows the latest
+read did not return: those of a forge whose failed or missed read is held back,
+those of a repository whose pull requests could not be read, and those of a
+failed GitHub App installation. It SHALL stay queued and be tried again, and
+fail under the same give-up time as a forge that does not answer, saying why. A
+repository the snapshot does not list while an installation has failed SHALL be
+treated as not read. A failure to read only issues or the default branch SHALL
+NOT hold the action. Row actions a person uses SHALL stay as they are.
+
+#### Scenario: Due while a server error is held back
+
+- **WHEN** a queued action is due and its forge's server error is not shown yet
+- **THEN** the action stays queued and is tried again
+
+#### Scenario: Due on a repository that was not read
+
+- **WHEN** a queued action is due and its repository's pull requests, or its
+  installation, could not be read
+- **THEN** the action stays queued and is tried again
+
+#### Scenario: No fresh read in time
+
+- **WHEN** the repository still cannot be read once the give-up time has passed
+- **THEN** the action fails, saying the repository couldn't be read
+
 ### Requirement: Main branches announces a slow or starting forge
 
 The Main branches page, which draws no forge chip, SHALL state in a polite live
