@@ -124,8 +124,39 @@ Setup is in [GitHub App support](configuration.md#github-app-support).
 
 Without a token the dashboard reads a username's public repositories over REST,
 one request after another, and GitHub limits those requests per address instead
-of per account (see [Accounts](accounts.md#credentials)). The limit is small, so
-a token suits any account with more than a few repositories.
+of per account (see [Accounts](accounts.md#credentials)). The limit is small:
+[GitHub's REST limits page](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+gives 60 requests an hour without a credential. So a token suits any account with
+more than a few repositories.
+
+One refresh without a token costs:
+
+- one request for each 100 repositories, to list them
+- two for each repository, for its open pull requests and its open issues, and
+  one more for every further 100 of either. Forks and archived repositories are
+  listed but not read, so they don't add these two
+- for each open pull request, one for its check runs and one for its commit
+  statuses
+
+The statuses are read beside the check runs, so a failed status can't hide
+behind runs that passed. A pull request with a failed check run skips that read,
+because no status can change its row. So the read adds at most one request for
+each open pull request with check runs. Four repositories with one open pull
+request each, none with a failed check run, cost 17 requests a refresh: 1 for
+the list, 8 for the repositories, 4 for check runs, and 4 for statuses. A
+cancelled run can cost more (see
+[Replaced cancelled runs](#replaced-cancelled-runs)).
+
+Background refreshes also keep [a reserve](#a-reserve-for-your-own-actions),
+which is half of a budget this small. So that example fits one background
+refresh in each hourly window, where 13 requests, the cost without the statuses,
+fit two. After one refresh of 17, 43 requests are left, and another would cross
+the reserve of 30. The same holds for any refresh of 15 requests or more, when
+nothing else spends the budget and no answer comes back free as unchanged (304).
+
+If GitHub refuses the status read, a row whose check runs are running or
+cancelled keeps that state. One whose runs all passed shows no CI state instead
+of a pass.
 
 ## What the dashboard shows
 

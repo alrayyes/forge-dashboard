@@ -321,6 +321,7 @@ func replacedServer(t *testing.T, later laterRun) *httptest.Server {
 	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"check_runs": []map[string]any{job(1, 700, "cancelled"), job(2, 701, later.conclusion)}})
 	})
+	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", noStatuses(t))
 	mux.HandleFunc("/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"workflow_runs": []map[string]any{
 			run(700, 1, laterRun{"pr-title", 1, "pull_request", "cancelled"}), run(701, 2, later),

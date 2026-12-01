@@ -4367,9 +4367,9 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 
 // ciStatusREST resolves the combined CI result for sha. GitHub Actions
 // reports through the check-runs API; anything still using the older
-// commit-status API (a third-party CI, a repo with no Actions workflow)
-// only shows up on the combined-status endpoint, so that's the fallback
-// when there are no check runs at all.
+// commit-status API (a third-party CI) only shows up on the combined-status
+// endpoint. Both count, as in the checks list. A failed check run settles the
+// result, so the statuses aren't requested then.
 func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (dashboard.CIStatus, error) {
 	if sha == "" {
 		return dashboard.CINone, nil
@@ -4384,19 +4384,38 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 		return dashboard.CINone, c.restError(ctx, http.MethodGet, checkRunsPath, err)
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, checkRunsPath, runsResp)
+	var fromRuns dashboard.CIStatus
 	if len(runs.CheckRuns) > 0 {
-		return statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs.CheckRuns)), nil
+		fromRuns = statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs.CheckRuns))
+		if fromRuns == dashboard.CIFailure {
+			return fromRuns, nil
+		}
 	}
 
 	statusPath := fmt.Sprintf("/repos/%s/%s/commits/%s/status", owner, name, sha)
 	slog.Debug("github request", "method", http.MethodGet, "url", statusPath)
 	combined, statusResp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, nil)
 	if err != nil {
-		return dashboard.CINone, c.restError(ctx, http.MethodGet, statusPath, err)
+		refused := c.restError(ctx, http.MethodGet, statusPath, err)
+		// Runs that haven't passed still describe the row. Passing ones
+		// alone don't prove the commit passed.
+		if len(runs.CheckRuns) > 0 && fromRuns != dashboard.CISuccess {
+			return fromRuns, nil
+		}
+
+		return dashboard.CINone, refused
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
+	fromStatuses := statusFromCombinedState(combined.GetState())
+	if len(runs.CheckRuns) == 0 {
+		return fromStatuses, nil
+	}
+	// GitHub calls a commit with no statuses "pending".
+	if combined.GetTotalCount() > 0 && (fromStatuses == dashboard.CIFailure || fromStatuses == dashboard.CIPending) {
+		return fromStatuses, nil
+	}
 
-	return statusFromCombinedState(combined.GetState()), nil
+	return fromRuns, nil
 }
 
 func statusFromCheckRuns(runs []*ghsdk.CheckRun) dashboard.CIStatus {
