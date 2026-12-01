@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.5](https://github.com/alrayyes/forge-dashboard/compare/v9.149.4...v9.149.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **settings:** keep removed values removed ([#5376](https://github.com/alrayyes/forge-dashboard/issues/5376)) ([a08d63a](https://github.com/alrayyes/forge-dashboard/commit/a08d63ab9913894c54f612fdd4503947d6089c18)), closes [#5304](https://github.com/alrayyes/forge-dashboard/issues/5304)
+
 ## [9.149.4](https://github.com/alrayyes/forge-dashboard/compare/v9.149.3...v9.149.4) (2026-11-30)
 
 
