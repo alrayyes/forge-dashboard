@@ -4754,8 +4754,8 @@ components:
           type: integer
           format: int64
           description: |
-            The installation ID of the server's GitHub App that this user
-            has connected, or 0 if none. Not a
+            The first enabled installation of the server's GitHub App that
+            this user has saved, or 0 if none is enabled. Not a
             secret — it's an opaque integer GitHub already shows the
             user on its own installation settings page — so, unlike
             githubTokenSet, this round-trips as a plain value. Takes

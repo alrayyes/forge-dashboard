@@ -208,10 +208,9 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 type settingsPutRequest struct {
 	GitHubToken    string `json:"githubToken"`
 	GitHubUsername string `json:"githubUsername"`
-	// GitHubAppInstallationID (#620) is a plain replace like
-	// GitHubUsername, not coalesced like the token fields — 0 or omitted
-	// really does disconnect the App. See handleSettingsPut's own
-	// validation for why a non-zero value needs deps.GitHubAppConfigured.
+	// GitHubAppInstallationID (#620) isn't coalesced like the token fields: 0
+	// or omitted removes the first enabled installation and no other. See
+	// settingsFieldError for why a new ID needs deps.GitHubAppConfigured.
 	GitHubAppInstallationID int64  `json:"githubAppInstallationId"`
 	ForgejoURL              string `json:"forgejoUrl"`
 	ForgejoToken            string `json:"forgejoToken"`
