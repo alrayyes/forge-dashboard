@@ -50,7 +50,7 @@
           : "pull requests",
   );
 
-  import { onMount, tick } from "svelte";
+  import { type ComponentProps, onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -182,6 +182,7 @@
     type ListEntry,
     listEntries,
     listGroups,
+    ListPager,
     pageHolding,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
@@ -630,6 +631,13 @@
     const days = Math.round(hours / 24);
     return `${days}d ago`;
   }
+
+  // What each board's page buttons draw, set by its render.
+  const onePage = { page: 1, pages: 1, onpage: () => {} };
+  const pagers: Record<string, ComponentProps<typeof ListPager>> = $state({
+    pr: onePage,
+    issue: onePage,
+  });
 
   // What the toolbar's health chips draw; the live region is separate.
   let healthForges = $state.raw<Forge[]>([]);
@@ -8400,72 +8408,16 @@
         const pages = document.getElementById(`${idPrefix}-pagination-pages`);
         if (!pages) return;
         pages.hidden = !needed;
-        if (!needed) {
-          pages.innerHTML = "";
-          return;
-        }
-        // Rebuilding the buttons removes the one the keyboard user pressed, so
-        // note which it was and focus its replacement (#3290).
-        const held = pages.contains(document.activeElement)
-          ? (document.activeElement?.textContent ?? "")
-          : null;
-        pages.innerHTML = "";
-
-        if (announcePage) {
+        pagers[idPrefix] = {
+          page: state.page,
+          pages: totalPages,
+          onpage: setPage,
+        };
+        if (needed && announcePage) {
           announcePage = false;
           const live = document.getElementById(`${idPrefix}-pagination-live`);
           if (live) live.textContent = `Page ${state.page} of ${totalPages}`;
         }
-
-        const prev = buttonEl("pagination-nav", "Previous");
-        prev.type = "button";
-        prev.disabled = state.page <= 1;
-        prev.addEventListener("click", () => {
-          setPage(state.page - 1);
-        });
-        pages.appendChild(prev);
-
-        // Shown in place of the page numbers on a phone (#3450).
-        const status = document.createElement("span");
-        status.className = "pagination-status";
-        status.textContent = `Page ${state.page} of ${totalPages}`;
-        pages.appendChild(status);
-
-        for (let p = 1; p <= totalPages; p++) {
-          const button = buttonEl("pagination-page", String(p));
-          button.type = "button";
-          if (p === state.page) {
-            button.classList.add("active");
-            button.setAttribute("aria-current", "page");
-          }
-          button.addEventListener("click", () => {
-            setPage(p);
-          });
-          pages.appendChild(button);
-        }
-
-        const next = buttonEl("pagination-nav", "Next");
-        next.type = "button";
-        next.disabled = state.page >= totalPages;
-        next.addEventListener("click", () => {
-          setPage(state.page + 1);
-        });
-        pages.appendChild(next);
-
-        if (held === null) return;
-        // The same button, else the nearest one still enabled: Previous and
-        // Next swap at either end of the list.
-        const byLabel = (label: string) =>
-          Array.from(pages.querySelectorAll("button")).find(
-            (b) => b.textContent === label && !b.disabled,
-          );
-        const fallback =
-          held === "Next"
-            ? "Previous"
-            : held === "Previous"
-              ? "Next"
-              : String(state.page);
-        (byLabel(held) ?? byLabel(fallback))?.focus({ preventScroll: true });
       }
 
       // What the board filters by: the saved rules, less what Settings
@@ -11305,7 +11257,9 @@
             No pull requests match these filters.
           </p>
           <div class="pagination" id="pr-pagination" hidden>
-            <div class="pagination-pages" id="pr-pagination-pages"></div>
+            <div class="pagination-pages" id="pr-pagination-pages">
+              <ListPager {...pagers.pr} />
+            </div>
             <span
               class="sr-only"
               id="pr-pagination-live"
@@ -11393,7 +11347,9 @@
             No issues match these filters.
           </p>
           <div class="pagination" id="issue-pagination" hidden>
-            <div class="pagination-pages" id="issue-pagination-pages"></div>
+            <div class="pagination-pages" id="issue-pagination-pages">
+              <ListPager {...pagers.issue} />
+            </div>
             <span
               class="sr-only"
               id="issue-pagination-live"
