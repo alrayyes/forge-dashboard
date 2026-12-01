@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.6](https://github.com/alrayyes/forge-dashboard/compare/v9.149.5...v9.149.6) (2026-12-01)
+
+
+### Bug Fixes
+
+* **settings:** call the GitHub App yours, not the server's ([#5391](https://github.com/alrayyes/forge-dashboard/issues/5391)) ([0d0a055](https://github.com/alrayyes/forge-dashboard/commit/0d0a05519809f69c0c5c484d04d9c207c08c5866))
+
 ## [9.149.5](https://github.com/alrayyes/forge-dashboard/compare/v9.149.4...v9.149.5) (2026-12-01)
 
 
