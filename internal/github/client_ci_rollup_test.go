@@ -224,7 +224,26 @@ func restPullRequest(t *testing.T, runs []map[string]string) dashboard.PullReque
 func restPullRequestFrom(t *testing.T, runs []map[string]string, headRepo string) dashboard.PullRequest {
 	t.Helper()
 
+	return restPullRequestWith(t, runs, headRepo, noStatuses(t))
+}
+
+// noStatuses answers for a commit with no commit statuses, whose combined
+// state GitHub gives as "pending".
+func noStatuses(t *testing.T) http.HandlerFunc {
+	t.Helper()
+
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"state": "pending", "total_count": 0})
+	}
+}
+
+// restPullRequestWith is restPullRequestFrom with the commit's combined status
+// answered by status.
+func restPullRequestWith(t *testing.T, runs []map[string]string, headRepo string, status http.HandlerFunc) dashboard.PullRequest {
+	t.Helper()
+
 	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", status)
 	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
 		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
 			writeJSON(t, w, []map[string]any{})

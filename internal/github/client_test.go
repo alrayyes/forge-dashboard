@@ -995,6 +995,7 @@ func TestFetch_NoToken_MapsPullRequestFieldsAndResolvesCIFromCheckRuns(t *testin
 	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"check_runs": []map[string]string{{"status": "completed", "conclusion": "success"}}})
 	})
+	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", noStatuses(t))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
