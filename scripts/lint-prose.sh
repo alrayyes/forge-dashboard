@@ -12,36 +12,11 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
-# One place decides how Vale runs, binary or pinned image: scripts/vale.sh.
+# One place decides how Vale runs: scripts/vale.sh.
 vale() { scripts/vale.sh "$@"; }
 
-# Vale ships no opinions of its own; the styles it checks against are
-# downloaded rather than committed. Without them it reports nothing at all and
-# exits 0, which reads exactly like a pass.
-styles_present() { [ -d styles/Google ] && [ -d styles/proselint ]; }
-
-# The download fails now and then, and one miss must not read as bad prose.
-if ! styles_present; then
-  echo "Fetching Vale's style packages"
-  tries=5
-  delay=${VALE_SYNC_DELAY:-5}
-  for ((try = 1; try <= tries; try++)); do
-    if vale sync && styles_present; then
-      break
-    fi
-    if [ "$try" -eq "$tries" ]; then
-      echo "Couldn't download Vale's style packages after $tries tries" >&2
-      exit 1
-    fi
-    echo "Download failed, trying again in ${delay}s"
-    sleep "$delay"
-    delay=$((delay * 2))
-  done
-fi
-
 # The prose this repository wrote. A bare `vale .` also reads the generated
-# changelog and the README of every downloaded style package, and holds all of
-# them to house rules they were never written to. openspec/changes/** and
+# changelog, and holds it to house rules it was never written to. openspec/changes/** and
 # openspec/specs/** are excluded for the same reason .claude/** is: OpenSpec's
 # own template, not this repo's prose — its required "### Requirement: <Name>"
 # and "#### Scenario: <Name>" headings trip Google.Colons on every one of

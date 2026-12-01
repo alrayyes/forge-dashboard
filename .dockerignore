@@ -1,6 +1,6 @@
 # Everything the Go build doesn't need. Without this the build context pulled
-# in node_modules and Vale's style packages — tens of megabytes docker has to
-# hash and send to the daemon before the first instruction even runs.
+# in node_modules: tens of megabytes docker has to hash and send to the daemon
+# before the first instruction even runs.
 #
 # node_modules/ (bare, no leading **/) only matches at the context root — it
 # does NOT also match web/node_modules, unlike a .gitignore pattern of the
@@ -18,8 +18,6 @@
 .github/
 **/node_modules/
 .bun-cache/
-styles/Google/
-styles/proselint/
 dist/
 coverage.out
 *.md

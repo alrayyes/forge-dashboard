@@ -416,7 +416,7 @@ and puts focus on that input. The page holds no copy of those rules.
 - **Token**: `Settings → Applications → Generate New Token`. Same
   "see Settings' own field hint" pointer the GitHub token entry gives
   — it lists every scope, including `read:user`, easy to miss since it isn't
-  obviously related to repos, but `GET /user/repos` (how repository
+  clearly related to repos, but `GET /user/repos` (how repository
   discovery works) refuses a token without it: confirmed live against a
   real instance, `403 token does not have at least one of required
 scope(s): [read:user]`, before it was added to the token.
