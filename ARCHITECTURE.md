@@ -78,9 +78,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (rows, whole stacks and groups), is worked out by `list-layout.ts`, which also
   finds the page holding a row. `Stacks.pagesOf` splits it into pages, and the
   page makes the elements for it, except a group's heading and the note under
-  it, which are `GroupHeading.svelte`. The page buttons under a list are a
-  component, `ListPager.svelte`: a button stays as the page changes, and focus
-  moves only from one that goes disabled or leaves.
+  it, which are `GroupHeading.svelte`, and a stack's list, which is
+  `StackGroup.svelte`: the page's rows are put into its items. The page buttons
+  under a list are a component, `ListPager.svelte`: a button stays as the page
+  changes, and focus moves only from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.
