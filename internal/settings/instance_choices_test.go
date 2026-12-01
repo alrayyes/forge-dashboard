@@ -248,6 +248,16 @@ func TestInstanceIdentity_FollowsTheRulesTheContractStates(t *testing.T) {
 		"https://B\u00fccher.example":              "https://b\u00fccher.example",
 		"https://git.example.com.:8443":            "https://git.example.com.:8443",
 		"https://git.example.com:":                 "https://git.example.com:",
+		// A path holding a character it can't is decoded and encoded afresh.
+		"https://h.example/%7Euser/caf\u00e9": "https://h.example/~user/caf%C3%A9",
+		"https://h.example/a%2Fb c":           "https://h.example/a/b%20c",
+		"https://h.example/a(1)/\u00e9":       "https://h.example/a%281%29/%C3%A9",
+		"https://h.example/!'*[]|":            "https://h.example/%21%27%2A%5B%5D%7C",
+		"https://h.example/\u00e9%2F":         "https://h.example/%C3%A9",
+		"https://h.example/a%2fb(1)!":         "https://h.example/a%2fb(1)!",
+		// Percent-encodings in the host are always decoded.
+		"https://b%C3%BCcher.example":   "https://b\u00fccher.example",
+		"https://[fe80::1%25ETH0]:443/": "https://[fe80::1%eth0]",
 	} {
 		assert.Equal(t, want, settings.InstanceIdentity(address), address)
 	}
