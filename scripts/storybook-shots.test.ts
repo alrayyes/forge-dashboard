@@ -1,13 +1,17 @@
 import { expect, test } from 'bun:test';
 import {
+  type Heard,
   inParallel,
   MARGIN,
   openRequests,
   planShot,
+  type ShotJob,
+  shootAll,
   shotJobs,
   shotName,
   stallReport,
   VARIANTS,
+  withBrowser,
   workerCount,
 } from './storybook-shots';
 
@@ -186,4 +190,215 @@ test('says so when no phase was seen and no frame came', () => {
   expect(report).toContain('render phases: none seen');
   expect(report).toContain('story error: boom');
   expect(report).toContain('animation frames: stopped');
+});
+
+// https://github.com/alrayyes/forge-dashboard/issues/5072
+//
+// A page that never yields answers no wait, so its own timeout never fires and
+// the whole run hung with no report.
+const limits = { shotMs: 30, closeMs: 30 };
+const never = () => new Promise<never>(() => {});
+
+// Numbered stand-ins for browsers. `a--stuck` never answers.
+function standIn() {
+  let opened = 0;
+  const closed: number[] = [];
+  return {
+    closed,
+    shooter: {
+      open: async () => ++opened,
+      close: async (browser: number) => void closed.push(browser),
+      shoot: async (
+        browser: number,
+        { id, variant }: ShotJob,
+        _listening: (heard: () => Heard) => void,
+      ) => {
+        if (id === 'a--stuck') await never();
+        return `${id}${variant.suffix} by ${browser}`;
+      },
+      failed: (why: string) => why,
+    },
+  };
+}
+const desktop = (...ids: string[]) =>
+  shotJobs(ids).filter((job) => job.variant.name === 'desktop');
+
+test('gives up on a shot at its limit, naming it, and takes the rest', async () => {
+  const { shooter, closed } = standIn();
+  const results = await shootAll(
+    desktop('a--one', 'a--stuck', 'a--two'),
+    1,
+    limits,
+    shooter,
+  );
+  expect(results[0]).toBe('a--one by 1');
+  expect(results[1]).toStartWith('a--stuck: not done after 0.03s');
+  // The stuck browser is gone, and a new one takes the next shot.
+  expect(results[2]).toBe('a--two by 2');
+  expect(closed).toEqual([1, 2]);
+});
+
+test('says what the abandoned page was still waiting for', async () => {
+  const { shooter } = standIn();
+  const [result] = await shootAll(desktop('a--stuck'), 1, limits, {
+    ...shooter,
+    shoot: async (_browser, _job, listening) => {
+      listening(() => ({
+        pending: ['/assets/preview.js'],
+        messages: ['error: boom'],
+      }));
+      return never();
+    },
+  });
+  expect(result?.split('\n')).toEqual([
+    'a--stuck: not done after 0.03s, so its browser was closed',
+    '    requests still open: /assets/preview.js',
+    '    console: error: boom',
+  ]);
+});
+
+test('goes on when the abandoned browser will not close', async () => {
+  const { shooter } = standIn();
+  const results = await shootAll(desktop('a--stuck', 'a--two'), 1, limits, {
+    ...shooter,
+    close: never,
+  });
+  expect(results[1]).toBe('a--two by 2');
+});
+
+test('reports every shot left when no new browser opens', async () => {
+  const { shooter } = standIn();
+  let opened = 0;
+  const results = await shootAll(
+    desktop('a--stuck', 'a--two', 'a--three'),
+    1,
+    limits,
+    {
+      ...shooter,
+      open: async () => {
+        if (opened++ > 0) throw new Error('no browser');
+        return opened;
+      },
+    },
+  );
+  expect(results.slice(1)).toEqual([
+    'a--two: not shot, no browser opened: no browser',
+    'a--three: not shot, no browser opened: no browser',
+  ]);
+});
+
+test('closes every browser when a shot throws', async () => {
+  const { shooter, closed } = standIn();
+  const run = shootAll(desktop('a--one', 'a--two'), 2, limits, {
+    ...shooter,
+    shoot: async () => {
+      throw new Error('broken');
+    },
+  });
+  await expect(run).rejects.toThrow('broken');
+  expect(closed.sort((a, b) => a - b)).toEqual([1, 2]);
+});
+
+test('opens and takes nothing more once a shot has thrown', async () => {
+  const { shooter, closed } = standIn();
+  const taken: string[] = [];
+  const run = shootAll(
+    desktop('a--broken', 'a--slow', 'a--next', 'a--last'),
+    2,
+    limits,
+    {
+      ...shooter,
+      shoot: async (_browser, { id }) => {
+        taken.push(id);
+        if (id === 'a--broken') throw new Error('broken');
+        await Bun.sleep(5);
+        return id;
+      },
+    },
+  );
+  await expect(run).rejects.toThrow('broken');
+  // Long enough for the surviving worker to have gone on, had it been let.
+  await Bun.sleep(30);
+  expect(taken).toEqual(['a--broken', 'a--slow']);
+  expect(closed.sort((a, b) => a - b)).toEqual([1, 2]);
+});
+
+test('closes a browser that opens after a shot has thrown', async () => {
+  const { shooter, closed } = standIn();
+  let opened = 0;
+  const taken: string[] = [];
+  const run = shootAll(
+    desktop('a--stuck', 'a--first', 'a--broken', 'a--next'),
+    2,
+    { shotMs: 100, closeMs: 30 },
+    {
+      ...shooter,
+      // The third browser, for the stuck shot's slot, is slow to open.
+      open: async () => {
+        const browser = ++opened;
+        if (browser === 3) await Bun.sleep(60);
+        return browser;
+      },
+      shoot: async (_browser, { id }) => {
+        taken.push(id);
+        if (id === 'a--stuck') return never();
+        await Bun.sleep(60);
+        // Thrown while that third browser is still opening.
+        if (id === 'a--broken') throw new Error('broken');
+        return id;
+      },
+    },
+  );
+  await expect(run).rejects.toThrow('broken');
+  await Bun.sleep(80);
+  expect(taken).toEqual(['a--stuck', 'a--first', 'a--broken']);
+  expect(closed.sort((a, b) => a - b)).toEqual([1, 2, 3]);
+});
+
+test('closes the browser when it cannot be set up', async () => {
+  let closed = 0;
+  const run = withBrowser(
+    { close: async () => void closed++ },
+    limits.closeMs,
+    async () => {
+      throw new Error('no context');
+    },
+  );
+  await expect(run).rejects.toThrow('no context');
+  expect(closed).toBe(1);
+});
+
+test('says why it could not be set up when it will not close either', async () => {
+  const run = withBrowser({ close: never }, limits.closeMs, async () => {
+    throw new Error('no context');
+  });
+  await expect(run).rejects.toThrow('no context');
+});
+
+// A browser that never closes leaves the process something to wait for.
+async function runScript(body: string) {
+  const script = `
+    import { runToExit } from ${JSON.stringify(`${import.meta.dirname}/storybook-shots.ts`)};
+    setInterval(() => {}, 1000);
+    await runToExit(async () => { ${body} });
+  `;
+  const proc = Bun.spawn([process.execPath, '-e', script], {
+    stdout: 'pipe',
+    stderr: 'ignore',
+    timeout: 4000,
+  });
+  const said = await new Response(proc.stdout).text();
+  return { code: await proc.exited, said };
+}
+
+test('exits after a good run, whatever is still open', async () => {
+  expect(await runScript(`console.log('saved')`)).toEqual({
+    code: 0,
+    said: 'saved\n',
+  });
+});
+
+test('exits non-zero after a run that throws, whatever is still open', async () => {
+  const { code } = await runScript(`throw new Error('broken')`);
+  expect(code).toBe(1);
 });

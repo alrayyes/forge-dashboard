@@ -81,8 +81,12 @@ another one. A story whose render hasn't finished 15 seconds after its page
 loaded fails the run, and the failure lists its render phases, whether
 animation frames still came, the requests still open and its last console
 messages. A page that can't be asked gives the reason instead of the phases and
-frames. Other timeouts, such as the page load itself, carry no such list. Keep
-the block when you report one.
+frames. A story whose script never yields doesn't get that report: its page load
+times out, or, if it starts spinning after the load, the 15-second wait doesn't
+return. Each shot also has a 60-second limit over all its steps. Past it, the
+run names the shot, lists the requests still open and the last console messages,
+replaces that browser and goes on with the other shots, then fails. A page load
+timeout carries no such lists. Keep the report when you pass a failure on.
 
 CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
