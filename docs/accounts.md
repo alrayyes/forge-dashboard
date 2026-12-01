@@ -333,6 +333,10 @@ set both, and leaving a token field blank on save keeps whatever was
 saved before, so updating your username doesn't mean re-pasting the
 token too.
 
+The fields stay open while a save runs. A field you change during that time keeps
+your newer value when the save succeeds, and counts as unsaved. The other fields
+show what the server saved.
+
 The server decides whether a save is valid (for example a Forgejo token or username
 with no instance URL, or a bad installation ID). A refused save answers 400 with
 the reason and the name of the field (`field`), and the page shows that reason

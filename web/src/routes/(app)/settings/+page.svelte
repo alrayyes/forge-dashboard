@@ -3,6 +3,7 @@
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
   import { reserveButtons } from "#lib/reserve-buttons.js";
+  import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
   import {
     appHeldAutoMergeCopy,
@@ -227,10 +228,30 @@
 
   // The form has to follow the server: a field left as it was would put the
   // value back on the next Save. Edits to anything else stay unsaved. Every
-  // answer from the server comes through here, whatever asked for it.
-  function followServer(after: SettingsResponse, removed?: Forge) {
+  // answer from the server comes through here, whatever asked for it. A
+  // Save's own answer passes what it `sent`.
+  function followServer(
+    after: SettingsResponse,
+    removed?: Forge,
+    sent?: ReturnType<typeof connectionFields>,
+  ) {
     const taken = follow(savedSettings, after, doubted, removed);
-    const { fields } = taken;
+    // A Save also settles the installation ID, and empties the tokens: they
+    // never come back, and the "Configured" badge says they took.
+    const answered = sent
+      ? {
+          ...taken.fields,
+          githubToken: "",
+          forgejoToken: "",
+          githubAppInstallationId: after.githubAppInstallationId
+            ? String(after.githubAppInstallationId)
+            : "",
+        }
+      : taken.fields;
+    // The form stays open while a Save runs, so what was typed since stays.
+    const fields = sent
+      ? exceptTyped(answered, sent, connectionFields())
+      : answered;
     savedSettings = after;
     githubToken = fields.githubToken ?? githubToken;
     githubUsername = fields.githubUsername ?? githubUsername;
@@ -243,7 +264,8 @@
     githubAppConfigured = after.githubAppConfigured;
     forgejoTokenSet = after.forgejoTokenSet;
     skippedAvatarHostList = skippedAvatarHosts(after);
-    rememberSaved(fields);
+    // Saved is what the server holds, whether or not the form took it.
+    rememberSaved(answered);
     for (const forge of taken.gone) doubted.delete(forge);
     if (taken.revokeUnconfirmed) {
       githubRevokeUnconfirmed = true;
@@ -603,7 +625,11 @@
 
     // What a Save counts as saved is what it sent, not what the fields show
     // when the answer arrives.
-    const sent = { fields: connectionFields(), label: renovateRebaseLabel };
+    const sent = {
+      fields: connectionFields(),
+      label: renovateRebaseLabel,
+      issues: { hideDependencyDashboard, ignoredTitles },
+    };
     const body = {
       githubToken,
       githubUsername: githubUsername.trim(),
@@ -649,29 +675,21 @@
       .then((data) => {
         if (!data) return;
         const issueSettings = issueSettingsFrom(data);
-        // The sent values, tokens cleared. What the server answered
-        // differently is laid over them below.
-        savedSnapshots = snapshotsOf(
-          { ...sent.fields, githubToken: "", forgejoToken: "" },
-          [
-            sent.label,
-            issueSettings.hideDependencyDashboard,
-            issueSettings.ignoredTitles,
-          ],
-        );
-        followServer(data);
-        githubAppInstallationId = data.githubAppInstallationId
-          ? String(data.githubAppInstallationId)
-          : "";
-        rememberSaved({ githubAppInstallationId });
-        // The token fields never get pre-filled with a real value, so
-        // they're cleared after a successful save rather than left
-        // showing whatever was just typed — the "Configured" badge is
-        // what confirms it took.
-        githubToken = "";
-        forgejoToken = "";
-        hideDependencyDashboard = issueSettings.hideDependencyDashboard;
-        ignoredTitles = issueSettings.ignoredTitles;
+        // The sent values. What the server answered differently is laid
+        // over them below.
+        savedSnapshots = snapshotsOf(sent.fields, [
+          sent.label,
+          issueSettings.hideDependencyDashboard,
+          issueSettings.ignoredTitles,
+        ]);
+        followServer(data, undefined, sent.fields);
+        const issues = exceptTyped(issueSettings, sent.issues, {
+          hideDependencyDashboard,
+          ignoredTitles,
+        });
+        hideDependencyDashboard =
+          issues.hideDependencyDashboard ?? hideDependencyDashboard;
+        ignoredTitles = issues.ignoredTitles ?? ignoredTitles;
         ignoredCounts = ignoredCountsFrom(data);
         savedTitles = new Set(issueSettings.ignoredTitles);
         if (countsArePending(issueSettings.ignoredTitles, ignoredCounts))

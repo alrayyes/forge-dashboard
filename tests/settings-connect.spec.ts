@@ -265,7 +265,11 @@ async function answerSignIn(page: Page) {
 
 // Holds the answers to one method of the settings until released, and offers
 // the GitHub sign-in on all of them.
-async function holdSettings(page: Page, method: 'GET' | 'PUT') {
+async function holdSettings(
+  page: Page,
+  method: 'GET' | 'PUT',
+  over: Record<string, unknown> = {},
+) {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -280,7 +284,11 @@ async function holdSettings(page: Page, method: 'GET' | 'PUT') {
       }
       const response = await route.fetch();
       await route.fulfill({
-        json: { ...(await response.json()), githubOAuthConfigured: true },
+        json: {
+          ...(await response.json()),
+          githubOAuthConfigured: true,
+          ...over,
+        },
       });
     },
   );
@@ -344,6 +352,113 @@ test('only what a Save sent counts as saved, not what was typed while it ran', a
   await page.goto('/settings.html#connections');
   await connect.click();
   await expect.poll(() => sent.length).toBe(1);
+});
+
+// The rule is except-typed.test.ts. Only the real page shows that every field
+// a Save's answer can write goes through it.
+test('what is typed while a Save runs stays, and counts as unsaved', async ({
+  page,
+}) => {
+  await answerSignIn(page);
+  // The installation ID is only editable on a server with a GitHub App.
+  const settings = await holdSettings(page, 'PUT', {
+    githubAppConfigured: true,
+  });
+  await page.goto('/settings.html#connections');
+  const token = page.locator('#github-token');
+  const installation = page.locator('#github-app-installation-id');
+  const username = page.locator('#github-username');
+  const address = page.locator('#forgejo-url');
+  const forgejoToken = page.locator('#forgejo-token');
+  const forgejoUsername = page.locator('#forgejo-username');
+  const hide = page.getByLabel('Hide the Dependency Dashboard issue');
+  const pattern = page.getByLabel('Pattern', { exact: true });
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  await expect(page.locator('#save-connections-button')).toBeEnabled();
+  await token.fill('not-a-real-token');
+  // Trimmed by the server, so its answer differs from what the field holds.
+  await username.fill(' first ');
+  await address.fill('https://git.example.com ');
+  await forgejoToken.fill('not-a-real-token');
+  await forgejoUsername.fill(' first ');
+  await page.getByRole('link', { name: 'Behaviour' }).click();
+  await hide.check();
+  await pattern.fill('^Weekly report');
+  await add.click();
+  await page.locator('#save-button').click();
+  await expect.poll(() => settings.asked.length).toBe(1);
+
+  await hide.uncheck();
+  await pattern.fill('^Nightly report');
+  await add.click();
+  await page.getByRole('link', { name: 'Connections' }).click();
+  await token.fill('typed-meanwhile');
+  await installation.fill('42');
+  await username.fill('first-more');
+  await address.fill('https://git.example.org');
+  await forgejoToken.fill('typed-meanwhile');
+  await forgejoUsername.fill('first-more');
+  settings.release();
+  await expect(page.locator('#connections-status')).toContainText('Saved');
+
+  await expect(token).toHaveValue('typed-meanwhile');
+  await expect(installation).toHaveValue('42');
+  await expect(username).toHaveValue('first-more');
+  await expect(address).toHaveValue('https://git.example.org');
+  await expect(forgejoToken).toHaveValue('typed-meanwhile');
+  await expect(forgejoUsername).toHaveValue('first-more');
+  await expect(hide).not.toBeChecked();
+  await expect(page.locator('#ignored-titles li code')).toHaveText([
+    '^Weekly report',
+    '^Nightly report',
+  ]);
+  await page.getByRole('button', { name: 'Connect GitHub' }).click();
+  await expect(discards(page, 'Connections and Behaviour')).toBeVisible();
+});
+
+// The same Save's answer is what the form follows. The test server can't be
+// made to drop a value during a Save, so that answer is laid over.
+test('a value the server removed during a Save leaves the form', async ({
+  page,
+}) => {
+  const saved = await page.request.put('/api/v1/settings', {
+    data: {
+      githubUsername: 'octo-demo',
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+      forgejoToken: 'not-a-real-token',
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({
+        json: {
+          ...(await response.json()),
+          githubUsername: '',
+          forgejoUrl: '',
+          forgejoUsername: '',
+          forgejoTokenSet: false,
+        },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const username = page.locator('#github-username');
+  await expect(username).toHaveValue('octo-demo');
+  await expect(page.locator('#forgejo-token-badge')).toBeVisible();
+  await page.locator('#forgejo-token').fill('not-a-real-token');
+  await page.locator('#save-connections-button').click();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+
+  await expect(username).toHaveValue('');
+  await expect(page.locator('#forgejo-url')).toHaveValue('');
+  await expect(page.locator('#forgejo-username')).toHaveValue('');
+  await expect(page.locator('#forgejo-token')).toHaveValue('');
+  await expect(page.locator('#forgejo-token-badge')).toBeHidden();
 });
 
 test('a disconnect leaves nothing unsaved behind', async ({ page }) => {
@@ -836,6 +951,45 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   ended = true;
   await save.click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+// The page keeps that news for the setup page, which only a later disconnect of
+// the last forge opens.
+test('a revocation found by a Save goes to /setup with the last forge', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await seedForgejo(page);
+  await realSetupAnswer(page);
+  let github = true;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        json: { ...(await response.json()), githubOAuthConnected: github },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github',
+    (route) => route.abort(),
+  );
+  await page.goto('/settings.html#connections');
+  await disconnect(page, 'GitHub');
+  await expect(card(page, 'GitHub').getByRole('alert')).toBeVisible();
+  // The reads after the disconnect are over, so the Save finds the change.
+  await page.waitForLoadState('networkidle');
+
+  github = false;
+  await page.locator('#save-connections-button').click();
+  await expect(page.locator('#connections-status')).toContainText(
+    'What is saved for GitHub changed on the server',
+  );
+  await disconnect(page, 'Forgejo');
+
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(revokeWarning(page)).toBeVisible();
 });
 
 // What the page holds beside the cards goes with the connection too: only the
