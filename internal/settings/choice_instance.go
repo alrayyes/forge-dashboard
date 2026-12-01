@@ -19,17 +19,43 @@ const choiceInstancesSchema = `
 	);
 `
 
-// forgetForgejoChoices deletes everything stored about Forgejo repositories and
-// their pull requests.
-var forgetForgejoChoices = []string{
-	`DELETE FROM auto_merge_intents WHERE forge = ?`,
-	`DELETE FROM queued_actions WHERE forge = ?`,
-	`DELETE FROM ignored_repos WHERE forge = ?`,
-	`DELETE FROM auto_update_branch_repos WHERE forge = ?`,
-	`DELETE FROM rebase_bots_repos WHERE forge = ?`,
-	`DELETE FROM pull_request_auto_update WHERE forge = ?`,
-	`DELETE FROM hidden_pull_requests WHERE forge = ?`,
-	`DELETE FROM webhook_deliveries WHERE forge = ?`,
+// choiceTables hold everything stored about a forge's repositories and their
+// pull requests. A save of another Forgejo instance empties them of Forgejo's
+// rows, and ForgejoChoices looks for those same rows.
+var choiceTables = []string{
+	"auto_merge_intents",
+	"queued_actions",
+	"ignored_repos",
+	"auto_update_branch_repos",
+	"rebase_bots_repos",
+	"pull_request_auto_update",
+	"hidden_pull_requests",
+	"webhook_deliveries",
+}
+
+// ForgejoChoices says whether anything is stored that saving another Forgejo
+// instance would delete, and the identity of the instance it belongs to. The
+// identity is empty when nothing is stored, and when the owner isn't known: no
+// address was recorded, or one without a host, which no savable address
+// matches and which may hold anything.
+func (s *Store) ForgejoChoices(ctx context.Context) (instance string, stored bool, err error) {
+	found := make([]string, 0, len(choiceTables))
+	for _, table := range choiceTables {
+		found = append(found, "EXISTS (SELECT 1 FROM "+table+" WHERE forge = ?1)")
+	}
+
+	// One statement, so a save in between can't pair one instance's rows with
+	// another's name. The table names are constants of this file, never input.
+	query := "SELECT " + strings.Join(found, " OR ") +
+		", COALESCE((SELECT instance FROM choice_instances WHERE forge = ?1), '')"
+	if err := s.db.QueryRowContext(ctx, query, forgejoForge).Scan(&stored, &instance); err != nil {
+		return "", false, fmt.Errorf("settings: look for forgejo choices: %w", err)
+	}
+	if u, err := url.Parse(instance); !stored || err != nil || u.Host == "" {
+		return "", stored, nil
+	}
+
+	return instance, true, nil
 }
 
 // InstanceIdentity is the form two addresses of one instance share: the scheme
@@ -100,8 +126,8 @@ func moveForgejoChoices(ctx context.Context, q queryer, address string) error {
 		return nil
 	}
 
-	for _, statement := range forgetForgejoChoices {
-		if _, err := q.ExecContext(ctx, statement, forgejoForge); err != nil {
+	for _, table := range choiceTables {
+		if _, err := q.ExecContext(ctx, "DELETE FROM "+table+" WHERE forge = ?", forgejoForge); err != nil {
 			return fmt.Errorf("settings: forget the other instance's choices: %w", err)
 		}
 	}

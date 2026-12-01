@@ -53,6 +53,7 @@ const facts = {
     account: '',
     repositoryCount: 0,
     reachable: true,
+    choices: null,
   },
 };
 const installed = {

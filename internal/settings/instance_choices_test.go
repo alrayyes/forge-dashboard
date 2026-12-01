@@ -1,7 +1,9 @@
 package settings_test
 
 import (
+	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -85,22 +87,50 @@ func allChoices(n int) map[string]int {
 	}
 }
 
+// oneChoiceEach stores one kind of per-repository choice, by the same names
+// choicesHeld counts them under.
+func oneChoiceEach() map[string]func(context.Context, *settings.Store, string) error {
+	return map[string]func(context.Context, *settings.Store, string) error{
+		"armed auto-merge": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.ArmAutoMerge(ctx, forge, choiceRep, 7)
+		},
+		"queued action": func(ctx context.Context, s *settings.Store, forge string) error {
+			if _, _, err := s.EnqueueQueuedAction(ctx, dashboard.QueuedAction{
+				Action: dashboard.ActionUpdateBranch, Forge: dashboard.Forge(forge), Repo: choiceRep, Number: 7,
+				RunAt: time.Now().Add(time.Hour), CreatedAt: time.Now(),
+			}); err != nil {
+				return fmt.Errorf("queue an action: %w", err)
+			}
+
+			return nil
+		},
+		"ignored repository": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.IgnoreRepo(ctx, forge, choiceRep, true, true)
+		},
+		"auto-update": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.EnableAutoUpdateBranch(ctx, forge, choiceRep)
+		},
+		"rebase bots": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.EnableRebaseBots(ctx, forge, choiceRep)
+		},
+		"pull request auto-update": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.SetPullRequestAutoUpdate(ctx, forge, choiceRep, 7, true)
+		},
+		"hidden pull request": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.HidePullRequest(ctx, forge, choiceRep, 7, time.Time{})
+		},
+		"webhook delivery": func(ctx context.Context, s *settings.Store, forge string) error {
+			return s.RecordWebhookDelivery(ctx, forge, choiceRep)
+		},
+	}
+}
+
 func makeChoices(t *testing.T, store *settings.Store, forge string) {
 	t.Helper()
-	ctx := t.Context()
 
-	require.NoError(t, store.ArmAutoMerge(ctx, forge, choiceRep, 7))
-	_, _, err := store.EnqueueQueuedAction(ctx, dashboard.QueuedAction{
-		Action: dashboard.ActionUpdateBranch, Forge: dashboard.Forge(forge), Repo: choiceRep, Number: 7,
-		RunAt: time.Now().Add(time.Hour), CreatedAt: time.Now(),
-	})
-	require.NoError(t, err)
-	require.NoError(t, store.IgnoreRepo(ctx, forge, choiceRep, true, true))
-	require.NoError(t, store.EnableAutoUpdateBranch(ctx, forge, choiceRep))
-	require.NoError(t, store.EnableRebaseBots(ctx, forge, choiceRep))
-	require.NoError(t, store.SetPullRequestAutoUpdate(ctx, forge, choiceRep, 7, true))
-	require.NoError(t, store.HidePullRequest(ctx, forge, choiceRep, 7, time.Time{}))
-	require.NoError(t, store.RecordWebhookDelivery(ctx, forge, choiceRep))
+	for _, choose := range oneChoiceEach() {
+		require.NoError(t, choose(t.Context(), store, forge))
+	}
 }
 
 func forgejoAt(instance string) settings.Credentials {
@@ -198,6 +228,83 @@ func TestStore_ForgejoSameInstanceAgain_KeepsItsPerRepositoryChoices(t *testing.
 			assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
 		})
 	}
+}
+
+// The API contract states these rules (components.schemas.SetupForgejoChoices),
+// since a client applies them to a typed address.
+func TestInstanceIdentity_FollowsTheRulesTheContractStates(t *testing.T) {
+	t.Parallel()
+
+	for address, want := range map[string]string{
+		"HTTPS://Git.Example.COM/Forge":            "https://git.example.com/Forge",
+		"https://git.example.com:443":              "https://git.example.com",
+		"http://git.example.com:80/":               "http://git.example.com",
+		"http://git.example.com:443":               "http://git.example.com:443",
+		"https://[2001:DB8::1]:443/":               "https://[2001:db8::1]",
+		"https://git.example.com/forge///":         "https://git.example.com/forge",
+		"https://alice:x@git.example.com/?a=1#top": "https://git.example.com",
+		"https://git.example.com/a/../b/%7Euser":   "https://git.example.com/a/../b/%7Euser",
+		"https://git.example.com/caf\u00e9 bar":    "https://git.example.com/caf%C3%A9%20bar",
+		"https://B\u00fccher.example":              "https://b\u00fccher.example",
+		"https://git.example.com.:8443":            "https://git.example.com.:8443",
+		"https://git.example.com:":                 "https://git.example.com:",
+	} {
+		assert.Equal(t, want, settings.InstanceIdentity(address), address)
+	}
+}
+
+// What is reported as stored has to be what a save of another instance
+// deletes, so any one kind of choice is enough.
+func TestStore_ForgejoChoices_AnyOneKindCounts(t *testing.T) {
+	t.Parallel()
+
+	for kind, choose := range oneChoiceEach() {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			store, _ := newTokenStore(t)
+			signIn(t, store, instanceA)
+			require.NoError(t, choose(t.Context(), store, "forgejo"))
+
+			instance, stored, err := store.ForgejoChoices(t.Context())
+			require.NoError(t, err)
+			assert.True(t, stored)
+			assert.Equal(t, instanceA, instance)
+
+			signIn(t, store, instanceB)
+
+			_, stored, err = store.ForgejoChoices(t.Context())
+			require.NoError(t, err)
+			assert.False(t, stored)
+		})
+	}
+}
+
+func TestStore_ForgejoChoices_OnlyAnotherForges_AreNone(t *testing.T) {
+	t.Parallel()
+	store, _ := newTokenStore(t)
+	signIn(t, store, instanceA)
+	makeChoices(t, store, "github")
+
+	instance, stored, err := store.ForgejoChoices(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, stored)
+	assert.Empty(t, instance, "there is nothing for an instance to own")
+}
+
+// An address an earlier release saved without a host can hold anything, and no
+// address that can be saved now matches it.
+func TestStore_ForgejoChoices_OfAnAddressWithNoHost_HaveNoKnownOwner(t *testing.T) {
+	t.Parallel()
+	store, _ := newTokenStore(t)
+	require.NoError(t, store.Set(t.Context(), forgejoAt("alice:secret@git.example.com")))
+	makeChoices(t, store, "forgejo")
+
+	instance, stored, err := store.ForgejoChoices(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, stored)
+	assert.Empty(t, instance)
 }
 
 // An earlier release saved the address and nothing about whose the choices are.

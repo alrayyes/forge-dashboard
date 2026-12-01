@@ -5205,6 +5205,7 @@ components:
         - account
         - repositoryCount
         - reachable
+        - choices
       properties:
         redirectUri:
           type: string
@@ -5229,6 +5230,38 @@ components:
         reachable:
           type: boolean
           description: Whether the last refresh reached the instance. True while there has been none.
+        choices:
+          oneOf:
+            - $ref: "#/components/schemas/SetupForgejoChoices"
+            - type: "null"
+          description: |
+            Null when no Forgejo per-repository choices are stored. Otherwise
+            some are, whether or not an account is linked.
+    SetupForgejoChoices:
+      type: object
+      description: |
+        Something is stored about Forgejo repositories or their pull requests:
+        armed auto-merges, queued actions (finished ones included), ignored
+        repositories, branch auto-update, rebase-bot settings, hidden pull
+        requests or the times webhook deliveries arrived. Saving a Forgejo
+        address with another instance identity, from a sign-in or from
+        Settings, deletes all of it.
+      required: [instanceUrl]
+      properties:
+        instanceUrl:
+          type: string
+          description: |
+            The identity of the instance the choices belong to, or empty when
+            that isn't known, so that saving any address deletes them. To
+            compare an address with it, give the address its identity first:
+            lower-case the scheme and host, drop the default port (443 for
+            https, 80 for http), the query, the fragment, any user name and
+            password, and every trailing slash. The path stays, case and all,
+            with any character a URL path can't hold, such as a space or a
+            non-ASCII letter, percent-encoded. Nothing else is changed: dot
+            segments aren't resolved, a percent-encoding isn't decoded, a host
+            name isn't converted to punycode, and a trailing dot or an empty
+            port's colon stays. Saving an empty address deletes nothing.
     SetupResponse:
       type: object
       required: [github, forgejo, refreshed]

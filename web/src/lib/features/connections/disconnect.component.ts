@@ -54,6 +54,7 @@ const facts = {
     account: 'octo-demo',
     repositoryCount: 1,
     reachable: true,
+    choices: null,
   },
 };
 
