@@ -471,3 +471,30 @@ test('prune lets go of a row that left the page, and only that one', () => {
   expect([...gone.row.children].flatMap(classes)).toEqual(['stack-band']);
   expect(kept.row.childElementCount).toBe(4);
 });
+
+test('destroy lets go of every row', () => {
+  const pull = draw({ status, stack }, {}, phone);
+  const issue = document.body.appendChild(node('row'));
+  cells.drawIssueRow(issue, {
+    item,
+    logoUrl: undefined,
+    triggerId: 'details-trigger-y',
+    activeLabel: '',
+    detailsRef: {
+      forge: item.forge,
+      repo: item.repo,
+      subject: 'issue',
+      number: item.number,
+    },
+    pills: [],
+    onOpen: () => {},
+    onLabelClick: () => {},
+    onOpenLinked: () => {},
+  });
+  expect(issue.childElementCount).toBeGreaterThan(0);
+
+  cells.destroy();
+
+  expect(pull.row.childElementCount).toBe(0);
+  expect(issue.childElementCount).toBe(0);
+});
