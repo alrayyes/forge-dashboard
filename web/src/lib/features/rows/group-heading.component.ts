@@ -1,5 +1,11 @@
-import { afterEach, expect, test } from 'vitest';
+import { unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
 import { createRowCells } from './index.js';
+
+vi.mock('svelte', async (original) => {
+  const real = await original<typeof import('svelte')>();
+  return { ...real, unmount: vi.fn(real.unmount) };
+});
 
 // A group's heading in the list, with the note that follows it. The page draws
 // one per group at the end of the list, then the group's rows after it.
@@ -151,4 +157,15 @@ test('a list emptied and drawn again holds only the new headings', () => {
   cells.drawGroupHeading(list, props());
 
   expect(order(list)).toEqual(['h3.group-heading']);
+});
+
+test('a heading that left the page is unmounted when the list is pruned', () => {
+  vi.mocked(unmount).mockClear();
+  const { list, cells } = draw(props({ group: forgejo }));
+
+  list.innerHTML = '';
+  expect(unmount).not.toHaveBeenCalled();
+  cells.prune();
+
+  expect(unmount).toHaveBeenCalledTimes(1);
 });
