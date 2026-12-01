@@ -18,9 +18,25 @@ vale() { scripts/vale.sh "$@"; }
 # Vale ships no opinions of its own; the styles it checks against are
 # downloaded rather than committed. Without them it reports nothing at all and
 # exits 0, which reads exactly like a pass.
-if [ ! -d styles/Google ] || [ ! -d styles/proselint ]; then
+styles_present() { [ -d styles/Google ] && [ -d styles/proselint ]; }
+
+# The download fails now and then, and one miss must not read as bad prose.
+if ! styles_present; then
   echo "Fetching Vale's style packages"
-  vale sync
+  tries=5
+  delay=${VALE_SYNC_DELAY:-5}
+  for ((try = 1; try <= tries; try++)); do
+    if vale sync && styles_present; then
+      break
+    fi
+    if [ "$try" -eq "$tries" ]; then
+      echo "Couldn't download Vale's style packages after $tries tries" >&2
+      exit 1
+    fi
+    echo "Download failed, trying again in ${delay}s"
+    sleep "$delay"
+    delay=$((delay * 2))
+  done
 fi
 
 # The prose this repository wrote. A bare `vale .` also reads the generated
