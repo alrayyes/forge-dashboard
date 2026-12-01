@@ -146,24 +146,21 @@ once the row is gone. Each slice is one pull request:
    Several pull requests: the cell and the bar first, then what is inside the
    status block, which the details dialog draws too, so it is in `lib/ui`.
 7. The whole row as one component, notes included. The per-part mounts go.
-   Two pull requests: the issue row first, which has no actions and nothing
-   that is moved once drawn, then the pull request row.
+   Three pull requests: the issue row first, which has no actions and nothing
+   that is moved once drawn; then the pull request row's cells; then the nodes
+   the board places in them.
 8. The list as a keyed `{#each}`, stacks, group headings and pages included.
    Clearing the container and replacing single rows go, and with them the code
    that finds focus again afterwards.
 
 Focus is kept by today's re-finding code until slice 8.
 
-A pull request row's Title cell is two parts around the board's own nodes: its
-start (open button and label chips) is mounted into the new cell, and the release
-version and note are mounted last, after the board's pills and stack.
-
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
-band under it, as the width changes. Until slice 7 the board owns the nodes it
-moves: the stack block, the attribute chip cluster, the status area and the
-band. A component that draws what goes in one of them mounts inside that
-board-owned node, which moves whole, so nothing Svelte drew is moved from one
-mount's place to another. A title or status cell drawn by a component is only
+band under it, as the width changes. Until the last part of slice 7 the board
+owns the nodes it moves: the stack block, the attribute chip cluster, the status
+area and the band. A component that draws what goes in one of them mounts inside
+that board-owned node, which moves whole, so nothing Svelte drew is moved from
+one mount's place to another. A title or status cell drawn by a component is only
 somewhere the board appends those nodes: it keeps the slots they are placed
 against, and has no `{#each}` as the only content of an element they go into,
 since Svelte can empty such an element whole.

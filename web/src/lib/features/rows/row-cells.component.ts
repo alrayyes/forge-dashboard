@@ -1,4 +1,4 @@
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import {
@@ -11,12 +11,19 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
-import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { createDrawnParts } from '#lib/ui/drawn-parts.js';
+import ItemPills from '#lib/ui/ItemPills.svelte';
+import type { PillRow } from '#lib/ui/pill-model.js';
+import AuthorAndTimes from './AuthorAndTimes.svelte';
 import { createRowCells } from './index.js';
+import ReleaseDetails from './ReleaseDetails.svelte';
+import RepositoryCell from './RepositoryCell.svelte';
+import ReviewPill from './ReviewPill.svelte';
+import TitleAndLabels from './TitleAndLabels.svelte';
 
-// The board still builds and clears its rows by hand, so what is drawn into a
-// row has to be let go of by hand too.
+// The parts of a row, each drawn on its own, and what the board still has the
+// rows feature draw into the nodes it builds by hand.
 
 const item = {
   forge: 'github',
@@ -34,14 +41,19 @@ const ref = {
   number: 7,
 } as const;
 const prefetched: unknown[] = [];
-const cells = createRowCells({
-  ago: (iso) => `at ${iso.slice(8, 10)}`,
-  titleHover,
-  prefetch: {
-    enter: (entered) => prefetched.push(entered),
-    leave: () => prefetched.push('leave'),
-  },
-});
+const ago = (iso: string) => `at ${iso.slice(8, 10)}`;
+const prefetch = {
+  enter: (entered: unknown) => prefetched.push(entered),
+  leave: () => prefetched.push('leave'),
+};
+const cells = createRowCells({ ago, titleHover, prefetch });
+const parts = createDrawnParts();
+
+const mounted: ReturnType<typeof mount>[] = [];
+// Takes a part drawn on its own, to be let go of after the test.
+function part(drawn: ReturnType<typeof mount>) {
+  mounted.push(drawn);
+}
 
 function host(): HTMLElement {
   const el = document.createElement('div');
@@ -49,7 +61,35 @@ function host(): HTMLElement {
   return el;
 }
 
-afterEach(() => {
+const drawTimes = (el: HTMLElement) =>
+  part(mount(AuthorAndTimes, { target: el, props: { ago, titleHover, item } }));
+
+const drawRepo = (
+  el: HTMLElement,
+  shown: { forge: string; repo: string },
+  logo: string | undefined,
+) =>
+  part(
+    mount(RepositoryCell, {
+      target: el,
+      props: { titleHover, item: shown, logoUrl: logo },
+    }),
+  );
+
+const drawRelease = (
+  el: HTMLElement,
+  shown: { title: string; behind?: boolean },
+) => part(mount(ReleaseDetails, { target: el, props: { item: shown } }));
+
+const drawPills = <T>(
+  el: HTMLElement,
+  row: PillRow<T>,
+  onopen: (item: T, triggerId: string) => void,
+) => part(mount(ItemPills<T>, { target: el, props: { row, onopen } }));
+
+afterEach(async () => {
+  await Promise.all(mounted.splice(0).map((each) => unmount(each)));
+  parts.destroy();
   cells.destroy();
   document.body.replaceChildren();
   prefetched.length = 0;
@@ -57,7 +97,7 @@ afterEach(() => {
 
 test('draws the author and both times into the host at once', () => {
   const el = host();
-  cells.draw(el, item);
+  drawTimes(el);
 
   expect([...el.children].map((c) => c.textContent)).toEqual([
     'demo-user',
@@ -71,34 +111,12 @@ test('draws the author and both times into the host at once', () => {
   );
 });
 
-test('prune lets go of the hosts that left the page, and only those', () => {
-  const gone = host();
-  const kept = host();
-  cells.draw(gone, item);
-  cells.draw(kept, item);
-
-  gone.remove();
-  cells.prune();
-
-  expect(gone.childElementCount).toBe(0);
-  expect(kept.childElementCount).toBe(3);
-});
-
-test('destroy lets go of every host', () => {
-  const el = host();
-  cells.draw(el, item);
-
-  cells.destroy();
-
-  expect(el.childElementCount).toBe(0);
-});
-
 const repo = { forge: 'github', repo: 'demo-owner/demo-repo' };
 const logoUrl = 'https://avatars.githubusercontent.com/u/1';
 
 test('draws the forge badge, logo and name into the host', () => {
   const el = host();
-  cells.drawRepo(el, repo, logoUrl);
+  drawRepo(el, repo, logoUrl);
 
   expect(el.querySelector('.repo > .forge-badge > .dot')).not.toBeNull();
   expect(el.querySelector('.repo > img.repo-logo + .repo-name')).not.toBeNull();
@@ -110,7 +128,7 @@ test('draws the forge badge, logo and name into the host', () => {
 // cell's may reach it and add a scoping class.
 test('the forge badge carries only its own classes', () => {
   const el = host();
-  cells.drawRepo(el, repo, logoUrl);
+  drawRepo(el, repo, logoUrl);
 
   expect(el.querySelector('.forge-badge')?.className).toBe('forge-badge gh');
   expect(el.querySelector('.forge-badge > span')?.className).toBe('dot');
@@ -118,7 +136,7 @@ test('the forge badge carries only its own classes', () => {
 
 test('a logo that fails to load leaves the name alone', async () => {
   const el = host();
-  cells.drawRepo(el, repo, logoUrl);
+  drawRepo(el, repo, logoUrl);
 
   el.querySelector('img')?.dispatchEvent(new Event('error'));
 
@@ -131,12 +149,12 @@ test('a logo that fails to load leaves the name alone', async () => {
 test('a failed logo is not requested again on redraw', async () => {
   const url = 'https://avatars.githubusercontent.com/u/2';
   const first = host();
-  cells.drawRepo(first, repo, url);
+  drawRepo(first, repo, url);
   first.querySelector('img')?.dispatchEvent(new Event('error'));
   await expect.poll(() => first.querySelector('img')).toBeNull();
 
   const second = host();
-  cells.drawRepo(second, repo, url);
+  drawRepo(second, repo, url);
 
   expect(second.querySelector('img')).toBeNull();
   expect(second.querySelector('.repo-name')?.textContent).toBe(repo.repo);
@@ -145,7 +163,7 @@ test('a failed logo is not requested again on redraw', async () => {
 test("a click on the name goes to the row's title, and a drag does not", async () => {
   const row = host();
   row.className = 'row';
-  cells.drawRepo(row, repo, undefined);
+  drawRepo(row, repo, undefined);
   const title = document.createElement('button');
   title.className = 'title';
   row.appendChild(title);
@@ -171,16 +189,6 @@ test("a click on the name goes to the row's title, and a drag does not", async (
   expect(passedOn).toEqual([true]);
 });
 
-test('prune lets go of a repository cell whose row left the page', () => {
-  const row = host();
-  cells.drawRepo(row, repo, undefined);
-
-  row.remove();
-  cells.prune();
-
-  expect(row.childElementCount).toBe(0);
-});
-
 const pr = {
   number: 7,
   title: 'chore(main): release 0.74.2',
@@ -195,19 +203,26 @@ const pr = {
 
 function drawTitle(
   el: HTMLElement,
-  over: Partial<Parameters<typeof cells.drawTitle>[1]> = {},
+  over: Partial<ComponentProps<typeof TitleAndLabels>> = {},
 ) {
   const opened: string[] = [];
   const picked: string[] = [];
-  cells.drawTitle(el, {
-    item: pr,
-    triggerId: 'details-trigger-x',
-    activeLabel: '',
-    detailsRef: ref,
-    onOpen: (id) => opened.push(id),
-    onLabelClick: (name) => picked.push(name),
-    ...over,
-  });
+  part(
+    mount(TitleAndLabels, {
+      target: el,
+      props: {
+        titleHover,
+        prefetch,
+        item: pr,
+        triggerId: 'details-trigger-x',
+        activeLabel: '',
+        detailsRef: ref,
+        onOpen: (id) => opened.push(id),
+        onLabelClick: (name) => picked.push(name),
+        ...over,
+      },
+    }),
+  );
   return { opened, picked };
 }
 
@@ -288,7 +303,7 @@ test('draws the release version and the behind note after what is there', () => 
   const el = host();
   drawTitle(el);
   el.appendChild(document.createElement('hr'));
-  cells.drawRelease(el, pr);
+  drawRelease(el, pr);
 
   expect(el.querySelector('hr + span.release-version')?.textContent).toBe(
     'v0.74.2',
@@ -300,18 +315,7 @@ test('draws the release version and the behind note after what is there', () => 
 
 test('a title with no version, up to date, draws no release details', () => {
   const el = host();
-  cells.drawRelease(el, { title: 'Fix a thing', behind: false });
-
-  expect(el.childElementCount).toBe(0);
-});
-
-test('both parts drawn into one title cell are let go of with it', () => {
-  const el = host();
-  drawTitle(el);
-  cells.drawRelease(el, pr);
-
-  el.remove();
-  cells.prune();
+  drawRelease(el, { title: 'Fix a thing', behind: false });
 
   expect(el.childElementCount).toBe(0);
 });
@@ -443,7 +447,7 @@ test('draws two closing pills at once and keeps the rest behind a count', () => 
   const el = host();
   const opened: unknown[] = [];
   const list = [closing(12), closing(13), closing(14)];
-  cells.drawPills(el, closingRow('fold', REPO, list), (issue, id) =>
+  drawPills(el, closingRow('fold', REPO, list), (issue, id) =>
     opened.push([issue.number, id]),
   );
 
@@ -473,7 +477,7 @@ test('the count reveals the rest, focuses the first and stays open on a redraw',
     closing(4),
   ]);
   const el = host();
-  cells.drawPills(el, row, () => {});
+  drawPills(el, row, () => {});
   const more = el.querySelector<HTMLButtonElement>('.linked-pr-more');
   expect(more?.getAttribute('aria-label')).toBe(
     '2 more issues that this pull request will close',
@@ -487,7 +491,7 @@ test('the count reveals the rest, focuses the first and stays open on a redraw',
   expect(document.activeElement).toBe(pillsIn(el)[2]);
 
   const again = host();
-  cells.drawPills(again, row, () => {});
+  drawPills(again, row, () => {});
   expect(pillsIn(again)).toHaveLength(4);
   expect(again.querySelector('.linked-pr-more')).toBeNull();
 });
@@ -496,7 +500,7 @@ test('the count reveals the rest, focuses the first and stays open on a redraw',
 // has to answer that focus.
 test('a titled pill has a tip that shows on focus at once and Escape hides', () => {
   const el = host();
-  cells.drawPills(
+  drawPills(
     el,
     closingRow('tip', REPO, [closing(12, { title: 'A title' })]),
     () => {},
@@ -530,13 +534,13 @@ test('a titled pill has a tip that shows on focus at once and Escape hides', () 
   expect(reached).toBe(false);
 });
 
-test('a linked pill says its relation, cuts a long repository alone and carries the badge', () => {
+test('a linked pill says its relation, cuts a long repository alone and carries the badge', async () => {
   const el = host();
   const badge = {
     model: ciPillModel({ cls: 'success', glyph: '', word: 'Passed' }),
   };
   const opened: number[] = [];
-  cells.drawPills(
+  drawPills(
     el,
     linkedRow(
       'issue-a',
@@ -572,7 +576,7 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
 
   drawn?.click();
   expect(opened).toEqual([42]);
-  cells.destroy();
+  await Promise.all(mounted.splice(0).map((each) => unmount(each)));
   expect(el.childElementCount).toBe(0);
   expect(drawn?.isConnected).toBe(false);
 });
@@ -593,7 +597,17 @@ const checkedPull = (expandKey: string) =>
 
 test("a badge's tips listen in the turn the row is drawn", () => {
   const el = host();
-  cells.drawPills(el, checkedPull('issue-tips'), () => {});
+  cells.drawIssueRow(el, {
+    item: { ...item, repo: REPO, number: 12, title: 'A bug', labels: [] },
+    logoUrl: undefined,
+    triggerId: 'details-trigger-tips',
+    activeLabel: '',
+    detailsRef: ref,
+    pills: [checkedPull('issue-tips')],
+    onOpen: () => {},
+    onLabelClick: () => {},
+    onOpenLinked: () => {},
+  });
 
   const badge = el.querySelector('.ci-pill') as HTMLElement;
   badge.dispatchEvent(
@@ -610,31 +624,6 @@ test("a badge's tips listen in the turn the row is drawn", () => {
   );
 });
 
-// The board draws rows in the middle of applying a read. Flushing there runs
-// every update that is waiting, and an error in any of them stops the rows.
-test('drawing pills runs no update that is waiting elsewhere', async () => {
-  const box = new SvelteMap([['word', 'Running']]);
-  const target = host();
-  const other = mount(CiPill, {
-    target,
-    props: {
-      get model() {
-        const word = box.get('word') ?? '';
-        return ciPillModel({ cls: 'none', glyph: '', word });
-      },
-    },
-  });
-  box.set('word', 'Passed');
-
-  cells.drawPills(host(), closingRow('waiting', REPO, [closing(1)]), () => {});
-  cells.drawPills(host(), checkedPull('issue-waiting'), () => {});
-
-  expect(target.textContent).toBe('Running');
-  await tick();
-  expect(target.textContent).toBe('Passed');
-  await unmount(other);
-});
-
 // The caller reads the page's live state to build a badge. A row held still
 // must not move with it, and only the board's redraw may replace a badge.
 test('a drawn badge stays until the row is drawn again', () => {
@@ -645,7 +634,7 @@ test('a drawn badge stays until the row is drawn again', () => {
     const model = ciPillModel({ cls: 'none', glyph: '', word });
     return { badge: { model }, label: word, segments: [] };
   };
-  cells.drawPills(
+  drawPills(
     el,
     linkedRow('issue-live', REPO, [pull(1), pull(2), pull(3)], renderCi),
     () => {},
@@ -680,7 +669,7 @@ test('a drawn badge stays until the row is drawn again', () => {
 test('draws a repeated and a bare entry', () => {
   const el = host();
   const bare = { forge: 'github', repo: REPO, number: 5 } as LinkedPullRequest;
-  cells.drawPills(
+  drawPills(
     el,
     linkedRow('issue-b', REPO, [pull(4), pull(4), bare, bare], noCi, 'refs'),
     () => {},
@@ -695,14 +684,6 @@ test('draws a repeated and a bare entry', () => {
   ]);
 });
 
-test('draws nothing for a missing or empty list', () => {
-  const el = host();
-  cells.drawPills(el, closingRow('none', REPO, undefined), () => {});
-  cells.drawPills(el, linkedRow('none', REPO, [], noCi), () => {});
-
-  expect(el.childNodes).toHaveLength(0);
-});
-
 const talk = {
   reviewComments: 2,
   conversationComments: 1,
@@ -711,11 +692,16 @@ const talk = {
 };
 
 function drawReview(
-  item: Parameters<typeof cells.drawReview>[1]['item'],
+  item: ComponentProps<typeof ReviewPill>['item'],
   onOpen: (triggerId: string) => void = () => {},
 ) {
   const el = host();
-  cells.drawReview(el, { item, triggerId: 'review-pill-a', onOpen });
+  part(
+    mount(ReviewPill, {
+      target: el,
+      props: { item, triggerId: 'review-pill-a', onOpen },
+    }),
+  );
   return { el, pill: el.querySelector('button') as HTMLButtonElement };
 }
 
@@ -756,8 +742,6 @@ test('draws the comment pill with its words, count and tip', () => {
 
   pill.click();
   expect(opened).toEqual(['review-pill-a']);
-  cells.destroy();
-  expect(el.childElementCount).toBe(0);
 });
 
 test('a comment pill with no open thread is quiet, in the singular', () => {
@@ -801,15 +785,6 @@ test('the comment pill tip shows on focus at once and Escape hides it', () => {
   expect(tipHost.hasAttribute('data-tip-shown')).toBe(false);
 });
 
-test('draws no comment pill without a comment', () => {
-  const el = host();
-  for (const item of [{}, { reviewComments: 0, conversationComments: 0 }]) {
-    cells.drawReview(el, { item, triggerId: 'none', onOpen: () => {} });
-  }
-
-  expect(el.childNodes).toHaveLength(0);
-});
-
 test('the comment pill brings its own look', () => {
   const { el, pill } = drawReview(talk);
   const style = getComputedStyle(pill);
@@ -835,9 +810,9 @@ const merge = {
 const dot = '<span class="dot"></span>';
 
 // Svelte leaves comments and empty text nodes as anchors. Neither draws.
-const drawnMerge = (facts: Parameters<typeof cells.drawMerge>[1]) => {
+const drawnMerge = (facts: Parameters<typeof parts.drawMerge>[1]) => {
   const el = host();
-  cells.drawMerge(el, facts);
+  parts.drawMerge(el, facts);
   return el.innerHTML.replace(/<!--.*?-->/g, '');
 };
 
@@ -895,14 +870,14 @@ test('marks a pill that is an earlier answer, for eyes and ears', () => {
 
 test('the merge pill brings its own look, and goes with its row', () => {
   const el = host();
-  cells.drawMerge(el, merge);
+  parts.drawMerge(el, merge);
   const pill = el.querySelector('.merge-pill') as HTMLElement;
 
   expect(getComputedStyle(pill).borderRadius).toBe('999px');
   expect(getComputedStyle(pill.firstElementChild as Element).width).toBe('7px');
 
   el.remove();
-  cells.prune();
+  parts.prune();
   expect(el.querySelector('.merge-pill')).toBeNull();
 });
 

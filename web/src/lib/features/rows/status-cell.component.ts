@@ -1,18 +1,13 @@
+import { type ComponentProps, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { createTitleHover } from '#lib/title-hover.js';
-import { createRowCells } from './index.js';
+import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import StatusCell from './StatusCell.svelte';
 
 // The board still builds the row's actions, status block and chips by hand and
-// puts them into the slots the status cell hands back.
+// puts them into the status cell's slots.
 
-const cells = createRowCells({
-  ago: (iso) => iso,
-  titleHover: createTitleHover(),
-  prefetch: { enter: () => {}, leave: () => {} },
-});
-
-type Draw = Parameters<typeof cells.drawStatus>[1];
+type Draw = ComponentProps<typeof StatusCell>;
 
 const item = {
   forge: 'github',
@@ -26,6 +21,7 @@ function props(over: Partial<Draw> = {}): Draw {
     actions: false,
     blockedReason: null,
     closeLock: null,
+    ci: { model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }) },
     merge: {
       status: 'mergeable',
       ci: 'success',
@@ -41,9 +37,20 @@ function draw(over: Partial<Draw> = {}) {
   const meta = document.createElement('div');
   meta.appendChild(document.createElement('span'));
   document.body.appendChild(meta);
-  const slots = cells.drawStatus(meta, props(over));
-  return { meta, ...slots };
+  mounted.push(mount(StatusCell, { target: meta, props: props(over) }));
+  const cell = meta.lastElementChild as HTMLElement;
+  const slot = (selector: string) =>
+    cell.querySelector<HTMLElement>(`:scope > ${selector}`);
+  return {
+    meta,
+    cell,
+    ciSlot: slot('.state-group > .ci-slot') as HTMLElement,
+    waitSlot: slot('.wait-slot') as HTMLElement,
+    bar: slot('.row-action-bar'),
+  };
 }
+
+const mounted: ReturnType<typeof mount>[] = [];
 
 // Without Svelte's comment anchors and scoping classes.
 const markup = (el: Element) =>
@@ -52,21 +59,23 @@ const markup = (el: Element) =>
     .replace(/ ?svelte-\w+/g, '')
     .replace(/ class=""/g, '');
 
-afterEach(() => {
-  cells.destroy();
+afterEach(async () => {
+  await Promise.all(mounted.splice(0).map((each) => unmount(each)));
   document.body.innerHTML = '';
 });
 
-test('draws the cell at the end of the row and hands back its slots', () => {
+test('draws the cell at the end of the row, with its slots', () => {
   const { meta, cell, ciSlot, waitSlot, bar } = draw();
 
   expect(meta.lastElementChild).toBe(cell);
-  expect(markup(cell)).toBe(
+  const shown = cell.cloneNode(true) as HTMLElement;
+  shown.querySelector('.ci-slot')?.replaceChildren();
+  expect(markup(shown)).toBe(
     '<div class="status-cell">' +
       '<div class="state-group"><div class="ci-slot"></div></div>' +
       '<div class="wait-slot"></div></div>',
   );
-  expect(ciSlot).toBe(cell.querySelector('.ci-slot'));
+  expect(ciSlot.firstElementChild?.className).toContain('ci-pill none');
   expect(waitSlot).toBe(cell.querySelector('.wait-slot'));
   expect(bar).toBeNull();
 });
@@ -235,6 +244,18 @@ test('the merge state and then the comment pill share one slot', () => {
   ]);
 });
 
+test('draws no comment pill and no slot without a comment', () => {
+  const { cell } = draw({
+    review: {
+      item: { reviewComments: 0, conversationComments: 0 },
+      triggerId: 'none',
+      onOpen: () => {},
+    },
+  });
+
+  expect(cell.querySelector('.status-flags, .review-pill')).toBeNull();
+});
+
 test('the comment pill alone makes the slot', () => {
   const { cell } = draw({
     review: {
@@ -247,9 +268,9 @@ test('the comment pill alone makes the slot', () => {
   expect(cell.querySelector('.status-flags')?.childElementCount).toBe(1);
 });
 
-test('brings its own look, and goes with its row', async () => {
+test('brings its own look', async () => {
   await page.viewport(1280, 800);
-  const { meta, cell, ciSlot, waitSlot, bar } = draw({
+  const { cell, waitSlot, bar } = draw({
     item: { ...item, awaitingWorkflowApproval: true },
     actions: true,
     merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
@@ -265,12 +286,6 @@ test('brings its own look, and goes with its row', async () => {
   expect(style(waitSlot).zIndex).toBe('1');
   // Beside the status the bar has no box of its own.
   expect(style(bar).display).toBe('contents');
-  expect(ciSlot.isConnected).toBe(true);
-
-  meta.remove();
-  cells.prune();
-
-  expect(meta.querySelector('.status-cell')).toBeNull();
 });
 
 test("on a phone the action bar is the card's last tier", async () => {
