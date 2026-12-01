@@ -30,10 +30,6 @@ test-results/
 # Written by the release job, not by hand.
 CHANGELOG.md
 
-# Vale's style packages, downloaded by `vale sync`.
-/styles/Google/
-/styles/proselint/
-
 # SvelteKit build tooling's own generated output — never hand-edited, and
 # rebuilt fresh (`bun run build:web`) before every `go build`, so nothing
 # here is worth committing. See web/vite.config.ts's own comment for why
