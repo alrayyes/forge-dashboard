@@ -1,7 +1,7 @@
 <!--
 @component
-A row's author, Created and Updated cells. They go into a row the board builds
-by hand, so no whitespace sits between elements: it would become text there.
+A row's author, Created and Updated cells. They go straight into a row's
+cells, so no whitespace sits between elements: it would become text there.
 -->
 <script lang="ts">
   import { avatarSrc, drawOverInitial } from "#lib/avatar.js";

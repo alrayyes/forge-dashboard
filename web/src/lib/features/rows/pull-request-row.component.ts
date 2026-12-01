@@ -8,8 +8,9 @@ import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells } from './index.js';
 
-// A pull request row is drawn whole, into the row element the board builds.
-// The board then puts what it builds by hand into the slots handed back.
+// A pull request row is drawn whole, into the row element the board builds,
+// with what the board builds by hand put in as it is drawn. Some of its nodes
+// then move between its cells with the width of the list.
 
 const cells = createRowCells({
   ago: (iso) => `at ${iso.slice(8, 10)}`,
@@ -46,9 +47,50 @@ const failed = () =>
     counts: { passed: 8, running: 0, waiting: 0, failed: 3 },
   });
 
-type Props = Parameters<typeof cells.drawPullRequestRow<ClosingIssue>>[1];
+type Draw = typeof cells.drawPullRequestRow<ClosingIssue>;
+type Props = Parameters<Draw>[1];
+type Built = Parameters<Draw>[2];
+type Layout = Parameters<Draw>[3];
 
-function draw(over: Partial<Props> = {}) {
+const wide = { oneLine: false, phone: false };
+const oneLine = { oneLine: true, phone: false };
+const phone = { oneLine: false, phone: true };
+
+/** A node the board builds by hand, told apart by its class. */
+const node = (name: string) => {
+  const el = document.createElement('div');
+  el.className = name;
+  return el;
+};
+
+const status = {
+  id: 'status-area-x',
+  message: 'Behind the base branch.',
+  next: 'Update the branch.',
+  fix: false,
+  saidOnPhone: false,
+  stacked: false,
+  earlier: null,
+};
+
+const stack = {
+  item: {
+    number: 7,
+    stack: { position: 2, size: 2 },
+    stackedOn: { number: 6 },
+  },
+  listId: 'stack-members-x',
+  members: [
+    { number: 6, title: 'Bottom' },
+    { number: 7, title: 'Top' },
+  ],
+};
+
+function draw(
+  over: Partial<Props> = {},
+  built: Partial<Built> = {},
+  layout: Layout = wide,
+) {
   const row = document.createElement('div');
   row.className = 'row';
   document.body.appendChild(row);
@@ -57,48 +99,66 @@ function draw(over: Partial<Props> = {}) {
   const linked: [number, string][] = [];
   const pipelines: Element[] = [];
   const comments: string[] = [];
-  const slots = cells.drawPullRequestRow(row, {
-    item,
-    logoUrl: undefined,
-    triggerId: 'details-trigger-x',
-    activeLabel: '',
-    detailsRef: {
-      forge: item.forge,
-      repo: item.repo,
-      subject: 'pull-request',
-      number: item.number,
+  const slots = cells.drawPullRequestRow(
+    row,
+    {
+      item,
+      logoUrl: undefined,
+      triggerId: 'details-trigger-x',
+      activeLabel: '',
+      detailsRef: {
+        forge: item.forge,
+        repo: item.repo,
+        subject: 'pull-request',
+        number: item.number,
+      },
+      pills: [
+        closingRow('x', item.repo, [closing(20)]),
+        closingRow('x:refs', item.repo, [closing(21)]),
+      ],
+      release: true,
+      armed: false,
+      blockedReason: null,
+      closeLock: null,
+      ci: {
+        model: failed(),
+        id: 'pipeline-trigger-x',
+        onopen: (button) => pipelines.push(button),
+      },
+      merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
+      review: {
+        item: { reviewComments: 2 },
+        triggerId: 'review-pill-x',
+        onOpen: (id) => comments.push(id),
+      },
+      onOpen: (id) => opened.push(id),
+      onLabelClick: (name) => picked.push(name),
+      onOpenLinked: (issue, id) => linked.push([issue.number, id]),
+      chips: [{ name: 'draft', label: 'Draft' }],
+      status: null,
+      stack: null,
+      ...over,
     },
-    pills: [
-      closingRow('x', item.repo, [closing(20)]),
-      closingRow('x:refs', item.repo, [closing(21)]),
-    ],
-    release: true,
-    armed: false,
-    actions: true,
-    blockedReason: null,
-    closeLock: null,
-    ci: {
-      model: failed(),
-      id: 'pipeline-trigger-x',
-      onopen: (button) => pipelines.push(button),
-    },
-    merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
-    review: {
-      item: { reviewComments: 2 },
-      triggerId: 'review-pill-x',
-      onOpen: (id) => comments.push(id),
-    },
-    onOpen: (id) => opened.push(id),
-    onLabelClick: (name) => picked.push(name),
-    onOpenLinked: (issue, id) => linked.push([issue.number, id]),
-    ...over,
-  });
+    { wait: null, actions: [], queue: null, fix: null, ...built },
+    layout,
+  );
   return { row, slots, opened, picked, linked, pipelines, comments };
 }
 
 const shape = (el: Element) => [...el.children].map((c) => c.classList[0]);
 const at = (el: Element, selector: string) =>
   el.querySelector(selector) as HTMLElement;
+// An element's own classes, without the one Svelte scopes its styles by.
+const classes = (el: Element | null | undefined) =>
+  [...(el?.classList ?? [])].filter((c) => !c.startsWith('svelte-'));
+// The nodes that move, each named by its first class, and where each one is.
+const placed = (row: HTMLElement) =>
+  Object.fromEntries(
+    ['attr-cluster', 'status-area', 'stack-info', 'stack-band'].map((name) => [
+      name,
+      at(row, `.${name}`)?.parentElement?.classList[0] ?? null,
+    ]),
+  );
 
 afterEach(() => {
   cells.destroy();
@@ -106,7 +166,7 @@ afterEach(() => {
 });
 
 test('draws the whole row into its element at once, with no text between', () => {
-  const { row } = draw();
+  const { row } = draw({}, { actions: [node('built-action')] });
 
   expect(shape(row)).toEqual(['repo', 'title-cell', 'row-meta', 'go']);
   expect(shape(at(row, '.title-cell'))).toEqual([
@@ -133,12 +193,13 @@ test('draws the whole row into its element at once, with no text between', () =>
     'merge-pill',
     'pill-tip-host',
   ]);
+  expect(shape(at(row, '.state-group'))).toEqual(['ci-slot', 'attr-cluster']);
   expect(shape(at(row, '.ci-slot'))).toEqual(['ci-pill']);
   expect(at(row, '.go').textContent).toBe('→');
   const stray = [
     row,
     ...row.querySelectorAll(
-      '.title-cell, .row-meta, .status-cell, .status-flags',
+      '.title-cell, .row-meta, .status-cell, .status-flags, .state-group',
     ),
   ]
     .flatMap((el) => [...el.childNodes])
@@ -146,16 +207,36 @@ test('draws the whole row into its element at once, with no text between', () =>
   expect(stray).toEqual([]);
 });
 
-test('hands back the cells and the slots for what the board builds', () => {
+test('hands back the title cell and the status cell', () => {
   const { row, slots } = draw();
 
   expect(slots.titleCell).toBe(at(row, ':scope > .title-cell'));
   expect(slots.statusCell).toBe(at(row, '.row-meta > .status-cell'));
-  expect(slots.ciSlot).toBe(at(row, '.state-group > .ci-slot'));
-  expect(slots.waitSlot).toBe(at(row, '.status-cell > .wait-slot'));
-  expect(slots.waitSlot.matches(':empty')).toBe(true);
-  expect(slots.bar).toBe(at(row, '.status-cell > .row-action-bar'));
-  expect(slots.bar?.childElementCount).toBe(0);
+});
+
+test('puts what the board built into the row as it draws it', () => {
+  const [primary, update] = [node('built-action'), node('built-update')];
+  const { row } = draw(
+    { status: { ...status, fix: true } },
+    {
+      wait: node('built-wait'),
+      actions: [primary, update],
+      queue: node('built-queue'),
+      fix: node('built-fix'),
+    },
+  );
+
+  expect(shape(at(row, '.wait-slot'))).toEqual(['built-wait']);
+  expect([...at(row, '.row-action-bar').children]).toEqual([primary, update]);
+  expect(shape(at(row, '.status-area-fix'))).toEqual(['built-fix']);
+  expect(shape(at(row, '.status-cell'))).toEqual([
+    'state-group',
+    'status-flags',
+    'status-area',
+    'wait-slot',
+    'row-action-bar',
+    'built-queue',
+  ]);
 });
 
 test('a row with nothing extra draws none of the optional parts', () => {
@@ -165,14 +246,155 @@ test('a row with nothing extra draws none of the optional parts', () => {
       closingRow('x:refs', item.repo, undefined),
     ],
     release: false,
-    actions: false,
+    chips: [],
     merge: { status: 'mergeable', ci: 'success', conflict: {}, earlier: '' },
     review: { item: {}, triggerId: 'none', onOpen: () => {} },
   });
 
+  expect(shape(row)).toEqual(['repo', 'title-cell', 'row-meta', 'go']);
   expect(shape(at(row, '.title-cell'))).toEqual(['title', 'label-chip']);
   expect(shape(slots.statusCell)).toEqual(['state-group', 'wait-slot']);
-  expect(slots.bar).toBeNull();
+  expect(at(row, '.wait-slot').matches(':empty')).toBe(true);
+  // The cluster is always there to be placed; empty, it is not shown.
+  expect(at(row, '.attr-cluster').matches(':empty')).toBe(true);
+});
+
+test('draws the attribute chips into the cluster', () => {
+  const { row } = draw({
+    chips: [
+      { name: 'draft', label: 'Draft' },
+      { name: 'bot', label: 'Bot' },
+    ],
+  });
+
+  expect(shape(at(row, '.attr-cluster'))).toEqual(['attr-chip', 'attr-chip']);
+  expect(at(row, '.attr-cluster').textContent).toBe('DraftBot');
+});
+
+test('draws the status block with its words, and no marks it was not given', () => {
+  const { row } = draw({ status });
+  const area = at(row, '.status-area');
+
+  expect(classes(area)).toEqual(['status-area']);
+  expect(area.hasAttribute('data-claim')).toBe(false);
+  expect(area.hasAttribute('title')).toBe(false);
+  expect(at(area, '#status-area-x').textContent).toBe(
+    'Behind the base branch.Update the branch.',
+  );
+  expect(area.textContent).toBe('Behind the base branch.Update the branch.');
+  expect(area.querySelector('.status-area-fix')).toBeNull();
+});
+
+test('marks a status block said on a phone, stacked, or an earlier answer', () => {
+  const { row } = draw({
+    status: {
+      ...status,
+      saidOnPhone: true,
+      stacked: true,
+      earlier: 'Earlier.',
+    },
+  });
+  const area = at(row, '.status-area');
+
+  expect(classes(area)).toEqual([
+    'status-area',
+    'status-area-said-on-phone',
+    'status-area-stacked',
+  ]);
+  expect(area.dataset.claim).toBe('carried_over');
+  expect(area.title).toBe('Earlier.');
+  expect(classes(area.lastElementChild)).toEqual(['sr-only']);
+  expect(area.lastElementChild?.textContent).toBe(' Earlier.');
+});
+
+test('on a wide list the chips follow the CI pill and the block the status', () => {
+  const { row } = draw({ status, stack }, {}, wide);
+
+  expect(placed(row)).toEqual({
+    'attr-cluster': 'state-group',
+    'status-area': 'status-cell',
+    'stack-info': 'stack-band',
+    'stack-band': 'row',
+  });
+  expect(classes(at(row, '.ci-slot').nextElementSibling)).toEqual([
+    'attr-cluster',
+  ]);
+  expect(at(row, '.wait-slot').previousElementSibling).toBe(
+    at(row, '.status-area'),
+  );
+  expect(classes(row.lastElementChild)).toEqual(['stack-band']);
+});
+
+test('on the one-line row the chips and the block sit under the title', () => {
+  const { row } = draw({ status, stack }, {}, oneLine);
+
+  expect(placed(row)).toEqual({
+    'attr-cluster': 'title-cell',
+    'status-area': 'title-cell',
+    'stack-info': 'stack-band',
+    'stack-band': 'row',
+  });
+  expect(shape(at(row, '.title-cell')).slice(-2)).toEqual([
+    'attr-cluster',
+    'status-area',
+  ]);
+});
+
+test('on a phone the stack and the chips sit under the title, with no band', () => {
+  const { row } = draw({ status, stack }, {}, phone);
+
+  expect(placed(row)).toEqual({
+    'attr-cluster': 'title-cell',
+    'status-area': 'status-cell',
+    'stack-info': 'title-cell',
+    'stack-band': null,
+  });
+  expect(shape(at(row, '.title-cell')).slice(-2)).toEqual([
+    'stack-info',
+    'attr-cluster',
+  ]);
+});
+
+test('a stacked reason shares the band, except on a phone', () => {
+  const stacked = { ...status, stacked: true };
+
+  for (const layout of [wide, oneLine]) {
+    const { row } = draw({ status: stacked, stack }, {}, layout);
+    expect(shape(at(row, '.stack-band'))).toEqual([
+      'stack-info',
+      'status-area',
+    ]);
+  }
+  const { row } = draw({ status: stacked, stack }, {}, phone);
+  expect(placed(row)['status-area']).toBe('status-cell');
+});
+
+test('a resize moves the same nodes, and the stack chip keeps focus and works', async () => {
+  const { row } = draw({ status: { ...status, stacked: true }, stack });
+  const nodes = () =>
+    ['.attr-cluster', '.status-area', '.stack-info'].map((s) => at(row, s));
+  const first = nodes();
+  const band = at(row, '.stack-band');
+  const chip = at(row, '.stack-chip');
+  chip.focus();
+
+  for (const layout of [phone, oneLine, wide]) {
+    cells.placeNotes(row, layout);
+
+    expect(nodes()).toEqual(first);
+    expect(document.activeElement).toBe(chip);
+  }
+  expect(at(row, '.stack-band')).toBe(band);
+  chip.click();
+  await expect.poll(() => at(row, '.stack-members').hidden).toBe(false);
+});
+
+test('placing a row this did not draw does nothing', () => {
+  const row = node('row');
+
+  cells.placeNotes(row, phone);
+
+  expect(row.childNodes).toHaveLength(0);
 });
 
 test('the title, a chip, a closing pill and the comment pill answer a click', () => {
@@ -226,21 +448,26 @@ test('drawing a row runs no update that is waiting elsewhere', async () => {
 
 test('the parts bring their own look into the row', async () => {
   await page.viewport(1280, 800);
-  const { slots } = draw();
+  const { row, slots } = draw({}, { actions: [node('built-action')] });
   const style = (el: Element | null) => getComputedStyle(el as Element);
 
   expect(style(slots.statusCell).display).toBe('flex');
   // Beside the status the bar has no box of its own.
-  expect(style(slots.bar).display).toBe('contents');
+  expect(style(at(row, '.row-action-bar')).display).toBe('contents');
+  expect(style(at(row, '.attr-cluster')).display).toBe('flex');
 });
 
 test('prune lets go of a row that left the page, and only that one', () => {
-  const gone = draw();
+  const gone = draw({ status, stack }, {}, oneLine);
   const kept = draw();
+  // Moved once more, so nodes are away from where they were drawn.
+  cells.placeNotes(gone.row, phone);
+  cells.placeNotes(gone.row, wide);
 
   gone.row.remove();
   cells.prune();
 
-  expect(gone.row.childElementCount).toBe(0);
+  // The band is put after what Svelte takes down, and goes with the row.
+  expect([...gone.row.children].flatMap(classes)).toEqual(['stack-band']);
   expect(kept.row.childElementCount).toBe(4);
 });

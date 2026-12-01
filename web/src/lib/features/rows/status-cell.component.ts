@@ -4,8 +4,8 @@ import { page } from 'vitest/browser';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import StatusCell from './StatusCell.svelte';
 
-// The board still builds the row's actions, status block and chips by hand and
-// puts them into the status cell's slots.
+// The board still builds the row's actions and wait chip by hand, and they are
+// put into the status cell's slots.
 
 type Draw = ComponentProps<typeof StatusCell>;
 
@@ -19,6 +19,8 @@ function props(over: Partial<Draw> = {}): Draw {
     item,
     armed: false,
     actions: false,
+    chips: [],
+    status: null,
     blockedReason: null,
     closeLock: null,
     ci: { model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }) },
@@ -72,7 +74,8 @@ test('draws the cell at the end of the row, with its slots', () => {
   shown.querySelector('.ci-slot')?.replaceChildren();
   expect(markup(shown)).toBe(
     '<div class="status-cell">' +
-      '<div class="state-group"><div class="ci-slot"></div></div>' +
+      '<div class="state-group"><div class="ci-slot"></div>' +
+      '<div class="attr-cluster"></div></div>' +
       '<div class="wait-slot"></div></div>',
   );
   expect(ciSlot.firstElementChild?.className).toContain('ci-pill none');

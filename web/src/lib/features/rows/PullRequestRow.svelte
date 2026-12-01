@@ -1,15 +1,17 @@
 <script lang="ts" generics="T">
   // A pull request row's contents: the repository, the title with its labels,
   // closing and referenced issues and release details, the author, times and
-  // status cell, and the arrow. The row element itself stays the board's, and
-  // so is what it puts into the title cell and the status cell afterwards. No
-  // text between the elements, as the row's grid and flex cells expect.
+  // status cell, the arrow and a stacked row's band. The row element itself
+  // stays the board's. Some of these nodes move with the width of the list
+  // (place-notes.ts). No text between the elements, as the row's grid and flex
+  // cells expect.
   import type { ComponentProps } from "svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
+  import StackLines from "./StackLines.svelte";
   import StatusCell from "./StatusCell.svelte";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 
@@ -30,6 +32,9 @@
     armed,
     actions,
     blockedReason,
+    chips,
+    status,
+    stack,
     closeLock,
     ci,
     merge,
@@ -49,6 +54,8 @@
       onOpenLinked: (linked: T, triggerId: string) => void;
       /** The Releases page's version and behind note end the title cell. */
       release: boolean;
+      /** A stacked row's lines; null where the pull request is in no stack. */
+      stack: ComponentProps<typeof StackLines> | null;
     } = $props();
 </script>
 
@@ -76,8 +83,12 @@
       {armed}
       {actions}
       {blockedReason}
+      {chips}
+      {status}
       {closeLock}
       {ci}
       {merge}
       {review}
-    /></div><div class="go">→</div>{/if}
+    /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
+        class="stack-info"
+      ><StackLines {...stack} /></div></div>{/if}{/if}

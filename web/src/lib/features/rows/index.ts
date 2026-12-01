@@ -1,23 +1,34 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Each row's contents are one component. The board still builds
-// a pull request row's actions, chips, status block and stack block by hand,
-// puts them into the drawn row, and has the rows feature draw what is in them.
+// rows (#5182). Each row's contents are one component. The board still builds a
+// pull request row's actions, wait chip and queue button by hand, and hands
+// them over to be put into the row as it is drawn.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import IssueRow from './IssueRow.svelte';
 import PullRequestRow from './PullRequestRow.svelte';
-import StackLines from './StackLines.svelte';
+import { type RowLayout, rowNotes } from './place-notes.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
-type StackProps = ComponentProps<typeof StackLines>;
 type IssueProps<T> = ComponentProps<typeof IssueRow<T>>;
 type PullProps<T> = ComponentProps<typeof PullRequestRow<T>>;
 // What the rows feature hands every row itself.
 type PageProps = 'ago' | 'titleHover' | 'prefetch';
+
+/** What the board builds by hand for a pull request row. */
+export interface BuiltNodes {
+  /** The waiting chip, for its slot. */
+  wait: HTMLElement | null;
+  /** The row's controls, in order, for the action bar. */
+  actions: HTMLElement[];
+  /** The queue button, which ends the status cell. */
+  queue: HTMLElement | null;
+  /** The button that clears the status block's warning (#1943). */
+  fix: HTMLElement | null;
+}
 
 export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
@@ -25,6 +36,7 @@ export function createRowCells(
   const { ago, titleHover, prefetch } = page;
   const parts = createDrawnParts();
   const { keep } = parts;
+  const notes = new WeakMap<HTMLElement, ReturnType<typeof rowNotes>>();
 
   // The badges listen in the turn they are drawn. Not by flushSync: that runs
   // every waiting update in the middle of the board's redraw, and an error in
@@ -37,42 +49,58 @@ export function createRowCells(
   }
 
   return {
-    /** Draws the whole of a pull request row into `row`, and hands back the
-     * cells and slots for what the board still builds. The bar is null when
-     * there is no action for it. */
+    /** Draws the whole of a pull request row into `row`, with what the board
+     * built, and puts its moving nodes where `layout` wants them. Hands back
+     * the two cells the board still reads. */
     drawPullRequestRow<T>(
       row: HTMLElement,
-      props: Omit<PullProps<T>, PageProps>,
+      props: Omit<PullProps<T>, PageProps | 'actions'>,
+      built: BuiltNodes,
+      layout: RowLayout,
     ) {
       keep(
         row,
         mount(PullRequestRow<T>, {
           target: row,
-          props: { ...props, ago, titleHover, prefetch },
+          props: {
+            ...props,
+            actions: built.actions.length > 0,
+            ago,
+            titleHover,
+            prefetch,
+          },
         }),
       );
       const part = (selector: string) =>
-        row.querySelector<HTMLElement>(`:scope > ${selector}`);
-      const titleCell = part('.title-cell') as HTMLElement;
-      const statusCell = part('.row-meta > .status-cell') as HTMLElement;
-      const slot = (selector: string) =>
-        statusCell.querySelector<HTMLElement>(`:scope > ${selector}`);
-      const ciSlot = slot('.state-group > .ci-slot') as HTMLElement;
+        row.querySelector<HTMLElement>(selector) as HTMLElement;
+      const titleCell = part(':scope > .title-cell');
+      const statusCell = part(':scope > .row-meta > .status-cell');
       // The row's own pill first, with what its click opens: it is set up once
       // per element, and the badges listen for less.
-      listenCiPill(
-        ciSlot.firstElementChild as HTMLElement,
-        props.ci.onopen,
-        props.ci.wire,
-      );
+      listenCiPill(part('.ci-slot > .ci-pill'), props.ci.onopen, props.ci.wire);
       listenBadges(titleCell);
-      return {
-        titleCell,
-        statusCell,
-        ciSlot,
-        waitSlot: slot('.wait-slot') as HTMLElement,
-        bar: slot('.row-action-bar'),
-      };
+      // The slot takes room only while a chip is in it (#4590). It follows the
+      // status in the markup, and on a phone and a narrow list that is the
+      // order on screen (#3264). On a list wide enough for the one-line row the
+      // status block moves under the title, so a fix button in it (Update
+      // branch) takes Tab before the CI and comment pills. That matches the
+      // screen, and tests/pr-row-centering.spec.ts pins it.
+      if (built.wait) part('.wait-slot').appendChild(built.wait);
+      // In a bar of its own: on a phone it is the card's last tier, after a
+      // divider; on a wider screen the bar adds no box of its own.
+      for (const action of built.actions)
+        part('.row-action-bar').appendChild(action);
+      if (built.queue) statusCell.appendChild(built.queue);
+      if (built.fix) part('.status-area-fix').appendChild(built.fix);
+      const place = rowNotes(row);
+      notes.set(row, place);
+      place(layout);
+      return { titleCell, statusCell };
+    },
+    /** Moves a pull request row's nodes to where `layout` wants them; nothing
+     * for any other row. */
+    placeNotes(row: HTMLElement, layout: RowLayout) {
+      notes.get(row)?.(layout);
     },
     /** Draws the whole of an issue row into `row`. */
     drawIssueRow<T>(row: HTMLElement, props: Omit<IssueProps<T>, PageProps>) {
@@ -84,12 +112,6 @@ export function createRowCells(
         }),
       );
       listenBadges(row);
-    },
-    drawChips: parts.drawChips,
-    drawStatusBlock: parts.drawStatusBlock,
-    /** Draws a stacked row's lines into `host`, which the board may move. */
-    drawStack(host: HTMLElement, props: StackProps) {
-      keep(host, mount(StackLines, { target: host, props }));
     },
     /** Call once rows have been taken off the page. */
     prune: parts.prune,

@@ -1183,8 +1183,9 @@ section.board {
    merge-state and comment pills (a Conflicting pill takes the same slot as the
    comment pill, and both stack there when a row has both), and the action,
    with the labels, the attribute chips and the note under the title. The chips
-   and the note are moved into the title cell by placeNotes in
-   Dashboard.svelte, which measures the same width, so nothing here needs a
+   and the note are moved into the title cell by
+   lib/features/rows/place-notes.ts, and Dashboard.svelte measures the same
+   width, so nothing here needs a
    second line except the rare extras (a close cue, a queued note) and a
    waiting chip that has no free slot. The rem in the query keeps it off at
    large root font sizes, where the slots would outgrow the list. Narrower
@@ -5178,8 +5179,8 @@ button.pipeline-check-link:disabled {
    A stack is a plain nested list: its rows in position order, each marked
    by a thin rule and indented by its depth. The chip carries the meaning in
    words and an icon, so colour is never the only signal. What is inside
-   .stack-info is styled in lib/features/rows/StackLines.svelte; the block
-   itself is built and moved by Dashboard.svelte. */
+   .stack-info is styled in lib/features/rows/StackLines.svelte; the rows
+   feature draws the block and moves it (place-notes.ts). */
 .stack-group {
   list-style: none;
   margin: 0;
@@ -5207,7 +5208,7 @@ button.pipeline-check-link:disabled {
 }
 
 /* #4775: above a phone the chip and its note sit under the row, across its
-   title and status tracks (placeNotes in Dashboard.svelte moves them there),
+   title and status tracks (lib/features/rows/place-notes.ts moves them there),
    so the note reads at a measure of its own and not in the title track's 200px.
    The cap keeps a line short enough to scan on a wide list. */
 @media (width > 760px) {

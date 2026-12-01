@@ -1,17 +1,22 @@
 <!--
 @component
-A pull request row's status cell: the CI pill, the link that approves a held
-run, the merge-state and comment pills, a stopped auto-merge's line, the wait
-chip's slot, the action bar and the cue for a locked Close. The wait slot and
-the bar are empty here: the board appends the chip, the actions and the nodes it
-places. It is all drawn once, from plain values.
+A pull request row's status cell: the CI pill, the attribute chip cluster, the
+link that approves a held run, the merge-state and comment pills, a stopped
+auto-merge's line, the status block, the wait chip's slot, the action bar and
+the cue for a locked Close. The wait slot, the bar and the status block's fix
+slot are empty here: the board still builds what goes in them. The cluster and
+the status block are drawn where a wide list wants them, and place-notes.ts
+moves them. It is all drawn once, from plain values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
   import { approveLinkCopy } from "#lib/forge-copy.js";
+  import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
+  import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import MergeState from "#lib/ui/MergeState.svelte";
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
+  import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
   import { commentCount } from "./review-pill-tip.js";
@@ -30,6 +35,19 @@ places. It is all drawn once, from plain values.
     actions: boolean;
     /** Why Merge is blocked, said beside a stopped auto-merge (#4944). */
     blockedReason: string | null;
+    /** The attribute tier's chips (#1563); the cluster is drawn without any. */
+    chips: AttrChipModel[];
+    /** What the pull request is waiting on or blocked by; null for nothing. */
+    status:
+      | (ComponentProps<typeof StatusBlock> & {
+          /** A stopped auto-merge's line says it on a phone (#5088). */
+          saidOnPhone: boolean;
+          /** A stacked reason, which the row gives its width (#4775). */
+          stacked: boolean;
+          /** The earlier-answer words, while the forge can't be asked. */
+          earlier: string | null;
+        })
+      | null;
     /** The lasting state of a Close the forge refused. */
     closeLock: { reason?: string | null } | null;
     ci: ComponentProps<typeof CiPill>;
@@ -43,6 +61,8 @@ places. It is all drawn once, from plain values.
     armed,
     actions,
     blockedReason,
+    chips,
+    status,
     closeLock,
     ci,
     merge,
@@ -81,7 +101,7 @@ places. It is all drawn once, from plain values.
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
-  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /></div></div>{#if approve}<a
+  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
       class="approve-link"
       href={approve.href}
       target="_blank"
@@ -95,7 +115,16 @@ places. It is all drawn once, from plain values.
       <strong>{"Stopped: "}</strong>{stopped}{#if blockedReason}<span
           class="auto-merge-blocked"
         >{` ${blockedReason}`}</span>{/if}
-    </span>{/if}<div class="wait-slot"></div>{#if actions}<div
+    </span>{/if}{#if status}<div
+      class={`status-area${status.saidOnPhone ? " status-area-said-on-phone" : ""}${status.stacked ? " status-area-stacked" : ""}`}
+      data-claim={status.earlier ? "carried_over" : undefined}
+      title={status.earlier ?? undefined}
+    ><StatusBlock
+        id={status.id}
+        message={status.message}
+        next={status.next}
+        fix={status.fix}
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions}<div
       class="row-action-bar"
     ></div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"

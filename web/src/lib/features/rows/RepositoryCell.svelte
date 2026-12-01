@@ -1,8 +1,8 @@
 <!--
 @component
 A row's Repository cell: forge badge, the repository's logo and its name. It
-goes into a row the board builds by hand, so no whitespace sits between
-elements: it would become text there.
+goes straight into a row's grid, so no whitespace sits between elements: it
+would become text there.
 -->
 <script lang="ts">
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
