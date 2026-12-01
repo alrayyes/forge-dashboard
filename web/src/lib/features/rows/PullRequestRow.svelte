@@ -1,0 +1,83 @@
+<script lang="ts" generics="T">
+  // A pull request row's contents: the repository, the title with its labels,
+  // closing and referenced issues and release details, the author, times and
+  // status cell, and the arrow. The row element itself stays the board's, and
+  // so is what it puts into the title cell and the status cell afterwards. No
+  // text between the elements, as the row's grid and flex cells expect.
+  import type { ComponentProps } from "svelte";
+  import ItemPills from "#lib/ui/ItemPills.svelte";
+  import type { PillRow } from "#lib/ui/pill-model.js";
+  import AuthorAndTimes from "./AuthorAndTimes.svelte";
+  import ReleaseDetails from "./ReleaseDetails.svelte";
+  import RepositoryCell from "./RepositoryCell.svelte";
+  import StatusCell from "./StatusCell.svelte";
+  import TitleAndLabels from "./TitleAndLabels.svelte";
+
+  type RepoProps = ComponentProps<typeof RepositoryCell>;
+  type TitleProps = ComponentProps<typeof TitleAndLabels>;
+  type TimesProps = ComponentProps<typeof AuthorAndTimes>;
+  type ReleaseProps = ComponentProps<typeof ReleaseDetails>;
+  type StatusProps = ComponentProps<typeof StatusCell>;
+
+  let {
+    item,
+    logoUrl,
+    titleHover,
+    ago,
+    pills,
+    onOpenLinked,
+    release,
+    armed,
+    actions,
+    blockedReason,
+    closeLock,
+    ci,
+    merge,
+    review,
+    ...title
+  }: Omit<TitleProps, "item"> &
+    Omit<StatusProps, "item"> & {
+      item: RepoProps["item"] &
+        TitleProps["item"] &
+        TimesProps["item"] &
+        ReleaseProps["item"] &
+        StatusProps["item"];
+      logoUrl: RepoProps["logoUrl"];
+      ago: TimesProps["ago"];
+      /** The linked issues, one row per relation; an empty one is left out. */
+      pills: PillRow<T>[];
+      onOpenLinked: (linked: T, triggerId: string) => void;
+      /** The Releases page's version and behind note end the title cell. */
+      release: boolean;
+    } = $props();
+</script>
+
+<!-- No whitespace between the nodes, which would be text in the row's cells.
+     Prettier would add some between the cells, and an ignore comment covers
+     one node, so a block that always draws makes them one. -->
+<!-- prettier-ignore -->
+{#if item}<RepositoryCell {item} {logoUrl} {titleHover} /><div
+    class="title-cell"
+  ><TitleAndLabels
+      {...title}
+      {item}
+      {titleHover}
+    />{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
+          {row}
+          onopen={onOpenLinked}
+        />{/if}{/each}{#if release}<ReleaseDetails {item} />{/if}</div><div
+    class="row-meta"
+  ><AuthorAndTimes
+      {item}
+      {ago}
+      {titleHover}
+    /><StatusCell
+      {item}
+      {armed}
+      {actions}
+      {blockedReason}
+      {closeLock}
+      {ci}
+      {merge}
+      {review}
+    /></div><div class="go">→</div>{/if}

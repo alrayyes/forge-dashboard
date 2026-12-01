@@ -70,10 +70,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
   the page draws from. `row-holds.ts` decides which of those rows the board
   shows now and which wait until nothing is being disturbed.
-- **The dashboard's rows** are moving to `web/src/lib/features/rows/`. An issue
-  row's contents are one component. A pull request row is moving part by part:
-  the page still builds it by hand and mounts the finished parts into it. The
-  page makes every row element itself.
+- **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
+  contents of an issue row are one component, and so are a pull request row's.
+  The page still builds a pull request row's actions, chips, status block and
+  stack block by hand and puts them into the drawn row. It makes every row
+  element itself.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.

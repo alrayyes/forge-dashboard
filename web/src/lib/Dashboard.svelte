@@ -915,24 +915,19 @@
       return pill;
     }
 
-    // Draws a pull request's CI pill at the end of `host`. No CI, no pipeline
-    // to open: a plain badge (#1139). The button has a stable id:
-    // openPipelineDialog's "close" handler refocuses it by this id once a
-    // later render has rebuilt the row.
-    function drawCiPill(
-      parts: Pick<typeof rowCells, "drawCi">,
-      host: HTMLElement,
-      item: PullRequestItem,
-      interactive = true,
-    ) {
+    // What a pull request's CI pill is drawn from, on a row and in the dialog's
+    // header. No CI, no pipeline to open: a plain badge (#1139). The button has
+    // a stable id: openPipelineDialog's "close" handler refocuses it by this
+    // id once a later render has rebuilt the row.
+    function ciPillProps(item: PullRequestItem, interactive = true) {
       const { status, model } = ciModel(item);
       const open = status !== "none" && interactive;
-      parts.drawCi(host, {
+      return {
         model,
         earlier: stateClaim(item).earlier,
         id: `pipeline-trigger-${domSafeId(prKey(item))}`,
         onopen: open ? () => openPipelineDialog(item) : undefined,
-      });
+      };
     }
 
     // The pipeline on the pill of the pull request that will close an issue:
@@ -1456,7 +1451,7 @@
       state.setAttribute("role", "group");
       state.setAttribute("aria-label", "Status when opened");
       const slot = el("div", "ci-slot");
-      drawCiPill(headerParts, slot, item, false);
+      headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
       // Mergeable draws nothing, as on the row.
       // Built in the dialog's scope, so the unconfirmed reason's id is the
@@ -2944,54 +2939,8 @@
         return buildIssueRow(item as IssueItem, onLabelClick, activeLabel);
       const pr = item as PullRequestItem;
       const row = el("div", "row");
-
-      rowCells.drawRepo(
-        row,
-        pr,
-        dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))?.logoUrl,
-      );
-      // The cell is the board's: it appends the pills, the stack and the
-      // placed nodes around what the rows feature draws into it.
-      const titleCellEl = el("div", "title-cell");
-      rowCells.drawTitle(titleCellEl, {
-        item: pr,
-        triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
-        activeLabel,
-        onLabelClick,
-        onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
-        detailsRef: {
-          forge: pr.forge,
-          repo: pr.repo,
-          subject: "pull-request",
-          number: pr.number,
-        },
-      });
-      row.appendChild(titleCellEl);
-      // The row's main keyboard target says why a marked row is earlier data.
-      if (isEarlierData(pr.status))
-        titleCellEl
-          .querySelector("button.title")
-          ?.setAttribute("aria-describedby", earlierWhyId(pr));
-      const open = (issue: ClosingIssue, triggerId: string) =>
-        openClosingIssue(pr, issue, triggerId);
-      rowCells.drawPills(
-        titleCellEl,
-        closingRow(prKey(pr), pr.repo, pr.closesIssues),
-        open,
-      );
-      rowCells.drawPills(
-        titleCellEl,
-        closingRow(`${prKey(pr)}:refs`, pr.repo, pr.refsIssues),
-        open,
-      );
-      const stackEl = pr.stack ? stackBlock(pr) : null;
-      if (stackEl) titleCellEl.appendChild(stackEl);
-      if (view === "releases") rowCells.drawRelease(titleCellEl, pr);
       row.dataset.prKey = prKey(pr);
 
-      const meta = el("div", "row-meta");
-      // The author, Created and Updated cells.
-      rowCells.draw(meta, pr);
       const mergeAction = mergeActionCell(pr);
       // Where the attribute chips go is placeNotes' call, once the row is
       // built (#4502).
@@ -3036,35 +2985,52 @@
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queueCell = armed ? null : queueActionCell(pr);
 
-      // One cell, possibly several pills — keeps .row's fixed
-      // grid-template-columns unchanged regardless of how many of
-      // them this particular row has anything to say.
-      const {
-        cell: statusCell,
-        ciSlot,
-        waitSlot,
-        bar,
-      } = rowCells.drawStatus(meta, {
-        item: pr,
-        // The style sheet lays an armed cell out by this and not by the
-        // Cancel button, which the "Cancelling" chip replaces while the
-        // request runs.
-        armed,
-        actions: !!(rowAction || update || rowCancel),
-        blockedReason: stoppedBlockedReason(pr),
-        closeLock,
-        merge: mergeFacts(pr, true),
-        // The comment pill opens the dialog at the comments, the newest one
-        // it lists (#3744, #5002).
-        review: {
+      const { titleCell, statusCell, ciSlot, waitSlot, bar } =
+        rowCells.drawPullRequestRow(row, {
           item: pr,
-          triggerId: `review-pill-${domSafeId(prKey(pr))}`,
-          onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
-        },
-      });
-      // The CI slot (state and outcome, fixed size) sits beside the
-      // attribute cluster (#1563).
-      drawCiPill(rowCells, ciSlot, pr);
+          logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
+            ?.logoUrl,
+          triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
+          activeLabel,
+          onLabelClick,
+          onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
+          detailsRef: {
+            forge: pr.forge,
+            repo: pr.repo,
+            subject: "pull-request",
+            number: pr.number,
+          },
+          pills: [
+            closingRow(prKey(pr), pr.repo, pr.closesIssues),
+            closingRow(`${prKey(pr)}:refs`, pr.repo, pr.refsIssues),
+          ],
+          onOpenLinked: (issue: ClosingIssue, triggerId) =>
+            openClosingIssue(pr, issue, triggerId),
+          release: view === "releases",
+          // The style sheet lays an armed cell out by this and not by the
+          // Cancel button, which the "Cancelling" chip replaces while the
+          // request runs.
+          armed,
+          actions: !!(rowAction || update || rowCancel),
+          blockedReason: stoppedBlockedReason(pr),
+          closeLock,
+          // The CI slot (state and outcome, fixed size) sits beside the
+          // attribute cluster (#1563).
+          ci: ciPillProps(pr),
+          merge: mergeFacts(pr, true),
+          // The comment pill opens the dialog at the comments, the newest one
+          // it lists (#3744, #5002).
+          review: {
+            item: pr,
+            triggerId: `review-pill-${domSafeId(prKey(pr))}`,
+            onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
+          },
+        });
+      // The row's main keyboard target says why a marked row is earlier data.
+      if (isEarlierData(pr.status))
+        titleCell
+          .querySelector("button.title")
+          ?.setAttribute("aria-describedby", earlierWhyId(pr));
       // The action area's slot: the waiting chip lives here. The slot
       // takes room only while a chip is in it (#4590). It follows the
       // status in the markup, and on a phone and a narrow list that is the
@@ -3080,26 +3046,20 @@
       if (rebase) bar?.appendChild(rebase);
       if (update) bar?.appendChild(update);
       if (queueCell) statusCell.appendChild(queueCell);
+      const stackEl = pr.stack ? stackBlock(pr) : null;
       notePlacements.set(statusCell, {
         cluster: clusterEl,
         area: statusAreaEl,
         ciSlot,
         waitSlot,
-        titleCell: titleCellEl,
+        titleCell,
         row,
         stack: stackEl,
         band: stackEl ? el("div", "stack-band") : null,
       });
-      // Puts the cluster and the status area in their places. Runs again at
-      // the end of buildRow on a first render; placeNotes is idempotent.
+      // Puts the cluster, the status area and the stack block in their places.
       placeNotes(statusCell, oneLineKnown);
       dedupeRetryButtons(statusCell);
-      row.appendChild(meta);
-      row.appendChild(el("div", "go", "→"));
-      // The stack block goes after the cells it follows in tab order, the
-      // same place a resize puts it.
-      const builtStatus = row.querySelector<HTMLElement>(".status-cell");
-      if (builtStatus) placeNotes(builtStatus, oneLineKnown);
       feedbackUI.decorateRow(row, prKey(pr));
       return row;
     }

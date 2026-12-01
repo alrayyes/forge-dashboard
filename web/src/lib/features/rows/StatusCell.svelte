@@ -1,15 +1,20 @@
 <!--
 @component
-A pull request row's status cell: the CI pill's slot, the link that approves a
-held run, the slot for the merge-state and comment pills, a stopped
-auto-merge's line, the wait chip's slot, the action bar and the cue for a
-locked Close. The slots are empty here. The rows feature draws the pills into
-them, and the board appends the chip, the actions and the nodes it places. It
-is all drawn once, from plain values.
+A pull request row's status cell: the CI pill, the link that approves a held
+run, the merge-state and comment pills, a stopped auto-merge's line, the wait
+chip's slot, the action bar and the cue for a locked Close. The wait slot and
+the bar are empty here: the board appends the chip, the actions and the nodes it
+places. It is all drawn once, from plain values.
 -->
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import { approveLinkCopy } from "#lib/forge-copy.js";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import MergeState from "#lib/ui/MergeState.svelte";
+  import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import { autoMergeWording } from "#lib/wait-chip.js";
+  import ReviewPill from "./ReviewPill.svelte";
+  import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
     item: {
@@ -27,12 +32,25 @@ is all drawn once, from plain values.
     blockedReason: string | null;
     /** The lasting state of a Close the forge refused. */
     closeLock: { reason?: string | null } | null;
-    /** The merge-state or the comment pill will be drawn. */
-    flags: boolean;
+    ci: ComponentProps<typeof CiPill>;
+    merge: MergeFacts;
+    /** The comment pill; none is drawn without a comment. */
+    review: ComponentProps<typeof ReviewPill>;
   }
 
-  let { item, armed, actions, blockedReason, closeLock, flags }: Props =
-    $props();
+  let {
+    item,
+    armed,
+    actions,
+    blockedReason,
+    closeLock,
+    ci,
+    merge,
+    review,
+  }: Props = $props();
+
+  const mergeState = $derived(mergeParts(merge));
+  const commented = $derived(commentCount(review.item) > 0);
 
   // A link out to the checks page, where GitHub's own button approves the
   // held runs (#1280). Nothing here approves anything.
@@ -63,13 +81,15 @@ is all drawn once, from plain values.
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
-  <div class="state-group"><div class="ci-slot"></div></div>{#if approve}<a
+  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /></div></div>{#if approve}<a
       class="approve-link"
       href={approve.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={approve.ariaLabel}
-    >{approve.text}</a>{/if}{#if flags}<div class="status-flags"></div>{/if}{#if stopped !== null}<span
+    >{approve.text}</a>{/if}{#if mergeState || commented}<div class="status-flags">{#if mergeState}<MergeState
+          merge={mergeState}
+        />{/if}{#if commented}<ReviewPill {...review} />{/if}</div>{/if}{#if stopped !== null}<span
       class={`auto-merge-status stopped${item.queued ? " no-chip" : ""}`}
     >
       <strong>{"Stopped: "}</strong>{stopped}{#if blockedReason}<span
