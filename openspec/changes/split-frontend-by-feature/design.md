@@ -146,15 +146,17 @@ once the row is gone. Each slice is one pull request:
    Several pull requests: the cell and the bar first, then what is inside the
    status block, which the details dialog draws too, so it is in `lib/ui`.
 7. The whole row as one component, notes included. The per-part mounts go.
+   Two pull requests: the issue row first, which has no actions and nothing
+   that is moved once drawn, then the pull request row.
 8. The list as a keyed `{#each}`, stacks, group headings and pages included.
    Clearing the container and replacing single rows go, and with them the code
    that finds focus again afterwards.
 
 Focus is kept by today's re-finding code until slice 8.
 
-The Title cell is two parts around the board's own nodes: its start (open button
-and label chips) is mounted into the new cell, and the release version and note
-are mounted last, after the board's pills and stack.
+A pull request row's Title cell is two parts around the board's own nodes: its
+start (open button and label chips) is mounted into the new cell, and the release
+version and note are mounted last, after the board's pills and stack.
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. Until slice 7 the board owns the nodes it
