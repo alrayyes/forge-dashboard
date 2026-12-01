@@ -378,15 +378,47 @@ test('a resize moves the same nodes, and the stack chip keeps focus and works', 
   const chip = at(row, '.stack-chip');
   chip.focus();
 
-  for (const layout of [phone, oneLine, wide]) {
+  const inBand = { 'stack-info': 'stack-band', 'stack-band': 'row' };
+  const steps: [Layout, Record<string, string | null>][] = [
+    [
+      phone,
+      {
+        'attr-cluster': 'title-cell',
+        'status-area': 'status-cell',
+        'stack-info': 'title-cell',
+        'stack-band': null,
+      },
+    ],
+    [
+      oneLine,
+      { 'attr-cluster': 'title-cell', 'status-area': 'stack-band', ...inBand },
+    ],
+    [
+      wide,
+      { 'attr-cluster': 'state-group', 'status-area': 'stack-band', ...inBand },
+    ],
+  ];
+  for (const [layout, places] of steps) {
     cells.placeNotes(row, layout);
 
+    expect(placed(row)).toEqual(places);
     expect(nodes()).toEqual(first);
     expect(document.activeElement).toBe(chip);
   }
   expect(at(row, '.stack-band')).toBe(band);
   chip.click();
   await expect.poll(() => at(row, '.stack-members').hidden).toBe(false);
+});
+
+test('a list that widens again puts the block back above the wait slot', () => {
+  const { row } = draw({ status }, {}, oneLine);
+
+  cells.placeNotes(row, wide);
+
+  expect(placed(row)['attr-cluster']).toBe('state-group');
+  expect(at(row, '.wait-slot').previousElementSibling).toBe(
+    at(row, '.status-area'),
+  );
 });
 
 test('placing a row this did not draw does nothing', () => {

@@ -401,6 +401,19 @@ test('the bottom of a stack merges first and has no note', () => {
   expect(el.querySelector('.stack-note')).toBeNull();
 });
 
+test('the chip opens the list of members, and closes it again', async () => {
+  const el = host();
+  drawStack(el, { item: stacked, listId: 'l', members });
+  const chip = el.querySelector('button');
+
+  chip?.click();
+  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(false);
+  expect(chip?.getAttribute('aria-expanded')).toBe('true');
+  chip?.click();
+  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(true);
+  expect(chip?.getAttribute('aria-expanded')).toBe('false');
+});
+
 const REPO = 'demo-owner/demo-repo';
 const closing = (number: number, over: Partial<ClosingIssue> = {}) => ({
   repo: REPO,
