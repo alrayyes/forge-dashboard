@@ -59,6 +59,8 @@ jobs:
         run: echo 'list=[1,2,3,4,5,6,7,8,9,10,11]' >> "$GITHUB_OUTPUT"
       - name: test the mapping
         run: scripts/test-changed-areas.sh
+      - name: test that a failed diff fails the job
+        run: scripts/test-changes-step.sh
       - name: test the release type check
         run: scripts/test-check-release-type.sh
       - name: test the prose gate wiring
@@ -85,6 +87,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+        # bash adds pipefail: under the default shell a failed diff is
+        # swallowed by the pipe, and every gated job is skipped.
+        shell: bash
         run: |
           if [ "$EVENT" = pull_request ]; then
             git diff --name-only "$BASE...$HEAD" | scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
