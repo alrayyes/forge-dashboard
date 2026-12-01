@@ -37,6 +37,7 @@ const empty: SetupFacts = {
     account: '',
     repositoryCount: 0,
     reachable: true,
+    choices: null,
   },
 };
 

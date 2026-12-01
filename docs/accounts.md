@@ -477,6 +477,10 @@ The same instance keeps them all, whichever account you use. Capitals in the
 scheme and host, the default port and a trailing slash make no difference.
 Another host, scheme, port or path is another instance.
 
+`GET /api/v1/setup` says in `forgejo.choices` whether any of these are stored,
+linked or not, and for which instance. That instance is empty when the server
+doesn't know it, and saving any address then deletes them.
+
 An upgrade takes the address saved at that moment as the owner of the choices
 you already have. If Forgejo was disconnected then, nothing says where they were
 made, and your next Forgejo connection deletes them.

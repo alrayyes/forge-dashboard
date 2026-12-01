@@ -27,6 +27,7 @@ export const linkedSetupFacts = {
     account: '',
     repositoryCount: 0,
     reachable: true,
+    choices: null,
   },
 };
 

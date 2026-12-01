@@ -49,6 +49,7 @@ const SETUP_FACTS = {
     account: '',
     repositoryCount: 0,
     reachable: true,
+    choices: null,
   },
 };
 

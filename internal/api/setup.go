@@ -52,6 +52,13 @@ type SetupForgejo struct {
 	Account         string   `json:"account"`
 	RepositoryCount int      `json:"repositoryCount"`
 	Reachable       bool     `json:"reachable"`
+	// Choices is null when no per-repository choices are stored.
+	Choices *SetupForgejoChoices `json:"choices"`
+}
+
+// SetupForgejoChoices matches components.schemas.SetupForgejoChoices.
+type SetupForgejoChoices struct {
+	InstanceURL string `json:"instanceUrl"`
 }
 
 // handleSetupGet answers GET /api/v1/setup, what the first-login page needs to
@@ -154,11 +161,27 @@ func buildSetup(ctx context.Context, deps Deps) (SetupResponse, error) {
 		fj.Linked, fj.Account, fj.InstanceURL = true, creds.ForgejoUsername, publicForgejoURL(creds.ForgejoURL)
 	}
 
+	if fj.Choices, err = setupForgejoChoices(ctx, deps.SettingsStore); err != nil {
+		return SetupResponse{}, err
+	}
+
 	if h, ok := healthOf(snap, dashboard.ForgeForgejo); ok {
 		fj.RepositoryCount, fj.Reachable = h.RepoCount, h.Reachable
 	}
 
 	return SetupResponse{GitHub: gh, Forgejo: fj, Refreshed: refreshed}, nil
+}
+
+func setupForgejoChoices(ctx context.Context, store *settings.Store) (*SetupForgejoChoices, error) {
+	instance, stored, err := store.ForgejoChoices(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read forgejo choices: %w", err)
+	}
+	if !stored {
+		return nil, nil //nolint:nilnil // null is the answer, not a failure
+	}
+
+	return &SetupForgejoChoices{InstanceURL: instance}, nil
 }
 
 func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (SetupGitHub, error) {

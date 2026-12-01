@@ -24,6 +24,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 
 	ghHost := newFakeGitHubHost(t)
 	forge := newFakeForgejoInstance(t)
+	var store *settingspkg.Store
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			d.PublicOrigin = testOrigin
@@ -32,12 +33,13 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 				oauth.GitHubURLs{Web: ghHost.server.URL, API: ghHost.server.URL})
 			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
+			store = d.SettingsStore
 		})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
 	return &setupFixture{
 		gh: &ghConnFixture{srv: srv, cookie: cookie, gh: ghHost, db: db},
-		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db},
+		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db, store: store},
 	}
 }
 
