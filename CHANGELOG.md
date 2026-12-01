@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.9](https://github.com/alrayyes/forge-dashboard/compare/v9.149.8...v9.149.9) (2026-12-01)
+
+
+### Bug Fixes
+
+* **api:** answer a settings save with what was saved ([#5399](https://github.com/alrayyes/forge-dashboard/issues/5399)) ([ae105f1](https://github.com/alrayyes/forge-dashboard/commit/ae105f163966ad64321ebf301aff8ec64831d3f1)), closes [#5365](https://github.com/alrayyes/forge-dashboard/issues/5365)
+
 ## [9.149.8](https://github.com/alrayyes/forge-dashboard/compare/v9.149.7...v9.149.8) (2026-12-01)
 
 
