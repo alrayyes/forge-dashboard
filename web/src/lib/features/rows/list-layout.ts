@@ -2,23 +2,21 @@ import { itemKey, repoKey } from '#lib/filters.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import * as Stacks from '#lib/stacks.js';
 
-// What the list holds, in the order it is drawn: rows and whole stacks, under
-// group headings or split into pages. The board makes the elements.
+// What the list holds, in the order it is drawn: rows and whole stacks, flat or
+// under group headings, and which page holds a row. `Stacks.pagesOf` does the
+// splitting into pages. The board makes the elements.
 
 /** The deepest a stack member is indented, however long the stack. */
 const MAX_DEPTH = 3;
 
-export interface StackRow<T> {
-  item: T;
-  /** False for a member shown only to keep its stack whole. */
-  matched: boolean;
+/** A stack member. `matched` is false for one shown only to keep the stack
+ * whole. */
+export interface StackRow<T> extends Stacks.StackMember<T> {
   /** How many steps the member is indented. */
   depth: number;
 }
 
-export type ListEntry<T> =
-  | { kind: 'single'; item: T }
-  | { kind: 'stack'; members: StackRow<T>[] };
+export type ListEntry<T> = Stacks.Entry<T, StackRow<T>>;
 
 export interface ListGroup<T> {
   /** What the group is ordered by: the repository or the forge's name. */
