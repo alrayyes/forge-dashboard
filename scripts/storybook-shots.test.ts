@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import {
+  type Heard,
   inParallel,
   MARGIN,
   openRequests,
   planShot,
+  type ShotJob,
+  shootAll,
   shotJobs,
   shotName,
   stallReport,
@@ -186,4 +189,111 @@ test('says so when no phase was seen and no frame came', () => {
   expect(report).toContain('render phases: none seen');
   expect(report).toContain('story error: boom');
   expect(report).toContain('animation frames: stopped');
+});
+
+// https://github.com/alrayyes/forge-dashboard/issues/5072
+//
+// A page that never yields answers no wait, so its own timeout never fires and
+// the whole run hung with no report.
+const limits = { shotMs: 30, closeMs: 30 };
+const never = () => new Promise<never>(() => {});
+
+// Numbered stand-ins for browsers. `a--stuck` never answers.
+function standIn() {
+  let opened = 0;
+  const closed: number[] = [];
+  return {
+    closed,
+    shooter: {
+      open: async () => ++opened,
+      close: async (browser: number) => void closed.push(browser),
+      shoot: async (
+        browser: number,
+        { id, variant }: ShotJob,
+        _listening: (heard: () => Heard) => void,
+      ) => {
+        if (id === 'a--stuck') await never();
+        return `${id}${variant.suffix} by ${browser}`;
+      },
+      failed: (why: string) => why,
+    },
+  };
+}
+const desktop = (...ids: string[]) =>
+  shotJobs(ids).filter((job) => job.variant.name === 'desktop');
+
+test('gives up on a shot at its limit, naming it, and takes the rest', async () => {
+  const { shooter, closed } = standIn();
+  const results = await shootAll(
+    desktop('a--one', 'a--stuck', 'a--two'),
+    1,
+    limits,
+    shooter,
+  );
+  expect(results[0]).toBe('a--one by 1');
+  expect(results[1]).toStartWith('a--stuck: not done after 0.03s');
+  // The stuck browser is gone, and a new one takes the next shot.
+  expect(results[2]).toBe('a--two by 2');
+  expect(closed).toEqual([1, 2]);
+});
+
+test('says what the abandoned page was still waiting for', async () => {
+  const { shooter } = standIn();
+  const [result] = await shootAll(desktop('a--stuck'), 1, limits, {
+    ...shooter,
+    shoot: async (_browser, _job, listening) => {
+      listening(() => ({
+        pending: ['/assets/preview.js'],
+        messages: ['error: boom'],
+      }));
+      return never();
+    },
+  });
+  expect(result?.split('\n')).toEqual([
+    'a--stuck: not done after 0.03s, so its browser was closed',
+    '    requests still open: /assets/preview.js',
+    '    console: error: boom',
+  ]);
+});
+
+test('goes on when the abandoned browser will not close', async () => {
+  const { shooter } = standIn();
+  const results = await shootAll(desktop('a--stuck', 'a--two'), 1, limits, {
+    ...shooter,
+    close: never,
+  });
+  expect(results[1]).toBe('a--two by 2');
+});
+
+test('reports every shot left when no new browser opens', async () => {
+  const { shooter } = standIn();
+  let opened = 0;
+  const results = await shootAll(
+    desktop('a--stuck', 'a--two', 'a--three'),
+    1,
+    limits,
+    {
+      ...shooter,
+      open: async () => {
+        if (opened++ > 0) throw new Error('no browser');
+        return opened;
+      },
+    },
+  );
+  expect(results.slice(1)).toEqual([
+    'a--two: not shot, no browser opened: no browser',
+    'a--three: not shot, no browser opened: no browser',
+  ]);
+});
+
+test('closes every browser when a shot throws', async () => {
+  const { shooter, closed } = standIn();
+  const run = shootAll(desktop('a--one', 'a--two'), 2, limits, {
+    ...shooter,
+    shoot: async () => {
+      throw new Error('broken');
+    },
+  });
+  await expect(run).rejects.toThrow('broken');
+  expect(closed.sort((a, b) => a - b)).toEqual([1, 2]);
 });

@@ -103,9 +103,9 @@ export function openRequests<R extends { url: () => string }>() {
 }
 
 // What is known about a story that never finished (#5051). A page that couldn't
-// be asked says why instead.
+// be asked says why instead, and a page nothing was asked of has no state.
 export type Stall = {
-  page:
+  page?:
     | {
         // Each render phase and the page's clock when it was first seen.
         phases: [string, number][];
@@ -120,8 +120,9 @@ export type Stall = {
 
 // The lines printed under a story's timeout, indented like the axe targets.
 export function stallReport({ page, pending, messages }: Stall): string {
-  const state =
-    'unanswered' in page
+  const state = !page
+    ? []
+    : 'unanswered' in page
       ? [`the page did not answer: ${page.unanswered}`]
       : [
           `render phases: ${page.phases.map(([phase, at]) => `${phase} at ${at}ms`).join(', ') || 'none seen'}`,
@@ -135,4 +136,98 @@ export function stallReport({ page, pending, messages }: Stall): string {
   ]
     .map((line) => `    ${line}`)
     .join('\n');
+}
+
+// The longest one shot may take, whatever it is waiting for (#5072): a page
+// whose script never yields doesn't return from a wait at that wait's own
+// timeout. Well above the story's wait and the questions asked after it, so
+// their fuller report still comes first.
+export const LIMITS = { shotMs: 60_000, closeMs: 10_000 };
+
+const LATE = Symbol('late');
+
+// Answers LATE when `work` hasn't settled in time. The work is left running.
+async function within<T>(
+  work: Promise<T>,
+  ms: number,
+): Promise<T | typeof LATE> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// What the script heard from a page, to print if its shot is given up.
+export type Heard = Pick<Stall, 'pending' | 'messages'>;
+
+export type Shooter<B, R> = {
+  open: () => Promise<B>;
+  close: (browser: B) => Promise<void>;
+  // `listening` hands over how to ask what was heard from the page so far.
+  shoot: (
+    browser: B,
+    job: ShotJob,
+    listening: (heard: () => Heard) => void,
+  ) => Promise<R>;
+  // The result for a shot that has none of its own.
+  failed: (why: string) => R;
+};
+
+// Takes the shots in `count` browsers, each shot within its limit. A shot that
+// runs out of time takes its browser with it, since a spinning page may not
+// close, and the next shot in that slot opens a new one.
+export async function shootAll<B, R>(
+  jobs: ShotJob[],
+  count: number,
+  limits: { shotMs: number; closeMs: number },
+  { open, close, shoot, failed }: Shooter<B, R>,
+): Promise<R[]> {
+  const browsers = new Map<number, B>();
+  // A browser that won't close is left for the process's exit to end.
+  const discard = async (slot: number) => {
+    const browser = browsers.get(slot);
+    if (browser === undefined) return;
+    browsers.delete(slot);
+    await within(
+      close(browser).catch(() => {}),
+      limits.closeMs,
+    );
+  };
+  try {
+    for (let slot = 0; slot < count; slot++) browsers.set(slot, await open());
+    return await inParallel(jobs, count, async (job, slot) => {
+      const name = `${job.id}${job.variant.suffix}`;
+      let browser = browsers.get(slot);
+      if (browser === undefined) {
+        try {
+          browser = await open();
+        } catch (err) {
+          return failed(
+            `${name}: not shot, no browser opened: ${err instanceof Error ? err.message : err}`,
+          );
+        }
+        browsers.set(slot, browser);
+      }
+      let heard: () => Heard = () => ({ pending: [], messages: [] });
+      const result = await within(
+        shoot(browser, job, (ask) => {
+          heard = ask;
+        }),
+        limits.shotMs,
+      );
+      if (result !== LATE) return result;
+      const report = stallReport(heard());
+      await discard(slot);
+      return failed(
+        `${name}: not done after ${limits.shotMs / 1000}s, so its browser was closed\n${report}`,
+      );
+    });
+  } finally {
+    await Promise.all([...browsers.keys()].map(discard));
+  }
 }

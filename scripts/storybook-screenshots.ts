@@ -11,7 +11,9 @@
 //    open. A story that draws nothing is listed, not saved (storybook-shots.ts).
 //    A few browsers share the shots out, one per core, up to four.
 // 4. axe scans the same DOM state of every variant. Any violation, and any
-//    story that throws, fails the run after every story has been tried.
+//    story that throws, fails the run after every story has been tried. So
+//    does a shot that passes its time limit, such as one whose page never
+//    yields; its browser is replaced.
 //
 // The lefthook pre-push job and the CI job both call this script. It does not
 // use Storybook's test-runner (rules/storybook.md).
@@ -34,12 +36,14 @@ import {
 } from '@playwright/test';
 import { logoAnswer } from './storybook-logo-route';
 import {
-  inParallel,
+  type Heard,
+  LIMITS,
   type Measure,
   openRequests,
   planShot,
   type ShotJob,
   type Stall,
+  shootAll,
   shotJobs,
   shotName,
   stallReport,
@@ -255,6 +259,12 @@ async function openContexts(browser: Browser) {
 
 type Outcome = { saved: boolean; blank: boolean; failures: string[] };
 
+// A browser and its contexts.
+async function openBrowser() {
+  const browser = await chromium.launch();
+  return { browser, contexts: await openContexts(browser) };
+}
+
 // Keeps what a stalled page would be asked about afterwards: the requests it
 // still has open and its last console messages.
 function listen(page: Page) {
@@ -273,8 +283,9 @@ function listen(page: Page) {
   return () => ({ pending: requests.pending(), messages: [...messages] });
 }
 
-// Asks a stalled page where it stopped. A stuck page answers nothing, so the
-// question has its own time limit.
+// Asks a stalled page where it stopped. It may not answer, so the question has
+// its own time limit. A page whose script never yields doesn't get this far:
+// the wait before it doesn't return, and the shot's limit ends it.
 function askStalled(page: Page): Promise<Stall['page']> {
   const answer = page.evaluate(async () => {
     // biome-ignore lint/suspicious/noExplicitAny: runs in the page
@@ -313,11 +324,13 @@ async function shootStory(
   context: BrowserContext,
   base: string,
   { id, variant }: ShotJob,
+  listening: (heard: () => Heard) => void,
 ): Promise<Outcome> {
   const outcome: Outcome = { saved: false, blank: false, failures: [] };
   console.log(`- ${id}${variant.suffix}`);
   const page = await context.newPage();
   const heard = listen(page);
+  listening(heard);
   try {
     await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`);
     await page.waitForSelector('#storybook-root', {
@@ -383,27 +396,29 @@ async function main() {
 
   const server = await serve(staticDir);
   const base = `http://localhost:${server.port}`;
-  const browsers: Browser[] = [];
   let outcomes: Outcome[] = [];
   let jobs: ShotJob[] = [];
   try {
     const stories = await waitForIndex(base);
     const chosen = stories.filter((s) => !only || s.id.includes(only));
     jobs = shotJobs(chosen.map((s) => s.id));
-    const workers: Awaited<ReturnType<typeof openContexts>>[] = [];
-    for (let i = 0; i < workerCount(availableParallelism()); i++) {
-      const browser = await chromium.launch();
-      browsers.push(browser);
-      workers.push(await openContexts(browser));
-    }
-    console.log(`${jobs.length} shots in ${workers.length} browsers`);
-    outcomes = await inParallel(jobs, workers.length, (job, worker) => {
-      const context = workers[worker]?.get(job.variant.name);
-      if (!context) throw new Error(`no context for ${job.variant.name}`);
-      return shootStory(context, base, job);
+    const count = workerCount(availableParallelism());
+    console.log(`${jobs.length} shots in ${count} browsers`);
+    outcomes = await shootAll(jobs, count, LIMITS, {
+      open: openBrowser,
+      close: ({ browser }) => browser.close(),
+      shoot: ({ contexts }, job, listening) => {
+        const context = contexts.get(job.variant.name);
+        if (!context) throw new Error(`no context for ${job.variant.name}`);
+        return shootStory(context, base, job, listening);
+      },
+      failed: (why): Outcome => {
+        // Said at once too, in case the run is killed before its summary.
+        console.error(why);
+        return { saved: false, blank: false, failures: [why] };
+      },
     });
   } finally {
-    await Promise.all(browsers.map((b) => b.close()));
     server.stop();
     if (!given) await rm(staticDir, { recursive: true, force: true });
   }
