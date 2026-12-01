@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.7](https://github.com/alrayyes/forge-dashboard/compare/v9.149.6...v9.149.7) (2026-12-01)
+
+
+### Bug Fixes
+
+* show which GitHub App installations are suspended ([#5387](https://github.com/alrayyes/forge-dashboard/issues/5387)) ([6710694](https://github.com/alrayyes/forge-dashboard/commit/67106940f4162fbc7b618332f3b7e06095c09ac2)), closes [#5316](https://github.com/alrayyes/forge-dashboard/issues/5316)
+
 ## [9.149.6](https://github.com/alrayyes/forge-dashboard/compare/v9.149.5...v9.149.6) (2026-12-01)
 
 
