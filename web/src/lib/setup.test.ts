@@ -50,7 +50,9 @@ function withForgejo(patch: Partial<SetupFacts['forgejo']>, refreshed = true) {
 
 const authorized = { authorized: true, account: 'octo-demo' };
 const installed = {
-  installations: [{ id: 1, accountLogin: 'octo-demo', saved: true }],
+  installations: [
+    { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+  ],
 };
 
 describe('error codes', () => {
@@ -152,7 +154,9 @@ describe('GitHub steps', () => {
     const v = githubView(
       withGitHub({
         ...authorized,
-        installations: [{ id: 2, accountLogin: 'octo-demo', saved: false }],
+        installations: [
+          { id: 2, accountLogin: 'octo-demo', saved: false, suspended: false },
+        ],
       }),
     );
     expect(v.current).toBe(2);

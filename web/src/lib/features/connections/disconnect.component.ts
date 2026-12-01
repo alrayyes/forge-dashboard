@@ -41,7 +41,9 @@ const facts = {
     installUrl: 'https://github.com/apps/demo/installations/new',
     authorized: true,
     account: 'octo-demo',
-    installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+    installations: [
+      { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+    ],
     installationsUnavailable: false,
     repositoryCount: 1,
   },

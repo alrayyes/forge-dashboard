@@ -203,3 +203,87 @@ func TestSetupGet_AfterForgejoLinks_NamesTheInstanceAndAccount(t *testing.T) {
 		assert.Equal(t, f.fj.forge.server.URL, fj["instanceUrl"])
 	})
 }
+
+// setupInstallations is github.installations and whether they could be listed.
+func (c *ghConnFixture) setupInstallations(t *testing.T) ([]api.SetupInstallation, bool) {
+	t.Helper()
+
+	resp := doJSON(t, http.MethodGet, c.srv.URL+"/api/v1/setup", "", c.cookie)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var body struct {
+		GitHub struct {
+			Installations            []map[string]any `json:"installations"`
+			InstallationsUnavailable bool             `json:"installationsUnavailable"`
+		} `json:"github"`
+	}
+	require.NoError(t, readJSON(resp, &body))
+
+	out := []api.SetupInstallation{}
+	for _, in := range body.GitHub.Installations {
+		require.Contains(t, in, "suspended")
+		out = append(out, api.SetupInstallation{
+			ID:           int64(in["id"].(float64)),
+			AccountLogin: in["accountLogin"].(string),
+			Saved:        in["saved"].(bool),
+			Suspended:    in["suspended"].(bool),
+		})
+	}
+
+	return out, body.GitHub.InstallationsUnavailable
+}
+
+func ghSuspendedInstallation(id int64, login string) map[string]any {
+	in := ghInstallation(id, login)
+	in["suspended_at"] = "2026-01-02T03:04:05Z"
+
+	return in
+}
+
+func TestSetupGet_SaysWhichInstallationsGitHubHasSuspended(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghSuspendedInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+
+	listed, unavailable := c.setupInstallations(t)
+
+	assert.False(t, unavailable)
+	assert.Equal(t, []api.SetupInstallation{
+		{ID: 100, AccountLogin: "octocat", Saved: true, Suspended: true},
+		{ID: 200, AccountLogin: "acme-org", Saved: true, Suspended: false},
+	}, listed)
+}
+
+// GitHub's list is the fact while it answers, whatever is stored: a webhook
+// that never arrived leaves the stored status behind.
+func TestSetupGet_ASuspensionGitHubNoLongerLists_IsNotReported(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+
+	listed, _ := c.setupInstallations(t)
+
+	assert.Equal(t, []api.SetupInstallation{{ID: 100, AccountLogin: "octocat", Saved: true}}, listed)
+}
+
+func TestSetupGet_WhenInstallationsCannotBeListed_ListsTheSavedOnes(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghSuspendedInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	c.gh.lists(http.StatusBadGateway)
+
+	listed, unavailable := c.setupInstallations(t)
+
+	assert.True(t, unavailable)
+	assert.Equal(t, []api.SetupInstallation{
+		{ID: 100, AccountLogin: "octocat", Saved: true, Suspended: true},
+		{ID: 200, AccountLogin: "acme-org", Saved: true, Suspended: false},
+	}, listed)
+}

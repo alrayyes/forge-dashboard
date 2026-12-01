@@ -240,7 +240,9 @@ always there, even when the page cannot load its details.
 - **Why the board is not empty on upgrade**: a board that already reads a
   saved token, a username, or an installation is never sent here.
 
-The page reads `GET /api/v1/setup`, which states facts only. Which step is
+The page reads `GET /api/v1/setup`, which states facts only. It says of each
+GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
+it lists the saved installations as the server last stored them. Which step is
 current and whether Continue is open are worked out in the browser. A sign-in
 started here lands back on `/setup`, with `?error=<code>` after a failure. The
 App's Setup URL lands here too, with `?install=requested` after an installation

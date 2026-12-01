@@ -34,7 +34,9 @@ const SETUP_FACTS = {
     installUrl: 'https://github.com/apps/demo-board/installations/new',
     authorized: true,
     account: 'demo-user',
-    installations: [{ id: 1, accountLogin: 'demo-user', saved: true }],
+    installations: [
+      { id: 1, accountLogin: 'demo-user', saved: true, suspended: false },
+    ],
     installationsUnavailable: false,
     repositoryCount: 4,
   },

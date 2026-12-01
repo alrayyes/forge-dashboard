@@ -175,7 +175,12 @@ describe('forgejoStatus', () => {
 describe('githubInstall', () => {
   const app = {
     installUrl: 'https://github.com/apps/demo/installations/new',
-    installations: [] as { id: number; accountLogin: string; saved: boolean }[],
+    installations: [] as {
+      id: number;
+      accountLogin: string;
+      saved: boolean;
+      suspended: boolean;
+    }[],
     installationsUnavailable: false,
   };
 
@@ -183,8 +188,8 @@ describe('githubInstall', () => {
     const facts = {
       ...app,
       installations: [
-        { id: 1, accountLogin: 'octo-demo', saved: true },
-        { id: 2, accountLogin: 'other', saved: false },
+        { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+        { id: 2, accountLogin: 'other', saved: false, suspended: false },
       ],
     };
     expect(githubInstall(facts, false)).toEqual({

@@ -203,7 +203,14 @@ test('installations_unavailable stays while what is listed is not saved', async 
             ...installApp.github,
             installations: unavailable
               ? []
-              : [{ id: 100, accountLogin: 'octo-demo', saved: false }],
+              : [
+                  {
+                    id: 100,
+                    accountLogin: 'octo-demo',
+                    saved: false,
+                    suspended: false,
+                  },
+                ],
             installationsUnavailable: unavailable,
           },
         },

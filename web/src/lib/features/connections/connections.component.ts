@@ -36,7 +36,12 @@ const facts = {
     installUrl: 'https://github.com/apps/demo/installations/new',
     authorized: false,
     account: '',
-    installations: [] as { id: number; accountLogin: string; saved: boolean }[],
+    installations: [] as {
+      id: number;
+      accountLogin: string;
+      saved: boolean;
+      suspended: boolean;
+    }[],
     installationsUnavailable: false,
     repositoryCount: 0,
   },
@@ -145,7 +150,9 @@ const signedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
 
 test('GitHub connected and installed: the account and a way to change it', async () => {
   const screen = await github(signedIn, {
-    installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+    installations: [
+      { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+    ],
   });
 
   await expect
@@ -505,7 +512,9 @@ test('GitHub: after a sign-in that could not read them, checking again clears th
 });
 
 const listed = {
-  installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+  installations: [
+    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+  ],
 };
 
 test('GitHub: a listed installation is not under a message that it could not be read', async () => {
