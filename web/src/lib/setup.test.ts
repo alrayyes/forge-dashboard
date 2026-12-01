@@ -50,7 +50,9 @@ function withForgejo(patch: Partial<SetupFacts['forgejo']>, refreshed = true) {
 
 const authorized = { authorized: true, account: 'octo-demo' };
 const installed = {
-  installations: [{ id: 1, accountLogin: 'octo-demo', saved: true }],
+  installations: [
+    { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+  ],
 };
 
 describe('error codes', () => {
@@ -152,10 +154,114 @@ describe('GitHub steps', () => {
     const v = githubView(
       withGitHub({
         ...authorized,
-        installations: [{ id: 2, accountLogin: 'octo-demo', saved: false }],
+        installations: [
+          { id: 2, accountLogin: 'octo-demo', saved: false, suspended: false },
+        ],
       }),
     );
     expect(v.current).toBe(2);
+  });
+});
+
+describe('suspended installations (#5316)', () => {
+  const suspended = {
+    id: 3,
+    accountLogin: 'octo-org',
+    saved: true,
+    suspended: true,
+  };
+  const working = {
+    id: 1,
+    accountLogin: 'octo-demo',
+    saved: true,
+    suspended: false,
+  };
+
+  test.each([true, false])('a row reads as suspended, saved %p', (saved) => {
+    const gh = withGitHub({
+      ...authorized,
+      installations: [{ ...suspended, saved }],
+    }).github;
+    expect(installRows(gh, false).map((r) => [r.account, r.state])).toEqual([
+      ['octo-demo', 'not-installed'],
+      ['octo-org', 'suspended'],
+    ]);
+  });
+
+  test('a suspended installation does not finish the install step', () => {
+    const v = githubView(
+      withGitHub({
+        ...authorized,
+        installations: [suspended],
+        repositoryCount: 3,
+      }),
+    );
+    expect(v.steps).toEqual(['done', 'current', 'todo']);
+    expect(v.ready).toBe(false);
+  });
+
+  test('a suspended installation is not a link, one beside it is', () => {
+    const only = { ...authorized, installations: [suspended] };
+    expect(isLinked(withGitHub(only))).toBe(false);
+    expect(
+      isLinked(
+        withGitHub({ ...authorized, installations: [suspended, working] }),
+      ),
+    ).toBe(true);
+  });
+
+  test('two installations on one login keep a row each', () => {
+    const gh = withGitHub({
+      ...authorized,
+      installations: [working, { ...working, id: 2, suspended: true }],
+    }).github;
+    const rows = installRows(gh, false);
+    expect(rows.map((r) => r.state)).toEqual(['connected', 'suspended']);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(2);
+  });
+});
+
+describe('installations GitHub could not list (#5316)', () => {
+  const saved = {
+    id: 1,
+    accountLogin: 'octo-demo',
+    saved: true,
+    suspended: false,
+  };
+  const nameless = { id: 7, accountLogin: '', saved: true, suspended: true };
+  const unavailable = (installations: (typeof saved)[]) => ({
+    ...authorized,
+    installationsUnavailable: true,
+    installations,
+  });
+
+  test('a saved installation gets no row, and no Not installed one', () => {
+    const gh = withGitHub(unavailable([saved])).github;
+    expect(installRows(gh, false)).toEqual([]);
+  });
+
+  test('a stored suspension gets a row, named by its ID without a login', () => {
+    const gh = withGitHub(
+      unavailable([saved, nameless, { ...nameless, id: 8 }]),
+    ).github;
+    expect(installRows(gh, false).map((r) => [r.account, r.state])).toEqual([
+      ['Installation 7', 'suspended'],
+      ['Installation 8', 'suspended'],
+    ]);
+  });
+
+  test('a saved installation does not finish the install step', () => {
+    const v = githubView(
+      withGitHub({ ...unavailable([saved]), repositoryCount: 3 }),
+    );
+    expect(v.steps).toEqual(['done', 'current', 'todo']);
+    expect(v.ready).toBe(false);
+  });
+
+  // The board reads what is saved, so an outage sends nobody to setup.
+  test('the gate counts a saved installation that is not suspended', () => {
+    expect(isLinked(withGitHub(unavailable([saved])))).toBe(true);
+    expect(isLinked(withGitHub(unavailable([nameless])))).toBe(false);
   });
 });
 

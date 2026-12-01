@@ -12,7 +12,9 @@ export const linkedSetupFacts = {
     installUrl: 'https://github.com/apps/demo/installations/new',
     authorized: true,
     account: 'octo-demo',
-    installations: [{ id: 1, accountLogin: 'octo-demo', saved: true }],
+    installations: [
+      { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+    ],
     installationsUnavailable: false,
     repositoryCount: 3,
   },

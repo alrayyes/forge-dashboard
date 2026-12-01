@@ -40,7 +40,12 @@ const facts = {
     installUrl: '#install',
     authorized: true,
     account: 'octo-demo',
-    installations: [] as { id: number; accountLogin: string; saved: boolean }[],
+    installations: [] as {
+      id: number;
+      accountLogin: string;
+      saved: boolean;
+      suspended: boolean;
+    }[],
     installationsUnavailable: false,
     repositoryCount: 0,
   },
@@ -56,7 +61,9 @@ const facts = {
   },
 };
 const installed = {
-  installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+  installations: [
+    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+  ],
 };
 
 const unsaved = ['Behaviour'];

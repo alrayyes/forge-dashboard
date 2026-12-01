@@ -2,6 +2,7 @@
 // GET /api/v1/settings and GET /api/v1/setup. The server states facts and
 // this decides the wording, as #lib/setup.ts does for the setup page.
 import type { Schema } from '#lib/data/api.js';
+import { installationName, type SetupInstallation } from '#lib/setup.js';
 
 type Settings = Schema<'SettingsResponse'>;
 
@@ -118,12 +119,27 @@ export function disconnectConfirmation(
   ];
 }
 
+export type InstallAccount = { id: number; account: string };
+
 export type GitHubInstall = {
-  state: 'installed' | 'waiting' | 'not-installed' | 'unavailable';
-  accounts: string[];
+  state:
+    | 'installed'
+    | 'suspended'
+    | 'waiting'
+    | 'not-installed'
+    | 'unavailable';
+  // The saved installations GitHub confirmed and has not suspended.
+  accounts: InstallAccount[];
+  // The suspended ones, as last stored when GitHub could not be asked.
+  suspended: InstallAccount[];
   // The App's page on GitHub, "" when the server has none to give.
   url: string;
 };
+
+const asAccount = (i: SetupInstallation): InstallAccount => ({
+  id: i.id,
+  account: installationName(i),
+});
 
 // Where the GitHub App is installed. Settings shows one installation; picking
 // among several stays with #4588.
@@ -134,16 +150,24 @@ export function githubInstall(
   >,
   installRequested: boolean,
 ): GitHubInstall {
-  const accounts = github.installations
-    .filter((i) => i.saved)
-    .map((i) => i.accountLogin);
+  const suspended = github.installations
+    .filter((i) => i.suspended)
+    .map(asAccount);
   const url = github.installUrl;
-  if (accounts.length > 0) return { state: 'installed', accounts, url };
+  // The list then holds what the server stored, which confirms no install.
   if (github.installationsUnavailable)
-    return { state: 'unavailable', accounts, url };
+    return { state: 'unavailable', accounts: [], suspended, url };
+  const accounts = github.installations
+    .filter((i) => i.saved && !i.suspended)
+    .map(asAccount);
+  const without = () => {
+    if (installRequested) return 'waiting';
+    return suspended.length > 0 ? 'suspended' : 'not-installed';
+  };
   return {
-    state: installRequested ? 'waiting' : 'not-installed',
+    state: accounts.length > 0 ? 'installed' : without(),
     accounts,
+    suspended,
     url,
   };
 }

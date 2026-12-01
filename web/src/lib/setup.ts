@@ -59,7 +59,11 @@ export function parseSetupQuery(search: string): SetupQuery {
 
 export type StepState = 'done' | 'current' | 'todo';
 
-export type InstallState = 'not-installed' | 'waiting' | 'connected';
+export type InstallState =
+  | 'not-installed'
+  | 'waiting'
+  | 'connected'
+  | 'suspended';
 
 export type InstallRow = {
   key: string;
@@ -100,19 +104,42 @@ function toSteps(done: [boolean, boolean, boolean]): ForgeView['steps'] {
   ) as ForgeView['steps'];
 }
 
+// Saved here and not suspended on GitHub, so the board can read it.
+function isReadable(i: SetupInstallation): boolean {
+  return i.saved && !i.suspended;
+}
+
+// The server may hold no account name for a saved installation it could not
+// ask GitHub about.
+export function installationName(i: SetupInstallation): string {
+  return i.accountLogin || `Installation ${i.id}`;
+}
+
+// When GitHub could not be asked, a suspension is only what the server stored.
+export function suspendedLabel(unavailable: boolean): string {
+  return unavailable ? 'Suspended when last checked' : 'Suspended';
+}
+
 export function installRows(
   gh: SetupGitHub,
   installRequested: boolean,
 ): InstallRow[] {
-  const rows: InstallRow[] = gh.installations.map((i) => ({
+  // When GitHub could not be asked, the list is what the server stored. None
+  // of it is confirmed, so only a suspension gets a row.
+  const shown = gh.installationsUnavailable
+    ? gh.installations.filter((i) => i.suspended)
+    : gh.installations;
+  const rows: InstallRow[] = shown.map((i) => ({
     key: `i${i.id}`,
-    account: i.accountLogin,
-    state: i.saved ? 'connected' : 'not-installed',
+    account: installationName(i),
+    state: i.suspended ? 'suspended' : i.saved ? 'connected' : 'not-installed',
     organization: i.accountLogin !== gh.account,
   }));
   // The signed-in account always has a row, so "Not installed" has somewhere
-  // to show and Install on GitHub something to belong to.
+  // to show and Install on GitHub something to belong to. Not when GitHub
+  // could not be asked, since nobody knows then.
   if (
+    !gh.installationsUnavailable &&
     gh.authorized &&
     gh.account &&
     !rows.some((r) => r.account === gh.account)
@@ -140,7 +167,8 @@ export function installRows(
 export function githubView(facts: SetupFacts): ForgeView {
   const gh = facts.github;
   const authorized = gh.authorized;
-  const installed = gh.installations.some((i) => i.saved);
+  const installed =
+    !gh.installationsUnavailable && gh.installations.some(isReadable);
   const repos = repoState(installed, gh.repositoryCount, facts.refreshed);
   const done: [boolean, boolean, boolean] = [
     authorized,
@@ -211,12 +239,11 @@ export function continueState(facts: SetupFacts): Continue {
 }
 
 // Whether the board has anything to show: a linked Forgejo, or a GitHub
-// account with an installation. The layout around every other page sends a
-// person who has neither to the setup page.
+// account with an installation it can read. The layout around every other page
+// sends a person who has neither to the setup page. A saved installation counts
+// when GitHub could not be asked too: an outage there should send nobody away.
 export function isLinked(facts: SetupFacts): boolean {
-  return (
-    facts.forgejo.linked || facts.github.installations.some((i) => i.saved)
-  );
+  return facts.forgejo.linked || facts.github.installations.some(isReadable);
 }
 
 // Parses an answer from GET /api/v1/setup, or null when it is not one, so a

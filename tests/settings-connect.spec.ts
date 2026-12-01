@@ -1250,7 +1250,12 @@ for (const when of [
               ? {
                   ...github,
                   installations: [
-                    { id: 100, accountLogin: 'octo-demo', saved: true },
+                    {
+                      id: 100,
+                      accountLogin: 'octo-demo',
+                      saved: true,
+                      suspended: false,
+                    },
                   ],
                   installationsUnavailable: false,
                 }
@@ -1349,7 +1354,14 @@ for (const when of [
             github: {
               ...notInstalled.github,
               installations: installationId
-                ? [{ id: 100, accountLogin: 'octo-demo', saved: true }]
+                ? [
+                    {
+                      id: 100,
+                      accountLogin: 'octo-demo',
+                      saved: true,
+                      suspended: false,
+                    },
+                  ]
                 : [],
               installationsUnavailable: !installationId,
             },
@@ -1493,7 +1505,14 @@ for (const when of [
             github: {
               ...notInstalled.github,
               installations: canList
-                ? [{ id: 100, accountLogin: 'octo-demo', saved: true }]
+                ? [
+                    {
+                      id: 100,
+                      accountLogin: 'octo-demo',
+                      saved: true,
+                      suspended: false,
+                    },
+                  ]
                 : [],
               installationsUnavailable: !canList,
             },

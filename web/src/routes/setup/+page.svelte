@@ -18,6 +18,7 @@
     parseSetupQuery,
     readSetupFacts,
     setupErrorMessage,
+    suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
 
@@ -218,6 +219,10 @@
       border-color: var(--good);
       color: var(--good);
     }
+    .badge.suspended {
+      border-color: var(--critical);
+      color: var(--critical);
+    }
     .setup-main code {
       font-family: var(--mono, ui-monospace, monospace);
       font-size: 0.78125rem;
@@ -402,6 +407,12 @@
                       <strong>{row.account}</strong>
                       {#if row.state === "connected"}
                         <span class="badge connected">Connected</span>
+                      {:else if row.state === "suspended"}
+                        <span class="badge suspended">
+                          {suspendedLabel(
+                            facts.github.installationsUnavailable,
+                          )}
+                        </span>
                       {:else if row.state === "waiting"}
                         <span class="badge">Waiting for owner approval</span>
                         <button
@@ -419,6 +430,12 @@
                     </li>
                   {/each}
                 </ul>
+              {/if}
+              {#if rows.some((r) => r.state === "suspended")}
+                <p>
+                  The board does not read a suspended installation. Unsuspend it
+                  on GitHub.
+                </p>
               {/if}
               {#if facts.github.installationsUnavailable}
                 <p>

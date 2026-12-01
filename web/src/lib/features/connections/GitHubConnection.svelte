@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
+  import { suspendedLabel } from "#lib/setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
   import type { Disconnected } from "./disconnect.js";
@@ -135,13 +136,14 @@
       ? githubInstall(facts.github, installRequested)
       : null,
   );
-  // Waits for the setup details: a listing that has an installation by now
-  // leaves nothing to say.
+  // Waits for the setup details: a listing that has a saved installation by
+  // now leaves nothing to say.
   const returnedUnreadable = $derived(
     installationsUnreadable &&
       !checked &&
       facts !== null &&
-      install?.state !== "installed",
+      (facts.github.installationsUnavailable ||
+        !facts.github.installations.some((i) => i.saved)),
   );
   const unreadable = $derived(
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
@@ -192,6 +194,18 @@
   </p>
 {/if}
 
+<!-- Same tab, for every link to GitHub: the note that brings the person
+     back lives in this one. -->
+{#snippet githubLink(url: string, label: string)}
+  {#if url}
+    <p>
+      <a class="install-link" href={url} rel="external" onclick={followInstall}>
+        {label}
+      </a>
+    </p>
+  {/if}
+{/snippet}
+
 {#if !status.connected}
   {#if !settings.githubOAuthConfigured}
     <p>
@@ -200,50 +214,48 @@
       <code>GITHUB_APP_CLIENT_SECRET</code>.
     </p>
   {/if}
-{:else if install?.state === "installed"}
-  <p>App installed on</p>
-  <ul class="installs">
-    {#each install.accounts as account (account)}
-      <li>
-        <strong>{account}</strong>
-        <!-- With no login known the line above already says just that. -->
-        {#if status.text !== "Connected"}
-          <span class="badge">Connected</span>
-        {/if}
-      </li>
-    {/each}
-  </ul>
-  <!-- Same tab, for both links to GitHub: the note that brings the person
-       back lives in this one. -->
-  {#if install.url}
+{:else if install}
+  {@const unavailable = install.state === "unavailable"}
+  {#if install.suspended.length > 0}
+    {#if !unavailable}
+      <p>App suspended on</p>
+    {/if}
+    <ul class="installs">
+      {#each install.suspended as { id, account } (id)}
+        <li>
+          <strong>{account}</strong>
+          <span class="badge suspended">{suspendedLabel(unavailable)}</span>
+        </li>
+      {/each}
+    </ul>
     <p>
-      <a
-        class="install-link"
-        href={install.url}
-        rel="external"
-        onclick={followInstall}
-      >
-        Add or change repositories on GitHub
-      </a>
+      The board does not read a suspended installation. Unsuspend it on GitHub,
+      then sign in again.
     </p>
   {/if}
-{:else if install && install.state !== "unavailable"}
-  <p>
-    {install.state === "waiting"
-      ? "Waiting for an organization owner to approve the install."
-      : "The app is not installed yet."}
-  </p>
-  {#if install.url}
+  {#if install.state === "installed"}
+    <p>App installed on</p>
+    <ul class="installs">
+      {#each install.accounts as { id, account } (id)}
+        <li>
+          <strong>{account}</strong>
+          <!-- With no login known the line above already says just that. -->
+          {#if status.text !== "Connected"}
+            <span class="badge">Connected</span>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {@render githubLink(install.url, "Add or change repositories on GitHub")}
+  {:else if install.state === "suspended"}
+    {@render githubLink(install.url, "Manage the app on GitHub")}
+  {:else if !unavailable}
     <p>
-      <a
-        class="install-link"
-        href={install.url}
-        rel="external"
-        onclick={followInstall}
-      >
-        Install the app
-      </a>
+      {install.state === "waiting"
+        ? "Waiting for an organization owner to approve the install."
+        : "The app is not installed yet."}
     </p>
+    {@render githubLink(install.url, "Install the app")}
   {/if}
 {/if}
 
@@ -301,6 +313,10 @@
     border-radius: 999px;
     border: 1px solid var(--good);
     color: var(--good);
+  }
+  .badge.suspended {
+    border-color: var(--critical);
+    color: var(--critical);
   }
   @media (width <= 760px) {
     .install-link {

@@ -40,6 +40,7 @@ type SetupInstallation struct {
 	ID           int64  `json:"id"`
 	AccountLogin string `json:"accountLogin"`
 	Saved        bool   `json:"saved"`
+	Suspended    bool   `json:"suspended"`
 }
 
 // SetupForgejo matches components.schemas.SetupForgejo.
@@ -196,27 +197,51 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		slog.Warn("setup: could not list the user's installations")
 
 		gh.InstallationsUnavailable = true
-
-		return gh, nil
+	} else {
+		savePendingInstallations(ctx, deps, epoch, listed)
 	}
-
-	savePendingInstallations(ctx, deps, epoch, listed)
 
 	stored, err := deps.SettingsStore.Installations(ctx)
 	if err != nil {
 		return gh, fmt.Errorf("read installations: %w", err)
 	}
 
+	if gh.InstallationsUnavailable {
+		gh.Installations = savedSetupInstallations(stored)
+	} else {
+		gh.Installations = listedSetupInstallations(listed, stored)
+	}
+
+	return gh, nil
+}
+
+// listedSetupInstallations is what GitHub listed, each marked when it is stored
+// here too.
+func listedSetupInstallations(listed []oauth.UserInstallation, stored []settings.Installation) []SetupInstallation {
 	saved := map[int64]bool{}
 	for _, in := range stored {
 		saved[in.ID] = true
 	}
 
+	out := make([]SetupInstallation, 0, len(listed))
 	for _, in := range listed {
-		gh.Installations = append(gh.Installations, SetupInstallation{ID: in.ID, AccountLogin: in.AccountLogin, Saved: saved[in.ID]})
+		out = append(out, SetupInstallation{ID: in.ID, AccountLogin: in.AccountLogin, Saved: saved[in.ID], Suspended: in.Suspended})
 	}
 
-	return gh, nil
+	return out
+}
+
+// savedSetupInstallations is what is stored, for when GitHub can't be asked.
+func savedSetupInstallations(stored []settings.Installation) []SetupInstallation {
+	out := make([]SetupInstallation, 0, len(stored))
+	for _, in := range stored {
+		out = append(out, SetupInstallation{
+			ID: in.ID, AccountLogin: in.AccountLogin, Saved: true,
+			Suspended: in.Status == settings.InstallationSuspended,
+		})
+	}
+
+	return out
 }
 
 func healthOf(snap dashboard.Snapshot, forge dashboard.Forge) (dashboard.ForgeHealth, bool) {

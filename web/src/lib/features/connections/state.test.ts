@@ -175,7 +175,12 @@ describe('forgejoStatus', () => {
 describe('githubInstall', () => {
   const app = {
     installUrl: 'https://github.com/apps/demo/installations/new',
-    installations: [] as { id: number; accountLogin: string; saved: boolean }[],
+    installations: [] as {
+      id: number;
+      accountLogin: string;
+      saved: boolean;
+      suspended: boolean;
+    }[],
     installationsUnavailable: false,
   };
 
@@ -183,13 +188,75 @@ describe('githubInstall', () => {
     const facts = {
       ...app,
       installations: [
-        { id: 1, accountLogin: 'octo-demo', saved: true },
-        { id: 2, accountLogin: 'other', saved: false },
+        { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+        { id: 2, accountLogin: 'other', saved: false, suspended: false },
       ],
     };
     expect(githubInstall(facts, false)).toEqual({
       state: 'installed',
-      accounts: ['octo-demo'],
+      accounts: [{ id: 1, account: 'octo-demo' }],
+      suspended: [],
+      url: app.installUrl,
+    });
+  });
+
+  const working = {
+    id: 1,
+    accountLogin: 'octo-demo',
+    saved: true,
+    suspended: false,
+  };
+  const paused = {
+    id: 3,
+    accountLogin: 'octo-org',
+    saved: true,
+    suspended: true,
+  };
+  const named = { id: 3, account: 'octo-org' };
+
+  test.each([true, false])(
+    'a suspended installation is not installed, saved %p (#5316)',
+    (saved) => {
+      const facts = { ...app, installations: [{ ...paused, saved }] };
+      expect(githubInstall(facts, false)).toEqual({
+        state: 'suspended',
+        accounts: [],
+        suspended: [named],
+        url: app.installUrl,
+      });
+    },
+  );
+
+  test('one suspended beside a working one is listed apart', () => {
+    const facts = { ...app, installations: [working, paused] };
+    expect(githubInstall(facts, false)).toMatchObject({
+      state: 'installed',
+      accounts: [{ id: 1, account: 'octo-demo' }],
+      suspended: [named],
+    });
+  });
+
+  test('a request waiting on an owner is still waiting', () => {
+    const facts = { ...app, installations: [paused] };
+    expect(githubInstall(facts, true)).toMatchObject({
+      state: 'waiting',
+      suspended: [named],
+    });
+  });
+
+  test('with GitHub unasked, saved ones are unavailable, not installed', () => {
+    const facts = {
+      ...app,
+      installationsUnavailable: true,
+      installations: [
+        working,
+        { id: 7, accountLogin: '', saved: true, suspended: true },
+      ],
+    };
+    expect(githubInstall(facts, false)).toEqual({
+      state: 'unavailable',
+      accounts: [],
+      suspended: [{ id: 7, account: 'Installation 7' }],
       url: app.installUrl,
     });
   });
@@ -202,6 +269,7 @@ describe('githubInstall', () => {
     expect(githubInstall(facts, requested)).toEqual({
       state,
       accounts: [],
+      suspended: [],
       url: app.installUrl,
     });
   });

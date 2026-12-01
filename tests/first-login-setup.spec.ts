@@ -130,6 +130,62 @@ test('authorized, not installed: the account row and the install link', async ({
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
 });
 
+test('a suspended installation says so and does not count (#5316)', async ({
+  page,
+}) => {
+  await answerWith(page, {
+    ...installApp,
+    github: {
+      ...installApp.github,
+      installations: [
+        { id: 100, accountLogin: 'octo-demo', saved: true, suspended: true },
+      ],
+    },
+  });
+  // Nothing else to read, so a board with only this one is sent to setup.
+  await page.goto('/pull-requests.html');
+  await page.waitForURL('**/setup');
+  const row = page.locator('.install-row');
+  await expect(row).toHaveText(/octo-demo\s+Suspended/);
+  await expect(
+    page.getByText('The board does not read a suspended installation.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const scheme of schemes) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoViolations(page);
+  }
+});
+
+test('unreadable installations: said, with Check again and no row as connected (#5316)', async ({
+  page,
+}) => {
+  await answerWith(page, {
+    ...installApp,
+    github: {
+      ...installApp.github,
+      installationsUnavailable: true,
+      installations: [
+        { id: 100, accountLogin: 'octo-demo', saved: true, suspended: false },
+        { id: 101, accountLogin: '', saved: true, suspended: true },
+      ],
+    },
+  });
+  await page.goto('/setup');
+  await expect(page.locator('.install-row')).toHaveText(
+    /^\s*Installation 101\s+Suspended when last checked\s*$/,
+  );
+  await expect(
+    page.getByText('Your installations could not be read from GitHub'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
+  await expectNoViolations(page);
+});
+
 test('ready: Continue opens the board', async ({ page }) => {
   await answerWith(page, linkedSetupFacts);
   await page.goto('/setup');
@@ -203,7 +259,14 @@ test('installations_unavailable stays while what is listed is not saved', async 
             ...installApp.github,
             installations: unavailable
               ? []
-              : [{ id: 100, accountLogin: 'octo-demo', saved: false }],
+              : [
+                  {
+                    id: 100,
+                    accountLogin: 'octo-demo',
+                    saved: false,
+                    suspended: false,
+                  },
+                ],
             installationsUnavailable: unavailable,
           },
         },

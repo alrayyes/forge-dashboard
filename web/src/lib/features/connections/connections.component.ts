@@ -36,7 +36,12 @@ const facts = {
     installUrl: 'https://github.com/apps/demo/installations/new',
     authorized: false,
     account: '',
-    installations: [] as { id: number; accountLogin: string; saved: boolean }[],
+    installations: [] as {
+      id: number;
+      accountLogin: string;
+      saved: boolean;
+      suspended: boolean;
+    }[],
     installationsUnavailable: false,
     repositoryCount: 0,
   },
@@ -145,7 +150,9 @@ const signedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
 
 test('GitHub connected and installed: the account and a way to change it', async () => {
   const screen = await github(signedIn, {
-    installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+    installations: [
+      { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+    ],
   });
 
   await expect
@@ -505,7 +512,9 @@ test('GitHub: after a sign-in that could not read them, checking again clears th
 });
 
 const listed = {
-  installations: [{ id: 1, accountLogin: 'octo-org', saved: true }],
+  installations: [
+    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+  ],
 };
 
 test('GitHub: a listed installation is not under a message that it could not be read', async () => {
@@ -568,6 +577,129 @@ test('GitHub: a running check is busy and keeps focus, and one that still fails 
   await expect.element(said).toHaveTextContent('');
   answers[1]();
   await expect.element(said).toHaveTextContent(stillUnreadable);
+});
+
+const paused = {
+  id: 3,
+  accountLogin: 'octo-paused',
+  saved: true,
+  suspended: true,
+};
+const unsuspend =
+  'The board does not read a suspended installation. Unsuspend it on GitHub, then sign in again.';
+
+test('GitHub: a suspended installation says so, and not that it is connected', async () => {
+  const screen = await github(signedIn, { installations: [paused] });
+
+  await expect.element(screen.getByText('App suspended on')).toBeVisible();
+  await expect
+    .element(screen.getByRole('listitem'))
+    .toMatchTextContent(/^\s*octo-paused\s+Suspended\s*$/);
+  await expect.element(screen.getByText(unsuspend)).toBeVisible();
+  await expect
+    .element(screen.getByText('Connected', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText('App installed on'))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText('The app is not installed yet.'))
+    .not.toBeInTheDocument();
+  const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
+  await expect.element(manage).toHaveAttribute('href', facts.github.installUrl);
+  // A new tab would start with empty session storage, and not come back.
+  await expect.element(manage).not.toHaveAttribute('target');
+  sessionStorage.clear();
+  manage.element().addEventListener('click', (e) => e.preventDefault());
+  await manage.click();
+  expect(sessionStorage.length).toBe(1);
+  sessionStorage.clear();
+});
+
+test('GitHub: a suspended installation beside a working one on the same login', async () => {
+  const screen = await github(signedIn, {
+    installations: [
+      ...listed.installations,
+      { ...paused, accountLogin: 'octo-org' },
+    ],
+  });
+
+  const rows = screen.getByRole('listitem');
+  await expect.poll(() => rows.elements().length).toBe(2);
+  await expect.element(rows.filter({ hasText: 'Connected' })).toBeVisible();
+  await expect.element(rows.filter({ hasText: 'Suspended' })).toBeVisible();
+  await expect
+    .element(
+      screen.getByRole('link', {
+        name: 'Add or change repositories on GitHub',
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('link', { name: 'Manage the app on GitHub' }))
+    .not.toBeInTheDocument();
+});
+
+test('GitHub: two working installations on one login are both listed', async () => {
+  const screen = await github(signedIn, {
+    installations: [
+      ...listed.installations,
+      { ...listed.installations[0], id: 2 },
+    ],
+  });
+
+  await expect
+    .poll(() => screen.getByRole('listitem').elements().length)
+    .toBe(2);
+});
+
+test('GitHub: unreadable with saved installations still says so, and shows none as connected', async () => {
+  const screen = await github(signedIn, {
+    installationsUnavailable: true,
+    installations: listed.installations,
+  });
+
+  await expect.element(screen.getByText(unreadable)).toBeVisible();
+  await expect
+    .element(screen.getByRole('button', { name: 'Check again' }))
+    .toBeVisible();
+  await expect.element(screen.getByRole('listitem')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText('App installed on'))
+    .not.toBeInTheDocument();
+});
+
+test('GitHub: unreadable, a stored suspension is named as the last one known', async () => {
+  const nameless = { ...paused, accountLogin: '' };
+  const screen = await github(
+    signedIn,
+    {
+      installationsUnavailable: true,
+      installations: [nameless, { ...nameless, id: 4 }],
+    },
+    { installationsUnreadable: true },
+  );
+
+  await expect.element(screen.getByText(unreadable)).toBeVisible();
+  const rows = screen.getByRole('listitem');
+  await expect.poll(() => rows.elements().length).toBe(2);
+  await expect
+    .element(rows.first())
+    .toMatchTextContent(/^\s*Installation 3\s+Suspended when last checked\s*$/);
+  await expect
+    .element(screen.getByText('App suspended on'))
+    .not.toBeInTheDocument();
+});
+
+test('GitHub: a saved suspended installation that was listed clears the unreadable message', async () => {
+  const screen = await github(
+    signedIn,
+    { installations: [paused] },
+    { installationsUnreadable: true },
+  );
+
+  await expect.element(screen.getByText('octo-paused')).toBeVisible();
+  await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
 });
 
 const again = {
