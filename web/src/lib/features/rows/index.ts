@@ -12,6 +12,7 @@ import PullRequestRow from './PullRequestRow.svelte';
 import { type RowLayout, rowNotes } from './place-notes.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export { default as ListPager } from './ListPager.svelte';
 export {
   type ListEntry,
   listEntries,

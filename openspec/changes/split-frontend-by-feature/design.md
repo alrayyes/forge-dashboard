@@ -153,7 +153,8 @@ once the row is gone. Each slice is one pull request:
    Clearing the container and replacing single rows go, and with them the code
    that finds focus again afterwards.
    Several pull requests: first what the list holds, as data
-   (`list-layout.ts`), which the board draws by hand. Then the component.
+   (`list-layout.ts`), which the board draws by hand. Next the page buttons
+   (`ListPager.svelte`), which find their own focus. Then the list component.
 
 Focus is kept by today's re-finding code until slice 8.
 
