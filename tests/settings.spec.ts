@@ -338,6 +338,29 @@ test.describe('settings page', () => {
     await expect(
       page.locator('#github-app-installation-id-hint'),
     ).toContainText(/no github app configured/i);
+    await expect(
+      page.locator('#github-app-installation-id-hint'),
+    ).not.toContainText(/rate-limit/i);
+  });
+
+  test("a configured GitHub App is called yours while its name isn't known (#5345)", async ({
+    page,
+  }) => {
+    await page.route(
+      (url) => url.pathname === '/api/v1/settings',
+      async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), githubAppConfigured: true },
+        });
+      },
+    );
+    await page.goto('/settings.html#connections');
+
+    await expect(
+      page.locator('#github-app-installation-id-hint'),
+    ).toContainText("Uses your GitHub App's own independent rate-limit pool");
   });
 
   test('the GitHub fine-grained permissions are a real list, not one run-on line', async ({

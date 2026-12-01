@@ -2287,13 +2287,13 @@
               </p>
               <p class="field-hint" id="github-app-installation-id-hint">
                 {#if githubAppConfigured}
-                  Uses this server's GitHub App's own independent rate-limit
-                  pool instead of your account's shared budget. Install the App,
-                  then paste the installation ID GitHub shows you here. Your
-                  token above stays saved as a fallback but is ignored while
-                  this is set. To create webhooks the App also needs Repository
-                  permissions, Webhooks (Read and write); accept the change on
-                  the installation if you added it later.
+                  Uses your GitHub App's own independent rate-limit pool instead
+                  of your account's shared budget. Install the App, then paste
+                  the installation ID GitHub shows you here. Your token above
+                  stays saved as a fallback but is ignored while this is set. To
+                  create webhooks the App also needs Repository permissions,
+                  Webhooks (Read and write); accept the change on the
+                  installation if you added it later.
                 {:else}
                   Not available — this server has no GitHub App configured.
                 {/if}

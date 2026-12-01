@@ -67,7 +67,7 @@ type Credentials struct {
 	Timezone  string
 	UpdatedAt time.Time
 	// GitHubAppInstallationID identifies which installation of the
-	// alrayyes-automation GitHub App (#620) this user has connected — 0
+	// server's GitHub App (#620) this user has connected — 0
 	// means none. Not a secret the way GitHubToken is (it's meaningless
 	// without the App's own private key, which never leaves server-wide
 	// config), so it isn't run through Store's AES-256-GCM cipher and is
