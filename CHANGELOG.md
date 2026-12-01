@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.8](https://github.com/alrayyes/forge-dashboard/compare/v9.149.7...v9.149.8) (2026-12-01)
+
+
+### Bug Fixes
+
+* **api:** say whose Forgejo choices are stored ([#5393](https://github.com/alrayyes/forge-dashboard/issues/5393)) ([ba648f9](https://github.com/alrayyes/forge-dashboard/commit/ba648f92de9750da58562e181a4ec8be697e446e))
+
 ## [9.149.7](https://github.com/alrayyes/forge-dashboard/compare/v9.149.6...v9.149.7) (2026-12-01)
 
 
