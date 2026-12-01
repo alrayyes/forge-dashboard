@@ -375,7 +375,7 @@ Issues page and the Insights issue charts all leave those issues out, and the
 Issues page and Insights say "N hidden by your settings" with a link back to
 Settings. They cover issues only, not pull requests. The server checks the
 patterns with Go's own syntax (RE2), which cannot look ahead or refer
-back to an earlier match, unlike the filter box on the Issues page. A pattern it
+to an earlier match, unlike the filter box on the Issues page. A pattern it
 refuses is shown beside the list with the reason, and nothing is saved.
 
 While a setting applies, the page's own field for it is not shown: the **Hide

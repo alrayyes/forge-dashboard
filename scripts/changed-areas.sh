@@ -60,7 +60,7 @@ while IFS= read -r path; do
     docs/api/*)
       api=true prose=true
       ;;
-    docs/* | styles/* | .vale.ini | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
+    docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
       prose=true
       ;;
     package.json | bun.lock | bunfig.toml)

@@ -12,10 +12,6 @@ ignores:
   # failed run leaves error-context.md files here, which would fail the next
   # push's lint.
   - "**/test-results/**"
-  # Vale's style packages, downloaded by `vale sync`. Somebody else's docs,
-  # held to somebody else's rules.
-  - "styles/Google/**"
-  - "styles/proselint/**"
 
   # `openspec init`'s generated skill/command docs. Also somebody else's
   # docs — OpenSpec's own house style, not this repo's.

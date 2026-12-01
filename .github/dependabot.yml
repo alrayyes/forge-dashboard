@@ -88,6 +88,29 @@ updates:
         patterns: ["*"]
         update-types: [major]
 
+  # The stub Dockerfile that pins Vale for scripts/vale.sh. ci: because it
+  # changes the pipeline, not what ships.
+  - package-ecosystem: docker
+    directory: /.github/vale
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    # Grouped, even as a group of one, for the reason given under gomod.
+    groups:
+      vale:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      vale-major:
+        patterns: ["*"]
+        update-types: [major]
+
   # The web UI and the repo tooling, as one entry. bun.lock lives at the
   # workspace root, so the entry has to point there: one pointed at /web
   # bumped web/package.json without the lockfile and every frozen install

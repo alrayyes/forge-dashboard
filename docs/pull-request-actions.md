@@ -688,18 +688,19 @@ done and the next poll brings the board up to date. Copy holds the status the fo
 answered with
 (`upstreamStatus`) and, from GitHub, its request id (`requestId`), which is what
 its support asks for, and the server log line carries both. That line clears
-itself after ten seconds, holds while you hover it or have focus in it, and when
-it clears the row is read again from the server, since the write may have landed
-before the connection dropped. Nothing is announced when it clears, the failure
-stays in Activity, and an error toast waits for you as before. A 429 on a click
-the snapshot hadn't foreseen still greys that one action out with its reason
-until the next snapshot. The header shows each forge's remaining budget and
-reset time as text, one line per budget and labelled ("GH GraphQL", "GH REST"),
-since GitHub keeps the two apart. A remaining count over its limit shows how
-many are left and no ratio. Which locks offer Retry follows the refusal's `code`
-(`rate_limited` and `permission` don't), not the words in its message. The
-banner at the top of the page follows how much of each budget is left (see
-[Rate limits](rate-limits.md#what-the-dashboard-shows)). The server sends the
+itself after ten seconds, holds while you hover it or have focus inside it,
+and when it clears the row is read again from the server, since the write may
+have landed before the connection dropped. Nothing is announced when it
+clears, the failure stays in Activity, and an error toast waits for you as
+before. A 429 on a click the snapshot hadn't foreseen still greys that one
+action out with its reason until the next snapshot. The header shows each
+forge's remaining budget and reset time as text, one line per budget and
+labelled ("GH GraphQL", "GH REST"), since GitHub keeps the two apart. A
+remaining count over its limit shows how many are left and no ratio. Which
+locks offer Retry follows the refusal's `code` (`rate_limited` and
+`permission` don't), not the words in its message. The banner at the top of
+the page follows how much of each budget is left (see [Rate
+limits](rate-limits.md#what-the-dashboard-shows)). The server sends the
 numbers and the page grades them against its own clock.
 
 While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`

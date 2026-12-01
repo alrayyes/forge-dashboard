@@ -107,3 +107,4 @@ viewport
 viewports
 OAuth
 ESLint
+proselint

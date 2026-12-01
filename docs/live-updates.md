@@ -368,8 +368,9 @@ cancelled, shown after passing: a pull request whose only non-passing runs were
 cancelled, or a branch whose last run was. Branches adds a neutral count with
 the same dashed circle for the branches with no pipeline, so its numbers do add
 up. A zero is never drawn. The total is left out when it would only repeat the
-pill's single count (2 running of 2 shows "2 running", not "2 2"); with two
-categories, or one that falls short of the total, it stays. The link's name says
+pill's single count (2 running of 2 shows "2 running", not the same number
+twice); with two categories, or one that falls short of the total, it stays.
+The link's name says
 the same in words, in the same order, after the numbers as drawn: "15 2 10 3,
 Pull requests, 15 total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1,
 Branches, 8 total, 2 failing, 3 passing, 1 cancelled, 1 running, 1 without a

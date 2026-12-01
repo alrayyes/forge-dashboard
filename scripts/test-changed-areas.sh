@@ -31,6 +31,7 @@ check "prose" "README.md"
 check "prose" "docs/design/README.md"
 check "prose" "docs/screenshots/pull-requests-dark.png"
 check "prose" "styles/Vale/style.yml"
+check "prose" ".github/vale/Dockerfile"
 check "api prose" "docs/api/index.html"
 
 # Go only.

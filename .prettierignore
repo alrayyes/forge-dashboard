@@ -14,10 +14,6 @@ go.sum
 # Written by the release job, not by hand.
 CHANGELOG.md
 
-# Vale's downloaded style packages.
-styles/Google/
-styles/proselint/
-
 # `openspec init`'s generated skill/command docs — somebody else's docs,
 # held to somebody else's rules.
 .claude/
