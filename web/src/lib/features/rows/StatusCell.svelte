@@ -5,8 +5,9 @@ link that approves a held run, the merge-state and comment pills, a stopped
 auto-merge's line, the status block, the wait chip's slot, the action bar and
 the cue for a locked Close. The wait slot, the bar and the status block's fix
 slot are empty here: the board still builds what goes in them. The cluster and
-the status block are drawn where a wide list wants them, and place-notes.ts
-moves them. It is all drawn once, from plain values.
+the status block are drawn here, where a list too narrow for the one-line row
+keeps them, and place-notes.ts moves them. It is all drawn once, from plain
+values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";

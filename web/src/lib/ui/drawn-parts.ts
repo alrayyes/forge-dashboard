@@ -14,8 +14,7 @@ import StatusBlock from './StatusBlock.svelte';
 import StripChips from './StripChips.svelte';
 
 export function createDrawnParts() {
-  // A host can take more than one part: the dialog header's merge state and its
-  // chips can share one.
+  // A host can hold more than one part, though the page gives each its own today.
   const drawn = new Map<HTMLElement, ReturnType<typeof mount>[]>();
   function keep(host: HTMLElement, part: ReturnType<typeof mount>) {
     const parts = drawn.get(host);

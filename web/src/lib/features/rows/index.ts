@@ -1,7 +1,8 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Each row's contents are one component. The board still builds a
-// pull request row's actions, wait chip and queue button by hand, and hands
-// them over to be put into the row as it is drawn.
+// pull request row's actions, wait chip, queue button and the status block's
+// fix button by hand, and hands them over to be put into the row as it is
+// drawn.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';

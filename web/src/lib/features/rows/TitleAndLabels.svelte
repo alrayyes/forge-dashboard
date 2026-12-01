@@ -1,9 +1,9 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to three label chips. The row draws the cell and puts its pills, and the nodes
-a narrow list moves there, after these, so no whitespace sits between
-elements.
+to three label chips. The row draws the cell and puts its pills after these,
+and the one-line row and a phone move more nodes in after those, so no
+whitespace sits between elements.
 -->
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";

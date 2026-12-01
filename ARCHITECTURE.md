@@ -72,9 +72,9 @@ One Go binary serves all of it. `web/` builds to static files that
   shows now and which wait until nothing is being disturbed.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
-  The page still builds a pull request row's actions, wait chip and queue button
-  by hand and hands them over to be put into the row. It makes every row element
-  itself.
+  The page still builds a pull request row's actions, wait chip, queue button
+  and the status block's fix button by hand and hands them over to be put into
+  the row. It makes every row element itself.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.
