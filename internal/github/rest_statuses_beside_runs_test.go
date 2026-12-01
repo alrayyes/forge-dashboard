@@ -63,15 +63,29 @@ func TestFetch_NoToken_FailedCheckRunSkipsTheStatusRead(t *testing.T) {
 	assert.Zero(t, reads.Load())
 }
 
-// Passing runs alone don't prove a commit passed, so a status read GitHub
-// refuses leaves the row with no CI state.
-func TestFetch_NoToken_RefusedStatusReadDoesNotReadPassed(t *testing.T) {
+// A status read GitHub refuses leaves what the check runs say. Passing runs
+// alone don't prove a commit passed, so those leave the row with no CI state.
+func TestFetch_NoToken_RefusedStatusRead(t *testing.T) {
 	t.Parallel()
 
-	pr := restPullRequestWith(t, []map[string]string{{"status": "completed", "conclusion": "success"}}, "alrayyes/a",
-		func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
-		})
+	tests := []struct {
+		name     string
+		run      map[string]string
+		expected dashboard.CIStatus
+	}{
+		{name: "passing runs do not read passed", run: map[string]string{"status": "completed", "conclusion": "success"}, expected: dashboard.CINone},
+		{name: "queued runs stay running", run: map[string]string{"status": "queued"}, expected: dashboard.CIPending},
+		{name: "cancelled runs stay cancelled", run: map[string]string{"status": "completed", "conclusion": "cancelled"}, expected: ciCancelled},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Equal(t, dashboard.CINone, pr.CI)
+			pr := restPullRequestWith(t, []map[string]string{tc.run}, "alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
+			})
+
+			assert.Equal(t, tc.expected, pr.CI)
+		})
+	}
 }

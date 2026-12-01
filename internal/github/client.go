@@ -4396,7 +4396,14 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	slog.Debug("github request", "method", http.MethodGet, "url", statusPath)
 	combined, statusResp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, nil)
 	if err != nil {
-		return dashboard.CINone, c.restError(ctx, http.MethodGet, statusPath, err)
+		refused := c.restError(ctx, http.MethodGet, statusPath, err)
+		// Runs that haven't passed still describe the row. Passing ones
+		// alone don't prove the commit passed.
+		if len(runs.CheckRuns) > 0 && fromRuns != dashboard.CISuccess {
+			return fromRuns, nil
+		}
+
+		return dashboard.CINone, refused
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
 	fromStatuses := statusFromCombinedState(combined.GetState())
