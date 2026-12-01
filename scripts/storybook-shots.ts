@@ -80,11 +80,18 @@ export async function inParallel<T, R>(
 ): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
+  // Once one throws, the answer is lost, so no worker takes another.
+  let thrown = false;
   await Promise.all(
     Array.from({ length: Math.min(count, items.length) }, async (_, worker) => {
-      while (next < items.length) {
+      while (!thrown && next < items.length) {
         const index = next++;
-        results[index] = await run(items[index] as T, worker);
+        try {
+          results[index] = await run(items[index] as T, worker);
+        } catch (err) {
+          thrown = true;
+          throw err;
+        }
       }
     }),
   );
@@ -178,6 +185,31 @@ export type Shooter<B, R> = {
   failed: (why: string) => R;
 };
 
+// Sets up a browser just opened. One that can't be set up is closed here, since
+// nothing else knows of it yet.
+export async function withBrowser<B extends { close: () => Promise<void> }, T>(
+  browser: B,
+  closeMs: number,
+  setUp: (browser: B) => Promise<T>,
+): Promise<T> {
+  try {
+    return await setUp(browser);
+  } catch (err) {
+    await within(
+      browser.close().catch(() => {}),
+      closeMs,
+    );
+    throw err;
+  }
+}
+
+// Runs the script, then exits. A browser that never closed would otherwise keep
+// a good run's process waiting until the job's own time limit.
+export async function runToExit(run: () => Promise<void>) {
+  await run();
+  process.exit(0);
+}
+
 // Takes the shots in `count` browsers, each shot within its limit. A shot that
 // runs out of time takes its browser with it, since a spinning page may not
 // close, and the next shot in that slot opens a new one.
@@ -188,6 +220,7 @@ export async function shootAll<B, R>(
   { open, close, shoot, failed }: Shooter<B, R>,
 ): Promise<R[]> {
   const browsers = new Map<number, B>();
+  let stopped = false;
   // A browser that won't close is left for the process's exit to end.
   const discard = async (slot: number) => {
     const browser = browsers.get(slot);
@@ -212,6 +245,11 @@ export async function shootAll<B, R>(
           );
         }
         browsers.set(slot, browser);
+        // The others were closed while this one was opening.
+        if (stopped) {
+          await discard(slot);
+          return failed(`${name}: not shot, the run had stopped`);
+        }
       }
       let heard: () => Heard = () => ({ pending: [], messages: [] });
       const result = await within(
@@ -228,6 +266,7 @@ export async function shootAll<B, R>(
       );
     });
   } finally {
+    stopped = true;
     await Promise.all([...browsers.keys()].map(discard));
   }
 }

@@ -41,6 +41,7 @@ import {
   type Measure,
   openRequests,
   planShot,
+  runToExit,
   type ShotJob,
   type Stall,
   shootAll,
@@ -48,6 +49,7 @@ import {
   shotName,
   stallReport,
   VARIANTS,
+  withBrowser,
   workerCount,
 } from './storybook-shots';
 
@@ -262,7 +264,8 @@ type Outcome = { saved: boolean; blank: boolean; failures: string[] };
 // A browser and its contexts.
 async function openBrowser() {
   const browser = await chromium.launch();
-  return { browser, contexts: await openContexts(browser) };
+  const contexts = await withBrowser(browser, LIMITS.closeMs, openContexts);
+  return { browser, contexts };
 }
 
 // Keeps what a stalled page would be asked about afterwards: the requests it
@@ -438,4 +441,4 @@ async function main() {
   }
 }
 
-await main();
+await runToExit(main);
