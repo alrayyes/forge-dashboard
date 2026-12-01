@@ -281,6 +281,40 @@ func TestSettingsPut_TheSavedInstallationIDSentBackWithoutAServerApp_IsAccepted(
 	assert.Equal(t, http.StatusBadRequest, other.StatusCode)
 }
 
+// A save rebuilds the sources, and the form sends only the first installation's
+// ID back with it. Every enabled installation still has to be read (#5362).
+func TestSettingsPut_RebuildsTheSourcesWithEveryEnabledInstallation(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		suspended []int64
+		want      []int64
+	}{
+		"both enabled": {want: []int64{100, 200}},
+		"one disabled": {suspended: []int64{200}, want: []int64{100}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.signIn(t, "setup")
+			for _, id := range tt.suspended {
+				require.NoError(t, c.store.SetInstallationSuspended(t.Context(), id, true))
+			}
+			c.built.Store(nil) // so only the save's build is looked at
+
+			resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":100}`, c.cookie)
+			defer func() { _ = resp.Body.Close() }()
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+
+			built := c.built.Load()
+			require.NotNil(t, built)
+			assert.Equal(t, tt.want, built.GitHubAppInstallationIDs)
+		})
+	}
+}
+
 func TestGitHubSignIn_AfterAnUnsuspend_LiftsTheSavedSuspension(t *testing.T) {
 	t.Parallel()
 
