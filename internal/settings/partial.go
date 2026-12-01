@@ -7,10 +7,11 @@ import (
 	"time"
 )
 
-// Update saves what change returns for the settings saved now, and returns it.
-// Reading them and writing are one transaction, so no other save or disconnect
-// lands in between. forgejoLinked says whether a Forgejo account is linked at
-// that same moment. change gets the zero Credentials when none were ever saved,
+// Update saves what change returns for the settings saved now, and returns
+// them as Get now reads them, which isn't always what change returned. Reading
+// them and writing are one transaction, so no other save or disconnect lands in
+// between. forgejoLinked says whether a Forgejo account is linked at that same
+// moment. change gets the zero Credentials when none were ever saved,
 // must not use the Store, and by returning an error leaves everything as it was.
 func (s *Store) Update(
 	ctx context.Context, change func(saved Credentials, forgejoLinked bool) (Credentials, error),
@@ -43,12 +44,16 @@ func (s *Store) Update(
 	if err := s.writeCredentials(ctx, tx, next); err != nil {
 		return Credentials{}, err
 	}
+	written, err := s.read(ctx, tx)
+	if err != nil {
+		return Credentials{}, err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return Credentials{}, fmt.Errorf("settings: update credentials: %w", err)
 	}
 
-	return next, nil
+	return written, nil
 }
 
 // SetTheme saves the theme and no other setting, making the settings row if

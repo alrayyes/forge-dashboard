@@ -408,11 +408,6 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 		Theme: existing.Theme,
 		// Same for the timezone and PUT /api/v1/settings/timezone (#996).
 		Timezone: existing.Timezone,
-		// No save writes these two columns (see settings.Store.Set) —
-		// carried over here only so this response reflects them
-		// too, rather than reporting them blank until the next GET.
-		WebhookToken:  existing.WebhookToken,
-		WebhookSecret: existing.WebhookSecret,
 	}
 }
 
@@ -481,7 +476,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// issues the viewer was looking at when they saved it.
 		snap := deps.Service.Get()
 
-		merged, err := saveSettings(r.Context(), deps, req)
+		saved, err := saveSettings(r.Context(), deps, req)
 		if rejected, ok := errors.AsType[*settingsRejection](err); ok {
 			writeJSON(w, http.StatusBadRequest, fieldErrorBody(rejected.field, rejected.message))
 
@@ -497,9 +492,9 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// the save isn't undone. A client leaving doesn't cancel it.
 		rebuildSources(context.WithoutCancel(r.Context()), deps)
 
-		counts := ignoredTitleCounts(r.Context(), deps, merged.IgnoredTitles, snap)
-		resp := settingsResponseOf(merged, deps.GitHubAppConfigured, counts)
-		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, merged.ForgejoURL)
+		counts := ignoredTitleCounts(r.Context(), deps, saved.IgnoredTitles, snap)
+		resp := settingsResponseOf(saved, deps.GitHubAppConfigured, counts)
+		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, saved.ForgejoURL)
 		if !addOAuthStatus(r.Context(), w, deps, &resp) {
 			return
 		}

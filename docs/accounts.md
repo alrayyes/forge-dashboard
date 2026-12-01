@@ -392,7 +392,9 @@ and puts focus on that input. The page holds no copy of those rules.
   Applications, Authorized GitHub Apps. Each repo is read through the
   installation's token and narrowed to the ones your account can read; with no
   installation the linked account reads them itself.
-  Installations are kept one per row. Signing in saves the ones the account
+  Installations are kept one per row. The ID field holds the first enabled one.
+  Clearing it and saving removes that row only, and the field then shows the
+  next enabled one, if there is one. Signing in saves the ones the account
   already has, and a second account or org can be added through the App's Setup
   URL, both without pasting an ID; the existing installation
   ID is carried over as the first row when you upgrade. Every enabled row is

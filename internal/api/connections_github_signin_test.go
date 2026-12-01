@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -412,4 +413,42 @@ func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) 
 	busy.letGo()
 
 	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 2*time.Second, 10*time.Millisecond)
+}
+
+// clearFirstInstallation signs in to an account with two installations, clears
+// the saved ID, and answers the response to that save.
+func clearFirstInstallation(t *testing.T) (*ghConnFixture, map[string]any) {
+	t.Helper()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "settings")
+	require.Equal(t, int64(100), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
+	status, body := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0}`, c.cookie)
+	require.Equal(t, http.StatusOK, status)
+
+	return c, body
+}
+
+func TestSettingsPut_ClearingTheInstallationID_AnswersTheOneStillSaved(t *testing.T) {
+	t.Parallel()
+
+	c, body := clearFirstInstallation(t)
+
+	next := getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID
+	require.Equal(t, int64(200), next)
+	assert.EqualValues(t, next, body["githubAppInstallationId"])
+}
+
+func TestSettingsPut_SendingBackTheAnsweredInstallationID_RemovesNoOther(t *testing.T) {
+	t.Parallel()
+
+	c, body := clearFirstInstallation(t)
+
+	status, _ := putSettings(t, c.srv.URL,
+		fmt.Sprintf(`{"githubAppInstallationId":%v,"renovateRebaseLabel":"redo"}`, body["githubAppInstallationId"]), c.cookie)
+
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, []installationRow{
+		{ID: 200, Login: "acme-org", Status: "connected", Enabled: true},
+	}, c.savedInstallations(t))
 }
