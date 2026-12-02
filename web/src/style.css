@@ -1414,6 +1414,93 @@ section.board {
     .row:not(.issue-row) .attr-cluster:empty {
       display: none;
     }
+
+    /* #5126: a row with nothing in the comments column, the action column or
+       both keeps no room for them. It is a grid of its own with the tracks it
+       uses, so its title and repository take what is freed and its other
+       columns move to the arrow. Such a row no longer lines up with the rest,
+       but rows with the same filled columns do: each track here is fixed or,
+       for the CI pill, as wide as the shared list's. The repository track runs
+       from the list's own width to the cap, whatever the name, for that
+       reason. A row with a wait chip, a note, an approve link or an armed
+       auto-merge keeps the shared tracks: they lay those out on lines of
+       their own that span them. Only the CSS decides, so a live update that
+       fills or empties a column changes that row alone, with no change to the
+       DOM. */
+    #pr-rows
+      .row:not(.issue-row):not(
+        :has(
+          .status-cell-armed,
+          .status-cell
+            > :is(
+              .wait-slot:not(:empty),
+              .status-area,
+              .auto-merge-status,
+              .approve-link,
+              .row-lock-cue
+            )
+        )
+      ) {
+      --own-repo: minmax(
+        max(
+          168px,
+          min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px))
+        ),
+        calc(var(--repo-cap) + var(--repo-indent, 0px))
+      );
+      --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
+      & > .go {
+        grid-column: -2 / -1;
+      }
+      /* No action: the floor that keeps the action column's width goes too. */
+      &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
+        .status-cell::after {
+          display: none;
+        }
+        &:not(:has(> .row-meta > .status-cell > .status-flags)) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(10.25rem, max-content) 22px;
+          .status-cell {
+            grid-column: 6 / 7;
+          }
+        }
+        &:has(> .row-meta > .status-cell > .status-flags) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(calc(10.25rem - 4px), max-content) calc(7.5rem - 4px) 22px;
+          .status-cell {
+            grid-column: 6 / 8;
+          }
+        }
+      }
+      &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
+          :has(> .row-meta > .status-cell > .status-flags)
+        ) {
+        grid-template-columns:
+          var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+          minmax(calc(10.25rem - 4px), max-content) 13.5rem 22px;
+        .status-cell {
+          grid-column: 6 / 8;
+        }
+        .status-cell > .row-action-bar {
+          grid-column: 2;
+        }
+        .status-cell::after {
+          display: none;
+        }
+      }
+    }
+    /* #5126: a title too long for what its row has left wraps to a second line
+       and is cut only there. */
+    .row:not(.issue-row) .title-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      text-overflow: clip;
+    }
   }
 }
 

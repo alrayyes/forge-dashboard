@@ -177,6 +177,10 @@ const CELLS = {
 
 interface Row {
   title: string;
+  // Rows share columns when they fill the same ones (#5126): a row with no
+  // comment pill or no action drops that column and is a grid of its own.
+  // A row with both, or with a wait chip or a note, keeps the list's.
+  group: string;
   height: number;
   titleWidth: number;
   lefts: Record<string, number>;
@@ -218,7 +222,16 @@ function measure(page: Page): Promise<Row[]> {
             b: b.bottom - rowBox.top,
           })),
       );
+      const flags = !!r.querySelector('.status-cell > .status-flags');
+      const action = !!r.querySelector('.status-cell > .row-action-bar > *');
+      const lines = !!r.querySelector(
+        '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+      );
       return {
+        group:
+          lines || (flags && action)
+            ? 'shared'
+            : `flags ${flags}, action ${action}`,
         title: r.querySelector('.title-text')?.textContent?.slice(0, 30) ?? '',
         height: rowBox.height,
         titleWidth: r.querySelector('.title-cell')?.clientWidth ?? 0,
@@ -229,15 +242,19 @@ function measure(page: Page): Promise<Row[]> {
   }, CELLS);
 }
 
-// Each cell whose left edge differs from the first row that has that cell.
+// Each cell whose left edge differs from the first row of its group that has
+// that cell.
 function misaligned(rows: Row[]): string[] {
   return Object.keys(CELLS).flatMap((name) => {
-    const have = rows.filter((r) => name in r.lefts);
-    return have
-      .filter((r) => Math.abs(r.lefts[name] - have[0].lefts[name]) > 0.5)
-      .map(
-        (r) => `${r.title}: ${name} ${r.lefts[name]} ${have[0].lefts[name]}`,
-      );
+    return [...new Set(rows.map((r) => r.group))].flatMap((group) => {
+      const have = rows.filter((r) => r.group === group && name in r.lefts);
+      return have
+        .filter((r) => Math.abs(r.lefts[name] - have[0].lefts[name]) > 0.5)
+        .map(
+          (r) =>
+            `${r.title}: ${name} ${r.lefts[name]} ${have[0].lefts[name]} (${group})`,
+        );
+    });
   });
 }
 
@@ -507,5 +524,161 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
         ),
       )
       .toEqual([]);
+  });
+}
+
+function named(rows: Row[], title: string): Row {
+  const row = rows.find((r) => r.title === title);
+  if (!row) throw new Error(`no row titled ${title}`);
+  return row;
+}
+
+// A row with nothing in the comments column or the action column gives that
+// room back: its other columns move to the arrow and the title and repository
+// name take what is freed, decided per row. Layout only a browser sees.
+// https://github.com/alrayyes/forge-dashboard/issues/5126
+const NO_COMMENTS = pr(50, 'Action only', {});
+const NO_ACTION = pr(51, 'Comments only', { ...COMMENTS, allowedActions: [] });
+const BARE = pr(52, 'Bare', { allowedActions: [] });
+const BARE_LONG_NAME = pr(53, 'Bare, long repository name', {
+  allowedActions: [],
+  repo: 'example-organisation/payments-gateway',
+});
+const FULL = pr(54, 'Full', COMMENTS);
+const LONG_TITLE =
+  'fix(parser): handle nested lists with mixed indentation, trailing whitespace, tabs, unicode bullets and a title that is far too long for any row to show on one line, so it has to wrap before it is cut anywhere at all in this list';
+const BARE_LONG_TITLE = pr(55, LONG_TITLE, { allowedActions: [] });
+const EMPTY_ROWS = [
+  FULL,
+  NO_COMMENTS,
+  NO_ACTION,
+  BARE,
+  BARE_LONG_NAME,
+  BARE_LONG_TITLE,
+  pr(56, 'Another bare row', {
+    allowedActions: [],
+    repo: 'example-org/web',
+  }),
+];
+
+for (const width of [1280, 1920]) {
+  test.describe(`rows with empty columns, ${width}px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await open(page, width, EMPTY_ROWS);
+    });
+
+    test('each empty column gives its room to the columns before it', async ({
+      page,
+    }) => {
+      const rows = await measure(page);
+      const by = (title: string) => named(rows, title);
+      const full = by('Full');
+      const arrow = (r: Row) => r.boxes.find((b) => b.name === '.go')?.r ?? 0;
+      // Same arrow on every row, and the author sits closer to it as columns
+      // empty: no comments frees the 120px column, no action the 144px one.
+      for (const r of rows)
+        expect(arrow(r), r.title).toBeCloseTo(arrow(full), 0);
+      expect(by('Action only').lefts.author).toBeGreaterThan(
+        full.lefts.author + 100,
+      );
+      expect(by('Comments only').lefts.author).toBeGreaterThan(
+        full.lefts.author + 130,
+      );
+      expect(by('Bare').lefts.author).toBeGreaterThan(
+        by('Action only').lefts.author + 100,
+      );
+      expect(by('Bare').lefts.author).toBeGreaterThan(
+        by('Comments only').lefts.author + 100,
+      );
+    });
+
+    test('rows that fill the same columns line up and show their repository whole', async ({
+      page,
+    }) => {
+      await expect
+        .poll(async () => misaligned(await measure(page)))
+        .toEqual([]);
+      const cut = await page.locator('#pr-rows .row').evaluateAll((rows) =>
+        rows
+          .map((r) => r.querySelector('.repo-name') as HTMLElement)
+          .filter((e) => e.scrollWidth > e.clientWidth)
+          .map((e) => e.textContent?.trim()),
+      );
+      expect(cut).toEqual([]);
+      const bare = (await measure(page)).filter((r) =>
+        r.group.includes('flags false, action false'),
+      );
+      expect(bare.length).toBeGreaterThan(2);
+    });
+
+    test('a title too long for its row wraps to a second line before it is cut', async ({
+      page,
+    }) => {
+      const text = page
+        .locator('#pr-rows .row', { hasText: 'fix(parser)' })
+        .locator('.title-text');
+      const lines = await text.evaluate((e) => {
+        const lh = parseFloat(getComputedStyle(e).lineHeight);
+        return e.clientHeight / lh;
+      });
+      expect(lines).toBeGreaterThan(1.5);
+      expect(lines).toBeLessThan(2.5);
+      await expect(text).toHaveAttribute('title', LONG_TITLE);
+      for (const r of await measure(page))
+        expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
+      expect(overlaps(await measure(page))).toEqual([]);
+    });
+
+    test('a live update that fills a column changes that row alone', async ({
+      page,
+    }) => {
+      const keys = () =>
+        page
+          .locator('#pr-rows .row')
+          .evaluateAll((rows) =>
+            rows.map((r) => r.getAttribute('data-pr-key')),
+          );
+      const others = async () =>
+        (await measure(page))
+          .filter((r) => r.title !== 'Bare')
+          .map((r) => r.lefts);
+      const before = await others();
+      const bareBefore = named(await measure(page), 'Bare');
+      const order = await keys();
+      const stays = page
+        .locator('#pr-rows .row', { hasText: 'Action only' })
+        .locator('button.title');
+      await stays.focus();
+
+      await push(
+        page,
+        EMPTY_ROWS.map((p) =>
+          (p as { number: number }).number === 52
+            ? { ...(p as object), ...COMMENTS }
+            : p,
+        ),
+      );
+      await expect(
+        page
+          .locator('#pr-rows .row', { hasText: 'Bare' })
+          .first()
+          .locator('.status-flags'),
+      ).toBeVisible();
+
+      const bareAfter = named(await measure(page), 'Bare');
+      expect(bareAfter.lefts.author).toBeLessThan(
+        bareBefore.lefts.author - 100,
+      );
+      expect(await others()).toEqual(before);
+      expect(await keys()).toEqual(order);
+      await expect(stays).toBeFocused();
+    });
+
+    test('the list has no axe violations', async ({ page }) => {
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
   });
 }
