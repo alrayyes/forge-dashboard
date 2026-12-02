@@ -307,6 +307,11 @@ ID**, which **Save** doesn't keep. The Forgejo card asks before signing in to
 another instance than the one your pasted token is saved for, since linking
 [removes that token](#forgejo). A link you open in another tab isn't held back.
 
+**Save** keeps what you entered even when the dashboard can't use it yet. If
+it can't read the saved settings in time to rebuild its connections, it answers
+with an error saying the settings are saved but not in effect, logs the reason,
+and keeps whatever connection it had before. Save again to retry.
+
 **Disconnect** is on a card as soon as anything is saved for that forge: a
 sign-in, a token, a username, an App installation or an instance address. It
 says what it [removes](#disconnecting) and asks you to confirm, there on the

@@ -56,7 +56,7 @@ func TestRebuildSources_ACallersDeadlineThatHasPassed_StopsTheRead(t *testing.T)
 	late, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer stop()
 
-	rebuildSources(late, deps)
+	require.Error(t, rebuildSources(late, deps))
 
 	assert.Nil(t, built.Load())
 }
@@ -71,7 +71,7 @@ func TestRebuildSources_ADetachedRequestThatHasLeft_StillBuildsFromWhatWasSaved(
 	gone, leave := context.WithCancel(t.Context())
 	leave()
 
-	rebuildSources(context.WithoutCancel(gone), deps)
+	require.NoError(t, rebuildSources(context.WithoutCancel(gone), deps))
 
 	got := built.Load()
 	require.NotNil(t, got, "the sources weren't rebuilt")
