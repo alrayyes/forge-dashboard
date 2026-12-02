@@ -1,5 +1,14 @@
 # Changelog
 
+## [9.149.31](https://github.com/alrayyes/forge-dashboard/compare/v9.149.30...v9.149.31) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** keep a rendered body entry in the cache while callers use it ([#5512](https://github.com/alrayyes/forge-dashboard/issues/5512)) ([d0332a3](https://github.com/alrayyes/forge-dashboard/commit/d0332a32e61606945ce78c1583c78fc91cf3e559)), closes [#5476](https://github.com/alrayyes/forge-dashboard/issues/5476)
+* **settings:** build sources outside the service lock on a save ([#5505](https://github.com/alrayyes/forge-dashboard/issues/5505)) ([d21084e](https://github.com/alrayyes/forge-dashboard/commit/d21084e772e441dc21392e941d8e8a7ac1dd5283)), closes [#5379](https://github.com/alrayyes/forge-dashboard/issues/5379)
+* **web:** keep changelog note headings out of the page outline ([#5511](https://github.com/alrayyes/forge-dashboard/issues/5511)) ([9a22546](https://github.com/alrayyes/forge-dashboard/commit/9a2254677090d61d0e4d80df4e52bc6b301582e6))
+
 ## [9.149.30](https://github.com/alrayyes/forge-dashboard/compare/v9.149.29...v9.149.30) (2026-12-02)
 
 
