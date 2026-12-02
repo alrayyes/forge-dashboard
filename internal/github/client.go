@@ -4409,6 +4409,11 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
 	fromStatuses := statusFromCombinedState(combined.GetState())
 	if len(runs.CheckRuns) == 0 {
+		// GitHub calls a commit with no statuses "pending": no CI at all.
+		if combined.GetTotalCount() == 0 {
+			return dashboard.CINone, nil
+		}
+
 		return fromStatuses, nil
 	}
 	// GitHub calls a commit with no statuses "pending".
