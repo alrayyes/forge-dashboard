@@ -167,5 +167,6 @@ test('a heading that left the page is unmounted when the list is pruned', () => 
   expect(unmount).not.toHaveBeenCalled();
   cells.prune();
 
+  // One part per heading host: raise this if a second part is ever added.
   expect(unmount).toHaveBeenCalledTimes(1);
 });
