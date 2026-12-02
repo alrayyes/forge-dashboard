@@ -442,12 +442,16 @@ test.describe('release history page', () => {
   }) => {
     await serveNotes(
       page,
-      '### Features\n* a\n\n## Upgrading\n\n* **BREAKING:** x\n  ## Nested\n\n* kept',
+      '## Upgrading\n\n### Features\n* a\n\n* **BREAKING:** x\n\n## Nested\n\n* kept',
     );
     await page.goto('/changelog.html');
     await waitForReleasesToSettle(page);
     await expect(page.locator('.release h2')).toHaveCount(1);
     await expect(page.locator('.release-notes')).toContainText('Upgrading');
+    await expect(page.locator('.release-notes')).toContainText('Nested');
+    await expect(
+      page.locator('.release-notes h3', { hasText: 'Upgrading' }),
+    ).toHaveCount(1);
     await expect(page.locator('.release-notes')).toContainText('kept');
   });
 
@@ -467,6 +471,8 @@ test.describe('release history page', () => {
     await expect(page.locator('.release-notes li')).toHaveCount(100);
     await page.getByRole('button', { name: /300 more entries/i }).click();
     await expect(page.locator('.release-notes li')).toHaveCount(400);
+    await expect(page.locator('.release-notes')).toBeFocused();
+    await expect(page.locator('.plain-notes')).toHaveCount(0);
   });
 
   // A chunk that fails fast needs no wait: the page can tell it from a render.

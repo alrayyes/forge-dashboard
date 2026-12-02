@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     createNoteRenderer,
     createPlainNotes,
     demoteHeadings,
     limitEntries,
+    moreEntriesLabel,
+    pickRendered,
   } from "#lib/changelog-notes.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -49,6 +51,13 @@
   // budget. The full notes render under their own key once asked for.
   const ENTRY_CAP = 100;
   let expanded = $state<Record<string, boolean>>({});
+  // The button goes away once it has been used, so focus moves to the card's
+  // notes instead of falling back to the page.
+  async function showAll(version: string) {
+    expanded[version] = true;
+    await tick();
+    document.getElementById(`notes-${version}`)?.focus();
+  }
   const cards = $derived(
     visible(releases).map((r) => {
       const all = expanded[r.version] === true;
@@ -299,6 +308,9 @@
       line-height: 1.55;
       overflow-wrap: anywhere;
     }
+    .release-notes:focus {
+      outline: none;
+    }
     .release-notes h3 {
       font-size: 0.6875rem;
       text-transform: uppercase;
@@ -437,10 +449,10 @@
             {formatDate(r.date)}
           </time>
         </div>
-        <div class="release-notes">
-          {#if r.key in rendered}
+        <div class="release-notes" id={`notes-${r.version}`} tabindex="-1">
+          {#if pickRendered(rendered, r.key, r.version) !== undefined}
             <!-- nosemgrep: svelte-at-html -- renderMarkdown() output only: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text -->
-            {@html rendered[r.key]}
+            {@html pickRendered(rendered, r.key, r.version)}
           {:else}
             <p class="plain-notes">
               {plainNotes({ version: r.key, notes: r.notes })}
@@ -450,9 +462,9 @@
             <button
               type="button"
               class="more-entries"
-              onclick={() => (expanded[r.version] = true)}
+              onclick={() => showAll(r.version)}
             >
-              Show {r.hidden} more entries
+              {moreEntriesLabel(r.hidden)}
             </button>
           {/if}
         </div>

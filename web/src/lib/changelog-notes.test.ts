@@ -5,6 +5,8 @@ import {
   createPlainNotes,
   demoteHeadings,
   limitEntries,
+  moreEntriesLabel,
+  pickRendered,
 } from './changelog-notes';
 
 const release = (version: string) => ({
@@ -257,5 +259,28 @@ describe('limitEntries, edge cases', () => {
       text: '````\n```\n* in\n``` not a close\n* in\n````\n* a',
       hidden: 1,
     });
+  });
+});
+
+describe('pickRendered', () => {
+  test('uses the notes for the key, else the ones already shown for the release', () => {
+    expect(pickRendered({ '1.0.0': 'short' }, '1.0.0:all', '1.0.0')).toBe(
+      'short',
+    );
+    expect(
+      pickRendered(
+        { '1.0.0': 'short', '1.0.0:all': 'full' },
+        '1.0.0:all',
+        '1.0.0',
+      ),
+    ).toBe('full');
+    expect(pickRendered({}, '1.0.0', '1.0.0')).toBeUndefined();
+  });
+});
+
+describe('moreEntriesLabel', () => {
+  test('says entry for one and entries for more', () => {
+    expect(moreEntriesLabel(1)).toBe('Show 1 more entry');
+    expect(moreEntriesLabel(300)).toBe('Show 300 more entries');
   });
 });

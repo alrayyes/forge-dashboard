@@ -70,6 +70,21 @@ export function limitEntries(
   return { text: lines.slice(0, cut).join('\n'), hidden: total - max };
 }
 
+// The rendered notes for a card's key. While the full notes of an expanded
+// release are still rendering, the notes already shown stay, so the card
+// doesn't fall back to plain text.
+export function pickRendered(
+  rendered: Record<string, string>,
+  key: string,
+  version: string,
+): string | undefined {
+  return rendered[key] ?? rendered[version];
+}
+
+export function moreEntriesLabel(hidden: number): string {
+  return `Show ${hidden} more ${hidden === 1 ? 'entry' : 'entries'}`;
+}
+
 export const RETRY_MS = 5000;
 
 // `done` gets the HTML, or null when the render failed.
