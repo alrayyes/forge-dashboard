@@ -1,5 +1,15 @@
 # Changelog
 
+## [9.149.16](https://github.com/alrayyes/forge-dashboard/compare/v9.149.15...v9.149.16) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump the MCP Go SDK to 1.9.0 ([#5454](https://github.com/alrayyes/forge-dashboard/issues/5454)) ([9564128](https://github.com/alrayyes/forge-dashboard/commit/9564128c4093288692b2b94e7dce1466f3e3eb97))
+* **github:** keep a repository's rows when its public read fails ([#5447](https://github.com/alrayyes/forge-dashboard/issues/5447)) ([ba82ea0](https://github.com/alrayyes/forge-dashboard/commit/ba82ea03d32d666fd9b3c8bde2b685415491969f)), closes [#5176](https://github.com/alrayyes/forge-dashboard/issues/5176)
+* **github:** read a commit with no checks as no CI without a token ([#5457](https://github.com/alrayyes/forge-dashboard/issues/5457)) ([94aa9de](https://github.com/alrayyes/forge-dashboard/commit/94aa9de96c9c797df629aab412ecfb55feb9ab1b)), closes [#5409](https://github.com/alrayyes/forge-dashboard/issues/5409)
+* **github:** read every page of a repository's open issues ([#5426](https://github.com/alrayyes/forge-dashboard/issues/5426)) ([fb5f0fa](https://github.com/alrayyes/forge-dashboard/commit/fb5f0faa21fb9774ac79a866c0ab49edcee2818a))
+
 ## [9.149.15](https://github.com/alrayyes/forge-dashboard/compare/v9.149.14...v9.149.15) (2026-12-02)
 
 
