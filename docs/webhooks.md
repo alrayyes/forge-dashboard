@@ -337,7 +337,13 @@ with admin on the repo.
 - **A hook that is switched off or lacks an event** the dashboard now subscribes
   to is edited in place on the first refresh after it is found. The dashboard
   lists each hooked repo's hooks for this at most once an hour, so a hook
-  switched off later is switched back on within the hour, with no restart. It
+  switched off later is switched back on within the hour, with no restart.
+  Forgejo's hook edit leaves the `action_run_failure` and `action_run_success`
+  events as they were, so for a hook missing those the dashboard reads it back,
+  and if they are still absent it makes a new hook and deletes the old one. If
+  the forge still won't keep them, the log says which events the hook lacks and
+  the dashboard stops writing to it until it restarts: tick them in the hook's
+  settings by hand. It
   can't read a hook's secret back from the forge, so it can't tell a stale
   secret from a current one by looking.
 - **A changed secret** is handled by remembering. The dashboard keeps a
