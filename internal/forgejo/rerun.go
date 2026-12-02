@@ -537,14 +537,24 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 	return out, nil
 }
 
-// runsWithFailures is the runs a rerun has to look at: those that failed or were
-// cancelled, less the cancelled ones with no failed job. A replaced one is kept
+// mayHoldFailure is true for a run a failed job can be in: one that failed, was
+// cancelled, or is still running or waiting (#5317).
+func mayHoldFailure(run *gitea.ActionWorkflowRun) bool {
+	switch checkStateFromWorkflowStatus(run.Status) {
+	case dashboard.CheckFailure, dashboard.CheckCancelled, dashboard.CheckRunning, dashboard.CheckQueued:
+		return true
+	}
+
+	return false
+}
+
+// runsWithFailures is the runs a rerun has to look at: those that failed, were
+// cancelled or are still going, less the ones going or cancelled with no failed job. A replaced one is kept
 // unread: only the statuses say whether any of it counts (standingFailures).
 func (c *Client) runsWithFailures(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, replaced replacement) ([]*gitea.ActionWorkflowRun, error) {
 	var out []*gitea.ActionWorkflowRun
 	for _, run := range runs {
-		state := checkStateFromWorkflowStatus(run.Status)
-		if state != dashboard.CheckFailure && state != dashboard.CheckCancelled {
+		if !mayHoldFailure(run) {
 			continue
 		}
 		if !replaced.runs[run.ID] {
@@ -562,12 +572,13 @@ func (c *Client) runsWithFailures(ctx context.Context, owner, name string, runs 
 	return out, nil
 }
 
-// mayHoldFailedJob is true for a run that failed, and for a cancelled one only
-// when its job list has a failure. Forgejo grades a run with both a cancelled
-// and a failed job as cancelled (AggregateJobStatus), so only the list tells
-// (#5297).
+// mayHoldFailedJob is true for a run that failed, and for a cancelled or
+// unfinished one only when its job list has a failure. Forgejo grades a run
+// with both a cancelled and a failed job as cancelled, and one with a failed
+// job and a running or waiting one as running or waiting (AggregateJobStatus),
+// so only the list tells (#5297, #5317).
 func (c *Client) mayHoldFailedJob(ctx context.Context, owner, name string, run *gitea.ActionWorkflowRun) (bool, error) {
-	if checkStateFromWorkflowStatus(run.Status) != dashboard.CheckCancelled {
+	if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
 		return true, nil
 	}
 	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.ID)
