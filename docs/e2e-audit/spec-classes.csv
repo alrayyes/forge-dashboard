@@ -315,7 +315,7 @@ settings-repositories-status-line.spec.ts,1.12,3,0,C,,1.1
 settings-repositories-toggle-filters.spec.ts,10.904,5,2,C,,6.5
 settings-repositories.spec.ts,9.682,16,5,C,,6.7
 settings-save-gap.spec.ts,22.369,4,3,A,,5.6
-settings.spec.ts,15.779,45,9,C,web/src/lib/settings-groups.test.ts,12.6
+settings.spec.ts,15.779,46,9,C,web/src/lib/settings-groups.test.ts,12.7
 shared-dashboard-read.spec.ts,5.251,6,0,C,,5.3
 show-drafts-by-page.spec.ts,5.972,2,2,A,,0.0
 show-drafts.spec.ts,7.622,8,4,A,,3.8

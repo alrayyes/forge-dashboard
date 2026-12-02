@@ -283,6 +283,37 @@ test.describe('settings page', () => {
 
   // #810: the server decides what a valid save is and names the field it
   // refused (`field`); the page sends the save and shows the answer.
+  // #5380: the settings were saved but the dashboard couldn't apply them yet,
+  // so the page says that and doesn't claim the new connection is in effect.
+  test('a save the dashboard could not apply says so, keeps the typed token and can be retried', async ({
+    page,
+  }) => {
+    const sentence =
+      'settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had';
+    await page.goto('/settings.html#connections');
+    await page.route('**/api/v1/settings', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: sentence }),
+          })
+        : route.fallback(),
+    );
+
+    await page.fill('#github-token', 'ghp_e2e-test-token');
+    await page.click('#save-connections-button');
+
+    await expect(page.locator('#connections-status')).toHaveText(sentence);
+    await expect(page.locator('#connections-status')).not.toContainText(
+      'Saved.',
+    );
+    await expect(page.locator('#github-token')).toHaveValue(
+      'ghp_e2e-test-token',
+    );
+    await expect(page.locator('#save-connections-button')).toBeEnabled();
+  });
+
   test('a Forgejo username with no instance URL is refused by the server, which names the field', async ({
     page,
   }) => {
