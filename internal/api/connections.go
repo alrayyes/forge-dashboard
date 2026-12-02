@@ -162,7 +162,8 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		rebuildSources(r.Context(), deps)
+		// The link is saved and nothing else will rebuild: the browser leaving mustn't stop it.
+		rebuildSources(context.WithoutCancel(r.Context()), deps)
 		redirectSignedIn(w, r, to)
 	}
 }

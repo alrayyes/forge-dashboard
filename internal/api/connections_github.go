@@ -95,7 +95,8 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 		}
 
 		err := saveSignInInstallations(r.Context(), deps, epoch)
-		rebuildSources(r.Context(), deps)
+		// The link is saved and nothing else will rebuild: the browser leaving mustn't stop it.
+		rebuildSources(context.WithoutCancel(r.Context()), deps)
 
 		if err != nil {
 			redirectSignInError(w, r, to, githubForge, setupErrInstallationsUnavailable)
@@ -264,7 +265,8 @@ func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps,
 		return
 	}
 
-	rebuildSources(r.Context(), deps)
+	// The installation is saved and nothing else will rebuild: the browser leaving mustn't stop it.
+	rebuildSources(context.WithoutCancel(r.Context()), deps)
 	http.Redirect(w, r, setupPath, http.StatusSeeOther)
 }
 
