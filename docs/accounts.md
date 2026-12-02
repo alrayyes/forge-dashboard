@@ -310,7 +310,7 @@ another instance than the one your pasted token is saved for, since linking
 **Save** keeps what you entered even when the dashboard can't use it yet. If
 it can't read the saved settings in time to rebuild its connections, it answers
 with an error saying the settings are saved but not in effect, logs the reason,
-and keeps using the previous connection. Save again to retry.
+and keeps whatever connection it had before. Save again to retry.
 
 **Disconnect** is on a card as soon as anything is saved for that forge: a
 sign-in, a token, a username, an App installation or an instance address. It

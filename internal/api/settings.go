@@ -490,7 +490,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// Built from what is saved by now, so a disconnect that landed since
 		// the save isn't undone. A client leaving doesn't cancel it.
 		if rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; the previous connection is still in use"))
+			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had"))
 
 			return
 		}
