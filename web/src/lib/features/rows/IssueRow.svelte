@@ -1,8 +1,8 @@
 <script lang="ts" generics="T">
-  // An issue row's contents: the repository, the title with its labels and
-  // linked pull requests, the author and times, and the arrow. The row element
-  // itself stays the board's. No text between the elements, as the row's grid
-  // and flex cells expect.
+  // An issue row: the row element, with the key live updates find it by, and
+  // in it the repository, the title with its labels and linked pull requests,
+  // the author and times, and the arrow. No text between the elements, as the
+  // row's grid and flex cells expect.
   import type { ComponentProps } from "svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
@@ -15,6 +15,7 @@
   type TimesProps = ComponentProps<typeof AuthorAndTimes>;
 
   let {
+    rowKey,
     item,
     logoUrl,
     titleHover,
@@ -23,6 +24,8 @@
     onOpenLinked,
     ...title
   }: Omit<TitleProps, "item"> & {
+    /** What `data-issue-key` says, for the board to find the row by. */
+    rowKey: string;
     item: RepoProps["item"] & TitleProps["item"] & TimesProps["item"];
     logoUrl: RepoProps["logoUrl"];
     ago: TimesProps["ago"];
@@ -36,7 +39,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<RepositoryCell {item} {logoUrl} {titleHover} /><div
+{#if item}<div class="row issue-row" data-issue-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -49,4 +52,4 @@
       {item}
       {ago}
       {titleHover}
-    /><div class="empty-cell"></div></div><div class="go">→</div>{/if}
+    /><div class="empty-cell"></div></div><div class="go">→</div></div>{/if}
