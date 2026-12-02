@@ -98,6 +98,40 @@ func TestFetch_NoToken_NamesARepoWhosePullRequestListGoneAndIssuesDisabled(t *te
 	assert.Equal(t, []dashboard.FailedRepo{{FullName: "alrayyes/a", PullRequests: true}}, result.FailedRepos)
 }
 
+// issuesStatusServer serves one public repo whose issue list answers with
+// status, carrying rate-limit headers when rateLimited.
+func issuesStatusServer(t *testing.T, status int, rateLimited bool) *httptest.Server {
+	t.Helper()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
+		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{
+			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
+		})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
+		if rateLimited {
+			w.Header().Set("X-RateLimit-Limit", "60")
+			w.Header().Set("X-RateLimit-Remaining", "0")
+			w.Header().Set("X-RateLimit-Reset", "4102444800")
+		}
+		w.WriteHeader(status)
+		writeJSON(t, w, map[string]string{"message": "nope"})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return srv
+}
+
 // The request log feeds the API stats, so a 410 from a repo with issues off must
 // read as the success it is, while real failures stay errors and still flag the repo.
 func TestFetch_NoToken_RecordsTheIssueReadByItsOutcome(t *testing.T) {
@@ -117,32 +151,7 @@ func TestFetch_NoToken_RecordsTheIssueReadByItsOutcome(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			mux := http.NewServeMux()
-			mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-				if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-					writeJSON(t, w, []map[string]any{})
-
-					return
-				}
-				writeJSON(t, w, []map[string]any{
-					{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-				})
-			})
-			mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
-				writeJSON(t, w, []map[string]any{})
-			})
-			mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-				if tc.rateLimited {
-					w.Header().Set("X-RateLimit-Limit", "60")
-					w.Header().Set("X-RateLimit-Remaining", "0")
-					w.Header().Set("X-RateLimit-Reset", "4102444800")
-				}
-				w.WriteHeader(tc.status)
-				writeJSON(t, w, map[string]string{"message": "nope"})
-			})
-			srv := httptest.NewServer(mux)
-			t.Cleanup(srv.Close)
-
+			srv := issuesStatusServer(t, tc.status, tc.rateLimited)
 			rec := &fakeRecorder{}
 			result := github.NewClient("", "alrayyes", srv.URL, rec).Fetch(t.Context())
 
