@@ -724,7 +724,9 @@ or already has the request. A forge that is still limited moves the item to the
 new reset. It also waits when there's no fresh picture to look at: the forge
 doesn't answer, is slow, or has a server error the board isn't showing yet, or
 the repository's pull requests couldn't be read, including when its GitHub App
-installation failed. Rows kept from an earlier read never decide it. It's tried
+installation failed. Rows kept from an earlier read never decide it, including
+rows kept because the budget was spent when that read began, even if the reset
+has passed since. It's tried
 again every five minutes, and the item is recorded as failed once an hour has
 passed since it first came due. Retries, a later reset and a server restart
 don't start that hour again. A

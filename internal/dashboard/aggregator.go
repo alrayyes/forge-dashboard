@@ -854,7 +854,11 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 			// No budget left until the reset: a call would only fail, and
 			// the attempt itself counts against the forge (#755). Keep the
 			// last rows and the exhausted budget, so the banner holds.
-			results[i].Result = carryOver(Result{Health: notSlow(health)}, earlier, src.Forge())
+			// The rows are old, and stay so if the reset passes before the
+			// pass ends: a queued action is not decided from them.
+			health = notSlow(health)
+			health.rowsHeld = true
+			results[i].Result = carryOver(Result{Health: health}, earlier, src.Forge())
 
 			continue
 		}
