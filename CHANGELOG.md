@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.23](https://github.com/alrayyes/forge-dashboard/compare/v9.149.22...v9.149.23) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep what a partly failed full read listed against older reads ([#5475](https://github.com/alrayyes/forge-dashboard/issues/5475)) ([1b9dec0](https://github.com/alrayyes/forge-dashboard/commit/1b9dec09dea484585b689415203e4a88ca17489e)), closes [#5303](https://github.com/alrayyes/forge-dashboard/issues/5303)
+
 ## [9.149.22](https://github.com/alrayyes/forge-dashboard/compare/v9.149.21...v9.149.22) (2026-12-02)
 
 
