@@ -5,13 +5,16 @@
 
   let { band }: { band: RelatedBandData } = $props();
 
-  // A pill is told apart by where it goes. A new draw that lists the same
-  // pills in the same order writes them where they stand, so focus and the
-  // pointer's place stay (#4328); any other set replaces them, and so does
-  // every draw of a pill with no address.
+  // A pill is told apart by where it goes, and by whose band it is. A new draw
+  // of the same band that lists the same pills in the same order writes them
+  // where they stand, so focus and the pointer's place stay (#4328); any other
+  // set replaces them, and so does every draw of a pill with no address. The
+  // fold's key is in it because a pill is wired once, when it is drawn: two
+  // pull requests that close one issue list the same link, and the second's
+  // pill must not keep the first's click (#5228).
   const listed = (fold: PillFold) =>
     fold.pills.every((pill) => pill.href)
-      ? JSON.stringify(fold.pills.map((pill) => pill.href))
+      ? JSON.stringify([fold.key, ...fold.pills.map((pill) => pill.href)])
       : fold;
 </script>
 
