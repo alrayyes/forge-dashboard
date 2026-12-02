@@ -30,20 +30,25 @@ type AutoMergeScoper interface {
 	AutoMergeScopedTo(instances map[string]string) AutoMergeStore
 }
 
-// scopeAutoMerge narrows store to the instances of the self-hosted sources, when
-// it can be.
-func scopeAutoMerge(store AutoMergeStore, sources []Source) AutoMergeStore {
-	scoper, ok := store.(AutoMergeScoper)
-	if !ok {
-		return store
-	}
+// instancesOf maps each self-hosted source's forge to the instance it talks
+// to. It is empty when no source names one.
+func instancesOf(sources []Source) map[string]string {
 	instances := make(map[string]string)
 	for _, src := range sources {
 		if host, ok := src.(InstanceHost); ok && host.Instance() != "" {
 			instances[string(src.Forge())] = host.Instance()
 		}
 	}
-	if len(instances) == 0 {
+
+	return instances
+}
+
+// scopeAutoMerge narrows store to the instances of the self-hosted sources, when
+// it can be.
+func scopeAutoMerge(store AutoMergeStore, sources []Source) AutoMergeStore {
+	scoper, ok := store.(AutoMergeScoper)
+	instances := instancesOf(sources)
+	if !ok || len(instances) == 0 {
 		return store
 	}
 

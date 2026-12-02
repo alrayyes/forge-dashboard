@@ -337,7 +337,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 		go agg.RunCIPoll(runCtx, s.ciPollInterval)
 	}
 	if s.queuedActionStore != nil {
-		agg.EnableQueuedActions(s.queuedActionStore)
+		agg.EnableQueuedActions(scopeQueuedActions(s.queuedActionStore, sources))
 		go agg.RunQueuedActions(runCtx)
 	}
 }
@@ -415,6 +415,18 @@ func (s *Service) SetFirstRefreshGrace(d time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.firstRefreshGrace = d
+}
+
+// RepoPage is the page address the forge itself gives a repository the board
+// lists, and false for one it doesn't.
+func (s *Service) RepoPage(forge Forge, fullName string) (string, bool) {
+	for _, r := range s.Get().Repos {
+		if r.Forge == forge && r.FullName == fullName && r.URL != "" {
+			return r.URL, true
+		}
+	}
+
+	return "", false
 }
 
 // Get returns the current snapshot, empty (not nil arrays) if Ensure was never

@@ -47,3 +47,32 @@ func TestService_AutoMerge_IsScopedToTheInstanceTheSourcesTalkTo(t *testing.T) {
 	require.Len(t, store.scopedTo, 1)
 	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
 }
+
+type emptyQueue struct{ dashboard.QueuedActionStore }
+
+func (emptyQueue) QueuedActions(context.Context) ([]dashboard.QueuedAction, error) { return nil, nil }
+
+type scopingQueue struct {
+	dashboard.QueuedActionStore
+	scopedTo chan map[string]string
+}
+
+func (s *scopingQueue) QueuedActionsScopedTo(instances map[string]string) dashboard.QueuedActionStore {
+	s.scopedTo <- instances
+
+	return s.QueuedActionStore
+}
+
+func TestService_QueuedActions_AreScopedToTheInstanceTheSourcesTalkTo(t *testing.T) {
+	t.Parallel()
+
+	store := &scopingQueue{QueuedActionStore: emptyQueue{}, scopedTo: make(chan map[string]string, 1)}
+	service := dashboard.NewService(time.Hour)
+	t.Cleanup(service.Stop)
+	service.SetQueuedActionStore(store)
+
+	service.Ensure(t.Context(), []dashboard.Source{scopedHostSource{instance: "https://git.example.com"}})
+
+	require.Len(t, store.scopedTo, 1)
+	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
+}

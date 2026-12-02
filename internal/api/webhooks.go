@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
@@ -125,7 +126,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 			return
 		}
-		if ignoreOtherInstance(r.Context(), w, store, forge, d) {
+		if ignoreOtherInstance(r.Context(), w, store, service, forge, d) {
 			return
 		}
 
@@ -162,8 +163,8 @@ func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store
 // ignoreOtherInstance answers a delivery from another instance than the saved
 // one, so its sender doesn't retry, and keeps nothing of it. It reports whether
 // it did.
-func ignoreOtherInstance(ctx context.Context, w http.ResponseWriter, store *settings.Store, forge dashboard.Forge, d dashboard.Delivery) bool {
-	if !fromAnotherInstance(ctx, store, forge, d) {
+func ignoreOtherInstance(ctx context.Context, w http.ResponseWriter, store *settings.Store, service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) bool {
+	if !fromAnotherInstance(ctx, store, service, forge, d) {
 		return false
 	}
 	slog.Warn("webhook from another instance ignored", "forge", forge, "event", d.Event, "delivery", d.ID)
@@ -172,22 +173,34 @@ func ignoreOtherInstance(ctx context.Context, w http.ResponseWriter, store *sett
 	return true
 }
 
-// fromAnotherInstance reports whether d names a self-hosted instance other than
-// the one saved now. The token and secret survive a move to another instance,
-// so a hook still set up on the old one passes the signature check, and a
-// same-named repository there must not count as the new one's. A delivery that
-// names no instance, or a lookup that fails, is let through: neither proves it
-// came from elsewhere.
-func fromAnotherInstance(ctx context.Context, store *settings.Store, forge dashboard.Forge, d dashboard.Delivery) bool {
+// fromAnotherInstance reports whether d provably names another self-hosted
+// instance than the one in use. The token and secret survive a move to another
+// instance, so a hook still set up on the old one passes the signature check,
+// and a same-named repository there must not count as the new one's.
+//
+// A delivery writes repository addresses from the instance's own root URL,
+// which needn't be the address the dashboard dials (a container name, plain
+// http behind a proxy). So the delivery's address is compared with both the
+// saved one and the page address the instance itself gave that repository on
+// the board, and it is another instance's only when it matches neither. With no
+// address in the delivery, no such repository on the board yet, or a failed
+// lookup, nothing proves it came from elsewhere and it is let through.
+func fromAnotherInstance(ctx context.Context, store *settings.Store, service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) bool {
 	if forge != dashboard.ForgeForgejo || d.Instance == "" {
 		return false
 	}
+	from := settings.InstanceIdentity(d.Instance)
 	saved, err := store.SavedForgejoInstance(ctx)
-	if err != nil || saved == "" {
+	if err != nil || saved == "" || from == saved {
 		return false
 	}
+	page, listed := service.RepoPage(forge, d.FullName)
+	if !listed {
+		return false
+	}
+	own, found := strings.CutSuffix(strings.TrimRight(page, "/"), "/"+d.FullName)
 
-	return settings.InstanceIdentity(d.Instance) != saved
+	return found && settings.InstanceIdentity(own) != from
 }
 
 // acknowledgeDelivery answers a verified delivery and starts the refresh it
