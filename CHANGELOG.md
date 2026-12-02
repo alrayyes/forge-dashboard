@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.19](https://github.com/alrayyes/forge-dashboard/compare/v9.149.18...v9.149.19) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** replace a hook whose edit can't add the action_run events ([#5451](https://github.com/alrayyes/forge-dashboard/issues/5451)) ([83db126](https://github.com/alrayyes/forge-dashboard/commit/83db126aa9994d46d45490bc489773ef572c3058)), closes [#5325](https://github.com/alrayyes/forge-dashboard/issues/5325)
+
 ## [9.149.18](https://github.com/alrayyes/forge-dashboard/compare/v9.149.17...v9.149.18) (2026-12-02)
 
 
