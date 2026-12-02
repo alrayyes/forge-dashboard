@@ -570,66 +570,141 @@ func TestService_Reset_ForgetsTheFirstRefresh(t *testing.T) {
 	assert.False(t, m.FirstRefreshDone(), "a reset Service reads like a fresh process")
 }
 
-// A login that read the saved credentials just before a save must not win the
-// swap afterwards: the read happens under the same lock as the swap, so the
-// save's Ensure queues behind it and lands last.
-func TestService_EnsureFrom_ReadsUnderTheSwapLock_SoALaterSaveWins(t *testing.T) {
+// Building sources can call a forge (a login lookup, a token refresh), so a
+// slow load must not hold a board read.
+func TestService_EnsureFrom_SlowLoad_DoesNotBlockReads(t *testing.T) {
+	t.Parallel()
+
+	m := dashboard.NewService(time.Hour)
+	t.Cleanup(m.Stop)
+
+	m.Ensure(t.Context(), []dashboard.Source{&countingSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}}})
+
+	inLoad := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+			close(inLoad)
+			<-release
+
+			return nil, false
+		})
+	}()
+
+	<-inLoad
+
+	read := make(chan struct{})
+
+	go func() {
+		_ = m.Get()
+		_ = m.Running()
+
+		close(read)
+	}()
+
+	select {
+	case <-read:
+	case <-time.After(time.Second):
+		t.Fatal("a read waited for a load still in flight")
+	}
+
+	unblock()
+	<-done
+}
+
+// A load that started before a later save must not win the swap afterwards,
+// even when it finishes after it: the sources match what was saved last.
+func TestService_EnsureFrom_LaterSaveWinsOverASlowerEarlierLoad(t *testing.T) {
 	t.Parallel()
 
 	oldSrc := &countingSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}}
 	newSrc := &countingSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 2}}
 
-	var saved atomic.Pointer[countingSource]
-	saved.Store(oldSrc)
-
 	m := dashboard.NewService(time.Hour)
 	t.Cleanup(m.Stop)
 
-	readOld := make(chan struct{})
+	inLoad := make(chan struct{})
 	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
 	loginDone := make(chan struct{})
 
 	go func() {
 		defer close(loginDone)
 
 		m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
-			src := saved.Load()
-
-			close(readOld)
+			close(inLoad)
 			<-release
 
-			return []dashboard.Source{src}, true
+			return []dashboard.Source{oldSrc}, true
 		})
 	}()
 
-	<-readOld
+	<-inLoad
 
 	saveDone := make(chan struct{})
-	saveStarted := make(chan struct{})
 
 	go func() {
 		defer close(saveDone)
 
-		saved.Store(newSrc)
-		close(saveStarted)
 		m.Ensure(t.Context(), []dashboard.Source{newSrc})
 	}()
 
-	<-saveStarted
-
-	// Give the save time to finish if nothing stops it. It must instead be
-	// parked on the Service lock the login's loader still holds.
 	select {
 	case <-saveDone:
-		t.Fatal("the save swapped the aggregator while the login's read was still in flight")
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(time.Second):
+		t.Fatal("the save waited for the load in flight")
 	}
 
-	close(release)
+	unblock()
 	<-loginDone
-	<-saveDone
 
 	require.Eventually(t, func() bool { return len(m.Get().Forges) == 1 && m.Get().Forges[0].RepoCount == 2 }, 2*time.Second, 5*time.Millisecond)
+	require.Never(t, func() bool {
+		forges := m.Get().Forges
+
+		return len(forges) == 1 && forges[0].RepoCount == 1
+	}, 200*time.Millisecond, 10*time.Millisecond)
+}
+
+// A load still in flight when the Service is stopped (an e2e reset) must not
+// start an aggregator once it finishes.
+func TestService_EnsureFrom_LoadInFlightAtStop_IsDropped(t *testing.T) {
+	t.Parallel()
+
+	m := dashboard.NewService(time.Hour)
+	t.Cleanup(m.Stop)
+
+	inLoad := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+			close(inLoad)
+			<-release
+
+			return []dashboard.Source{&countingSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}}}, true
+		})
+	}()
+
+	<-inLoad
+	m.Stop()
+	m.Reset()
+	close(release)
+	<-done
+
+	require.False(t, m.Running(), "a load that finished after Stop started an aggregator")
 }
 
 func TestService_EnsureFrom_LoaderDeclines_KeepsTheRunningAggregator(t *testing.T) {
