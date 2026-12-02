@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.21](https://github.com/alrayyes/forge-dashboard/compare/v9.149.20...v9.149.21) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** report a listed provider status indicator only ([#5470](https://github.com/alrayyes/forge-dashboard/issues/5470)) ([872f3f3](https://github.com/alrayyes/forge-dashboard/commit/872f3f34cdae22fbdc6fc1efed55a8f922ad8526)), closes [#5203](https://github.com/alrayyes/forge-dashboard/issues/5203)
+
 ## [9.149.20](https://github.com/alrayyes/forge-dashboard/compare/v9.149.19...v9.149.20) (2026-12-02)
 
 
