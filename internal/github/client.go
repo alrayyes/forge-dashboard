@@ -974,12 +974,13 @@ func (c *Client) DeletePullRequestBranch(ctx context.Context, owner, name string
 
 	branchPath := fmt.Sprintf("/repos/%s/%s/branches/%s", owner, name, branch)
 	slog.Debug("github request", "method", http.MethodGet, "url", branchPath)
-	found, resp, err := c.restClient.Repositories.GetBranch(ctx, owner, name, branch, 0)
+	found, resp, err := c.getBranch(ctx, owner, name, branch)
 	switch {
 	case resp != nil && resp.StatusCode == http.StatusNotFound:
 		return dashboard.BranchDeletion{Outcome: dashboard.BranchDeleted}
 	case err != nil:
-		slog.Warn("reading the branch before deleting it failed", "repo", owner+"/"+name, "branch", branch, "error", err)
+		slog.Warn("reading the branch before deleting it failed", "repo", owner+"/"+name, "branch", branch,
+			"error", c.restError(ctx, http.MethodGet, branchPath, err))
 
 		return failed
 	}
