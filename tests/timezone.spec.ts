@@ -179,10 +179,22 @@ test.describe('the time zone control on Settings (#996)', () => {
     await expect(header(page)).toContainText('resets 12:00 UTC');
   });
 
-  test('choosing the browser default saves an empty name', async ({ page }) => {
+  // The preview already reads CEST from the browser's own zone before the saved
+  // one has arrived, so the page is only ready once that read has answered (#5396).
+  async function chooseBrowserDefault(page: Page, delayMs = 0) {
+    if (delayMs > 0)
+      await page.route('**/api/v1/settings/timezone', async (route: Route) => {
+        if (route.request().method() === 'GET')
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        await route.continue();
+      });
+    const read = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/v1/settings/timezone') &&
+        res.request().method() === 'GET',
+    );
     await page.goto('/settings.html#display');
-    // Wait for the saved zone to arrive: a pick made before it does is
-    // overwritten when it lands.
+    await read;
     await expect(page.locator('#timezone-preview')).toContainText('CEST');
     await page.getByLabel('Time zone').selectOption('UTC');
     await expect(page.locator('#timezone-preview')).toContainText('UTC');
@@ -195,6 +207,16 @@ test.describe('the time zone control on Settings (#996)', () => {
     await page.getByLabel('Time zone').selectOption('');
     expect((await saved).postDataJSON()).toEqual({ timezone: '' });
     await expect(page.locator('#timezone-preview')).toContainText('CEST');
+  }
+
+  test('choosing the browser default saves an empty name', async ({ page }) => {
+    await chooseBrowserDefault(page);
+  });
+
+  test('choosing the browser default holds when the saved zone arrives late (#5396)', async ({
+    page,
+  }) => {
+    await chooseBrowserDefault(page, 800);
   });
 
   test('a refused name shows a failure line and keeps the old zone', async ({
