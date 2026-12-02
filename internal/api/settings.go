@@ -489,7 +489,11 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 
 		// Built from what is saved by now, so a disconnect that landed since
 		// the save isn't undone. A client leaving doesn't cancel it.
-		rebuildSources(context.WithoutCancel(r.Context()), deps)
+		if rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
+			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had"))
+
+			return
+		}
 
 		counts := ignoredTitleCounts(r.Context(), deps, saved.IgnoredTitles, snap)
 		resp := settingsResponseOf(saved, deps.GitHubAppConfigured, counts)
