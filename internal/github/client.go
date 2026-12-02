@@ -3311,10 +3311,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// Before the issue state and stamps are saved: a repo whose pull requests
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
-	fetched, incompletePulls := c.completePullRequests(ctx, fetched)
-	for _, name := range incompletePulls {
-		delete(issuesByRepo, name)
-	}
+	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
 	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
 	c.recordStamps(plan, keysOf(issuesByRepo))
 
@@ -3345,9 +3342,9 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 // completePullRequests gives each repo whose open pull requests are more than
 // the batched page held all of them (#5425), the way reconcileIssues does for
 // issues. A repo whose full read fails is left out of what comes back and
-// named in the second result: a short page shown as if it were all there is
+// named in the second result and dropped from issuesByRepo: a short page shown as if it were all there is
 // would drop the older rows, where a failed repo keeps its last good ones.
-func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo) (complete []graphqlRepo, failed []string) {
+func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo, issuesByRepo map[string][]dashboard.Issue) (complete []graphqlRepo, failed []string) {
 	complete = make([]graphqlRepo, len(fetched))
 	copy(complete, fetched)
 	ok := make([]bool, len(fetched))
@@ -3384,6 +3381,7 @@ func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo
 			continue
 		}
 		failed = append(failed, r.Owner.Login+"/"+r.Name)
+		delete(issuesByRepo, r.Owner.Login+"/"+r.Name)
 	}
 
 	return kept, failed
