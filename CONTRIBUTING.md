@@ -19,7 +19,7 @@
   before the image may still hold `styles/Google/` and `styles/proselint/`;
   delete them.
 
-  LTeX needs nothing installed beyond Docker either:
+  The grammar check needs nothing installed beyond Docker either:
   `scripts/lint-mechanics.sh` runs the
   [ghcr.io/alrayyes/ltex-cli-plus](https://github.com/alrayyes/ltex-cli-plus)
   image, pinned once in `.github/ltex/Dockerfile`, which Dependabot bumps. The
