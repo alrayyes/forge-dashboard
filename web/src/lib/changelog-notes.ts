@@ -57,6 +57,39 @@ export function createPlainNotes(
   };
 }
 
+// A card's only h1 or h2 is its release title, so a heading in the notes drops
+// to h3, whether Markdown or an allow-listed raw tag produced it.
+export function demoteHeadings(html: string): string {
+  return html.replace(/<(\/?)h[12](?=[\s>])/g, '<$1h3');
+}
+
+// The first `max` list entries of a release's notes, and how many were left
+// out. One release can roll up hundreds of changes; the card shows a bounded
+// part and offers the rest. Entries inside a code fence don't count.
+export function limitEntries(
+  notes: string,
+  max: number,
+): { text: string; hidden: number } {
+  const lines = notes.split('\n');
+  let fence: string | null = null;
+  let seen = 0;
+  let cut = -1;
+  let total = 0;
+  lines.forEach((line, i) => {
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (f) {
+      if (!fence) fence = f[1][0];
+      else if (f[1][0] === fence) fence = null;
+      return;
+    }
+    if (fence || !/^\s*(?:[*+-]|\d+[.)])\s/.test(line)) return;
+    total++;
+    if (++seen === max + 1) cut = i;
+  });
+  if (cut < 0) return { text: notes, hidden: 0 };
+  return { text: lines.slice(0, cut).join('\n'), hidden: total - max };
+}
+
 export const RETRY_MS = 5000;
 
 // `done` gets the HTML, or null when the render failed.

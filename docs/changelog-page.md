@@ -11,9 +11,13 @@ committed) and the page reads that one same-origin file. It therefore lists
 exactly the releases the running version was built from, so the footer version
 and the newest entry agree. The notes are Markdown, drawn with the same renderer
 as pull request descriptions: a bold scope shows bold, raw HTML stays text, and
-only `http(s)` and `mailto` links are links. A link labelled with a pull request
-number or a commit hash is set in the mono face. A pull request or issue number
-there (`#12`, `owner/repo#12`, or a link to an item's page on GitHub) opens that
+only `http(s)` and `mailto` links are links. A heading in a release's notes
+shows as an `h3`, so the release title is the only `h2` in its card, and a line
+starting with two hashes that isn't a release heading stays in the notes. A card
+shows a release's first 100 entries, with a button for the rest, so one huge
+release can't flood the page. A link labelled with a pull request number or a
+commit hash is set in the mono face. A pull request or issue number there
+(`#12`, `owner/repo#12`, or a link to an item's page on GitHub) opens that
 item's dialog where you are, read-only, with no actions: the page tracks no
 repositories, so it asks the forge, the same lookup a mention in a pull request
 description uses. The forge is asked while the pointer or keyboard focus rests
@@ -26,7 +30,8 @@ so. A reference resolves against the repository it names, so `other/repo#9` is
 never read as the project's own. Every reference is read-only here, whether or
 not its repository is tracked. A release whose address isn't a GitHub release
 keeps plain forge links. The footer reads the running binary, so it lags the
-published release until the deployment updates. The page used to live at
+published release until the deployment updates.
+The page used to live at
 `/releases.html`. That address now serves the
 [Releases page](pull-request-pages.md#releases), with no redirect, so an old
 bookmark or a browser that cached the earlier 301 needs `/changelog.html` typed

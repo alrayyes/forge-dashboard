@@ -435,6 +435,40 @@ test.describe('release history page', () => {
     await expect(page.locator('.plain-notes')).toContainText('a held note');
   });
 
+  // #5353: a heading in the notes can't add an h2 beside the release title, and
+  // one huge release can't blow the element budget.
+  test('headings in the notes stay below the release title', async ({
+    page,
+  }) => {
+    await serveNotes(
+      page,
+      '### Features\n* a\n\n## Upgrading\n\n* **BREAKING:** x\n  ## Nested\n\n* kept',
+    );
+    await page.goto('/changelog.html');
+    await waitForReleasesToSettle(page);
+    await expect(page.locator('.release h2')).toHaveCount(1);
+    await expect(page.locator('.release-notes')).toContainText('Upgrading');
+    await expect(page.locator('.release-notes')).toContainText('kept');
+  });
+
+  test('one release with hundreds of entries stays small until asked', async ({
+    page,
+  }) => {
+    const notes = Array.from({ length: 400 }, (_, i) => `* entry ${i}`).join(
+      '\n',
+    );
+    await serveNotes(page, notes);
+    await page.goto('/changelog.html');
+    await waitForReleasesToSettle(page);
+    const elements = await page.evaluate(
+      () => document.querySelectorAll('*').length,
+    );
+    expect(elements).toBeLessThan(1500);
+    await expect(page.locator('.release-notes li')).toHaveCount(100);
+    await page.getByRole('button', { name: /300 more entries/i }).click();
+    await expect(page.locator('.release-notes li')).toHaveCount(400);
+  });
+
   // A chunk that fails fast needs no wait: the page can tell it from a render.
   test('a renderer chunk that fails shows the plain notes without waiting', async ({
     page,

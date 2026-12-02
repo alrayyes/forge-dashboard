@@ -47,21 +47,21 @@ export function parseChangelog(markdown: string): Release[] {
   };
 
   for (const line of markdown.split('\n')) {
-    if (line.startsWith('## ')) {
+    // Only a release heading ends a release. Any other "## " line is part of
+    // the notes, so it can't cut them short.
+    const match = line.startsWith('## ') ? line.match(HEADING) : null;
+    if (match) {
       finish();
-      const match = line.match(HEADING);
-      if (match) {
-        const [, version, compare, date] = match;
-        current = {
-          release: {
-            version,
-            date,
-            url: releaseUrl(compare, version),
-            notes: '',
-          },
-          lines: [],
-        };
-      }
+      const [, version, compare, date] = match;
+      current = {
+        release: {
+          version,
+          date,
+          url: releaseUrl(compare, version),
+          notes: '',
+        },
+        lines: [],
+      };
       continue;
     }
     current?.lines.push(line);

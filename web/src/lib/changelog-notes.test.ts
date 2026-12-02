@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   createNoteRenderer,
   createPlainNotes,
+  demoteHeadings,
+  limitEntries,
   withoutHeading,
 } from './changelog-notes';
 
@@ -213,5 +215,46 @@ describe('createNoteRenderer', () => {
     request.stop();
     await new Promise((r) => setTimeout(r, 30));
     expect(attempts).toBe(1);
+  });
+});
+
+describe('demoteHeadings', () => {
+  test('turns h1 and h2 in the notes into h3, keeping their content', () => {
+    expect(
+      demoteHeadings('<h2>Upgrading</h2><ul><li><h1 id="x">Big</h1></li></ul>'),
+    ).toBe('<h3>Upgrading</h3><ul><li><h3 id="x">Big</h3></li></ul>');
+  });
+
+  test('leaves h3 to h6, h20 and escaped text alone', () => {
+    const html = '<h3>a</h3><h6>b</h6><h20>c</h20><p>&lt;h2&gt;</p>';
+    expect(demoteHeadings(html)).toBe(html);
+  });
+});
+
+describe('limitEntries', () => {
+  const list = (n: number) =>
+    Array.from({ length: n }, (_, i) => `* entry ${i}`).join('\n');
+
+  test('returns notes with no more entries than the cap unchanged', () => {
+    expect(limitEntries(list(3), 3)).toEqual({ text: list(3), hidden: 0 });
+  });
+
+  test('cuts at the entry after the cap and counts what is left out', () => {
+    expect(limitEntries(list(5), 2)).toEqual({ text: list(2), hidden: 3 });
+  });
+
+  test('keeps a heading before the cut and ignores bullets in fences', () => {
+    const notes = '### Features\n* a\n```\n* not an entry\n```\n* b\n* c';
+    expect(limitEntries(notes, 2)).toEqual({
+      text: '### Features\n* a\n```\n* not an entry\n```\n* b',
+      hidden: 1,
+    });
+  });
+
+  test('counts indented and numbered entries', () => {
+    expect(limitEntries('* a\n  * b\n1. c', 2)).toEqual({
+      text: '* a\n  * b',
+      hidden: 1,
+    });
   });
 });
