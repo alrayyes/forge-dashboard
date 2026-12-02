@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     ForgejoAppGuide,
     ForgejoSignIn,
     GitHubSignIn,
     RevokeWarning,
+    SignInCheck,
+    warnForgejoChoices,
     takeInstallReturn,
     takeRevokeUnconfirmed,
   } from "#lib/features/connections/index.js";
@@ -34,6 +36,27 @@
   let revokeUnconfirmed = $state(false);
 
   let instanceUrl = $state("");
+
+  // Signing in to another instance deletes the Forgejo choices stored for the
+  // last one (#5364). What is stored may have changed since the page loaded,
+  // so it is read again at the moment of asking.
+  let check = $state<SignInCheck>();
+  const choicesWarning = $derived(
+    warnForgejoChoices(facts?.forgejo.choices, instanceUrl),
+  );
+  async function mayAuthorize(): Promise<boolean> {
+    try {
+      const res = await fetch("/api/v1/setup", {
+        headers: { Accept: "application/json" },
+      });
+      const read = res.ok ? readSetupFacts(await res.json()) : null;
+      if (read) facts = read;
+    } catch {
+      // The choices last read stand.
+    }
+    await tick();
+    return (await check?.ask()) ?? true;
+  }
   const appsUrl = $derived(forgejoAppsUrl(instanceUrl));
 
   const gh = $derived(facts ? githubView(facts) : null);
@@ -547,7 +570,13 @@
                   bind:instanceUrl
                   label="Authorize with Forgejo"
                   busyLabel="Authorizing…"
+                  confirm={mayAuthorize}
                   onstart={() => (failure = "")}
+                />
+                <SignInCheck
+                  bind:this={check}
+                  forge="forgejo"
+                  warnings={choicesWarning}
                 />
               {/if}
             </div>

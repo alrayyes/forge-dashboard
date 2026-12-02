@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import {
   disconnectConfirmation,
+  forgejoIdentity,
   forgejoStatus,
   githubInstall,
   githubStatus,
   hasSaved,
   signInWarnings,
+  warnForgejoChoices,
 } from './state';
 
 const nothing = {
@@ -365,5 +367,86 @@ describe('signInWarnings', () => {
     ['no address is typed, which the server refuses', token, '  '],
   ])('no token warning when %s', (_, saved, address) => {
     expect(signInWarnings('Forgejo', [], { saved, address })).toEqual([]);
+  });
+});
+
+// The rules in api/openapi.yaml's SetupForgejoChoices.instanceUrl, which the
+// server applies in InstanceIdentity.
+describe('forgejoIdentity', () => {
+  test.each([
+    ['https://git.example.com', 'https://git.example.com'],
+    ['  https://Git.Example.COM/ ', 'https://git.example.com'],
+    ['HTTPS://git.example.com:443', 'https://git.example.com'],
+    ['http://git.example.com:80/', 'http://git.example.com'],
+    ['https://git.example.com:80', 'https://git.example.com:80'],
+    ['http://git.example.com:443', 'http://git.example.com:443'],
+    ['https://git.example.com:8443', 'https://git.example.com:8443'],
+    ['https://git.example.com/Forge///', 'https://git.example.com/Forge'],
+    ['https://u:p@git.example.com?x=1#top', 'https://git.example.com'],
+    ['https://git.example.com/a?x=1', 'https://git.example.com/a'],
+    // Nothing else is changed.
+    ['https://git.example.com/a/../b', 'https://git.example.com/a/../b'],
+    ['https://GIT.example.com./', 'https://git.example.com.'],
+    ['https://git.example.com:/', 'https://git.example.com:'],
+    ['https://bücher.example', 'https://bücher.example'],
+    // The path stays as typed unless it has to be encoded again.
+    ['https://git.example.com/a%7Eb', 'https://git.example.com/a%7Eb'],
+    ['https://git.example.com/a%7Eb c', 'https://git.example.com/a~b%20c'],
+    ['https://git.example.com/a%2fb c', 'https://git.example.com/a/b%20c'],
+    ['https://git.example.com/ü', 'https://git.example.com/%C3%BC'],
+    ['https://git.example.com/a!b c', 'https://git.example.com/a%21b%20c'],
+    ['https://git.example.com/a|b', 'https://git.example.com/a%7Cb'],
+    // Host: a percent-encoded non-ASCII byte is decoded, and so is %25.
+    ['https://b%C3%BCcher.example', 'https://bücher.example'],
+    ['https://[fe80::1%25en0]', 'https://[fe80::1%en0]'],
+  ])('%s is %s', (typed, identity) => {
+    expect(forgejoIdentity(typed)).toBe(identity);
+  });
+
+  test('an address without a host only loses its trailing slashes', () => {
+    expect(forgejoIdentity('git.example.com//')).toBe('git.example.com');
+  });
+});
+
+describe('warnForgejoChoices', () => {
+  const stored = { instanceUrl: 'https://git.example.com' };
+
+  test('nothing stored, nothing to say', () => {
+    expect(warnForgejoChoices(null, 'https://other.test')).toEqual([]);
+  });
+
+  test('another instance deletes them', () => {
+    expect(warnForgejoChoices(stored, 'https://other.test')).toEqual([
+      'Saving https://other.test deletes your Forgejo choices for https://git.example.com: ignored repositories, auto-merge, queued actions, auto-update and rebase bot settings, and hidden pull requests.',
+    ]);
+  });
+
+  test.each(['https://git.example.com', ' HTTPS://Git.Example.com:443// '])(
+    'the same instance as %s keeps them',
+    (address) => {
+      expect(warnForgejoChoices(stored, address)).toEqual([]);
+    },
+  );
+
+  test('no address deletes nothing', () => {
+    expect(warnForgejoChoices(stored, '  ')).toEqual([]);
+  });
+
+  test('an owner that is not known loses them to any address', () => {
+    expect(warnForgejoChoices({ instanceUrl: '' }, 'https://a.test')).toEqual([
+      'Saving https://a.test deletes your Forgejo choices: ignored repositories, auto-merge, queued actions, auto-update and rebase bot settings, and hidden pull requests.',
+    ]);
+  });
+
+  test('signInWarnings says it after the token', () => {
+    const said = signInWarnings('Forgejo', [], {
+      saved: { forgejoTokenSet: false, forgejoUrl: '' },
+      address: 'https://other.test',
+      choices: stored,
+    });
+    expect(said).toHaveLength(1);
+    expect(said[0]).toStartWith(
+      'Signing in to https://other.test deletes your',
+    );
   });
 });

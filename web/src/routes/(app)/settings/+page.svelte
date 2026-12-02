@@ -34,6 +34,8 @@
     ForgejoConnection,
     GitHubConnection,
     parseSignInReturn,
+    SignInCheck,
+    warnForgejoChoices,
     recheck,
     rememberRevokeUnconfirmed,
     follow,
@@ -210,6 +212,18 @@
     } catch {
       setupFactsFailed = true;
     }
+  }
+
+  // Saving another Forgejo instance deletes its choices (#5364). The question
+  // is asked on the read taken at that moment, not the one from page load.
+  let instanceCheck = $state<SignInCheck>();
+  const instanceWarnings = $derived(
+    warnForgejoChoices(setupFacts?.forgejo.choices, forgejoUrl),
+  );
+  async function mayChangeInstance(): Promise<boolean> {
+    await readSetup();
+    await tick();
+    return (await instanceCheck?.ask()) ?? true;
   }
 
   // One write at a time: a Save, or one forge's disconnect. Either could put
@@ -584,6 +598,8 @@
       statusKind = "error";
       return;
     }
+
+    if (!(await mayChangeInstance())) return;
 
     // A pattern typed but not added yet counts: add it now, and stop here
     // when it can't be kept.
@@ -2734,6 +2750,14 @@
             </p>
           </div>
         </div>
+
+        <SignInCheck
+          bind:this={instanceCheck}
+          forge="forgejo"
+          warnings={instanceWarnings}
+          continueLabel="Save and delete the choices"
+          cancelName="Cancel saving"
+        />
       </form>
 
       <div
