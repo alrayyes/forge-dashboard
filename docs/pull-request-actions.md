@@ -114,9 +114,11 @@ hovering. A pull request with no status has no block.
 
 A wait that passes by itself, CI running, Forgejo checking for conflicts or a
 merge status the forge hasn't reported yet, is said once, as the same one-line
-chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts",
-with an Auto-merge button inside it where the server offers auto-merge (it does
-while CI runs). Armed, the chip holds one short word, `Auto-merge on`, `Merging`
+chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts".
+The chip reports status only. Where the server offers auto-merge (it does while
+CI runs), the `Enable auto-merge` button is the row's action, in the column
+Merge sits in, and focus moves to `Cancel` in the same place once it is armed
+(and back on cancel). Armed, the chip holds one short word, `Auto-merge on`, `Merging`
 or `Stopped`, and a `Cancel` button is the row's action, where Merge sits on
 other rows. What the pull request waits for is in the chip's tooltip and in the
 pop-up. There is no locked Merge and no dashed placeholder. Where an armed chip
@@ -145,8 +147,8 @@ Releases and Bots pages share the row, so they share the chip. When the forge
 allows the merge, Merge takes the slot back, and a screen reader hears "Merge is
 available." only if focus is in that row. The pop-up's footer has no chip, so it
 keeps the words as a line of text. Reasons a person can act on keep their locked
-Merge and printed words. The tooltip only suggests turning on Auto-merge when
-the chip has the button; a row where the server doesn't offer it, or the forge
+Merge and printed words. The tooltip only names `Enable auto-merge` when
+the row has the button; a row where the server doesn't offer it, or the forge
 is rate limited, says only that Merge unlocks by itself. A queued action (Update
 branch waiting for a rate limit to reset) keeps its own chip and Cancel in place
 of the waiting chip. On an armed row that chip has no Cancel of its own: it is

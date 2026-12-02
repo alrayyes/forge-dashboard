@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 
 // A pull request that only waits (CI running, or Forgejo checking for
 // conflicts) shows the same one-line chip an armed auto-merge does: "Waiting
-// for CI" with an Auto-merge button that arms it, or Cancel auto-merge once it
+// for CI", with Enable auto-merge as the row's action, or Cancel auto-merge once it
 // is armed. The extra words are the chip's tooltip, on hover and on keyboard
 // focus, and its accessible description. No locked Merge, no dashed
 // placeholder, and no row taller than a normal one. The Merge button takes
@@ -225,7 +225,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 900 });
       });
 
-      test('a row that only waits on CI is one chip with an Auto-merge button and no locked Merge', async ({
+      test('a row that only waits on CI is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
         page,
       }) => {
         await open(page, [offered(1, 'Waiting'), ready(2, 'Ready')]);
@@ -236,9 +236,13 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(chip.locator('.wait-chip-label')).toHaveText(
           'Waiting for CI',
         );
+        // The chip reports status only; the action is the row's (#5064).
+        await expect(chip.getByRole('button')).toHaveCount(0);
         await expect(
-          chip.getByRole('button', { name: 'Enable auto-merge' }),
-        ).toHaveText('Auto-merge');
+          r
+            .locator('.row-action-bar')
+            .getByRole('button', { name: 'Enable auto-merge' }),
+        ).toHaveText('Enable auto-merge');
         await expect(mergeButton(r)).toHaveCount(0);
         await expect(r.locator('.merge-wait')).toHaveCount(0);
         await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
@@ -248,7 +252,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await axeClean(page);
       });
 
-      test('a status the forge has not reported is one chip with Auto-merge and no locked Merge', async ({
+      test('a status the forge has not reported is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
         page,
       }) => {
         await open(page, [unknownStatus(1, 'Unknown'), ready(2, 'Ready')]);
@@ -259,8 +263,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(chip.locator('.wait-chip-label')).toHaveText(
           'Status unknown',
         );
+        await expect(chip.getByRole('button')).toHaveCount(0);
         await expect(
-          chip.getByRole('button', { name: 'Enable auto-merge' }),
+          r.getByRole('button', { name: 'Enable auto-merge' }),
         ).toBeVisible();
         await expect(mergeButton(r)).toHaveCount(0);
         await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
@@ -591,9 +596,10 @@ for (const width of [1280, 1024]) {
     await expect(r.locator('.wait-chip')).toHaveCount(1);
     await expect(
       r
-        .locator('.wait-chip')
+        .locator('.row-action-bar')
         .getByRole('button', { name: 'Enable auto-merge' }),
     ).toBeVisible();
+    await expect(r.locator('.wait-chip').getByRole('button')).toHaveCount(0);
     await expect(
       r.locator('.row-action-bar').getByRole('button').first(),
     ).toBeVisible();
@@ -629,8 +635,9 @@ test.describe('a status that stays unknown', () => {
     await expect(chip).toHaveAccessibleDescription(
       /Open the pull request on the forge/,
     );
+    await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      chip.getByRole('button', { name: 'Enable auto-merge' }),
+      row(page, 'Unknown').getByRole('button', { name: 'Enable auto-merge' }),
     ).toBeVisible();
     await axeClean(page);
   });
@@ -778,7 +785,9 @@ for (const scheme of ['light', 'dark'] as const) {
           'Still waiting',
         );
         await expect(
-          chip.getByRole('button', { name: 'Enable auto-merge' }),
+          row(page, 'Unknown').getByRole('button', {
+            name: 'Enable auto-merge',
+          }),
         ).toBeVisible();
         expect(
           Math.abs((await heightOf(page, 'Unknown')) - before),

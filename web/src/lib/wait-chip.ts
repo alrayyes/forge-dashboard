@@ -3,7 +3,7 @@
 // Update branch, a merge or a close in flight, an armed Forgejo auto-merge,
 // and the two ends of a wait (Settled, Still waiting). A row that only waits
 // on the forge (CI running, Forgejo checking) gets mergeWaitChip(), the same
-// chip with an Auto-merge button (#4663).
+// chip, with its button in the action column (#4663, #5064).
 //
 // All of the wording lives here, so the states read alike: an icon, a bold
 // label of at most three words, a lighter second line naming the actor or the
@@ -457,8 +457,9 @@ const sentence = (words: string) =>
 // ---- the chip that stands in for Merge while a row only waits ----
 // A pull request that waits on CI running, on Forgejo checking for conflicts,
 // or on a refresh of CI results has nothing for a person to merge yet. The
-// row draws the same chip as an armed auto-merge, one line, with the button
-// that fits: Auto-merge when nothing is armed, Cancel auto-merge when it is.
+// row draws the same chip as an armed auto-merge, one line. The chip reports
+// status only: the button, Enable auto-merge or Cancel auto-merge, is the
+// row's action (#5064).
 // The longer explanation is the chip's tooltip and accessible description
 // (#4663, which replaced #4531's bare "Merge after CI" text).
 //
@@ -473,7 +474,7 @@ export type MergeWait =
   | 'status-unknown'
   | 'status-unknown-late';
 
-// canArm is whether the row draws an Auto-merge button: the server may not
+// canArm is whether the row draws an Enable auto-merge button: the server may not
 // offer it, or the forge may be locked or rate limited. The tooltip only
 // suggests turning it on when there is a button to do it with.
 export function mergeWaitChip(
@@ -482,7 +483,7 @@ export function mergeWaitChip(
   canArm = true,
   pendingChecks: readonly string[] = [],
 ): Chip {
-  const orArm = canArm ? ', or turn on Auto-merge to merge it then' : '';
+  const orArm = canArm ? ', or use Enable auto-merge to merge it then' : '';
   const words = (label: string, tooltip: string): Chip => ({
     state: 'waiting',
     icon: 'hourglass',
@@ -513,7 +514,7 @@ export function mergeWaitChip(
       return {
         ...words(
           STILL_WAITING.label,
-          `The forge still hasn't said whether it merges cleanly. Open the pull request on the forge to see why${canArm ? ', or turn on Auto-merge to merge it once it does' : ''}.`,
+          `The forge still hasn't said whether it merges cleanly. Open the pull request on the forge to see why${canArm ? ', or use Enable auto-merge to merge it once it does' : ''}.`,
         ),
         ...STILL_WAITING,
       };
