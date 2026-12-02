@@ -170,30 +170,28 @@ const PRS = [
   ),
 ];
 
-test(`pull request pills in every state have no axe violations in both themes`, async ({
-  page,
-}) => {
-  for (const scheme of THEMES) {
-    await test.step(`${scheme}`, async () => {
-      await page.emulateMedia({ colorScheme: scheme });
+// One test per theme: each gets its own 30 second budget instead of both
+// sharing one (#5354).
+for (const scheme of THEMES) {
+  test(`pull request pills in every state have no axe violations in ${scheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
 
-      await routeDashboard(page, {
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: PRS,
-      });
-
-      await page.goto('/pull-requests.html');
-
-      await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
-
-      await expectAccessible(page, [WIDE, TABLET, PHONE, NARROW], () =>
-        expect(page.locator('#pr-rows > .row .ci-pill')).toHaveCount(
-          PRS.length,
-        ),
-      );
+    await routeDashboard(page, {
+      forges: [forgeHealth('github'), forgeHealth('forgejo')],
+      pullRequests: PRS,
     });
-  }
-});
+
+    await page.goto('/pull-requests.html');
+
+    await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
+
+    await expectAccessible(page, [WIDE, TABLET, PHONE, NARROW], () =>
+      expect(page.locator('#pr-rows > .row .ci-pill')).toHaveCount(PRS.length),
+    );
+  });
+}
 
 // ---- issues ----
 
