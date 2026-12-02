@@ -587,7 +587,7 @@ const paused = {
   suspended: true,
 };
 const unsuspend =
-  'The board does not read a suspended installation. Unsuspend it on GitHub, then sign in again.';
+  'The board does not read a suspended installation. Unsuspend it on GitHub, then reload this page.';
 
 test('GitHub: a suspended installation says so, and not that it is connected', async () => {
   const screen = await github(signedIn, { installations: [paused] });

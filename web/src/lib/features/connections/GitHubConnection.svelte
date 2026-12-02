@@ -230,7 +230,7 @@
     </ul>
     <p>
       The board does not read a suspended installation. Unsuspend it on GitHub,
-      then sign in again.
+      then reload this page.
     </p>
   {/if}
   {#if install.state === "installed"}
