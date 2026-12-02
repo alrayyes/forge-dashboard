@@ -314,12 +314,16 @@ func TestFetchRepo_AStuckCursor_FailsInsteadOfLooping(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
 		_ = readGraphQLRequest(t, r)
-		if calls.Add(1) > 10 {
-			t.Error("the read kept asking for pages")
+		// Past a few calls the stub ends the list, so a read with no guard
+		// finishes without an error and fails the assertions at once, where
+		// a stub that never ends would hang the test until its timeout.
+		next := "c1"
+		if calls.Add(1) > 3 {
+			next = ""
 		}
 		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
 			"pullRequests": map[string]any{"nodes": []map[string]any{}},
-			"issues":       issuesPage("c1", issueNode(1, "again")),
+			"issues":       issuesPage(next, issueNode(1, "again")),
 		}}})
 	})
 	srv := httptest.NewServer(mux)
