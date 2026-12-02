@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.34](https://github.com/alrayyes/forge-dashboard/compare/v9.149.33...v9.149.34) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** say Forgejo choices go before another instance is signed in or saved ([#5529](https://github.com/alrayyes/forge-dashboard/issues/5529)) ([8a46268](https://github.com/alrayyes/forge-dashboard/commit/8a4626870988311b7a8480949ab280a264c13470))
+
 ## [9.149.33](https://github.com/alrayyes/forge-dashboard/compare/v9.149.32...v9.149.33) (2026-12-02)
 
 
