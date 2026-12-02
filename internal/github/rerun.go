@@ -55,15 +55,12 @@ func (c *Client) pullRequestCheckRuns(ctx context.Context, owner, name string, n
 	c.recordRESTSuccess(ctx, http.MethodGet, prPath, prResp)
 
 	sha := pr.GetHead().GetSHA()
-	runsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", runsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{PerPage: perPage})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return nil, asClientError(c.restError(ctx, http.MethodGet, runsPath, err))
+		return nil, asClientError(err)
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, runsPath, runsResp)
 
-	return runs.CheckRuns, nil
+	return runs, nil
 }
 
 // errNothingToRerunOnBranch is errNothingToRerun for a default branch.
@@ -82,17 +79,14 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch}
 	}
 
-	runsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", runsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{PerPage: perPage})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodGet, runsPath, err))
+		return asClientError(err)
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, runsPath, runsResp)
 
 	// A commit whose runs are held for approval has no check run, so nothing
 	// is found to rerun: the held commit is shown, and it is the one refused.
-	return c.rerunFailedRuns(ctx, owner, name, runs.CheckRuns, errNothingToRerunOnBranch)
+	return c.rerunFailedRuns(ctx, owner, name, runs, errNothingToRerunOnBranch)
 }
 
 // rerunFailedRuns maps the failed or timed-out check runs to their workflow
