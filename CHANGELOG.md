@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.27](https://github.com/alrayyes/forge-dashboard/compare/v9.149.26...v9.149.27) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a poll answer and a newer scoped read from an older poll ([#5496](https://github.com/alrayyes/forge-dashboard/issues/5496)) ([e6ca08d](https://github.com/alrayyes/forge-dashboard/commit/e6ca08d6e81f17a9076a3b5e674f8d654a98d30e)), closes [#5478](https://github.com/alrayyes/forge-dashboard/issues/5478)
+* **web:** return every settings summary field from the WebMCP get_settings ([#5489](https://github.com/alrayyes/forge-dashboard/issues/5489)) ([6bdf5b6](https://github.com/alrayyes/forge-dashboard/commit/6bdf5b669f8e2b93a66e9a224d7f7b1483b78bed))
+
 ## [9.149.26](https://github.com/alrayyes/forge-dashboard/compare/v9.149.25...v9.149.26) (2026-12-02)
 
 
