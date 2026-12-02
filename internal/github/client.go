@@ -4096,6 +4096,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		for _, i := range next.Repository.Issues.Nodes {
 			issues = append(issues, mapIssue(fullName, i))
 		}
+		// A cursor that comes back unchanged would ask for the same page for
+		// ever: fail the read, so the repository keeps its last good list.
+		if next.Repository.Issues.PageInfo.EndCursor == page.EndCursor {
+			return nil, nil, fmt.Errorf("github: graphql: issues of %s did not advance past cursor %q", fullName, page.EndCursor)
+		}
 		page = next.Repository.Issues.PageInfo
 	}
 

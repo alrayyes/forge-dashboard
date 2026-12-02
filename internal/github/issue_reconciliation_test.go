@@ -3,6 +3,7 @@ package github_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -301,6 +302,34 @@ func TestFetchRepo_PagesThroughEveryOpenIssue(t *testing.T) {
 	require.Len(t, issues, 3)
 	assert.Equal(t, 1, issues[2].Number)
 	assert.Equal(t, []any{nil, "c1"}, cursors)
+}
+
+// TestFetchRepo_AStuckCursor_FailsInsteadOfLooping: a page that hands back the
+// cursor it was asked for would loop for ever, so the read stops with an
+// error and the repository keeps its last good list.
+func TestFetchRepo_AStuckCursor_FailsInsteadOfLooping(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		_ = readGraphQLRequest(t, r)
+		if calls.Add(1) > 10 {
+			t.Error("the read kept asking for pages")
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"pullRequests": map[string]any{"nodes": []map[string]any{}},
+			"issues":       issuesPage("c1", issueNode(1, "again")),
+		}}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.Error(t, err)
+	assert.LessOrEqual(t, calls.Load(), int32(3))
 }
 
 // TestFetch_FirstPoll_MoreOpenIssuesThanOnePage_ReadsTheRest is #5424's other
