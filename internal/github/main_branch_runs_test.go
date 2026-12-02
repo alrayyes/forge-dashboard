@@ -111,6 +111,8 @@ func TestFetch_MainBranch_AsksForTheRunFactsOnTheNodesItReads(t *testing.T) {
 
 	assert.Contains(t, query, "checkSuite")
 	assert.Contains(t, query, "workflowRun")
-	assert.Equal(t, 1, strings.Count(query, "contexts(first: 100)"), "the first 100 checks, no more")
+	// One read for a pull request's head (names and states, to tell a status
+	// that repeats a check run) and one for the branch.
+	assert.Equal(t, 2, strings.Count(query, "contexts(first: 100)"), "the first 100 checks, no more")
 	assert.Equal(t, 1, strings.Count(query, "checkSuites(last: 50)"), "the newest 50 suites")
 }

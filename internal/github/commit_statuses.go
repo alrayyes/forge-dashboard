@@ -82,3 +82,31 @@ func outcomeOf(state dashboard.CheckState) string {
 		return ""
 	}
 }
+
+// duplicateStatuses is how many commit statuses of each state say what a check
+// run of the same name says. The panel lists them once (withStatuses), so the
+// row's counts leave them out and add up to the list (#5167). It reads the
+// nodes the query returned, so a rollup read without them reports none.
+func (r *statusCheckRollup) duplicateStatuses() map[string]int {
+	if r == nil || r.Contexts == nil {
+		return nil
+	}
+	var runs []dashboard.Check
+	for _, n := range r.Contexts.Nodes {
+		if n.Typename != "StatusContext" {
+			runs = append(runs, n.asCheck())
+		}
+	}
+	out := map[string]int{}
+	for _, n := range r.Contexts.Nodes {
+		if n.Typename != "StatusContext" {
+			continue
+		}
+		status := n.asCheck()
+		if slices.ContainsFunc(runs, func(run dashboard.Check) bool { return sameJob(run, status) }) {
+			out[n.State]++
+		}
+	}
+
+	return out
+}
