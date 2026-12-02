@@ -71,12 +71,20 @@ git init -q "$tmp/repo"
   git commit -q --allow-empty -m "fix: finish it" -m "Closes #1"
   git tag good
   git commit -q --allow-empty -m "fix: partway" -m "Refs #2"
+  git tag human
+  git checkout -q -b bots good
+  git -c user.email='49699333+dependabot[bot]@users.noreply.github.com' commit -q --allow-empty \
+    -m "fix(deps): bump x (#9)" -m "Release notes: fixed a crash (#123)"
 )
 (cd "$tmp/repo" && "$script" range base good >/dev/null 2>&1) || {
   echo "FAIL: range mode, Closes"
   failed=1
 }
-if (cd "$tmp/repo" && "$script" range base HEAD >/dev/null 2>&1); then
+(cd "$tmp/repo" && "$script" range good bots >/dev/null 2>&1) || {
+  echo "FAIL: range mode, a bot commit naming a ticket"
+  failed=1
+}
+if (cd "$tmp/repo" && "$script" range base human >/dev/null 2>&1); then
   echo "FAIL: range mode, Refs"
   failed=1
 fi

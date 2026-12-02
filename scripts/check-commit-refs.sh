@@ -12,6 +12,7 @@
 #   check-commit-refs.sh message FILE    the commit-msg hook
 #   check-commit-refs.sh range BASE HEAD every commit BASE..HEAD
 #
+# Commits by a bot (`[bot]` in the author email) and merge commits are skipped.
 # Allowed: a `#N` in the subject (the pull request number a squash adds), and
 # `Closes`/`Fixes`/`Resolves #N` lines, which are meant to close.
 set -euo pipefail
@@ -59,6 +60,10 @@ case $mode in
   range)
     status=0
     for sha in $(git rev-list --no-merges --reverse "$1..$2"); do
+      # Dependabot and release-please write the notes of what they bump or
+      # release into the body, `#N` of someone else's repository included. Their
+      # commits are not ours to reword, and they close nothing here.
+      case $(git log -1 --format=%ae "$sha") in *'[bot]'*) continue ;; esac
       if ! lines=$(git log -1 --format=%B "$sha" | offences); then
         explain "${sha:0:7} $(git log -1 --format=%s "$sha")"
         printf '%s\n' "$lines" >&2
