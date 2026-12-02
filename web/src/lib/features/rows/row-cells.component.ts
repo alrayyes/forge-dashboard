@@ -597,6 +597,7 @@ const checkedPull = (expandKey: string) =>
 test("a badge's tips listen in the turn the row is drawn", () => {
   const el = host();
   cells.drawIssueRow(el, {
+    rowKey: 'github/demo-owner/demo-repo#12',
     item: { ...item, repo: REPO, number: 12, title: 'A bug', labels: [] },
     logoUrl: undefined,
     triggerId: 'details-trigger-tips',

@@ -2882,9 +2882,15 @@
       isPR: boolean,
       onLabelClick: (name: string) => void,
       activeLabel: string,
+      list: HTMLElement,
     ): HTMLElement {
       if (!isPR)
-        return buildIssueRow(item as IssueItem, onLabelClick, activeLabel);
+        return buildIssueRow(
+          item as IssueItem,
+          onLabelClick,
+          activeLabel,
+          list,
+        );
       const pr = item as PullRequestItem;
       const row = el("div", "row");
       row.dataset.prKey = prKey(pr);
@@ -2995,18 +3001,17 @@
       return row;
     }
 
-    // An issue row is one component. The board makes the row element, which
-    // carries the key the live updates find it by, and the rows feature draws
-    // the whole of what is in it.
+    // An issue row is one component, element included: it carries the key the
+    // live updates find it by. It is drawn at the end of `list`.
     function buildIssueRow(
       issue: IssueItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
+      list: HTMLElement,
     ): HTMLElement {
-      const row = el("div", "row issue-row");
       const key = prKey(issue);
-      row.dataset.issueKey = key;
-      rowCells.drawIssueRow(row, {
+      return rowCells.drawIssueRow(list, {
+        rowKey: key,
         item: issue,
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
@@ -3033,7 +3038,6 @@
         onOpenLinked: (linked: LinkedPullRequest, triggerId: string) =>
           void openLinkedPullRequest(linked, triggerId),
       });
-      return row;
     }
 
     // The lasting state of a Close the forge refused (a missing permission, a
@@ -6043,8 +6047,15 @@
           ),
         ).find((row) => row.dataset.issueKey === key);
         if (!old) continue;
+        // Drawn at the end of the list, then moved to where the old one is.
         old.replaceWith(
-          buildRow(item, false, handleLabelClick, sharedState.shared.label),
+          buildRow(
+            item,
+            false,
+            handleLabelClick,
+            sharedState.shared.label,
+            old.parentElement as HTMLElement,
+          ),
         );
       }
       rowCells.prune();
@@ -8276,10 +8287,18 @@
         entries: ListEntry<PullRequestItem | IssueItem>[],
       ) {
         const build = (item: PullRequestItem | IssueItem) =>
-          buildRow(item, isPR, handleLabelClick, sharedState.shared.label);
+          buildRow(
+            item,
+            isPR,
+            handleLabelClick,
+            sharedState.shared.label,
+            container,
+          );
         for (const entry of entries) {
           if (entry.kind === "single") {
-            container.appendChild(build(entry.item));
+            // An issue row is drawn into the list; a pull request row is not.
+            const row = build(entry.item);
+            if (row.parentElement !== container) container.appendChild(row);
             continue;
           }
           rowCells.drawStack(container, entry.members, build);
