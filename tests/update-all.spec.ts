@@ -517,7 +517,12 @@ test('taking the last counted row removes the button and keeps focus', async ({
   await open(page, [pr(1)]);
   const release = await holdUpdates(page);
   const all = page.locator('#update-all-button');
+  // The button is in the page from the start but hidden until the first
+  // snapshot is drawn, and focusing a hidden button does nothing. Without this
+  // wait the click below could land with focus already on the body (#5195).
+  await expect(all).toBeVisible();
   await all.focus();
+  await expect(all).toBeFocused();
 
   // Pressed from script, so focus is still on the bulk button as it goes.
   await rowUpdate(page, 1).evaluate((el) => {

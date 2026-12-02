@@ -414,7 +414,9 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
 
     const locked = row.getByRole('button', { name: CANCEL_NAME });
     await expect(locked).toHaveAttribute('aria-disabled', 'true');
-    await expect(locked).toHaveAccessibleDescription(/Missing permission/);
+    await expect(locked).toHaveAccessibleDescription(
+      /The token cannot edit this description/,
+    );
   });
 
   test('a rate-limited forge draws no cancel either', async ({ page }) => {
