@@ -296,6 +296,33 @@ func TestContract_DashboardAndRefresh(t *testing.T) {
 	})
 }
 
+// TestContract_DashboardSchemaListsEveryField holds the served dashboard to the
+// spec's own property list. kin-openapi lets an unlisted field through, so a
+// field the server sends and the schema forgets (hideDependencyDashboard,
+// ignoredTitlesSet) would otherwise leave generated clients without it.
+func TestContract_DashboardSchemaListsEveryField(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie := populatedBoard(t)
+	_, got := record(t, http.MethodGet, srv.URL+"/api/v1/dashboard?includeDrafts=true", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+
+	var served map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(got.body, &served))
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	schema := doc.Components.Schemas["Dashboard"].Value
+	require.NotNil(t, schema)
+
+	for field := range served {
+		assert.Contains(t, schema.Properties, field, "the server sends %q but the Dashboard schema does not list it", field)
+	}
+	for _, field := range []string{"hideDependencyDashboard", "ignoredTitlesSet"} {
+		assert.Contains(t, schema.Required, field, "always serialized, so required")
+	}
+}
+
 // TestContract_IssueSettings records the settings calls that carry the issue
 // settings (#1630), and a dashboard that applied them, against the spec.
 func TestContract_IssueSettings(t *testing.T) {
