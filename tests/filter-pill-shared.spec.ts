@@ -73,7 +73,8 @@ async function open(
   await page.setViewportSize({ width, height: 800 });
   await seed(page);
   await page.goto('/');
-  await expect(page.locator('.filter-pill').first()).toBeVisible();
+  // The bar itself, not any pill: the axe scan below includes `.mb-bar` (#5390).
+  await expect(page.locator('.mb-bar .filter-pill').first()).toBeVisible();
 }
 
 for (const width of [1280, 390, 320]) {
