@@ -2156,8 +2156,12 @@ func TestUpgradeWebhook_HookLacksAnEvent_PatchesOnceAndNeverPosts(t *testing.T) 
 
 			return
 		}
+		events := []string{"pull_request", "issues", "push"}
+		if patches > 0 {
+			events = patch.Events
+		}
 		writeJSON(t, w, []map[string]any{
-			{"id": 7, "type": "forgejo", "events": []string{"pull_request", "issues", "push"}, "config": map[string]string{"url": "https://dashboard.example/api/webhooks/forgejo/tok123"}, "active": true},
+			{"id": 7, "type": "forgejo", "events": events, "config": map[string]string{"url": "https://dashboard.example/api/webhooks/forgejo/tok123"}, "active": true},
 		})
 	})
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/hooks/7", func(w http.ResponseWriter, r *http.Request) {
