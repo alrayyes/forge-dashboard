@@ -4394,13 +4394,7 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 
 	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		// A failure already read settles the row. Anything else is unknown,
-		// never Passed from part of the list.
-		if statusFromCheckRuns(runs) == dashboard.CIFailure {
-			return dashboard.CIFailure, nil
-		}
-
-		return dashboard.CINone, err
+		return partialRunsStatus(runs, err)
 	}
 	var fromRuns dashboard.CIStatus
 	if len(runs) > 0 {
@@ -4439,6 +4433,17 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 
 	return fromRuns, nil
+}
+
+// partialRunsStatus is the row when only part of the check runs could be read.
+// A failure already read settles it. Anything else is unknown, never Passed
+// from part of the list.
+func partialRunsStatus(runs []*ghsdk.CheckRun, err error) (dashboard.CIStatus, error) {
+	if statusFromCheckRuns(runs) == dashboard.CIFailure {
+		return dashboard.CIFailure, nil
+	}
+
+	return dashboard.CINone, err
 }
 
 // maxCheckRunPages bounds allCheckRuns: 50 pages is 5000 runs, far past what a
