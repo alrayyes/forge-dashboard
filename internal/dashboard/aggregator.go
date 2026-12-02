@@ -1757,16 +1757,12 @@ type repoKey struct {
 // read the forge before the merge, still lists it. For every repo a scoped
 // refresh merged after this full one started (a larger seq), the snapshot's
 // current entries win, the repo's own row included, and so does a default
-// branch row such a refresh wrote (#5071). Every other repo takes the full
+// branch row such a refresh wrote (#5071). A repo the full refresh no longer
+// lists keeps no row (#5175). Every other repo takes the full
 // refresh's data.
 func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
-	newer := make(map[repoKey]bool)
-	for key, scopedSeq := range b.scopedSeq {
-		if scopedSeq > seq {
-			newer[key] = true
-		}
-	}
-	if len(newer) == 0 {
+	newer, unlisted := b.scopedSince(snap.Repos, seq)
+	if len(newer) == 0 && len(unlisted) == 0 {
 		return snap
 	}
 
@@ -1790,8 +1786,12 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	repos := keepRows(snap.Repos, current.Repos, newer)
 
 	snap.PullRequests, snap.Issues, snap.Repos = prs, issues, repos
+	snap.MainBranches = slices.DeleteFunc(slices.Clone(snap.MainBranches), func(m MainBranch) bool {
+		return unlisted[repoKey{m.Forge, m.FullName}]
+	})
 	for _, branch := range current.MainBranches {
-		if b.branchSeq[repoKey{branch.Forge, branch.FullName}] > seq {
+		key := repoKey{branch.Forge, branch.FullName}
+		if !unlisted[key] && b.branchSeq[key] > seq {
 			snap.MainBranches = withMainBranch(snap.MainBranches, branch.Forge, branch.FullName, &branch)
 		}
 	}
@@ -1804,6 +1804,29 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
+}
+
+// scopedSince splits the repos a scoped refresh merged after seq into those
+// the full refresh still lists, whose newer rows win, and those it no longer
+// lists, which are untracked and keep no row (#5175). A repo whose read failed
+// stays listed, carried over from the last answer.
+func (b board) scopedSince(listed []Repo, seq uint64) (newer, unlisted map[repoKey]bool) {
+	have := make(map[repoKey]bool, len(listed))
+	for _, r := range listed {
+		have[repoKey{r.Forge, r.FullName}] = true
+	}
+	newer, unlisted = make(map[repoKey]bool), make(map[repoKey]bool)
+	for key, scopedSeq := range b.scopedSeq {
+		switch {
+		case scopedSeq <= seq:
+		case have[key]:
+			newer[key] = true
+		default:
+			unlisted[key] = true
+		}
+	}
+
+	return newer, unlisted
 }
 
 // keepRows is repos with the row of each repo in newer replaced by current's.

@@ -153,3 +153,42 @@ func TestNotSlow_KeepsAForgeNeverRead(t *testing.T) {
 
 	assert.True(t, notSlow(h).NeverRead())
 }
+
+func TestKeepNewerScopedRepos_ARepoTheFullRefreshNoLongerListsLeavesEveryRow(t *testing.T) {
+	t.Parallel()
+
+	gone := repoKey{ForgeGitHub, "o/b"}
+	agg := NewAggregator(nil)
+	agg.scopedSeq[gone] = 2
+	agg.branchSeq[gone] = 2
+	read := Snapshot{
+		Forges: []ForgeHealth{{Forge: ForgeGitHub, Reachable: true}},
+		Repos:  []Repo{{Forge: ForgeGitHub, FullName: "o/a"}},
+	}
+	current := staleSnapshot(nil, nil)
+	current.PullRequests = []PullRequest{{Forge: ForgeGitHub, Repo: "o/b", Number: 1}}
+	current.Issues = []Issue{{Forge: ForgeGitHub, Repo: "o/b", Number: 2}}
+	current.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+
+	got := agg.keepNewerScopedRepos(read, current, 1)
+
+	assert.Len(t, got.Repos, 1)
+	assert.Empty(t, got.PullRequests)
+	assert.Empty(t, got.Issues)
+	assert.Empty(t, got.MainBranches, "the repository is no longer tracked")
+}
+
+func TestKeepNewerScopedRepos_AListedRepoKeepsItsNewerScopedBranchRow(t *testing.T) {
+	t.Parallel()
+
+	key := repoKey{ForgeGitHub, "o/b"}
+	agg := NewAggregator(nil)
+	agg.scopedSeq[key] = 2
+	agg.branchSeq[key] = 2
+	current := staleSnapshot(nil, nil)
+	current.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+
+	got := agg.keepNewerScopedRepos(staleSnapshot(nil, nil), current, 1)
+
+	assert.Len(t, got.MainBranches, 1)
+}
