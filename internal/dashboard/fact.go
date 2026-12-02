@@ -85,7 +85,7 @@ type Item struct {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.fetchSeq.Load()}, time.Now())
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq()}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -107,6 +107,7 @@ type factArrived struct {
 }
 
 func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
+func (c factArrived) whileOpen(map[Forge]uint64) change   { return c }
 
 func (b *board) applyFact(c factArrived, at time.Time) effects {
 	f := c.fact
