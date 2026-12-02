@@ -727,6 +727,10 @@ func (s *Service) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	// A load still in flight holds an older number, so it is dropped when it
+	// finishes instead of starting an aggregator after the stop.
+	s.applied = s.ticket.Add(1)
+
 	if s.current != nil {
 		s.current.cancel()
 	}

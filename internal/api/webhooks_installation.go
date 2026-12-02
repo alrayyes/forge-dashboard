@@ -176,10 +176,10 @@ func (h *installationHandler) storeCreated(ctx context.Context, id int64) error 
 	return nil
 }
 
-// rebuild replaces the dashboard's sources from the saved settings, and a later
-// save wins over this one if it lands first. It does so even when no source is left, so a removed or
-// suspended last installation stops being read. With no dashboard running there
-// is nothing to replace.
+// rebuild replaces the dashboard's sources from the saved settings. A later
+// save wins over this one if it lands first. It does so even when no source is
+// left, so a removed or suspended last installation stops being read. With no
+// dashboard running there is nothing to replace.
 func (h *installationHandler) rebuild(ctx context.Context) error {
 	if !h.service.Running() {
 		return nil

@@ -668,7 +668,43 @@ func TestService_EnsureFrom_LaterSaveWinsOverASlowerEarlierLoad(t *testing.T) {
 	<-loginDone
 
 	require.Eventually(t, func() bool { return len(m.Get().Forges) == 1 && m.Get().Forges[0].RepoCount == 2 }, 2*time.Second, 5*time.Millisecond)
-	require.Never(t, func() bool { return m.Get().Forges[0].RepoCount == 1 }, 200*time.Millisecond, 10*time.Millisecond)
+	require.Never(t, func() bool {
+		forges := m.Get().Forges
+
+		return len(forges) == 1 && forges[0].RepoCount == 1
+	}, 200*time.Millisecond, 10*time.Millisecond)
+}
+
+// A load still in flight when the Service is stopped (an e2e reset) must not
+// start an aggregator once it finishes.
+func TestService_EnsureFrom_LoadInFlightAtStop_IsDropped(t *testing.T) {
+	t.Parallel()
+
+	m := dashboard.NewService(time.Hour)
+	t.Cleanup(m.Stop)
+
+	inLoad := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+			close(inLoad)
+			<-release
+
+			return []dashboard.Source{&countingSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}}}, true
+		})
+	}()
+
+	<-inLoad
+	m.Stop()
+	m.Reset()
+	close(release)
+	<-done
+
+	require.False(t, m.Running(), "a load that finished after Stop started an aggregator")
 }
 
 func TestService_EnsureFrom_LoaderDeclines_KeepsTheRunningAggregator(t *testing.T) {
