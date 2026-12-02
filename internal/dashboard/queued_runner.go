@@ -39,6 +39,10 @@ const (
 	// a failure.
 	queuedUnreachableRetry  = 5 * time.Minute
 	queuedUnreachableGiveUp = time.Hour
+	// queuedForgeUnanswered and queuedRepoUnread are what a given-up action
+	// says never came.
+	queuedForgeUnanswered = "The forge didn't answer. Try again in a moment."
+	queuedRepoUnread      = "The repository couldn't be read. Try again in a moment."
 	// queuedMinWait keeps the scheduler from spinning when the store can't
 	// save an item that is due.
 	queuedMinWait = time.Second
@@ -195,9 +199,10 @@ type queuedRun struct {
 }
 
 // runQueued decides one due action and records the result. The order is the
-// safety argument: a forge still limited, down or slow is waited out, a pull
-// request that is gone or changed is skipped with the reason, and only a
-// pull request that still needs the action gets it.
+// safety argument: a forge still limited, down or slow is waited out, as are
+// rows that are not from this read, a pull request that is gone or changed is
+// skipped with the reason, and only a pull request that still needs the action
+// gets it.
 func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedAction) {
 	now := a.now()
 	if until, limited := RateLimitedUntil(run.snap, q.Forge, now); limited {
@@ -211,16 +216,22 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 
 		return
 	}
-	// A slow forge's rows are held from an earlier read. Its actions stay open
-	// to a person, who can see their age; this runs with nobody looking, and a
-	// skip is final.
-	if !ClaimOf(ClaimAction, health, true).ActionsOpen || health.Cause == ForgeCauseSlow {
-		a.retryUnreachableQueued(ctx, q)
+	// A slow forge's rows, and those kept over a failed read, are from an
+	// earlier one. Its actions stay open to a person; this runs with nobody
+	// looking, and a skip is final.
+	if !ClaimOf(ClaimAction, health, true).ActionsOpen || health.Cause == ForgeCauseSlow || health.rowsHeld {
+		a.retryQueued(ctx, q, queuedForgeUnanswered)
 
 		return
 	}
 	if !QueueableAction(q.Action) {
 		a.finishQueued(ctx, q, QueuedFailed, ActionNotMergeable, "This action can't be queued.")
+
+		return
+	}
+
+	if repoUnread(run.snap, health, q) {
+		a.retryQueued(ctx, q, queuedRepoUnread)
 
 		return
 	}
@@ -358,12 +369,25 @@ func (a *Aggregator) refusedQueued(ctx context.Context, q QueuedAction, action P
 	a.finishQueued(ctx, q, QueuedFailed, refusal.Code, refusal.Message)
 }
 
-// retryUnreachableQueued waits a few minutes for a forge that didn't answer at
-// the reset, and gives up an hour after the action first came due.
-func (a *Aggregator) retryUnreachableQueued(ctx context.Context, q QueuedAction) {
+// repoUnread reports whether the latest read left out q's repository, so its
+// pull request being unchanged or missing says nothing. A repo no installation
+// listed while one of them failed may be that installation's.
+func repoUnread(snap Snapshot, health ForgeHealth, q QueuedAction) bool {
+	for _, r := range snap.Repos {
+		if r.Forge == q.Forge && r.FullName == q.Repo {
+			return r.pullsUnread
+		}
+	}
+
+	return len(health.FailedInstallations) > 0
+}
+
+// retryQueued waits a few minutes for a read that didn't come at the reset, and
+// gives up an hour after the action first came due, saying gaveUp.
+func (a *Aggregator) retryQueued(ctx context.Context, q QueuedAction, gaveUp string) {
 	now := a.now()
 	if now.Sub(q.FirstDueAt) >= queuedUnreachableGiveUp {
-		a.finishQueued(ctx, q, QueuedFailed, ActionUnknown, "The forge didn't answer. Try again in a moment.")
+		a.finishQueued(ctx, q, QueuedFailed, ActionUnknown, gaveUp)
 
 		return
 	}

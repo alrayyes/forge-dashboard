@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.11](https://github.com/alrayyes/forge-dashboard/compare/v9.149.10...v9.149.11) (2026-12-01)
+
+
+### Bug Fixes
+
+* don't decide queued actions on old rows ([#5420](https://github.com/alrayyes/forge-dashboard/issues/5420)) ([9c5c9c5](https://github.com/alrayyes/forge-dashboard/commit/9c5c9c5f4a2968819ec794a728c30053adcaf34e)), closes [#5143](https://github.com/alrayyes/forge-dashboard/issues/5143)
+
 ## [9.149.10](https://github.com/alrayyes/forge-dashboard/compare/v9.149.9...v9.149.10) (2026-12-01)
 
 

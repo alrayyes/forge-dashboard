@@ -227,6 +227,10 @@ slow the action stays queued and is tried again, for up to an hour after it
 first came due. The buttons on those rows still work for you: you can see how
 old they are, and nobody is looking when a queued action runs.
 
+The same holds for other rows kept from an earlier read: those of a forge whose
+server error isn't shown yet, and those of a repository or GitHub App
+installation that couldn't be read.
+
 ## Troubleshooting a false unreachable banner
 
 The banner says a forge is unreachable when its fetch failed with no answer, and
