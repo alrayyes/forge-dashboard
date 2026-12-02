@@ -441,8 +441,9 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, con
 // replaces the hook (a POST, then a DELETE of every old copy of ours, then one
 // more listing); it also removes copies left by a replacement whose delete
 // failed. If the PATCH worked but the read-back or the replacement failed, it
-// reports the error, and the hourly retry repeats the PATCH and the
-// replacement for as long as the failure lasts.
+// reports the error, and the retry repeats the PATCH and the replacement for
+// as long as the failure lasts. While the forge also keeps failing the
+// DELETE, each retry adds a hook.
 func (c *Client) UpgradeWebhook(ctx context.Context, owner, name, targetURL, secret string) (bool, error) {
 	u, err := url.Parse(targetURL)
 	if err != nil {
