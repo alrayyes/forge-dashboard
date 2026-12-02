@@ -21,6 +21,25 @@ type QueuedActionStore interface {
 	RenovateAuthors(ctx context.Context) ([]string, error)
 }
 
+// QueuedActionScoper is optionally implemented by a QueuedActionStore that can
+// narrow itself to the instances of the self-hosted forges one Aggregator talks
+// to, so a runner for a replaced instance leaves the new one's queue alone.
+type QueuedActionScoper interface {
+	QueuedActionsScopedTo(instances map[string]string) QueuedActionStore
+}
+
+// scopeQueuedActions narrows store to the instances of the self-hosted sources,
+// when it can be.
+func scopeQueuedActions(store QueuedActionStore, sources []Source) QueuedActionStore {
+	scoper, ok := store.(QueuedActionScoper)
+	instances := instancesOf(sources)
+	if !ok || len(instances) == 0 {
+		return store
+	}
+
+	return scoper.QueuedActionsScopedTo(instances)
+}
+
 // queuedActionsConfig is nil on an Aggregator that never called
 // EnableQueuedActions.
 type queuedActionsConfig struct {

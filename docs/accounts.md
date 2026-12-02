@@ -475,6 +475,17 @@ Settings, with or without a disconnect first, it deletes these for Forgejo:
 So nothing armed or queued on one instance acts on a repository of the same name
 on another. Going back doesn't restore them. GitHub's choices aren't touched.
 
+Work already under way for the old instance leaves the choices on the new one
+alone: auto-merge and queued actions are matched to the instance they were made
+on, and a hook check that ran for the old instance doesn't count against a
+repository of the same name on the new one. Branch auto-update and the other
+choices listed above are cleared at the move, but a pass already running at that
+moment can still read what was saved after it.
+
+The webhook token and secret stay the same, so a hook still set up on the old
+instance can send deliveries. They're ignored when they provably come from
+another instance; see [Webhooks](webhooks.md).
+
 The same instance keeps them all, whichever account you use. Capitals in the
 scheme and host, the default port and a trailing slash make no difference.
 Another host, scheme, port or path is another instance.

@@ -267,6 +267,17 @@ func (s *GenericSource) EnsureWebhook(ctx context.Context, owner, name, targetUR
 	return nil
 }
 
+// Instance implements InstanceHost by asking the underlying client, and is
+// empty for a client of a hosted forge.
+func (s *GenericSource) Instance() string {
+	host, ok := s.client.(InstanceHost)
+	if !ok {
+		return ""
+	}
+
+	return host.Instance()
+}
+
 // UpgradeWebhook implements WebhookUpgrader at the Source level by delegating
 // to the underlying client, the same shape EnsureWebhook uses.
 func (s *GenericSource) UpgradeWebhook(ctx context.Context, owner, name, targetURL, secret string) (bool, error) {

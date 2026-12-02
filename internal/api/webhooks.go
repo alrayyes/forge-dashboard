@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
@@ -98,17 +99,8 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
 
-		secret, err := store.WebhookSecretFor(r.Context(), token)
-		if errors.Is(err, settings.ErrNotFound) {
-			slog.Warn("webhook token unknown", "forge", forge, "event", event, "delivery", delivery)
-			writeJSON(w, http.StatusNotFound, errorBody("unknown webhook token"))
-
-			return
-		}
-		if err != nil {
-			slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
-
+		secret, ok := webhookSecret(w, r, store, forge, token, event, delivery)
+		if !ok {
 			return
 		}
 
@@ -134,6 +126,9 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 			return
 		}
+		if ignoreOtherInstance(r.Context(), w, store, service, forge, d) {
+			return
+		}
 
 		if d.FullName != "" {
 			if err := store.RecordWebhookDelivery(r.Context(), string(forge), d.FullName); err != nil {
@@ -143,6 +138,69 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 		acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
 	}
+}
+
+// webhookSecret looks up the secret of the path token, answering the request
+// itself when there is none to use.
+func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store, forge dashboard.Forge, token, event, delivery string) (string, bool) {
+	secret, err := store.WebhookSecretFor(r.Context(), token)
+	if errors.Is(err, settings.ErrNotFound) {
+		slog.Warn("webhook token unknown", "forge", forge, "event", event, "delivery", delivery)
+		writeJSON(w, http.StatusNotFound, errorBody("unknown webhook token"))
+
+		return "", false
+	}
+	if err != nil {
+		slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
+		writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
+
+		return "", false
+	}
+
+	return secret, true
+}
+
+// ignoreOtherInstance answers a delivery from another instance than the saved
+// one, so its sender doesn't retry, and keeps nothing of it. It reports whether
+// it did.
+func ignoreOtherInstance(ctx context.Context, w http.ResponseWriter, store *settings.Store, service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) bool {
+	if !fromAnotherInstance(ctx, store, service, forge, d) {
+		return false
+	}
+	slog.Warn("webhook from another instance ignored", "forge", forge, "event", d.Event, "delivery", d.ID)
+	w.WriteHeader(http.StatusNoContent)
+
+	return true
+}
+
+// fromAnotherInstance reports whether d provably names another self-hosted
+// instance than the one in use. The token and secret survive a move to another
+// instance, so a hook still set up on the old one passes the signature check,
+// and a same-named repository there must not count as the new one's.
+//
+// A delivery writes repository addresses from the instance's own root URL,
+// which needn't be the address the dashboard dials (a container name, plain
+// http behind a proxy). So the delivery's address is compared with both the
+// saved one and the page address the instance itself gave that repository on
+// the board, and it is another instance's only when it matches neither. With no
+// address in the delivery, no such repository on the board yet, or a failed
+// lookup, nothing proves it came from elsewhere and it is let through.
+func fromAnotherInstance(ctx context.Context, store *settings.Store, service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) bool {
+	if forge != dashboard.ForgeForgejo || d.Instance == "" {
+		return false
+	}
+	from := settings.InstanceIdentity(d.Instance)
+	saved, err := store.SavedForgejoInstance(ctx)
+	if err != nil || saved == "" || from == saved {
+		return false
+	}
+	page, listed := service.RepoPage(forge, d.FullName)
+	if !listed {
+		return false
+	}
+	own, found := strings.CutSuffix(strings.TrimRight(page, "/"), "/"+d.FullName)
+
+	return found && settings.InstanceIdentity(own) != from
 }
 
 // acknowledgeDelivery answers a verified delivery and starts the refresh it

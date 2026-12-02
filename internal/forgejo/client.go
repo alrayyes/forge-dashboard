@@ -435,6 +435,11 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, con
 	return nil
 }
 
+// Instance implements dashboard.InstanceHost: the address this client talks to.
+func (c *Client) Instance() string {
+	return c.instanceURL
+}
+
 // UpgradeWebhook implements dashboard.WebhookUpgrader: one hooks listing, and
 // a PATCH only when this app's hook is switched off or lacks an event it
 // subscribes to now. When the PATCH can't add the events it lists again and

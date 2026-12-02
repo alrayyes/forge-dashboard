@@ -66,6 +66,15 @@ type Source interface {
 	Forge() Forge
 }
 
+// InstanceHost is implemented by a Source whose forge is a self-hosted
+// instance, and answers its address. What the app remembers about one
+// instance's repositories (a hook visited, a choice armed) is no news about
+// another's, so a caller that remembers such things scopes them by it. Checked
+// by type assertion, like RepoRefresher.
+type InstanceHost interface {
+	Instance() string
+}
+
 // RepoRefresher is implemented by a Source that can refresh just one
 // named repository instead of its whole configured scope — checked via
 // a type assertion, the same optional-capability pattern RateLimiter

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,6 +41,7 @@ type WebhookCredentialSource interface {
 type WebhookUpgrades struct {
 	mu         sync.Mutex
 	logged     map[Forge]string
+	instances  map[Forge]string // forge -> the instance the keys below were made on
 	next       map[string]time.Time
 	outcomes   map[string]WebhookOutcome
 	rewritten  map[string]string // repo key -> fingerprint of the secret it was rewritten with
@@ -60,6 +63,7 @@ func NewWebhookUpgrades(jitter time.Duration) *WebhookUpgrades {
 		outcomes:   make(map[string]WebhookOutcome),
 		rewritten:  make(map[string]string),
 		logged:     make(map[Forge]string),
+		instances:  make(map[Forge]string),
 		jitter:     jitter,
 		retryAfter: DefaultWebhookRetryAfter,
 		now:        time.Now,
@@ -86,6 +90,34 @@ func (w *WebhookUpgrades) claimRetry(key string) bool {
 	w.next[key] = now.Add(w.retryAfter)
 
 	return true
+}
+
+// scopeTo says which instance forge's keys are about from now on. Moving to
+// another one forgets everything held for the forge, so a repository of the new
+// instance that has the old one's name isn't skipped for the retry wait, or
+// shown the old one's refusal. The forge's first instance only records itself.
+func (w *WebhookUpgrades) scopeTo(forge Forge, instance string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	was, known := w.instances[forge]
+	w.instances[forge] = instance
+	if !known || was == instance {
+		return
+	}
+	ofForge := func(key string) bool { return keyIsOf(key, forge) }
+	maps.DeleteFunc(w.next, func(key string, _ time.Time) bool { return ofForge(key) })
+	maps.DeleteFunc(w.outcomes, func(key string, _ WebhookOutcome) bool { return ofForge(key) })
+	maps.DeleteFunc(w.rewritten, func(key string, _ string) bool { return ofForge(key) })
+	delete(w.logged, forge)
+}
+
+// keyIsOf reports whether key, one of the "|"-joined forms this record uses,
+// is about forge. The repository is always last and a secret fingerprint is
+// hex, so neither can be mistaken for a forge's name.
+func keyIsOf(key string, forge Forge) bool {
+	parts := strings.Split(key, "|")
+
+	return slices.Contains(parts[:len(parts)-1], string(forge))
 }
 
 // noteOriginProblem reports whether problem is news for forge: it differs from
@@ -178,6 +210,7 @@ func (a *Aggregator) startWebhookUpgrade(snap Snapshot) {
 // is unreachable or out of REST budget is left for a later refresh. A repo the
 // forge refused is asked again only after the retry wait, never in a burst.
 func (a *Aggregator) runWebhookUpgrade(cfg *webhookUpgradeConfig, snap Snapshot) {
+	a.scopeHookRecord(cfg.state)
 	healthy := healthyForges(snap)
 	originProblem := WebhookOriginProblem(cfg.origin)
 	cfg.state.prune(snap, healthy, originProblem)
@@ -214,6 +247,15 @@ func (a *Aggregator) runWebhookUpgrade(cfg *webhookUpgradeConfig, snap Snapshot)
 	}
 	if rewriteFP != "" {
 		a.recordRotation(cfg, snap, ledger, rewriteFP)
+	}
+}
+
+// scopeHookRecord tells state which instance each self-hosted source talks to.
+func (a *Aggregator) scopeHookRecord(state *WebhookUpgrades) {
+	for _, src := range a.sources {
+		if host, ok := src.(InstanceHost); ok {
+			state.scopeTo(src.Forge(), host.Instance())
+		}
 	}
 }
 
