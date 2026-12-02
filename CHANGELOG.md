@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.12](https://github.com/alrayyes/forge-dashboard/compare/v9.149.11...v9.149.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** list the required checks when none has reported ([#5441](https://github.com/alrayyes/forge-dashboard/issues/5441)) ([7294f33](https://github.com/alrayyes/forge-dashboard/commit/7294f3361331f3dff58894839436eeb3375b8c07)), closes [#5160](https://github.com/alrayyes/forge-dashboard/issues/5160)
+
 ## [9.149.11](https://github.com/alrayyes/forge-dashboard/compare/v9.149.10...v9.149.11) (2026-12-01)
 
 
