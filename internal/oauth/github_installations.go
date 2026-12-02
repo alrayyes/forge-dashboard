@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 // ErrNotConnected means no GitHub account is linked, so there is no user token
@@ -121,33 +122,113 @@ func (g *GitHub) Account(ctx context.Context) (string, error) {
 	return g.readAccount(ctx, token)
 }
 
+// loginFailureTTL is how long a failed login lookup is remembered, so saves
+// during a GitHub outage don't each repeat a slow failing request.
+const loginFailureTTL = 15 * time.Second
+
+// loginFailure is a lookup that failed, for the connection generation it was
+// made under: a new link or a disconnect makes it stale.
+type loginFailure struct {
+	gen int
+	at  time.Time
+	set bool
+}
+
+// loginFlight is the one lookup in flight. Callers that arrive meanwhile wait
+// for its answer instead of asking GitHub again.
+type loginFlight struct {
+	gen   int
+	done  chan struct{}
+	login string
+}
+
 // Login is the linked account's login, or "" when none is linked or GitHub
 // can't be asked. It is asked once and remembered until the account changes,
-// so reading Settings doesn't spend the user's rate limit.
+// so reading Settings doesn't spend the user's rate limit. A failed ask is
+// remembered for loginFailureTTL, and callers meeting at the same moment share
+// one ask.
 func (g *GitHub) Login(ctx context.Context) string {
 	if g == nil {
 		return ""
 	}
 
-	g.mu.Lock()
-	known, gen := g.login, g.gen
-	g.mu.Unlock()
-
+	known, flight, lead := g.joinLogin()
 	if known != "" {
 		return known
 	}
 
-	login, err := g.Account(ctx)
-	if err != nil {
+	if flight == nil {
 		return ""
 	}
 
+	if !lead {
+		select {
+		case <-flight.done:
+			return flight.login
+		case <-ctx.Done():
+			return ""
+		}
+	}
+
+	login, err := g.Account(ctx)
+	g.endLogin(ctx, flight, login, err)
+
+	return flight.login
+}
+
+// joinLogin answers from memory, or hands back the lookup to wait for, or to
+// run when lead is true. All three empty means a lookup failed a moment ago.
+func (g *GitHub) joinLogin() (known string, flight *loginFlight, lead bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if g.gen == gen {
+	if g.login != "" {
+		return g.login, nil, false
+	}
+
+	if f := g.loginFailed; f.set && f.gen == g.gen && g.clock().Sub(f.at) < loginFailureTTL {
+		return "", nil, false
+	}
+
+	if g.loginFlight != nil && g.loginFlight.gen == g.gen {
+		return "", g.loginFlight, false
+	}
+
+	g.loginFlight = &loginFlight{gen: g.gen, done: make(chan struct{})}
+
+	return "", g.loginFlight, true
+}
+
+// endLogin records the lookup's outcome and wakes the callers waiting on it. A
+// lookup cut short by its own caller says nothing about GitHub, so it isn't
+// remembered as a failure.
+func (g *GitHub) endLogin(ctx context.Context, flight *loginFlight, login string, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.loginFlight == flight {
+		g.loginFlight = nil
+	}
+
+	if err == nil && g.gen == flight.gen {
 		g.login = login
 	}
 
-	return login
+	if err != nil && ctx.Err() == nil {
+		g.loginFailed = loginFailure{gen: flight.gen, at: g.clock(), set: true}
+	}
+
+	if err == nil {
+		flight.login = login
+	}
+
+	close(flight.done)
+}
+
+func (g *GitHub) clock() time.Time {
+	if g.now != nil {
+		return g.now()
+	}
+
+	return time.Now()
 }
