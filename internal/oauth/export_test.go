@@ -1,6 +1,12 @@
 package oauth
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // SetClock replaces the clock the login lookup's failure memory reads.
 func (g *GitHub) SetClock(now func() time.Time) { g.now = now }
+
+// SetAccount replaces the login lookup's request to GitHub.
+func (g *GitHub) SetAccount(f func(context.Context) (string, error)) { g.account = f }
