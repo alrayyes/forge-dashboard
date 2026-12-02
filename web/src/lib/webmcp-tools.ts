@@ -233,7 +233,7 @@ async function failure(res: Response): Promise<string> {
 // nothing else. The summary is already redacted by the server; the list is a
 // second lock, so a field added to the endpoint later (a token, say) stays out
 // until it is added here.
-const SETTINGS_FIELDS: (keyof Schema<'SettingsSummary'>)[] = [
+export const SETTINGS_FIELDS: (keyof Schema<'SettingsSummary'>)[] = [
   'githubUsername',
   'githubTokenSet',
   'githubAppInstallationId',
@@ -241,12 +241,18 @@ const SETTINGS_FIELDS: (keyof Schema<'SettingsSummary'>)[] = [
   'forgejoUrl',
   'forgejoUsername',
   'forgejoTokenSet',
+  'forgejoOAuthConfigured',
+  'forgejoOAuthConnected',
+  'githubOAuthConfigured',
+  'githubOAuthConnected',
+  'githubLogin',
   'webhookConfigured',
   'renovateRebaseLabel',
   'renovateAuthors',
   'hideDependencyDashboard',
   'ignoredTitles',
   'ignoredTitleCounts',
+  'forgejoSkippedAvatarHosts',
   'theme',
   'timezone',
 ];
