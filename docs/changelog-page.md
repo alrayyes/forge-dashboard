@@ -12,7 +12,7 @@ exactly the releases the running version was built from, so the footer version
 and the newest entry agree. The notes are Markdown, drawn with the same renderer
 as pull request descriptions: a bold scope shows bold, raw HTML stays text, and
 only `http(s)` and `mailto` links are links. A heading in a release's notes
-shows as an `h3`, so the release title is the only `h2` in its card, and a line
+becomes level three, so the release title is the only `h2` in its card, and a line
 starting with two hashes that isn't a release heading stays in the notes. A card
 shows a release's first 100 entries, with a button for the rest, so one huge
 release can't flood the page. A link labelled with a pull request number or a
