@@ -136,7 +136,7 @@ One refresh without a token costs:
   one more for every further 100 of either. Forks and archived repositories are
   listed but not read, so they don't add these two
 - for each open pull request, one for its check runs and one for its commit
-  statuses
+  statuses, and one more for every further 100 check runs
 
 The statuses are read beside the check runs, so a failed status can't hide
 behind runs that passed. A pull request with a failed check run skips that read,
@@ -468,7 +468,7 @@ a new read can't skip the question of whether it can be conditional.
 | File                                       | Calls | Reads                                                                                                                                                                                                                 | Conditional                       |
 | ------------------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | `internal/github/cancel_run.go`            | 3     | The queued and the running workflow runs of a commit, then the jobs of each, only while a check is running, and the completed runs, only when a finished job names a run not yet known                                | Yes                               |
-| `internal/github/client.go`                | 22    | Hooks, repository, pull requests, files, issues, commits, check runs, statuses, runs, branch protection and rules, jobs, and installation and user repository lists                                                   | Yes, all but the job log download |
+| `internal/github/client.go`                | 21    | Hooks, repository, pull requests, files, issues, commits, check runs, statuses, runs, branch protection and rules, jobs, and installation and user repository lists                                                   | Yes, all but the job log download |
 | `internal/github/commit_statuses.go`       | 1     | The commit statuses of a commit, for the checks list                                                                                                                                                                  | Yes                               |
 | `internal/github/dependabot_ack.go`        | 2     | Comments and comment reactions                                                                                                                                                                                        | Yes                               |
 | `internal/github/job_log.go`               | 2     | One job's log, then its download                                                                                                                                                                                      | No, a log is never cached         |

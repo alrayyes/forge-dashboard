@@ -4376,18 +4376,13 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 		return dashboard.CINone, nil
 	}
 
-	checkRunsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", checkRunsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{
-		PerPage: perPage,
-	})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return dashboard.CINone, c.restError(ctx, http.MethodGet, checkRunsPath, err)
+		return dashboard.CINone, err
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, checkRunsPath, runsResp)
 	var fromRuns dashboard.CIStatus
-	if len(runs.CheckRuns) > 0 {
-		fromRuns = statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs.CheckRuns))
+	if len(runs) > 0 {
+		fromRuns = statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs))
 		if fromRuns == dashboard.CIFailure {
 			return fromRuns, nil
 		}
@@ -4400,7 +4395,7 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 		refused := c.restError(ctx, http.MethodGet, statusPath, err)
 		// Runs that haven't passed still describe the row. Passing ones
 		// alone don't prove the commit passed.
-		if len(runs.CheckRuns) > 0 && fromRuns != dashboard.CISuccess {
+		if len(runs) > 0 && fromRuns != dashboard.CISuccess {
 			return fromRuns, nil
 		}
 
@@ -4408,7 +4403,7 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
 	fromStatuses := statusFromCombinedState(combined.GetState())
-	if len(runs.CheckRuns) == 0 {
+	if len(runs) == 0 {
 		return fromStatuses, nil
 	}
 	// GitHub calls a commit with no statuses "pending".
@@ -4417,6 +4412,28 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 
 	return fromRuns, nil
+}
+
+// allCheckRuns is every check run of sha. GitHub caps a page at 100, so a
+// commit with more takes one more request for each further 100 (#5415).
+func (c *Client) allCheckRuns(ctx context.Context, owner, name, sha string) ([]*ghsdk.CheckRun, error) {
+	path := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
+	var all []*ghsdk.CheckRun
+	opts := &ghsdk.ListCheckRunsOptions{}
+	opts.PerPage = perPage
+	for {
+		slog.Debug("github request", "method", http.MethodGet, "url", path, "page", opts.Page)
+		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, opts)
+		if err != nil {
+			return nil, c.restError(ctx, http.MethodGet, path, err)
+		}
+		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+		all = append(all, runs.CheckRuns...)
+		if resp.NextPage == 0 {
+			return all, nil
+		}
+		opts.Page = resp.NextPage
+	}
 }
 
 func statusFromCheckRuns(runs []*ghsdk.CheckRun) dashboard.CIStatus {
@@ -4663,18 +4680,13 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 // legacy commit statuses. Beside check runs the statuses are not read when the
 // row's rollup counted none (#5101).
 func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) ([]dashboard.Check, error) {
-	checkRunsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", checkRunsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{
-		PerPage: perPage,
-	})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return nil, asClientError(c.restError(ctx, http.MethodGet, checkRunsPath, err))
+		return nil, asClientError(err)
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, checkRunsPath, runsResp)
-	if len(runs.CheckRuns) > 0 {
-		checks := make([]dashboard.Check, 0, len(runs.CheckRuns))
-		for _, r := range runs.CheckRuns {
+	if len(runs) > 0 {
+		checks := make([]dashboard.Check, 0, len(runs))
+		for _, r := range runs {
 			checks = append(checks, dashboard.Check{
 				Name:  r.GetName(),
 				State: checkStateFromRun(r),
@@ -4687,7 +4699,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 				CompletedAt:        runTime(r.CompletedAt),
 			})
 		}
-		c.addFailureDetail(ctx, owner, name, runs.CheckRuns, checks)
+		c.addFailureDetail(ctx, owner, name, runs, checks)
 		c.attachRuns(ctx, owner, name, sha, checks)
 
 		return c.withStatuses(ctx, owner, name, sha, checks), nil
