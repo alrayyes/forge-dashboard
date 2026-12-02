@@ -17,11 +17,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Every caller of rebuildSources (the GitHub and Forgejo sign-in callbacks, the
-// GitHub App's Setup URL) runs it after a save, when nothing else will rebuild.
-// A browser that has left by then mustn't stop it.
-func TestRebuildSources_ARequestThatHasLeft_StillBuildsFromWhatWasSaved(t *testing.T) {
-	t.Parallel()
+func rebuildFixture(t *testing.T) (Deps, *atomic.Pointer[settings.Credentials]) {
+	t.Helper()
 
 	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
 	require.NoError(t, err)
@@ -46,9 +43,35 @@ func TestRebuildSources_ARequestThatHasLeft_StillBuildsFromWhatWasSaved(t *testi
 		},
 	}
 
+	return deps, &built
+}
+
+// rebuildSources keeps the caller's deadline: a disconnect bounds the removal
+// and its rebuild together, and the rebuild holds the service's lock while it
+// reads.
+func TestRebuildSources_ACallersDeadlineThatHasPassed_StopsTheRead(t *testing.T) {
+	t.Parallel()
+
+	deps, built := rebuildFixture(t)
+	late, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+
+	rebuildSources(late, deps)
+
+	assert.Nil(t, built.Load())
+}
+
+// The sign-in callbacks and the Setup URL rebuild after a save, when nothing
+// else will. A browser that has left by then mustn't stop it, so they detach
+// the request's context.
+func TestRebuildSources_ADetachedRequestThatHasLeft_StillBuildsFromWhatWasSaved(t *testing.T) {
+	t.Parallel()
+
+	deps, built := rebuildFixture(t)
 	gone, leave := context.WithCancel(t.Context())
 	leave()
-	rebuildSources(gone, deps)
+
+	rebuildSources(context.WithoutCancel(gone), deps)
 
 	got := built.Load()
 	require.NotNil(t, got, "the sources weren't rebuilt")
