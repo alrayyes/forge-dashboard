@@ -16,4 +16,9 @@ export {
   takeInstallReturn,
   takeRevokeUnconfirmed,
 } from './return.js';
-export { FORGE_NAMES, type Forge } from './state.js';
+export { default as SignInCheck } from './SignInCheck.svelte';
+export {
+  FORGE_NAMES,
+  type Forge,
+  warnForgejoChoices,
+} from './state.js';
