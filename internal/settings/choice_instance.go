@@ -95,21 +95,40 @@ func (s *Store) SavedForgejoInstance(ctx context.Context) (string, error) {
 	return InstanceIdentity(address), nil
 }
 
-// rememberSavedInstance records the saved Forgejo address as the instance of
-// the choices already stored, for a database from before choice_instances.
+// rememberSavedInstance runs at startup. It records the saved Forgejo address
+// as the instance of the choices already stored, for a database from before
+// choice_instances. When one is already recorded and isn't the saved address
+// (a release rolled back, the link moved, then upgraded again), the Forgejo
+// choices are dropped and the saved address recorded, in one transaction.
 func (s *Store) rememberSavedInstance(ctx context.Context) error {
-	instance, err := s.SavedForgejoInstance(ctx)
+	var address string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE((SELECT forgejo_url FROM settings WHERE id = 1), '')`,
+	).Scan(&address)
 	if err != nil {
-		return err
+		return fmt.Errorf("settings: read the saved instance: %w", err)
 	}
-	if instance == "" {
+	if address == "" {
 		return nil
 	}
 
-	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO choice_instances (forge, instance) VALUES (?, ?) ON CONFLICT (forge) DO NOTHING`,
-		forgejoForge, instance)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		return fmt.Errorf("settings: remember the saved instance: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO choice_instances (forge, instance) VALUES (?, ?) ON CONFLICT (forge) DO NOTHING`,
+		forgejoForge, InstanceIdentity(address))
+	if err != nil {
+		return fmt.Errorf("settings: remember the saved instance: %w", err)
+	}
+	if err := moveForgejoChoices(ctx, tx, address); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("settings: remember the saved instance: %w", err)
 	}
 

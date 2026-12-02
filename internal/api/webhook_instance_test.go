@@ -110,3 +110,14 @@ func TestForgejoWebhook_ForARepositoryTheBoardDoesNotKnow_IsProcessed(t *testing
 	assert.Equal(t, http.StatusNoContent, forgejoDeliveryFrom(t, srvURL, token, secret, "https://git.example.com/alrayyes/tempus-fugit"))
 	assert.True(t, deliveryRecorded(t, settings), "nothing says it is from another instance, so it is not dropped")
 }
+
+// Right after a move the board can still list the repository at the old page
+// address. A delivery under the saved address is the saved instance's own.
+func TestForgejoWebhook_FromTheSavedAddress_IsProcessedWhateverPageAddressTheBoardHolds(t *testing.T) {
+	t.Parallel()
+
+	srvURL, token, secret, settings := replacedInstanceServer(t, "https://new.example.com", "https://old.example.com/alrayyes/tempus-fugit")
+
+	assert.Equal(t, http.StatusNoContent, forgejoDeliveryFrom(t, srvURL, token, secret, "https://new.example.com/alrayyes/tempus-fugit"))
+	assert.True(t, deliveryRecorded(t, settings), "a delivery from the saved instance is not dropped on a stale board")
+}

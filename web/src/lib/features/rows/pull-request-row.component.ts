@@ -1,12 +1,17 @@
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells } from './index.js';
+
+vi.mock('svelte', async (original) => {
+  const real = await original<typeof import('svelte')>();
+  return { ...real, unmount: vi.fn(real.unmount) };
+});
 
 // A pull request row is drawn whole, into the row element the board builds,
 // with what the board builds by hand put in as it is drawn. Some of its nodes
@@ -506,8 +511,8 @@ test('prune lets go of a row that left the page, and only that one', () => {
 
 test('destroy lets go of every row', () => {
   const pull = draw({ status, stack }, {}, phone);
-  const issue = document.body.appendChild(node('row'));
-  cells.drawIssueRow(issue, {
+  const issue = cells.drawIssueRow(document.body, {
+    rowKey: 'github/demo-owner/demo-repo#1',
     item,
     logoUrl: undefined,
     triggerId: 'details-trigger-y',
@@ -523,10 +528,11 @@ test('destroy lets go of every row', () => {
     onLabelClick: () => {},
     onOpenLinked: () => {},
   });
-  expect(issue.childElementCount).toBeGreaterThan(0);
+  vi.mocked(unmount).mockClear();
 
   cells.destroy();
 
   expect(pull.row.childElementCount).toBe(0);
-  expect(issue.childElementCount).toBe(0);
+  expect(unmount).toHaveBeenCalledTimes(2);
+  expect(issue.isConnected).toBe(true);
 });
