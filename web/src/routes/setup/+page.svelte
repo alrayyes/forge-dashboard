@@ -42,7 +42,7 @@
   // so it is read again at the moment of asking.
   let check = $state<SignInCheck>();
   const choicesWarning = $derived(
-    warnForgejoChoices(facts?.forgejo.choices, instanceUrl),
+    warnForgejoChoices(facts?.forgejo.choices, instanceUrl, "Signing in to"),
   );
   async function mayAuthorize(): Promise<boolean> {
     try {

@@ -286,18 +286,27 @@ test('Save asks before another Forgejo instance deletes its choices: Cancel send
   expect(puts).toEqual([]);
 
   // The same instance, spelled another way, asks nothing.
+  // Each wait is on the PUT's own answer, since an earlier Saved still shows.
+  const saved = () =>
+    page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === '/api/v1/settings' &&
+        r.request().method() === 'PUT',
+    );
   await address.fill('HTTPS://Git.Example.com:443/');
+  const first = saved();
   await save.click();
-  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await first;
   expect(puts).toHaveLength(1);
 
   await address.fill('https://other.example.com');
   await save.click();
   await page.clock.fastForward(500);
+  const second = saved();
   await page
     .getByRole('button', { name: 'Save and delete the choices' })
     .click();
-  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await second;
   expect(puts).toHaveLength(2);
 });
 
