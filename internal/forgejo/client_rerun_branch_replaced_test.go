@@ -142,3 +142,44 @@ func TestRerunFailedDefaultBranchChecks_ACutShortJobListDoesNotSettleARun(t *tes
 
 	assert.Empty(t, s.rerunsSeen())
 }
+
+// Forgejo grades a run with both a cancelled and a failed job as cancelled, so
+// a rerun looks inside a cancelled run for the failed job.
+func TestRerunFailedDefaultBranchChecks_RestartsTheFailedJobOfACancelledRun(t *testing.T) {
+	t.Parallel()
+	s := &branchRerunServer{runs: []map[string]any{workflowRun(1, 1, "ci.yaml", "cancelled")}}
+	client := s.startWithJobs(t, map[int][]map[string]any{
+		1: {job(101, "failure"), job(102, "cancelled")},
+	})
+
+	require.NoError(t, rerunBranch(t, client))
+
+	assert.Equal(t, []string{"101"}, s.rerunsSeen())
+}
+
+func TestRerunFailedDefaultBranchChecks_LeavesAReplacedCancelledRunWithAFailedJobAlone(t *testing.T) {
+	t.Parallel()
+	s := &branchRerunServer{runs: []map[string]any{
+		workflowRun(1, 1, "ci.yaml", "cancelled"),
+		workflowRun(2, 2, "ci.yaml", "success"),
+	}}
+	client := s.startWithJobs(t, map[int][]map[string]any{
+		1: {job(101, "failure"), job(102, "cancelled")},
+	})
+
+	assertNothingToRerunOnBranch(t, rerunBranch(t, client))
+
+	assert.Empty(t, s.rerunsSeen())
+}
+
+func TestRerunFailedDefaultBranchChecks_ACancelledRunWithNoFailedJobIsNothingToRerun(t *testing.T) {
+	t.Parallel()
+	s := &branchRerunServer{runs: []map[string]any{workflowRun(1, 1, "ci.yaml", "cancelled")}}
+	client := s.startWithJobs(t, map[int][]map[string]any{
+		1: {job(101, "success"), job(102, "cancelled")},
+	})
+
+	assertNothingToRerunOnBranch(t, rerunBranch(t, client))
+
+	assert.Empty(t, s.rerunsSeen())
+}
