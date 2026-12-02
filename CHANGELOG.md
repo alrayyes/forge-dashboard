@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.18](https://github.com/alrayyes/forge-dashboard/compare/v9.149.17...v9.149.18) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** read every page of a commit's check runs ([#5455](https://github.com/alrayyes/forge-dashboard/issues/5455)) ([3a92ee2](https://github.com/alrayyes/forge-dashboard/commit/3a92ee2873eb7373a28a778af460895b7dded511)), closes [#5415](https://github.com/alrayyes/forge-dashboard/issues/5415)
+
 ## [9.149.17](https://github.com/alrayyes/forge-dashboard/compare/v9.149.16...v9.149.17) (2026-12-02)
 
 
