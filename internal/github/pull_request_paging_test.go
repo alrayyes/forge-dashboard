@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -171,4 +172,27 @@ func TestFetch_AFailedFullPullRequestRead_NamesTheRepoFailed(t *testing.T) {
 	require.Len(t, result.FailedRepos, 1)
 	assert.Equal(t, "alrayyes/a", result.FailedRepos[0].FullName)
 	assert.True(t, result.FailedRepos[0].PullRequests)
+	assert.True(t, result.FailedRepos[0].Issues, "the repo is left out whole, so its issues are kept as they were")
+	assert.True(t, result.FailedRepos[0].MainBranch, "and so is its main branch row")
+}
+
+func TestFetch_Incremental_AFailedFullPullRequestRead_IsFetchedAgainNextPoll(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a", "b")
+	client := s.client()
+	client.Fetch(t.Context())
+	// "a" is pushed to, says it has pull requests the empty page doesn't
+	// hold, and the full read of them fails (the stub has no such repository).
+	s.pushedAt["a"] = "2026-02-01T00:00:00Z"
+	s.pullTotal = map[string]int{"a": 3}
+	client.Fetch(dashboard.WithIncremental(t.Context()))
+	s.reset()
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	// The stub also logs the repo's own full read as an empty batch.
+	require.NotEmpty(t, s.batches, "the repo that failed is fetched again, not skipped as unchanged")
+	assert.Equal(t, []string{"a"}, s.batches[0])
+	assert.Equal(t, []string{"alrayyes/b"}, result.Unchanged)
 }

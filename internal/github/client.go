@@ -3308,9 +3308,15 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		probes = c.checkWebhooks(ctx, tracked)
 	}
 	issuesByRepo := c.reconcileIssues(ctx, fetched, since != nil)
+	// Before the issue state and stamps are saved: a repo whose pull requests
+	// could not be read in full must look unread, so the next poll fetches it
+	// again instead of skipping it as unchanged.
+	fetched, incompletePulls := c.completePullRequests(ctx, fetched)
+	for _, name := range incompletePulls {
+		delete(issuesByRepo, name)
+	}
 	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
 	c.recordStamps(plan, keysOf(issuesByRepo))
-	fetched, incompletePulls := c.completePullRequests(ctx, fetched)
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
 		Forge:            dashboard.ForgeGitHub,
@@ -3384,18 +3390,21 @@ func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo
 }
 
 // withFailedPullRequests adds the repos whose pull requests could not be read
-// in full to failed, unless one is named there already.
+// in full to failed, unless one is named there already. The whole repo is
+// left out of the poll, so all three of its parts are flagged.
 func withFailedPullRequests(failed []dashboard.FailedRepo, names []string) []dashboard.FailedRepo {
 	for _, name := range names {
 		named := false
 		for i := range failed {
 			if failed[i].FullName == name {
 				failed[i].PullRequests = true
+				failed[i].Issues = true
+				failed[i].MainBranch = true
 				named = true
 			}
 		}
 		if !named {
-			failed = append(failed, dashboard.FailedRepo{FullName: name, PullRequests: true})
+			failed = append(failed, dashboard.FailedRepo{FullName: name, PullRequests: true, Issues: true, MainBranch: true})
 		}
 	}
 
