@@ -156,7 +156,8 @@ once the row is gone. Each slice is one pull request:
    (`list-layout.ts`), which the board draws by hand. Next the page buttons
    (`ListPager.svelte`), which find their own focus. Then the group headings
    (`GroupHeading.svelte`), which the board still draws one at a time. Then the
-   list component.
+   stacks (`StackGroup.svelte`), drawn the same way, with the board's rows put
+   into them. Then the list component.
 
 Focus is kept by today's re-finding code until slice 8.
 

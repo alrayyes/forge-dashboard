@@ -1,16 +1,18 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Each row's contents are one component, and so is a group's
-// heading. The board still builds a pull request row's actions, wait chip, queue
-// button and the status block's fix button by hand, and hands them over to be
-// put into the row as it is drawn.
+// rows (#5182). Each row's contents are one component, and so are a group's
+// heading and a stack's list. The board still builds a pull request row's
+// actions, wait chip, queue button and the status block's fix button by hand,
+// and hands them over to be put into the row as it is drawn.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import GroupHeading from './GroupHeading.svelte';
 import IssueRow from './IssueRow.svelte';
+import type { StackRow } from './list-layout.js';
 import PullRequestRow from './PullRequestRow.svelte';
 import { type RowLayout, rowNotes } from './place-notes.js';
+import StackGroup from './StackGroup.svelte';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
 export { default as ListPager } from './ListPager.svelte';
@@ -68,6 +70,34 @@ export function createRowCells(
       const part = mount(GroupHeading, { target: list, props });
       // Let go of when the heading leaves the page.
       keep(list.querySelector(':scope > h3:last-of-type') as HTMLElement, part);
+    },
+    /** Draws a stack at the end of `list`, with the row `build` makes for each
+     * member. A member the filters left out is dimmed, and says so. */
+    drawStack<
+      T extends ComponentProps<typeof StackGroup>['members'][number]['item'],
+    >(
+      list: HTMLElement,
+      members: StackRow<T>[],
+      build: (item: T) => HTMLElement,
+    ) {
+      const part = mount(StackGroup, { target: list, props: { members } });
+      const stack = list.querySelector(
+        ':scope > ul.stack-group:last-of-type',
+      ) as HTMLElement;
+      // Let go of when the stack leaves the page.
+      keep(stack, part);
+      members.forEach((member, i) => {
+        const row = build(member.item);
+        if (!member.matched) {
+          // Kept so the stack stays whole, but not what was asked for.
+          row.classList.add('stack-dim');
+          const why = document.createElement('span');
+          why.className = 'sr-only';
+          why.textContent = "Doesn't match the filters.";
+          row.querySelector('.title-cell')?.appendChild(why);
+        }
+        stack.children[i].appendChild(row);
+      });
     },
     /** Draws the whole of a pull request row into `row`, with what the board
      * built, and puts its moving nodes where `layout` wants them. Hands back
