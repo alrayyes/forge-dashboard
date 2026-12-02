@@ -289,3 +289,40 @@ func TestSetupGet_WhenInstallationsCannotBeListed_ListsTheSavedOnes(t *testing.T
 		{ID: 200, AccountLogin: "acme-org", Saved: true, Suspended: false},
 	}, listed)
 }
+
+// The board reads the saved state, so a suspension GitHub no longer reports
+// has to be lifted there too, or the board keeps skipping the installation
+// until the next sign-in.
+func TestSetupGet_ASuspensionGitHubNoLongerLists_IsLiftedInTheSavedState(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+
+	c.setupInstallations(t)
+
+	saved, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, saved, 1)
+	assert.Equal(t, settingspkg.InstallationConnected, saved[0].Status)
+	assert.True(t, saved[0].Enabled)
+}
+
+func TestSetupGet_WhenInstallationsCannotBeListed_KeepsTheSavedSuspension(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+	c.gh.lists(http.StatusBadGateway)
+
+	c.setupInstallations(t)
+
+	saved, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, saved, 1)
+	assert.Equal(t, settingspkg.InstallationSuspended, saved[0].Status)
+}

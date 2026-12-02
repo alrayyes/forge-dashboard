@@ -280,7 +280,8 @@ and signs you in from there. You don't need the setup page for it.
   they can't be read, **Check again** retries and saves them, and the card says
   if they still can't. After a server restart, sign in again instead. A
   suspended installation reads **Suspended** and isn't listed as installed:
-  lift the suspension on GitHub, then sign in again. While GitHub can't be
+  lift the suspension on GitHub, then open the setup page or **Check again**: the
+  next read GitHub answers lifts it, with no new sign-in. While GitHub can't be
   asked, the card lists no installation as connected, and one stored as
   suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
@@ -402,8 +403,9 @@ and puts focus on that input. The page holds no copy of those rules.
   the Setup URL page starts reading the new installation at once, with no
   restart. Running it again for an installation you already have changes
   nothing but its account name: a suspended or disabled one stays that way.
-  Signing in once GitHub no longer lists it as suspended lifts the suspension,
-  and so does GitHub's `unsuspend` webhook. Installation webhooks, where they
+  Signing in, or a setup read once GitHub no longer lists it as suspended, lifts
+  the suspension, and so does GitHub's `unsuspend` webhook. Installation
+  webhooks, where they
   [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
   current: an installation removed on GitHub drops its row, and a suspended one
   is skipped until the suspension is lifted.

@@ -303,8 +303,8 @@ the dashboard takes the dashboard's webhook URL and secret, and the dashboard
 doesn't show you them. So it isn't told when an installation is removed or
 suspended on GitHub: that installation stays in the list and fails to read.
 One that was already suspended when sign-in saved it is skipped instead. After
-you lift the suspension on GitHub, choose **Sign in again** under **Settings,
-Connections**, and the dashboard reads it.
+you lift the suspension on GitHub, choose **Check again** under **Settings,
+Connections** (or sign in again), and the dashboard reads it.
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
 clear the field and save. Then restart the dashboard and reload Settings before
