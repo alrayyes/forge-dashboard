@@ -1,10 +1,10 @@
 <script lang="ts" generics="T">
-  // A pull request row's contents: the repository, the title with its labels,
-  // closing and referenced issues and release details, the author, times and
-  // status cell, the arrow and a stacked row's band. The row element itself
-  // stays the board's. Some of these nodes move with the width of the list
-  // (place-notes.ts). No text between the elements, as the row's grid and flex
-  // cells expect.
+  // A pull request row: its element, with the key the live updates find it
+  // by, and the repository, the title with its labels, closing and referenced
+  // issues and release details, the author, times and status cell, the arrow
+  // and a stacked row's band. Some of these nodes move with the width of the
+  // list (place-notes.ts). No text between the elements, as the row's grid and
+  // flex cells expect.
   import type { ComponentProps } from "svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
@@ -22,6 +22,7 @@
   type StatusProps = ComponentProps<typeof StatusCell>;
 
   let {
+    rowKey,
     item,
     logoUrl,
     titleHover,
@@ -42,6 +43,8 @@
     ...title
   }: Omit<TitleProps, "item"> &
     Omit<StatusProps, "item"> & {
+      /** The key the board finds the row by, in `data-pr-key`. */
+      rowKey: string;
       item: RepoProps["item"] &
         TitleProps["item"] &
         TimesProps["item"] &
@@ -63,7 +66,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<RepositoryCell {item} {logoUrl} {titleHover} /><div
+{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -91,4 +94,4 @@
       {review}
     /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
         class="stack-info"
-      ><StackLines {...stack} /></div></div>{/if}{/if}
+      ><StackLines {...stack} /></div></div>{/if}</div>{/if}

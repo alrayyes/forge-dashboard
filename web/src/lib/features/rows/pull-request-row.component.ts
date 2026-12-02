@@ -13,9 +13,9 @@ vi.mock('svelte', async (original) => {
   return { ...real, unmount: vi.fn(real.unmount) };
 });
 
-// A pull request row is drawn whole, into the row element the board builds,
-// with what the board builds by hand put in as it is drawn. Some of its nodes
-// then move between its cells with the width of the list.
+// A pull request row is drawn whole, its element included, with what the board
+// builds by hand put in as it is drawn. Some of its nodes then move between its
+// cells with the width of the list.
 
 const cells = createRowCells({
   ago: (iso) => `at ${iso.slice(8, 10)}`,
@@ -96,17 +96,15 @@ function draw(
   built: Partial<Built> = {},
   layout: Layout = wide,
 ) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  document.body.appendChild(row);
   const opened: string[] = [];
   const picked: string[] = [];
   const linked: [number, string][] = [];
   const pipelines: Element[] = [];
   const comments: string[] = [];
   const slots = cells.drawPullRequestRow(
-    row,
+    document.body,
     {
+      rowKey: 'github/demo-owner/demo-repo#7',
       item,
       logoUrl: undefined,
       triggerId: 'details-trigger-x',
@@ -147,6 +145,7 @@ function draw(
     { wait: null, actions: [], queue: null, fix: null, ...built },
     layout,
   );
+  const { row } = slots;
   return { row, slots, opened, picked, linked, pipelines, comments };
 }
 
@@ -210,6 +209,14 @@ test('draws the whole row into its element at once, with no text between', () =>
     .flatMap((el) => [...el.childNodes])
     .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent);
   expect(stray).toEqual([]);
+});
+
+test('draws the row element with the key the board finds it by', () => {
+  const { row } = draw();
+
+  expect(row.parentElement).toBe(document.body);
+  expect(classes(row)).toEqual(['row']);
+  expect(row.dataset.prKey).toBe('github/demo-owner/demo-repo#7');
 });
 
 test('hands back the title cell and the status cell', () => {
@@ -500,17 +507,18 @@ test('prune lets go of a row that left the page, and only that one', () => {
   // Moved once more, so nodes are away from where they were drawn.
   cells.placeNotes(gone.row, phone);
   cells.placeNotes(gone.row, wide);
+  vi.mocked(unmount).mockClear();
 
   gone.row.remove();
   cells.prune();
 
-  // The band is put after what Svelte takes down, and goes with the row.
-  expect([...gone.row.children].flatMap(classes)).toEqual(['stack-band']);
+  expect(unmount).toHaveBeenCalledTimes(1);
   expect(kept.row.childElementCount).toBe(4);
+  expect(kept.row.isConnected).toBe(true);
 });
 
 test('destroy lets go of every row', () => {
-  const pull = draw({ status, stack }, {}, phone);
+  draw({ status, stack }, {}, phone);
   const issue = cells.drawIssueRow(document.body, {
     rowKey: 'github/demo-owner/demo-repo#1',
     item,
@@ -532,7 +540,6 @@ test('destroy lets go of every row', () => {
 
   cells.destroy();
 
-  expect(pull.row.childElementCount).toBe(0);
   expect(unmount).toHaveBeenCalledTimes(2);
   expect(issue.isConnected).toBe(true);
 });
