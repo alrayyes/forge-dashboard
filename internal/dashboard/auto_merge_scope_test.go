@@ -77,13 +77,19 @@ func TestService_QueuedActions_AreScopedToTheInstanceTheSourcesTalkTo(t *testing
 	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
 }
 
-type emptyLister struct {
-	dashboard.AutoUpdateBranchLister
-}
+// emptyLister answers every call of the interface with nothing, since the
+// aggregator the service starts calls them from its own goroutine.
+type emptyLister struct{}
 
 func (emptyLister) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
 	return nil, nil
 }
+
+func (emptyLister) PullRequestAutoUpdates(context.Context) (map[string]bool, error) { return nil, nil }
+func (emptyLister) ForgetPullRequestAutoUpdates(context.Context, []string) error    { return nil }
+func (emptyLister) RenovateRebaseLabel(context.Context) (string, error)             { return "", nil }
+
+func (emptyLister) RenovateAuthors(context.Context) ([]string, error) { return nil, nil }
 
 type scopingLister struct {
 	dashboard.AutoUpdateBranchLister

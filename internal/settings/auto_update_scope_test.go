@@ -56,3 +56,19 @@ func TestStore_AutoUpdateBranchScopedToAReplacedInstance_NeitherListsNorForgetsT
 	assert.NotContains(t, all, pr)
 	assert.NotContains(t, all, gitHubPR)
 }
+
+// A database from before choice_instances has no instance on record, so a pass
+// for a recorded instance can't claim what is saved.
+func TestStore_AutoUpdateBranchScopedToWithNoRecordedInstance_ListsNothingOfThatForge(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	require.NoError(t, store.EnableAutoUpdateBranch(ctx, "forgejo", "me/a"))
+	require.NoError(t, store.EnableAutoUpdateBranch(ctx, "github", "me/a"))
+
+	scoped := store.AutoUpdateBranchScopedTo(map[string]string{"forgejo": "https://old.example.com"})
+	repos, err := scoped.AutoUpdateBranchRepos(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, repos, settings.WebhookDeliveryKey("forgejo", "me/a"))
+	assert.Contains(t, repos, settings.WebhookDeliveryKey("github", "me/a"))
+}
