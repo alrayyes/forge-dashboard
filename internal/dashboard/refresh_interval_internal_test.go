@@ -117,7 +117,7 @@ func TestKeepNewerScopedRepos_AFullRefreshDoesNotWriteBackAMarkAScopedRefreshCle
 	started := staleSnapshot(&at, &at)
 	cleared := staleSnapshot(nil, &at)
 
-	got := agg.keepNewerScopedRepos(started, cleared, 1)
+	got := agg.keepNewerScopedRepos(started, cleared, 1, goneRepos(started.Repos, nil))
 
 	assert.Nil(t, got.Repos[1].StaleSince, "the scoped refresh landed after this full one started")
 }
@@ -129,7 +129,7 @@ func TestKeepNewerScopedRepos_TakesTheFullRefreshsRowForARepoNoScopedRefreshTouc
 	agg := NewAggregator(nil)
 	agg.scopedSeq[repoKey{ForgeGitHub, "o/a"}] = 2
 
-	got := agg.keepNewerScopedRepos(staleSnapshot(&at, &at), staleSnapshot(nil, nil), 1)
+	got := agg.keepNewerScopedRepos(staleSnapshot(&at, &at), staleSnapshot(nil, nil), 1, goneRepos(nil, nil))
 
 	assert.NotNil(t, got.Repos[1].StaleSince)
 }
@@ -152,4 +152,43 @@ func TestNotSlow_KeepsAForgeNeverRead(t *testing.T) {
 	h := ForgeHealth{Forge: ForgeForgejo, Reachable: true, Cause: ForgeCauseSlow}
 
 	assert.True(t, notSlow(h).NeverRead())
+}
+
+func TestKeepNewerScopedRepos_ARepoTheFullRefreshNoLongerListsLeavesEveryRow(t *testing.T) {
+	t.Parallel()
+
+	gone := repoKey{ForgeGitHub, "o/b"}
+	agg := NewAggregator(nil)
+	agg.scopedSeq[gone] = 2
+	agg.branchSeq[gone] = 2
+	read := Snapshot{
+		Forges: []ForgeHealth{{Forge: ForgeGitHub, Reachable: true}},
+		Repos:  []Repo{{Forge: ForgeGitHub, FullName: "o/a"}},
+	}
+	current := staleSnapshot(nil, nil)
+	current.PullRequests = []PullRequest{{Forge: ForgeGitHub, Repo: "o/b", Number: 1}}
+	current.Issues = []Issue{{Forge: ForgeGitHub, Repo: "o/b", Number: 2}}
+	current.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+
+	got := agg.keepNewerScopedRepos(read, current, 1, goneRepos(read.Repos, map[Forge]bool{ForgeGitHub: true}))
+
+	assert.Len(t, got.Repos, 1)
+	assert.Empty(t, got.PullRequests)
+	assert.Empty(t, got.Issues)
+	assert.Empty(t, got.MainBranches, "the repository is no longer tracked")
+}
+
+func TestKeepNewerScopedRepos_AListedRepoKeepsItsNewerScopedBranchRow(t *testing.T) {
+	t.Parallel()
+
+	key := repoKey{ForgeGitHub, "o/b"}
+	agg := NewAggregator(nil)
+	agg.scopedSeq[key] = 2
+	agg.branchSeq[key] = 2
+	current := staleSnapshot(nil, nil)
+	current.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+
+	got := agg.keepNewerScopedRepos(staleSnapshot(nil, nil), current, 1, goneRepos(staleSnapshot(nil, nil).Repos, map[Forge]bool{ForgeGitHub: true}))
+
+	assert.Len(t, got.MainBranches, 1)
 }
