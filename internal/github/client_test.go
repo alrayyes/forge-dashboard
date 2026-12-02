@@ -16,6 +16,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
+	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -5122,6 +5123,8 @@ type branchDeletionServer struct {
 	deleteErr int
 	deleted   []string
 	branches  []string
+	// recorder, when set, receives the client's request log.
+	recorder requestlog.Recorder
 	// headUsers and baseUsers are the open pull requests answered to a list
 	// filtered by head or by base; listErr fails the list.
 	headUsers []map[string]any
@@ -5207,6 +5210,10 @@ func (b *branchDeletionServer) start(t *testing.T) *github.Client {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+
+	if b.recorder != nil {
+		return github.NewClient("test-token", "", srv.URL, b.recorder)
+	}
 
 	return github.NewClient("test-token", "", srv.URL)
 }
@@ -5451,4 +5458,26 @@ func TestUpgradeWebhook_HookSwitchedOff_PatchesItActive(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, updated)
 	assert.Equal(t, 1, patches)
+}
+
+// A refused branch read has to reach the request log with its status and rate
+// limit headers, like every other forge call.
+func TestDeletePullRequestBranch_ARefusedBranchReadIsRecordedWithItsStatus(t *testing.T) {
+	t.Parallel()
+
+	rec := &fakeRecorder{}
+	srv := &branchDeletionServer{pr: pullRequestFrom("alrayyes/a", "feat/x"), branchErr: http.StatusForbidden, recorder: rec}
+	client := srv.start(t)
+
+	got := client.DeletePullRequestBranch(t.Context(), "alrayyes", "a", 5)
+
+	assert.Equal(t, dashboard.BranchDeletion{Outcome: dashboard.BranchDeleteFailed}, got)
+	var read []requestlog.Entry
+	for _, e := range rec.all() {
+		if e.Endpoint == "/repos/alrayyes/a/branches/feat/x" {
+			read = append(read, e)
+		}
+	}
+	require.Len(t, read, 1)
+	assert.Equal(t, http.StatusForbidden, read[0].StatusCode)
 }
