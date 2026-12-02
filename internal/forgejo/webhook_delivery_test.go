@@ -114,3 +114,18 @@ func TestReadDelivery(t *testing.T) {
 		})
 	}
 }
+
+func TestReadDelivery_InstanceIsTheRepositoryAddressWithoutItsOwnPath(t *testing.T) {
+	t.Parallel()
+
+	read := func(body string) string {
+		return forgejo.ReadDelivery(http.Header{}, []byte(body)).Instance
+	}
+
+	assert.Equal(t, "https://git.example.com",
+		read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://git.example.com/me/a"}}`))
+	assert.Equal(t, "https://example.com/forge",
+		read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://example.com/forge/me/a/"}}`), "a path the instance lives under stays")
+	assert.Empty(t, read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"}}}`), "no address says nothing")
+	assert.Empty(t, read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://git.example.com/other"}}`), "an address that isn't the repository's says nothing")
+}

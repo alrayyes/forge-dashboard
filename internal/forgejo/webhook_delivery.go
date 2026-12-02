@@ -3,6 +3,7 @@ package forgejo
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -14,6 +15,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	id, event := WebhookDelivery(h)
 	d := dashboard.Delivery{ID: id, Event: event, Action: readAction(body), Class: dashboard.EventClassOther}
 	d.Owner, d.Name, d.FullName = readRepository(body)
+	d.Instance = readInstance(body)
 	d.PullRequest = readPullRequest(body)
 	if d.PullRequest != 0 {
 		d.Closed = d.Action == "closed"
@@ -46,6 +48,7 @@ func readAction(body []byte) string {
 type payloadRepository struct {
 	FullName string `json:"full_name"`
 	Name     string `json:"name"`
+	HTMLURL  string `json:"html_url"`
 	Owner    struct {
 		Login string `json:"login"`
 	} `json:"owner"`
@@ -60,13 +63,39 @@ type payloadRepository struct {
 // that, so a body with a repository key, whatever it holds, is never narrowed
 // to another one.
 func readRepository(body []byte) (owner, name, fullName string) {
+	r, ok := readPayloadRepository(body)
+	if !ok {
+		return "", "", ""
+	}
+
+	return r.Owner.Login, r.Name, r.FullName
+}
+
+// readInstance is the address of the Forgejo instance the body's repository
+// lives on: its page address without the repository's own path. Empty when the
+// body names no repository in full or no page address, in which case the
+// delivery can't be told from any other instance's.
+func readInstance(body []byte) string {
+	r, ok := readPayloadRepository(body)
+	if !ok || r.HTMLURL == "" {
+		return ""
+	}
+	instance, found := strings.CutSuffix(strings.TrimRight(r.HTMLURL, "/"), "/"+r.FullName)
+	if !found {
+		return ""
+	}
+
+	return instance
+}
+
+func readPayloadRepository(body []byte) (payloadRepository, bool) {
 	var p struct {
 		Repository  json.RawMessage `json:"repository"`
 		PriorStatus string          `json:"prior_status"`
 		Run         json.RawMessage `json:"run"`
 	}
 	if err := json.Unmarshal(body, &p); err != nil {
-		return "", "", ""
+		return payloadRepository{}, false
 	}
 	raw := p.Repository
 	if raw == nil && p.PriorStatus != "" {
@@ -74,19 +103,19 @@ func readRepository(body []byte) (owner, name, fullName string) {
 			Repository json.RawMessage `json:"repository"`
 		}
 		if err := json.Unmarshal(p.Run, &run); err != nil {
-			return "", "", ""
+			return payloadRepository{}, false
 		}
 		raw = run.Repository
 	}
 	var r payloadRepository
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return "", "", ""
+		return payloadRepository{}, false
 	}
 	if r.FullName == "" || r.Name == "" || r.Owner.Login == "" {
-		return "", "", ""
+		return payloadRepository{}, false
 	}
 
-	return r.Owner.Login, r.Name, r.FullName
+	return r, true
 }
 
 // readPullRequest is the number of the pull request the body is about, or 0.

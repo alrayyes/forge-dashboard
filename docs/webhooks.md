@@ -270,6 +270,18 @@ which is read from that payload only. A delivery that names no repo (the
 initial "ping", most concretely) falls back to a full refresh instead, so every
 event type still results in _something_ refreshing either way.
 
+The token and secret stay the same when you link another Forgejo instance, so a
+hook still set up on the old one would pass the check. Such a delivery is
+answered and then ignored, so it records nothing, settles no pull request and
+refreshes nothing, when two things hold: its repository address is on another
+instance than both the saved one and the page address the saved instance gave
+that repository, and the board lists that repository. Forgejo writes those
+addresses from its own root URL, which can differ from the address you saved (a
+container name, or plain HTTP behind a proxy), so a delivery matching either is
+kept. A delivery for a repository the board doesn't list yet is kept as well,
+because nothing proves where it came from. To cut the old hooks off for good,
+delete them on the old instance.
+
 A single push sends several deliveries within a moment: the push itself, the
 pull request update, and a check suite for each CI system. Refreshing the repo
 once per delivery would fetch the same data several times over, so the
