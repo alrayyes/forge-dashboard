@@ -4200,13 +4200,21 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		// CanManageWebhooks stays false: an unauthenticated, username-only
 		// listing has no credential to manage anything with.
 		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL()})
+		// A failed list is not an empty one: naming the repo lets the
+		// aggregator keep its earlier rows and mark it stale (#1194).
+		failed := dashboard.FailedRepo{FullName: fullName}
 		prs, err := c.listOpenPullRequestsREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list pull requests failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.PullRequests = true
 		}
 		issues, err := c.listOpenIssuesREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list issues failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.Issues = true
+		}
+		if failed.PullRequests || failed.Issues {
+			result.FailedRepos = append(result.FailedRepos, failed)
 		}
 		result.PullRequests = append(result.PullRequests, prs...)
 		result.Issues = append(result.Issues, issues...)
@@ -4337,6 +4345,14 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.restClient.Issues.ListByRepo(ctx, owner, name, opts)
 		if err != nil {
+			// 410 is GitHub's answer for a repo with issues switched off: an
+			// empty list, not a failure worth keeping stale rows for.
+			if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && statusCodeOf(errResp.Response) == http.StatusGone {
+				_ = c.restError(ctx, http.MethodGet, path, err) // records the request
+
+				return nil, nil
+			}
+
 			return nil, c.restError(ctx, http.MethodGet, path, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
@@ -4410,6 +4426,11 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
 	fromStatuses := statusFromCombinedState(combined.GetState())
 	if len(runs) == 0 {
+		// GitHub calls a commit with no statuses "pending": no CI at all.
+		if combined.GetTotalCount() == 0 {
+			return dashboard.CINone, nil
+		}
+
 		return fromStatuses, nil
 	}
 	// GitHub calls a commit with no statuses "pending".

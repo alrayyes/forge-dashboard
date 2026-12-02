@@ -127,7 +127,10 @@ one request after another, and GitHub limits those requests per address instead
 of per account (see [Accounts](accounts.md#credentials)). The limit is small:
 [GitHub's REST limits page](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 gives 60 requests an hour without a credential. So a token suits any account with
-more than a few repositories.
+more than a few repositories. When that limit (or any other error) stops the
+read of a repository's pull requests or issues, the dashboard keeps that
+repository's last rows and marks it stale, as it does with a token, instead of
+showing it as having nothing open.
 
 One refresh without a token costs:
 
@@ -525,7 +528,8 @@ already going again, and the job list doesn't say which jobs depend on which,
 so no rerun can be known to leave the next one alone. An instance older than
 17 gets no `POST`. On a default branch there is no pull request to find. Its
 runs are listed, and the jobs of a run listed as running are read to grade it,
-as for the Main branches row.
+as for the Main branches row. The jobs of each cancelled run that wasn't replaced
+are then listed to see whether one failed.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,

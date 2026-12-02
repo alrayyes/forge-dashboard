@@ -77,7 +77,8 @@ One Go binary serves all of it. `web/` builds to static files that
   the row. It makes every row element itself. What the list holds, in order
   (rows, whole stacks and groups), is worked out by `list-layout.ts`, which also
   finds the page holding a row. `Stacks.pagesOf` splits it into pages, and the
-  page makes the elements for it. The page buttons under a list are a
+  page makes the elements for it, except a group's heading and the note under
+  it, which are `GroupHeading.svelte`. The page buttons under a list are a
   component, `ListPager.svelte`: a button stays as the page changes, and focus
   moves only from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one

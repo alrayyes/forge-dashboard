@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.149.15](https://github.com/alrayyes/forge-dashboard/compare/v9.149.14...v9.149.15) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** rerun a failed job inside a cancelled default branch run ([#5448](https://github.com/alrayyes/forge-dashboard/issues/5448)) ([ec4d2eb](https://github.com/alrayyes/forge-dashboard/commit/ec4d2eb1eee9ef28df6e7278ca25ba6c1ca00dde)), closes [#5313](https://github.com/alrayyes/forge-dashboard/issues/5313)
+
+## [9.149.14](https://github.com/alrayyes/forge-dashboard/compare/v9.149.13...v9.149.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** read the branch before a deletion through the client ([#5445](https://github.com/alrayyes/forge-dashboard/issues/5445)) ([3bf590b](https://github.com/alrayyes/forge-dashboard/commit/3bf590bb47edeccf1afbefa0995e2a947462abcd)), closes [#5159](https://github.com/alrayyes/forge-dashboard/issues/5159)
+
 ## [9.149.13](https://github.com/alrayyes/forge-dashboard/compare/v9.149.12...v9.149.13) (2026-12-02)
 
 

@@ -1,12 +1,13 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Each row's contents are one component. The board still builds a
-// pull request row's actions, wait chip, queue button and the status block's
-// fix button by hand, and hands them over to be put into the row as it is
-// drawn.
+// rows (#5182). Each row's contents are one component, and so is a group's
+// heading. The board still builds a pull request row's actions, wait chip, queue
+// button and the status block's fix button by hand, and hands them over to be
+// put into the row as it is drawn.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
+import GroupHeading from './GroupHeading.svelte';
 import IssueRow from './IssueRow.svelte';
 import PullRequestRow from './PullRequestRow.svelte';
 import { type RowLayout, rowNotes } from './place-notes.js';
@@ -58,6 +59,16 @@ export function createRowCells(
   }
 
   return {
+    /** Draws a group's heading, and its note if it has one, at the end of
+     * `list`. */
+    drawGroupHeading(
+      list: HTMLElement,
+      props: ComponentProps<typeof GroupHeading>,
+    ) {
+      const part = mount(GroupHeading, { target: list, props });
+      // Let go of when the heading leaves the page.
+      keep(list.querySelector(':scope > h3:last-of-type') as HTMLElement, part);
+    },
     /** Draws the whole of a pull request row into `row`, with what the board
      * built, and puts its moving nodes where `layout` wants them. Hands back
      * the two cells the board still reads. */
