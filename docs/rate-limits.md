@@ -69,18 +69,18 @@ refresh tries again.
   or it has not reported, or a repo could not be fully fetched. A repo that has
   failed to fetch for three times `REFRESH_INTERVAL` of clock time, counted from
   its first failed fetch, counts as failing for good, and stops holding the short
-  wait, so one broken repo (issues turned off, an empty repo, a token without the
-  scope) doesn't cost every other repo the saving. Its row in Settings,
-  Repositories then reads "Still failing since". A webhook-driven refresh that
-  fetches a stale repo clears the mark, which also ends its hold, unless its
-  default branch read failed, since that row is still the old one; the CI poll
-  fetches no issues and leaves it. The count belongs to the full refresh, so a
-  webhook refresh doesn't restart it: only a full refresh that fetches the repo
-  does. A restart forgets how long a repo has been failing, so the count starts
-  again. One forge being down keeps the shorter
-  wait for all of them, even a forge whose repos are all covered, until it
-  answers again. The same goes for the saved snapshot a restart starts from,
-  until a refresh has reached the forge.
+  wait, so one broken repo (a pull-request list that is gone, an empty repo, a
+  token without the scope) doesn't cost every other repo the saving. Its row in
+  Settings, Repositories then reads "Still failing since". A webhook-driven
+  refresh that fetches a stale repo clears the mark, which also ends its hold,
+  unless its default branch read failed, since that row is still the old one;
+  the CI poll fetches no issues and leaves it. The count belongs to the full
+  refresh, so a webhook refresh doesn't restart it: only a full refresh that
+  fetches the repo does. A restart forgets how long a repo has been failing, so
+  the count starts again. One forge being down keeps the shorter wait for all of
+  them, even a forge whose repos are all covered, until it answers again. The
+  same goes for the saved snapshot a restart starts from, until a refresh has
+  reached the forge.
 - **An unwatched dashboard.** While nobody is using the dashboard, the scheduled
   refresh rests. After `IDLE_AFTER` (15 minutes by default) with no signed-in
   request and no tab that is visible and in use, the schedule skips its turn
