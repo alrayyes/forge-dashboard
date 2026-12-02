@@ -32,7 +32,7 @@ func TestMCP_GetMainBranchChecks_ListsTheNewestRunOfEachWorkflow(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 
-	checks := result.StructuredContent.(map[string]any)["checks"].([]any)
+	checks := plainStructured(t, result).(map[string]any)["checks"].([]any)
 	var runs []any
 	for _, c := range checks {
 		runs = append(runs, c.(map[string]any)["runId"])
