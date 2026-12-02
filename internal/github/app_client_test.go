@@ -336,6 +336,62 @@ func TestAppClient_CommentPullRequest_WithPersonalToken_PostsAsThePersonalToken(
 	assert.Equal(t, "Bearer pat-value", commentAuth, "Dependabot only honours a user, so the comment must carry the personal token, not the App's")
 }
 
+// With an App set up and a personal token saved, every comment goes out as the
+// token's user, not only "@dependabot" ones: the owner decided that identity
+// stays (#5346). Without a token, the App posts.
+func TestAppClient_Comments_WithPersonalToken_AllPostAsTheTokenUser(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		post     func(ctx context.Context, c *github.Client) error
+		wantAuth string
+	}{
+		{"ordinary pull request comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentPullRequest(ctx, "alrayyes", "repo-one", 7, "looks good")
+		}, "Bearer pat-value"},
+		{"ordinary issue comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
+		}, "Bearer pat-value"},
+		{"dependabot issue-path comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "@dependabot rebase")
+		}, "Bearer pat-value"},
+		{"ordinary comment without a saved token", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
+		}, "token installation-token-value"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var commentAuth string
+			mux := http.NewServeMux()
+			mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(t, w, map[string]any{
+					"token":      "installation-token-value",
+					"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
+				})
+			})
+			mux.HandleFunc("/repos/alrayyes/repo-one/issues/7/comments", func(w http.ResponseWriter, r *http.Request) {
+				commentAuth = r.Header.Get("Authorization")
+				w.WriteHeader(http.StatusCreated)
+				writeJSON(t, w, map[string]any{"id": 1})
+			})
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+
+			client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+			require.NoError(t, err)
+			if tt.wantAuth == "Bearer pat-value" {
+				client.SetCommentToken("pat-value")
+			}
+
+			require.NoError(t, tt.post(t.Context(), client))
+			assert.Equal(t, tt.wantAuth, commentAuth)
+		})
+	}
+}
+
 // A GitHub App account sees the box too (#1349): its batched per-repo query is
 // a third selection of the same pull request fields.
 func TestAppClient_Fetch_ReadsWhetherRenovatesRebaseBoxIsTicked(t *testing.T) {

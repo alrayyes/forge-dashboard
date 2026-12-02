@@ -431,9 +431,11 @@ To use it:
 
 An installation always wins over a saved token
 when both are set for polling and every other action — the token stays
-saved rather than being cleared, and is used for one thing only:
-sending `@dependabot` comments, which Dependabot refuses from a GitHub
-App (see the Dependabot buttons in
-[Pull request actions](pull-request-actions.md)). Leave `GITHUB_APP_ID`
+saved rather than being cleared. The one exception is comments: every
+comment the dashboard posts on an issue or pull request, `@dependabot`
+commands and ordinary comments alike, goes out as the token's user, since
+Dependabot refuses commands from a GitHub App (see the Dependabot buttons in
+[Pull request actions](pull-request-actions.md)). With no token saved,
+comments go out as the App. Leave `GITHUB_APP_ID`
 unset and the installation ID field is greyed out; nothing else about GitHub
 credentials changes.
