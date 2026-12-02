@@ -8362,6 +8362,8 @@ components:
           queuedActions,
           readIntervalSeconds,
           recentlyStarted,
+          hideDependencyDashboard,
+          ignoredTitlesSet,
         ]
       properties:
         queuedActions:
@@ -8397,6 +8399,18 @@ components:
             "N hidden by your settings" and link to Settings; it cannot work
             that out, the issues are not sent. Always present once the
             server applies the settings; 0 when none are hidden.
+        hideDependencyDashboard:
+          type: boolean
+          description: |
+            The signed-in user's own `hideDependencyDashboard` setting, so a
+            client knows whether the Dependency Dashboard issue is left out of
+            `issues` without reading GET /api/v1/settings. Always present.
+        ignoredTitlesSet:
+          type: boolean
+          description: |
+            True when the signed-in user's ignored-titles list has at least
+            one pattern, whether or not a pattern matches anything. Always
+            present.
         firstRefreshDone:
           type: boolean
           description: |
