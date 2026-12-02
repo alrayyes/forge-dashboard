@@ -300,6 +300,7 @@ func TestSetupGet_ASuspensionGitHubNoLongerLists_IsLiftedInTheSavedState(t *test
 	c.gh.lists(0, ghInstallation(100, "octocat"))
 	c.signIn(t, "setup")
 	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+	before := c.builds.Load()
 
 	c.setupInstallations(t)
 
@@ -308,6 +309,80 @@ func TestSetupGet_ASuspensionGitHubNoLongerLists_IsLiftedInTheSavedState(t *test
 	require.Len(t, saved, 1)
 	assert.Equal(t, settingspkg.InstallationConnected, saved[0].Status)
 	assert.True(t, saved[0].Enabled)
+	assert.Equal(t, before+1, c.builds.Load(), "a change rebuilds the sources once")
+}
+
+func TestSetupGet_ASuspensionGitHubNowLists_IsMarkedInTheSavedState(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghSuspendedInstallation(100, "octocat"))
+	before := c.builds.Load()
+
+	c.setupInstallations(t)
+
+	saved, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, saved, 1)
+	assert.Equal(t, settingspkg.InstallationSuspended, saved[0].Status)
+	assert.False(t, saved[0].Enabled)
+	assert.Equal(t, before+1, c.builds.Load())
+}
+
+func TestSetupGet_WhenSavedAndListedAgree_ChangesAndRebuildsNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghSuspendedInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	before := c.builds.Load()
+
+	c.setupInstallations(t)
+
+	assert.Equal(t, before, c.builds.Load())
+}
+
+func TestSetupGet_OnlyTheInstallationThatDiffers_IsChanged(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 200, true))
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghSuspendedInstallation(200, "acme-org"))
+
+	c.setupInstallations(t)
+
+	saved, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	byID := map[int64]string{}
+	for _, in := range saved {
+		byID[in.ID] = in.Status
+	}
+	assert.Equal(t, settingspkg.InstallationConnected, byID[100])
+	assert.Equal(t, settingspkg.InstallationSuspended, byID[200])
+}
+
+func TestSetupGet_AnEmptyList_LeavesTheSavedSuspensionAlone(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SetInstallationSuspended(t.Context(), 100, true))
+	c.gh.lists(0)
+	before := c.builds.Load()
+
+	c.setupInstallations(t)
+
+	saved, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, saved, 1)
+	assert.Equal(t, settingspkg.InstallationSuspended, saved[0].Status)
+	assert.Equal(t, before, c.builds.Load())
 }
 
 func TestSetupGet_WhenInstallationsCannotBeListed_KeepsTheSavedSuspension(t *testing.T) {

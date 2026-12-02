@@ -403,8 +403,8 @@ and puts focus on that input. The page holds no copy of those rules.
   the Setup URL page starts reading the new installation at once, with no
   restart. Running it again for an installation you already have changes
   nothing but its account name: a suspended or disabled one stays that way.
-  Signing in, or a setup read once GitHub no longer lists it as suspended, lifts
-  the suspension, and so does GitHub's `unsuspend` webhook. Installation
+  Signing in, or a setup read once GitHub no longer lists it as suspended,
+  lifts the suspension, and so does GitHub's `unsuspend` webhook. Installation
   webhooks, where they
   [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
   current: an installation removed on GitHub drops its row, and a suspended one
