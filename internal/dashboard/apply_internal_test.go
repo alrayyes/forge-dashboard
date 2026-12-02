@@ -506,3 +506,41 @@ func TestApply_ARepoTrackedAgainShowsItsRowsFromTheNextFullRead(t *testing.T) {
 	assert.True(t, hasRepoB(after))
 	assert.Equal(t, map[int]string{2: "again"}, titles(after.snap.PullRequests))
 }
+
+// Its repos are not known yet, so a scoped refresh of one of them is not of a
+// repo the read dropped.
+func TestApply_AForgeStillBeingReadForTheFirstTimeDropsNoScopedRow(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.snap.Forges = nil
+	b.snap.Repos = nil
+	b.lastGood = map[Forge]time.Time{}
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{{forge: ForgeGitHub, waiting: true}}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldAfterAnUpstreamBlipKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	blip := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUpstream}}}
+	b := scopedBoard()
+	b.snap.Repos = b.snap.Repos[:1]
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{blip}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldBackOnItsBudgetKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	held := readOfA()
+	held.asked = false
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{held}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}

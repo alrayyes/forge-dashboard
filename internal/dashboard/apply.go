@@ -298,7 +298,8 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	asRead := slices.Clone(snap.PullRequests)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
-	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq, goneRepos(snap))
+	gone := goneRepos(snap.Repos, readForges)
+	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 
@@ -325,7 +326,8 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	snap := replaceForge(previous, forge, r)
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
-	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq, goneRepos(snap))
+	gone := goneRepos(snap.Repos, readForges)
+	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap

@@ -1760,8 +1760,7 @@ type repoKey struct {
 // branch row such a refresh wrote (#5071). A repo the full refresh no longer
 // lists keeps no row (#5175). Every other repo takes the full
 // refresh's data.
-func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
-	gone := goneRepos(snap)
+func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64, gone func(repoKey) bool) Snapshot {
 	newer := b.scopedSince(gone, seq)
 	if len(newer) == 0 {
 		return snap
@@ -1804,21 +1803,17 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	return snap
 }
 
-// goneRepos says which repos a full read left out although its forge answered:
-// the repo is no longer tracked (#5175). A forge that did not answer lists
-// nothing, which says nothing of its repos, so none of them is gone. Neither is
-// one the snapshot has no forge row for.
-func goneRepos(snap Snapshot) func(repoKey) bool {
-	listed := make(map[repoKey]bool, len(snap.Repos))
-	for _, r := range snap.Repos {
-		listed[repoKey{r.Forge, r.FullName}] = true
-	}
-	answered := make(map[Forge]bool, len(snap.Forges))
-	for _, h := range snap.Forges {
-		answered[h.Forge] = h.Reachable
+// goneRepos says which repos a full read left out although its forge was read:
+// the repo is no longer tracked (#5175). A forge that was held, carried over or
+// still being read lists nothing of its own, which says nothing of its repos, so
+// none of them is gone. readForges is the forges the pass really read.
+func goneRepos(listed []Repo, readForges map[Forge]bool) func(repoKey) bool {
+	have := make(map[repoKey]bool, len(listed))
+	for _, r := range listed {
+		have[repoKey{r.Forge, r.FullName}] = true
 	}
 
-	return func(key repoKey) bool { return answered[key.forge] && !listed[key] }
+	return func(key repoKey) bool { return readForges[key.forge] && !have[key] }
 }
 
 // scopedSince is the repos a scoped refresh merged after seq, but for those
