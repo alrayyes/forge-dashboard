@@ -19,10 +19,12 @@
   before the image may still hold `styles/Google/` and `styles/proselint/`;
   delete them.
 
-  `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
-  on first use. The pre-push hook runs it only when the push contains
-  Markdown, and checks just those files; `bun run lint:mechanics` and CI
-  check everything.
+  LTeX needs nothing installed beyond Docker either:
+  `scripts/lint-mechanics.sh` runs the
+  [ghcr.io/alrayyes/ltex-cli-plus](https://github.com/alrayyes/ltex-cli-plus)
+  image, pinned once in `.github/ltex/Dockerfile`, which Dependabot bumps. The
+  pre-push hook runs it only when the push contains Markdown, and checks just
+  those files; `bun run lint:mechanics` and CI check everything.
 
 - **Docker**, for `internal/forgejo`'s container-based integration test
   (real testcontainers-go, a real Forgejo instance — see its own file
