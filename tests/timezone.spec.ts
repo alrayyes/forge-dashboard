@@ -180,10 +180,13 @@ test.describe('the time zone control on Settings (#996)', () => {
   });
 
   test('choosing the browser default saves an empty name', async ({ page }) => {
+    // The preview reads CEST from the browser's own zone before the saved zone
+    // arrives, so that can't say the read is done. A saved zone that differs
+    // from the browser's can: once the preview shows it, a pick can't be
+    // overwritten by a late answer (#5396).
+    await mockSavedZone(page, 'Asia/Tokyo');
     await page.goto('/settings.html#display');
-    // Wait for the saved zone to arrive: a pick made before it does is
-    // overwritten when it lands.
-    await expect(page.locator('#timezone-preview')).toContainText('CEST');
+    await expect(page.locator('#timezone-preview')).toContainText('Asia/Tokyo');
     await page.getByLabel('Time zone').selectOption('UTC');
     await expect(page.locator('#timezone-preview')).toContainText('UTC');
 
