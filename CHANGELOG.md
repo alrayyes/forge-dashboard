@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.32](https://github.com/alrayyes/forge-dashboard/compare/v9.149.31...v9.149.32) (2026-12-02)
+
+
+### Bug Fixes
+
+* **settings:** report a save whose sources could not be rebuilt ([#5519](https://github.com/alrayyes/forge-dashboard/issues/5519)) ([ed84f1a](https://github.com/alrayyes/forge-dashboard/commit/ed84f1aec17024386fde650123abcab69941b098)), closes [#5380](https://github.com/alrayyes/forge-dashboard/issues/5380)
+
 ## [9.149.31](https://github.com/alrayyes/forge-dashboard/compare/v9.149.30...v9.149.31) (2026-12-02)
 
 
