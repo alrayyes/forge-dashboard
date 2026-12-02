@@ -301,11 +301,13 @@ test('Save asks before another Forgejo instance deletes its choices: Cancel send
 
   await address.fill('https://other.example.com');
   await save.click();
+  const confirm = page.getByRole('button', {
+    name: 'Save and delete the choices',
+  });
+  await expect(confirm).toBeVisible();
   await page.clock.fastForward(500);
   const second = saved();
-  await page
-    .getByRole('button', { name: 'Save and delete the choices' })
-    .click();
+  await confirm.click();
   await second;
   expect(puts).toHaveLength(2);
 });

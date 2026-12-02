@@ -215,7 +215,9 @@ test('a failed attempt names the cause, an unknown code gets the fallback', asyn
 }) => {
   await answerWith(page, base);
   await page.goto('/setup?error=access_denied');
-  await expect(page.getByRole('alert')).toContainText('cancelled or denied');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'cancelled or denied' }),
+  ).toBeVisible();
   await page.goto('/setup?error=something_new');
   await expect(page.getByRole('alert')).toContainText('nothing was saved');
 });
@@ -331,7 +333,9 @@ test('Forgejo: Authorize sends the address and Client ID and follows the answer'
   await page.getByLabel('Instance address').fill('https://git.example.com');
   await page.getByLabel('Client ID').fill('demo-client');
   await page.getByRole('button', { name: 'Authorize with Forgejo' }).click();
-  await expect(page.getByRole('alert')).toContainText('cancelled or denied');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'cancelled or denied' }),
+  ).toBeVisible();
   expect(sent).toEqual({
     instanceUrl: 'https://git.example.com',
     clientId: 'demo-client',
@@ -408,7 +412,9 @@ test('Forgejo: Authorize for another instance asks first, on the choices read at
   expect(sent).toEqual([]);
   await page.clock.fastForward(500);
   await page.getByRole('button', { name: 'Continue to Forgejo' }).click();
-  await expect(page.getByRole('alert')).toContainText('cancelled or denied');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'cancelled or denied' }),
+  ).toBeVisible();
   expect(sent).toHaveLength(1);
 });
 
