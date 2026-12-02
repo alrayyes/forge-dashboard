@@ -184,6 +184,40 @@ func TestSignedImageURL_ConcurrentImagesShareOneRequest(t *testing.T) {
 	assert.EqualValues(t, 1, calls.Load())
 }
 
+func TestSignedImageURL_ConcurrentImagesOfManyItemsCostOneRequestEach(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	perPath := map[string]int{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/octo/repo/issues/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		perPath[r.URL.Path]++
+		mu.Unlock()
+		writeJSON(t, w, map[string]any{"body_html": renderedBody})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client := github.NewClient("test-token", "", srv.URL)
+
+	var wg sync.WaitGroup
+	for n := 1; n <= 200; n++ {
+		for range 4 {
+			wg.Go(func() {
+				item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: n}
+				_, err := client.SignedImageURL(t.Context(), "octo", "repo", item, attachment)
+				assert.NoError(t, err)
+			})
+		}
+	}
+	wg.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	for path, calls := range perPath {
+		assert.Equal(t, 1, calls, path)
+	}
+}
+
 func TestSignedImageURL_NeverServesTheBodyPastItsLifetime(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
