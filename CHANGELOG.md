@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.14](https://github.com/alrayyes/forge-dashboard/compare/v9.149.13...v9.149.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** read the branch before a deletion through the client ([#5445](https://github.com/alrayyes/forge-dashboard/issues/5445)) ([3bf590b](https://github.com/alrayyes/forge-dashboard/commit/3bf590bb47edeccf1afbefa0995e2a947462abcd)), closes [#5159](https://github.com/alrayyes/forge-dashboard/issues/5159)
+
 ## [9.149.13](https://github.com/alrayyes/forge-dashboard/compare/v9.149.12...v9.149.13) (2026-12-02)
 
 
