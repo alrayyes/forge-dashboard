@@ -570,12 +570,14 @@ nobody gets. Type a docs, test, CI or tooling change `docs`, `test`, `ci`,
 `build` or `chore`. `scripts/check-release-type.sh` fails the commit at
 commit-msg, and in CI for each commit and for the pull request title.
 
-Name a ticket in a commit message only to close it, with `Closes #N`. A commit
-that finishes part of a ticket leaves it out: put `Refs #N` in the pull request
-description. release-please writes every `#N` in a commit body as `closes #N`
-in the release notes, `Refs` included, and GitHub closes the ticket when the
-release pull request merges. The release-please version the pinned action
-bundles has no fix for that (release-please 17.11 does).
+Name a ticket in a commit message only to close it, with `Closes #N`, one per
+line (`Closes #1, #2` renders nothing and closes nothing). A commit that
+finishes part of a ticket leaves it out: put `Refs #N` in the pull request
+description. release-please writes a trailing footer line of the form
+`Refs #N` or `Name: #N` as `closes #N` in the release notes, whatever the name,
+and GitHub closes the ticket when the release pull request merges. Prose
+mentions and a `#N` in the subject render nothing. The release-please version
+the pinned action bundles has no fix for that (release-please 17.11 does).
 `scripts/check-commit-refs.sh` fails the commit at commit-msg, and in CI for
 each commit.
 
