@@ -2201,6 +2201,11 @@ type graphqlRepo struct {
 	PullRequests  struct {
 		Nodes []graphqlPullRequest `json:"nodes"`
 	} `json:"pullRequests"`
+	// PullRequestsTotal is the repo's true open pull request count, which a
+	// batched page of itemsPerRepo can fall short of (#5425).
+	PullRequestsTotal struct {
+		TotalCount int `json:"totalCount"`
+	} `json:"pullRequestsTotal"`
 	// IssuesTotal is the repo's own true current open-issue count,
 	// queried unfiltered alongside Issues' own since-filtered delta
 	// (#381) — what mergeIssueDelta reconciles a merge against. See
@@ -2386,6 +2391,9 @@ query($cursor: String, $since: DateTime) {
             }
           }
         }
+        pullRequestsTotal: pullRequests(states: OPEN) {
+          totalCount
+        }
         issuesTotal: issues(states: OPEN) {
           totalCount
         }
@@ -2524,6 +2532,9 @@ const appRepoFieldsTemplate = `
           }
         }
       }
+    }
+    pullRequestsTotal: pullRequests(states: OPEN) {
+      totalCount
     }
     issuesTotal: issues(states: OPEN) {
       totalCount
@@ -3297,6 +3308,10 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		probes = c.checkWebhooks(ctx, tracked)
 	}
 	issuesByRepo := c.reconcileIssues(ctx, fetched, since != nil)
+	// Before the issue state and stamps are saved: a repo whose pull requests
+	// could not be read in full must look unread, so the next poll fetches it
+	// again instead of skipping it as unchanged.
+	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
 	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
 	c.recordStamps(plan, keysOf(issuesByRepo))
 
@@ -3311,6 +3326,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		result.Unchanged = plan.skipped
 		result.FailedRepos = plan.missingFrom(fetched)
 	}
+	result.FailedRepos = withFailedPullRequests(result.FailedRepos, incompletePulls)
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
@@ -3321,6 +3337,76 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
 
 	return result
+}
+
+// completePullRequests gives each repo whose open pull requests are more than
+// the batched page held all of them (#5425), the way reconcileIssues does for
+// issues. A repo whose full read fails is left out of what comes back and
+// named in the second result and dropped from issuesByRepo: a short page shown as if it were all there is
+// would drop the older rows, where a failed repo keeps its last good ones.
+func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo, issuesByRepo map[string][]dashboard.Issue) (complete []graphqlRepo, failed []string) {
+	complete = make([]graphqlRepo, len(fetched))
+	copy(complete, fetched)
+	ok := make([]bool, len(fetched))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
+	for i, r := range complete {
+		ok[i] = true
+		if len(r.PullRequests.Nodes) >= r.PullRequestsTotal.TotalCount {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			fullName := r.Owner.Login + "/" + r.Name
+			pulls, err := c.readPullRequestPages(ctx, r.Owner.Login, r.Name, fullName, "")
+			if err != nil {
+				slog.Warn("github full pull request read failed", "repo", fullName, "error", err)
+				ok[i] = false
+
+				return
+			}
+			complete[i].PullRequests.Nodes = pulls
+		}()
+	}
+	wg.Wait()
+
+	kept := complete[:0]
+	for i, r := range complete {
+		if ok[i] {
+			kept = append(kept, r)
+
+			continue
+		}
+		failed = append(failed, r.Owner.Login+"/"+r.Name)
+		delete(issuesByRepo, r.Owner.Login+"/"+r.Name)
+	}
+
+	return kept, failed
+}
+
+// withFailedPullRequests adds the repos whose pull requests could not be read
+// in full to failed, unless one is named there already. The whole repo is
+// left out of the poll, so all three of its parts are flagged.
+func withFailedPullRequests(failed []dashboard.FailedRepo, names []string) []dashboard.FailedRepo {
+	for _, name := range names {
+		named := false
+		for i := range failed {
+			if failed[i].FullName == name {
+				failed[i].PullRequests = true
+				failed[i].Issues = true
+				failed[i].MainBranch = true
+				named = true
+			}
+		}
+		if !named {
+			failed = append(failed, dashboard.FailedRepo{FullName: name, PullRequests: true, Issues: true, MainBranch: true})
+		}
+	}
+
+	return failed
 }
 
 // appendFetched adds the pull requests, issues and main branches of the repos
@@ -3846,6 +3932,10 @@ query($owner: String!, $name: String!) {
   rateLimit { cost }
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
 %[2]s
       }
@@ -3904,6 +3994,26 @@ query($owner: String!, $name: String!, $after: String!) {
         }
         createdAt
         updatedAt
+      }
+    }
+  }
+}
+`
+
+// pullRequestsPageQueryTemplate reads a repository's open pull requests a
+// page at a time (#5425): the pages after the first one repoQuery returns,
+// or all of them when $after is left out. Newest first, like the first page.
+const pullRequestsPageQueryTemplate = `
+query($owner: String!, $name: String!, $after: String) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: %[1]d, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+%[2]s
       }
     }
   }
@@ -4010,17 +4120,25 @@ const pullRequestFields = `        number
 
 var repoQuery = fmt.Sprintf(repoQueryTemplate, itemsPerRepo, pullRequestFields)
 
+var pullRequestsPageQuery = fmt.Sprintf(pullRequestsPageQueryTemplate, itemsPerRepo, pullRequestFields)
+
 type repoQueryResponse struct {
 	Repository *struct {
-		PullRequests struct {
-			Nodes []graphqlPullRequest `json:"nodes"`
-		} `json:"pullRequests"`
-		Issues graphqlIssuesPage `json:"issues"`
+		PullRequests graphqlPullRequestsPage `json:"pullRequests"`
+		Issues       graphqlIssuesPage       `json:"issues"`
 	} `json:"repository"`
 }
 
 // graphqlIssuesPage is one page of a repository's issues connection, with the
 // cursor of the page after it when there is one.
+type graphqlPullRequestsPage struct {
+	PageInfo struct {
+		HasNextPage bool   `json:"hasNextPage"`
+		EndCursor   string `json:"endCursor"`
+	} `json:"pageInfo"`
+	Nodes []graphqlPullRequest `json:"nodes"`
+}
+
 type graphqlIssuesPage struct {
 	PageInfo struct {
 		HasNextPage bool   `json:"hasNextPage"`
@@ -4097,7 +4215,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		return nil, nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
 	}
 
-	prs := c.mapPullRequests(ctx, owner, name, fullName, resp.Repository.PullRequests.Nodes)
+	pulls, err := c.allPullRequests(ctx, owner, name, fullName, resp.Repository.PullRequests)
+	if err != nil {
+		return nil, nil, err
+	}
+	prs := c.mapPullRequests(ctx, owner, name, fullName, pulls)
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))
@@ -4126,6 +4248,52 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 	}
 
 	return prs, issues, nil
+}
+
+// allPullRequests is a first page of a repository's open pull requests plus
+// every page after it: a repository with more than one page's worth must not
+// drop the older ones (#5425).
+func (c *Client) allPullRequests(ctx context.Context, owner, name, fullName string, first graphqlPullRequestsPage) ([]graphqlPullRequest, error) {
+	if !first.PageInfo.HasNextPage || first.PageInfo.EndCursor == "" {
+		return first.Nodes, nil
+	}
+	rest, err := c.readPullRequestPages(ctx, owner, name, fullName, first.PageInfo.EndCursor)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(first.Nodes, rest...), nil
+}
+
+// readPullRequestPages reads a repository's open pull requests from the page
+// after the cursor `after` (every page when it is empty), following the
+// cursors until GitHub says there are no more (#5425).
+func (c *Client) readPullRequestPages(ctx context.Context, owner, name, fullName, after string) ([]graphqlPullRequest, error) {
+	var pulls []graphqlPullRequest
+	for {
+		vars := map[string]any{"owner": owner, "name": name}
+		if after != "" {
+			vars["after"] = after
+		}
+		var page repoQueryResponse
+		if err := c.graphqlDo(ctx, pullRequestsPageQuery, vars, &page); err != nil {
+			return nil, err
+		}
+		if page.Repository == nil {
+			return nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
+		}
+		pulls = append(pulls, page.Repository.PullRequests.Nodes...)
+		info := page.Repository.PullRequests.PageInfo
+		if !info.HasNextPage || info.EndCursor == "" {
+			return pulls, nil
+		}
+		// A cursor that comes back unchanged would ask for the same page for
+		// ever: fail the read, so the repository keeps its last good list.
+		if info.EndCursor == after {
+			return nil, fmt.Errorf("%w: %s pull requests past cursor %q", errCursorStuck, fullName, after)
+		}
+		after = info.EndCursor
+	}
 }
 
 // ==== REST fallback (username only, no token) ====

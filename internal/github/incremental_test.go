@@ -31,6 +31,7 @@ type incrementalServer struct {
 	inactive   map[string]bool
 	missing    map[string]bool // repo name -> left out of the batch answer
 	probeFails bool
+	pullTotal  map[string]int // repo name -> open pull requests it reports beyond the empty page sent
 	archived   map[string]bool
 	probes     int
 	listings   int
@@ -129,9 +130,10 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			data["r"+itoa(i)] = map[string]any{
-				"pullRequests": map[string]any{"nodes": []map[string]any{}},
-				"issuesTotal":  map[string]any{"totalCount": 0},
-				"issues":       map[string]any{"nodes": []map[string]any{}},
+				"pullRequests":      map[string]any{"nodes": []map[string]any{}},
+				"pullRequestsTotal": map[string]any{"totalCount": s.pullTotal[name]},
+				"issuesTotal":       map[string]any{"totalCount": 0},
+				"issues":            map[string]any{"nodes": []map[string]any{}},
 			}
 		}
 		s.batches = append(s.batches, batch)
