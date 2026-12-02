@@ -192,17 +192,19 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 			delta = append(delta, mapIssue(fullName, i))
 		}
 
-		if !sincePoll {
+		if !sincePoll && len(delta) >= r.IssuesTotal.TotalCount {
 			// The very first poll (or any poll made with no since at
 			// all) already asked for everything — the "delta" is the
-			// full set, nothing to merge.
+			// full set, nothing to merge. A repo with more open issues
+			// than one page holds falls through to the full read below
+			// (#5424).
 			result[fullName] = delta
 
 			continue
 		}
 
 		prev, hadPrev := c.issueState.previousIssues(fullName)
-		if hadPrev {
+		if sincePoll && hadPrev {
 			if merged, ok := mergeIssueDelta(prev, delta, r.IssuesTotal.TotalCount); ok {
 				result[fullName] = merged
 

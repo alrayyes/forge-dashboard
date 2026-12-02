@@ -3,6 +3,7 @@ package github_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -260,4 +261,106 @@ func TestFetch_NewRepoOnASinceFilteredPoll_FullyFetchedViaFallback(t *testing.T)
 	}
 	require.Len(t, bIssues, 1, "the new repo's real, pre-existing issue should have come from the fallback refetch")
 	assert.Equal(t, "old, untouched", bIssues[0])
+}
+
+// issuesPage is one page of a repository's issues connection, with the
+// cursor GitHub hands back when more follow (#5424).
+func issuesPage(next string, issues ...map[string]any) map[string]any {
+	pageInfo := map[string]any{"hasNextPage": next != "", "endCursor": next}
+
+	return map[string]any{"nodes": issues, "pageInfo": pageInfo}
+}
+
+// TestFetchRepo_PagesThroughEveryOpenIssue is #5424: a repository with more
+// open issues than one page holds lost the older ones, so searching for an
+// old ticket found nothing.
+func TestFetchRepo_PagesThroughEveryOpenIssue(t *testing.T) {
+	t.Parallel()
+
+	var cursors []any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		after := body.Variables["after"]
+		cursors = append(cursors, after)
+		issues := issuesPage("c1", issueNode(3, "newest"), issueNode(2, "middle"))
+		if after == "c1" {
+			issues = issuesPage("", issueNode(1, "oldest"))
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"pullRequests": map[string]any{"nodes": []map[string]any{}},
+			"issues":       issues,
+		}}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	_, issues, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.NoError(t, err)
+	require.Len(t, issues, 3)
+	assert.Equal(t, 1, issues[2].Number)
+	assert.Equal(t, []any{nil, "c1"}, cursors)
+}
+
+// TestFetchRepo_AStuckCursor_FailsInsteadOfLooping: a page that hands back the
+// cursor it was asked for would loop for ever, so the read stops with an
+// error and the repository keeps its last good list.
+func TestFetchRepo_AStuckCursor_FailsInsteadOfLooping(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		_ = readGraphQLRequest(t, r)
+		// Past a few calls the stub ends the list, so a read with no guard
+		// finishes without an error and fails the assertions at once, where
+		// a stub that never ends would hang the test until its timeout.
+		next := "c1"
+		if calls.Add(1) > 3 {
+			next = ""
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"pullRequests": map[string]any{"nodes": []map[string]any{}},
+			"issues":       issuesPage(next, issueNode(1, "again")),
+		}}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.Error(t, err)
+	assert.LessOrEqual(t, calls.Load(), int32(3))
+}
+
+// TestFetch_FirstPoll_MoreOpenIssuesThanOnePage_ReadsTheRest is #5424's other
+// half: the batched poll holds one page per repository, so a repository whose
+// own count is higher is read in full on its own.
+func TestFetch_FirstPoll_MoreOpenIssuesThanOnePage_ReadsTheRest(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		if _, isRepoFetch := body.Variables["owner"]; isRepoFetch {
+			writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+				"pullRequests": map[string]any{"nodes": []map[string]any{}},
+				"issues":       issuesPage("", issueNode(2, "newest"), issueNode(1, "oldest")),
+			}}})
+
+			return
+		}
+		writeJSON(t, w, reposPage(repoNodeWithIssues("a", 2, []map[string]any{issueNode(2, "newest")})))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	result := client.Fetch(t.Context())
+
+	require.True(t, result.Health.Reachable)
+	require.Len(t, result.Issues, 2, "the older issue the batched page left out")
 }

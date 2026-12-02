@@ -50,10 +50,10 @@ const defaultBaseURL = "https://api.github.com"
 const perPage = 100
 
 // itemsPerRepo bounds how many open pull requests/issues/labels the
-// GraphQL query fetches per repository in one page. Generous for a
-// personal or small-team account; a repo with more open items than this
-// undercounts rather than paginating a second, nested dimension — a
-// tradeoff worth revisiting if it ever bites a real account.
+// GraphQL query fetches per repository in one page. A repo with more open
+// pull requests than this undercounts them rather than paginating a second,
+// nested dimension. Issues are paged on: a repo whose own open count is
+// higher than its page is read in full on its own (#5424).
 const itemsPerRepo = 50
 
 // appRepoBatchSize bounds how many repos' pull requests/issues one
@@ -3836,6 +3836,43 @@ query($owner: String!, $name: String!) {
       }
     }
     issues(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        title
+        url
+        author {
+          login
+          avatarUrl
+        }
+        labels(first: 20) {
+          nodes {
+            name
+            color
+          }
+        }
+        createdAt
+        updatedAt
+      }
+    }
+  }
+}
+`
+
+// issuesPageQuery reads the pages of a repository's open issues that follow
+// the first one repoQuery returns (#5424), newest first like the first page.
+const issuesPageQuery = `
+query($owner: String!, $name: String!, $after: String!) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, first: 100, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         number
         title
@@ -3963,10 +4000,18 @@ type repoQueryResponse struct {
 		PullRequests struct {
 			Nodes []graphqlPullRequest `json:"nodes"`
 		} `json:"pullRequests"`
-		Issues struct {
-			Nodes []graphqlIssue `json:"nodes"`
-		} `json:"issues"`
+		Issues graphqlIssuesPage `json:"issues"`
 	} `json:"repository"`
+}
+
+// graphqlIssuesPage is one page of a repository's issues connection, with the
+// cursor of the page after it when there is one.
+type graphqlIssuesPage struct {
+	PageInfo struct {
+		HasNextPage bool   `json:"hasNextPage"`
+		EndCursor   string `json:"endCursor"`
+	} `json:"pageInfo"`
+	Nodes []graphqlIssue `json:"nodes"`
 }
 
 // mapPullRequests maps one repo's pull request nodes and settles what the
@@ -4020,6 +4065,10 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	return prs
 }
 
+// errCursorStuck is a page of issues that hands back the cursor it was asked
+// for. Asking again would loop for ever.
+var errCursorStuck = errors.New("github: graphql: issues did not advance")
+
 // FetchRepo implements dashboard.RepoRefresher: the single-repo
 // counterpart to Fetch's account-wide GraphQL query, for a webhook
 // delivery that already knows exactly which repo changed.
@@ -4036,6 +4085,28 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))
+	}
+	// A repository with more open issues than one page holds: read the rest
+	// instead of dropping the older ones (#5424).
+	page := resp.Repository.Issues.PageInfo
+	for page.HasNextPage && page.EndCursor != "" {
+		var next repoQueryResponse
+		vars := map[string]any{"owner": owner, "name": name, "after": page.EndCursor}
+		if err := c.graphqlDo(ctx, issuesPageQuery, vars, &next); err != nil {
+			return nil, nil, err
+		}
+		if next.Repository == nil {
+			return nil, nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
+		}
+		for _, i := range next.Repository.Issues.Nodes {
+			issues = append(issues, mapIssue(fullName, i))
+		}
+		// A cursor that comes back unchanged would ask for the same page for
+		// ever: fail the read, so the repository keeps its last good list.
+		if next.Repository.Issues.PageInfo.EndCursor == page.EndCursor {
+			return nil, nil, fmt.Errorf("%w: %s past cursor %q", errCursorStuck, fullName, page.EndCursor)
+		}
+		page = next.Repository.Issues.PageInfo
 	}
 
 	return prs, issues, nil
