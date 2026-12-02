@@ -343,10 +343,13 @@ with admin on the repo.
   and if they are still absent it makes a new hook and then deletes the old
   one. That costs one more listing, one POST and one DELETE for that repo, and
   the new hook has a new id and none of the old one's delivery history. If a
-  delete fails, the next pass deletes the leftover copy rather than making a
-  third. If the forge still won't keep the events, the log says which the hook
-  lacks and the dashboard stops replacing it until it restarts: tick them in
-  the hook's settings by hand. A switched-off hook is still switched back on.
+  delete fails, the next pass deletes the leftover copy when a hook that has
+  every event exists, and otherwise replaces them all again, so the repo ends
+  with one hook. While a read-back or replacement keeps failing, that repo is
+  written to again each hour. If the forge still won't keep the events, the log
+  says which the hook lacks and the dashboard stops replacing it until it
+  restarts: tick them in the hook's settings by hand. A switched-off hook is
+  still switched back on.
   The dashboard can't read a hook's secret back from the forge, so it can't
   tell a stale secret from a current one by looking.
 - **A changed secret** is handled by remembering. The dashboard keeps a

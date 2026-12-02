@@ -437,9 +437,12 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, con
 
 // UpgradeWebhook implements dashboard.WebhookUpgrader: one hooks listing, and
 // a PATCH only when this app's hook is switched off or lacks an event it
-// subscribes to now. It creates a hook only to replace one whose PATCH can't
-// add the events (see replaceHook), and removes a stale copy left by a
-// replacement whose delete failed.
+// subscribes to now. When the PATCH can't add the events it lists again and
+// replaces the hook (a POST, then a DELETE of every old copy of ours, then one
+// more listing); it also removes copies left by a replacement whose delete
+// failed. If the PATCH worked but the read-back or the replacement failed, it
+// reports the error, and the hourly retry repeats the PATCH and the
+// replacement for as long as the failure lasts.
 func (c *Client) UpgradeWebhook(ctx context.Context, owner, name, targetURL, secret string) (bool, error) {
 	u, err := url.Parse(targetURL)
 	if err != nil {
@@ -478,7 +481,7 @@ func (c *Client) UpgradeWebhook(ctx context.Context, owner, name, targetURL, sec
 		return true, err
 	}
 
-	return true, c.replaceHook(ctx, owner, name, u.Path, after[0].ID, config)
+	return true, c.replaceHook(ctx, owner, name, u.Path, after, config)
 }
 
 // goodHook is the first of hooks that is on and has every event, or nil.
@@ -510,15 +513,18 @@ func (c *Client) deleteStale(ctx context.Context, owner, name string, hooks []*g
 	return deleted, nil
 }
 
-// replaceHook makes a new hook and then deletes old, so a failure never leaves
-// the repo with none. When the new one still lacks events the forge won't
-// keep, it remembers that and says what to tick by hand.
-func (c *Client) replaceHook(ctx context.Context, owner, name, wantPath string, old int64, config map[string]string) error {
+// replaceHook makes a new hook and then deletes every hook in old, so a
+// failure never leaves the repo with none and a retry leaves one, not a pile.
+// When the new one still lacks events the forge won't keep, it remembers that
+// and says what to tick by hand.
+func (c *Client) replaceHook(ctx context.Context, owner, name, wantPath string, old []*gitea.Hook, config map[string]string) error {
 	if err := c.createHook(ctx, owner, name, config); err != nil {
 		return err
 	}
-	if err := c.deleteHook(ctx, owner, name, old); err != nil {
-		return err
+	for _, h := range old {
+		if err := c.deleteHook(ctx, owner, name, h.ID); err != nil {
+			return err
+		}
 	}
 	again, err := c.findOwnHook(ctx, owner, name, wantPath)
 	if err != nil || again == nil || dashboard.WebhookCoversEvents(again.Events, forgejoWebhookEvents) {
@@ -532,7 +538,7 @@ func (c *Client) replaceHook(ctx context.Context, owner, name, wantPath string, 
 	return nil
 }
 
-// missingEvents lists what forgejoWebhookEvents has that have lacks.
+// missingEvents lists the events in forgejoWebhookEvents that are not in have.
 func missingEvents(have []string) []string {
 	var out []string
 	for _, e := range forgejoWebhookEvents {

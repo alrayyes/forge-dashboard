@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -31,6 +32,7 @@ type stickyHookServer struct {
 	failDelete       bool
 	inactive         map[int64]bool
 	postBody         string
+	paged            bool
 }
 
 // hookServerOpts shapes a stickyHookServer.
@@ -39,6 +41,10 @@ type hookServerOpts struct {
 	failPost          bool
 	failDelete        bool
 	inactive          bool
+	// hooks replaces the one stale hook (id 7) the server starts with.
+	hooks map[int64][]string
+	// paged lists one hook per page, by id.
+	paged bool
 }
 
 func isRunEvent(e string) bool { return e == "action_run_failure" || e == "action_run_success" }
@@ -52,6 +58,11 @@ func newStickyHookServer(t *testing.T, o hookServerOpts) (*stickyHookServer, *fo
 		failPost:         o.failPost,
 		failDelete:       o.failDelete,
 		inactive:         map[int64]bool{7: o.inactive},
+		paged:            o.paged,
+	}
+	if o.hooks != nil {
+		s.hooks = o.hooks
+		s.next = 100
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
@@ -104,14 +115,31 @@ func newStickyHookServer(t *testing.T, o hookServerOpts) (*stickyHookServer, *fo
 
 func (s *stickyHookServer) list(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	t.Helper()
-	if r.URL.Query().Get("page") != "1" {
-		writeJSON(t, w, []map[string]any{})
-
-		return
+	ids := make([]int64, 0, len(s.hooks))
+	for id := range s.hooks {
+		ids = append(ids, id)
 	}
-	var out []map[string]any
-	for id, ev := range s.hooks {
-		out = append(out, map[string]any{"id": id, "type": "forgejo", "events": ev, "config": map[string]string{"url": hookTarget}, "active": !s.inactive[id]})
+	slices.Sort(ids)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	if s.paged {
+		if page > len(ids) {
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		if page < len(ids) {
+			w.Header().Set("Link", `<http://`+r.Host+`/api/v1/repos/alrayyes/a/hooks?page=`+strconv.Itoa(page+1)+`>; rel="next"`)
+		}
+		ids = ids[page-1 : page]
+	} else if page != 1 {
+		ids = nil
+	}
+	out := []map[string]any{}
+	for _, id := range ids {
+		out = append(out, map[string]any{"id": id, "type": "forgejo", "events": s.hooks[id], "config": map[string]string{"url": hookTarget}, "active": !s.inactive[id]})
 	}
 	writeJSON(t, w, out)
 }
@@ -253,4 +281,66 @@ func TestUpgradeWebhook_ServerNeverKeepsRunEvents_StopsWriting(t *testing.T) {
 	defer s.mu.Unlock()
 	assert.Len(t, s.writes, first, "no write on the second pass")
 	assert.Len(t, s.hooks, 1, "one hook of ours is left")
+}
+
+var (
+	partialEvents = []string{"pull_request", "issues", "push"}
+	fullEvents    = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release"}
+)
+
+func TestUpgradeWebhook_DuplicatesAndNoneGood_ReplacementLeavesOneHook(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{hooks: map[int64][]string{7: partialEvents, 8: partialEvents}})
+
+	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	require.Len(t, s.hooks, 1, "the new hook is the only one left")
+	assert.Contains(t, s.hooks, int64(100))
+}
+
+func TestUpgradeWebhook_GoodHookOnALaterPage_DeletesOnlyTheStaleOne(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{paged: true, hooks: map[int64][]string{7: partialEvents, 8: fullEvents}})
+
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, []string{"DELETE"}, s.writes)
+	assert.Contains(t, s.hooks, int64(8))
+}
+
+func TestUpgradeWebhook_HookGainsEventsThenLosesThem_IsNotLeftSilent(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{createIgnoresRuns: true})
+	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+	require.NoError(t, err)
+	s.mu.Lock()
+	require.Len(t, s.hooks, 1)
+	var id int64
+	for k := range s.hooks {
+		id = k
+	}
+	s.hooks[id] = fullEvents
+	s.mu.Unlock()
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+	require.NoError(t, err)
+	require.False(t, updated, "a whole hook is left alone")
+	s.mu.Lock()
+	s.hooks[id] = partialEvents
+	s.writes = nil
+	s.mu.Unlock()
+
+	updated, err = client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated, "a later loss is acted on, not skipped on an old note")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.NotEmpty(t, s.writes)
 }
