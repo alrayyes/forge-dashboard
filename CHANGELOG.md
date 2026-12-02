@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.24](https://github.com/alrayyes/forge-dashboard/compare/v9.149.23...v9.149.24) (2026-12-02)
+
+
+### Bug Fixes
+
+* **settings:** drop forgejo choices when the remembered instance isn't the saved one ([#5481](https://github.com/alrayyes/forge-dashboard/issues/5481)) ([e9d24a2](https://github.com/alrayyes/forge-dashboard/commit/e9d24a280f5ad3ec8f1953e14a1bb2f2fd7dc918)), closes [#5366](https://github.com/alrayyes/forge-dashboard/issues/5366)
+
 ## [9.149.23](https://github.com/alrayyes/forge-dashboard/compare/v9.149.22...v9.149.23) (2026-12-02)
 
 
