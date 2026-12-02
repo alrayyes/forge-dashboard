@@ -222,6 +222,7 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		gh.InstallationsUnavailable = true
 	} else {
 		savePendingInstallations(ctx, deps, epoch, listed)
+		refreshSavedSuspensions(ctx, deps, epoch, listed)
 	}
 
 	stored, err := deps.SettingsStore.Installations(ctx)
