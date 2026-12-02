@@ -133,11 +133,7 @@
     statusPageUrlOf,
     registerForgeCapabilities,
   } from "#lib/forges.js";
-  import {
-    autoMergeGroupNote,
-    pageDescription,
-    scheduledOnCopy,
-  } from "#lib/forge-copy.js";
+  import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
   import {
     appHoldsAutoMerge,
     forgeHoldsArmed,
@@ -3182,19 +3178,6 @@
     // the row's otherwise.
     function activeScope(): string {
       return dialogKey !== null ? DIALOG_ID_SCOPE : "";
-    }
-
-    // Forgejo has no auto-merge this app can read, so Forge Dashboard does
-    // the merging itself. Said once under each Forgejo group heading, with a
-    // way to the full explanation.
-    function groupAutoMergeCallout(forgeName: string): HTMLElement | null {
-      if (!appHoldsAutoMerge(forgeName)) return null;
-      const note = el("p", "group-callout", autoMergeGroupNote(forgeName));
-      const link = el("a", "", "Settings") as HTMLAnchorElement;
-      link.href = `/settings.html#${forgeName}-auto-merge`;
-      note.appendChild(link);
-      note.appendChild(document.createTextNode("."));
-      return note;
     }
 
     let actionLockReasonCounter = 0;
@@ -8292,30 +8275,6 @@
         sizeChosen: boolean;
       } = { items: [], page: 1, pageSize: 25, sizeChosen: false };
 
-      // Forge badge, instance host chip, repo name and sync status
-      // (#679). Host and status come from repos[]; a repo missing from
-      // it gets neither rather than a guess.
-      function appendRepoHeading(
-        heading: HTMLElement,
-        forge: string,
-        repo: string,
-      ) {
-        const badge = el("span", `forge-badge ${forgeClassOf(forge)}`);
-        badge.appendChild(el("span", "dot"));
-        badge.appendChild(document.createTextNode(forgeLabelOf(forge)));
-        heading.appendChild(badge);
-        const info = dashboard.repos.get(Filters.repoKey(forge, repo));
-        const host = Filters.hostFromUrl(info?.url);
-        if (host) heading.appendChild(el("span", "group-host", host));
-        heading.appendChild(el("span", "group-name", repo));
-        if (info) {
-          const status = Filters.repoSyncStatus(info);
-          heading.appendChild(
-            el("span", `group-sync ${status.toLowerCase()}`, status),
-          );
-        }
-      }
-
       function appendEntries(
         container: HTMLElement,
         entries: ListEntry<PullRequestItem | IssueItem>[],
@@ -8363,17 +8322,12 @@
         groupBy: "repo" | "forge",
       ) {
         for (const group of listGroups(items, state.items, groupBy, isPR)) {
-          const heading = document.createElement("h3");
-          heading.className = "group-heading";
-          if (groupBy === "repo") {
-            appendRepoHeading(heading, group.forge, group.repo);
-          } else {
-            heading.appendChild(document.createTextNode(group.name));
-          }
-          heading.appendChild(el("span", "group-count", String(group.count)));
-          container.appendChild(heading);
-          const callout = isPR ? groupAutoMergeCallout(group.forge) : null;
-          if (callout) container.appendChild(callout);
+          rowCells.drawGroupHeading(container, {
+            group,
+            by: groupBy,
+            info: dashboard.repos.get(Filters.repoKey(group.forge, group.repo)),
+            pulls: isPR,
+          });
           appendEntries(container, group.entries);
         }
       }
