@@ -198,3 +198,31 @@ test('prune lets go of a row that left the page, and only that one', () => {
   expect(unmount).toHaveBeenCalledTimes(1);
   expect(kept.row.childElementCount).toBe(4);
 });
+
+// The board draws a changed row at the end of the list and moves it to the old
+// one's place (#5466). Pruning the old row must not take the new one with it.
+test('a row drawn to replace a middle one survives the prune of the old', () => {
+  const list = document.createElement('div');
+  document.body.appendChild(list);
+  const make = (number: number) =>
+    cells.drawIssueRow(list, {
+      rowKey: `github/demo-owner/demo-repo#${number}`,
+      item: { ...item, number },
+      logoUrl: undefined,
+      triggerId: `details-trigger-${number}`,
+      activeLabel: '',
+      detailsRef: { ...item, subject: 'issue', number },
+      pills: [],
+      onOpen: () => {},
+      onLabelClick: () => {},
+      onOpenLinked: () => {},
+    });
+  const [a, b, c] = [make(1), make(2), make(3)];
+  const fresh = make(2);
+
+  b.replaceWith(fresh);
+  cells.prune();
+
+  expect([...list.children]).toEqual([a, fresh, c]);
+  expect(fresh.childElementCount).toBe(4);
+});

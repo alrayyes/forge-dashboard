@@ -158,11 +158,17 @@ export function createRowCells(
       list: HTMLElement,
       props: Omit<IssueProps<T>, PageProps>,
     ): HTMLElement {
+      // Drawn in a scratch element and the row moved out of it, so the part's
+      // anchor nodes never sit around the row in the list. A row moved between
+      // two rows (the board replaces one that way) would otherwise be inside
+      // the old part's range, and go with it when that is let go of.
+      const scratch = document.createElement('div');
       const part = mount(IssueRow<T>, {
-        target: list,
+        target: scratch,
         props: { ...props, ago, titleHover, prefetch },
       });
-      const row = list.lastElementChild as HTMLElement;
+      const row = scratch.firstElementChild as HTMLElement;
+      list.appendChild(row);
       // Let go of when the row leaves the page.
       keep(row, part);
       listenBadges(row);
