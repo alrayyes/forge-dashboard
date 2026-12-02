@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# A commit message's trailer block may name a ticket only to close it.
-# release-please reads the footer of a commit (the last paragraph) and renders
-# every trailing line shaped `Token #N` or `Token: #N` as ", closes #N" in the
-# release notes, whatever the token (`Refs #N` included). GitHub then closes the
-# ticket when the release pull request merges. The action this repo pins
-# (release-please-action 5.0.0, which bundles release-please 17.6) predates the
-# fix in release-please 17.11 that writes ", refs" instead, so a partial change
-# has to keep its ticket out of the commit message: put `Refs #N` in the pull
-# request description, which release-please never reads. Prose mentions, a
-# `#N` in the subject, `Refs #1, #2` and `Refs owner/repo#5` render nothing, so
-# they pass. Use one `Closes #N` per line: `Closes #1, #2` renders nothing and
-# closes nothing.
+# A commit message's trailing footer block may name a ticket only to close it.
+# release-please reads the footers of a commit: the trailing lines, blank lines
+# allowed between them, that each look like `Token: value` or `Token #N`. It
+# renders a footer line `Token #N` or `Token: #N` (N all digits, nothing after,
+# no spaces in the token) as ", closes #N" in the release notes, whatever the
+# token (`Refs #N` included), and GitHub then closes the ticket when the release
+# pull request merges. The action this repo pins (release-please-action 5.0.0,
+# which bundles release-please 17.6) predates the fix in release-please 17.11
+# that writes ", refs" instead, so a partial change has to keep its ticket out
+# of the commit message: put `Refs #N` in the pull request description, which
+# release-please never reads. Prose mentions, a `#N` in the subject, a `Refs #N`
+# above a prose line, `Refs #1, #2`, `Refs owner/repo#5` and `Related to #5`
+# render nothing, so they pass. Use one `Closes #N` per line: `Closes #1, #2`
+# renders nothing and closes nothing.
 #
 #   check-commit-refs.sh text            a message on stdin
 #   check-commit-refs.sh message FILE    the commit-msg hook
@@ -19,21 +21,32 @@
 # Commits by a bot (`[bot]` in the author email) and merge commits are skipped.
 set -euo pipefail
 
-# Reads one message on stdin. Prints each line of its last paragraph shaped
-# `Token #N` or `Token: #N` whose token is not Closes, Fixes or Resolves, and
-# fails if there is one.
+# Reads one message on stdin. Walks up from the end over the footer block (blank
+# lines allowed between footers, the subject never one) and prints each
+# `Token #N` or `Token: #N` line whose token is not Closes, Fixes or Resolves.
+# Fails if there is one.
 offences() {
   local found
   found=$(
     awk '
-      { sub(/\r$/, "") }
-      /^[ \t]*$/ { if (pc) blank = 1; next }
-      { if (blank) { delete para; pc = 0; blank = 0; paras++ } para[++pc] = $0 }
-      END { if (paras) for (i = 1; i <= pc; i++) print para[i] }
-    ' |
-      grep -E '^[A-Za-z][A-Za-z -]*:? #[0-9]+[[:space:]]*$' |
-      grep -viE '^(close[sd]?|fix(e[sd])?|resolve[sd]?):? #' || true
-  )
+      { sub(/\r$/, ""); line[NR] = $0 }
+      END {
+        footer = "^(BREAKING[ -]CHANGE: |[^[:space:]:!()]+(\\([^)]*\\))?!?(: *| #))"
+        ticket = "^[^[:space:]:!()]+(: *| )#[0-9]+$"
+        for (i = NR; i >= 2; i--) {
+          if (line[i] ~ /^[ \t]*$/) continue
+          if (line[i] !~ footer) break
+          if (line[i] !~ ticket) continue
+          match(line[i], /^[^[:space:]:!()]+/)
+          token = tolower(substr(line[i], 1, RLENGTH))
+          if (token ~ /^(close[sd]?|fix(e[sd])?|resolve[sd]?)$/) continue
+          print line[i]
+          bad = 1
+        }
+        exit bad
+      }
+    '
+  ) || true
   if [ -n "$found" ]; then
     printf '%s\n' "$found"
     return 1
@@ -56,7 +69,7 @@ case $mode in
     offences
     ;;
   message)
-    if ! lines=$(sed -e '/^#/d' "$1" | offences); then
+    if ! lines=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" | offences); then
       explain "$(head -n1 "$1")"
       printf '%s\n' "$lines" >&2
       exit 1

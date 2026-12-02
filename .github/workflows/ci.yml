@@ -889,8 +889,8 @@ jobs:
           scripts/check-release-type.sh title "$TITLE" "$BASE" "$HEAD"
       - name: ticket references
         # release-please writes every ticket a commit message names as "closes
-        # #N", and merging the release pull request closes it. Only Closes and
-        # Fixes may name one; Refs goes in the pull request description.
+        # #N", and merging the release pull request closes it. Only Closes,
+        # Fixes and Resolves may name one; Refs goes in the pull request description.
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
