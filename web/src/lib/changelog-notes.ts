@@ -36,18 +36,33 @@ export function limitEntries(
   max: number,
 ): { text: string; hidden: number } {
   const lines = notes.split('\n');
-  let fence: string | null = null;
+  let fence: { char: string; length: number } | null = null;
   let seen = 0;
   let cut = -1;
   let total = 0;
   lines.forEach((line, i) => {
-    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (f) {
-      if (!fence) fence = f[1][0];
-      else if (f[1][0] === fence) fence = null;
+    // A fence closes the way CommonMark says: on a fence of the same
+    // character, at least as long as the opener, with nothing after it. A
+    // backtick fence can't have a backtick in its info string.
+    const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (
+        m &&
+        m[1][0] === fence.char &&
+        m[1].length >= fence.length &&
+        m[2].trim() === ''
+      ) {
+        fence = null;
+      }
       return;
     }
-    if (fence || !/^\s*(?:[*+-]|\d+[.)])\s/.test(line)) return;
+    if (m && !(m[1][0] === '`' && m[2].includes('`'))) {
+      fence = { char: m[1][0], length: m[1].length };
+      return;
+    }
+    if (!/^\s*(?:[*+-]|\d+[.)])\s/.test(line)) return;
+    // "* * *" and "- - -" are rules, not entries.
+    if (/^\s*([*-])(?:\s*\1){2,}\s*$/.test(line)) return;
     total++;
     if (++seen === max + 1) cut = i;
   });

@@ -244,3 +244,18 @@ describe('limitEntries', () => {
     });
   });
 });
+
+describe('limitEntries, edge cases', () => {
+  test('a horizontal rule is not an entry', () => {
+    const notes = '* a\n* * *\n- - -\n***\n* b';
+    expect(limitEntries(notes, 2)).toEqual({ text: notes, hidden: 0 });
+  });
+
+  test('a fence closes only on one as long as the opener, with nothing after', () => {
+    const notes = '````\n```\n* in\n``` not a close\n* in\n````\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '````\n```\n* in\n``` not a close\n* in\n````\n* a',
+      hidden: 1,
+    });
+  });
+});
