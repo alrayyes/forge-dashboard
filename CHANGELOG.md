@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.22](https://github.com/alrayyes/forge-dashboard/compare/v9.149.21...v9.149.22) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** list hideDependencyDashboard and ignoredTitlesSet in the Dashboard schema ([#5471](https://github.com/alrayyes/forge-dashboard/issues/5471)) ([bfa8e56](https://github.com/alrayyes/forge-dashboard/commit/bfa8e569e67ff2db8cedd1cfd35a1ff4a3db49e5)), closes [#5207](https://github.com/alrayyes/forge-dashboard/issues/5207)
+
 ## [9.149.21](https://github.com/alrayyes/forge-dashboard/compare/v9.149.20...v9.149.21) (2026-12-02)
 
 
