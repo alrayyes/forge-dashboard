@@ -174,8 +174,8 @@ type Client struct {
 	// linked user can read (#4576). Nil reads everything the installation sees.
 	visibleRepos func(context.Context) (map[string]struct{}, error)
 
-	// commentRestClient, when set, posts CommentPullRequest as a real user
-	// (#666): Dependabot ignores "@dependabot" commands from GitHub App
+	// commentRestClient, when set, posts every comment (CommentPullRequest and
+	// CommentIssue) as a real user (#666, #5346): Dependabot ignores "@dependabot" commands from GitHub App
 	// accounts whatever permissions the App holds, so an App-mode Client
 	// can only send them with a personal token the user saved too. Nil
 	// otherwise — a PAT Client's own restClient already is a user.
@@ -422,7 +422,7 @@ func NewUnreachableClient(reason string) *Client {
 // credential is a GitHub App with no personal token to send commands as.
 const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Save a personal access token in Settings to send them as you."
 
-// SetCommentToken makes CommentPullRequest post with token (a user's
+// SetCommentToken makes every comment (CommentPullRequest and CommentIssue) post with token (a user's
 // personal access token) instead of this Client's own credential, so
 // Dependabot accepts the command (#666). Only meaningful on an App-mode
 // Client; every other request still uses the App.
