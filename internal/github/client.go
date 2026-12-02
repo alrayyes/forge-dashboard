@@ -1699,9 +1699,8 @@ type statusCheckRollup struct {
 	Contexts *struct {
 		CheckRunCountsByState      []stateCount `json:"checkRunCountsByState"`
 		StatusContextCountsByState []stateCount `json:"statusContextCountsByState"`
-		// Nodes are the checks themselves. The default-branch read (#1224)
-		// asks for all their fields; a pull request's rollup asks for names
-		// and states only, to tell a status that repeats a check run (#5167).
+		// Nodes are the checks themselves. Only the default-branch read
+		// (#1224) asks for them; a pull request's rollup leaves them out.
 		Nodes []branchContext `json:"nodes"`
 	} `json:"contexts"`
 	// jobsCut is set by keepNewestRuns when the commit has more checks than it
@@ -1712,6 +1711,11 @@ type statusCheckRollup struct {
 	// status, so rebuilding the counts from the listed checks can't hide it.
 	// Not part of the response.
 	statusesCounted bool
+	// duplicates is how many statuses of each state repeat a check run of the
+	// head (#5167), read by dropDuplicateStatuses. A pull request's row leaves
+	// them out of its counts; a default branch lists them and keeps them. Not
+	// part of the response.
+	duplicates map[string]int
 }
 
 // settleFailedRollup applies #722's rule to a FAILURE/ERROR rollup. GitHub
@@ -1843,7 +1847,11 @@ func checkCountsOf(commits []prCommitNode) dashboard.CheckCounts {
 // conclusion (SUCCESS, FAILURE, ...), so a bare COMPLETED carries no failure of
 // its own, and a failing one is a state of its own that is counted as failed.
 func (r *statusCheckRollup) checkCounts() dashboard.CheckCounts {
-	out := r.rawCheckCounts()
+	var duplicates map[string]int
+	if r != nil {
+		duplicates = r.duplicates
+	}
+	out := r.tally(duplicates)
 	out.Cancelled = r.runsInState("CANCELLED")
 	out.Held = r.runsInState("ACTION_REQUIRED")
 
@@ -1851,8 +1859,12 @@ func (r *statusCheckRollup) checkCounts() dashboard.CheckCounts {
 }
 
 // rawCheckCounts is the tally with cancelled and held runs left out, which
-// checkCounts adds, and every state it cannot grade in unknown.
-func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts {
+// checkCounts adds, and every state it cannot grade in unknown. It counts every
+// status the rollup counts: a default branch lists them all.
+func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts { return r.tally(nil) }
+
+// tally is rawCheckCounts less the statuses in duplicates, by state.
+func (r *statusCheckRollup) tally(duplicates map[string]int) dashboard.CheckCounts {
 	var out dashboard.CheckCounts
 	if r == nil || r.Contexts == nil {
 		return out
@@ -1878,7 +1890,6 @@ func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts {
 			out.Unknown += c.Count
 		}
 	}
-	duplicates := r.duplicateStatuses()
 	for _, c := range r.Contexts.StatusContextCountsByState {
 		c.Count = max(c.Count-duplicates[c.State], 0)
 		switch c.State {
@@ -2364,14 +2375,9 @@ query($cursor: String, $since: DateTime) {
                   oid
                   statusCheckRollup {
                     state
-                    contexts(first: 100) {
+                    contexts(first: 1) {
                       checkRunCountsByState { state count }
                       statusContextCountsByState { state count }
-                      nodes {
-                        __typename
-                        ... on CheckRun { name status conclusion }
-                        ... on StatusContext { context state }
-                      }
                     }
                   }
                 }
@@ -2508,14 +2514,9 @@ const appRepoFieldsTemplate = `
               oid
               statusCheckRollup {
                 state
-                contexts(first: 100) {
+                contexts(first: 1) {
                   checkRunCountsByState { state count }
                   statusContextCountsByState { state count }
-                  nodes {
-                    __typename
-                    ... on CheckRun { name status conclusion }
-                    ... on StatusContext { context state }
-                  }
                 }
               }
             }
@@ -3331,6 +3332,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		nodes = append(nodes, r.PullRequests.Nodes...)
 	}
 	c.dropReplacedCancelled(ctx, nodes)
+	c.dropDuplicateStatuses(ctx, nodes)
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
 
@@ -3959,14 +3961,9 @@ const pullRequestFields = `        number
               oid
               statusCheckRollup {
                 state
-                contexts(first: 100) {
+                contexts(first: 1) {
                   checkRunCountsByState { state count }
                   statusContextCountsByState { state count }
-                  nodes {
-                    __typename
-                    ... on CheckRun { name status conclusion }
-                    ... on StatusContext { context state }
-                  }
                 }
               }
             }
@@ -4015,6 +4012,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 		nodes[i] = e.node
 	}
 	c.dropReplacedCancelled(ctx, nodes)
+	c.dropDuplicateStatuses(ctx, nodes)
 	for _, e := range entries {
 		p := e.node
 		c.notePullRequestStatuses(e.fullName, p)

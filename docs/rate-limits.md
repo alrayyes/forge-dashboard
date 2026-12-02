@@ -359,6 +359,19 @@ running runs plus one job list for each of those runs. They go through the
 conditional cache, but they're sent again at each refresh, and without a
 credential GitHub may charge for them.
 
+## Statuses that repeat a check run
+
+A commit status that says what a check run of the same name says is one job
+reported twice. The panel lists it once, so the row's counts leave it out too.
+The pull request query asks GitHub for counts only, because the checks of every
+head would pass GitHub's limit of 500,000 nodes on one query. When a head's
+rollup counts both check runs and statuses, the dashboard asks for that commit's
+first 100 checks in one extra GraphQL query, which covers up to 100 commits, at
+each refresh. It costs the same points as any other GraphQL request, and heads
+with only one kind cost nothing more. A lookup that fails leaves the counts as
+GitHub gave them. Past a commit's first 100 checks a repeat stays counted twice.
+A default branch lists every status, so its counts keep them too.
+
 ## What a checks list costs
 
 A GitHub checks list (a pull request's, or a default branch's) reads the commit
