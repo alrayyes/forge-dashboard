@@ -1214,7 +1214,7 @@ func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forge
 	preview := before.clone()
 	for i, r := range reads {
 		src := a.sourceFor(r.forge)
-		health := preview.settle(r, behind, at, map[Forge]bool{}, map[repoKey]bool{}).Health
+		health := preview.settle(r, behind, at, map[Forge]bool{}, map[repoKey]FailedRepo{}).Health
 		notes := healthNotes{dependabotBlocked: DependabotCommandsBlockedReason(src), rerunBlocked: RerunChecksBlockedReason(src)}
 		if ps, ok := src.(ProviderStatusSource); ok && providerCouldBeBehind(health) {
 			notes.providerAsked, notes.providerStatus = true, ps.ProviderStatus(ctx)
@@ -1250,7 +1250,7 @@ func (s *Snapshot) add(r Result) {
 
 // settleOrHold is forge's result for the snapshot: held over from earlier for a
 // blip of the forge's own 5xx, else settled as settleSource does.
-func settleOrHold(r Result, asked, missed bool, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, now time.Time, readForges map[Forge]bool, unread map[repoKey]bool, forge Forge) Result {
+func settleOrHold(r Result, asked, missed bool, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, now time.Time, readForges map[Forge]bool, unread map[repoKey]FailedRepo, forge Forge) Result {
 	if held, ok := holdUpstreamError(r, asked, missed, earlier, goodAt, streaks, forge); ok {
 		return held
 	}
@@ -1317,14 +1317,14 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 // (noting the forge in readForges and the repos it could not read in unread),
 // held back, or carried over from earlier after a failed fetch. goodAt is
 // updated for a forge that was read.
-func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.Time, now time.Time, readForges map[Forge]bool, unread map[repoKey]bool, forge Forge) Result {
+func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.Time, now time.Time, readForges map[Forge]bool, unread map[repoKey]FailedRepo, forge Forge) Result {
 	at, good := goodAt[forge]
 	switch {
 	case r.Health.Reachable && asked:
 		goodAt[forge] = now
 		readForges[forge] = true
 		for _, f := range r.FailedRepos {
-			unread[repoKey{forge, f.FullName}] = true
+			unread[repoKey{forge, f.FullName}] = f
 		}
 
 		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge, now), earlier, forge)
