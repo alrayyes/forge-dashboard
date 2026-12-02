@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.25](https://github.com/alrayyes/forge-dashboard/compare/v9.149.24...v9.149.25) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** hold queued actions while rows are carried over a spent budget ([#5483](https://github.com/alrayyes/forge-dashboard/issues/5483)) ([d4b6cc4](https://github.com/alrayyes/forge-dashboard/commit/d4b6cc4fa1e5299a82702c2ec705c8625291b963)), closes [#5422](https://github.com/alrayyes/forge-dashboard/issues/5422)
+* **github:** read every page of a repository's open pull requests ([#5482](https://github.com/alrayyes/forge-dashboard/issues/5482)) ([69b77f3](https://github.com/alrayyes/forge-dashboard/commit/69b77f372666290cf3787e2438840575d05f81f9))
+
 ## [9.149.24](https://github.com/alrayyes/forge-dashboard/compare/v9.149.23...v9.149.24) (2026-12-02)
 
 
