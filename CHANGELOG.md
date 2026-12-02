@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.17](https://github.com/alrayyes/forge-dashboard/compare/v9.149.16...v9.149.17) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** list a repeated pull request or issue once ([#5458](https://github.com/alrayyes/forge-dashboard/issues/5458)) ([c37a30a](https://github.com/alrayyes/forge-dashboard/commit/c37a30a1669578dc5bae3f107f95053f87df3636)), closes [#5225](https://github.com/alrayyes/forge-dashboard/issues/5225)
+
 ## [9.149.16](https://github.com/alrayyes/forge-dashboard/compare/v9.149.15...v9.149.16) (2026-12-02)
 
 
