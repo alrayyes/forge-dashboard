@@ -76,3 +76,36 @@ func TestService_QueuedActions_AreScopedToTheInstanceTheSourcesTalkTo(t *testing
 	require.Len(t, store.scopedTo, 1)
 	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
 }
+
+type emptyLister struct {
+	dashboard.AutoUpdateBranchLister
+}
+
+func (emptyLister) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
+	return nil, nil
+}
+
+type scopingLister struct {
+	dashboard.AutoUpdateBranchLister
+	scopedTo chan map[string]string
+}
+
+func (s *scopingLister) AutoUpdateBranchScopedTo(instances map[string]string) dashboard.AutoUpdateBranchLister {
+	s.scopedTo <- instances
+
+	return s.AutoUpdateBranchLister
+}
+
+func TestService_AutoUpdateBranch_IsScopedToTheInstanceTheSourcesTalkTo(t *testing.T) {
+	t.Parallel()
+
+	lister := &scopingLister{AutoUpdateBranchLister: emptyLister{}, scopedTo: make(chan map[string]string, 1)}
+	service := dashboard.NewService(time.Hour)
+	t.Cleanup(service.Stop)
+	service.SetAutoUpdateBranchLister(lister)
+
+	service.Ensure(t.Context(), []dashboard.Source{scopedHostSource{instance: "https://git.example.com"}})
+
+	require.Len(t, lister.scopedTo, 1)
+	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-lister.scopedTo)
+}
