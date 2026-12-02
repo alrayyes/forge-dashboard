@@ -4208,15 +4208,9 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		return nil, nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
 	}
 
-	pulls := resp.Repository.PullRequests.Nodes
-	// A repository with more open pull requests than one page holds: read the
-	// rest instead of dropping the older ones (#5425).
-	if first := resp.Repository.PullRequests.PageInfo; first.HasNextPage && first.EndCursor != "" {
-		rest, err := c.readPullRequestPages(ctx, owner, name, fullName, first.EndCursor)
-		if err != nil {
-			return nil, nil, err
-		}
-		pulls = append(pulls, rest...)
+	pulls, err := c.allPullRequests(ctx, owner, name, fullName, resp.Repository.PullRequests)
+	if err != nil {
+		return nil, nil, err
 	}
 	prs := c.mapPullRequests(ctx, owner, name, fullName, pulls)
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
@@ -4247,6 +4241,21 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 	}
 
 	return prs, issues, nil
+}
+
+// allPullRequests is a first page of a repository's open pull requests plus
+// every page after it: a repository with more than one page's worth must not
+// drop the older ones (#5425).
+func (c *Client) allPullRequests(ctx context.Context, owner, name, fullName string, first graphqlPullRequestsPage) ([]graphqlPullRequest, error) {
+	if !first.PageInfo.HasNextPage || first.PageInfo.EndCursor == "" {
+		return first.Nodes, nil
+	}
+	rest, err := c.readPullRequestPages(ctx, owner, name, fullName, first.PageInfo.EndCursor)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(first.Nodes, rest...), nil
 }
 
 // readPullRequestPages reads a repository's open pull requests from the page

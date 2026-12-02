@@ -6,10 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/alrayyes/forge-dashboard/internal/github"
 )
 
 // pullNode is one open pull request in GitHub's GraphQL pull request
