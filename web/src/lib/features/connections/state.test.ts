@@ -399,6 +399,11 @@ describe('forgejoIdentity', () => {
     // Host: a percent-encoded non-ASCII byte is decoded, and so is %25.
     ['https://b%C3%BCcher.example', 'https://bücher.example'],
     ['https://[fe80::1%25en0]', 'https://[fe80::1%en0]'],
+    // Go lower-cases every letter, one at a time, so that İ is i and a capital
+    // sigma is never the final one.
+    ['https://BÜCHER.example', 'https://bücher.example'],
+    ['https://İ.example', 'https://i.example'],
+    ['https://ΟΔΟΣ.example', 'https://οδοσ.example'],
   ])('%s is %s', (typed, identity) => {
     expect(forgejoIdentity(typed)).toBe(identity);
   });

@@ -190,7 +190,10 @@ function dropsForgejoToken(
   return trimSlash(saved.forgejoUrl) !== trimSlash(trimSlash(sent));
 }
 
-const lower = (text: string) => text.replace(/[A-Z]+/g, (c) => c.toLowerCase());
+// As Go's strings.ToLower: each letter on its own, so a capital sigma is never
+// the final one, and İ is i where JavaScript makes it two characters.
+const lower = (text: string) =>
+  Array.from(text, (c) => (c === '\u0130' ? 'i' : c.toLowerCase())).join('');
 
 // A host name with its percent-encoded non-ASCII bytes decoded, and the %25
 // before an IPv6 zone.
