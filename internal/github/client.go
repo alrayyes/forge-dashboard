@@ -4064,13 +4064,13 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	return prs
 }
 
-// FetchRepo implements dashboard.RepoRefresher: the single-repo
-// counterpart to Fetch's account-wide GraphQL query, for a webhook
-// delivery that already knows exactly which repo changed.
 // errCursorStuck is a page of issues that hands back the cursor it was asked
 // for. Asking again would loop for ever.
 var errCursorStuck = errors.New("github: graphql: issues did not advance")
 
+// FetchRepo implements dashboard.RepoRefresher: the single-repo
+// counterpart to Fetch's account-wide GraphQL query, for a webhook
+// delivery that already knows exactly which repo changed.
 func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
 	var resp repoQueryResponse
 	if err := c.graphqlDo(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &resp); err != nil {
