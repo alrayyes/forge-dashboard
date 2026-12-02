@@ -679,13 +679,15 @@ func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, s
 	}
 
 	hidden := make(map[string]bool, len(b.settled))
+	oldestOpen := oldestOf(behind, open)
 	for key, held := range b.settled {
 		_, still := listed[key]
 		_, left := behind[held.forge]
-		oldest, isOpen := oldestOf(behind, open)[held.forge]
+		oldest, isOpen := oldestOpen[held.forge]
 		expired := at.Sub(held.at) > b.settleWindow
 		hidden[key] = !expired || seq <= held.seq
 		olderOpen := isOpen && oldest <= held.seq
+		// A read left behind blocks the early release at any seq, kept as it was for #5294.
 		unlisted := !still && !left && !olderOpen && seq > held.seq && covered(held.forge, held.repo)
 		if unlisted || expired && !olderOpen {
 			delete(b.settled, key)

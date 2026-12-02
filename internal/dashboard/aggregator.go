@@ -61,7 +61,8 @@ type Aggregator struct {
 	fetchStarted []atomic.Int64
 	// flights holds each source's latest fetch, which may outlive its pass,
 	// and foldMu serialises whatever puts a fetch's outcome on the board: a
-	// refresh and a late read (late_fetch.go). Lock order: foldMu before mu.
+	// refresh and a late read (late_fetch.go). Lock order: foldMu, mu,
+	// openReads.mu; a flight's mu before openReads.mu.
 	flights []atomic.Pointer[flight]
 	// openReads is every read begun and not yet on the board (#5308).
 	openReads openReads
