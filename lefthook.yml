@@ -131,6 +131,12 @@ commit-msg:
     - name: release type
       run: scripts/check-release-type.sh message {1}
 
+    # A ticket named in a commit message without Closes or Fixes lands in the
+    # release notes as "closes #N", and the release pull request then closes it.
+    # Refs goes in the pull request description.
+    - name: ticket references
+      run: scripts/check-commit-refs.sh message {1}
+
 # pre-push never rewrites tracked files. A hook rewriting them under a push
 # leaves the pushed commit and the working tree disagreeing about what was
 # reviewed. Its writes are the test job's web build and svelte-check's generated
