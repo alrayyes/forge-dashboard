@@ -250,6 +250,46 @@ for (const width of [1280, 390]) {
       await expectTitleBoxUntouched(page);
     });
 
+    test('two pull requests closing one issue: closing returns to the one that was opened last (#5228)', async ({
+      page,
+    }) => {
+      await page.goto('/pull-requests.html');
+      const first = rowTitle(page, '#pr-rows', 'Pull request 1');
+      const second = rowTitle(page, '#pr-rows', 'Pull request 2');
+      await first.click();
+      await expect(prDialog(page)).toContainText('Pull request 1');
+      await closeAndSettle(page);
+      await second.click();
+      await expect(prDialog(page)).toContainText('Pull request 2');
+      await prDialog(page).locator('.closing-issue').first().click();
+      await expect(issueDialog(page)).toBeVisible();
+
+      await closeAndSettle(page);
+
+      await expect(second).toBeFocused();
+      await expectTitleBoxUntouched(page);
+    });
+
+    test('the same with the two swapped: closing returns to the one opened last (#5228)', async ({
+      page,
+    }) => {
+      await page.goto('/pull-requests.html');
+      const first = rowTitle(page, '#pr-rows', 'Pull request 1');
+      const second = rowTitle(page, '#pr-rows', 'Pull request 2');
+      await second.click();
+      await expect(prDialog(page)).toContainText('Pull request 2');
+      await closeAndSettle(page);
+      await first.click();
+      await expect(prDialog(page)).toContainText('Pull request 1');
+      await prDialog(page).locator('.closing-issue').first().click();
+      await expect(issueDialog(page)).toBeVisible();
+
+      await closeAndSettle(page);
+
+      await expect(first).toBeFocused();
+      await expectTitleBoxUntouched(page);
+    });
+
     test('a row pill, its issue, then a pull request pill: closing returns to the row pill', async ({
       page,
     }) => {
