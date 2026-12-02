@@ -514,3 +514,29 @@ func TestWebhookProvision_ManyRepos_NeverMoreThanFourRequestsAtOnce(t *testing.T
 	assert.Len(t, src.ensuredRepos(), 12)
 	assert.LessOrEqual(t, src.peak.Load(), int32(4))
 }
+
+// hostedUpgradeSource is an upgradeSource that says which instance it talks to.
+type hostedUpgradeSource struct {
+	*fakeUpgradeSource
+	instance string
+}
+
+func (h hostedUpgradeSource) Instance() string { return h.instance }
+
+func TestWebhookUpgrade_AfterAMoveToAnotherInstance_SameNamedRepoIsVisitedAtOnce(t *testing.T) {
+	t.Parallel()
+
+	health := dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true}
+	repos := covered(dashboard.ForgeForgejo, "me/a")
+	old := hostedUpgradeSource{upgradeSource(health, repos...), "https://old.example.com"}
+	moved := hostedUpgradeSource{upgradeSource(health, repos...), "https://new.example.com"}
+	state := dashboard.NewWebhookUpgrades(0)
+
+	refreshAndWait(t, upgradingAggregator(t, state, old))
+	refreshAndWait(t, upgradingAggregator(t, state, moved))
+	// The same instance again is still remembered.
+	refreshAndWait(t, upgradingAggregator(t, state, moved))
+
+	assert.Equal(t, []string{"me/a"}, old.called())
+	assert.Equal(t, []string{"me/a"}, moved.called(), "the old record must not hold back the new instance's repo for the retry wait")
+}

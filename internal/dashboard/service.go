@@ -323,7 +323,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 		agg.EnableAutoUpdateBranch(s.autoUpdateBranchLister)
 	}
 	if s.autoMergeStore != nil {
-		agg.EnableAutoMerge(s.autoMergeStore)
+		agg.EnableAutoMerge(scopeAutoMerge(s.autoMergeStore, sources))
 	}
 	if s.webhookCreds != nil {
 		agg.EnableWebhookUpgrade(runCtx, s.webhookCreds, s.webhookOrigin, s.webhookUpgrade)

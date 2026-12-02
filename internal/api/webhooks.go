@@ -98,17 +98,8 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
 
-		secret, err := store.WebhookSecretFor(r.Context(), token)
-		if errors.Is(err, settings.ErrNotFound) {
-			slog.Warn("webhook token unknown", "forge", forge, "event", event, "delivery", delivery)
-			writeJSON(w, http.StatusNotFound, errorBody("unknown webhook token"))
-
-			return
-		}
-		if err != nil {
-			slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
-
+		secret, ok := webhookSecret(w, r, store, forge, token, event, delivery)
+		if !ok {
 			return
 		}
 
@@ -134,6 +125,9 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 			return
 		}
+		if ignoreOtherInstance(r.Context(), w, store, forge, d) {
+			return
+		}
 
 		if d.FullName != "" {
 			if err := store.RecordWebhookDelivery(r.Context(), string(forge), d.FullName); err != nil {
@@ -143,6 +137,57 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 		acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
 	}
+}
+
+// webhookSecret looks up the secret of the path token, answering the request
+// itself when there is none to use.
+func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store, forge dashboard.Forge, token, event, delivery string) (string, bool) {
+	secret, err := store.WebhookSecretFor(r.Context(), token)
+	if errors.Is(err, settings.ErrNotFound) {
+		slog.Warn("webhook token unknown", "forge", forge, "event", event, "delivery", delivery)
+		writeJSON(w, http.StatusNotFound, errorBody("unknown webhook token"))
+
+		return "", false
+	}
+	if err != nil {
+		slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
+		writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
+
+		return "", false
+	}
+
+	return secret, true
+}
+
+// ignoreOtherInstance answers a delivery from another instance than the saved
+// one, so its sender doesn't retry, and keeps nothing of it. It reports whether
+// it did.
+func ignoreOtherInstance(ctx context.Context, w http.ResponseWriter, store *settings.Store, forge dashboard.Forge, d dashboard.Delivery) bool {
+	if !fromAnotherInstance(ctx, store, forge, d) {
+		return false
+	}
+	slog.Warn("webhook from another instance ignored", "forge", forge, "event", d.Event, "delivery", d.ID)
+	w.WriteHeader(http.StatusNoContent)
+
+	return true
+}
+
+// fromAnotherInstance reports whether d names a self-hosted instance other than
+// the one saved now. The token and secret survive a move to another instance,
+// so a hook still set up on the old one passes the signature check, and a
+// same-named repository there must not count as the new one's. A delivery that
+// names no instance, or a lookup that fails, is let through: neither proves it
+// came from elsewhere.
+func fromAnotherInstance(ctx context.Context, store *settings.Store, forge dashboard.Forge, d dashboard.Delivery) bool {
+	if forge != dashboard.ForgeForgejo || d.Instance == "" {
+		return false
+	}
+	saved, err := store.SavedForgejoInstance(ctx)
+	if err != nil || saved == "" {
+		return false
+	}
+
+	return settings.InstanceIdentity(d.Instance) != saved
 }
 
 // acknowledgeDelivery answers a verified delivery and starts the refresh it

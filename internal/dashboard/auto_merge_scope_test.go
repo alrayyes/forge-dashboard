@@ -1,0 +1,49 @@
+package dashboard_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// scopedHostSource is a self-hosted forge's source that names its instance.
+type scopedHostSource struct{ instance string }
+
+func (s scopedHostSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true}}
+}
+func (scopedHostSource) Forge() dashboard.Forge { return dashboard.ForgeForgejo }
+func (s scopedHostSource) Instance() string     { return s.instance }
+
+type scopingStore struct {
+	dashboard.AutoMergeStore
+	scopedTo chan map[string]string
+}
+
+func (s *scopingStore) AutoMergeScopedTo(instances map[string]string) dashboard.AutoMergeStore {
+	s.scopedTo <- instances
+
+	return s.AutoMergeStore
+}
+
+type noIntents struct{ dashboard.AutoMergeStore }
+
+func (noIntents) AutoMergeIntents(context.Context) (map[string]struct{}, error) { return nil, nil }
+
+func TestService_AutoMerge_IsScopedToTheInstanceTheSourcesTalkTo(t *testing.T) {
+	t.Parallel()
+
+	store := &scopingStore{AutoMergeStore: noIntents{}, scopedTo: make(chan map[string]string, 1)}
+	service := dashboard.NewService(time.Hour)
+	t.Cleanup(service.Stop)
+	service.SetAutoMergeStore(store)
+
+	service.Ensure(t.Context(), []dashboard.Source{scopedHostSource{instance: "https://git.example.com"}})
+
+	require.Len(t, store.scopedTo, 1)
+	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
+}

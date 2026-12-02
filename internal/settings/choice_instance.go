@@ -78,23 +78,37 @@ func InstanceIdentity(address string) string {
 	return scheme + "://" + host + strings.TrimRight(u.EscapedPath(), "/")
 }
 
-// rememberSavedInstance records the saved Forgejo address as the instance of
-// the choices already stored, for a database from before choice_instances.
-func (s *Store) rememberSavedInstance(ctx context.Context) error {
+// SavedForgejoInstance is the identity of the Forgejo instance now saved, empty
+// when none is.
+func (s *Store) SavedForgejoInstance(ctx context.Context) (string, error) {
 	var address string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE((SELECT forgejo_url FROM settings WHERE id = 1), '')`,
 	).Scan(&address)
 	if err != nil {
-		return fmt.Errorf("settings: read the saved instance: %w", err)
+		return "", fmt.Errorf("settings: read the saved instance: %w", err)
 	}
 	if address == "" {
+		return "", nil
+	}
+
+	return InstanceIdentity(address), nil
+}
+
+// rememberSavedInstance records the saved Forgejo address as the instance of
+// the choices already stored, for a database from before choice_instances.
+func (s *Store) rememberSavedInstance(ctx context.Context) error {
+	instance, err := s.SavedForgejoInstance(ctx)
+	if err != nil {
+		return err
+	}
+	if instance == "" {
 		return nil
 	}
 
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO choice_instances (forge, instance) VALUES (?, ?) ON CONFLICT (forge) DO NOTHING`,
-		forgejoForge, InstanceIdentity(address))
+		forgejoForge, instance)
 	if err != nil {
 		return fmt.Errorf("settings: remember the saved instance: %w", err)
 	}

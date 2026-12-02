@@ -475,6 +475,11 @@ Settings, with or without a disconnect first, it deletes these for Forgejo:
 So nothing armed or queued on one instance acts on a repository of the same name
 on another. Going back doesn't restore them. GitHub's choices aren't touched.
 
+Work that was already under way for the old instance, such as an auto-merge pass
+or a hook check, can't touch what you set up on the new one, and the hooks of a
+repository with the same name there are checked from scratch instead of waiting
+out the old instance's record.
+
 The same instance keeps them all, whichever account you use. Capitals in the
 scheme and host, the default port and a trailing slash make no difference.
 Another host, scheme, port or path is another instance.

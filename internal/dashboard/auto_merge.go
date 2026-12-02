@@ -21,6 +21,35 @@ type AutoMergeStore interface {
 	CancelAutoMerge(ctx context.Context, forge, repoFullName string, number int) error
 }
 
+// AutoMergeScoper is an AutoMergeStore that can be narrowed to the instances
+// one Aggregator talks to, keyed by forge. A pass still running for an instance
+// the user has since replaced then neither reads nor clears the choices made on
+// the new one, which can have repositories of the same names. settings.Store
+// satisfies it.
+type AutoMergeScoper interface {
+	AutoMergeScopedTo(instances map[string]string) AutoMergeStore
+}
+
+// scopeAutoMerge narrows store to the instances of the self-hosted sources, when
+// it can be.
+func scopeAutoMerge(store AutoMergeStore, sources []Source) AutoMergeStore {
+	scoper, ok := store.(AutoMergeScoper)
+	if !ok {
+		return store
+	}
+	instances := make(map[string]string)
+	for _, src := range sources {
+		if host, ok := src.(InstanceHost); ok && host.Instance() != "" {
+			instances[string(src.Forge())] = host.Instance()
+		}
+	}
+	if len(instances) == 0 {
+		return store
+	}
+
+	return scoper.AutoMergeScopedTo(instances)
+}
+
 // autoMergeConfig is nil on an Aggregator that never called EnableAutoMerge.
 type autoMergeConfig struct {
 	store AutoMergeStore
