@@ -446,3 +446,69 @@ func TestAggregator_AWaitingQueuedActionRunsOnceALaterReadSucceeds(t *testing.T)
 		assert.EqualValues(t, 1, src.updates.Load())
 	})
 }
+
+// gateSource answers with a good, empty read once it is let go, and says when
+// it was asked.
+type gateSource struct {
+	forge   dashboard.Forge
+	asked   chan struct{}
+	release chan struct{}
+}
+
+func (s *gateSource) Forge() dashboard.Forge { return s.forge }
+
+func (s *gateSource) Fetch(context.Context) dashboard.Result {
+	close(s.asked)
+	<-s.release
+
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: true}}
+}
+
+// A pass over a spent budget keeps the old rows. When the reset comes while the
+// same pass waits on another forge, those rows are still not this read's, so a
+// queued action is not decided from them (#5422).
+func TestAggregator_AQueuedActionIsNotDecidedFromRowsCarriedOverASpentBudget(t *testing.T) {
+	t.Parallel()
+
+	src := &heldSource{forge: dashboard.ForgeGitHub}
+	gate := &gateSource{forge: dashboard.ForgeForgejo, asked: make(chan struct{}), release: make(chan struct{})}
+	clock := &fakeClock{t: time.Now().UTC()}
+	store := openQueueStore(t, filepath.Join(t.TempDir(), "app.db"))
+	agg := dashboard.NewAggregator([]dashboard.Source{src, gate}, dashboard.WithQueuedActionBuffer(0), dashboard.WithClock(clock.now))
+	agg.EnableQueuedActions(store)
+
+	// The first read finds the budget spent for ten minutes, and #10 behind.
+	first := src.behind("o/r")
+	first.Health.RateLimitREST = &dashboard.RateLimit{Limit: 5000, Remaining: 0, ResetsAt: clock.now().Add(10 * time.Minute)}
+	src.answer(first)
+	close(gate.release)
+	agg.Refresh(t.Context())
+
+	now := clock.now()
+	_, _, err := store.EnqueueQueuedAction(t.Context(), dashboard.QueuedAction{
+		Action: dashboard.ActionUpdateBranch, Forge: src.forge, Repo: "o/r", Number: 10,
+		Status: dashboard.QueuedWaiting, RunAt: now.Add(5 * time.Minute), CreatedAt: now,
+	})
+	require.NoError(t, err)
+
+	// The action comes due while the budget is still spent. The pass carries
+	// the rows over, and is still waiting on the other forge when the reset
+	// passes.
+	clock.advance(6 * time.Minute)
+	gate.asked, gate.release = make(chan struct{}), make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		agg.ProcessQueuedActions(t.Context())
+	}()
+	<-gate.asked
+	clock.advance(5 * time.Minute)
+	close(gate.release)
+	<-done
+
+	items, err := store.QueuedActions(t.Context())
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.Equal(t, dashboard.QueuedWaiting, items[0].Status, items[0].Message)
+	assert.Zero(t, src.updates.Load(), "nothing was run on rows no read returned")
+}
