@@ -4378,6 +4378,12 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 
 	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
+		// A failure already read settles the row. Anything else is unknown,
+		// never Passed from part of the list.
+		if statusFromCheckRuns(runs) == dashboard.CIFailure {
+			return dashboard.CIFailure, nil
+		}
+
 		return dashboard.CINone, err
 	}
 	var fromRuns dashboard.CIStatus
@@ -4414,23 +4420,37 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	return fromRuns, nil
 }
 
+// maxCheckRunPages bounds allCheckRuns: 50 pages is 5000 runs, far past what a
+// commit carries.
+const maxCheckRunPages = 50
+
+// errCheckRunsStuck is a read of check runs that never reached a last page: the
+// Link header named a next page that isn't further on, or there were too many.
+var errCheckRunsStuck = errors.New("github: check runs did not advance to a last page")
+
 // allCheckRuns is every check run of sha. GitHub caps a page at 100, so a
-// commit with more takes one more request for each further 100 (#5415).
+// commit with more takes one more request for each further 100 (#5415). When a
+// later page can't be read, it returns the runs read so far beside the error:
+// the caller may use what a failure among them already settles, but never
+// treat them as the whole list.
 func (c *Client) allCheckRuns(ctx context.Context, owner, name, sha string) ([]*ghsdk.CheckRun, error) {
 	path := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
 	var all []*ghsdk.CheckRun
 	opts := &ghsdk.ListCheckRunsOptions{}
 	opts.PerPage = perPage
-	for {
+	for page := 1; ; page++ {
 		slog.Debug("github request", "method", http.MethodGet, "url", path, "page", opts.Page)
 		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, opts)
 		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, err)
+			return all, c.restError(ctx, http.MethodGet, path, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		all = append(all, runs.CheckRuns...)
 		if resp.NextPage == 0 {
 			return all, nil
+		}
+		if resp.NextPage <= page || page >= maxCheckRunPages {
+			return all, errCheckRunsStuck
 		}
 		opts.Page = resp.NextPage
 	}
