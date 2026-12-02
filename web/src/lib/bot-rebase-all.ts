@@ -87,8 +87,8 @@ export function rebaseAllPlan<T extends RebaseRow>(
       continue;
     }
     const lockedReason = locked?.(item);
-    if (lockedReason) {
-      leftOut.push({ item, reason: lockedReason });
+    if (lockedReason !== undefined) {
+      leftOut.push({ item, reason: lockedReason || NO_REBASE_REASON });
       continue;
     }
     const bot = botFor(item);

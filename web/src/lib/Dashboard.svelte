@@ -6391,7 +6391,7 @@
         dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
         renovateRebaseState[prKey(item)],
       ]) {
-        if (entry?.phase === "locked") return entry.reason;
+        if (entry?.phase === "locked") return entry.reason ?? "";
       }
       return undefined;
     }

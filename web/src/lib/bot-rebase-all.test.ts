@@ -125,6 +125,17 @@ describe('rebaseAllPlan', () => {
     ]);
   });
 
+  test('leaves out a row locked with an empty reason, with a plain one', () => {
+    const plan = rebaseAllPlan([row({ number: 1 })], {
+      blockedReason: none,
+      locked: () => '',
+    });
+    expect(plan.eligible).toEqual([]);
+    expect(plan.leftOut.map((l) => l.reason)).toEqual([
+      'No rebase is offered for this pull request.',
+    ]);
+  });
+
   test('counts the rows behind apart from the ones it can ask', () => {
     const plan = rebaseAllPlan(
       [
