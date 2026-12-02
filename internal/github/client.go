@@ -4484,10 +4484,9 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	runs := c.headWorkflowRuns(ctx, owner, name, sha, false)
 	held := slices.Clone(runs.checks)
 	failed := slices.Clone(runs.failed)
-	var missing []string
-	if len(checks)+len(held)+len(failed) > 0 {
-		missing = c.markRequired(ctx, owner, name, pr.GetBase().GetRef(), checks)
-	}
+	// Asked even when nothing reported at all: a just-opened pull request
+	// still waits for its required checks, as the row says (#5160).
+	missing := c.markRequired(ctx, owner, name, pr.GetBase().GetRef(), checks)
 	// Appended after markRequired on purpose: a held run is named after its
 	// workflow, which protection never lists (it lists job names), so marking
 	// it would file it under Advisory when it is what blocks the merge. It is

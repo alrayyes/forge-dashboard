@@ -333,6 +333,15 @@ undone. See
 [Pull request actions](pull-request-actions.md) for what happens to a queued
 action.
 
+## Checks panel with no check yet
+
+The checks panel of a GitHub pull request whose head has no check run, no held
+workflow and no failed-to-start workflow yet still reads the base branch's
+required checks, so it lists each one as "Not reported", as the row does. That
+is the branch protection read and the rulesets read, two REST requests, each
+time the panel is opened or refreshed. They go through the conditional cache.
+A panel with any check listed already made them, so it costs nothing more.
+
 ## Replaced cancelled runs
 
 GitHub's check counts can't say whether a cancelled run was replaced by a later
