@@ -4603,7 +4603,7 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 			// 410 is GitHub's answer for a repo with issues switched off: an
 			// empty list, not a failure worth keeping stale rows for.
 			if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && statusCodeOf(errResp.Response) == http.StatusGone {
-				_ = c.restError(ctx, http.MethodGet, path, err) // records the request
+				c.recordRESTSuccess(ctx, http.MethodGet, path, &ghsdk.Response{Response: errResp.Response})
 
 				return nil, nil
 			}
