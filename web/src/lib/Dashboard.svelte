@@ -8286,30 +8286,7 @@
             container.appendChild(build(entry.item));
             continue;
           }
-          // A stack is a plain nested list: its members in order, each
-          // saying what it depends on in words (#861).
-          const group = el("ul", "stack-group");
-          group.setAttribute(
-            "aria-label",
-            `Stack of ${entry.members.length} pull requests`,
-          );
-          for (const member of entry.members) {
-            const li = el("li", "stack-member");
-            const row = build(member.item);
-            li.style.setProperty("--stack-depth", String(member.depth));
-            if (!member.matched) {
-              // Kept so the stack stays whole, but not what was asked for.
-              row.classList.add("stack-dim");
-              row
-                .querySelector(".title-cell")
-                ?.appendChild(
-                  el("span", "sr-only", "Doesn't match the filters."),
-                );
-            }
-            li.appendChild(row);
-            group.appendChild(li);
-          }
-          container.appendChild(group);
+          rowCells.drawStack(container, entry.members, build);
         }
       }
 
