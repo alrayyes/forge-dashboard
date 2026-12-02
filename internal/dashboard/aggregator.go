@@ -1303,6 +1303,7 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 	}
 	held := rowsWhere(earlier, func(other Forge) bool { return other == forge })
 	held.Health = notSlow(prev)
+	held.Health.rowsHeld = true
 	if missed {
 		held.Health.Cause = ForgeCauseSlow
 		held.Health.RowsReadAt = &readAt
@@ -1694,6 +1695,9 @@ func keepFailedRepos(res Result, earlier Snapshot, forge Forge, now time.Time) R
 			}), earlier.GeneratedAt)...)
 		}
 		markRepoStale(res.Repos, earlier, key, now)
+		if failed.PullRequests {
+			markPullsUnread(res.Repos, key)
+		}
 	}
 
 	return res
@@ -1725,6 +1729,16 @@ func markRepoStale(repos []Repo, earlier Snapshot, key repoKey, now time.Time) {
 		if (repoKey{repos[i].Forge, repos[i].FullName}) == key {
 			repos[i].StaleSince = &since
 			repos[i].FailingSince = &failing
+		}
+	}
+}
+
+// markPullsUnread flags key's repo in repos as one whose pull requests were not
+// read.
+func markPullsUnread(repos []Repo, key repoKey) {
+	for i := range repos {
+		if (repoKey{repos[i].Forge, repos[i].FullName}) == key {
+			repos[i].pullsUnread = true
 		}
 	}
 }
