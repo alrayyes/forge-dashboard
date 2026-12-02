@@ -343,23 +343,22 @@ func TestAppClient_Comments_WithPersonalToken_AllPostAsTheTokenUser(t *testing.T
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		post      func(c *github.Client) error
-		wantToken bool
-		wantAuth  string
+		name     string
+		post     func(ctx context.Context, c *github.Client) error
+		wantAuth string
 	}{
-		{"ordinary pull request comment", func(c *github.Client) error {
-			return c.CommentPullRequest(t.Context(), "alrayyes", "repo-one", 7, "looks good")
-		}, true, "Bearer pat-value"},
-		{"ordinary issue comment", func(c *github.Client) error {
-			return c.CommentIssue(t.Context(), "alrayyes", "repo-one", 7, "thanks")
-		}, true, "Bearer pat-value"},
-		{"dependabot issue-path comment", func(c *github.Client) error {
-			return c.CommentIssue(t.Context(), "alrayyes", "repo-one", 7, "@dependabot rebase")
-		}, true, "Bearer pat-value"},
-		{"ordinary comment without a saved token", func(c *github.Client) error {
-			return c.CommentIssue(t.Context(), "alrayyes", "repo-one", 7, "thanks")
-		}, false, "token installation-token-value"},
+		{"ordinary pull request comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentPullRequest(ctx, "alrayyes", "repo-one", 7, "looks good")
+		}, "Bearer pat-value"},
+		{"ordinary issue comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
+		}, "Bearer pat-value"},
+		{"dependabot issue-path comment", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "@dependabot rebase")
+		}, "Bearer pat-value"},
+		{"ordinary comment without a saved token", func(ctx context.Context, c *github.Client) error {
+			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
+		}, "token installation-token-value"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -383,11 +382,11 @@ func TestAppClient_Comments_WithPersonalToken_AllPostAsTheTokenUser(t *testing.T
 
 			client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
 			require.NoError(t, err)
-			if tt.wantToken {
+			if tt.wantAuth == "Bearer pat-value" {
 				client.SetCommentToken("pat-value")
 			}
 
-			require.NoError(t, tt.post(client))
+			require.NoError(t, tt.post(t.Context(), client))
 			assert.Equal(t, tt.wantAuth, commentAuth)
 		})
 	}
