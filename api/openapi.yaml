@@ -549,6 +549,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: |
+            The settings were saved, but the running sources could not be
+            rebuilt from them, because the saved settings couldn't be read in
+            time. The previous connection is still in use; saving again
+            retries. The new configuration is not in effect, so a client must
+            not show it as such.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/settings/summary:
     get:
