@@ -338,6 +338,45 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     );
   });
 
+  // #5431: the queued run stores the forge refusal's own sentence, so the list
+  // and the toast name the missing permission, not "check your token".
+  test('a queued update refused for a missing permission shows the server sentence in the toast and Activity (#5431)', async ({
+    page,
+  }) => {
+    const sentence =
+      "GitHub won't let this app update a branch that changes workflow files. The app needs the Workflows permission, or update the branch by hand.";
+    const state = await setup(page, limited(), makePR());
+    await page.goto('/pull-requests.html');
+    await expect(
+      row(page).getByRole('button', { name: /^Queue update for/ }),
+    ).toBeVisible();
+
+    state.queuedActions = [
+      {
+        id: 'q10',
+        action: 'update_branch',
+        forge: 'github',
+        fullName: 'alrayyes/forge-dashboard',
+        number: 42,
+        status: 'failed',
+        runAt: RESET,
+        createdAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+        code: 'permission',
+        message: sentence,
+      },
+    ];
+    await page.locator('#force-refresh-button').click();
+
+    await expect(
+      page.locator('#feedback-toasts .feedback-toast'),
+    ).toContainText('needs the Workflows permission');
+    await page.locator('#activity-toggle').click();
+    await expect(page.locator('#activity-queued-list')).toContainText(
+      `Update branch failed: ${sentence}`,
+    );
+  });
+
   test('has no axe-core violations queued, with Activity open, at desktop and 375px', async ({
     page,
   }) => {

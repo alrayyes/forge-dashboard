@@ -192,7 +192,13 @@ export function interpretActionFailure(
     case 'already_closed':
       return { kind: 'settled', state: 'closed', message: 'Already closed.' };
     case 'permission':
-      return { kind: 'locked', code, reason: PERMISSION_REASON };
+      // The server names what is missing (the app's permission or the token's
+      // scope); the fixed sentence only points at the token (#5431).
+      return {
+        kind: 'locked',
+        code,
+        reason: err.fromServer ? err.message : PERMISSION_REASON,
+      };
     case 'rate_limited':
       return {
         kind: 'locked',

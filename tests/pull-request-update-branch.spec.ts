@@ -395,6 +395,43 @@ test.describe('pull request update-branch button', () => {
     await expect(button).toHaveCSS('cursor', 'pointer');
   });
 
+  // #5431: the server names the missing permission; the row must show that
+  // sentence, not the fixed "check your token" one. Row and phone share one
+  // code path, so both widths prove it.
+  for (const [name, width] of [
+    ['desktop', 1280],
+    ['phone', 390],
+  ] as const) {
+    test(`a refused Update branch shows the server's permission message on ${name} (#5431)`, async ({
+      page,
+    }) => {
+      const sentence =
+        "GitHub won't let this app update a branch that changes workflow files. The app needs the Workflows permission, or update the branch by hand.";
+      await page.setViewportSize({ width, height: 900 });
+      await mockDashboard(page, makePR());
+      await page.route(
+        '**/api/v1/pull-requests/update-branch',
+        (route: Route) =>
+          route.fulfill({
+            status: 403,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: 'github: PUT .../update-branch: Forbidden',
+              code: 'permission',
+              message: sentence,
+            }),
+          }),
+      );
+      await page.goto('/pull-requests.html');
+
+      const row = page.locator('#pr-rows .row').first();
+      await row.getByRole('button', { name: 'Update branch' }).click();
+
+      await expect(row).toContainText('needs the Workflows permission');
+      await expect(row).not.toContainText('check your token');
+    });
+  }
+
   test('clicking Retry re-fetches the dashboard, and a stale lock clears once the fresh data no longer justifies it', async ({
     page,
   }) => {

@@ -113,7 +113,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
       .getByRole('button', { name: 'Update branch' })
       .click();
     const line = rowFor(page, 613).locator('.row-feedback-line');
-    await expect(line).toContainText('Missing permission');
+    await expect(line).toContainText('Resource not accessible by integration');
     await dismissToasts(page);
 
     // Snapshots keep arriving, some changing the row's own fields.
@@ -136,7 +136,9 @@ test.describe('a failure line stays until dismissed (#918)', () => {
       // A quarter second on the page's own timers: nothing may clear the line.
       await page.clock.runFor(250);
       await expect(line).toBeVisible();
-      await expect(line).toContainText('Missing permission');
+      await expect(line).toContainText(
+        'Resource not accessible by integration',
+      );
     }
 
     await line.getByRole('button', { name: /^Dismiss/ }).click();
@@ -169,14 +171,16 @@ test.describe('a failure line stays until dismissed (#918)', () => {
       .getByRole('button', { name: 'Auto-merge on, update branch' })
       .click();
     const line = rowFor(page, 613).locator('.row-feedback-line');
-    await expect(line).toContainText('Missing permission');
+    await expect(line).toContainText('Resource not accessible by integration');
     await dismissToasts(page);
 
     for (const title of ['Renamed', 'Renamed again']) {
       await push(page, [{ ...armed, title }]);
       await page.clock.runFor(250);
       await expect(line).toBeVisible();
-      await expect(line).toContainText('Missing permission');
+      await expect(line).toContainText(
+        'Resource not accessible by integration',
+      );
     }
   });
 
@@ -190,7 +194,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
       .getByRole('button', { name: 'Update branch' })
       .click();
     const line = rowFor(page, 613).locator('.row-feedback-line');
-    await expect(line).toContainText('Missing permission');
+    await expect(line).toContainText('Resource not accessible by integration');
 
     // The row stays on screen (rows don't move until asked), so its line must
     // too. The toast still carries the sentence, so the line is in the page
@@ -202,7 +206,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
 
     await expect(rowFor(page, 613)).toHaveCount(1);
     await expect(line).toHaveCount(1);
-    await expect(line).toContainText('Missing permission');
+    await expect(line).toContainText('Resource not accessible by integration');
   });
 
   test('a dismissed toast then a snapshot without the pull request throws nothing and the board moves on (#3931)', async ({
@@ -320,7 +324,9 @@ test.describe('a failure line stays until dismissed (#918)', () => {
     });
     await expect(other).toBeVisible();
     await expect(other).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(rowFor(page, 603)).not.toContainText('Missing permission');
+    await expect(rowFor(page, 603)).not.toContainText(
+      'Resource not accessible by integration',
+    );
   });
 
   test('dismissing the line frees the action without a reload', async ({
