@@ -201,7 +201,8 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 	return nil
 }
 
-// failedRunsOfBranch is the failed runs among those repo's row shows. Only a run
+// failedRunsOfBranch is the failed runs among those repo's row shows, and the
+// cancelled ones with a failed job. Only a run
 // listed as running needs its jobs read to be graded (settledRuns).
 func (c *Client) failedRunsOfBranch(ctx context.Context, repo dashboard.RepoRef) ([]failedRun, error) {
 	runs, err := c.branchRunsList(ctx, repo, true)
@@ -215,8 +216,20 @@ func (c *Client) failedRunsOfBranch(ctx context.Context, repo dashboard.RepoRef)
 
 	var failed []failedRun
 	for _, run := range shownBranchRuns(runs, jobs, cut) {
-		if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
+		switch checkStateFromWorkflowStatus(run.Status) {
+		case dashboard.CheckFailure:
 			failed = append(failed, failedRun{id: run.ID})
+		case dashboard.CheckCancelled:
+			// Forgejo grades a run with a cancelled and a failed job as
+			// cancelled, so only its job list says (#5313).
+			holds, err := c.mayHoldFailedJob(ctx, repo.Owner, repo.Name, &gitea.ActionWorkflowRun{ID: run.ID, Status: run.Status})
+			if err != nil {
+				return nil, err
+			}
+			if holds {
+				failed = append(failed, failedRun{id: run.ID})
+			}
+		case dashboard.CheckSuccess, dashboard.CheckSkipped, dashboard.CheckRunning, dashboard.CheckQueued:
 		}
 	}
 
