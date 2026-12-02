@@ -32,7 +32,7 @@ func callSettingsTool(t *testing.T, srvURL string, cookie *http.Cookie) *mcp.Cal
 func settingsContent(t *testing.T, result *mcp.CallToolResult) map[string]any {
 	t.Helper()
 
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 
 	return content
@@ -75,7 +75,7 @@ func TestMCP_GetSettings_NeverReturnsAnySecret(t *testing.T) {
 
 	result := callSettingsTool(t, srv.URL, cookie)
 
-	structured, err := json.Marshal(result.StructuredContent)
+	structured, err := json.Marshal(plainStructured(t, result))
 	require.NoError(t, err)
 	var all strings.Builder
 	all.Write(structured)
