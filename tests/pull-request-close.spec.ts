@@ -406,7 +406,7 @@ test.describe('pull request close button', () => {
     await expect(cue).toBeVisible();
     await expect(cue).toHaveText(/^Close locked/);
     // The reason is read with the cue, not only hovered.
-    await expect(cue).toContainText('Missing permission');
+    await expect(cue).toContainText("This token can't close pull requests");
     // One cue, and no second Close control on the row.
     await expect(page.locator('#pr-rows .row .row-lock-cue')).toHaveCount(1);
     await expect(
@@ -519,7 +519,7 @@ test.describe('pull request close button', () => {
       .click();
     await closeActionsDialog(dialog);
     const cue = row.locator('.row-lock-cue');
-    await expect(cue).toContainText('Missing permission');
+    await expect(cue).toContainText("This token can't close pull requests");
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(cue).toBeVisible();
