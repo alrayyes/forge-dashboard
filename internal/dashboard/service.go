@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -11,7 +12,12 @@ import (
 // the things that must outlive a replacement (the first-refresh marks, the
 // force-refresh cooldown, the webhook upgrade record) live here.
 type Service struct {
-	mu              sync.Mutex
+	mu sync.Mutex
+	// ticket numbers every Ensure and EnsureFrom call as it begins, outside
+	// mu. applied is the highest number whose sources are running, under mu.
+	// A call whose number is below applied was overtaken and is dropped.
+	ticket          atomic.Uint64
+	applied         uint64
 	current         *managedAggregator
 	refreshInterval time.Duration
 	// autoUpdateBranchLister is nil until SetAutoUpdateBranchLister is
@@ -235,30 +241,43 @@ func (s *Service) Activity() *Activity {
 // save: there's no way to add or remove a Source from a running Aggregator, so
 // a changed configuration means a new one.
 func (s *Service) Ensure(ctx context.Context, sources []Source) {
+	n := s.ticket.Add(1)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current != nil {
-		s.latchFirstRefreshLocked()
-		s.current.cancel()
-	}
-
-	s.startLocked(ctx, sources)
+	s.swapLocked(ctx, n, sources)
 }
 
-// EnsureFrom is Ensure, but load runs under the same lock as the swap. A
-// caller that reads the saved credentials itself and then calls Ensure can be
-// overtaken by a settings save in between, and its older read would then
-// replace the newer Aggregator. load returns the sources and true, or false to
-// leave whatever is running untouched (nothing saved, or the read failed).
+// EnsureFrom is Ensure, but load builds the sources, and runs outside the
+// Service lock: building one can call a forge, and every reader needs that lock.
+// The call is numbered before load starts, and its result is dropped if a
+// later call has swapped in meanwhile, so the sources match what was saved
+// last. Reads of the saved credentials belong inside load, after the number is
+// taken. load returns the sources and true, or false to leave whatever is
+// running untouched (nothing saved, or the read failed).
 func (s *Service) EnsureFrom(ctx context.Context, load func() ([]Source, bool)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	n := s.ticket.Add(1)
 
 	sources, ok := load()
 	if !ok {
 		return
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.swapLocked(ctx, n, sources)
+}
+
+// swapLocked replaces the running Aggregator with one built from sources,
+// unless a call numbered after n already did. The caller holds s.mu.
+func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
+	if n < s.applied {
+		return
+	}
+
+	s.applied = n
 
 	if s.current != nil {
 		s.latchFirstRefreshLocked()
