@@ -218,6 +218,47 @@ func TestSignedImageURL_ConcurrentImagesOfManyItemsCostOneRequestEach(t *testing
 	}
 }
 
+func TestSignedImageURL_ACrowdedCacheNeverEvictsAnItemBeingLoaded(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	perPath := map[string]int{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/octo/repo/issues/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		perPath[r.URL.Path]++
+		mu.Unlock()
+		writeJSON(t, w, map[string]any{"body_html": renderedBody})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client := github.NewClient("test-token", "", srv.URL)
+	client.SetRenderedBodyMaxForTest(8)
+
+	// Each wave brings fresh items, so only an eviction of an entry in use
+	// can make an item cost a second request.
+	const waves, perWave = 9, 6
+	for w := range waves {
+		var wg sync.WaitGroup
+		for i := range perWave {
+			for range 4 {
+				wg.Go(func() {
+					item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: w*perWave + i + 1}
+					_, err := client.SignedImageURL(t.Context(), "octo", "repo", item, attachment)
+					assert.NoError(t, err)
+				})
+			}
+		}
+		wg.Wait()
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Len(t, perPath, waves*perWave)
+	for path, calls := range perPath {
+		assert.Equal(t, 1, calls, path)
+	}
+}
+
 func TestSignedImageURL_NeverServesTheBodyPastItsLifetime(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
