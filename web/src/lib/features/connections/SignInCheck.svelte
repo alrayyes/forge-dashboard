@@ -11,12 +11,17 @@
     forge,
     warnings,
     blocked = false,
+    continueLabel,
+    cancelName,
   }: {
     forge: Forge;
     // What leaving now would lose, from signInWarnings. None means no asking.
     warnings: string[];
     // The page is writing, so nothing may start.
     blocked?: boolean;
+    // For something other than leaving Settings, such as a Save.
+    continueLabel?: string;
+    cancelName?: string;
   } = $props();
 
   const name = $derived(FORGE_NAMES[forge]);
@@ -83,8 +88,8 @@
     <ConnectionActions stacked>
       <ConnectionButton
         variant="warning"
-        label={`Continue to ${name}`}
-        busyLabel={`Continue to ${name}`}
+        label={continueLabel ?? `Continue to ${name}`}
+        busyLabel={continueLabel ?? `Continue to ${name}`}
         describedby={`leave-${forge}-text`}
         bind:element={proceed}
         onclick={confirm}
@@ -92,7 +97,7 @@
       <ConnectionButton
         label="Cancel"
         busyLabel="Cancel"
-        name={`Cancel leaving for ${name}`}
+        name={cancelName ?? `Cancel leaving for ${name}`}
         onclick={cancel}
       />
     </ConnectionActions>

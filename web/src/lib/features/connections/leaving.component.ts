@@ -259,6 +259,41 @@ test('Forgejo: another instance than the saved token is said before anything sta
   ]);
 });
 
+test('Forgejo: stored per-repository choices are said to go with another instance (#5364)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const sent = answer();
+  const withChoices = {
+    ...facts,
+    forgejo: {
+      ...facts.forgejo,
+      choices: { instanceUrl: 'https://git.example.com' },
+    },
+  };
+  const screen = await render(ForgejoConnection, {
+    settings,
+    facts: withChoices,
+  });
+  const address = screen.getByLabelText('Instance address');
+  await address.fill('https://other.example.com');
+  await screen.getByLabelText(/^Client ID/).fill('demo-client');
+
+  await userEvent.keyboard('{Enter}');
+
+  await expect
+    .element(
+      screen.getByText(
+        /Signing in to https:\/\/other\.example\.com deletes your Forgejo choices for https:\/\/git\.example\.com/,
+      ),
+    )
+    .toBeVisible();
+  expect(sent).toEqual([]);
+
+  // The same instance, spelled another way, keeps them: nothing is asked.
+  await address.fill('HTTPS://Git.Example.com:443/');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => location.hash).toBe('#authorize');
+});
+
 test('Forgejo: going back to the saved instance takes the warning away', async () => {
   const sent = answer();
   const screen = await forgejo(tokenSaved);
