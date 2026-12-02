@@ -502,6 +502,11 @@ Another host, scheme, port or path is another instance.
 linked or not, and for which instance. That instance is empty when the server
 doesn't know it, and saving any address then deletes them.
 
+Settings and the setup page use it to ask first. Signing in or saving an
+address for another instance says what goes, and Cancel keeps it. The same
+instance asks nothing. The page reads `forgejo.choices` again at that moment, so
+a change since it loaded counts.
+
 An upgrade takes the address saved at that moment as the owner of the choices
 you already have. If Forgejo was disconnected then, nothing says where they were
 made, and your next Forgejo connection deletes them.
