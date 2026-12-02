@@ -73,6 +73,8 @@ jobs:
         run: scripts/test-hadolint-pin.sh
       - name: check the gitleaks pins agree
         run: scripts/test-gitleaks-pin.sh
+      - name: check the gitleaks scan reads the history
+        run: scripts/test-gitleaks-ci.sh
       - name: check the Playwright image matches the library
         run: scripts/test-playwright-image.sh
       - name: check the e2e shard timeout message

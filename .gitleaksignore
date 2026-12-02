@@ -1,0 +1,6 @@
+# Test fixtures, not credentials: a marker string the test asserts is never
+# echoed in an error. Listed by full fingerprint so nothing else on the line,
+# in the file or under the rule is hidden. Each one is the same line, in the
+# pull request's commit and in its squash on main.
+6fb314c3e5b5824772efab876ae5d5f8f378de96:internal/oauth/forgejo_instance_test.go:generic-api-key:108
+87d9afa4a3608ad888491e7ab6adeaed1982f537:internal/oauth/forgejo_instance_test.go:generic-api-key:108
