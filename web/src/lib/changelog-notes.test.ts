@@ -5,50 +5,22 @@ import {
   createPlainNotes,
   demoteHeadings,
   limitEntries,
-  withoutHeading,
 } from './changelog-notes';
 
 const release = (version: string) => ({
   version,
-  notes: `## ${version}\n* note ${version}`,
+  notes: `* note ${version}`,
 });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe('withoutHeading', () => {
-  test('drops the release heading line and keeps the rest', () => {
-    expect(
-      withoutHeading('## [1.0.0](x) (2026-01-01)\n### Features\n* a'),
-    ).toBe('### Features\n* a');
-  });
-
-  test('treats missing notes as empty', () => {
-    expect(withoutHeading(null)).toBe('');
-  });
-
-  test('keeps a "## " line inside a fenced code block', () => {
-    const notes = '## 1.0.0\n```md\n## not a heading\n```\ntext';
-    expect(withoutHeading(notes)).toBe('```md\n## not a heading\n```\ntext');
-  });
-
-  test('a fence closes only on a fence at least as long as the opener', () => {
-    const notes = '## 1.0.0\n````md\n```\n## inside\n````\ntext';
-    expect(withoutHeading(notes)).toBe('````md\n```\n## inside\n````\ntext');
-  });
-
-  test('a fence with text after it does not close the block', () => {
-    const notes = '## 1.0.0\n```\n``` not a close\n## inside\n```\ntext';
-    expect(withoutHeading(notes)).toBe(
-      '```\n``` not a close\n## inside\n```\ntext',
+describe('createPlainNotes', () => {
+  test('shows the notes as they are, a first-line "## " included', () => {
+    const plain = createPlainNotes();
+    expect(plain({ version: '1.0.0', notes: '## Upgrading\n* a' })).toBe(
+      '## Upgrading\n* a',
     );
   });
 
-  test('drops only the leading heading, not a "## " line in prose', () => {
-    const notes = '## 1.0.0\n\nintro\n## later heading\n* a';
-    expect(withoutHeading(notes)).toBe('\nintro\n## later heading\n* a');
-  });
-});
-
-describe('createPlainNotes', () => {
   test('strips the heading once per release however often it is asked', () => {
     const calls: string[] = [];
     const plain = createPlainNotes((body) => {
@@ -68,6 +40,20 @@ describe('createPlainNotes', () => {
 });
 
 describe('createNoteRenderer', () => {
+  test('renders the notes as they are, a first-line "## " included', async () => {
+    const seen: string[] = [];
+    const request = createNoteRenderer(
+      async (text) => {
+        seen.push(text);
+        return text;
+      },
+      () => {},
+    );
+    await request([{ version: '1.0.0', notes: '## Upgrading\n* a' }]);
+    request.stop();
+    expect(seen).toEqual(['## Upgrading\n* a']);
+  });
+
   test('the promise it returns says whether every asked release rendered', async () => {
     const request = createNoteRenderer(
       async (text) => {

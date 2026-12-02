@@ -4,47 +4,12 @@
 // asked for again on a timer (RETRY_MS), since nothing else re-asks while the
 // list stays the same. stop() cancels the timer when the page goes away.
 
-// The leading "## [version](compare-link) (date)" line is dropped: the version
-// and date are already shown above the notes. Only that first line goes. A
-// "## " line further down is prose, and one inside a fenced code block is the
-// block's text. A fence closes the way CommonMark says: on a fence of the same
-// character, at least as long as the opener, with nothing after it.
-export function withoutHeading(body: string | null): string {
-  let fence: { char: string; length: number } | null = null;
-  let leading = true;
-  return (body || '')
-    .split('\n')
-    .filter((line) => {
-      const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-      if (fence) {
-        if (
-          m &&
-          m[1][0] === fence.char &&
-          m[1].length >= fence.length &&
-          m[2].trim() === ''
-        ) {
-          fence = null;
-        }
-        return true;
-      }
-      if (m && !(m[1][0] === '`' && m[2].includes('`'))) {
-        fence = { char: m[1][0], length: m[1].length };
-        leading = false;
-        return true;
-      }
-      if (leading && line.trim() !== '') {
-        leading = false;
-        return !line.startsWith('## ');
-      }
-      return true;
-    })
-    .join('\n');
-}
-
-// The plain-text fallback for a card, stripped once per release instead of on
-// every render of the page.
+// The plain-text fallback for a card, built once per release instead of on
+// every render of the page. The notes are shown as they are: the parser has
+// already taken the release's own heading off, so a "## " first line is the
+// notes' own.
 export function createPlainNotes(
-  strip: (body: string) => string = withoutHeading,
+  strip: (body: string) => string = (body) => body,
 ): (release: { version: string; notes: string }) => string {
   const cache = new Map<string, string>();
   return (release) => {
@@ -117,7 +82,7 @@ export function createNoteRenderer(
         pending.push(existing);
         continue;
       }
-      const job = render(withoutHeading(r.notes)).then(
+      const job = render(r.notes).then(
         (html) => {
           done(r.version, html);
           return true;
