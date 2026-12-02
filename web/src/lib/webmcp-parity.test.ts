@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { createWebMCPTools } from './webmcp-tools';
+import { createWebMCPTools, SETTINGS_FIELDS } from './webmcp-tools';
 
 // Every API operation is reachable through WebMCP, or says why it isn't, or is
 // on the list of tools still to come. A new operation in api/openapi.yaml with
@@ -238,5 +238,34 @@ describe('api/openapi.yaml against the WebMCP tools', () => {
         expect((tool.inputSchema as { type: string }).type).toBe('object');
       }
     }
+  });
+});
+
+// The page's get_settings passes a settings summary through a list of fields.
+// A field the summary gains has to be on that list, or the page's answer and
+// the server's drift apart (#5206). Nothing is left out today; a field that
+// should be would be named here with its reason.
+const SETTINGS_LEFT_OUT: Record<string, string> = {};
+
+describe('SettingsSummary against the WebMCP get_settings fields', () => {
+  const summary = (
+    realSpec as unknown as {
+      components: {
+        schemas: { SettingsSummary: { properties: Record<string, unknown> } };
+      };
+    }
+  ).components.schemas.SettingsSummary.properties;
+
+  test('every field of the summary is returned or says why it is left out', () => {
+    const missing = Object.keys(summary).filter(
+      (f) =>
+        !(SETTINGS_FIELDS as string[]).includes(f) && !(f in SETTINGS_LEFT_OUT),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test('no returned field is one the summary lacks', () => {
+    const extra = (SETTINGS_FIELDS as string[]).filter((f) => !(f in summary));
+    expect(extra).toEqual([]);
   });
 });
