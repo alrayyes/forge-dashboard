@@ -497,6 +497,8 @@
         | "hiddenDrafts"
         | "hiddenDraftsByPage"
         | "hiddenPullRequests"
+        | "hideDependencyDashboard"
+        | "ignoredTitlesSet"
       >
     > &
     Retyped<
@@ -512,13 +514,7 @@
         autoMerged?: ServerAutoMerged[];
         queuedActions?: QueuedActionItem[];
       }
-    > & {
-      // The viewer's issue settings (#1630): whether the Dependency Dashboard is
-      // hidden, and whether the ignored-titles list has an entry. Sent by the
-      // server, missing from the schema (#5207).
-      hideDependencyDashboard?: boolean;
-      ignoredTitlesSet?: boolean;
-    };
+    >;
   type ActionPhase =
     | "idle"
     | "confirming"
