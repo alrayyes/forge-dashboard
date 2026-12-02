@@ -18,7 +18,7 @@ func TestAggregator_AReadStillRunningKeepsTheHoldPastTheWindow(t *testing.T) {
 
 	src := &gatedFullFetchSource{fakeRepoRefresherSource: newFakeRepoRefresherSource()}
 	src.setRepo("alrayyes/a", []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 78}})
-	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSettleWindow(20*time.Millisecond))
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSettleWindow(time.Nanosecond))
 	agg.Refresh(t.Context())
 
 	// A full read lists the pull request, then waits.
@@ -35,7 +35,6 @@ func TestAggregator_AReadStillRunningKeepsTheHoldPastTheWindow(t *testing.T) {
 
 	src.setRepo("alrayyes/a", nil)
 	agg.MarkSettled(dashboard.ForgeGitHub, "alrayyes/a", 78)
-	time.Sleep(60 * time.Millisecond)
 
 	// A read begun since the merge, of another repo, lands past the window.
 	src.setRepo("alrayyes/b", nil)

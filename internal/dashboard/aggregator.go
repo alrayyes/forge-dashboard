@@ -308,7 +308,7 @@ func settledKey(forge Forge, repo string, number int) string {
 // listed instead of leaving every client to wait for the forge to catch up.
 func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
 	a.mu.Lock()
-	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.fetchSeq.Load()}, time.Now())
+	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.currentSeq()}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -566,8 +566,7 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		}
 		started := a.now()
 		tallied, tally := apistats.WithTally(scoped)
-		seq := a.fetchSeq.Add(1)
-		a.openReads.begin(seq, forge)
+		seq := a.beginRead(forge)
 		defer a.openReads.end(seq, forge)
 		var branch *MainBranch
 		var branchOK bool
@@ -1152,8 +1151,7 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 }
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
-	seq := a.fetchSeq.Add(1)
-	a.openReads.begin(seq, "")
+	seq := a.beginRead("")
 	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
@@ -1910,4 +1908,23 @@ func (a *Aggregator) forges() []Forge {
 	}
 
 	return forges
+}
+
+// beginRead takes the next number from fetchSeq and registers the read under it
+// in one step, so a removal never sees a number that no open read has yet.
+func (a *Aggregator) beginRead(forge Forge) uint64 {
+	a.openReads.mu.Lock()
+	defer a.openReads.mu.Unlock()
+	seq := a.fetchSeq.Add(1)
+	a.openReads.add(seq, forge)
+
+	return seq
+}
+
+// currentSeq is the newest number taken, once every read that took it is open.
+func (a *Aggregator) currentSeq() uint64 {
+	a.openReads.mu.Lock()
+	defer a.openReads.mu.Unlock()
+
+	return a.fetchSeq.Load()
 }

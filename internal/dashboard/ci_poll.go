@@ -250,8 +250,7 @@ func (a *Aggregator) pollBatched(ctx context.Context, forge Forge, src PendingCh
 		byKey[it.key()] = it
 	}
 
-	seq := a.fetchSeq.Add(1)
-	a.openReads.begin(seq, forge)
+	seq := a.beginRead(forge)
 	defer a.openReads.end(seq, forge)
 	res, err := src.RefreshPending(ctx, refs)
 	if err != nil {

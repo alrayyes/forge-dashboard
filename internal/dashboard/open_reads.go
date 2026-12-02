@@ -23,6 +23,10 @@ type openRead struct {
 func (o *openReads) begin(seq uint64, forge Forge) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.add(seq, forge)
+}
+
+func (o *openReads) add(seq uint64, forge Forge) {
 	if o.reads == nil {
 		o.reads = make(map[openRead]struct{})
 	}

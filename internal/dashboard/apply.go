@@ -328,7 +328,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	for _, forge := range notRead {
 		delete(covered, forge)
 	}
-	snap.PullRequests = b.withoutHeld(snap.PullRequests, c.seq, listedBy(listed), oldestOf(c.behind, c.open), at)
+	snap.PullRequests = b.withoutHeld(snap.PullRequests, c.seq, listedBy(listed), c.behind, c.open, at)
 	asRead := slices.Clone(snap.PullRequests)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
@@ -356,7 +356,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.keepLaterGood(good)
 	covered := map[Forge]bool{forge: r.Health.Reachable}
 
-	r.PullRequests = b.withoutHeld(slices.Clone(r.PullRequests), c.seq, listedBy(map[Forge]forgeRead{forge: c.read}), oldestOf(c.behind, c.open), at)
+	r.PullRequests = b.withoutHeld(slices.Clone(r.PullRequests), c.seq, listedBy(map[Forge]forgeRead{forge: c.read}), c.behind, c.open, at)
 	snap := replaceForge(previous, forge, r)
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
@@ -506,7 +506,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	c = c.within(open, previous)
 	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
 		return open.pulls && f == c.forge && repo == c.fullName
-	}, oldestOf(c.behind, c.open), at)
+	}, c.behind, c.open, at)
 	b.snap = b.keepNewerPolls(b.snap, previous, c.seq, nil)
 	key := repoKey{c.forge, c.fullName}
 	b.scopedSeq[key] = c.seq
@@ -559,7 +559,7 @@ func (b *board) applyPoll(c pollRead, at time.Time) effects {
 		prs := repoPullRequestsAfter(b.snap, c.forge, repo, replaced, closed)
 		b.notePolled(key, c.seq, prs, replaced, closed)
 		// The poll listed nothing, so it ends no removal hold.
-		b.mergeRepoRows(c.forge, repo, c.seq, nil, prs, issues, func(Forge, string) bool { return false }, oldestOf(c.behind, c.open), at)
+		b.mergeRepoRows(c.forge, repo, c.seq, nil, prs, issues, func(Forge, string) bool { return false }, c.behind, c.open, at)
 		eff.coveredRepos[key] = true
 		eff.wrote = true
 	}
@@ -610,7 +610,7 @@ func (b *board) notePolled(repo repoKey, seq uint64, prs []PullRequest, replaced
 // mergeRepoRows replaces forge/fullName's own entries with prs and issues,
 // leaving every other repo's untouched. seq and listed are those of
 // withoutHeld.
-func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind map[Forge]uint64, at time.Time) {
+func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *MainBranch, prs []PullRequest, issues []Issue, listed func(Forge, string) bool, behind, open map[Forge]uint64, at time.Time) {
 	current := b.snap
 	merged := Snapshot{Forges: current.Forges, Repos: current.Repos, MainBranches: withMainBranch(current.MainBranches, forge, fullName, branch), GeneratedAt: at.UTC()}
 	for _, pr := range current.PullRequests {
@@ -618,7 +618,7 @@ func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *
 			merged.PullRequests = append(merged.PullRequests, pr)
 		}
 	}
-	merged.PullRequests = append(merged.PullRequests, b.withoutHeld(prs, seq, listed, behind, at)...)
+	merged.PullRequests = append(merged.PullRequests, b.withoutHeld(prs, seq, listed, behind, open, at)...)
 	for _, i := range current.Issues {
 		if i.Forge != forge || i.Repo != fullName {
 			merged.Issues = append(merged.Issues, i)
@@ -668,7 +668,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // The window bounds what a read begun since the removal is held to (#5294). One
 // begun before it was taken before the merge, so the hold still applies to it,
 // and is kept past the window while such a read is left behind (#5067).
-func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, string) bool, behind map[Forge]uint64, at time.Time) []PullRequest {
+func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, string) bool, behind, open map[Forge]uint64, at time.Time) []PullRequest {
 	if len(b.settled) == 0 {
 		return prs
 	}
@@ -681,11 +681,13 @@ func (b *board) withoutHeld(prs []PullRequest, seq uint64, covered func(Forge, s
 	hidden := make(map[string]bool, len(b.settled))
 	for key, held := range b.settled {
 		_, still := listed[key]
-		oldest, left := behind[held.forge]
+		_, left := behind[held.forge]
+		oldest, isOpen := oldestOf(behind, open)[held.forge]
 		expired := at.Sub(held.at) > b.settleWindow
 		hidden[key] = !expired || seq <= held.seq
-		unlisted := !still && !left && seq > held.seq && covered(held.forge, held.repo)
-		if unlisted || expired && (!left || oldest > held.seq) {
+		olderOpen := isOpen && oldest <= held.seq
+		unlisted := !still && !left && !olderOpen && seq > held.seq && covered(held.forge, held.repo)
+		if unlisted || expired && !olderOpen {
 			delete(b.settled, key)
 		}
 	}
