@@ -506,8 +506,8 @@ test('prune lets go of a row that left the page, and only that one', () => {
 
 test('destroy lets go of every row', () => {
   const pull = draw({ status, stack }, {}, phone);
-  const issue = document.body.appendChild(node('row'));
-  cells.drawIssueRow(issue, {
+  const issue = cells.drawIssueRow(document.body, {
+    rowKey: 'github/demo-owner/demo-repo#1',
     item,
     logoUrl: undefined,
     triggerId: 'details-trigger-y',
@@ -523,10 +523,10 @@ test('destroy lets go of every row', () => {
     onLabelClick: () => {},
     onOpenLinked: () => {},
   });
-  expect(issue.childElementCount).toBeGreaterThan(0);
+  expect(issue.isConnected).toBe(true);
 
   cells.destroy();
 
   expect(pull.row.childElementCount).toBe(0);
-  expect(issue.childElementCount).toBe(0);
+  expect(issue.isConnected).toBe(false);
 });

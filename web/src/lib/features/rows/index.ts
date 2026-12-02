@@ -152,16 +152,21 @@ export function createRowCells(
     placeNotes(row: HTMLElement, layout: RowLayout) {
       notes.get(row)?.(layout);
     },
-    /** Draws the whole of an issue row into `row`. */
-    drawIssueRow<T>(row: HTMLElement, props: Omit<IssueProps<T>, PageProps>) {
-      keep(
-        row,
-        mount(IssueRow<T>, {
-          target: row,
-          props: { ...props, ago, titleHover, prefetch },
-        }),
-      );
+    /** Draws an issue row, its element included, at the end of `list`, and
+     * hands the element back. */
+    drawIssueRow<T>(
+      list: HTMLElement,
+      props: Omit<IssueProps<T>, PageProps>,
+    ): HTMLElement {
+      const part = mount(IssueRow<T>, {
+        target: list,
+        props: { ...props, ago, titleHover, prefetch },
+      });
+      const row = list.lastElementChild as HTMLElement;
+      // Let go of when the row leaves the page.
+      keep(row, part);
       listenBadges(row);
+      return row;
     },
     /** Call once rows have been taken off the page. */
     prune: parts.prune,

@@ -1,4 +1,5 @@
-import { afterEach, expect, test } from 'vitest';
+import { unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
 import {
   type LinkedPullRequest,
   linkedPillId,
@@ -8,7 +9,12 @@ import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells } from './index.js';
 
-// An issue row is drawn whole, into the row element the board builds.
+vi.mock('svelte', async (original) => {
+  const real = await original<typeof import('svelte')>();
+  return { ...real, unmount: vi.fn(real.unmount) };
+});
+
+// An issue row is drawn whole, element included, at the end of a list.
 
 const cells = createRowCells({
   ago: (iso) => `at ${iso.slice(8, 10)}`,
@@ -57,13 +63,13 @@ const ci = (pr: LinkedPullRequest) => {
 type Props = Parameters<typeof cells.drawIssueRow<LinkedPullRequest>>[1];
 
 function draw(over: Partial<Props> = {}) {
-  const row = document.createElement('div');
-  row.className = 'row issue-row';
-  document.body.appendChild(row);
+  const list = document.createElement('div');
+  document.body.appendChild(list);
   const opened: string[] = [];
   const picked: string[] = [];
   const linked: [number, string][] = [];
-  cells.drawIssueRow(row, {
+  cells.drawIssueRow(list, {
+    rowKey: 'github/demo-owner/demo-repo#12',
     item,
     logoUrl: undefined,
     triggerId: 'details-trigger-x',
@@ -83,6 +89,7 @@ function draw(over: Partial<Props> = {}) {
     onOpenLinked: (pr, id) => linked.push([pr.number, id]),
     ...over,
   });
+  const row = list.lastElementChild as HTMLElement;
   return { row, opened, picked, linked };
 }
 
@@ -114,6 +121,14 @@ test('draws the whole row into its element at once, with no text between', () =>
     .flatMap((el) => [...el.childNodes])
     .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent);
   expect(stray).toEqual([]);
+});
+
+test('the component makes the row element, and the key live updates find it by', () => {
+  const { row } = draw();
+
+  expect(row.className).toBe('row issue-row');
+  expect(row.dataset.issueKey).toBe('github/demo-owner/demo-repo#12');
+  expect(row.parentElement?.childElementCount).toBe(1);
 });
 
 test('an issue with no linked pull request draws no pill group', () => {
@@ -172,12 +187,14 @@ test("the row's last cell takes no part in what is seen", () => {
 });
 
 test('prune lets go of a row that left the page, and only that one', () => {
+  vi.mocked(unmount).mockClear();
   const gone = draw();
   const kept = draw();
 
   gone.row.remove();
+  expect(unmount).not.toHaveBeenCalled();
   cells.prune();
 
-  expect(gone.row.childElementCount).toBe(0);
+  expect(unmount).toHaveBeenCalledTimes(1);
   expect(kept.row.childElementCount).toBe(4);
 });
