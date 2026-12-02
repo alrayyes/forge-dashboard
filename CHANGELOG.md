@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.30](https://github.com/alrayyes/forge-dashboard/compare/v9.149.29...v9.149.30) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** say reload, not sign in again, for a suspended installation ([#5507](https://github.com/alrayyes/forge-dashboard/issues/5507)) ([9bff226](https://github.com/alrayyes/forge-dashboard/commit/9bff226d52cea58d98df164b0fa606eada1d2338))
+
 ## [9.149.29](https://github.com/alrayyes/forge-dashboard/compare/v9.149.28...v9.149.29) (2026-12-02)
 
 
