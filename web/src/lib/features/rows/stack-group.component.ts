@@ -1,6 +1,12 @@
-import { afterEach, expect, test } from 'vitest';
+import { unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
 import { createRowCells } from './index.js';
 import type { StackRow } from './list-layout.js';
+
+vi.mock('svelte', async (original) => {
+  const real = await original<typeof import('svelte')>();
+  return { ...real, unmount: vi.fn(real.unmount) };
+});
 
 // A stack of pull requests in the list: a nested list with its members in
 // order. The page builds each member's row; the stack puts it in its item.
@@ -144,6 +150,18 @@ test('a list emptied and drawn again holds only the new stack', () => {
 
   expect(list.querySelectorAll('ul')).toHaveLength(1);
   expect(numbers(list.querySelector('ul') as Element)).toEqual(['3']);
+});
+
+test('a stack that left the page is unmounted when the list is pruned', () => {
+  vi.mocked(unmount).mockClear();
+  const { cells, list } = setup();
+  cells.drawStack(list, [member(1), member(2)], build);
+
+  list.innerHTML = '';
+  expect(unmount).not.toHaveBeenCalled();
+  cells.prune();
+
+  expect(unmount).toHaveBeenCalledTimes(1);
 });
 
 test('destroying the rows takes the stacks off the page', () => {
