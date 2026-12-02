@@ -1265,6 +1265,11 @@ func (c *Client) ListOpenPullRequests(ctx context.Context, owner, name, repo str
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, p := range batch {
+			// Pages are read by number, so a pull request opened meanwhile
+			// can push one onto the next page as well (#5225).
+			if _, repeat := open[reviewKey(owner, name, p.Index)]; repeat {
+				continue
+			}
 			open[reviewKey(owner, name, p.Index)] = struct{}{}
 			if mergeStatusOf(p) == dashboard.MergeChecking {
 				unconfirmed[conflictKey(owner, name, p)] = struct{}{}
@@ -1293,6 +1298,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	var issues []dashboard.Issue
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
 	opt := gitea.ListIssueOption{State: gitea.StateOpen, Type: gitea.IssueTypeIssue, PageSize: pageLimit}
+	seen := map[int64]struct{}{}
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
@@ -1302,6 +1308,11 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, i := range batch {
+			// An issue opened between two page reads can show on both (#5225).
+			if _, repeat := seen[i.Index]; repeat {
+				continue
+			}
+			seen[i.Index] = struct{}{}
 			issues = append(issues, dashboard.Issue{
 				Forge:           dashboard.ForgeForgejo,
 				Repo:            repo,
