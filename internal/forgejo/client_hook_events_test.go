@@ -2,6 +2,7 @@ package forgejo_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path"
@@ -26,16 +27,31 @@ type stickyHookServer struct {
 	next             int64
 	writes           []string
 	createIgnoresRun bool
+	failPost         bool
+	failDelete       bool
+	inactive         map[int64]bool
+	postBody         string
+}
+
+// hookServerOpts shapes a stickyHookServer.
+type hookServerOpts struct {
+	createIgnoresRuns bool
+	failPost          bool
+	failDelete        bool
+	inactive          bool
 }
 
 func isRunEvent(e string) bool { return e == "action_run_failure" || e == "action_run_success" }
 
-func newStickyHookServer(t *testing.T, createIgnoresRuns bool) (*stickyHookServer, *forgejo.Client) {
+func newStickyHookServer(t *testing.T, o hookServerOpts) (*stickyHookServer, *forgejo.Client) {
 	t.Helper()
 	s := &stickyHookServer{
 		hooks:            map[int64][]string{7: {"pull_request", "issues", "push"}},
 		next:             8,
-		createIgnoresRun: createIgnoresRuns,
+		createIgnoresRun: o.createIgnoresRuns,
+		failPost:         o.failPost,
+		failDelete:       o.failDelete,
+		inactive:         map[int64]bool{7: o.inactive},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +61,11 @@ func newStickyHookServer(t *testing.T, createIgnoresRuns bool) (*stickyHookServe
 		case http.MethodGet:
 			s.list(t, w, r)
 		case http.MethodPost:
+			if s.failPost {
+				http.Error(w, "boom", http.StatusInternalServerError)
+
+				return
+			}
 			id := s.store(t, r, 0, !s.createIgnoresRun)
 			w.WriteHeader(http.StatusCreated)
 			writeJSON(t, w, map[string]any{"id": id})
@@ -63,6 +84,11 @@ func newStickyHookServer(t *testing.T, createIgnoresRuns bool) (*stickyHookServe
 			w.WriteHeader(http.StatusOK)
 			writeJSON(t, w, map[string]any{"id": id})
 		case http.MethodDelete:
+			if s.failDelete {
+				http.Error(w, "boom", http.StatusInternalServerError)
+
+				return
+			}
 			delete(s.hooks, id)
 			s.writes = append(s.writes, "DELETE")
 			w.WriteHeader(http.StatusNoContent)
@@ -85,7 +111,7 @@ func (s *stickyHookServer) list(t *testing.T, w http.ResponseWriter, r *http.Req
 	}
 	var out []map[string]any
 	for id, ev := range s.hooks {
-		out = append(out, map[string]any{"id": id, "type": "forgejo", "events": ev, "config": map[string]string{"url": hookTarget}, "active": true})
+		out = append(out, map[string]any{"id": id, "type": "forgejo", "events": ev, "config": map[string]string{"url": hookTarget}, "active": !s.inactive[id]})
 	}
 	writeJSON(t, w, out)
 }
@@ -94,10 +120,12 @@ func (s *stickyHookServer) list(t *testing.T, w http.ResponseWriter, r *http.Req
 // action_run ones only when keepRuns is set, and returns the id.
 func (s *stickyHookServer) store(t *testing.T, r *http.Request, id int64, keepRuns bool) int64 {
 	t.Helper()
+	raw, err := io.ReadAll(r.Body)
+	assert.NoError(t, err)
 	var body struct {
 		Events []string `json:"events"`
 	}
-	assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+	assert.NoError(t, json.Unmarshal(raw, &body))
 	var kept []string
 	for _, e := range body.Events {
 		if keepRuns || !isRunEvent(e) {
@@ -105,6 +133,7 @@ func (s *stickyHookServer) store(t *testing.T, r *http.Request, id int64, keepRu
 		}
 	}
 	if id == 0 {
+		s.postBody = string(raw)
 		id = s.next
 		s.next++
 		s.writes = append(s.writes, "POST")
@@ -112,13 +141,14 @@ func (s *stickyHookServer) store(t *testing.T, r *http.Request, id int64, keepRu
 		s.writes = append(s.writes, "PATCH")
 	}
 	s.hooks[id] = kept
+	s.inactive[id] = false
 
 	return id
 }
 
 func TestUpgradeWebhook_PatchCannotAddRunEvents_ReplacesTheHook(t *testing.T) {
 	t.Parallel()
-	s, client := newStickyHookServer(t, false)
+	s, client := newStickyHookServer(t, hookServerOpts{})
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
 
@@ -130,11 +160,84 @@ func TestUpgradeWebhook_PatchCannotAddRunEvents_ReplacesTheHook(t *testing.T) {
 	require.Len(t, s.hooks, 1)
 	assert.Contains(t, s.hooks[8], "action_run_failure")
 	assert.Contains(t, s.hooks[8], "action_run_success")
+	assert.Contains(t, s.postBody, `"secret":"sekret"`, "the new hook carries the secret")
+	assert.Contains(t, s.postBody, `"url":"`+hookTarget+`"`, "and the target URL")
+	assert.Contains(t, s.postBody, `"content_type":"json"`, "and the content type")
+}
+
+func TestUpgradeWebhook_CreateFails_KeepsTheOldHook(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{failPost: true})
+
+	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.Error(t, err)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Contains(t, s.hooks, int64(7), "the old hook stays")
+	assert.NotContains(t, s.writes, "DELETE")
+}
+
+func TestUpgradeWebhook_DeleteFails_NextPassOnlyDeletesTheStaleHook(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{failDelete: true})
+	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+	require.Error(t, err)
+	s.mu.Lock()
+	s.failDelete = false
+	s.writes = nil
+	require.Len(t, s.hooks, 2, "the replacement and the old hook both exist")
+	s.mu.Unlock()
+
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, []string{"DELETE"}, s.writes, "no third hook, no PATCH")
+	require.Len(t, s.hooks, 1)
+	assert.Contains(t, s.hooks, int64(8), "the replacement is the one kept")
+}
+
+func TestUpgradeWebhook_InactiveAfterGivingUp_PatchesWithoutReplacing(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{createIgnoresRuns: true})
+	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+	require.NoError(t, err)
+	s.mu.Lock()
+	for id := range s.hooks {
+		s.inactive[id] = true
+	}
+	s.writes = nil
+	s.mu.Unlock()
+
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, []string{"PATCH"}, s.writes, "switched back on, not replaced again")
+}
+
+func TestUpgradeWebhook_InactiveHookWithEveryEvent_PatchesOnce(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{inactive: true})
+	s.hooks[7] = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release"}
+
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, []string{"PATCH"}, s.writes)
 }
 
 func TestUpgradeWebhook_ServerNeverKeepsRunEvents_StopsWriting(t *testing.T) {
 	t.Parallel()
-	s, client := newStickyHookServer(t, true)
+	s, client := newStickyHookServer(t, hookServerOpts{createIgnoresRuns: true})
 
 	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
 	require.NoError(t, err)
