@@ -298,7 +298,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	asRead := slices.Clone(snap.PullRequests)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
-	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq)
+	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq, goneRepos(snap))
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 
@@ -325,7 +325,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	snap := replaceForge(previous, forge, r)
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
-	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq)
+	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq), previous, c.seq, goneRepos(snap))
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
@@ -346,14 +346,16 @@ func (b *board) keepLaterGood(good map[Forge]time.Time) {
 
 // keepNewerPolls is snap with each pull request a CI poll answered for after
 // the fetch numbered seq began as current has it: the poll's row, or gone when
-// the poll found it closed. Every other row is snap's.
-func (b board) keepNewerPolls(snap, current Snapshot, seq uint64) Snapshot {
+// the poll found it closed. Every other row is snap's. A row of a repo gone
+// says the full read no longer lists has no place to return to (#5175); gone is
+// nil for a scoped read.
+func (b board) keepNewerPolls(snap, current Snapshot, seq uint64, gone func(repoKey) bool) Snapshot {
 	newer := func(pr PullRequest) bool {
 		return b.polled[pullRequestKey(pr.Forge, pr.Repo, pr.Number)].seq > seq
 	}
 	prs := slices.DeleteFunc(slices.Clone(snap.PullRequests), newer)
 	for _, pr := range current.PullRequests {
-		if newer(pr) {
+		if newer(pr) && (gone == nil || !gone(repoKey{pr.Forge, pr.Repo})) {
 			prs = append(prs, pr)
 		}
 	}
@@ -405,7 +407,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
 		return f == c.forge && repo == c.fullName
 	}, c.behind, at)
-	b.snap = b.keepNewerPolls(b.snap, previous, c.seq)
+	b.snap = b.keepNewerPolls(b.snap, previous, c.seq, nil)
 	key := repoKey{c.forge, c.fullName}
 	b.scopedSeq[key] = c.seq
 	if c.branch != nil {

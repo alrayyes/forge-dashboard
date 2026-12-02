@@ -1761,8 +1761,9 @@ type repoKey struct {
 // lists keeps no row (#5175). Every other repo takes the full
 // refresh's data.
 func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
-	newer, unlisted := b.scopedSince(snap.Repos, seq)
-	if len(newer) == 0 && len(unlisted) == 0 {
+	gone := goneRepos(snap)
+	newer := b.scopedSince(gone, seq)
+	if len(newer) == 0 {
 		return snap
 	}
 
@@ -1786,12 +1787,9 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	repos := keepRows(snap.Repos, current.Repos, newer)
 
 	snap.PullRequests, snap.Issues, snap.Repos = prs, issues, repos
-	snap.MainBranches = slices.DeleteFunc(slices.Clone(snap.MainBranches), func(m MainBranch) bool {
-		return unlisted[repoKey{m.Forge, m.FullName}]
-	})
 	for _, branch := range current.MainBranches {
 		key := repoKey{branch.Forge, branch.FullName}
-		if !unlisted[key] && b.branchSeq[key] > seq {
+		if !gone(key) && b.branchSeq[key] > seq {
 			snap.MainBranches = withMainBranch(snap.MainBranches, branch.Forge, branch.FullName, &branch)
 		}
 	}
@@ -1806,27 +1804,34 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	return snap
 }
 
-// scopedSince splits the repos a scoped refresh merged after seq into those
-// the full refresh still lists, whose newer rows win, and those it no longer
-// lists, which are untracked and keep no row (#5175). A repo whose read failed
-// stays listed, carried over from the last answer.
-func (b board) scopedSince(listed []Repo, seq uint64) (newer, unlisted map[repoKey]bool) {
-	have := make(map[repoKey]bool, len(listed))
-	for _, r := range listed {
-		have[repoKey{r.Forge, r.FullName}] = true
+// goneRepos says which repos a full read left out although its forge answered:
+// the repo is no longer tracked (#5175). A forge that did not answer lists
+// nothing, which says nothing of its repos, so none of them is gone. Neither is
+// one the snapshot has no forge row for.
+func goneRepos(snap Snapshot) func(repoKey) bool {
+	listed := make(map[repoKey]bool, len(snap.Repos))
+	for _, r := range snap.Repos {
+		listed[repoKey{r.Forge, r.FullName}] = true
 	}
-	newer, unlisted = make(map[repoKey]bool), make(map[repoKey]bool)
+	answered := make(map[Forge]bool, len(snap.Forges))
+	for _, h := range snap.Forges {
+		answered[h.Forge] = h.Reachable
+	}
+
+	return func(key repoKey) bool { return answered[key.forge] && !listed[key] }
+}
+
+// scopedSince is the repos a scoped refresh merged after seq, but for those
+// gone says the full refresh no longer lists: they keep no row.
+func (b board) scopedSince(gone func(repoKey) bool, seq uint64) map[repoKey]bool {
+	newer := make(map[repoKey]bool)
 	for key, scopedSeq := range b.scopedSeq {
-		switch {
-		case scopedSeq <= seq:
-		case have[key]:
+		if scopedSeq > seq && !gone(key) {
 			newer[key] = true
-		default:
-			unlisted[key] = true
 		}
 	}
 
-	return newer, unlisted
+	return newer
 }
 
 // keepRows is repos with the row of each repo in newer replaced by current's.
