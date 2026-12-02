@@ -252,10 +252,10 @@ pull-request-renovate-rebase.spec.ts,3.916,9,1,C,,3.5
 pull-request-reopen.spec.ts,8.237,9,4,C,,4.6
 pull-request-rows-live.spec.ts,7.072,14,9,A,,2.5
 pull-request-status-area.spec.ts,3.077,6,1,C,,2.6
-pull-request-update-branch.spec.ts,5.589,13,3,C,,4.3
+pull-request-update-branch.spec.ts,5.589,14,4,C,,4.0
 pulls-dialog-close-fallback.spec.ts,1.841,2,2,A,,0.0
 queued-action-feedback.spec.ts,14.522,13,4,C,,10.1
-queued-for-reset.spec.ts,3.536,9,2,C,,2.8
+queued-for-reset.spec.ts,3.536,10,2,C,,2.8
 rate-limit-actions.spec.ts,2.023,4,1,C,web/src/lib/rate-limit.test.ts,1.5
 rate-limit-readonly.spec.ts,4.019,11,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
