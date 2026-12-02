@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     createNoteRenderer,
     createPlainNotes,
+    demoteHeadings,
+    limitEntries,
+    moreEntriesLabel,
+    pickRendered,
   } from "#lib/changelog-notes.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -42,7 +46,32 @@
   const RENDER_WAIT_MS = 1500;
   let visibleCount = $state(PAGE_SIZE);
   const visible = (list: Release[]) => list.slice(0, visibleCount);
-  const shown = $derived(visible(releases));
+  // One release can roll up hundreds of entries. A card shows the first
+  // ENTRY_CAP and offers the rest, so no single release can blow the element
+  // budget. The full notes render under their own key once asked for.
+  const ENTRY_CAP = 100;
+  let expanded = $state<Record<string, boolean>>({});
+  // The button goes away once it has been used, so focus moves to the card's
+  // notes instead of falling back to the page.
+  async function showAll(version: string) {
+    expanded[version] = true;
+    await tick();
+    document.getElementById(`notes-${version}`)?.focus();
+  }
+  const cards = $derived(
+    visible(releases).map((r) => {
+      const all = expanded[r.version] === true;
+      const { text, hidden } = all
+        ? { text: r.notes, hidden: 0 }
+        : limitEntries(r.notes, ENTRY_CAP);
+      return {
+        ...r,
+        key: all ? `${r.version}:all` : r.version,
+        notes: text,
+        hidden,
+      };
+    }),
+  );
   const hiddenCount = $derived(Math.max(0, releases.length - visibleCount));
 
   // The notes are release-please's Markdown (a bold scope, links, lists),
@@ -68,14 +97,14 @@
               references: { forge: project.forge, tracked: project.tracked },
             }
           : {}),
-      }),
+      }).then(demoteHeadings),
     (version, html) => {
       if (html !== null) rendered[version] = html;
     },
   );
 
   $effect(() => {
-    void requestNotes(shown);
+    void requestNotes(cards.map((c) => ({ version: c.key, notes: c.notes })));
   });
   // A render that failed is asked for again a few seconds later, for as long
   // as the page is open.
@@ -163,7 +192,12 @@
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        requestNotes(visible(list)),
+        requestNotes(
+          visible(list).map((r) => ({
+            version: r.version,
+            notes: limitEntries(r.notes, ENTRY_CAP).text,
+          })),
+        ),
         new Promise((resolve) => {
           timer = setTimeout(resolve, RENDER_WAIT_MS);
         }),
@@ -274,6 +308,9 @@
       line-height: 1.55;
       overflow-wrap: anywhere;
     }
+    .release-notes:focus {
+      outline: none;
+    }
     .release-notes h3 {
       font-size: 0.6875rem;
       text-transform: uppercase;
@@ -328,6 +365,22 @@
     .release-notes .mono {
       font-size: 0.75rem;
     }
+    .more-entries {
+      min-height: 44px;
+      padding: 0 16px;
+      margin-top: 8px;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .more-entries:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     .more-releases {
       display: block;
       margin: 18px auto 0;
@@ -379,7 +432,7 @@
     onpointerdown={(e) => warm(e, false)}
     onfocusin={(e) => warm(e, false)}
   >
-    {#each shown as r (r.version)}
+    {#each cards as r (r.version)}
       <li class="release">
         <div class="release-head">
           <h2>
@@ -396,12 +449,23 @@
             {formatDate(r.date)}
           </time>
         </div>
-        <div class="release-notes">
-          {#if r.version in rendered}
+        <div class="release-notes" id={`notes-${r.version}`} tabindex="-1">
+          {#if pickRendered(rendered, r.key, r.version) !== undefined}
             <!-- nosemgrep: svelte-at-html -- renderMarkdown() output only: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text -->
-            {@html rendered[r.version]}
+            {@html pickRendered(rendered, r.key, r.version)}
           {:else}
-            <p class="plain-notes">{plainNotes(r)}</p>
+            <p class="plain-notes">
+              {plainNotes({ version: r.key, notes: r.notes })}
+            </p>
+          {/if}
+          {#if r.hidden > 0}
+            <button
+              type="button"
+              class="more-entries"
+              onclick={() => showAll(r.version)}
+            >
+              {moreEntriesLabel(r.hidden)}
+            </button>
           {/if}
         </div>
       </li>
