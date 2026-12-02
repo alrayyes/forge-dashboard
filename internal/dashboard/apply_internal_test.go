@@ -1,11 +1,13 @@
 package dashboard
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // apply takes plain values only: no forge, store or clock stands behind these.
@@ -543,4 +545,121 @@ func TestApply_AForgeHeldBackOnItsBudgetKeepsTheRowsOfARepoThatIsNotListed(t *te
 	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{held}})
 
 	assert.Equal(t, 3, rowsOfB(after))
+}
+
+// A read begun before the removal that is still running keeps the hold past the
+// window, whatever kind it is, and the hold goes once none is left.
+func TestApply_AnOpenReadBegunBeforeARemovalKeepsTheHoldPastTheWindow(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+	past := applyNow.Add(removed.settleWindow + time.Second)
+
+	for kind, read := range holdReads(5) {
+		owed, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 3}), past)
+		assert.Len(t, owed.settled, 1, "a %s while a read begun before the removal is open", kind)
+
+		since, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 4}), past)
+		assert.Empty(t, since.settled, "a %s while only a read begun since is open", kind)
+
+		none, _ := apply(removed, read.whileOpen(nil), past)
+		assert.Empty(t, none.settled, "a %s with no read open", kind)
+	}
+}
+
+// Every read is registered from its start to its landing, with the forges it
+// covers, and a pass covers them all.
+func TestOpenReads_NameTheOldestReadPerForge(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	agg.openReads.begin(4, "")
+	agg.openReads.begin(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 3}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 4}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(4, "")
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+}
+
+// Only a read begun before the removal blocks its early release: a newer one
+// that is open, a CI poll say, says nothing about what the forge listed before.
+func TestApply_ANewerOpenReadDoesNotBlockTheEndOfAHold(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+
+	for kind, read := range holdReads(5) {
+		newer, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 6}), applyNow)
+		assert.Empty(t, newer.settled, "a %s while a newer read is open", kind)
+
+		older, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 3}), applyNow)
+		assert.Len(t, older.settled, 1, "a %s while an older read is open", kind)
+	}
+}
+
+// A read is open from the number it takes, so a removal that follows never gets
+// a number at or above one that no open read holds.
+func TestAggregator_ABeganReadIsOpenUnderItsNumber(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+
+	seq := agg.beginRead(ForgeGitHub)
+
+	assert.Equal(t, seq, agg.currentSeq())
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: seq}, agg.openReads.oldest(agg.forges()))
+}
+
+func leftBehind(agg *Aggregator, seq uint64) *flight {
+	f := &flight{i: 0, seq: seq, cancel: func() {}, reads: &agg.openReads, forge: ForgeGitHub}
+	f.stopWaiting(true)
+
+	return f
+}
+
+// The read a pass left behind is open until its outcome is folded in, or
+// dropped because the run ended.
+func TestAggregator_AReadLeftBehindIsOpenUntilItsOutcomeIsFolded(t *testing.T) {
+	t.Parallel()
+
+	t.Run("folded", func(t *testing.T) {
+		t.Parallel()
+		agg := NewAggregator([]Source{githubSource{}})
+		f := leftBehind(agg, 7)
+		require.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.openReads.oldest(agg.forges()))
+
+		agg.foldLate(t.Context(), f, sourceResult{})
+		assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	})
+
+	t.Run("dropped", func(t *testing.T) {
+		t.Parallel()
+		agg := NewAggregator([]Source{githubSource{}})
+		f := leftBehind(agg, 7)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, _, ok := agg.foldLate(ctx, f, sourceResult{})
+		assert.False(t, ok)
+		assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	})
+}
+
+// A new pass can replace the source's flight before the late read is applied.
+// The read is still open then, though behindForges no longer names it.
+func TestAggregator_AReplacedFlightsLateReadStillKeepsTheHold(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+	f := leftBehind(agg, 7)
+	agg.flights[0].Store(&flight{i: 0, seq: 9})
+
+	assert.Empty(t, agg.behindForges())
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.openReads.oldest(agg.forges()))
+
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 8}, applyNow)
+	past := applyNow.Add(removed.settleWindow + time.Second)
+	kept, _ := apply(removed, lateRead{seq: 9, read: readOfAll(), open: agg.openReads.oldest(agg.forges())}, past)
+	assert.Len(t, kept.settled, 1)
+
+	agg.foldLate(t.Context(), f, sourceResult{})
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
 }
