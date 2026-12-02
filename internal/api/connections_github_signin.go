@@ -113,3 +113,57 @@ func suspendedInstallations(ctx context.Context, store *settings.Store) (map[int
 
 	return out, nil
 }
+
+// refreshSavedSuspensions makes each saved installation's suspension match what
+// GitHub just listed, so the board, which reads the saved state, agrees with the
+// setup read even when the webhook announcing a change never arrived. Sources
+// are rebuilt only when something changed. A failure keeps the saved state.
+// listed was fetched before the lock, so a webhook that suspends between the
+// list and the write is corrected by the next setup read, the same window
+// storeInstallations has.
+func refreshSavedSuspensions(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
+	changed := false
+	err := deps.GitHubOAuth.UnlessDisconnected(epoch, func() error {
+		var err error
+		changed, err = matchSavedSuspensions(ctx, deps.SettingsStore, listed)
+
+		return err
+	})
+	if err != nil && !errors.Is(err, oauth.ErrNotConnected) {
+		slog.Warn("setup: could not refresh the saved installations")
+	}
+
+	if changed {
+		rebuildSources(context.WithoutCancel(ctx), deps)
+	}
+}
+
+// matchSavedSuspensions changes each saved installation whose suspension
+// differs from the listed one, and says whether any changed.
+func matchSavedSuspensions(ctx context.Context, store *settings.Store, listed []oauth.UserInstallation) (bool, error) {
+	stored, err := store.Installations(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read installations: %w", err)
+	}
+
+	now := map[int64]bool{}
+	for _, in := range listed {
+		now[in.ID] = in.Suspended
+	}
+
+	changed := false
+	for _, in := range stored {
+		suspended, known := now[in.ID]
+		if !known || suspended == (in.Status == settings.InstallationSuspended) {
+			continue
+		}
+
+		if err := store.SetInstallationSuspended(ctx, in.ID, suspended); err != nil {
+			return changed, fmt.Errorf("refresh suspension: %w", err)
+		}
+
+		changed = true
+	}
+
+	return changed, nil
+}
