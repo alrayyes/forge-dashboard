@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.149.34](https://github.com/alrayyes/forge-dashboard/compare/v9.149.33...v9.149.34) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** say Forgejo choices go before another instance is signed in or saved ([#5529](https://github.com/alrayyes/forge-dashboard/issues/5529)) ([8a46268](https://github.com/alrayyes/forge-dashboard/commit/8a4626870988311b7a8480949ab280a264c13470))
+
+## [9.149.33](https://github.com/alrayyes/forge-dashboard/compare/v9.149.32...v9.149.33) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** show the server's permission message on a refused action ([#5513](https://github.com/alrayyes/forge-dashboard/issues/5513)) ([f4cd2f3](https://github.com/alrayyes/forge-dashboard/commit/f4cd2f3b93657c632d7b6979fdec3d546a40acf8))
+
 ## [9.149.32](https://github.com/alrayyes/forge-dashboard/compare/v9.149.31...v9.149.32) (2026-12-02)
 
 
