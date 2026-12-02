@@ -112,7 +112,12 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 // chosen when the sources are built, so without this the running source keeps the
 // old one until the next settings save or restart. Nothing saved reads as empty
 // settings: a linked account can read with no other setting.
+//
+// Every caller has saved something by now and nothing else will rebuild, so the
+// browser leaving mustn't stop it: the read runs without the caller's
+// cancellation.
 func rebuildSources(ctx context.Context, deps Deps) {
+	ctx = context.WithoutCancel(ctx)
 	deps.Service.EnsureFrom(deps.AppContext, func() ([]dashboard.Source, bool) {
 		creds, err := deps.SettingsStore.Get(ctx)
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
