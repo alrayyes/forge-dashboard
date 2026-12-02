@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.28](https://github.com/alrayyes/forge-dashboard/compare/v9.149.27...v9.149.28) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** lift or set a saved suspension from GitHub on a setup read ([#5495](https://github.com/alrayyes/forge-dashboard/issues/5495)) ([13cab2e](https://github.com/alrayyes/forge-dashboard/commit/13cab2eff328152e4fa7fae02e6963c9bb5c4864)), closes [#5395](https://github.com/alrayyes/forge-dashboard/issues/5395)
+
 ## [9.149.27](https://github.com/alrayyes/forge-dashboard/compare/v9.149.26...v9.149.27) (2026-12-02)
 
 
