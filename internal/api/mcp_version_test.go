@@ -53,7 +53,7 @@ func TestMCP_GetVersion_ReturnsTheSamePayloadAsTheHTTPEndpoint(t *testing.T) {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&httpBody))
 
 	assert.Equal(t, testVersion, httpBody["version"])
-	assert.Equal(t, httpBody, result.StructuredContent)
+	assert.Equal(t, httpBody, plainStructured(t, result))
 }
 
 func TestMCP_GetVersion_NeedsAValidAPIToken(t *testing.T) {

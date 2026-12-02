@@ -150,7 +150,7 @@ func TestMCP_GetForgeAPIStats_ReturnsTheSamePayloadAsTheHTTPEndpoint(t *testing.
 	_, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/forge-api", cookie)
 	var httpBody map[string]any
 	require.NoError(t, json.Unmarshal(got.body, &httpBody))
-	assert.Equal(t, httpBody, result.StructuredContent)
+	assert.Equal(t, httpBody, plainStructured(t, result))
 }
 
 func statsServerWithoutCounts(t *testing.T) (*httptest.Server, *http.Cookie, *apistats.Counters) {

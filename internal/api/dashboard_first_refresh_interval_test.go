@@ -41,7 +41,7 @@ func TestDashboard_ReadInterval_ShortWhileTheFirstRefreshRuns_OnMCP(t *testing.T
 	session := connectMCP(t, url, apiToken)
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_dashboard"})
 	require.NoError(t, err)
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 
 	assert.InDelta(t, 2, content["readIntervalSeconds"], 0)

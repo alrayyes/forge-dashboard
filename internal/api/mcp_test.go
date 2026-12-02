@@ -146,7 +146,7 @@ func TestMCP_GetDashboard_ReturnsTheSameAggregatedDataAsTheHTTPEndpoint(t *testi
 		if err != nil || result.IsError {
 			return false
 		}
-		content, ok := result.StructuredContent.(map[string]any)
+		content, ok := plainStructured(t, result).(map[string]any)
 		if !ok {
 			return false
 		}
@@ -174,7 +174,7 @@ func callMainBranchesTool(t *testing.T, srvURL string, cookie *http.Cookie, want
 		if err != nil || result.IsError {
 			return false
 		}
-		got, ok := result.StructuredContent.(map[string]any)
+		got, ok := plainStructured(t, result).(map[string]any)
 		if !ok {
 			return false
 		}
@@ -340,7 +340,7 @@ func TestMCP_GetDashboard_LeavesOutTheRunFacts(t *testing.T) {
 		if err != nil || result.IsError {
 			return false
 		}
-		content, _ := result.StructuredContent.(map[string]any)
+		content, _ := plainStructured(t, result).(map[string]any)
 		page, _ := content["mainBranchPage"].(map[string]any)
 		branches, _ = page["branches"].([]any)
 
@@ -466,7 +466,7 @@ func TestMCP_GetPullRequestDetails_ReturnsTheSameJSONAsTheHTTPEndpoint(t *testin
 	defer func() { _ = resp.Body.Close() }()
 	var httpContent map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&httpContent))
-	assert.Equal(t, httpContent, result.StructuredContent)
+	assert.Equal(t, httpContent, plainStructured(t, result))
 	assert.Equal(t, "alrayyes", source.lastOwner)
 	assert.Equal(t, 42, source.lastNumber)
 }
@@ -492,7 +492,7 @@ func TestMCP_GetPullRequestDetails_AListedReleasePullRequestCarriesReleaseNotes(
 
 	result := callDetailsTool(t, srvURL, cookie, map[string]any{"forge": "github", "fullName": "alrayyes/tempus-fugit", "number": 7})
 
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 	notes, ok := content["releaseNotes"].(map[string]any)
 	require.True(t, ok, "a listed release pull request carries release notes")
@@ -565,7 +565,7 @@ func TestMCP_GetMainBranchChecks_ReturnsTheChecks(t *testing.T) {
 
 	assert.Equal(t, map[string]any{"checks": []any{
 		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
-	}}, result.StructuredContent)
+	}}, plainStructured(t, result))
 }
 
 func TestMCP_GetMainBranchChecks_RefusesBadInput(t *testing.T) {
@@ -675,7 +675,7 @@ func TestMCP_GetPullRequestChecks_ReturnsTheChecks(t *testing.T) {
 	assert.Equal(t, map[string]any{"checks": []any{
 		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
 		map[string]any{"name": "test", "status": "in_progress", "url": "https://github.com/alrayyes/tempus-fugit/runs/2"},
-	}}, result.StructuredContent)
+	}}, plainStructured(t, result))
 	assert.Equal(t, "tempus-fugit", source.lastName)
 	assert.Equal(t, 42, source.lastNumber)
 }
@@ -733,7 +733,7 @@ func TestMCP_GetMainBranchChecks_NoChecks_ReturnsAnEmptyArray(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.False(t, result.IsError)
-	assert.Equal(t, map[string]any{"checks": []any{}}, result.StructuredContent)
+	assert.Equal(t, map[string]any{"checks": []any{}}, plainStructured(t, result))
 }
 
 func TestMCP_GetPullRequestChecks_RefusesBadInput(t *testing.T) {
@@ -820,7 +820,7 @@ func TestMCP_GetRepositoryAdvisories_ReturnsTheSameJSONAsTheHTTPEndpoint(t *test
 	defer func() { _ = resp.Body.Close() }()
 	var httpContent map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&httpContent))
-	assert.Equal(t, httpContent, result.StructuredContent)
+	assert.Equal(t, httpContent, plainStructured(t, result))
 }
 
 func TestMCP_GetRepositoryAdvisories_SaysUnknownRatherThanEmpty(t *testing.T) {
@@ -839,7 +839,7 @@ func TestMCP_GetRepositoryAdvisories_SaysUnknownRatherThanEmpty(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.False(t, result.IsError)
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, "unknown", content["state"])
 	assert.NotEmpty(t, content["reason"])

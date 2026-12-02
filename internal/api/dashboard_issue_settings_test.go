@@ -197,7 +197,7 @@ func TestMCP_GetDashboard_AppliesTheIssueSettings(t *testing.T) {
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_dashboard"})
 	require.NoError(t, err)
 	require.False(t, result.IsError)
-	board, ok := result.StructuredContent.(map[string]any)
+	board, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 
 	assert.Equal(t, []int{2, 4, 5}, issueNumbers(board))

@@ -45,7 +45,7 @@ func TestMCP_ListQueuedActions_ReturnsTheSameItemsAsTheHTTPEndpoint(t *testing.T
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 	items, err := json.Marshal(content["queuedActions"])
 	require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestMCP_ListQueuedActions_IsAnEmptyArrayWhenNothingIsQueued(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 	assert.Equal(t, []any{}, content["queuedActions"])
 }

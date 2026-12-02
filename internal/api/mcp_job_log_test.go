@@ -28,7 +28,7 @@ func TestMCP_GetCheckLog_ReturnsTheSameJSONAsTheHTTPEndpoint(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 	var httpContent map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&httpContent))
-	assert.Equal(t, httpContent, result.StructuredContent)
+	assert.Equal(t, httpContent, plainStructured(t, result))
 }
 
 func TestMCP_GetCheckLog_DescribesItselfAsReadOnlyUntrustedText(t *testing.T) {
