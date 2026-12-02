@@ -77,18 +77,35 @@ func (s *heldSource) down(kind dashboard.ForgeErrorKind) dashboard.Result {
 	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: false, ErrorKind: kind}}
 }
 
+// refreshingSource also answers a webhook's one-repo read, from the same answer.
+type refreshingSource struct{ *heldSource }
+
+func (s refreshingSource) FetchRepo(ctx context.Context, _, _, _ string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	res := s.Fetch(ctx)
+
+	return res.PullRequests, res.Issues, nil
+}
+
 type heldQueue struct {
 	agg   *dashboard.Aggregator
 	store *settings.Store
+	clock *fakeClock
 }
 
 func newHeldQueue(t *testing.T, src dashboard.Source) heldQueue {
 	t.Helper()
 
 	q := heldQueue{
-		agg:   dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithQueuedActionBuffer(0)),
 		store: openQueueStore(t, filepath.Join(t.TempDir(), "app.db")),
+		clock: &fakeClock{t: time.Now().UTC()},
 	}
+
+	return q.restart(src)
+}
+
+// restart is q as a new process finds it: the same queue, nothing read yet.
+func (q heldQueue) restart(src dashboard.Source) heldQueue {
+	q.agg = dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithQueuedActionBuffer(0), dashboard.WithClock(q.clock.now))
 	q.agg.EnableQueuedActions(q.store)
 
 	return q
@@ -99,12 +116,27 @@ func newHeldQueue(t *testing.T, src dashboard.Source) heldQueue {
 func (q heldQueue) run(t *testing.T, forge dashboard.Forge, repo string, ago time.Duration) dashboard.QueuedAction {
 	t.Helper()
 
-	now := time.Now().UTC()
+	now := q.clock.now()
 	_, _, err := q.store.EnqueueQueuedAction(t.Context(), dashboard.QueuedAction{
 		Action: dashboard.ActionUpdateBranch, Forge: forge, Repo: repo, Number: 10,
 		Status: dashboard.QueuedWaiting, RunAt: now.Add(-ago), CreatedAt: now.Add(-ago - time.Minute),
 	})
 	require.NoError(t, err)
+
+	return q.process(t)
+}
+
+// retry runs the queue again once a waiting action's next try is due.
+func (q heldQueue) retry(t *testing.T) dashboard.QueuedAction {
+	t.Helper()
+
+	q.clock.advance(6 * time.Minute)
+
+	return q.process(t)
+}
+
+func (q heldQueue) process(t *testing.T) dashboard.QueuedAction {
+	t.Helper()
 
 	q.agg.ProcessQueuedActions(t.Context())
 
@@ -164,7 +196,7 @@ func TestAggregator_AQueuedActionIsNotDecidedFromRowsHeldAfterAFailedRead(t *tes
 		got := q.run(t, src.forge, "o/r", time.Hour)
 
 		assert.Equal(t, dashboard.QueuedFailed, got.Status)
-		assert.Equal(t, "The forge didn't answer. Try again in a moment.", got.Message)
+		assert.Equal(t, "The forge answered with an error. Try again in a moment.", got.Message)
 	})
 
 	t.Run("while a person's row actions stay open", func(t *testing.T) {
@@ -175,6 +207,18 @@ func TestAggregator_AQueuedActionIsNotDecidedFromRowsHeldAfterAFailedRead(t *tes
 
 		assertActionsOpen(t, q, src.forge)
 	})
+}
+
+// A server error that is shown on the board is still an answer.
+func TestAggregator_AQueuedActionGivenUpOnAShownServerErrorSaysSo(t *testing.T) {
+	t.Parallel()
+	src := &heldSource{forge: dashboard.ForgeForgejo}
+	src.answer(src.down(dashboard.ForgeErrorUpstream))
+	q := newHeldQueue(t, src)
+
+	got := q.run(t, src.forge, "o/r", time.Hour)
+
+	assert.Equal(t, "The forge answered with an error. Try again in a moment.", got.Message)
 }
 
 // A repo whose pull requests could not be read keeps its old rows, or has none.
@@ -313,5 +357,92 @@ func TestAggregator_AQueuedActionOnAFailedInstallationsRepoWaits(t *testing.T) {
 
 		assert.Equal(t, dashboard.QueuedDone, got.Status, got.Message)
 		assert.EqualValues(t, 1, one.updates.Load())
+	})
+}
+
+// What kept an action waiting is forgotten by the next read that succeeds
+// (#5143).
+func TestAggregator_AWaitingQueuedActionRunsOnceALaterReadSucceeds(t *testing.T) {
+	t.Parallel()
+
+	// recovers queues an update while src answers failing, then lets it answer.
+	recovers := func(t *testing.T, failing func(*heldSource) dashboard.Result) {
+		t.Helper()
+		src := &heldSource{forge: dashboard.ForgeForgejo}
+		src.answer(src.upToDate("o/r"))
+		q := newHeldQueue(t, src)
+		q.agg.Refresh(t.Context())
+		src.answer(failing(src))
+		assertKeptWaiting(t, q.run(t, src.forge, "o/r", time.Minute))
+		src.answer(src.behind("o/r"))
+
+		got := q.retry(t)
+
+		assert.Equal(t, dashboard.QueuedDone, got.Status, got.Message)
+		assert.EqualValues(t, 1, src.updates.Load())
+	}
+
+	t.Run("after a held server error", func(t *testing.T) {
+		t.Parallel()
+		recovers(t, func(s *heldSource) dashboard.Result { return s.down(dashboard.ForgeErrorUpstream) })
+	})
+
+	t.Run("after a repository that was not read", func(t *testing.T) {
+		t.Parallel()
+		recovers(t, func(s *heldSource) dashboard.Result {
+			return s.unread(dashboard.FailedRepo{PullRequests: true})
+		})
+	})
+
+	t.Run("after a failed installation", func(t *testing.T) {
+		t.Parallel()
+		one := &heldSource{forge: dashboard.ForgeGitHub}
+		two := &heldSource{forge: dashboard.ForgeGitHub}
+		one.answer(one.upToDate("one/r"))
+		two.answer(two.upToDate("two/r"))
+		q := newHeldQueue(t, github.NewMulti([]github.Member{
+			{ID: 1, Account: "one", Source: one},
+			{ID: 2, Account: "two", Source: two},
+		}))
+		q.agg.Refresh(t.Context())
+		two.answer(two.down(dashboard.ForgeErrorUnreachable))
+		assertKeptWaiting(t, q.run(t, dashboard.ForgeGitHub, "two/r", time.Minute))
+		two.answer(two.behind("two/r"))
+
+		got := q.retry(t)
+
+		assert.Equal(t, dashboard.QueuedDone, got.Status, got.Message)
+		assert.EqualValues(t, 1, two.updates.Load())
+	})
+
+	t.Run("after a restart", func(t *testing.T) {
+		t.Parallel()
+		src := &heldSource{forge: dashboard.ForgeForgejo}
+		src.answer(src.unread(dashboard.FailedRepo{PullRequests: true}))
+		q := newHeldQueue(t, src)
+		q.run(t, src.forge, "o/r", time.Minute)
+		q = q.restart(src)
+		assertKeptWaiting(t, q.retry(t))
+		src.answer(src.behind("o/r"))
+
+		got := q.retry(t)
+
+		assert.Equal(t, dashboard.QueuedDone, got.Status, got.Message)
+		assert.EqualValues(t, 1, src.updates.Load())
+	})
+
+	t.Run("after a webhook read the repository in between", func(t *testing.T) {
+		t.Parallel()
+		src := &heldSource{forge: dashboard.ForgeForgejo}
+		src.answer(src.unread(dashboard.FailedRepo{PullRequests: true}))
+		q := newHeldQueue(t, refreshingSource{src})
+		assertKeptWaiting(t, q.run(t, src.forge, "o/r", time.Minute))
+		src.answer(src.behind("o/r"))
+		require.True(t, q.agg.RefreshRepo(t.Context(), src.forge, "o", "r", "o/r"))
+
+		got := q.retry(t)
+
+		assert.Equal(t, dashboard.QueuedDone, got.Status, got.Message)
+		assert.EqualValues(t, 1, src.updates.Load())
 	})
 }

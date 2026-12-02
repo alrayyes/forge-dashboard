@@ -42,6 +42,7 @@ const (
 	// queuedForgeUnanswered and queuedRepoUnread are what a given-up action
 	// says never came.
 	queuedForgeUnanswered = "The forge didn't answer. Try again in a moment."
+	queuedForgeFailed     = "The forge answered with an error. Try again in a moment."
 	queuedRepoUnread      = "The repository couldn't be read. Try again in a moment."
 	// queuedMinWait keeps the scheduler from spinning when the store can't
 	// save an item that is due.
@@ -220,7 +221,11 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 	// earlier one. Its actions stay open to a person; this runs with nobody
 	// looking, and a skip is final.
 	if !ClaimOf(ClaimAction, health, true).ActionsOpen || health.Cause == ForgeCauseSlow || health.rowsHeld {
-		a.retryQueued(ctx, q, queuedForgeUnanswered)
+		reason := queuedForgeUnanswered
+		if health.heldBy == ForgeErrorUpstream || health.ErrorKind == ForgeErrorUpstream {
+			reason = queuedForgeFailed
+		}
+		a.retryQueued(ctx, q, reason)
 
 		return
 	}
