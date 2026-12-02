@@ -1,5 +1,5 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Each row's contents are one component, and so are a group's
+// rows (#5182). Each row is one component, element included, and so are a group's
 // heading and a stack's list. The board still builds a pull request row's
 // actions, wait chip, queue button and the status block's fix button by hand,
 // and hands them over to be put into the row as it is drawn.
@@ -99,35 +99,38 @@ export function createRowCells(
         stack.children[i].appendChild(row);
       });
     },
-    /** Draws the whole of a pull request row into `row`, with what the board
-     * built, and puts its moving nodes where `layout` wants them. Hands back
-     * the two cells the board still reads. */
+    /** Draws a pull request row, its element included, at the end of `list`,
+     * with what the board built, and puts its moving nodes where `layout`
+     * wants them. Hands back the row and the two cells the board still reads. */
     drawPullRequestRow<T>(
-      row: HTMLElement,
+      list: HTMLElement,
       props: Omit<PullProps<T>, PageProps | 'actions'>,
       built: BuiltNodes,
       layout: RowLayout,
     ) {
-      keep(
-        row,
-        mount(PullRequestRow<T>, {
-          target: row,
-          props: {
-            ...props,
-            actions: built.actions.length > 0,
-            ago,
-            titleHover,
-            prefetch,
-          },
-        }),
-      );
-      const part = (selector: string) =>
+      // Drawn in a scratch element and the row moved out of it: see
+      // drawIssueRow.
+      const scratch = document.createElement('div');
+      const part = mount(PullRequestRow<T>, {
+        target: scratch,
+        props: {
+          ...props,
+          actions: built.actions.length > 0,
+          ago,
+          titleHover,
+          prefetch,
+        },
+      });
+      const row = scratch.firstElementChild as HTMLElement;
+      list.appendChild(row);
+      keep(row, part);
+      const at = (selector: string) =>
         row.querySelector<HTMLElement>(selector) as HTMLElement;
-      const titleCell = part(':scope > .title-cell');
-      const statusCell = part(':scope > .row-meta > .status-cell');
+      const titleCell = at(':scope > .title-cell');
+      const statusCell = at(':scope > .row-meta > .status-cell');
       // The row's own pill first, with what its click opens: it is set up once
       // per element, and the badges listen for less.
-      listenCiPill(part('.ci-slot > .ci-pill'), props.ci.onopen, props.ci.wire);
+      listenCiPill(at('.ci-slot > .ci-pill'), props.ci.onopen, props.ci.wire);
       listenBadges(titleCell);
       // The slot takes room only while a chip is in it (#4590). It follows the
       // status in the markup, and on a phone and a narrow list that is the
@@ -135,17 +138,17 @@ export function createRowCells(
       // status block moves under the title, so a fix button in it (Update
       // branch) takes Tab before the CI and comment pills. That matches the
       // screen, and tests/pr-row-centering.spec.ts pins it.
-      if (built.wait) part('.wait-slot').appendChild(built.wait);
+      if (built.wait) at('.wait-slot').appendChild(built.wait);
       // In a bar of its own: on a phone it is the card's last tier, after a
       // divider; on a wider screen the bar adds no box of its own.
       for (const action of built.actions)
-        part('.row-action-bar').appendChild(action);
+        at('.row-action-bar').appendChild(action);
       if (built.queue) statusCell.appendChild(built.queue);
-      if (built.fix) part('.status-area-fix').appendChild(built.fix);
+      if (built.fix) at('.status-area-fix').appendChild(built.fix);
       const place = rowNotes(row);
       notes.set(row, place);
       place(layout);
-      return { titleCell, statusCell };
+      return { row, titleCell, statusCell };
     },
     /** Moves a pull request row's nodes to where `layout` wants them; nothing
      * for any other row. */

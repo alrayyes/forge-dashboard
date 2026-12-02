@@ -2892,8 +2892,6 @@
           list,
         );
       const pr = item as PullRequestItem;
-      const row = el("div", "row");
-      row.dataset.prKey = prKey(pr);
 
       const mergeAction = mergeActionCell(pr);
       const chips = attributeChips(pr, view !== "bots", true);
@@ -2937,9 +2935,10 @@
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queueCell = armed ? null : queueActionCell(pr);
 
-      const { titleCell, statusCell } = rowCells.drawPullRequestRow(
-        row,
+      const { row, titleCell, statusCell } = rowCells.drawPullRequestRow(
+        list,
         {
+          rowKey: prKey(pr),
           item: pr,
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
@@ -8296,9 +8295,8 @@
           );
         for (const entry of entries) {
           if (entry.kind === "single") {
-            // An issue row is drawn into the list; a pull request row is not.
-            const row = build(entry.item);
-            if (row.parentElement !== container) container.appendChild(row);
+            // A row is drawn at the end of the list.
+            build(entry.item);
             continue;
           }
           rowCells.drawStack(container, entry.members, build);
