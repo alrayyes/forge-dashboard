@@ -74,3 +74,25 @@ func TestFetch_NoToken_NamesNoRepoWhenBothListsAnswer(t *testing.T) {
 	require.True(t, result.Health.Reachable)
 	assert.Empty(t, result.FailedRepos)
 }
+
+// GitHub answers 410 for the issues of a repo that has them switched off. That
+// is an empty list, not a failure to keep stale rows for on every refresh.
+func TestFetch_NoToken_ARepoWithIssuesDisabledIsNotAFailure(t *testing.T) {
+	t.Parallel()
+
+	srv := publicReadServer(t, http.StatusOK, http.StatusGone)
+	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
+
+	require.True(t, result.Health.Reachable)
+	assert.Empty(t, result.FailedRepos)
+	assert.Empty(t, result.Issues)
+}
+
+func TestFetch_NoToken_NamesARepoWhosePullRequestListGoneAndIssuesDisabled(t *testing.T) {
+	t.Parallel()
+
+	srv := publicReadServer(t, http.StatusInternalServerError, http.StatusGone)
+	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
+
+	assert.Equal(t, []dashboard.FailedRepo{{FullName: "alrayyes/a", PullRequests: true}}, result.FailedRepos)
+}
