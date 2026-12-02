@@ -1757,15 +1757,11 @@ type repoKey struct {
 // read the forge before the merge, still lists it. For every repo a scoped
 // refresh merged after this full one started (a larger seq), the snapshot's
 // current entries win, the repo's own row included, and so does a default
-// branch row such a refresh wrote (#5071). Every other repo takes the full
+// branch row such a refresh wrote (#5071). A repo the full refresh no longer
+// lists keeps no row (#5175). Every other repo takes the full
 // refresh's data.
-func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
-	newer := make(map[repoKey]bool)
-	for key, scopedSeq := range b.scopedSeq {
-		if scopedSeq > seq {
-			newer[key] = true
-		}
-	}
+func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64, gone func(repoKey) bool) Snapshot {
+	newer := b.scopedSince(gone, seq)
 	if len(newer) == 0 {
 		return snap
 	}
@@ -1791,7 +1787,8 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 
 	snap.PullRequests, snap.Issues, snap.Repos = prs, issues, repos
 	for _, branch := range current.MainBranches {
-		if b.branchSeq[repoKey{branch.Forge, branch.FullName}] > seq {
+		key := repoKey{branch.Forge, branch.FullName}
+		if !gone(key) && b.branchSeq[key] > seq {
 			snap.MainBranches = withMainBranch(snap.MainBranches, branch.Forge, branch.FullName, &branch)
 		}
 	}
@@ -1804,6 +1801,32 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
+}
+
+// goneRepos says which repos a full read left out although its forge was read:
+// the repo is no longer tracked (#5175). A forge that was held, carried over or
+// still being read lists nothing of its own, which says nothing of its repos, so
+// none of them is gone. readForges is the forges the pass really read.
+func goneRepos(listed []Repo, readForges map[Forge]bool) func(repoKey) bool {
+	have := make(map[repoKey]bool, len(listed))
+	for _, r := range listed {
+		have[repoKey{r.Forge, r.FullName}] = true
+	}
+
+	return func(key repoKey) bool { return readForges[key.forge] && !have[key] }
+}
+
+// scopedSince is the repos a scoped refresh merged after seq, but for those
+// gone says the full refresh no longer lists: they keep no row.
+func (b board) scopedSince(gone func(repoKey) bool, seq uint64) map[repoKey]bool {
+	newer := make(map[repoKey]bool)
+	for key, scopedSeq := range b.scopedSeq {
+		if scopedSeq > seq && !gone(key) {
+			newer[key] = true
+		}
+	}
+
+	return newer
 }
 
 // keepRows is repos with the row of each repo in newer replaced by current's.

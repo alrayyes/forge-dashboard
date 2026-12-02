@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -376,4 +377,170 @@ func TestAggregator_AReadLeftBehindIsNamedWithItsNumber(t *testing.T) {
 	agg.flights[0].Store(f)
 
 	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.behindForges())
+}
+
+// scopedBoard is applyBoard with a default branch row and an issue for o/b, and
+// a scoped refresh of o/b numbered 2 behind them.
+func scopedBoard() board {
+	b := applyBoard()
+	b.snap.Issues = append(b.snap.Issues, Issue{Forge: ForgeGitHub, Repo: "o/b", Number: 8})
+	b.snap.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+	b.scopedSeq[repoKey{ForgeGitHub, "o/b"}] = 2
+	b.branchSeq[repoKey{ForgeGitHub, "o/b"}] = 2
+
+	return b
+}
+
+func readOfA() forgeRead {
+	r := readOfAll(pull("o/a", 1, "read"))
+	r.result.Repos = r.result.Repos[:1]
+
+	return r
+}
+
+func hasRepoB(b board) bool {
+	return slices.ContainsFunc(b.snap.Repos, func(r Repo) bool { return r.FullName == "o/b" })
+}
+
+func rowsOfB(b board) int {
+	n := len(slices.DeleteFunc(slices.Clone(b.snap.PullRequests), func(p PullRequest) bool { return p.Repo != "o/b" }))
+	n += len(slices.DeleteFunc(slices.Clone(b.snap.Issues), func(i Issue) bool { return i.Repo != "o/b" }))
+
+	return n + len(slices.DeleteFunc(slices.Clone(b.snap.MainBranches), func(m MainBranch) bool { return m.FullName != "o/b" }))
+}
+
+func TestApply_AFullReadThatNoLongerListsARepoLeavesNoRowOfItAfterAScopedRefresh(t *testing.T) {
+	t.Parallel()
+
+	for name, read := range map[string]change{
+		"full": fullRead{seq: 1, forges: []forgeRead{readOfA()}},
+		"late": lateRead{seq: 1, read: readOfA()},
+	} {
+		after := applyAll(scopedBoard(), read)
+
+		assert.False(t, hasRepoB(after), name)
+		assert.Zero(t, rowsOfB(after), name)
+	}
+}
+
+func TestApply_AFullReadThatNoLongerListsARepoLeavesNoPolledRowOfIt(t *testing.T) {
+	t.Parallel()
+
+	b := applyBoard()
+	polled := applyAll(b, pollOf(6, []PullRequest{pull("o/b", 2, "polled")}))
+
+	after := applyAll(polled, fullRead{seq: 5, forges: []forgeRead{readOfA()}})
+
+	assert.Equal(t, map[int]string{1: "read"}, titles(after.snap.PullRequests))
+}
+
+func TestApply_AFullReadThatCouldNotReachTheForgeKeepsTheRepoAndItsRows(t *testing.T) {
+	t.Parallel()
+
+	down := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUnreachable}}}
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{down}})
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+// No good read came before, so a failed first read carries nothing over and
+// lists no repo; that says nothing of whether they are gone.
+func TestApply_AFirstFullReadThatFailedDropsNoScopedRow(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.lastGood = map[Forge]time.Time{}
+	down := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUnreachable}}}
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{down}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AFullReadThatCouldNotReadARepoKeepsItsRows(t *testing.T) {
+	t.Parallel()
+
+	read := readOfAll()
+	read.result.FailedRepos = []FailedRepo{{FullName: "o/b", PullRequests: true, Issues: true, MainBranch: true}}
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{read}})
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AListedRepoKeepsItsNewerScopedRows(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.snap.PullRequests = []PullRequest{pull("o/b", 2, "scoped")}
+
+	after := applyAll(b, fullReadOf(1, pull("o/b", 2, "read")))
+
+	assert.Equal(t, map[int]string{2: "scoped"}, titles(after.snap.PullRequests))
+	assert.Len(t, after.snap.Issues, 1)
+	assert.Len(t, after.snap.MainBranches, 1)
+}
+
+func TestApply_AScopedRefreshOlderThanTheFullReadChangesNothingForAGoneRepo(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.scopedSeq[repoKey{ForgeGitHub, "o/b"}] = 1
+	b.branchSeq[repoKey{ForgeGitHub, "o/b"}] = 1
+
+	after := applyAll(b, fullRead{seq: 2, forges: []forgeRead{readOfA()}})
+
+	assert.Zero(t, rowsOfB(after))
+}
+
+func TestApply_ARepoTrackedAgainShowsItsRowsFromTheNextFullRead(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(scopedBoard(),
+		fullRead{seq: 1, forges: []forgeRead{readOfA()}},
+		fullReadOf(3, pull("o/b", 2, "again")))
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, map[int]string{2: "again"}, titles(after.snap.PullRequests))
+}
+
+// Its repos are not known yet, so a scoped refresh of one of them is not of a
+// repo the read dropped.
+func TestApply_AForgeStillBeingReadForTheFirstTimeDropsNoScopedRow(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.snap.Forges = nil
+	b.snap.Repos = nil
+	b.lastGood = map[Forge]time.Time{}
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{{forge: ForgeGitHub, waiting: true}}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldAfterAnUpstreamBlipKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	blip := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUpstream}}}
+	b := scopedBoard()
+	b.snap.Repos = b.snap.Repos[:1]
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{blip}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldBackOnItsBudgetKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	held := readOfA()
+	held.asked = false
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{held}})
+
+	assert.Equal(t, 3, rowsOfB(after))
 }
