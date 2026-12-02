@@ -401,3 +401,30 @@ test('an untracked pill goes to the forge in a new tab', async () => {
   expect(pill.getAttribute('target')).toBe('_blank');
   expect(pill.getAttribute('rel')).toBe('noopener noreferrer');
 });
+
+// Two pull requests that close one issue list the same link. The band is drawn
+// again for the second one's dialog, and its pill has to follow for the second,
+// not for the first whose pill it would otherwise keep (#5228).
+test('the same pills for another pull request follow for that one', async () => {
+  const followed: string[] = [];
+  const draw = (owner: string) =>
+    relatedBandData(
+      'pull-request',
+      { closes: [ticket(5)] },
+      {
+        closes: closingFold(`${owner}:dialog`, REPO, [ticket(5)], () =>
+          followed.push(owner),
+        ),
+      },
+    ) as NonNullable<ReturnType<typeof relatedBandData>>;
+  const screen = await render(RelatedBand, { band: draw('first') });
+
+  await screen.rerender({ band: draw('second') });
+  const link = document.querySelector<HTMLAnchorElement>('.closing-issue');
+  link?.addEventListener('click', (event) => event.preventDefault());
+  link?.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+
+  expect(followed).toEqual(['second']);
+});
