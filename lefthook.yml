@@ -281,18 +281,19 @@ pre-push:
           - name: vale
             run: bun run lint:prose
 
-          # Grammar and spelling. Left out of pre-commit on the grounds that it is a
-          # ~300 MB download, which it is — but it caches outside the repository and
-          # then costs about ten seconds, plus a JVM start that is real CPU when
-          # several pushes land at once. So it runs only when the push holds prose,
-          # and checks only the pushed Markdown; the script says why when it stops
-          # early, and checks the whole tree when .ltex.json or itself is in the
-          # push. CI and `bun run lint:mechanics` still check everything.
+          # Grammar and spelling. Left out of pre-commit because it costs about
+          # ten seconds a run, plus a JVM start that is real CPU when several
+          # pushes land at once. So it runs only when the push holds prose, and
+          # checks only the pushed Markdown; the script says why when it stops
+          # early, and checks the whole tree when .ltex.json, the script or the
+          # image pin is in the push. CI and `bun run lint:mechanics` still
+          # check everything.
           - name: mechanics
             glob:
               - "*.md"
               - ".ltex.json"
               - "scripts/lint-mechanics.sh"
+              - ".github/ltex/Dockerfile"
             run: ./scripts/lint-mechanics.sh {push_files}
 
           - name: redocly

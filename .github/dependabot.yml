@@ -111,6 +111,28 @@ updates:
         patterns: ["*"]
         update-types: [major]
 
+  # The stub Dockerfile that pins LTeX for scripts/lint-mechanics.sh. ci: for
+  # the same reason as Vale's.
+  - package-ecosystem: docker
+    directory: /.github/ltex
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      ltex:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      ltex-major:
+        patterns: ["*"]
+        update-types: [major]
+
   # The web UI and the repo tooling, as one entry. bun.lock lives at the
   # workspace root, so the entry has to point there: one pointed at /web
   # bumped web/package.json without the lockfile and every frozen install
