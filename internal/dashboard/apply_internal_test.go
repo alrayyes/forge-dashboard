@@ -544,3 +544,38 @@ func TestApply_AForgeHeldBackOnItsBudgetKeepsTheRowsOfARepoThatIsNotListed(t *te
 
 	assert.Equal(t, 3, rowsOfB(after))
 }
+
+// A read begun before the removal that is still running keeps the hold past the
+// window, whatever kind it is, and the hold goes once none is left.
+func TestApply_AnOpenReadBegunBeforeARemovalKeepsTheHoldPastTheWindow(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+	past := applyNow.Add(removed.settleWindow + time.Second)
+
+	for kind, read := range holdReads(5) {
+		owed, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 3}), past)
+		assert.Len(t, owed.settled, 1, "a %s while a read begun before the removal is open", kind)
+
+		since, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 4}), past)
+		assert.Empty(t, since.settled, "a %s while only a read begun since is open", kind)
+
+		none, _ := apply(removed, read.whileOpen(nil), past)
+		assert.Empty(t, none.settled, "a %s with no read open", kind)
+	}
+}
+
+// Every read is registered from its start to its landing, with the forges it
+// covers, and a pass covers them all.
+func TestOpenReads_NameTheOldestReadPerForge(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	agg.openReads.begin(4, "")
+	agg.openReads.begin(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 3}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 4}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(4, "")
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+}

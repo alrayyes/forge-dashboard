@@ -102,6 +102,10 @@ type change interface {
 	// whileBehind is the change as made while the named forges have a read
 	// left behind, each with that read's number.
 	whileBehind(behind map[Forge]uint64) change
+	// whileOpen is the change as made while the named forges have a read
+	// open, each with the oldest one's number: any read begun and not yet put
+	// on the board, where behind has only the ones a pass left (#5308).
+	whileOpen(open map[Forge]uint64) change
 }
 
 // forgeRead is what one forge answered in a full or late read.
@@ -126,6 +130,7 @@ type fullRead struct {
 	seq    uint64
 	forges []forgeRead
 	behind map[Forge]uint64
+	open   map[Forge]uint64
 }
 
 // lateRead is one forge's part of a full refresh, answered after the pass.
@@ -133,6 +138,7 @@ type lateRead struct {
 	seq    uint64
 	read   forgeRead
 	behind map[Forge]uint64
+	open   map[Forge]uint64
 }
 
 // repoRead is a scoped refresh: everything the forge lists for one repo.
@@ -148,6 +154,7 @@ type repoRead struct {
 	branch   *MainBranch
 	branchOK bool
 	behind   map[Forge]uint64
+	open     map[Forge]uint64
 }
 
 // pollRead is a CI poll: each answered pull request replaces its old row and
@@ -158,6 +165,7 @@ type pollRead struct {
 	seq    uint64
 	result PendingResult
 	behind map[Forge]uint64
+	open   map[Forge]uint64
 }
 
 // removal is a merge or close that succeeded, and reopening takes it back.
@@ -171,8 +179,20 @@ type removal struct {
 
 type reopening removal
 
+func (c fullRead) whileOpen(open map[Forge]uint64) change {
+	c.open = open
+
+	return c
+}
+
 func (c fullRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
+
+	return c
+}
+
+func (c lateRead) whileOpen(open map[Forge]uint64) change {
+	c.open = open
 
 	return c
 }
@@ -183,8 +203,20 @@ func (c lateRead) whileBehind(behind map[Forge]uint64) change {
 	return c
 }
 
+func (c repoRead) whileOpen(open map[Forge]uint64) change {
+	c.open = open
+
+	return c
+}
+
 func (c repoRead) whileBehind(behind map[Forge]uint64) change {
 	c.behind = behind
+
+	return c
+}
+
+func (c pollRead) whileOpen(open map[Forge]uint64) change {
+	c.open = open
 
 	return c
 }
@@ -197,6 +229,8 @@ func (c pollRead) whileBehind(behind map[Forge]uint64) change {
 
 func (c removal) whileBehind(map[Forge]uint64) change   { return c }
 func (c reopening) whileBehind(map[Forge]uint64) change { return c }
+func (c removal) whileOpen(map[Forge]uint64) change     { return c }
+func (c reopening) whileOpen(map[Forge]uint64) change   { return c }
 
 // effects is what applying a change did.
 type effects struct {
@@ -294,7 +328,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	for _, forge := range notRead {
 		delete(covered, forge)
 	}
-	snap.PullRequests = b.withoutHeld(snap.PullRequests, c.seq, listedBy(listed), c.behind, at)
+	snap.PullRequests = b.withoutHeld(snap.PullRequests, c.seq, listedBy(listed), oldestOf(c.behind, c.open), at)
 	asRead := slices.Clone(snap.PullRequests)
 	AnnotateStacks(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
@@ -322,7 +356,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.keepLaterGood(good)
 	covered := map[Forge]bool{forge: r.Health.Reachable}
 
-	r.PullRequests = b.withoutHeld(slices.Clone(r.PullRequests), c.seq, listedBy(map[Forge]forgeRead{forge: c.read}), c.behind, at)
+	r.PullRequests = b.withoutHeld(slices.Clone(r.PullRequests), c.seq, listedBy(map[Forge]forgeRead{forge: c.read}), oldestOf(c.behind, c.open), at)
 	snap := replaceForge(previous, forge, r)
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
@@ -472,7 +506,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	c = c.within(open, previous)
 	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), c.issues, func(f Forge, repo string) bool {
 		return open.pulls && f == c.forge && repo == c.fullName
-	}, c.behind, at)
+	}, oldestOf(c.behind, c.open), at)
 	b.snap = b.keepNewerPolls(b.snap, previous, c.seq, nil)
 	key := repoKey{c.forge, c.fullName}
 	b.scopedSeq[key] = c.seq
@@ -525,7 +559,7 @@ func (b *board) applyPoll(c pollRead, at time.Time) effects {
 		prs := repoPullRequestsAfter(b.snap, c.forge, repo, replaced, closed)
 		b.notePolled(key, c.seq, prs, replaced, closed)
 		// The poll listed nothing, so it ends no removal hold.
-		b.mergeRepoRows(c.forge, repo, c.seq, nil, prs, issues, func(Forge, string) bool { return false }, c.behind, at)
+		b.mergeRepoRows(c.forge, repo, c.seq, nil, prs, issues, func(Forge, string) bool { return false }, oldestOf(c.behind, c.open), at)
 		eff.coveredRepos[key] = true
 		eff.wrote = true
 	}
@@ -676,4 +710,20 @@ func listedBy(reads map[Forge]forgeRead) func(Forge, string) bool {
 
 		return !failed && !slices.Contains(r.result.Unchanged, repo)
 	}
+}
+
+// oldestOf is, per forge, the older of two numbers: the oldest read left behind
+// and the oldest read open, which is what a removal's hold waits for.
+func oldestOf(behind, open map[Forge]uint64) map[Forge]uint64 {
+	if len(open) == 0 {
+		return behind
+	}
+	oldest := maps.Clone(open)
+	for forge, seq := range behind {
+		if cur, ok := oldest[forge]; !ok || seq < cur {
+			oldest[forge] = seq
+		}
+	}
+
+	return oldest
 }

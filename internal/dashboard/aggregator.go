@@ -63,7 +63,9 @@ type Aggregator struct {
 	// and foldMu serialises whatever puts a fetch's outcome on the board: a
 	// refresh and a late read (late_fetch.go). Lock order: foldMu before mu.
 	flights []atomic.Pointer[flight]
-	foldMu  sync.Mutex
+	// openReads is every read begun and not yet on the board (#5308).
+	openReads openReads
+	foldMu    sync.Mutex
 	// writeBudget is how long a refresh waits for the writes that follow it,
 	// the auto update-branch and auto-merge passes, before it moves on, and how
 	// long a pass may run at all. writeAfter schedules it. writing marks a pass
@@ -565,6 +567,8 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		started := a.now()
 		tallied, tally := apistats.WithTally(scoped)
 		seq := a.fetchSeq.Add(1)
+		a.openReads.begin(seq, forge)
+		defer a.openReads.end(seq, forge)
 		var branch *MainBranch
 		var branchOK bool
 		prs, issues, err := refresher.FetchRepo(tallied, owner, name, fullName)
@@ -654,7 +658,8 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	a.checkDependabotAcks(ctx)
 
 	a.mu.Lock()
-	next, eff := apply(a.board, c.whileBehind(a.behindForges()), time.Now())
+	a.openReads.end(seq, forge)
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), time.Now())
 	if eff.wrote {
 		// Under mu, which every tick and request takes, so none lands between
 		// the settling and the swap (#976).
@@ -875,7 +880,7 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 		}
 		fetched = true
 		fetchCtx, cancel := context.WithCancel(ctx)
-		f := &flight{i: i, seq: seq, cancel: cancel}
+		f := &flight{i: i, seq: seq, cancel: cancel, reads: &a.openReads, forge: src.Forge()}
 		defer f.release()
 		pending[i] = f
 		a.flights[i].Store(f)
@@ -1148,6 +1153,8 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
 	seq := a.fetchSeq.Add(1)
+	a.openReads.begin(seq, "")
+	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
 	a.checkDependabotAcks(ctx)
@@ -1170,8 +1177,9 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 
 	a.mu.Lock()
 	previous := a.snap
+	a.openReads.end(seq, "")
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	next, eff := apply(a.board, c.whileBehind(a.behindForges()), at)
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
 	a.applyBotRequests(eff.asRead, seq, eff.covers)
 	// The box overrides are settled here too, under the lock every tick and
 	// cancel takes, so none can land between the settling and the swap. Rows
@@ -1892,4 +1900,14 @@ func providerCouldBeBehind(h ForgeHealth) bool {
 	}
 
 	return h.ErrorKind == ForgeErrorUnreachable || h.ErrorKind == ForgeErrorUpstream || h.ErrorKind == ForgeErrorUnknown
+}
+
+// forges is the forge of each source.
+func (a *Aggregator) forges() []Forge {
+	forges := make([]Forge, len(a.sources))
+	for i, src := range a.sources {
+		forges[i] = src.Forge()
+	}
+
+	return forges
 }
