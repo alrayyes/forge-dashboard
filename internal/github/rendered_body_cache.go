@@ -31,7 +31,12 @@ type RenderedBodyCache struct {
 
 // renderedEntry has its own lock so images of one item wait for one request
 // while other items go on.
+//
+// users counts the callers that hold or are about to take the entry, guarded by
+// the cache's lock. A sweep or eviction never drops an entry in use, or a
+// caller that found it a moment ago would load a second copy.
 type renderedEntry struct {
+	users   int
 	mu      sync.Mutex
 	html    string
 	expires time.Time
@@ -64,13 +69,9 @@ func (c *RenderedBodyCache) get(ctx context.Context, key string, load func(conte
 	c.mu.Lock()
 	now := c.clock()
 	for k, e := range c.entries {
-		// A stale entry that is being loaded keeps its place: its holder
-		// refreshes it in place.
-		if e.mu.TryLock() {
-			if !now.Before(e.expires) {
-				delete(c.entries, k)
-			}
-			e.mu.Unlock()
+		// An entry in use keeps its place: its holders refresh it in place.
+		if e.users == 0 && !now.Before(e.expires) {
+			delete(c.entries, k)
 		}
 	}
 	e, ok := c.entries[key]
@@ -83,7 +84,13 @@ func (c *RenderedBodyCache) get(ctx context.Context, key string, load func(conte
 		e = &renderedEntry{}
 		c.entries[key] = e
 	}
+	e.users++
 	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		e.users--
+		c.mu.Unlock()
+	}()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -100,16 +107,15 @@ func (c *RenderedBodyCache) get(ctx context.Context, key string, load func(conte
 }
 
 // evictOne drops the entry that expires first and reports whether it dropped
-// one. An entry mid-load is left alone. The caller holds c.mu.
+// one. An entry in use is left alone. The caller holds c.mu.
 func (c *RenderedBodyCache) evictOne() bool {
 	var oldest string
 	var when time.Time
 	for k, e := range c.entries {
-		if !e.mu.TryLock() {
+		if e.users > 0 {
 			continue
 		}
 		exp := e.expires
-		e.mu.Unlock()
 		if oldest == "" || exp.Before(when) {
 			oldest, when = k, exp
 		}
