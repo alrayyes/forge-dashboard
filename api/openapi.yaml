@@ -7012,7 +7012,8 @@ components:
           description: >-
             The status page's overall level. It covers every GitHub component,
             including ones the dashboard doesn't use, so read incidents and
-            components for what concerns this service.
+            components for what concerns this service. A word the page sends
+            that isn't listed here is reported as `minor`.
         components:
           type: array
           items:

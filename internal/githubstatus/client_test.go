@@ -318,3 +318,23 @@ func TestStatus_AHangingFeedIsGivenUpOnAtTheRequestTimeout(t *testing.T) {
 	assert.Less(t, time.Since(start), 2*time.Second)
 	assert.Contains(t, logs.String(), "unreadable")
 }
+
+func TestStatus_TheIndicatorIsAWordTheContractLists(t *testing.T) {
+	t.Parallel()
+
+	for word, want := range map[string]string{
+		"none": "none", "minor": "minor", "major": "major", "critical": "critical",
+		"maintenance": "minor", "": "minor", "CRITICAL": "minor",
+	} {
+		t.Run(word, func(t *testing.T) {
+			t.Parallel()
+
+			f := newFeed(t, `{"status":{"indicator":"`+word+`"},
+			  "components":[{"name":"Actions","status":"degraded_performance"}],"incidents":[]}`)
+			got := newClient(f, &clock{time.Unix(1000, 0)}, &bytes.Buffer{}).ProviderStatus(t.Context())
+
+			require.NotNil(t, got)
+			assert.Equal(t, want, got.Indicator)
+		})
+	}
+}
