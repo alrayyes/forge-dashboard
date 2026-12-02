@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.26](https://github.com/alrayyes/forge-dashboard/compare/v9.149.25...v9.149.26) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a removed pull request off the board while any read that began before is open ([#5484](https://github.com/alrayyes/forge-dashboard/issues/5484)) ([8a83363](https://github.com/alrayyes/forge-dashboard/commit/8a833630eaed954bb3cb41a4e78ac22ec5210b74)), closes [#5308](https://github.com/alrayyes/forge-dashboard/issues/5308)
+* **forgejo:** keep work from a replaced instance off the new one ([#5485](https://github.com/alrayyes/forge-dashboard/issues/5485)) ([6622b4a](https://github.com/alrayyes/forge-dashboard/commit/6622b4a68fc9924f1d4cee982638e6eda62a02c1)), closes [#5367](https://github.com/alrayyes/forge-dashboard/issues/5367)
+
 ## [9.149.25](https://github.com/alrayyes/forge-dashboard/compare/v9.149.24...v9.149.25) (2026-12-02)
 
 
