@@ -242,6 +242,65 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
   expect(starts).toBe(1);
 });
 
+// Saving another Forgejo instance deletes its choices (#5364). Save and the
+// page's own read of /api/v1/setup meet only in the real page.
+test('Save asks before another Forgejo instance deletes its choices: Cancel sends nothing, confirming saves', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await answerSetup(page, {
+    ...linkedSetupFacts,
+    forgejo: {
+      ...linkedSetupFacts.forgejo,
+      choices: { instanceUrl: 'https://git.example.com' },
+    },
+  });
+  const puts: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => {
+      if (route.request().method() === 'PUT')
+        puts.push(route.request().postDataJSON());
+      return route.continue();
+    },
+  );
+  // The guard against a double click is measured on the clock.
+  await page.clock.install({ time: new Date() });
+  await page.goto('/settings.html#connections');
+  const address = page.locator('#forgejo-url');
+  await address.fill('https://other.example.com');
+  const save = page.locator('#save-connections-button');
+  await save.click();
+
+  await expect(
+    page.getByText(
+      'Saving https://other.example.com deletes your Forgejo choices for https://git.example.com',
+    ),
+  ).toBeVisible();
+  expect(puts).toEqual([]);
+  await expectNoViolations(page);
+
+  await page.getByRole('button', { name: 'Cancel saving' }).click();
+  await expect(save).toBeFocused();
+  await expect(address).toHaveValue('https://other.example.com');
+  expect(puts).toEqual([]);
+
+  // The same instance, spelled another way, asks nothing.
+  await address.fill('HTTPS://Git.Example.com:443/');
+  await save.click();
+  await expect(page.locator('#connections-status')).toContainText('Saved');
+  expect(puts).toHaveLength(1);
+
+  await address.fill('https://other.example.com');
+  await save.click();
+  await page.clock.fastForward(500);
+  await page
+    .getByRole('button', { name: 'Save and delete the choices' })
+    .click();
+  await expect(page.locator('#connections-status')).toContainText('Saved');
+  expect(puts).toHaveLength(2);
+});
+
 // What the page counts as saved: only a browser has the real page around the
 // cards, so what a load, a Save or a disconnect leaves unsaved is seen here.
 
