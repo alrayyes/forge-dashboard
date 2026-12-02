@@ -179,23 +179,14 @@ test.describe('the time zone control on Settings (#996)', () => {
     await expect(header(page)).toContainText('resets 12:00 UTC');
   });
 
-  // The preview already reads CEST from the browser's own zone before the saved
-  // one has arrived, so the page is only ready once that read has answered (#5396).
-  async function chooseBrowserDefault(page: Page, delayMs = 0) {
-    if (delayMs > 0)
-      await page.route('**/api/v1/settings/timezone', async (route: Route) => {
-        if (route.request().method() === 'GET')
-          await new Promise((resolve) => setTimeout(resolve, delayMs));
-        await route.continue();
-      });
-    const read = page.waitForResponse(
-      (res) =>
-        res.url().includes('/api/v1/settings/timezone') &&
-        res.request().method() === 'GET',
-    );
+  test('choosing the browser default saves an empty name', async ({ page }) => {
+    // The preview reads CEST from the browser's own zone before the saved zone
+    // arrives, so that can't say the read is done. A saved zone that differs
+    // from the browser's can: once the preview shows it, a pick can't be
+    // overwritten by a late answer (#5396).
+    await mockSavedZone(page, 'Asia/Tokyo');
     await page.goto('/settings.html#display');
-    await read;
-    await expect(page.locator('#timezone-preview')).toContainText('CEST');
+    await expect(page.locator('#timezone-preview')).toContainText('Asia/Tokyo');
     await page.getByLabel('Time zone').selectOption('UTC');
     await expect(page.locator('#timezone-preview')).toContainText('UTC');
 
@@ -207,16 +198,6 @@ test.describe('the time zone control on Settings (#996)', () => {
     await page.getByLabel('Time zone').selectOption('');
     expect((await saved).postDataJSON()).toEqual({ timezone: '' });
     await expect(page.locator('#timezone-preview')).toContainText('CEST');
-  }
-
-  test('choosing the browser default saves an empty name', async ({ page }) => {
-    await chooseBrowserDefault(page);
-  });
-
-  test('choosing the browser default holds when the saved zone arrives late (#5396)', async ({
-    page,
-  }) => {
-    await chooseBrowserDefault(page, 800);
   });
 
   test('a refused name shows a failure line and keeps the old zone', async ({
