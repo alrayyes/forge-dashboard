@@ -137,6 +137,42 @@ describe('every ActionError.code the spec lists', () => {
     });
   }
 
+  // A permission refusal says what the server knows: the app's missing
+  // permission, or the token's scope. The fixed sentence points at the token,
+  // so it only stands in when the server said nothing a person can read (#5431).
+  const refusal = (message?: string) =>
+    readActionFailure(
+      new Response(JSON.stringify({ code: 'permission', message }), {
+        status: 403,
+      }),
+    );
+  const SERVER_SAYS =
+    "GitHub won't let this app update a branch that changes workflow files. The app needs the Workflows permission, or update the branch by hand.";
+
+  test('a permission refusal shows the server message', async () => {
+    const outcome = interpretActionFailure(
+      await refusal(SERVER_SAYS),
+      () => 'Rate limited.',
+    );
+    expect(outcome).toEqual({
+      kind: 'locked',
+      code: 'permission',
+      reason: SERVER_SAYS,
+    });
+  });
+
+  test('a permission refusal with no message keeps the fixed sentence', async () => {
+    const outcome = interpretActionFailure(
+      await refusal(),
+      () => 'Rate limited.',
+    );
+    expect(outcome).toEqual({
+      kind: 'locked',
+      code: 'permission',
+      reason: 'Missing permission — check your token in Settings.',
+    });
+  });
+
   test('forge_unreachable passes by itself and the row line clears', async () => {
     const outcome = interpretActionFailure(
       await decode('forge_unreachable'),

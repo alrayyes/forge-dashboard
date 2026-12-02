@@ -82,9 +82,15 @@
       saved: settings,
       // The address a sign-in from here would send.
       address: status.connected ? settings.forgejoUrl : address,
+      choices: facts?.forgejo.choices,
     }),
   );
-  const mayLeave = async () => (await check?.ask()) ?? true;
+  // What is stored may have changed since the details were read (#5364).
+  const mayLeave = async () => {
+    await onretry?.();
+    await tick();
+    return (await check?.ask()) ?? true;
+  };
 
   // The button that asked is gone once the details load, which would drop
   // focus on the body.

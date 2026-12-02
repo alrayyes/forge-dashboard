@@ -552,6 +552,13 @@ is re-read too: if the pull request turns out to be merged or closed, that is
 what the row says, not "check your token". Only a rate limit skips the re-read,
 since it would be limited as well.
 
+A permission refusal shows the server's own sentence when it sent one, so the
+row names what is missing: updating a branch that changes workflow files needs
+the GitHub App's Workflows permission, and the row says "GitHub won't let this
+app update a branch that changes workflow files. The app needs the Workflows
+permission, or update the branch by hand." Only a refusal with no message falls
+back to "Missing permission — check your token in Settings."
+
 An issue's pop-up closes the same way, with a confirm step, a Closed header and
 Reopen as the undo, and adds a comment that posts before the close. See
 [Closing an issue from its pop-up](issues.md#closing-an-issue-from-its-pop-up).
