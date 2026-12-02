@@ -127,7 +127,10 @@ one request after another, and GitHub limits those requests per address instead
 of per account (see [Accounts](accounts.md#credentials)). The limit is small:
 [GitHub's REST limits page](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 gives 60 requests an hour without a credential. So a token suits any account with
-more than a few repositories.
+more than a few repositories. When that limit (or any other error) stops the
+read of a repository's pull requests or issues, the dashboard keeps that
+repository's last rows and marks it stale, as it does with a token, instead of
+showing it as having nothing open.
 
 One refresh without a token costs:
 

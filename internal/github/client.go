@@ -4199,13 +4199,21 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		// CanManageWebhooks stays false: an unauthenticated, username-only
 		// listing has no credential to manage anything with.
 		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL()})
+		// A failed list is not an empty one: naming the repo lets the
+		// aggregator keep its earlier rows and mark it stale (#1194).
+		failed := dashboard.FailedRepo{FullName: fullName}
 		prs, err := c.listOpenPullRequestsREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list pull requests failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.PullRequests = true
 		}
 		issues, err := c.listOpenIssuesREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list issues failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.Issues = true
+		}
+		if failed.PullRequests || failed.Issues {
+			result.FailedRepos = append(result.FailedRepos, failed)
 		}
 		result.PullRequests = append(result.PullRequests, prs...)
 		result.Issues = append(result.Issues, issues...)
