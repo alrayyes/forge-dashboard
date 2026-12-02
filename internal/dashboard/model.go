@@ -625,6 +625,9 @@ type ForgeHealth struct {
 	// rowsHeld marks rows kept from an earlier read because this one failed,
 	// while the forge is still shown as it was (holdUpstreamError).
 	rowsHeld bool
+	// heldBy is the error the failed read ended in, for what a queued action
+	// says when it gives up on held rows.
+	heldBy ForgeErrorKind
 }
 
 // NeverRead reports a forge whose first read is still to be answered: it is

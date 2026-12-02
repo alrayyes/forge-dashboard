@@ -1304,6 +1304,7 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 	held := rowsWhere(earlier, func(other Forge) bool { return other == forge })
 	held.Health = notSlow(prev)
 	held.Health.rowsHeld = true
+	held.Health.heldBy = r.Health.ErrorKind
 	if missed {
 		held.Health.Cause = ForgeCauseSlow
 		held.Health.RowsReadAt = &readAt
