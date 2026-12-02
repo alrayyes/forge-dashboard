@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.29](https://github.com/alrayyes/forge-dashboard/compare/v9.149.28...v9.149.29) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** rebuild the sources even when the browser has left ([#5498](https://github.com/alrayyes/forge-dashboard/issues/5498)) ([addaaf6](https://github.com/alrayyes/forge-dashboard/commit/addaaf64ca4f8a0bbb1d3bd6786239943087dfe7)), closes [#5371](https://github.com/alrayyes/forge-dashboard/issues/5371)
+* **web:** follow an issue pill for the pull request whose dialog it is in ([#5500](https://github.com/alrayyes/forge-dashboard/issues/5500)) ([2b23af0](https://github.com/alrayyes/forge-dashboard/commit/2b23af001b2ab257144aeac7ce9f7a37c3698d11))
+
 ## [9.149.28](https://github.com/alrayyes/forge-dashboard/compare/v9.149.27...v9.149.28) (2026-12-02)
 
 
