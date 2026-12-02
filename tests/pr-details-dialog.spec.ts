@@ -586,7 +586,9 @@ test.describe('pull request details dialog', () => {
     const avatar = dialog(page).locator('.details-comment .avatar').first();
     await expect(avatar).toHaveText('A');
     // The fallback only means something if the image was asked for and failed.
-    expect(aborted).toBeGreaterThan(0);
+    // The initial is drawn while the image is still loading, so the request can
+    // reach the handler after the text is there (#5224).
+    await expect.poll(() => aborted).toBeGreaterThan(0);
     await expect(dialog(page).locator('img.avatar')).toHaveCount(0);
 
     // Opening it again shortly after doesn't ask again (#5124).
