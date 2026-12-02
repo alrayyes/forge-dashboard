@@ -47,6 +47,9 @@ type PlanOptions<T extends RebaseRow> = {
   blockedReason: (forge: string) => string | undefined;
   // A request already made and waiting on the next snapshot.
   requested?: (item: T) => boolean;
+  // A refusal locked the row's rebase: the reason it gave, else nothing. The
+  // row shows a locked Retry, so the run leaves it out (#5135).
+  locked?: (item: T) => string | undefined;
 };
 
 function botFor(item: RebaseRow): Bot | null {
@@ -68,7 +71,7 @@ function noBotReason(item: RebaseRow): string {
 
 export function rebaseAllPlan<T extends RebaseRow>(
   items: readonly T[],
-  { blockedReason, requested }: PlanOptions<T>,
+  { blockedReason, requested, locked }: PlanOptions<T>,
 ): RebasePlan<T> {
   const eligible: Eligible<T>[] = [];
   const leftOut: LeftOut<T>[] = [];
@@ -81,6 +84,11 @@ export function rebaseAllPlan<T extends RebaseRow>(
     behind++;
     if (requested?.(item)) {
       leftOut.push({ item, reason: REQUESTED_REASON });
+      continue;
+    }
+    const lockedReason = locked?.(item);
+    if (lockedReason) {
+      leftOut.push({ item, reason: lockedReason });
       continue;
     }
     const bot = botFor(item);

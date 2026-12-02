@@ -347,7 +347,7 @@ unreachable-banner-height.spec.ts,3.47,1,1,A,web/src/lib/unreachable-banner.test
 unreachable-forge.spec.ts,11.995,14,3,C,,9.4
 unreachable-incident.spec.ts,4.631,3,1,C,,3.1
 unreachable-once.spec.ts,18.981,1,1,A,,0.0
-update-all.spec.ts,6.379,22,7,C,web/src/lib/update-all.test.ts,4.3
+update-all.spec.ts,6.379,23,7,C,web/src/lib/update-all.test.ts,4.4
 update-branch-on-row.spec.ts,4.699,13,5,C,,2.9
 update-branch-request.spec.ts,3.929,8,0,C,,3.9
 upstream-error-banner.spec.ts,1.824,2,1,A,,0.9

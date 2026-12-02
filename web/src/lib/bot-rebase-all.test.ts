@@ -114,6 +114,17 @@ describe('rebaseAllPlan', () => {
     expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
   });
 
+  test('leaves out a row a refusal locked, with the refusal reason', () => {
+    const plan = rebaseAllPlan([row({ number: 1 }), row({ number: 2 })], {
+      blockedReason: none,
+      locked: (item) => (item.number === 1 ? 'Conflict.' : undefined),
+    });
+    expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
+    expect(plan.leftOut.map((l) => [l.item.number, l.reason])).toEqual([
+      [1, 'Conflict.'],
+    ]);
+  });
+
   test('counts the rows behind apart from the ones it can ask', () => {
     const plan = rebaseAllPlan(
       [
