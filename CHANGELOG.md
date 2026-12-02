@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.20](https://github.com/alrayyes/forge-dashboard/compare/v9.149.19...v9.149.20) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** drop every row of a repository a full read no longer lists ([#5459](https://github.com/alrayyes/forge-dashboard/issues/5459)) ([b31a230](https://github.com/alrayyes/forge-dashboard/commit/b31a2308c2a6ea7d9125b9285d917f0c7f0437a9)), closes [#5175](https://github.com/alrayyes/forge-dashboard/issues/5175)
+
 ## [9.149.19](https://github.com/alrayyes/forge-dashboard/compare/v9.149.18...v9.149.19) (2026-12-02)
 
 
