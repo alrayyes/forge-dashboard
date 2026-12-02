@@ -373,12 +373,12 @@ func (b board) keepNewerPolls(snap, current Snapshot, seq uint64, gone func(repo
 // poll answers older than it on those forges: an older read of them is now
 // dropped whole. A repo whose pull requests it could not list stays open to
 // older reads of them, so its answers are kept until the next full read of the
-// forge, those older than the last one going.
+// forge, those older than the last full read to list them going.
 func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[repoKey]FailedRepo) {
 	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool {
 		before := seq
 		if unread[a.repo].PullRequests {
-			before = b.fullSeq[a.repo.forge]
+			before = b.pullsOpenFrom(a.repo)
 		}
 
 		return readForges[a.repo.forge] && a.seq < before
@@ -396,6 +396,16 @@ func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[r
 		}
 	}
 	maps.Copy(b.unread, next)
+}
+
+// pullsOpenFrom is the seq from which a read may still write key's pull
+// requests, that of the last full read to list them (#5478).
+func (b *board) pullsOpenFrom(key repoKey) uint64 {
+	if p := b.unread[key].pulls; p.failed {
+		return p.since
+	}
+
+	return b.fullSeq[key.forge]
 }
 
 // unreadPart is one part of a repo a full read could not read: the part is open
@@ -475,7 +485,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	}, c.behind, at)
 	b.snap = b.keepNewerPolls(b.snap, previous, c.seq, nil)
 	key := repoKey{c.forge, c.fullName}
-	b.scopedSeq[key] = c.seq
+	b.scopedSeq[key] = max(b.scopedSeq[key], c.seq)
 	if c.branch != nil {
 		b.branchSeq[key] = c.seq
 	}
