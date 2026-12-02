@@ -78,8 +78,9 @@ func TestApply_AFullReadThatCouldNotListARepoKeepsItsPollAnswers(t *testing.T) {
 	assert.Equal(t, map[int]string{1: "newer", 5: "older", 2: "read"}, titles(scoped.snap.PullRequests))
 }
 
-// What is kept for a repository that can't be listed lasts one more full read
-// of the forge, so it doesn't pile up while the repository stays unlistable.
+// What is kept for a repository that can't be listed lasts until a full read
+// lists it again (#5478): reads begun since the last one that did stay open to
+// it. It is one answer per pull request, so it doesn't pile up.
 func TestApply_PollAnswersOfAnUnlistedRepoLastUntilTheNextFullRead(t *testing.T) {
 	t.Parallel()
 	b := applyAll(pollBoard(), fullReadOf(1, pull("o/a", 1, "old")),
@@ -87,5 +88,36 @@ func TestApply_PollAnswersOfAnUnlistedRepoLastUntilTheNextFullRead(t *testing.T)
 		fullReadNotListing(3))
 	assert.Len(t, b.polled, 1)
 
-	assert.Empty(t, applyAll(b, fullReadNotListing(4)).polled)
+	assert.Len(t, applyAll(b, fullReadNotListing(4)).polled, 1)
+	assert.Empty(t, applyAll(b, fullReadOf(4, pull("o/a", 1, "listed"))).polled)
+}
+
+// A scoped read that lands out of order must not lower what a newer one
+// protects (#5478): the poll begun at 6 is older than the read begun at 7.
+func TestApply_AScopedReadLandingOutOfOrderKeepsTheNewerReadsRowsFromAnOlderPoll(t *testing.T) {
+	t.Parallel()
+
+	scoped := applyAll(pollBoard(),
+		repoReadOf(7, pull("o/a", 1, "seven"), pull("o/a", 5, "seven")),
+		repoReadOf(5, pull("o/a", 1, "five"), pull("o/a", 5, "five")))
+
+	after := applyAll(scoped, pollOf(6, []PullRequest{pull("o/a", 1, "polled")}))
+
+	assert.Equal(t, scoped.snap.PullRequests, after.snap.PullRequests)
+}
+
+// Full read 2 listed o/a's pull requests, 6 and 10 could not, and a poll begun
+// at 4 answered for one. A poll begun at 3 is still open to the repo, but older
+// than that answer.
+func TestApply_RepeatedFailuresToListARepoKeepAPollAnswerAnOlderPollCouldOverwrite(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(pollBoard(),
+		fullReadOf(2, pull("o/a", 1, "full"), pull("o/b", 2, "full")),
+		fullReadNotListing(6),
+		pollOf(4, []PullRequest{pull("o/a", 1, "answered")}),
+		fullReadNotListing(10),
+		pollOf(3, []PullRequest{pull("o/a", 1, "older")}))
+
+	assert.Equal(t, "answered", titles(after.snap.PullRequests)[1])
 }
