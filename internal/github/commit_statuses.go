@@ -82,3 +82,30 @@ func outcomeOf(state dashboard.CheckState) string {
 		return ""
 	}
 }
+
+// duplicatesIn is how many commit statuses of each state say what a check run
+// of the same name says. The panel lists them once (withStatuses), so a pull
+// request's row leaves them out of its counts and adds up to the list (#5167).
+// It sees only the checks it is given, so past the first 100 of a commit a
+// repeat stays counted twice, and a superseded rerun can match a status the
+// panel would have kept.
+func duplicatesIn(nodes []branchContext) map[string]int {
+	var runs []dashboard.Check
+	for _, n := range nodes {
+		if n.Typename != "StatusContext" {
+			runs = append(runs, n.asCheck())
+		}
+	}
+	out := map[string]int{}
+	for _, n := range nodes {
+		if n.Typename != "StatusContext" {
+			continue
+		}
+		status := n.asCheck()
+		if slices.ContainsFunc(runs, func(run dashboard.Check) bool { return sameJob(run, status) }) {
+			out[n.State]++
+		}
+	}
+
+	return out
+}
