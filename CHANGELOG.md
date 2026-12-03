@@ -1,5 +1,31 @@
 # Changelog
 
+## [9.150.2](https://github.com/alrayyes/forge-dashboard/compare/v9.150.1...v9.150.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **github:** map an unclassified fetch failure instead of serving its raw text ([#5623](https://github.com/alrayyes/forge-dashboard/issues/5623)) ([90df171](https://github.com/alrayyes/forge-dashboard/commit/90df171446fff823e9f3d7b3b379a6525e8b7383))
+
+## [9.150.1](https://github.com/alrayyes/forge-dashboard/compare/v9.150.0...v9.150.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **setup:** save an installation a later setup read lists ([#5621](https://github.com/alrayyes/forge-dashboard/issues/5621)) ([f0bab11](https://github.com/alrayyes/forge-dashboard/commit/f0bab112cc776caa8d5fcad046bb4528e615a338))
+
+## [9.150.0](https://github.com/alrayyes/forge-dashboard/compare/v9.149.43...v9.150.0) (2026-12-03)
+
+
+### Features
+
+* **api:** report how a forge refresh failed ([#5609](https://github.com/alrayyes/forge-dashboard/issues/5609)) ([6f6f0ab](https://github.com/alrayyes/forge-dashboard/commit/6f6f0abf364ace1e61b943b84d78a74c357356a3))
+
+
+### Bug Fixes
+
+* read Forgejo job attempts and job times ([#5583](https://github.com/alrayyes/forge-dashboard/issues/5583)) ([6f15127](https://github.com/alrayyes/forge-dashboard/commit/6f1512782b0edaebf67deab767855d2e9b313fd0)), closes [#5558](https://github.com/alrayyes/forge-dashboard/issues/5558)
+
 ## [9.149.43](https://github.com/alrayyes/forge-dashboard/compare/v9.149.42...v9.149.43) (2026-12-03)
 
 

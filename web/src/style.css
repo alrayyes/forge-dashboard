@@ -3624,105 +3624,11 @@ select.col-filter {
   }
 }
 
-/* Prominent alert banner (#361) for an exhausted GitHub API budget — the
-   same critical, unmissable-at-the-top-of-the-page weight rather than
-   .error-banner's quieter treatment, since this blocks real actions (merge, update
-   branch, Dependabot/Renovate triggers) silently until the reset window
-   passes. */
-.rate-limit-banner {
-  /* Stays in view while the list scrolls, on a phone too (#1199). */
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--critical-bg);
-  border: 1px solid var(--critical);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 /* The pinned Activity control (44px tall on a phone, 8px from the top) is
    drawn above a stuck banner, so a stuck banner stops below it (#3720). */
 .wrap:has(> .activity-bar:not([hidden])) .rate-limit-banner,
 .wrap:has(> .activity-bar:not([hidden])) .unreachable-banner {
   top: 60px;
-}
-
-.rate-limit-banner-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rate-limit-banner-label {
-  color: var(--critical);
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-.rate-limit-banner-timer {
-  color: var(--critical);
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.8125rem;
-}
-
-/* A budget that's running low but hasn't actually hit zero yet (#450) —
-   the same --warning/--warning-bg amber pair the rest of the app already
-   uses for "notable but not blocking anything yet" (.row-action.confirm,
-   .merge-pill.blocked), distinct from the banner's own default critical
-   red, which stays reserved for an actually-exhausted budget. */
-.rate-limit-banner-row.low .rate-limit-banner-label,
-.rate-limit-banner-row.low .rate-limit-banner-timer {
-  color: var(--warning);
-}
-
-/* "Why?" under a read-only row (#735): closed until asked. */
-.rate-limit-why {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.rate-limit-why summary {
-  cursor: pointer;
-  display: inline-block;
-  min-height: 24px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.rate-limit-why p {
-  margin: 4px 0;
-}
-
-.rate-limit-why a {
-  /* The banner's background is tinted red, where the accent colour falls
-     short of 4.5:1. */
-  color: var(--ink);
-  text-decoration: underline;
-}
-
-/* "What still works" under a read-only banner (#755): closed until asked. */
-.rate-limit-still-works {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.rate-limit-still-works summary {
-  cursor: pointer;
-  min-height: 24px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.rate-limit-still-works ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
 }
 
 footer {

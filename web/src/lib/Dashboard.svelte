@@ -163,12 +163,15 @@
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
   import {
+    computeRateLimitAlerts,
     type DownForge,
     downForges,
     EarlierDataNotice,
     ForgeHealthBar,
     type NoticeForge,
     noticeForges,
+    RateLimitBanner,
+    type RateLimitAlert,
     UnreachableBanner,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -293,12 +296,10 @@
     budgetText,
     showsOnOverview,
     isRateLimited,
-    isRunningLow,
     msUntilReset,
     PERMISSION_REASON,
     type RateLimit,
     rateLimitReasonText,
-    rateLimitWhy,
   } from "#lib/rate-limit.js";
   import type { LockInfo } from "#lib/lock-info.js";
   import {
@@ -362,7 +363,6 @@
     rerunProgressLabel,
     showRerunAll,
   } from "#lib/rerun-all.js";
-  import { remainingBand } from "#lib/rate-limit-band.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
@@ -370,7 +370,6 @@
     formatClock,
     formatTime,
     onTimezoneChange,
-    effectiveZone,
   } from "#lib/time.svelte.js";
   import { createWebMCPTools } from "#lib/webmcp-tools.js";
 
@@ -649,6 +648,8 @@
   let bannerEarlier = $state(false);
   // The forges the earlier-data notice names: those the banner doesn't.
   let noticeList = $state.raw<NoticeForge[]>([]);
+  // What the rate limit banner says.
+  let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // The page's own code reads and measures straight after it says something, so
   // what Svelte has waiting is drawn now. A fault in that is reported, and does
   // not stop the page (#5265).
@@ -9653,79 +9654,9 @@
     });
 
     // ---- rate-limit-exceeded banner (#361) ----
-    // An exhausted REST or GraphQL budget silently locks every proactive
-    // action it drives (merge, update branch, Dependabot/Renovate
-    // triggers) until the forge's own reset window passes — that's
-    // already surfaced per-row via proactiveActionLockReason, but easy to
-    // miss buried in a board below the fold. This mirrors it at the top
-    // of the page, with the same critical prominence as the nav's red failed
-    // count, so it's visible at a glance.
-    // One row per forge that went read-only (#755), and one per budget that is
-    // merely running low.
-    type RateLimitAlert =
-      | {
-          kind: "readonly";
-          forge: string;
-          label: string;
-          // Which budgets are spent, and when the last one comes back.
-          rest: boolean;
-          graphql: boolean;
-          resetsAt: string;
-        }
-      | {
-          kind: "low";
-          label: string;
-          resetsAt: string;
-          remaining: number;
-          limit: number;
-          // The share left in words, steady within a band.
-          band: string | null;
-        };
+    // features/forge-health draws it. The alerts are the page's too: the
+    // unreachable banner leaves out a forge that is read-only for its limit.
     let rateLimitAlerts: RateLimitAlert[] = [];
-
-    function computeRateLimitAlerts(forges: Forge[]): RateLimitAlert[] {
-      const out: RateLimitAlert[] = [];
-      for (const f of forges) {
-        const name = forgeLabelOf(f.forge);
-        const rest = isRateLimited(f.rateLimitREST) ? f.rateLimitREST : null;
-        const graphql = isRateLimited(f.rateLimitGraphQL)
-          ? f.rateLimitGraphQL
-          : null;
-        if (rest || graphql) {
-          const resets = [rest, graphql]
-            .filter((l): l is RateLimit => l !== null)
-            .map((l) => l.resetsAt)
-            .sort((a, b) => Date.parse(b) - Date.parse(a));
-          out.push({
-            kind: "readonly",
-            forge: f.forge,
-            label: name,
-            rest: rest !== null,
-            // A forge that reports no GraphQL budget (Forgejo) has nothing
-            // there to keep working.
-            graphql: graphql !== null || !f.rateLimitGraphQL,
-            resetsAt: resets[0],
-          });
-        }
-        for (const [kind, rl] of [
-          ["GraphQL", f.rateLimitGraphQL],
-          ["REST", f.rateLimitREST],
-        ] as const) {
-          // Exceeded is the read-only row above; a warning is the gauge's
-          // amber stage and nothing here acts on it.
-          if (!rl || !isRunningLow(rl)) continue;
-          out.push({
-            kind: "low",
-            label: `${name} ${kind}`,
-            resetsAt: rl.resetsAt,
-            remaining: rl.remaining,
-            limit: rl.limit,
-            band: remainingBand(rl),
-          });
-        }
-      }
-      return out;
-    }
 
     // ---- unreachable-forge banner (#1199, #3719) ----
     // features/forge-health draws it. The toolbar draws no chip for a forge it
@@ -9764,157 +9695,14 @@
       drawNow();
     }
 
-    // Same rounding/format as Insights' own countdown (#361) — kept as a
-    // separate copy rather than a shared import, since this page's own
-    // architecture is a near-literal imperative-TS translation of the
-    // pre-migration dashboard, not reactive Svelte state like Insights.
-    function countdownLabel(resetsAt: string): string {
-      const msLeft = new Date(resetsAt).getTime() - Date.now();
-      if (msLeft <= 0) return "resets any moment";
-      const totalSeconds = Math.floor(msLeft / 1000);
-      const minutes = Math.floor(totalSeconds / 60);
-      const seconds = totalSeconds % 60;
-      return minutes > 0
-        ? `resets in ${minutes}m ${seconds}s`
-        : `resets in ${seconds}s`;
-    }
-
-    // Rebuilt only when what it says changes. The ticking countdown and a
-    // low row's remaining count are updated in place and hidden from
-    // assistive tech (WCAG 4.1.3): replacing the banner every second or every
-    // poll would have a screen reader read it out each time. The reset time in the label is the
-    // static, spoken version of the same fact (#732).
     function renderRateLimitBanner() {
       renderUnreachableBanner();
       // After it, whatever it did: a held board draws no rows, and a forge
       // that answers again must stop being named all the same.
       renderEarlierData();
-      const existing = document.getElementById("rate-limit-banner");
-      if (rateLimitAlerts.length === 0) {
-        existing?.remove();
-        return;
-      }
-      // The zone is part of it: a changed zone redraws the reset times.
-      const signature = [
-        effectiveZone(),
-        ...rateLimitAlerts.map((a) =>
-          a.kind === "readonly"
-            ? `${a.label}|readonly|${a.rest}|${a.graphql}|${a.resetsAt}`
-            : `${a.label}|low|${a.resetsAt}|${a.band}`,
-        ),
-      ].join(";");
-      if (existing && existing.dataset.signature === signature) {
-        existing
-          .querySelectorAll<HTMLElement>(".rate-limit-banner-timer")
-          .forEach((timer, i) => {
-            timer.textContent = bannerTimerText(rateLimitAlerts[i]);
-          });
-        return;
-      }
-      existing?.remove();
-      const banner = el("div", "rate-limit-banner");
-      banner.id = "rate-limit-banner";
-      banner.dataset.signature = signature;
-      // A budget running low is news, not an emergency, and its count
-      // moves on every poll; only a spent one is assertive (#1791). The
-      // health live region says "rate limit low" once, so a banner that
-      // appears as a status is a second, polite mention of the same event.
-      banner.setAttribute(
-        "role",
-        rateLimitAlerts.some((a) => a.kind === "readonly") ? "alert" : "status",
-      );
-      for (const alert of rateLimitAlerts) {
-        const readonly = alert.kind === "readonly";
-        const row = el("div", `rate-limit-banner-row${readonly ? "" : " low"}`);
-        row.appendChild(
-          el("span", "rate-limit-banner-label", bannerLabel(alert)),
-        );
-        const timer = el(
-          "span",
-          "rate-limit-banner-timer",
-          bannerTimerText(alert),
-        );
-        timer.setAttribute("aria-hidden", "true");
-        row.appendChild(timer);
-        banner.appendChild(row);
-        if (alert.kind === "readonly") banner.appendChild(whyDisclosure(alert));
-      }
-      if (rateLimitAlerts.some((a) => a.kind === "readonly"))
-        banner.appendChild(stillWorksDisclosure());
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      document
-        .querySelector(".filter-bar")
-        ?.parentElement?.insertBefore(
-          banner,
-          document.querySelector(".filter-bar"),
-        );
-    }
-
-    // Say what is off, not just that something is. Which actions need which
-    // budget follows proactiveActionLockReason: Merge, Update branch, Close
-    // and the bot commands are REST calls, auto-merge is GraphQL.
-    function bannerLabel(alert: RateLimitAlert): string {
-      const until = formatTime(alert.resetsAt);
-      if (alert.kind === "low")
-        return `Rate limit running low — ${alert.label}, ${alert.band ? `${alert.band} left, ` : ""}resets at ${until}`;
-      if (alert.rest && alert.graphql)
-        return `${alert.label} is rate limited. Read-only until ${until}.`;
-      if (alert.rest)
-        return `${alert.label}'s REST budget is spent. Merge, Update branch, rebase and Close are unavailable until ${until}. Enable auto-merge still works.`;
-      return `${alert.label}'s GraphQL budget is spent. Enable auto-merge is unavailable until ${until}; everything else works.`;
-    }
-
-    function bannerTimerText(alert: RateLimitAlert): string {
-      return alert.kind === "low"
-        ? `${alert.remaining.toLocaleString()} of ${alert.limit.toLocaleString()} requests left — ${countdownLabel(alert.resetsAt)}`
-        : countdownLabel(alert.resetsAt);
-    }
-
-    // "Why?" under a read-only row (#735): what the limit is, so it isn't
-    // taken for a fault in the dashboard. The wording follows the forge's
-    // rateLimitModel (rateLimitWhy).
-    function whyDisclosure(alert: {
-      forge: string;
-      label: string;
-    }): HTMLElement {
-      const details = el("details", "rate-limit-why");
-      const summary = el("summary", "", "Why?");
-      summary.setAttribute(
-        "aria-label",
-        `Why? About ${alert.label}'s rate limit`,
-      );
-      details.appendChild(summary);
-      const why = rateLimitWhy(alert.forge, alert.label);
-      details.appendChild(el("p", "", why.text));
-      if (why.docsUrl) {
-        const link = el(
-          "a",
-          "",
-          `${alert.label}'s rate limit rules (opens in a new tab)`,
-        ) as HTMLAnchorElement;
-        link.href = why.docsUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        details.appendChild(link);
-      }
-      return details;
-    }
-
-    // A closed disclosure under the banner: the reader sees the read-only
-    // state first and opens this only if they wonder what is left.
-    function stillWorksDisclosure(): HTMLElement {
-      const details = el("details", "rate-limit-still-works");
-      details.appendChild(el("summary", "", "What still works"));
-      const list = el("ul", "");
-      for (const text of [
-        "View pipeline: the CI pill on a row opens its checks.",
-        "Open a pull request on the forge: the title links straight to it.",
-        "Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.",
-      ])
-        list.appendChild(el("li", "", text));
-      details.appendChild(list);
-      return details;
+      // A new list each time, so the countdown counts.
+      rateLimitList = [...rateLimitAlerts];
+      drawNow();
     }
 
     // ---- automatic re-enable at the reset time (#732) ----
@@ -10796,6 +10584,7 @@
     besideBanner={bannerEarlier}
     ago={relativeTime}
   />
+  <RateLimitBanner alerts={rateLimitList} />
   <div
     class="filter-bar"
     hidden

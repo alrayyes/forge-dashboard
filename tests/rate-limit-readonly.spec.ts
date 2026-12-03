@@ -378,4 +378,52 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
   });
+
+  // The rate limit banner has a fixed place above the error banner, so being
+  // drawn anew doesn't move it under a failure that was already there (#5182).
+  test('the rate limit banner stays above the error banner once it is drawn anew', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let failing = false;
+    let failed = false;
+    const body = JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      forges: [
+        github({ rateLimitREST: spent(2), rateLimitGraphQL: spent(20) }),
+      ],
+      pullRequests: [makePR()],
+      issues: [],
+    });
+    await page.route('**/api/v1/dashboard*', (route: Route) => {
+      // One read fails and later ones never answer, so nothing draws the
+      // error banner again and the order seen is the rate limit banner's doing.
+      if (failed) return;
+      failed = failing;
+      return route.fulfill({
+        status: failing ? 500 : 200,
+        contentType: 'application/json',
+        body: failing ? '{"error":"boom"}' : body,
+      });
+    });
+    await page.goto('/pull-requests.html');
+    const banner = page.locator('#rate-limit-banner');
+    await expect(banner).toContainText('GitHub is rate limited');
+
+    failing = true;
+    const error = page.locator('#error-banner');
+    for (let i = 0; i < 90 && !(await error.isVisible()); i++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(25);
+    }
+    await expect(error).toBeVisible();
+    // The REST budget comes back, so the banner has something else to say.
+    await page.clock.fastForward(121_000);
+    await expect(banner).toContainText("GitHub's GraphQL budget is spent");
+    await expect(error).toBeVisible();
+
+    await expect(
+      page.locator('#rate-limit-banner ~ #error-banner'),
+    ).toHaveCount(1);
+  });
 });

@@ -10,6 +10,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -214,21 +215,216 @@ func TestSetup_AfterASignInThatCouldNotListInstallations_SavesThemOnceItCan(t *t
 	}
 }
 
-// Only a sign-in that failed to save leaves anything for a read to do, so an
-// installation removed here stays removed.
-func TestSetup_AfterASignInThatSaved_SavesNothing(t *testing.T) {
+// "Check again" is how an installation an owner approved after the sign-in gets
+// here: GitHub sends no redirect for it, and the App's webhook is usually off.
+func TestSetup_AnInstallationListedSinceTheSignIn_IsSavedOnce(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string][]map[string]any{
+		"beside one already there": {ghInstallation(100, "octocat")},
+		"the first one":            {},
+	}
+	for name, before := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.gh.lists(0, before...)
+			c.signIn(t, "setup")
+			c.gh.lists(0, append(before, ghInstallation(200, "acme-org"))...)
+			builds := c.builds.Load()
+
+			saved, _ := c.setupSaved(t)
+
+			assert.NotContains(t, saved, false)
+			assert.Contains(t, c.savedInstallations(t), installationRow{ID: 200, Login: "acme-org", Status: "connected", Enabled: true})
+			assert.Equal(t, builds+1, c.builds.Load())
+			assert.Contains(t, c.built.Load().GitHubAppInstallationIDs, int64(200))
+
+			c.setupSaved(t)
+			assert.Equal(t, builds+1, c.builds.Load(), "a later read rebuilds nothing")
+		})
+	}
+}
+
+// The form sends back the ID it shows with every save, so one a read adds must
+// not take its place.
+func TestSetup_ANewlyListedInstallation_LeavesTheFirstOneFirst(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, true)
-	c.gh.lists(http.StatusBadGateway)
+	c.gh.lists(0, ghInstallation(200, "acme-org"))
 	c.signIn(t, "setup")
 	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
+
+	c.setupSaved(t)
+
+	assert.Equal(t, int64(200), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
+}
+
+func TestSetup_ANewlyListedSuspendedInstallation_IsSavedAsSuspended(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0)
 	c.signIn(t, "setup")
-	require.NoError(t, c.store.RemoveInstallation(t.Context(), 100))
+	suspended := ghInstallation(100, "octocat")
+	suspended["suspended_at"] = "2026-01-02T03:04:05Z"
+	c.gh.lists(0, suspended)
+
+	c.setupSaved(t)
+
+	assert.Equal(t, []installationRow{{ID: 100, Login: "octocat", Status: "suspended", Enabled: false}}, c.savedInstallations(t))
+}
+
+// removals are the ways a saved installation is taken away here.
+var removals = map[string]func(*testing.T, *ghConnFixture){
+	"cleared in Settings": func(t *testing.T, c *ghConnFixture) {
+		t.Helper()
+		status, _ := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0,"previousGithubAppInstallationId":100}`, c.cookie)
+		require.Equal(t, http.StatusOK, status)
+	},
+	"replaced in Settings": func(t *testing.T, c *ghConnFixture) {
+		t.Helper()
+		status, _ := putSettings(t, c.srv.URL, `{"githubAppInstallationId":200,"previousGithubAppInstallationId":100}`, c.cookie)
+		require.Equal(t, http.StatusOK, status)
+	},
+	"deleted on GitHub": func(t *testing.T, c *ghConnFixture) {
+		t.Helper()
+		require.NoError(t, c.store.RemoveInstallation(t.Context(), 100))
+	},
+}
+
+func TestSetup_ARemovedInstallation_StaysRemoved(t *testing.T) {
+	t.Parallel()
+
+	for name, remove := range removals {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.signIn(t, "setup")
+			remove(t, c)
+			builds := c.builds.Load()
+
+			saved, _ := c.setupSaved(t)
+
+			assert.Equal(t, []bool{false, true}, saved)
+			assert.Equal(t, builds, c.builds.Load())
+
+			c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"), ghInstallation(300, "octo-org"))
+			saved, _ = c.setupSaved(t)
+			assert.Equal(t, []bool{false, true, true}, saved, "a new one is still saved")
+		})
+	}
+}
+
+// The Setup URL saves an installation without a setup read ever having listed it.
+func TestSetup_AnInstallationRemovedBeforeAnyReadListedIt_StaysRemoved(t *testing.T) {
+	t.Parallel()
+
+	for name, remove := range removals {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Settings takes a new ID only where the App is configured.
+			c := newGHConnFixture(t, true, func(d *api.Deps) { d.GitHubAppConfigured = true })
+			c.gh.lists(0)
+			c.signIn(t, "setup")
+			require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
+			remove(t, c)
+			c.gh.lists(0, ghInstallation(100, "octocat"))
+
+			saved, _ := c.setupSaved(t)
+
+			assert.Equal(t, []bool{false}, saved)
+		})
+	}
+}
+
+// A database from a release that recorded no listing can't say whether an
+// unsaved installation is new or was removed, so the first read saves none.
+func TestSetup_TheFirstListingOfAnUpgradedDatabase_SavesNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+	for _, statement := range []string{
+		`DELETE FROM github_app_installations WHERE installation_id = 100`,
+		`DELETE FROM github_app_known_installations`,
+		`DELETE FROM github_app_listing`,
+	} {
+		_, err := c.db.ExecContext(t.Context(), statement)
+		require.NoError(t, err)
+	}
+
+	saved, _ := c.setupSaved(t)
+	assert.Equal(t, []bool{false, true}, saved)
+	saved, _ = c.setupSaved(t)
+	assert.Equal(t, []bool{false, true}, saved)
+
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"), ghInstallation(300, "octo-org"))
+	saved, _ = c.setupSaved(t)
+	assert.Equal(t, []bool{false, true, true}, saved)
+}
+
+func TestSetup_ARemovalWhileAReadListsInstallations_Wins(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+	h := newHold(t)
+	c.gh.holdInstallations.Store(h)
+
+	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie))
+	entered(t, h, read)
+	removals["cleared in Settings"](t, c)
+	h.letGo()
+	<-read
+
+	assert.Equal(t, []installationRow{{ID: 200, Login: "acme-org", Status: "connected", Enabled: true}}, c.savedInstallations(t))
+}
+
+// Signing in saves everything GitHub lists, one removed here included.
+func TestSetup_AfterADisconnectAndASignIn_ANewInstallationIsStillSaved(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+	removals["cleared in Settings"](t, c)
+	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(300, "octo-org"))
 
 	saved, _ := c.setupSaved(t)
 
-	assert.Equal(t, []bool{false, true}, saved)
+	assert.Equal(t, []bool{true, true}, saved)
+}
+
+func TestSetup_ANewInstallationThatCannotBeSaved_IsTriedAgain(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0)
+	c.signIn(t, "setup")
+	c.gh.lists(0, ghInstallation(100, "octocat"))
+	_, err := c.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_installation
+		BEFORE INSERT ON github_app_installations BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	require.NoError(t, err)
+	builds := c.builds.Load()
+
+	saved, unavailable := c.setupSaved(t)
+
+	assert.Equal(t, []bool{false}, saved)
+	assert.False(t, unavailable)
+	assert.Equal(t, builds, c.builds.Load())
+
+	_, err = c.db.ExecContext(t.Context(), `DROP TRIGGER refuse_installation`)
+	require.NoError(t, err)
+
+	saved, _ = c.setupSaved(t)
+	assert.Equal(t, []bool{true}, saved)
 }
 
 func TestGitHubSignIn_ADisconnectWhileInstallationsAreListedStoresNone(t *testing.T) {

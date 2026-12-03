@@ -392,6 +392,9 @@ test.describe('settings page', () => {
     await expect(
       page.locator('#github-app-installation-id-hint'),
     ).toContainText("Uses your GitHub App's own independent rate-limit pool");
+    // The page reads its settings again after the setup facts, so a handler can
+    // still be reading a response when the hint is already right.
+    await page.unrouteAll({ behavior: 'wait' });
   });
 
   test('the GitHub fine-grained permissions are a real list, not one run-on line', async ({
