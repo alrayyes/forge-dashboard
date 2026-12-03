@@ -196,3 +196,20 @@ test('the banner goes once nothing is left to say', () => {
 
   expect(part.banner()).toBeNull();
 });
+
+test('a reset date that stops being another day leaves the spoken label alone', () => {
+  vi.setSystemTime(Date.parse('2030-01-01T23:55:00Z'));
+  const overnight = { ...spent, resetsAt: '2030-01-02T00:05:00Z' };
+  const part = draw([overnight]);
+  const node = part.banner() as HTMLElement;
+  const label = node.querySelector('.rate-limit-banner-label') as Node;
+  const before = part.labels();
+  const spoken = watch(label);
+
+  vi.setSystemTime(Date.parse('2030-01-02T00:01:00Z'));
+  part.show([overnight]);
+
+  expect(part.banner()).toBe(node);
+  expect(part.labels()).toEqual(before);
+  expect(spoken()).toEqual([]);
+});

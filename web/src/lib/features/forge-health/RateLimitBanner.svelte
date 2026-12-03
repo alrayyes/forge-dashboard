@@ -3,7 +3,9 @@
   // (#361): which actions are off and until when, with a countdown. The page
   // hands over a new list every second, which is what keeps it counting. The
   // reset time in the label is the static, spoken version of the same fact
-  // (#732) and follows the saved zone by itself.
+  // (#732): worded once per redraw, so it changes only with what is spoken or
+  // the zone.
+  import { untrack } from "svelte";
   import { effectiveZone, formatTime } from "#lib/time.svelte.js";
   import {
     type RateLimitAlert,
@@ -25,6 +27,12 @@
   const readOnly = $derived(alerts.some((a) => a.kind === "readonly"));
   // What is spoken, and the zone its times are in.
   const news = $derived(`${effectiveZone()} ${rateLimitNews(alerts)}`);
+  // The labels are read only when `news` changes, not as the clock moves: a date
+  // that stops being "another day" at midnight must not re-speak an alert.
+  const labels = $derived.by(() => {
+    void news;
+    return untrack(() => rows.map((row) => row.label));
+  });
 </script>
 
 <!-- Drawn anew only when what is spoken changes, since replacing it every second
@@ -41,7 +49,9 @@
     >
       {#each rows as row, index (index)}
         <div class={["rate-limit-banner-row", { low: row.low }]}>
-          <span class="rate-limit-banner-label">{row.label}</span>
+          <span class="rate-limit-banner-label">
+            {labels[index] ?? row.label}
+          </span>
           <span class="rate-limit-banner-timer" aria-hidden="true">
             {row.timer}
           </span>
