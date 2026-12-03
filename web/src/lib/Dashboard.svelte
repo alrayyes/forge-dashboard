@@ -5376,8 +5376,7 @@
           sharedState.shared,
           sharedState.issue,
         ),
-      draw: () =>
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true)),
+      draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
       announce: (diff) => announceListUpdate(diff),
@@ -6048,18 +6047,19 @@
       return issueRows.reconcile();
     }
 
-    // Redraws rows without dropping the button the user is on: a request's
-    // record arriving changes the row's data (#982) but not what the
-    // focused button says, so a keyboard user keeps their place.
-    function keepFocusAcross(draw: () => void) {
+    // Draws without the reader's place on the page moving.
+    function keepPlace(draw: () => void) {
       const anchor = captureScrollAnchor();
+      draw();
+      restoreScrollAnchor(anchor);
+    }
+
+    // The lists keep the focus on what stays in them, and find an id or a link
+    // again in a row drawn anew. A pull request row's controls are built here,
+    // new on every draw, so focus on one of them is found again here, and so is
+    // focus on a button or link that went (#3279, #982).
+    function keepFocusAcross(draw: () => void) {
       const active = document.activeElement;
-      // A row's open button has a stable id, so focus on it survives a row
-      // being drawn again, even when its title (and so its text) changed.
-      const activeId =
-        active instanceof HTMLElement && active.closest("#pr-rows, #issue-rows")
-          ? active.id
-          : "";
       // A wait chip holds focus too: it takes it from a button it hides while
       // that button's request runs (#3279).
       // The row's Cancel auto-merge gives way to that chip too while its
@@ -6068,29 +6068,21 @@
         active instanceof HTMLElement &&
         (!!active.closest(".wait-chip") ||
           active.dataset.focusSlot === "cancel-auto-merge");
-      // A row's links have no id either, so one is found by where it goes.
-      const href =
-        active instanceof HTMLAnchorElement
-          ? active.getAttribute("href")
-          : null;
       const key =
-        active instanceof HTMLButtonElement || inChip || href !== null
-          ? active?.closest<HTMLElement>("#pr-rows .row")?.dataset.prKey
+        active instanceof HTMLButtonElement ||
+        active instanceof HTMLAnchorElement ||
+        inChip
+          ? active.closest<HTMLElement>("#pr-rows .row")?.dataset.prKey
           : undefined;
       const label = active?.textContent;
       const className = active?.className;
       const slot =
         active instanceof HTMLElement ? active.dataset.focusSlot : "";
-      draw();
-      restoreScrollAnchor(anchor);
-      if (activeId) {
-        const same = document.getElementById(activeId);
-        if (same) {
-          same.focus({ preventScroll: true });
-          return;
-        }
-      }
+      keepPlace(draw);
       if (!key) return;
+      // Nothing to find while something shown has the focus.
+      const now = document.activeElement;
+      if (now && now !== document.body && !now.closest("[hidden]")) return;
       const row = Array.from(
         document.querySelectorAll<HTMLElement>("#pr-rows .row"),
       ).find((r) => r.dataset.prKey === key);
@@ -6104,17 +6096,7 @@
       // fills, and the one now in that slot takes the focus. Failing that, the
       // chip that stands in for it, and last the row's title button, so focus
       // never drops to the page (#3279).
-      const sameLink =
-        href === null
-          ? undefined
-          : Array.from(row?.querySelectorAll("a") ?? []).find(
-              (a) =>
-                a.className === className &&
-                a.getAttribute("href") === href &&
-                !a.closest("[hidden]"),
-            );
       const target =
-        sameLink ??
         buttons.find(
           (b) => b.className === className && b.textContent === label,
         ) ??
@@ -7542,7 +7524,7 @@
         return;
       rowFoldsDirty = false;
       if (view === "issues") {
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true));
+        keepPlace(() => issueBoard.setItems(issueShown.items, true));
       } else {
         keepFocusAcross(renderPRBoard);
       }

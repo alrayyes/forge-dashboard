@@ -159,18 +159,25 @@ once the row is gone. Each slice is one pull request:
    stacks (`StackGroup.svelte`), drawn the same way, with the board's rows put
    into them. Then the list component, the issue list first (`IssueList.svelte`),
    which has no actions, stacks or moved nodes. The pull request list is last
-   (`PullList.svelte`), and taking out the code that finds focus again comes
-   after it.
+   (`PullList.svelte`). After it the lists keep the focus themselves, and the
+   board's code that finds focus again shrinks to what the board builds by
+   hand.
 
 A keyed list keeps a row's element across a draw, and so the focus in what stays
 in it. The board draws it from code that is not Svelte's and reads the rows in
 the same turn, so a later draw calls `flushSync()` once for the whole list, and
 reports a fault from elsewhere on the page instead of letting it stop the board
 (#5265). A row that joins or leaves a stack changes lists, and is drawn anew.
-The re-finding code is still there. Removing it has to deal with a row the keyed
-list moves (its element stays, but the focus on a control in it can drop to the
-body) and with the pull request row's controls, which the board builds anew on
-every draw.
+
+A row the keyed list moves keeps its element, but moving it takes the focus off
+what is in it. So each list notes the focus before a draw and, where the draw
+dropped it to the body, gives it back: to the same element, or in a row drawn
+anew to the one with its id, the link going where it went, or the row itself
+(`keep-focus.ts`). The pull request row's controls are built by the board anew on
+every draw, so the board still finds focus on one of them again
+(`keepFocusAcross`), by its words or the slot it fills, and falls back to the
+row's title button. That goes when the row actions become components (task
+3.2).
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. The row component draws them (the stack
