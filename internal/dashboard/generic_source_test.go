@@ -488,3 +488,18 @@ func TestGenericSource_DeletePullRequestBranch_ClientWithoutItIsSkippedAsUnsuppo
 
 	assert.Equal(t, dashboard.BranchDeletion{Outcome: dashboard.BranchSkipped, Reason: dashboard.SkipUnsupported}, got)
 }
+
+// A failed repository list says which request failed and how (#4977), and the
+// fault is never the error's text.
+func TestGenericSource_Fetch_ARepoListThatFailsIsAListingFault(t *testing.T) {
+	t.Parallel()
+
+	client := &fakeForgeClient{listReposErr: &dashboard.ClientError{
+		Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("dial tcp 10.0.0.9:443: refused"), Fault: dashboard.FaultRefused,
+	}}
+	res := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 2).Fetch(t.Context())
+
+	require.NotNil(t, res.Failed)
+	assert.Equal(t, dashboard.FailedRequestListing, res.Failed.Request)
+	assert.Equal(t, dashboard.FaultRefused, res.Failed.Fault)
+}

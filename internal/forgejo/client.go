@@ -648,7 +648,13 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 	}
 	wrapped := fmt.Errorf("forgejo: %s %s: %w", method, path, reason)
 
-	return &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus}, statusCode
+	// Read from err as the SDK returned it, which is before it became text.
+	var fault dashboard.Fault
+	if resp == nil {
+		fault = dashboard.FaultOf(err)
+	}
+
+	return &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, Fault: fault}, statusCode
 }
 
 // rateLimitFromRetryAfter turns a Retry-After header (RFC 9110 10.2.3: a

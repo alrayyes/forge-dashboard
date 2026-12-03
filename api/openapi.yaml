@@ -6947,7 +6947,7 @@ components:
       description: >-
         The facts about a forge's last failed or missed refresh. What kind of
         error it was is ForgeHealth.errorKind, once the forge is shown as down.
-      required: [path, at, consecutive]
+      required: [path, at, consecutive, request]
       properties:
         path:
           type: string
@@ -6966,8 +6966,9 @@ components:
           minimum: 1
           description: >-
             How many refreshes in a row have failed or missed, this one
-            included. It starts again after a full read that answers, and after
-            a restart.
+            included. It starts again after a full read that answers. A restart
+            or a change of settings rebuilds the aggregator, which clears both
+            the count and `failure` until the next failed refresh.
         lastReadAt:
           type: string
           format: date-time
@@ -6975,6 +6976,27 @@ components:
             About when the forge's rows were last read before this failure,
             worked out as `staleSince` is, with the same limits. Omitted for a
             forge never read.
+        request:
+          type: string
+          enum: [listing, querying, refresh]
+          description: |
+            What was being asked. "listing": which repositories the forge has.
+            "querying": the repositories themselves. "refresh": the whole
+            refresh, when no single request is known, which is always so for
+            a "deadline" or a "skipped" pass.
+        fault:
+          type: string
+          enum: [timeout, dns, refused, reset, tls, resources]
+          description: |
+            For a request that got no response, how it came to none: "timeout"
+            (no answer in time), "dns" (the name did not resolve), "refused"
+            (nothing listening), "reset" (the connection was dropped), "tls"
+            (the secure handshake failed) or "resources" (this host ran out of
+            file handles, memory, buffers or local ports). Omitted when the
+            forge answered, when the failure is a "deadline" or a "skipped"
+            pass, and when none of these can be told. It is a class read from
+            the transport error, never the error's text, so it carries no
+            address or URL.
 
     FailedInstallation:
       type: object

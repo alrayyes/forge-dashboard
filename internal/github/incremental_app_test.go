@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,11 @@ type appIncrementalServer struct {
 	probes     int
 	probeQuery string
 	batches    [][]string
+
+	// failListing and failBatches make the installation listing and the
+	// per-repo batch answer 500.
+	failListing atomic.Bool
+	failBatches atomic.Bool
 }
 
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
@@ -60,6 +66,11 @@ func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServe
 }
 
 func (s *appIncrementalServer) listing(w http.ResponseWriter, _ *http.Request) {
+	if s.failListing.Load() {
+		http.Error(w, "down", http.StatusInternalServerError)
+
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.listings++
@@ -75,6 +86,11 @@ func (s *appIncrementalServer) listing(w http.ResponseWriter, _ *http.Request) {
 
 func (s *appIncrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 	body := readGraphQLRequest(s.t, r)
+	if s.failBatches.Load() && !strings.Contains(body.Query, "pushedAt") {
+		http.Error(w, "down", http.StatusInternalServerError)
+
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

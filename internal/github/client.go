@@ -1519,6 +1519,9 @@ type apiError struct {
 	// GitHub's X-GitHub-Request-Id for the failing request.
 	status    int
 	requestID string
+	// fault is how a request that got no response came to none, read from the
+	// transport error before msg flattened it (#4977).
+	fault dashboard.Fault
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1535,7 +1538,7 @@ func asClientError(err error) error {
 		return nil
 	}
 	if apiErr, ok := errors.AsType[*apiError](err); ok {
-		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID}
+		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault}
 	}
 
 	return err
@@ -2702,7 +2705,7 @@ func (c *Client) fetchAppRepos(ctx context.Context, since *time.Time, listed []*
 	if candidates == nil {
 		var err error
 		if candidates, err = c.listAppRepos(ctx); err != nil {
-			return nil, nil, err
+			return nil, nil, inRequest(dashboard.FailedRequestListing, err)
 		}
 	}
 
@@ -2712,6 +2715,12 @@ func (c *Client) fetchAppRepos(ctx context.Context, since *time.Time, listed []*
 // fetchRepoBatches fetches the pull requests, issues and default branch of the
 // candidate repos in aliased batches of appRepoBatchSize.
 func (c *Client) fetchRepoBatches(ctx context.Context, candidates []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
+	repos, rateLimit, err := c.fetchRepoBatchesUntagged(ctx, candidates, since)
+
+	return repos, rateLimit, inRequest(dashboard.FailedRequestQuerying, err)
+}
+
+func (c *Client) fetchRepoBatchesUntagged(ctx context.Context, candidates []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	var repos []graphqlRepo
 	var rateLimit *dashboard.RateLimit
 	for start := 0; start < len(candidates); start += appRepoBatchSize {
@@ -2929,10 +2938,7 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	if err != nil {
 		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
-		return nil, &apiError{
-			msg:  fmt.Sprintf("github: POST /graphql: %s", err),
-			kind: dashboard.ForgeErrorUnreachable,
-		}
+		return nil, noResponse("github: POST /graphql", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if rl := rateLimitFromHeaders(resp.Header); rl != nil && rl.Limit > 0 {
@@ -3255,7 +3261,7 @@ func (c *Client) fetchPlanned(ctx context.Context, plan *refreshPlan, since *tim
 	case plan.partial():
 		repos, rateLimit, err := c.fetchNamedRepos(ctx, plan.changed, since)
 
-		return repos, cmp.Or(rateLimit, plan.rateLimit), err
+		return repos, cmp.Or(rateLimit, plan.rateLimit), inRequest(dashboard.FailedRequestQuerying, err)
 	case c.appAuthenticated:
 		var listed []*ghsdk.Repository
 		if plan != nil {
@@ -3264,7 +3270,11 @@ func (c *Client) fetchPlanned(ctx context.Context, plan *refreshPlan, since *tim
 
 		return c.fetchAppRepos(ctx, since, listed)
 	default:
-		return c.fetchTokenRepos(ctx, since)
+		// One viewer query lists and queries together, so a failure of it is
+		// called a listing: the repositories could not be read at all.
+		repos, rateLimit, err := c.fetchTokenRepos(ctx, since)
+
+		return repos, rateLimit, inRequest(dashboard.FailedRequestListing, err)
 	}
 }
 
@@ -3285,7 +3295,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 
 	repos, rateLimit, err := c.fetchPlanned(ctx, plan, since)
 	if err != nil {
-		return c.unreachableResult(err)
+		return c.unreachableResult(err).FailedBy(requestOf(err), asClientError(err))
 	}
 	// A successful poll that discovers zero repos is exactly how #625
 	// shipped invisible: HTTP 200, no GraphQL errors, Reachable: true,
@@ -4391,9 +4401,16 @@ func (c *Client) restError(ctx context.Context, method, path string, err error) 
 
 	c.recordRequest(ctx, method, path, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
+	return noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+}
+
+// noResponse is the error of a request that got no response. Its fault is read
+// from err here, before the message flattens it to text (#4977).
+func noResponse(request string, err error) *apiError {
 	return &apiError{
-		msg:  fmt.Sprintf("github: %s %s: %s", method, path, err),
-		kind: dashboard.ForgeErrorUnreachable,
+		msg:   fmt.Sprintf("%s: %s", request, err),
+		kind:  dashboard.ForgeErrorUnreachable,
+		fault: dashboard.FaultOf(err),
 	}
 }
 
@@ -4450,7 +4467,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		mapUnknownError(&health)
 		health.RateLimitREST = c.lastRESTRate.Load()
 
-		return dashboard.Result{Health: health}
+		return dashboard.Result{Health: health}.FailedBy(dashboard.FailedRequestListing, asClientError(err))
 	}
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
@@ -5382,4 +5399,38 @@ func editedByOthers(p graphqlPullRequest) bool {
 // pull request author "dependabot" but its commits "dependabot[bot]".
 func botSlug(login string) string {
 	return strings.TrimSuffix(strings.ToLower(login), "[bot]")
+}
+
+// requestError says which request an error came from. It is tagged where the
+// request is made, since only there is it known whether the repositories were
+// being listed or queried (#4977).
+type requestError struct {
+	request dashboard.FailedRequest
+	err     error
+}
+
+func (e *requestError) Error() string { return e.err.Error() }
+func (e *requestError) Unwrap() error { return e.err }
+
+// inRequest tags err with the request it came from, and leaves nil and an
+// error that is already tagged as they are.
+func inRequest(request dashboard.FailedRequest, err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, tagged := errors.AsType[*requestError](err); tagged {
+		return err
+	}
+
+	return &requestError{request: request, err: err}
+}
+
+// requestOf is the request err was tagged with, the whole refresh when it
+// wasn't.
+func requestOf(err error) dashboard.FailedRequest {
+	if tagged, ok := errors.AsType[*requestError](err); ok {
+		return tagged.request
+	}
+
+	return dashboard.FailedRequestRefresh
 }

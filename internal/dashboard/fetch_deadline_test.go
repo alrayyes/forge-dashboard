@@ -17,11 +17,14 @@ import (
 // blocks until release is closed, ignoring its context, the way a forge that
 // stopped answering does.
 type hangingSource struct {
-	forge   dashboard.Forge
-	mu      sync.Mutex
-	prs     []int
-	hang    bool
-	limit   *dashboard.RateLimit
+	forge dashboard.Forge
+	mu    sync.Mutex
+	prs   []int
+	hang  bool
+	limit *dashboard.RateLimit
+	// failed, when set, makes a hung fetch end in a failure that says what it
+	// asked and how it failed, once released.
+	failed  *dashboard.RequestFailure
 	entered chan struct{}
 	release chan struct{}
 	served  chan struct{}
@@ -53,11 +56,14 @@ func (s *hangingSource) setHang(hang bool, prs ...int) {
 
 func (s *hangingSource) Fetch(context.Context) dashboard.Result {
 	s.mu.Lock()
-	hang, prs := s.hang, s.prs
+	hang, prs, failed := s.hang, s.prs, s.failed
 	s.mu.Unlock()
 	if hang {
 		s.entered <- struct{}{}
 		<-s.release
+		if failed != nil {
+			return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, ErrorKind: dashboard.ForgeErrorUnreachable}, Failed: failed}
+		}
 
 		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: true}}
 	}

@@ -590,6 +590,11 @@ type ForgeFailure struct {
 	// LastReadAt is about when the forge's rows were last read (lastGood, as
 	// for StaleSince), nil for a forge never read.
 	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+	// Request is what was being asked.
+	Request FailedRequest `json:"request"`
+	// Fault is how a request that got no response came to none, omitted when
+	// there was a response or none of the words fits. Never error text.
+	Fault Fault `json:"fault,omitempty"`
 }
 
 // ForgeHealth matches components.schemas.ForgeHealth.
@@ -729,6 +734,9 @@ type ClientError struct {
 	// the forge gave no clear answer, so the refusal doesn't tell the person to
 	// try again as though nothing had started.
 	MayHaveRestarted bool
+	// Fault is how a request that got no response came to none, read from the
+	// transport error before it was turned into text (#4977).
+	Fault Fault
 }
 
 // ForgeFailed reports whether the forge answered with a 5xx: its own failure,

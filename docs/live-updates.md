@@ -263,9 +263,16 @@ You can read the same without the log. A forge whose last refresh failed or
 missed carries `failure` on the dashboard response: its `path` (`error`,
 `deadline` or `skipped`), `at`, how many in a row (`consecutive`) and
 `lastReadAt`, about when its rows were last read, left out for a forge never
-read. It's there while the rows are still held too, and only a full read that
-answers removes it. A webhook refresh leaves it in place. That means a forge can
-read as reachable again and still carry it. The page doesn't show these yet.
+read. It also says what was being asked (`request`: `listing` the repositories,
+`querying` them, or the whole `refresh`, which a `deadline` or `skipped` pass
+always is) and, for a request that got no response, how it failed (`fault`:
+`timeout`, `dns`, `refused`, `reset`, `tls` or `resources`; left out when
+there was an answer or none fits). The fault is a class read from the transport
+error, never its text, so it holds no address. It's there while the rows are
+still held too, and only a full read that answers removes it. A webhook refresh
+leaves it in place. That means a forge can read as reachable again and still
+carry it. A restart or a change of settings rebuilds the aggregator, which
+clears `failure` and the `consecutive` count. The page doesn't show these yet.
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
