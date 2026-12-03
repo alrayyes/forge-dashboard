@@ -169,9 +169,9 @@ var errNothingToRerunOnBranch = errors.New("no failed job to rerun on this branc
 // RerunFailedDefaultBranchChecks implements dashboard.DefaultBranchRerunner: it
 // asks Forgejo to rerun the failed jobs of every Actions run on the newest
 // commit of owner/name's default branch that has one, the commit the Main
-// branches row reports, whatever the run itself reads as. Only the runs that row goes by count
-// (shownBranchRuns), so a run a newer one replaced stays as it is. The row
-// names the branch, so the repository isn't read to learn it.
+// branches row reports, whatever the run itself reads as. Only the runs that
+// row goes by count (shownBranchRuns), so a run a newer one replaced stays as
+// it is. The row names the branch, so the repository isn't read to learn it.
 func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name, defaultBranch string) error {
 	if err := c.rerunBlocked(ctx); err != nil {
 		return err
