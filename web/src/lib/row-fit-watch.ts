@@ -1,6 +1,6 @@
 // A render fits its own rows before it returns. This fits them again whenever
-// they change in place (a live CI pill) or the list does (the window, the text
-// size), once per frame.
+// they change in place (a live CI pill), the list does (the window, the text
+// size) or a font arrives, once per frame.
 export function watchRowFits(
   list: HTMLElement,
   ...fits: ((list: HTMLElement) => void)[]
@@ -19,6 +19,9 @@ export function watchRowFits(
   });
   if (typeof ResizeObserver !== 'undefined')
     new ResizeObserver(later).observe(list);
+  // A font nothing preloads is asked for only once a row draws it, after
+  // fonts.ready has settled, and it changes widths without resizing the list.
+  document.fonts?.addEventListener('loadingdone', later);
   void document.fonts?.ready.then(later);
   later();
 }

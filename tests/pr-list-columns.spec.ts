@@ -1,3 +1,4 @@
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
@@ -831,6 +832,39 @@ test('the repository column grows to the longest name and stops there', async ({
   const [short, longest] = await repoRooms(page);
   expect(short.width).toBeCloseTo(longest.width, 0);
   expect(longest.spare).toBeLessThanOrEqual(3);
+});
+
+test('the repository column is measured again once a font arrives late', async ({
+  page,
+}) => {
+  await open(page, 1280, [BARE_LONG_NAME]);
+  await page.evaluate(() => document.fonts.ready);
+  // A wider face for the badge beside the name, which the page asks for only
+  // now. Nothing in the list changes, nor its size.
+  await page.route('**/late-badge.woff2', (route) =>
+    route.fulfill({
+      contentType: 'font/woff2',
+      path: require.resolve(
+        '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2',
+        { paths: [path.join(__dirname, '..', 'web')] },
+      ),
+    }),
+  );
+  await page.evaluate(() => {
+    document.fonts.add(
+      new FontFace('Late badge', 'url(/late-badge.woff2)', {
+        sizeAdjust: '130%',
+      } as FontFaceDescriptors),
+    );
+    for (const badge of document.querySelectorAll<HTMLElement>('.forge-badge'))
+      badge.style.fontFamily = 'Late badge';
+  });
+  await expect
+    .poll(async () => {
+      const [row] = await repoRooms(page);
+      return !row.cut && row.spare < 2;
+    })
+    .toBe(true);
 });
 
 // The two lengths the list hands CSS (own-columns-fit.ts).
