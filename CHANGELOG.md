@@ -1,5 +1,14 @@
 # Changelog
 
+## [9.149.35](https://github.com/alrayyes/forge-dashboard/compare/v9.149.34...v9.149.35) (2026-12-03)
+
+
+### Bug Fixes
+
+* **dashboard:** scope branch auto-update choices to the Forgejo instance ([#5530](https://github.com/alrayyes/forge-dashboard/issues/5530)) ([277de44](https://github.com/alrayyes/forge-dashboard/commit/277de442027a03005af3fa9241b96fbb49503c1e)), closes [#5487](https://github.com/alrayyes/forge-dashboard/issues/5487)
+* **oauth:** remember a failed GitHub login lookup and share one in flight ([#5528](https://github.com/alrayyes/forge-dashboard/issues/5528)) ([8a18448](https://github.com/alrayyes/forge-dashboard/commit/8a18448aa2a5737ab0d4517c0956bcade99149a5)), closes [#5508](https://github.com/alrayyes/forge-dashboard/issues/5508)
+* **web:** leave rows a refusal locked out of Update all and Rebase all ([#5537](https://github.com/alrayyes/forge-dashboard/issues/5537)) ([df5e941](https://github.com/alrayyes/forge-dashboard/commit/df5e9416af5be5021641cc3a9954bd97a28916f5))
+
 ## [9.149.34](https://github.com/alrayyes/forge-dashboard/compare/v9.149.33...v9.149.34) (2026-12-02)
 
 
