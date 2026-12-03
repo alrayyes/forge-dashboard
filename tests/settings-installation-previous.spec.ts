@@ -1,0 +1,95 @@
+import { expect, type Page } from '@playwright/test';
+import { test } from './server-fixture';
+
+// The server removes a GitHub App installation only when a Save names it in
+// previousGithubAppInstallationId and sends another ID, so the form has to say
+// which one it showed as saved.
+// https://github.com/alrayyes/forge-dashboard/issues/5370
+
+const saved = {
+  githubUsername: '',
+  githubTokenSet: false,
+  githubAppInstallationId: 100,
+  githubAppConfigured: true,
+  forgejoUrl: '',
+  forgejoUsername: '',
+  forgejoTokenSet: false,
+  renovateRebaseLabel: '',
+  renovateAuthors: [],
+  theme: '',
+  hideDependencyDashboard: false,
+  ignoredTitles: [],
+  ignoredTitleCounts: [],
+};
+
+async function saveAfterTyping(page: Page, typed: string) {
+  let sent: Record<string, unknown> | undefined;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => {
+      if (route.request().method() === 'PUT')
+        sent = route.request().postDataJSON();
+      return route.fulfill({ json: saved });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const field = page.locator('input[name="githubAppInstallationId"]');
+  await expect(field).toHaveValue('100');
+  await field.fill(typed);
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent).toBeDefined();
+  return sent;
+}
+
+for (const [name, typed, id] of [
+  ['cleared', '', 0],
+  ['typed over', '42', 42],
+  ['left alone', '100', 100],
+] as const) {
+  test(`a Save with the installation ID ${name} names the one that was saved`, async ({
+    page,
+  }) => {
+    const sent = await saveAfterTyping(page, typed);
+
+    expect(sent?.githubAppInstallationId).toBe(id);
+    expect(sent?.previousGithubAppInstallationId).toBe(100);
+  });
+}
+
+// The field can hold something typed while the server's answer was on its way.
+// The installation in that answer was never shown, so it mustn't be named.
+test('an ID typed while a Save runs names the one the field showed', async ({
+  page,
+}) => {
+  const sent: Record<string, unknown>[] = [];
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() !== 'PUT')
+        return route.fulfill({ json: saved });
+      sent.push(route.request().postDataJSON());
+      await held;
+      // Another installation was saved in front meanwhile.
+      return route.fulfill({
+        json: { ...saved, githubAppInstallationId: 200 },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const field = page.locator('input[name="githubAppInstallationId"]');
+  await expect(field).toHaveValue('100');
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent.length).toBe(1);
+  await field.fill('42');
+  release();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  await expect(field).toHaveValue('42');
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent.length).toBe(2);
+
+  expect(sent[1]?.previousGithubAppInstallationId).toBe(100);
+});
