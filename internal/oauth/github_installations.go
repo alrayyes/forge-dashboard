@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 // ErrNotConnected means no GitHub account is linked, so there is no user token
@@ -121,33 +122,154 @@ func (g *GitHub) Account(ctx context.Context) (string, error) {
 	return g.readAccount(ctx, token)
 }
 
+// loginFailureTTL is how long a failed login lookup is remembered, so saves
+// during a GitHub outage don't each repeat a slow failing request.
+const loginFailureTTL = 15 * time.Second
+
+// loginFailure is a lookup that failed, for the connection generation it was
+// made under: a new link or a disconnect makes it stale.
+type loginFailure struct {
+	gen int
+	at  time.Time
+	set bool
+}
+
+// loginFlight is the one lookup in flight. Callers that arrive meanwhile wait
+// for its answer instead of asking GitHub again. retry is set when it ended
+// without an answer that belongs to the current link: its caller gave up, or the
+// link changed under it.
+type loginFlight struct {
+	gen   int
+	done  chan struct{}
+	login string
+	retry bool
+}
+
+// errLoginAborted is what a lookup that never returned (a panic) counts as.
+var errLoginAborted = errors.New("oauth: the login lookup did not finish")
+
 // Login is the linked account's login, or "" when none is linked or GitHub
 // can't be asked. It is asked once and remembered until the account changes,
-// so reading Settings doesn't spend the user's rate limit.
+// so reading Settings doesn't spend the user's rate limit. A failed ask,
+// including one that ran out of time, is remembered for loginFailureTTL, and
+// callers meeting at the same moment share one ask. A caller whose ask was
+// cut short by someone else's cancelled request asks again.
 func (g *GitHub) Login(ctx context.Context) string {
 	if g == nil {
 		return ""
 	}
 
-	g.mu.Lock()
-	known, gen := g.login, g.gen
-	g.mu.Unlock()
+	for {
+		known, flight, lead := g.joinLogin()
+		if known != "" {
+			return known
+		}
 
-	if known != "" {
-		return known
+		if flight == nil {
+			return ""
+		}
+
+		if !g.finishLogin(ctx, flight, lead) {
+			return ""
+		}
+
+		if flight.login != "" {
+			return flight.login
+		}
+
+		if !flight.retry || ctx.Err() != nil {
+			return ""
+		}
+	}
+}
+
+// finishLogin runs the lookup when lead, else waits for it. It is false when
+// the caller's own context ended first.
+func (g *GitHub) finishLogin(ctx context.Context, flight *loginFlight, lead bool) bool {
+	if lead {
+		g.runLogin(ctx, flight)
+
+		return true
 	}
 
-	login, err := g.Account(ctx)
-	if err != nil {
-		return ""
+	select {
+	case <-flight.done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// runLogin asks GitHub for flight and ends it, whatever way the ask goes.
+func (g *GitHub) runLogin(ctx context.Context, flight *loginFlight) {
+	login, err := "", errLoginAborted
+
+	defer func() { g.endLogin(ctx, flight, login, err) }()
+
+	login, err = g.lookupLogin(ctx)
+}
+
+func (g *GitHub) lookupLogin(ctx context.Context) (string, error) {
+	if g.account != nil {
+		return g.account(ctx)
 	}
 
+	return g.Account(ctx)
+}
+
+// joinLogin answers from memory, or hands back the lookup to wait for, or to
+// run when lead is true. All three empty means a lookup failed a moment ago.
+func (g *GitHub) joinLogin() (known string, flight *loginFlight, lead bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if g.gen == gen {
-		g.login = login
+	if g.login != "" {
+		return g.login, nil, false
 	}
 
-	return login
+	if f := g.loginFailed; f.set && f.gen == g.gen && g.clock().Sub(f.at) < loginFailureTTL {
+		return "", nil, false
+	}
+
+	if g.loginFlight != nil && g.loginFlight.gen == g.gen {
+		return "", g.loginFlight, false
+	}
+
+	g.loginFlight = &loginFlight{gen: g.gen, done: make(chan struct{})}
+
+	return "", g.loginFlight, true
+}
+
+// endLogin records the lookup's outcome and wakes the callers waiting on it. An
+// answer from before the link changed is dropped. A lookup its own caller
+// cancelled says nothing about GitHub, so it isn't remembered as a failure; one
+// that ran out of time does, since a hanging GitHub is the case to remember.
+func (g *GitHub) endLogin(ctx context.Context, flight *loginFlight, login string, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	defer close(flight.done)
+
+	if g.loginFlight == flight {
+		g.loginFlight = nil
+	}
+
+	current := g.gen == flight.gen
+	cancelled := errors.Is(ctx.Err(), context.Canceled)
+	flight.retry = !current || cancelled
+
+	switch {
+	case !current:
+	case err == nil:
+		g.login, flight.login = login, login
+	case !cancelled:
+		g.loginFailed = loginFailure{gen: flight.gen, at: g.clock(), set: true}
+	}
+}
+
+func (g *GitHub) clock() time.Time {
+	if g.now != nil {
+		return g.now()
+	}
+
+	return time.Now()
 }

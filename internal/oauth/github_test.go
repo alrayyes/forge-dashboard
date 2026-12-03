@@ -81,6 +81,11 @@ type fakeGitHub struct {
 	valid     string
 	access    string
 	userFails bool
+	userCalls int
+	// userGate, when set, holds every GET /user until it is closed.
+	// userEntered is closed when the first one arrives.
+	userGate    chan struct{}
+	userEntered chan struct{}
 
 	// grants records each DELETE /applications/{id}/grant: who asked, with
 	// what body, and whether the dashboard still held the pair at that moment.
@@ -221,6 +226,19 @@ func (f *fakeGitHub) token(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakeGitHub) user(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	f.userCalls++
+	gate, entered := f.userGate, f.userEntered
+	f.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		<-gate
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 

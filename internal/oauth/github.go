@@ -48,6 +48,11 @@ type GitHub struct {
 	gen    int
 	source *Source
 	login  string // the linked account's login, once known; cleared with the pair.
+
+	now         func() time.Time // the clock, for how long a failed lookup is remembered.
+	loginFailed loginFailure
+	loginFlight *loginFlight
+	account     func(context.Context) (string, error) // replaces Account, for a test.
 }
 
 // NewGitHub builds the connection for the GitHub App's client id and secret,
