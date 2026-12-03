@@ -25,14 +25,18 @@ cells, so no whitespace sits between elements: it would become text there.
   // not two links to the same place.
   const profile = $derived(profileHref(item.authorUrl));
 
+  // Derived, so a row drawn again with the same words leaves both alone.
+  const authorName = $derived(item.author);
+  const avatar = $derived(avatarSrc(item.forge, item.authorAvatarUrl));
+
   function hoverText(name: HTMLElement) {
-    if (item.author) titleHover.track(name, item.author);
+    if (authorName) titleHover.track(name, authorName);
   }
 
   // The initial is always drawn and the image sits over it, so a redrawn row
   // is never an empty box (#5124).
   function picture(box: HTMLElement) {
-    const src = avatarSrc(item.forge, item.authorAvatarUrl);
+    const src = avatar;
     if (!src) return;
     drawOverInitial(box, src, "author-avatar", 20);
     return () => {
