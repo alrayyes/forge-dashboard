@@ -3,8 +3,9 @@
 A pull request row's status cell: the CI pill, the attribute chip cluster, the
 link that approves a held run, the merge-state and comment pills, a stopped
 auto-merge's line, the status block, the wait chip's slot, the action bar and
-the cue for a locked Close. The wait slot, the bar and the status block's fix
-slot are empty here: the board still builds what goes in them. The cluster and
+the cue for a locked Close, and the queue button. The wait slot, the bar and the
+status block's fix slot are empty here: the board still builds what goes in
+them. The cluster and
 the status block are drawn here, where a list too narrow for the one-line row
 keeps them, and place-notes.ts moves them. It is all drawn once, from plain
 values.
@@ -20,6 +21,7 @@ values.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
+  import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
@@ -51,6 +53,8 @@ values.
       | null;
     /** The lasting state of a Close the forge refused. */
     closeLock: { reason?: string | null } | null;
+    /** The offer to queue an action for the rate limit reset. */
+    queue: QueueOffer | null;
     ci: ComponentProps<typeof CiPill>;
     merge: MergeFacts;
     /** The comment pill; none is drawn without a comment. */
@@ -65,6 +69,7 @@ values.
     chips,
     status,
     closeLock,
+    queue,
     ci,
     merge,
     review,
@@ -134,7 +139,7 @@ values.
       >{#if closeLock.reason}<span class="row-action-note-next">
           {closeLock.reason}
         </span>{/if}
-    </span>{/if}
+    </span>{/if}{#if queue}<QueueButton offer={queue} />{/if}
 </div>
 
 <style>
