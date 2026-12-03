@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.150.1](https://github.com/alrayyes/forge-dashboard/compare/v9.150.0...v9.150.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **setup:** save an installation a later setup read lists ([#5621](https://github.com/alrayyes/forge-dashboard/issues/5621)) ([f0bab11](https://github.com/alrayyes/forge-dashboard/commit/f0bab112cc776caa8d5fcad046bb4528e615a338))
+
 ## [9.150.0](https://github.com/alrayyes/forge-dashboard/compare/v9.149.43...v9.150.0) (2026-12-03)
 
 
