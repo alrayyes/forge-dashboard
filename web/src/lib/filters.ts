@@ -911,68 +911,6 @@ export function heldPickClearLabel(pick: HeldPick): string {
   return `Clear saved ${heldPickPhrase(pick)}`;
 }
 
-function heldPickId(pick: HeldPick): string {
-  return `${pick.group}.${pick.key}`;
-}
-
-// Keeps the note's container in step with the held picks, touching only the
-// lines that changed so a screen reader isn't handed the others again. The
-// container stays in the page (a polite status region), so a change in it is
-// heard. Focus after a Clear goes to the next Clear button, or the container.
-export function renderHeldPicks(
-  container: HTMLElement,
-  onRemove: (pick: HeldPick) => void,
-): void {
-  const picks = heldPicks();
-  const lines = new Map<string, HTMLElement>();
-  for (const child of Array.from(container.children)) {
-    const line = child as HTMLElement;
-    lines.set(line.dataset.pick ?? '', line);
-  }
-  const wanted = new Set(picks.map(heldPickId));
-  for (const [id, line] of lines)
-    if (!wanted.has(id)) {
-      line.remove();
-      lines.delete(id);
-    }
-  for (const pick of picks) {
-    const id = heldPickId(pick);
-    const note = heldPickNote(pick);
-    const existing = lines.get(id);
-    if (existing) {
-      const text = existing.querySelector('span');
-      if (text && text.textContent !== note) text.textContent = note;
-      existing
-        .querySelector('button')
-        ?.setAttribute('aria-label', heldPickClearLabel(pick));
-      continue;
-    }
-    const line = document.createElement('p');
-    line.className = 'held-pick';
-    line.dataset.pick = id;
-    const text = document.createElement('span');
-    text.textContent = note;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'held-pick-clear';
-    button.textContent = 'Clear';
-    button.setAttribute('aria-label', heldPickClearLabel(pick));
-    button.addEventListener('click', () => {
-      onRemove(pick);
-      focusHeldPicks(container);
-    });
-    line.append(text, button);
-    container.appendChild(line);
-  }
-}
-
-// A gentle place to land once a Clear button is gone: the next one, or the
-// container itself (not a text box, so a phone keeps its keyboard down).
-export function focusHeldPicks(container: HTMLElement): void {
-  const next = container.querySelector<HTMLElement>('.held-pick-clear');
-  (next ?? container).focus();
-}
-
 // What gets saved: the state with every held pick put back where the page
 // cleared it.
 function savedCopy(state: SharedFilterState): SharedFilterState {

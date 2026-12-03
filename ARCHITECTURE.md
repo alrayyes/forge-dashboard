@@ -75,6 +75,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
   read or write, told its words and what Retry does (`error-banner.ts`). The
   timer that lifts the locks at the reset time is still the page's.
+- **The filter bar** is moving to `web/src/lib/features/filters/`. The note
+  under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
+  dashboard and Insights alike: it keeps a line while its pick is held, and
+  finds the focus again itself after a Clear. The bar's controls are still the
+  page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

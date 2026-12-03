@@ -1,0 +1,183 @@
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { afterEach, expect, test, vi } from 'vitest';
+import type { HeldPick } from '../../filters.js';
+import HeldPicks from './HeldPicks.svelte';
+
+// The note for saved picks the page doesn't offer (#1620), as the page redraws
+// it: it hands over the picks still held after each change. The states a reader
+// sees are stories.
+
+const mounted: ReturnType<typeof mount>[] = [];
+
+const author: HeldPick = {
+  group: 'shared',
+  key: 'author',
+  name: 'author',
+  text: 'ryan',
+  noForge: true,
+};
+const label: HeldPick = {
+  group: 'shared',
+  key: 'label',
+  name: 'label',
+  text: 'bug',
+};
+
+function draw(first: HeldPick[]) {
+  const held = new SvelteMap<string, HeldPick[]>([['picks', first]]);
+  const cleared: HeldPick[] = [];
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(
+    mount(HeldPicks, {
+      target: el,
+      props: {
+        get picks() {
+          return held.get('picks') ?? [];
+        },
+        onclear(pick: HeldPick) {
+          cleared.push(pick);
+          held.set(
+            'picks',
+            (held.get('picks') ?? []).filter((p) => p !== pick),
+          );
+        },
+      },
+    }),
+  );
+  flushSync();
+  const box = () => el.querySelector<HTMLElement>('#held-picks') as HTMLElement;
+  return {
+    el,
+    box,
+    cleared,
+    lines: () => [...el.querySelectorAll<HTMLElement>('.held-pick')],
+    show(picks: HeldPick[]) {
+      held.set('picks', picks);
+      flushSync();
+    },
+  };
+}
+
+function watch(node: Node) {
+  const observer = new MutationObserver(() => {});
+  observer.observe(node, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+    attributes: true,
+  });
+  return () => observer.takeRecords();
+}
+
+afterEach(() => {
+  for (const part of mounted.splice(0)) void unmount(part);
+  document.body.replaceChildren();
+});
+
+test('is a quiet status that is in the page before it has a line', () => {
+  const { box, lines } = draw([]);
+
+  expect(box().getAttribute('role')).toBe('status');
+  expect(box().getAttribute('tabindex')).toBe('-1');
+  expect(lines()).toHaveLength(0);
+  expect(getComputedStyle(box()).marginBottom).toBe('0px');
+});
+
+test('says each held pick, with a Clear that names what it removes', () => {
+  const { lines } = draw([author, label]);
+
+  expect(
+    lines().map((line) => line.querySelector('span')?.textContent),
+  ).toEqual([
+    'Saved author "ryan" has no forge and is not on this page.',
+    'Saved label "bug" is not on this page.',
+  ]);
+  const button = lines()[0].querySelector('button') as HTMLButtonElement;
+  expect(button.type).toBe('button');
+  expect(button.textContent).toBe('Clear');
+  expect(button.getAttribute('aria-label')).toBe('Clear saved author "ryan"');
+});
+
+// So that a screen reader isn't handed the other lines again.
+test('clearing one pick leaves the other line untouched', () => {
+  const { el, lines, show } = draw([author, label]);
+  const kept = lines()[1];
+  const written = watch(el);
+
+  show([label]);
+
+  expect(lines()).toEqual([kept]);
+  for (const record of written())
+    expect(kept.contains(record.target)).toBe(false);
+});
+
+test('writes nothing when a new list says the same', () => {
+  const { el, lines, show } = draw([author]);
+  const first = lines()[0];
+  const written = watch(el);
+
+  show([{ ...author }]);
+
+  expect(written()).toEqual([]);
+  expect(lines()[0]).toBe(first);
+});
+
+test('the Clear button hands its pick to the page', () => {
+  const { lines, cleared } = draw([label]);
+
+  lines()[0].querySelector('button')?.click();
+
+  expect(cleared).toEqual([label]);
+});
+
+test('focus goes to the next Clear after one is used', async () => {
+  const { lines } = draw([author, label]);
+  const first = lines()[0].querySelector('button') as HTMLButtonElement;
+  first.focus();
+
+  first.click();
+
+  await vi.waitFor(() =>
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Clear saved label "bug"',
+    ),
+  );
+  expect(document.activeElement).toBe(lines()[0].querySelector('button'));
+});
+
+test('focus goes to the note itself after the last Clear', async () => {
+  const { lines, box } = draw([label]);
+  const button = lines()[0].querySelector('button') as HTMLButtonElement;
+  button.focus();
+
+  button.click();
+
+  await vi.waitFor(() => expect(document.activeElement).toBe(box()));
+});
+
+test('does not take the focus when a pick goes by other means', async () => {
+  const { show } = draw([author]);
+  const other = document.body.appendChild(document.createElement('button'));
+  other.focus();
+
+  show([]);
+  await tick();
+
+  expect(document.activeElement).toBe(other);
+});
+
+// The note's styles moved with it.
+test('is drawn as a quiet line under the bar with a 44px Clear', () => {
+  const { box, lines } = draw([label]);
+  const line = getComputedStyle(lines()[0]);
+  const clear = getComputedStyle(
+    lines()[0].querySelector('button') as HTMLElement,
+  );
+
+  expect(getComputedStyle(box()).marginBottom).toBe('14px');
+  expect(line.display).toBe('grid');
+  expect(clear.minHeight).toBe('44px');
+  expect(clear.minWidth).toBe('44px');
+  expect(clear.whiteSpace).toBe('nowrap');
+});
