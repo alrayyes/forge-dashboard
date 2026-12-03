@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -36,6 +38,7 @@ type fakeGitHubHost struct {
 	challenge string
 	grants    int
 	grantCode int
+	grantRaw  string      // when set, the grant call's whole answer, byte for byte
 	exchanges int         // codes exchanged, so each sign-in gets its own pair
 	down      atomic.Bool // set by hangUp
 
@@ -69,6 +72,38 @@ func ghInstallation(id int64, login string) map[string]any {
 // test's server, which would then answer (#5129).
 func (f *fakeGitHubHost) hangUp() { f.down.Store(true) }
 
+// writeRaw takes the connection over and answers with exactly these bytes.
+func writeRaw(w http.ResponseWriter, answer string) {
+	conn, buf, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_, _ = buf.WriteString(answer)
+	_ = buf.Flush()
+}
+
+// grant answers DELETE /applications/{client_id}/grant.
+func (f *fakeGitHubHost) grant(w http.ResponseWriter, r *http.Request) {
+	// Read first, so closing a raw answer doesn't reset the connection.
+	_, _ = io.Copy(io.Discard, r.Body)
+	f.holdGrant.Load().wait()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.grants++
+	if f.grantRaw != "" {
+		writeRaw(w, f.grantRaw)
+
+		return
+	}
+	if f.grantCode != 0 {
+		w.WriteHeader(f.grantCode)
+
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 	t.Helper()
 
@@ -100,18 +135,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 			"expires_in": 28800, "refresh_token_expires_in": 15811200,
 		})
 	})
-	mux.HandleFunc("/applications/gh-id/grant", func(w http.ResponseWriter, _ *http.Request) {
-		f.holdGrant.Load().wait()
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.grants++
-		if f.grantCode != 0 {
-			w.WriteHeader(f.grantCode)
-
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
+	mux.HandleFunc("/applications/gh-id/grant", f.grant)
 	mux.HandleFunc("/user", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)
@@ -493,6 +517,53 @@ func TestGitHubConnections_NeverLogOrAnswerWithACodeStateSecretOrToken(t *testin
 	for _, secret := range []string{"stolen-code", "good-code", state, "gh-secret", ghAccessTok, ghRefreshTok} {
 		assert.NotContains(t, logs.String(), secret, "log")
 		assert.NotContains(t, refusedBody, secret, "answer")
+	}
+}
+
+// Not parallel: it swaps the process-wide logger to read what the handlers log.
+func TestGitHubConnectionsDelete_LogsWhyTheRevocationFailedAndNoSecret(t *testing.T) {
+	tests := map[string]struct {
+		code       int
+		raw        string
+		opts       []func(*api.Deps)
+		wantStatus int
+		want       string
+	}{
+		"GitHub refuses": {code: http.StatusInternalServerError, wantStatus: http.StatusOK, want: "status 500"},
+		"a broken answer echoes what was sent": {
+			raw:        "HTTP/1.1 " + ghAccessTok + ".gh-secret\r\n\r\n",
+			wantStatus: http.StatusOK, want: "malformed answer",
+		},
+		// The removal's error answers the request, and the revocation's reason
+		// still has to reach the log.
+		"the removal fails too": {
+			code:       http.StatusInternalServerError,
+			opts:       []func(*api.Deps){func(d *api.Deps) { d.DisconnectTimeout = time.Nanosecond }},
+			wantStatus: http.StatusInternalServerError, want: "status 500",
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+
+			c := newGHConnFixture(t, true, tc.opts...)
+			c.connect(t)
+			c.gh.mu.Lock()
+			c.gh.grantCode, c.gh.grantRaw = tc.code, tc.raw
+			c.gh.mu.Unlock()
+
+			require.Equal(t, tc.wantStatus, ghDisconnect(t, c))
+
+			assert.Contains(t, logs.String(), "github disconnect")
+			assert.Contains(t, logs.String(), tc.want)
+			for _, secret := range []string{"good-code", "gh-secret", ghAccessTok, ghRefreshTok} {
+				assert.NotContains(t, logs.String(), secret)
+			}
+		})
 	}
 }
 

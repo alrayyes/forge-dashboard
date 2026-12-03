@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -146,14 +147,18 @@ func (g *GitHub) Disconnect(ctx context.Context) error {
 // DisconnectWith ends the link: it drops every pending sign-in, asks GitHub to
 // revoke the grant, then calls remove to delete what is stored. A sign-in or a
 // refresh already under way can no longer save its result. If GitHub can't be
-// reached or refuses, remove still runs and the error wraps ErrNotRevoked.
-// Nothing is retried. remove runs under the connection's lock, so it must not
-// call back into the connection.
+// reached or refuses, remove still runs, the reason is logged and the error
+// wraps ErrNotRevoked. Nothing is retried. remove runs under the connection's
+// lock, so it must not call back into the connection.
 func (g *GitHub) DisconnectWith(ctx context.Context, remove func(context.Context) error) error {
 	// Before the revocation, which is slow: from here on nothing started
 	// earlier can be saved.
 	g.flow.DropAll()
 	revokeErr := g.revoke(ctx)
+	// Logged here: when remove fails too, its error is the one returned.
+	if revokeErr != nil {
+		slog.Warn("github disconnect: revocation failed", "error", revokeErr)
+	}
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -202,7 +207,7 @@ func (g *GitHub) revoke(ctx context.Context) error {
 
 	accessToken, err := bearer()
 	if err != nil {
-		return fmt.Errorf("%w: no usable token", ErrNotRevoked)
+		return fmt.Errorf("%w: no usable token: %w", ErrNotRevoked, err)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
@@ -225,7 +230,7 @@ func (g *GitHub) revoke(ctx context.Context) error {
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: request failed", ErrNotRevoked)
+		return fmt.Errorf("%w: %s", ErrNotRevoked, transportReason(err))
 	}
 
 	defer func() { _ = resp.Body.Close() }()
