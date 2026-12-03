@@ -332,7 +332,9 @@ type manyHeadsServer struct {
 	ids []string
 	// failFrom fails the read whose first id it is.
 	failFrom string
-	asked    [][]string
+	// refuse answers that read, when set, in place of a plain error.
+	refuse func(*testing.T, http.ResponseWriter)
+	asked  [][]string
 }
 
 func (s *manyHeadsServer) start(t *testing.T) *github.Client {
@@ -352,6 +354,11 @@ func (s *manyHeadsServer) start(t *testing.T) *github.Client {
 			}
 			s.asked = append(s.asked, ids)
 			if ids[0] == s.failFrom {
+				if s.refuse != nil {
+					s.refuse(t, w)
+
+					return
+				}
 				writeJSON(t, w, map[string]any{"errors": []map[string]any{{"message": "boom"}}})
 
 				return
@@ -424,6 +431,47 @@ func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 		assert.Equal(t, 1, passed, "pull request %d", number)
 	}
 	assert.Equal(t, [][]string{ids[25:50]}, srv.asked)
+}
+
+// Every further query into a limited account is refused too, and counts
+// against it.
+func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
+	t.Parallel()
+
+	refusals := map[string]func(*testing.T, http.ResponseWriter){
+		"as an error in the reply": func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
+			writeJSON(t, w, map[string]any{"errors": []map[string]any{{"type": "RATE_LIMITED", "message": "slow down"}}})
+		},
+		"as a refused request": func(_ *testing.T, w http.ResponseWriter) {
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusForbidden)
+		},
+	}
+	for name, refuse := range refusals {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ids := make([]string, 100)
+			for i := range ids {
+				ids[i] = fmt.Sprintf("C_%d", i)
+			}
+			srv := &manyHeadsServer{ids: ids, failFrom: "C_25", refuse: refuse}
+			client := srv.start(t)
+
+			first := passedByNumber(t, client)
+
+			assert.Equal(t, [][]string{ids[:25], ids[25:50]}, srv.asked)
+			assert.Equal(t, 1, first[25], "read before the refusal")
+			assert.Equal(t, 2, first[26], "refused")
+			assert.Equal(t, 2, first[100], "not asked for")
+
+			srv.failFrom, srv.asked = "", nil
+			second := passedByNumber(t, client)
+
+			assert.Equal(t, [][]string{ids[25:50], ids[50:75], ids[75:]}, srv.asked)
+			assert.Equal(t, 1, second[100])
+		})
+	}
 }
 
 func TestPullRequestRows_AHeadTwoPullRequestsShareIsAskedForOnce(t *testing.T) {

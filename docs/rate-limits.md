@@ -397,9 +397,12 @@ refresh where no such head has new counts sends no extra request, with the
 exceptions below. The answers are held in memory, so each such head is read
 again after a restart. A change that leaves every count as it was isn't seen
 until one moves. A lookup that fails leaves the rows of the commits it asked for
-as GitHub gave them, and only those are tried again at the next read. One thing
-outlives it: while the check run counts stand, runs already found to be replaced
-stay off the row, as a status can't change that answer.
+as GitHub gave them, and only those are tried again at the next read. When GitHub
+refuses a lookup for the rate limit, the queries still to come aren't sent, as
+they would go to an account that is already limited, and their commits are read
+at the next read too. One thing outlives a failure: while the check run counts
+stand, runs already found to be replaced stay off the row, as a status can't
+change that answer.
 
 A refresh where no head has new counts can still read some again, in two
 cases. Every head with something to look for is kept in one cache of 2000
