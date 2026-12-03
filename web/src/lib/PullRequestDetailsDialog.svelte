@@ -375,16 +375,38 @@
   //
   // `attributes` is left out when only the pills changed, so the label chips
   // stay the nodes they are (#4328).
-  //
-  // The swap replaces the nodes, so a pill link holding keyboard focus would
-  // drop it to the page. Focus goes back to the same link (by href) in the
-  // new set (the same one of them when a pull request is in two rows), or to
-  // the close button when that pull request is gone.
   export function setAttributes(
     attributes: HTMLElement | undefined,
     related?: RelatedBandData,
   ) {
     if (!target?.status) return;
+    const status = target.status;
+    keepingPillFocus(() => {
+      target = {
+        ...(target as DetailsTarget),
+        status: {
+          ...status,
+          attributes: attributes ?? status.attributes,
+          related,
+        },
+      };
+    });
+  }
+
+  // The Related band of a pull request read as a reference (#4477), which has
+  // no status block of its own to carry it. Cleared whenever the dialog opens.
+  let foundRelated = $state<RelatedBandData | undefined>();
+  export function setFoundRelated(related?: RelatedBandData) {
+    keepingPillFocus(() => {
+      foundRelated = related;
+    });
+  }
+
+  // A swap of pills can replace nodes, so a pill link holding keyboard focus
+  // would drop it to the page. Focus goes back to the same link (by href) in
+  // the new set (the same one of them when an item is in two rows), or to the
+  // close button when that item is gone.
+  function keepingPillFocus(swap: () => void) {
     const held = document.activeElement;
     const links = () =>
       dialogEl
@@ -406,14 +428,7 @@
         : links()
             .filter((a) => a.getAttribute("href") === href)
             .indexOf(held as HTMLAnchorElement);
-    target = {
-      ...target,
-      status: {
-        ...target.status,
-        attributes: attributes ?? target.status.attributes,
-        related,
-      },
-    };
+    swap();
     if (href === null) return;
     void tick().then(() => {
       if (!dialogEl?.open) return;
@@ -422,13 +437,6 @@
       if (back) back.focus();
       else focusClose();
     });
-  }
-
-  // The Related band of a pull request read as a reference (#4477), which has
-  // no status block of its own to carry it. Cleared whenever the dialog opens.
-  let foundRelated = $state<RelatedBandData | undefined>();
-  export function setFoundRelated(related?: RelatedBandData) {
-    foundRelated = related;
   }
 
   // The close button in the header: where focus goes when the control it was
@@ -797,8 +805,13 @@
       if (changed && liveHost && !ownAction)
         liveHost.textContent = "Details updated.";
       ownAction = false;
-      if (!foundPullRequest) showIssueState(current, loaded);
-      else if (target) showFoundState(target, loaded);
+      // Each does nothing for the other's kind. A reference this read found to
+      // be a pull request is shown as the target it became.
+      const shownAs = foundPullRequest ? target : current;
+      if (shownAs) {
+        showIssueState(shownAs, loaded);
+        showFoundState(shownAs, loaded);
+      }
       // A quiet swap leaves a list the reader has open alone; a full load
       // replaces everything, so the old content's state goes with it.
       if (!quiet) {
