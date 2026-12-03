@@ -6398,11 +6398,23 @@
       );
     }
 
+    // The reason a refusal gave when it locked this row's rebase (#5135).
+    function rebaseLockReason(item: PullRequestItem): string | undefined {
+      for (const entry of [
+        dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
+        renovateRebaseState[prKey(item)],
+      ]) {
+        if (entry?.phase === "locked") return entry.reason ?? "";
+      }
+      return undefined;
+    }
+
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
         blockedReason: (forge) =>
           dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
+        locked: rebaseLockReason,
       });
     }
 
@@ -6639,6 +6651,8 @@
     function currentUpdatePlan() {
       return updateAllPlan(visiblePullRows, {
         updating: (item) => updateBranchState[prKey(item)]?.phase === "queued",
+        // A refusal locked the row: it shows Retry, not Update branch (#5135).
+        locked: (item) => updateBranchState[prKey(item)]?.phase === "locked",
         // Rows that draw no Update branch are not offered either (#3971).
         controlsHidden: updateBranchHidden,
       });

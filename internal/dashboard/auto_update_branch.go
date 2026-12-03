@@ -38,6 +38,26 @@ type AutoUpdateBranchLister interface {
 	RenovateAuthors(ctx context.Context) ([]string, error)
 }
 
+// AutoUpdateBranchScoper is optionally implemented by an AutoUpdateBranchLister
+// that can narrow itself to the instances one Aggregator talks to, keyed by
+// forge, so a pass for an instance the user has since replaced neither reads nor
+// forgets the choices saved on the new one. settings.Store satisfies it.
+type AutoUpdateBranchScoper interface {
+	AutoUpdateBranchScopedTo(instances map[string]string) AutoUpdateBranchLister
+}
+
+// scopeAutoUpdateBranch narrows lister to the instances of the self-hosted
+// sources, when it can be.
+func scopeAutoUpdateBranch(lister AutoUpdateBranchLister, sources []Source) AutoUpdateBranchLister {
+	scoper, ok := lister.(AutoUpdateBranchScoper)
+	instances := instancesOf(sources)
+	if !ok || len(instances) == 0 {
+		return lister
+	}
+
+	return scoper.AutoUpdateBranchScopedTo(instances)
+}
+
 // RebaseBotsLister reports the repos whose Dependabot and Renovate pull
 // requests the pass rebases when they fall behind, whether or not the repo
 // has auto-update on. It is optional: a lister that doesn't implement it
