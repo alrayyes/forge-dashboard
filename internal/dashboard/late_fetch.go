@@ -27,8 +27,8 @@ type flight struct {
 	state flightState
 	// stops releases the timer and hook that can end a read left behind.
 	stops []func() bool
-	// behind is set from when the pass leaves the read until the board holds
-	// its outcome, or it is dropped.
+	// behind is set from when the pass leaves the read until its outcome is
+	// applied to the board, or it is dropped.
 	behind atomic.Bool
 }
 
@@ -179,6 +179,9 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	defer a.mu.Unlock()
 	previous = a.snap
 	f.ends()
+	// The read being applied is no longer behind: left marked, it would keep
+	// the removal holds it is itself able to end.
+	f.behind.Store(false)
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
 	next, eff := apply(a.board, lateRead{seq: f.seq, read: reads[0], behind: a.behindForges(), open: a.openReads.oldest(a.forges())}, at)
 	if !eff.wrote {
