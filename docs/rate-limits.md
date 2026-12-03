@@ -343,8 +343,12 @@ The checks panel of a GitHub pull request whose head has no check run, no held
 workflow and no failed-to-start workflow yet still reads the base branch's
 required checks, so it lists each one as "Not reported", as the row does. That
 is the branch protection read and the rulesets read, two REST requests, each
-time the panel is opened or refreshed. They go through the conditional cache.
-A panel with any check listed already made them, so it costs nothing more.
+time the panel is opened or refreshed. A token that can't read branch
+protection (it needs admin) makes a third, the branch summary read, which names
+the same required checks to anyone who can read the repository. They go through
+the conditional cache. When none of the three can name the required checks, the
+panel stays empty while the row says pending. A panel with any check listed
+already made them, so it costs nothing more.
 
 ## Replaced cancelled runs
 
