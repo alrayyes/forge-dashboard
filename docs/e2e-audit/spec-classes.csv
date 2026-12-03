@@ -215,7 +215,7 @@ pipeline-dialog-footer.spec.ts,17.363,12,8,A,,5.8
 pipeline-dialog-name.spec.ts,1.363,3,1,C,,0.9
 pipeline-long-check-name.spec.ts,3.015,1,1,A,,0.0
 pipeline-panel-live.spec.ts,9.065,14,7,A,,4.5
-pipeline-run-output.spec.ts,77.379,90,64,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),22.4
+pipeline-run-output.spec.ts,77.379,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),22.1
 placeholder-contrast.spec.ts,1.045,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
 polling-only.spec.ts,10.804,14,5,C,web/src/lib/polling-only.test.ts,6.9
 popup-focus-fallback-sites.spec.ts,2.739,7,0,C,,2.7
