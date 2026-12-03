@@ -841,12 +841,15 @@ func TestFetch_FailureWithNoRateLimitHeaders_LeavesRateLimitNil(t *testing.T) {
 	assert.Nil(t, result.Health.RateLimitGraphQL, "no rate-limit headers means nothing to report, not a fabricated zero")
 }
 
-func TestFetch_RetryAfterIncludedWhenPresent(t *testing.T) {
+func TestFetch_RetryAfterStillClassifiesAsRateLimited(t *testing.T) {
 	t.Parallel()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Retry-After", "42")
+		w.Header().Set("X-RateLimit-Limit", "5000")
+		w.Header().Set("X-RateLimit-Remaining", "7")
+		w.Header().Set("X-RateLimit-Reset", "1789400145")
 		w.WriteHeader(http.StatusTooManyRequests)
 		writeJSON(t, w, map[string]string{"message": "You have exceeded a secondary rate limit."})
 	})
@@ -857,7 +860,10 @@ func TestFetch_RetryAfterIncludedWhenPresent(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
+	assert.Equal(t, dashboard.ForgeErrorRateLimited, result.Health.ErrorKind)
 	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorRateLimited), result.Health.Error)
+	require.NotNil(t, result.Health.RateLimitGraphQL, "the budget the response reported must survive the mapped wording")
+	assert.Equal(t, 7, result.Health.RateLimitGraphQL.Remaining)
 }
 
 func TestFetch_NoTokenNoUsername_ReportsUnreachable(t *testing.T) {

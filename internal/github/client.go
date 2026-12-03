@@ -1542,25 +1542,22 @@ func asClientError(err error) error {
 }
 
 // rateLimitShortMessage reports a short reason instead of GitHub's own
-// message whenever the response says rate limiting is the actual cause —
-// the real body ("API rate limit exceeded for user ID 511318. If you
+// message whenever the response says rate limiting is the actual cause.
+// The real body ("API rate limit exceeded for user ID 511318. If you
 // reach out to GitHub Support for help, please include the request ID
 // ... For more on scraping GitHub and how it may affect your rights,
-// please review our Terms of Service...") is legal boilerplate meant for
-// a developer reading API docs, not a line on a dashboard, and the
-// actual budget is what the rate-limit chip (built from the RateLimit
-// rateLimitFromHeaders reports alongside this) already shows right next
-// to it. Checked from headers first, because GitHub reports rate
-// limiting more than one way: a non-2xx status with this body shape, and
-// — seen live — an HTTP 200 carrying the same complaint as a
-// GraphQL-level error instead. bodyMessage is the fallback for a third
-// shape, also confirmed live (#360): a secondary/abuse-limit rejection
-// ("API rate limit already exceeded for user ID ...") with none of the
-// expected X-RateLimit-* headers at all, so the raw message —
-// account ID included — reached the client untouched until this
-// content-based check existed too. ok is false for anything else (a bad
-// token, a real outage), which keeps GitHub's own message — normally
-// short and specific ("Bad credentials", "Not Found").
+// please review our Terms of Service...") is legal boilerplate with an
+// account ID in it. The short reason is what the apiError and the logs
+// carry and what classifies the failure as rate limited; the client sees
+// only the mapped wording (mapHealthError), and the budget itself comes from
+// the RateLimit rateLimitFromHeaders reports alongside this. Checked from
+// headers first, because GitHub reports rate limiting more than one way: a
+// non-2xx status with this body shape, and, seen live, an HTTP 200
+// carrying the same complaint as a GraphQL-level error instead.
+// bodyMessage is the fallback for a third shape, also confirmed live
+// (#360): a secondary/abuse-limit rejection with none of the expected
+// X-RateLimit-* headers at all. ok is false for anything else (a bad
+// token, a real outage), which keeps GitHub's own message in the apiError.
 func rateLimitShortMessage(h http.Header, bodyMessage string) (msg string, ok bool) {
 	if h.Get("X-RateLimit-Remaining") == "0" {
 		return "rate limit exceeded", true
