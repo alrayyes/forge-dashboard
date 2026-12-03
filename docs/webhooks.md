@@ -325,8 +325,11 @@ on listing a pull request it just merged as open for a few seconds, and a
 refresh that fails lists nothing, so the delivery itself is trusted. The
 pull request stays off until a refresh that started after the delivery and read
 its repository no longer lists it, or two minutes pass, and a `reopened`
-delivery puts it back at once. A slow refresh left running since before the
-delivery doesn't put it back either, even if it answers after the two minutes.
+delivery puts it back at once. A slow refresh left running counts as such a
+refresh when it started after the delivery. While one is still running, no other
+refresh ends the hold early. A slow refresh left running since before the
+delivery doesn't put the pull request back either, even if it answers after the
+two minutes.
 
 ## What the dashboard checks on its own
 
