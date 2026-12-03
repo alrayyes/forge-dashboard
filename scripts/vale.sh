@@ -5,6 +5,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 image=$(sed -n 's/^FROM //p' .github/vale/Dockerfile)
-exec docker run --rm --network=none --read-only --cap-drop=ALL \
+exec scripts/hook-docker.sh run --rm --network=none --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
   --volume "$PWD:/work:ro" --workdir /work "$image" "$@"

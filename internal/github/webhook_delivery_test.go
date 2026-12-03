@@ -2,6 +2,7 @@ package github_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -35,6 +36,13 @@ func TestReadDelivery(t *testing.T) {
 	run.Class, run.CheckCommit = dashboard.EventClassCheck, sha
 	status := named("status", "")
 	status.Class, status.CheckCommit = dashboard.EventClassCheck, sha
+	statusOf := func(commit string) dashboard.Delivery {
+		d := named("status", "")
+		d.Class, d.CheckCommit = dashboard.EventClassCheck, commit
+
+		return d
+	}
+	longest := strings.Repeat("a", 64)
 
 	tests := map[string]struct {
 		event, body string
@@ -48,6 +56,11 @@ func TestReadDelivery(t *testing.T) {
 		"status":                      {"status", `{"sha":"` + sha + `",` + repo + `}`, status},
 		"check header, no check body": {"check_run", `{"action":"created",` + repo + `}`, named("check_run", "created")},
 		"no commit id":                {"status", `{"sha":"nope",` + repo + `}`, named("status", "")},
+		"check run, top-level commit": {"check_run", `{"sha":"` + sha + `",` + repo + `}`, named("check_run", "")},
+		"commit id too short":         {"status", `{"sha":"abcdef",` + repo + `}`, named("status", "")},
+		"shortest commit id":          {"status", `{"sha":"abcdeF0",` + repo + `}`, statusOf("abcdeF0")},
+		"longest commit id":           {"status", `{"sha":"` + longest + `",` + repo + `}`, statusOf(longest)},
+		"commit id too long":          {"status", `{"sha":"` + longest + `a",` + repo + `}`, named("status", "")},
 		"check suite":                 {"check_suite", `{"check_suite":{"head_sha":"` + sha + `"},` + repo + `}`, named("check_suite", "")},
 		"ping":                        {"ping", `{"zen":"hello"}`, dashboard.Delivery{ID: "d1", Event: "ping", Class: dashboard.EventClassOther}},
 		"not JSON":                    {"push", `{`, dashboard.Delivery{ID: "d1", Event: "push", Class: dashboard.EventClassOther}},

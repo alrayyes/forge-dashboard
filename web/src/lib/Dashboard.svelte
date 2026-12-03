@@ -72,7 +72,9 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { fitArmedChips, watchArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitOwnColumns } from "#lib/own-columns-fit.js";
+  import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
@@ -161,7 +163,7 @@
     setFirstRefresh,
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
-  import ForgeHealth from "#lib/ForgeHealth.svelte";
+  import { ForgeHealthBar } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
@@ -327,7 +329,6 @@
   import {
     chipClass,
     chipLabel,
-    healthSentence,
     isOutage,
     isStartupGap,
     isUnreachable,
@@ -635,7 +636,7 @@
     issue: onePage,
   });
 
-  // What the toolbar's health chips draw; the live region is separate.
+  // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
@@ -4552,7 +4553,7 @@
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchArmedChips(prRowsEl);
+    if (prRowsEl) watchRowFits(prRowsEl, fitOwnColumns, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
@@ -8489,7 +8490,10 @@
         // Before anything reads the new rows' places: keepFocusAcross puts
         // the reader back as soon as this returns, and a wrap found a frame
         // later would move the rows under them (#4971).
-        if (isPR) fitArmedChips(container);
+        if (isPR) {
+          fitOwnColumns(container);
+          fitArmedChips(container);
+        }
 
         if (unlockWatch) announceIfUnlocked(container, unlockWatch);
         if (isPR) renderEarlierData();
@@ -9462,55 +9466,6 @@
       if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
     });
 
-    // ---- forge health ----
-    // What the health live region says: each forge's reachability, and
-    // whether a budget is spent or running low. The counts and times in the
-    // visible pill change on every poll and are left out, so an unchanged
-    // state yields the same string.
-    function healthAnnouncement(forges: Forge[]): string {
-      return forges
-        .map((f) => {
-          const name = forgeLabelOf(f.forge);
-          const limited =
-            isRateLimited(f.rateLimitREST) || isRateLimited(f.rateLimitGraphQL);
-          // A spent budget outranks a low one, so the text changes at low
-          // and again at spent, never on the count in between.
-          // The band is spoken with it, so a drain from under 5% to under 1%
-          // is told as it happens and the count inside a band is not.
-          const lows = [f.rateLimitREST, f.rateLimitGraphQL].filter(
-            (l): l is RateLimit => !!l && isRunningLow(l),
-          );
-          const band = lows
-            .map((l) => remainingBand(l))
-            .filter((b): b is string => b !== null)
-            .sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)))[0];
-          return (
-            healthSentence(name, f) +
-            (limited
-              ? ", rate limited"
-              : lows.length > 0
-                ? `, rate limit low${band ? `, ${band} left` : ""}`
-                : "")
-          );
-        })
-        .join(". ");
-    }
-
-    let lastHealthAnnouncement = "";
-    function announceForgeHealth(forges: Forge[]) {
-      const live = document.getElementById("forge-health-live");
-      if (!live) return;
-      const next = healthAnnouncement(forges);
-      if (next === lastHealthAnnouncement) return;
-      lastHealthAnnouncement = next;
-      live.textContent = next;
-    }
-
-    function renderForgeHealth(forges: Forge[]) {
-      announceForgeHealth(forges);
-      healthForges = forges;
-    }
-
     // ---- rate-limit-exceeded banner (#361) ----
     // An exhausted REST or GraphQL budget silently locks every proactive
     // action it drives (merge, update branch, Dependabot/Renovate
@@ -10423,7 +10378,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        renderForgeHealth(data.forges || []);
+        healthForges = data.forges || [];
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
@@ -10577,7 +10532,6 @@
     // change it: redraw everything that shows a reset time (#996).
     const stopTimezone = onTimezoneChange(() => {
       if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderForgeHealth(dashboard.forges);
       renderRateLimitBanner();
       renderPRBoard();
     });
@@ -10781,20 +10735,7 @@
     </div>
   </div>
   <div class="dashboard-toolbar">
-    <div id="forge-health">
-      <ForgeHealth forges={healthForges} ago={relativeTime} />
-    </div>
-    <!-- The one polite live region for forge health. #forge-health is
-         redrawn on every snapshot, so it can't be live itself: this text
-         changes only when the state it states does (WCAG 4.1.3). It exists
-         from first paint so the first announcement is spoken. -->
-    <span
-      id="forge-health-live"
-      class="sr-only"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-    ></span>
+    <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
   <div
     class="filter-bar"

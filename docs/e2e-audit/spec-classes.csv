@@ -162,7 +162,7 @@ main-branch-pill-counts.spec.ts,1.903,11,6,A,web/src/lib/main-branch-pill.test.t
 main-branch-release-link.spec.ts,7.494,11,5,C,,4.1
 main-branch-snapshot-runs.spec.ts,1.101,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.6
 main-branches-advisory-filter.spec.ts,3.221,7,1,C,,2.8
-main-branches-choices.spec.ts,2.419,7,1,C,,2.1
+main-branches-choices.spec.ts,2.419,8,2,C,,1.8
 main-branches-clear-filters.spec.ts,8.038,9,6,A,,2.7
 main-branches-empty-400.spec.ts,10.546,3,3,A,,0.0
 main-branches-header-400.spec.ts,6.327,3,3,A,,0.0
@@ -170,7 +170,7 @@ main-branches-live-pill-gap.spec.ts,10.577,1,1,A,,0.0
 main-branches-page.spec.ts,27.529,41,19,C,,14.8
 main-branches-refetch-on-flag.spec.ts,6.421,4,0,C,,6.4
 main-branches-server-copy.spec.ts,4.18,7,0,B,,4.2
-main-branches-stream.spec.ts,0.663,3,0,C,,0.7
+main-branches-stream.spec.ts,0.663,4,0,C,,0.7
 mentioned-tickets.spec.ts,11.687,20,13,A,,4.1
 merge-wait-chip.spec.ts,39.506,27,14,A,,19.0
 merged-pr-pill.spec.ts,11.236,12,7,A,,4.7
@@ -230,7 +230,7 @@ pr-details-task-lists.spec.ts,3.392,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.75,5,3,A,,1.9
 pr-dialog-actions.spec.ts,18.079,29,14,C,web/src/lib/footer-order.test.ts (proven),9.4
 pr-filter-pill.spec.ts,10.696,12,7,A,,4.5
-pr-list-columns.spec.ts,,7,4,A,,0.0
+pr-list-columns.spec.ts,,19,13,A,,0.0
 pr-repo-column-width.spec.ts,,9,1,C,,0.0
 pr-row-action-centre.spec.ts,3.086,18,12,A,,1.0
 pr-row-centering.spec.ts,11.247,21,8,C,,7.0
@@ -303,6 +303,7 @@ settings-hint-size.spec.ts,1.804,1,1,A,,0.0
 settings-ignore-counts.spec.ts,3.635,8,2,C,,2.7
 settings-ignore-issues.spec.ts,7.876,19,6,C,,5.4
 settings-ignore-regex-colour.spec.ts,3.077,3,3,A,,0.0
+settings-installation-previous.spec.ts,,4,0,C,,0.0
 settings-mcp-help.spec.ts,5.183,3,2,A,,1.7
 settings-repositories-auto-update-message.spec.ts,17.766,10,2,C,,14.2
 settings-repositories-clear-filters.spec.ts,,4,4,A,,0.0
