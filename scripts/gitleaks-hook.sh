@@ -7,16 +7,19 @@
 # gets neither the variable nor, for an index outside the git directory, the
 # file, so both are passed in.
 #
-# In a linked worktree .git is a file pointing into the main checkout's git
-# directory, which mounting the worktree alone leaves out. So the common git
-# directory is mounted too, read-only, at the path that file names.
+# In a linked worktree or a submodule .git is a file pointing at a git
+# directory, by an absolute path or a relative one, which mounting the tree
+# alone leaves out. So the tree and the git directories are mounted read-only
+# at their host paths, and either kind of pointer resolves as it does outside.
 #
-# --verbose prints each finding with its file and line; the value stays
-# redacted. There's no commit count to check: a staged scan always logs 0.
+# A finding prints as its rule, file and line (gitleaks-finding.tmpl) and
+# nothing else. --verbose would print the source around it, which can hold
+# another secret. There's no commit count to check: a staged scan always logs 0.
 set -euo pipefail
 
 image=${1:?usage: gitleaks-hook.sh <gitleaks image>}
 tree=$(git rev-parse --show-toplevel)
+gitdir=$(git rev-parse --path-format=absolute --git-dir)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 # Honours GIT_INDEX_FILE, and answers the ordinary index without it.
 index=$(git rev-parse --path-format=absolute --git-path index)
@@ -29,8 +32,10 @@ if [ ! -f "$index" ]; then
 fi
 
 exec "$(dirname "${BASH_SOURCE[0]}")/hook-docker.sh" run --rm \
-  -v "$tree:/repo" -w /repo \
-  -v "$common:$common:ro" \
+  -v "$tree:$tree:ro" -w "$tree" \
+  -v "$gitdir:$gitdir:ro" -v "$common:$common:ro" \
   -v "$index:$index:ro" -e "GIT_INDEX_FILE=$index" \
-  --entrypoint /repo/scripts/gitleaks-scan.sh \
-  "$image" --staged --verbose .
+  --entrypoint "$tree/scripts/gitleaks-scan.sh" \
+  "$image" --staged --report-format template \
+  --report-template "$tree/scripts/gitleaks-finding.tmpl" \
+  --report-path - .
