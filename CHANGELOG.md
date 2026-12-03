@@ -1,5 +1,27 @@
 # Changelog
 
+## [9.149.42](https://github.com/alrayyes/forge-dashboard/compare/v9.149.41...v9.149.42) (2026-12-03)
+
+
+### Bug Fixes
+
+* **oauth:** keep a revocation's answer when idle connections close ([#5414](https://github.com/alrayyes/forge-dashboard/issues/5414)) ([ef497e5](https://github.com/alrayyes/forge-dashboard/commit/ef497e5a682a7fe4b1cf77e2f9531dfe1c5642ea)), closes [#5413](https://github.com/alrayyes/forge-dashboard/issues/5413)
+
+## [9.149.41](https://github.com/alrayyes/forge-dashboard/compare/v9.149.40...v9.149.41) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun failures in unfinished branch runs ([#5572](https://github.com/alrayyes/forge-dashboard/issues/5572)) ([1cb4688](https://github.com/alrayyes/forge-dashboard/commit/1cb4688d33ac9660fd939aae57bfbd82663e3ad6)), closes [#5543](https://github.com/alrayyes/forge-dashboard/issues/5543)
+* **web:** follow board updates in the read-only pull request dialog ([#5575](https://github.com/alrayyes/forge-dashboard/issues/5575)) ([6cd2351](https://github.com/alrayyes/forge-dashboard/commit/6cd2351478bfa1294b5e4e3fa76a8962deea7c52))
+
+## [9.149.40](https://github.com/alrayyes/forge-dashboard/compare/v9.149.39...v9.149.40) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** give an armed card's chip its own line when text is large ([#5568](https://github.com/alrayyes/forge-dashboard/issues/5568)) ([b7a1060](https://github.com/alrayyes/forge-dashboard/commit/b7a10606a04b32674e4e9aa78a762ffa52024208))
+
 ## [9.149.39](https://github.com/alrayyes/forge-dashboard/compare/v9.149.38...v9.149.39) (2026-12-03)
 
 
