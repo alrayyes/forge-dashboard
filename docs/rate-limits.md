@@ -354,11 +354,9 @@ already made them, so it costs nothing more.
 
 GitHub's check counts can't say whether a cancelled run was replaced by a later
 run of the same job. When a pull request's head has a cancelled run beside other
-runs, the dashboard asks for the checks of that commit in one extra GraphQL
-query, which covers up to 100 commits. It keeps the answer until the check
-counts of the commit change. Heads without that mix cost nothing more, and
-neither does the pipeline panel. A lookup that fails leaves the row as GitHub
-gave it and is tried again at the next read.
+runs, the dashboard [reads that commit's checks](#the-read-of-a-heads-checks).
+Heads without that mix cost nothing more for it, and neither does the pipeline
+panel.
 
 Without a token there's no GraphQL, and the same case costs several REST requests
 for each such pull request at every refresh: a list of the head's finished
@@ -371,14 +369,40 @@ credential GitHub may charge for them.
 
 A commit status that says what a check run of the same name says is one job
 reported twice. The panel lists it once, so the row's counts leave it out too.
+When a pull request's head counts both check runs and statuses, the dashboard
+[reads that commit's checks](#the-read-of-a-heads-checks). Heads with only one
+kind cost nothing more for it. Past a commit's first 100 checks a repeat stays
+counted twice. A default branch lists every status, so its counts keep them too.
+
+## The read of a head's checks
+
 The pull request query asks GitHub for counts only, because the checks of every
-head would pass GitHub's limit of 500,000 nodes on one query. When a head's
-rollup counts both check runs and statuses, the dashboard asks for that commit's
-first 100 checks in one extra GraphQL query, which covers up to 100 commits, at
-each refresh. It costs the same points as any other GraphQL request, and heads
-with only one kind cost nothing more. A lookup that fails leaves the counts as
-GitHub gave them. Past a commit's first 100 checks a repeat stays counted twice.
-A default branch lists every status, so its counts keep them too.
+head would pass GitHub's limit of 500,000 nodes on one query. A head with a
+[replaced run](#replaced-cancelled-runs) or a
+[repeated status](#statuses-that-repeat-a-check-run) to look for has its first
+100 checks asked for in one extra GraphQL query, which covers up to 100 commits.
+A head with both is read once. The query costs the same points as any other
+GraphQL request.
+
+The query asks for the commit's counts too, and its answer is kept only when
+they are the ones the pull request query gave. When they differ, as when a
+rerun starts between the two, the head is read again at the next refresh. A
+kept answer stands until the commit's check run or status counts change, so a
+refresh where no such head has new counts sends no extra request, with the
+exceptions below. The answers are held in memory, so each such head is read
+again after a restart. A change that leaves every count as it was isn't seen
+until one moves. A lookup that fails leaves the row as GitHub gave it and is
+tried again at the next read. One thing outlives it: while the check run
+counts stand, runs already found to be replaced stay off the row, as a status
+can't change that answer.
+
+A refresh where no head has new counts can still read some again, in two
+cases. Every head with something to look for is kept in one cache of 2000
+commits, which is emptied whole when it is full, so the heads it held are read
+at their next refresh. And it keeps one answer for each commit, shared by
+everyone the dashboard fetches for: two tokens that GitHub gives different
+counts for the same commit replace each other's answer and read it again each
+time.
 
 ## What a checks list costs
 
