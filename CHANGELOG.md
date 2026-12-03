@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.150.2](https://github.com/alrayyes/forge-dashboard/compare/v9.150.1...v9.150.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **github:** map an unclassified fetch failure instead of serving its raw text ([#5623](https://github.com/alrayyes/forge-dashboard/issues/5623)) ([90df171](https://github.com/alrayyes/forge-dashboard/commit/90df171446fff823e9f3d7b3b379a6525e8b7383))
+
 ## [9.150.1](https://github.com/alrayyes/forge-dashboard/compare/v9.150.0...v9.150.1) (2026-12-03)
 
 
