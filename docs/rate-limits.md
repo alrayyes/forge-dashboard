@@ -380,8 +380,11 @@ head would pass GitHub's limit of 500,000 nodes on one query. A head with a
 A head with both is read once. The query costs the same points as any other
 GraphQL request.
 
-The dashboard keeps the answer until the commit's check run or status counts
-change, so a refresh where no such head has new counts sends no extra request.
+The query asks for the commit's counts too, and its answer is kept only when
+they are the ones the pull request query gave. When they differ, as when a rerun
+starts between the two, the head is read again at the next refresh. A kept
+answer stands until the commit's check run or status counts change, so a refresh
+where no such head has new counts sends no extra request.
 The answers are held in memory, so each such head is read again after a restart.
 A change that leaves every count as it was isn't seen until one moves. A lookup
 that fails leaves the row as GitHub gave it and is tried again at the next read.

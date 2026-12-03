@@ -25,6 +25,8 @@ const headChecksQuery = `query($ids: [ID!]!) {
       id
       statusCheckRollup {
         contexts(first: 100) {
+          checkRunCountsByState { state count }
+          statusContextCountsByState { state count }
           nodes {
             __typename
             ... on CheckRun {
@@ -54,7 +56,8 @@ const headChecksQuery = `query($ids: [ID!]!) {
 const headChecksMax = 2000
 
 // HeadChecksCache remembers what a read of a head commit's checks found, for
-// as long as the commit's check run and status counts stay the same.
+// as long as the commit's check run and status counts stay the same. Only a
+// read that saw those counts itself is kept.
 type HeadChecksCache struct {
 	mu      sync.Mutex
 	entries map[string]headEntry
@@ -176,17 +179,30 @@ func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest)
 
 	read := c.readHeadChecks(ctx, ids)
 	for _, head := range unread {
-		if answer, ok := read[head.id]; ok {
-			c.headChecks.put(head.id, head.counts, answer)
-			head.apply(answer)
+		r, ok := read[head.id]
+		if !ok {
+			continue
 		}
+		// The checks are read after the counts. Where they have moved on, as
+		// when a rerun starts in between, the answer isn't one of these
+		// counts, so it isn't kept under them.
+		if r.counts == head.counts {
+			c.headChecks.put(head.id, head.counts, r.answer)
+		}
+		head.apply(r.answer)
 	}
+}
+
+// headRead is what a read of a head commit found, and the counts it saw.
+type headRead struct {
+	counts string
+	answer headAnswer
 }
 
 // readHeadChecks is what the first 100 checks of each commit say. A failed
 // read is logged and leaves its commits out.
-func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headAnswer {
-	out := make(map[string]headAnswer, len(ids))
+func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headRead {
+	out := make(map[string]headRead, len(ids))
 	for chunk := range slices.Chunk(ids, suiteChunkSize) {
 		var resp struct {
 			Nodes []struct {
@@ -204,7 +220,10 @@ func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]he
 				continue
 			}
 			nodes := n.StatusCheckRollup.Contexts.Nodes
-			out[n.ID] = headAnswer{replaced: replacedIn(nodes), duplicates: duplicatesIn(nodes)}
+			out[n.ID] = headRead{
+				counts: n.StatusCheckRollup.countsKey(),
+				answer: headAnswer{replaced: replacedIn(nodes), duplicates: duplicatesIn(nodes)},
+			}
 		}
 	}
 

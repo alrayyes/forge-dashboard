@@ -1,8 +1,10 @@
 package github_test
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,31 +20,78 @@ import (
 type countingHeadServer struct {
 	jobs, statuses []map[string]any
 	fails          bool
+	// rerunAtRead, once, is what the check runs are by the time they are read:
+	// a rerun that started after the list query.
+	rerunAtRead []map[string]any
+	// reversed turns round the order the counts are listed in. A read by commit
+	// lists them the other way round from the list query.
+	reversed bool
 	// reads counts the requests for the commit's checks, whatever they ask for.
 	reads atomic.Int32
 }
 
+func (s *countingHeadServer) contexts() []map[string]any {
+	return append(append([]map[string]any{}, s.jobs...), s.statuses...)
+}
+
 func (s *countingHeadServer) node() map[string]any {
-	runs := map[string]int{}
-	for _, j := range s.jobs {
-		state, _ := j["conclusion"].(string)
-		if state == "" {
-			state, _ = j["status"].(string)
-		}
-		runs[state]++
-	}
-	statuses := map[string]int{}
-	for _, c := range s.statuses {
-		state, _ := c["state"].(string)
-		statuses[state]++
-	}
+	runs, statuses := countsOfContexts(s.contexts())
 	rollup := rollupFixture(githubRollupState(runs, statuses), runs, statuses)
+	contexts, _ := rollup["contexts"].(map[string]any)
+	contexts["checkRunCountsByState"] = orderedCounts(runs, s.reversed)
+	contexts["statusContextCountsByState"] = orderedCounts(statuses, s.reversed)
 	node := stalePRNode("CLEAN", "head", "head", rollup)
 	node["commits"] = map[string]any{"nodes": []map[string]any{{"commit": map[string]any{
 		"id": "C_head", "oid": "head", "statusCheckRollup": rollup,
 	}}}}
 
 	return node
+}
+
+// countsOfContexts is how GitHub counts a commit's check runs and statuses.
+func countsOfContexts(nodes []map[string]any) (runs, statuses map[string]int) {
+	runs, statuses = map[string]int{}, map[string]int{}
+	for _, n := range nodes {
+		if n["__typename"] == "StatusContext" {
+			state, _ := n["state"].(string)
+			statuses[state]++
+
+			continue
+		}
+		state, _ := n["conclusion"].(string)
+		if state == "" {
+			state, _ = n["status"].(string)
+		}
+		runs[state]++
+	}
+
+	return runs, statuses
+}
+
+// orderedCounts is stateCounts in the order of the state names, or its reverse.
+func orderedCounts(counts map[string]int, reversed bool) []map[string]any {
+	states := slices.Sorted(maps.Keys(counts))
+	if reversed {
+		slices.Reverse(states)
+	}
+	out := make([]map[string]any, 0, len(states))
+	for _, state := range states {
+		out = append(out, map[string]any{"state": state, "count": counts[state]})
+	}
+
+	return out
+}
+
+// commitNode is a commit as a read by id answers: its checks, and the counts
+// of them.
+func commitNode(id string, nodes []map[string]any, reversed bool) map[string]any {
+	runs, statuses := countsOfContexts(nodes)
+
+	return map[string]any{"id": id, "statusCheckRollup": map[string]any{"contexts": map[string]any{
+		"checkRunCountsByState":      orderedCounts(runs, reversed),
+		"statusContextCountsByState": orderedCounts(statuses, reversed),
+		"nodes":                      nodes,
+	}}}
 }
 
 func (s *countingHeadServer) start(t *testing.T) *github.Client {
@@ -61,12 +110,14 @@ func (s *countingHeadServer) start(t *testing.T) *github.Client {
 			// name and state of a status.
 			assert.Contains(t, body.Query, "workflowRun")
 			assert.Contains(t, body.Query, "... on StatusContext { context state }")
-			writeJSON(t, w, map[string]any{"data": map[string]any{"nodes": []map[string]any{{
-				"id": "C_head",
-				"statusCheckRollup": map[string]any{"contexts": map[string]any{
-					"nodes": append(append([]map[string]any{}, s.jobs...), s.statuses...),
-				}},
-			}}}})
+			nodes := s.contexts()
+			if s.rerunAtRead != nil {
+				nodes = append(append([]map[string]any{}, s.rerunAtRead...), s.statuses...)
+				s.rerunAtRead = nil
+			}
+			writeJSON(t, w, map[string]any{"data": map[string]any{
+				"nodes": []map[string]any{commitNode("C_head", nodes, !s.reversed)},
+			}})
 
 			return
 		}
@@ -155,6 +206,24 @@ func TestPullRequestRow_AHeadsChecksAreReadOnce(t *testing.T) {
 		pr := fetchHead(t, client)
 
 		assert.Equal(t, dashboard.CheckCounts{Passed: 2}, pr.Checks)
+		assert.EqualValues(t, 2, srv.reads.Load())
+	})
+
+	t.Run("again after a read whose counts had moved on", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHead()
+		srv.rerunAtRead = []map[string]any{rollupJob("ci", "build", 2, "")}
+		client := srv.start(t)
+		fetchHead(t, client)
+
+		// The rerun has passed, so the list query counts what it did before.
+		pr := fetchHead(t, client)
+
+		assert.Equal(t, dashboard.CheckCounts{Passed: 1}, pr.Checks)
+		assert.EqualValues(t, 2, srv.reads.Load())
+
+		fetchHead(t, client)
+
 		assert.EqualValues(t, 2, srv.reads.Load())
 	})
 
