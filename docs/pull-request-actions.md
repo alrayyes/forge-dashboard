@@ -1524,13 +1524,18 @@ of that panel on both GitHub and Forgejo. It reruns only the failed jobs of each
 workflow run on the head commit, and a job that passed isn't started again. On
 Forgejo 17 and later that takes one extra read per failed run to list its jobs,
 then one request per failed job. A run with both a failed and a cancelled job
-reads as cancelled there, so the jobs of each cancelled run that can still
-count are read too, and a failed one is restarted. A cancelled job isn't asked
-for. Forgejo restarts the jobs that need a rerun job along with it, so a job
-that passed or was cancelled but waits on a failed one goes again too. On
-Forgejo, a failed job that a newer run of the same workflow and event has since
-passed is left out of the panel and not restarted, even when that run was
-partly cancelled.
+reads as cancelled there, so the jobs of each cancelled run that can still count
+are read too, and a failed one is restarted. So are the jobs of each run still
+running or waiting, which Forgejo grades by its unfinished jobs ahead of a
+failed one; a run with no failed job isn't touched, and the jobs still going
+aren't asked for. A cancelled job isn't asked for. Forgejo restarts the jobs
+that need a rerun job along with it, so a job that passed, was cancelled or is
+still going but waits on a failed one goes again too, a going one after Forgejo
+cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
+so any job of that run, including the one rerun, can fail to download one an
+earlier job uploaded. On Forgejo, a failed job that a newer run of the same
+workflow and event has since passed is left out of the panel and not restarted,
+even when that run was partly cancelled.
 It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in
