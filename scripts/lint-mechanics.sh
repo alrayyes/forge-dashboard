@@ -66,7 +66,7 @@ elif command -v docker >/dev/null 2>&1; then
     exit 1
   fi
   run_ltex() {
-    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work:ro" -w /work --entrypoint /usr/local/bin/ltex-cli-plus "$image" "$@"
+    scripts/hook-docker.sh run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work:ro" -w /work --entrypoint /usr/local/bin/ltex-cli-plus "$image" "$@"
   }
 else
   echo "lint-mechanics needs docker, or ltex-cli-plus on PATH" >&2

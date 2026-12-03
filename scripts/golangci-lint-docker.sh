@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 mkdir -p "$HOME/.cache/go-build-docker" "$HOME/.cache/golangci-lint-docker"
 
-docker run --rm --user "$(id -u):$(id -g)" \
+scripts/hook-docker.sh run --rm --user "$(id -u):$(id -g)" \
   -v "$(pwd):/src" -w /src \
   -e GOCACHE=/gocache -v "$HOME/.cache/go-build-docker:/gocache" \
   -e GOLANGCI_LINT_CACHE=/cache -v "$HOME/.cache/golangci-lint-docker:/cache" \
