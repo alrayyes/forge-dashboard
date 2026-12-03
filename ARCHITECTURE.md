@@ -96,16 +96,18 @@ One Go binary serves all of it. `web/` builds to static files that
   draws its own queue button (`QueueButton.svelte`), Merge with its confirm step
   (`MergeButton.svelte`), Close
   (`CloseButton.svelte`, until it is armed), Renovate control
-  (`RenovateButton.svelte`, a rebase request or its cancel) and Update branch
-  (`UpdateBranchButton.svelte`), the last four in the action bar or, for the
-  Renovate control and Update branch, the status block's fix slot, from the
-  words and requests the page offers, and keeps them through a draw. A row's
-  other actions, Close's confirm step, a settled row's badge, its wait chip
-  and any other fix button in the status block are still built by hand in the
-  page, anew on every draw, and handed over to be put into the row. The page
-  finds the focus on one of them again itself, as it does when the queue button
-  and a Cancel take each other's place, or a Renovate request and its cancel
-  change slot.
+  (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
+  (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
+  confirm step for recreate in place of both) and Update branch
+  (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
+  Renovate and Dependabot controls and Update branch, the status block's fix
+  slot, from the words and requests the page offers, and keeps them through a
+  draw. A row's other actions, Close's confirm step, a settled row's badge, its
+  wait chip and any other fix button in the status block are still built by
+  hand in the page, anew on every draw, and handed over to be put into the row.
+  The page finds the focus on one of them again itself, as it does when the
+  queue button and a Cancel take each other's place, or a Renovate request and
+  its cancel change slot.
   What a list holds, in order (rows, whole stacks and groups), is worked out by
   `list-layout.ts`, which also finds the page holding a row, and
   `Stacks.pagesOf` splits it into pages. A group's heading and the note under it
