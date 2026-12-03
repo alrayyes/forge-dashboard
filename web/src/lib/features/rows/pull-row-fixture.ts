@@ -52,6 +52,7 @@ export function pullRow(number: number, over: Over = {}): One {
       blockedReason: null,
       closeLock: null,
       queue: null,
+      close: null,
       renovate: null,
       renovateFix: null,
       update: null,

@@ -223,7 +223,10 @@ second, one component in the action bar or the status block's fix slot. Where
 the two trade places in one slot, the element and the focus on it stay. Across
 slots the board still finds the focus, by `data-focus-slot`. Update branch is
 the third, last in the bar or in the fix slot. The request no longer writes into
-the button it came from: whoever drew that button marks it pending.
+the button it came from: whoever drew that button marks it pending. Close is the
+fourth, first in the bar where the server makes it the row's one control. Its
+confirm step is still built by the board, which focuses it when the press
+swaps the two.
 
 ### Forge-agnostic
 
