@@ -207,10 +207,16 @@ type Check struct {
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 	// RunAttempt is which attempt of its workflow run the job belongs to,
-	// 0 and omitted when the forge doesn't number them. Both forges keep the
-	// run's id when it reruns, and Forgejo keeps a job's id and page too, so
-	// the attempt is what tells the rerun's log from the first run's.
+	// 0 and omitted when the forge doesn't number run attempts. GitHub does,
+	// and keeps the run's id when it reruns. Runs are grouped and superseded
+	// by it.
 	RunAttempt int64 `json:"runAttempt,omitempty"`
+	// JobAttempt is which attempt of this job alone it is, on a forge that
+	// numbers them per job, 0 and omitted otherwise. Forgejo does: a rerun
+	// bumps the job asked for and those that need it, and keeps their ids and
+	// pages, so this is what tells the rerun's log from the first one's. It
+	// says nothing about the run, so no sibling job is superseded by it.
+	JobAttempt int64 `json:"jobAttempt,omitempty"`
 	// Run is what the forge reported about the workflow run attempt the job
 	// belongs to. It is nil where the forge gave none: a check with no run, a
 	// run the forge's lists omit. The stream sends it once on the run's event,
