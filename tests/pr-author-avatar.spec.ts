@@ -229,12 +229,15 @@ test.describe('Author avatar that cannot load (#5124)', () => {
     return requested;
   }
 
-  // Changing the sort rebuilds every row; the mark proves this one is new.
-  // Returns how many author images the rebuild put on the page.
+  // Changing the sort draws the list again. The row stays, but what the board
+  // put into its wait slot is cleared, and the mark with it.
+  // Returns how many author images the redraw put on the page.
   async function redraw(page: Page) {
     const list = page.locator('#pr-rows');
     await list.evaluate((el) => {
-      el.querySelector('.row')?.setAttribute('data-before-redraw', '');
+      const mark = document.createElement('span');
+      mark.setAttribute('data-before-redraw', '');
+      el.querySelector('.row .wait-slot')?.append(mark);
       el.dataset.imagesAdded = '0';
       new MutationObserver((records) => {
         for (const node of records.flatMap((r) => [...r.addedNodes])) {

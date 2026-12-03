@@ -653,14 +653,18 @@ test.describe('a status that stays unknown', () => {
     await page.locator('#pr-rows').evaluate((list) => {
       const w = window as unknown as { __redraws: number };
       w.__redraws = 0;
+      // A row stays through a redraw; its wait chip is built anew each time.
       new MutationObserver((records) => {
-        for (const node of records.flatMap((r) => [...r.addedNodes]))
-          if (
-            node instanceof Element &&
-            node.matches('.row') &&
-            node.textContent?.includes('First wait')
-          )
-            w.__redraws++;
+        for (const { target, addedNodes } of records) {
+          const row = (target as Element).closest('.row');
+          if (!row?.textContent?.includes('First wait')) continue;
+          for (const node of addedNodes)
+            if (
+              node instanceof Element &&
+              (node.matches('.wait-chip') || node.querySelector('.wait-chip'))
+            )
+              w.__redraws++;
+        }
       }).observe(list, { childList: true, subtree: true });
     });
 
