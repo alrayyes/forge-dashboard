@@ -1,6 +1,7 @@
 package github_test
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // countingHeadServer serves one pull request whose head has the given check
@@ -227,6 +229,21 @@ func TestPullRequestRow_AHeadsChecksAreReadOnce(t *testing.T) {
 		assert.EqualValues(t, 2, srv.reads.Load())
 	})
 
+	t.Run("not again when GitHub lists the same counts in another order", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHead()
+		srv.jobs = append(srv.jobs, rollupJob("ci", "docs", 1, "SKIPPED"))
+		srv.statuses = append(srv.statuses, statusContextNode("deploy", "FAILURE"))
+		client := srv.start(t)
+		first := fetchHead(t, client)
+
+		srv.reversed = true
+		second := fetchHead(t, client)
+
+		assert.Equal(t, first.Checks, second.Checks)
+		assert.EqualValues(t, 1, srv.reads.Load())
+	})
+
 	t.Run("again after a read that failed", func(t *testing.T) {
 		t.Parallel()
 		srv := repeatingHead()
@@ -280,4 +297,113 @@ func TestPullRequestRow_AReplacedRunStaysGoneWhenTheNextReadFails(t *testing.T) 
 
 		assert.Equal(t, 2, cancelledCount(t, pr.Checks))
 	})
+}
+
+// manyHeadsServer serves one pull request for each commit id, each with a job
+// reported twice, and records the ids each read by commit asked for.
+type manyHeadsServer struct {
+	ids []string
+	// failFrom fails the read whose first id it is.
+	failFrom string
+	asked    [][]string
+}
+
+func (s *manyHeadsServer) start(t *testing.T) *github.Client {
+	t.Helper()
+
+	checks := repeatingHead().contexts()
+	runs, statuses := countsOfContexts(checks)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		if strings.Contains(body.Query, "... on Commit") {
+			raw, _ := body.Variables["ids"].([]any)
+			ids := make([]string, len(raw))
+			nodes := make([]map[string]any, len(raw))
+			for i, id := range raw {
+				ids[i], _ = id.(string)
+				nodes[i] = commitNode(ids[i], checks, false)
+			}
+			s.asked = append(s.asked, ids)
+			if ids[0] == s.failFrom {
+				writeJSON(t, w, map[string]any{"errors": []map[string]any{{"message": "boom"}}})
+
+				return
+			}
+			writeJSON(t, w, map[string]any{"data": map[string]any{"nodes": nodes}})
+
+			return
+		}
+		prs := make([]map[string]any, len(s.ids))
+		for i, id := range s.ids {
+			rollup := rollupFixture("SUCCESS", runs, statuses)
+			node := stalePRNode("CLEAN", id, id, rollup)
+			node["number"] = i + 1
+			node["commits"] = map[string]any{"nodes": []map[string]any{{"commit": map[string]any{
+				"id": id, "oid": id, "statusCheckRollup": rollup,
+			}}}}
+			prs[i] = node
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"pullRequests": map[string]any{"nodes": prs},
+			"issues":       map[string]any{"nodes": []map[string]any{}},
+		}}})
+	}))
+	t.Cleanup(srv.Close)
+
+	return github.NewClient("test-token", "", srv.URL)
+}
+
+// passedByNumber is how many checks each pull request's row counts as passed.
+func passedByNumber(t *testing.T, client *github.Client) map[int]int {
+	t.Helper()
+
+	prs, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+	out := make(map[int]int, len(prs))
+	for _, p := range prs {
+		out[p.Number] = p.Checks.Passed
+	}
+
+	return out
+}
+
+func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
+	t.Parallel()
+
+	ids := make([]string, 250)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("C_%d", i)
+	}
+	srv := &manyHeadsServer{ids: ids, failFrom: "C_100"}
+	client := srv.start(t)
+
+	first := passedByNumber(t, client)
+
+	require.Len(t, first, 250)
+	for number, passed := range first {
+		want := 1
+		if number > 100 && number <= 200 {
+			want = 2 // its read failed, so the repeat stays counted
+		}
+		assert.Equal(t, want, passed, "pull request %d", number)
+	}
+	assert.Equal(t, [][]string{ids[:100], ids[100:200], ids[200:]}, srv.asked)
+
+	srv.failFrom, srv.asked = "", nil
+	second := passedByNumber(t, client)
+
+	for number, passed := range second {
+		assert.Equal(t, 1, passed, "pull request %d", number)
+	}
+	assert.Equal(t, [][]string{ids[100:200]}, srv.asked)
+}
+
+func TestPullRequestRows_AHeadTwoPullRequestsShareIsAskedForOnce(t *testing.T) {
+	t.Parallel()
+	srv := &manyHeadsServer{ids: []string{"C_shared", "C_shared"}}
+
+	passed := passedByNumber(t, srv.start(t))
+
+	assert.Equal(t, map[int]int{1: 1, 2: 1}, passed)
+	assert.Equal(t, [][]string{{"C_shared"}}, srv.asked)
 }
