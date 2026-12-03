@@ -140,6 +140,7 @@ test('320px, 200% text: the cancelling chip is readable (#5171)', async ({
       cancelClipped: false,
       unreadable: [],
     });
+  expect((await row.evaluate(measure)).words).toBeGreaterThan(0);
 });
 
 test('320px, 200% text: an armed card has no axe violations (#5171)', async ({
