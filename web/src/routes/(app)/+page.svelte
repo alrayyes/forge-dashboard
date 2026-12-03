@@ -38,6 +38,7 @@
     pollingFilterHolds,
     pollingOnlyCount,
     pollingOnlyKeys,
+    scopeToPolling,
   } from "#lib/polling-only.js";
   import StatusPills from "#lib/StatusPills.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
@@ -180,15 +181,17 @@
   });
   // The rows the filter bar works over: "Polling only" is a choice of its own,
   // so the rows, the chips offered and their counts all start from these.
-  const scoped = $derived(
-    onlyPolling ? branches.filter((b) => pollingKeys.has(rowKey(b))) : branches,
-  );
+  const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
   const visible = $derived(applyFilter(scoped, filter));
   // The rows to watch are chosen from the snapshot's pills, not the live ones: a
   // row whose live pill left the filter would be let go, read the snapshot
   // again, come back and flap. They are the first rows the page shows, up to
   // the stream's cap less the dialog's slot; the rest keep the snapshot's pill.
-  const watchedRows = $derived(rowsToWatch(applyFilter(refreshed, filter)));
+  const watchedRows = $derived(
+    rowsToWatch(
+      applyFilter(scopeToPolling(refreshed, onlyPolling, pollingKeys), filter),
+    ),
+  );
   const rowWatcher = createRowWatcher({
     feed: checkFeed,
     onChecks: (key, checks) => {

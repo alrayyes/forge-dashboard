@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { type Subject, serveChecks } from './checks-feed-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -380,6 +381,50 @@ test.describe('branches: polling only', () => {
     await expect(rows).toHaveCount(3);
     await expect(pill).toHaveAttribute('aria-pressed', 'false');
     await expect(chip('Status', /^All 3$/)).toBeVisible();
+  });
+
+  // #5548: the stream watches only a few rows, so they must be rows on screen.
+  test('Show only these moves the live watch to the rows it shows, and back', async ({
+    page,
+  }) => {
+    const live = Array.from({ length: 7 }, (_, i) => `live${i}`);
+    const polling = Array.from({ length: 8 }, (_, i) => `poll${i}`);
+    await mockDashboard(page, [
+      ...live.map((name) => repo('github', name)),
+      ...polling.map((name) => repo('github', name, { hasWebhook: false })),
+    ]);
+    // Newest commit first, so the hooked rows lead the full list.
+    await mockBranches(
+      page,
+      [...live, ...polling].map((name, i) => {
+        const row = branch('github', name);
+        row.commit.committedAt = new Date(
+          Date.now() - (i + 1) * 60_000,
+        ).toISOString();
+        return row;
+      }),
+    );
+    await serveChecks(page, () => []);
+    let watched: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/api/v1/dashboard/stream/watch')) return;
+      const { subjects } = request.postDataJSON() as { subjects: Subject[] };
+      watched = subjects
+        .map((s) => s.fullName)
+        .sort((a, b) => a.localeCompare(b));
+    });
+    const firstSeven = (names: string[]) =>
+      names.slice(0, 7).map((name) => `demo/${name}`);
+    await page.goto('/');
+    await expect.poll(() => watched).toEqual(firstSeven(live));
+
+    const pill = page.getByRole('button', { name: 'Show only these' });
+    await pill.click();
+    await expect(page.getByTestId('main-branch-row')).toHaveCount(8);
+    await expect.poll(() => watched).toEqual(firstSeven(polling));
+
+    await pill.click();
+    await expect.poll(() => watched).toEqual(firstSeven(live));
   });
 
   test('no notice when every repo has a hook', async ({ page }) => {
