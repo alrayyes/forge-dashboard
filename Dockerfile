@@ -36,6 +36,10 @@ COPY . .
 # truth for anything Svelte owns.
 COPY --from=web-build /src/internal/api/static/ internal/api/static/
 
+# Unset by default, so Go uses what it's given. The pre-push hook passes its CPU
+# limit here (scripts/hook-docker.sh).
+ARG GOMAXPROCS
+
 # Static, so the distroless base below is enough. -trimpath keeps build
 # machine paths out of the binary.
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/forge-dashboard ./cmd/forge-dashboard
