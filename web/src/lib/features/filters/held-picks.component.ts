@@ -112,6 +112,19 @@ test('clearing one pick leaves the other line untouched', () => {
     expect(kept.contains(record.target)).toBe(false);
 });
 
+// Keyed by its group and key, so the line that stays is the same element and a
+// reader's focus inside it isn't lost.
+test('clearing the first pick keeps the second line as the same element', () => {
+  const { lines, show } = draw([author, label]);
+  const [gone, kept] = lines();
+
+  show([label]);
+
+  expect(lines()).toHaveLength(1);
+  expect(lines()[0]).toBe(kept);
+  expect(gone.isConnected).toBe(false);
+});
+
 test('writes nothing when a new list says the same', () => {
   const { el, lines, show } = draw([author]);
   const first = lines()[0];
