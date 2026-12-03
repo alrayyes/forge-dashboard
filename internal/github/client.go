@@ -1545,25 +1545,22 @@ func asClientError(err error) error {
 }
 
 // rateLimitShortMessage reports a short reason instead of GitHub's own
-// message whenever the response says rate limiting is the actual cause —
-// the real body ("API rate limit exceeded for user ID 511318. If you
+// message whenever the response says rate limiting is the actual cause.
+// The real body ("API rate limit exceeded for user ID 511318. If you
 // reach out to GitHub Support for help, please include the request ID
 // ... For more on scraping GitHub and how it may affect your rights,
-// please review our Terms of Service...") is legal boilerplate meant for
-// a developer reading API docs, not a line on a dashboard, and the
-// actual budget is what the rate-limit chip (built from the RateLimit
-// rateLimitFromHeaders reports alongside this) already shows right next
-// to it. Checked from headers first, because GitHub reports rate
-// limiting more than one way: a non-2xx status with this body shape, and
-// — seen live — an HTTP 200 carrying the same complaint as a
-// GraphQL-level error instead. bodyMessage is the fallback for a third
-// shape, also confirmed live (#360): a secondary/abuse-limit rejection
-// ("API rate limit already exceeded for user ID ...") with none of the
-// expected X-RateLimit-* headers at all, so the raw message —
-// account ID included — reached the client untouched until this
-// content-based check existed too. ok is false for anything else (a bad
-// token, a real outage), which keeps GitHub's own message — normally
-// short and specific ("Bad credentials", "Not Found").
+// please review our Terms of Service...") is legal boilerplate with an
+// account ID in it. The short reason is what the apiError and the logs
+// carry and what classifies the failure as rate limited; the client sees
+// only the mapped wording (mapHealthError), and the budget itself comes from
+// the RateLimit rateLimitFromHeaders reports alongside this. Checked from
+// headers first, because GitHub reports rate limiting more than one way: a
+// non-2xx status with this body shape, and, seen live, an HTTP 200
+// carrying the same complaint as a GraphQL-level error instead.
+// bodyMessage is the fallback for a third shape, also confirmed live
+// (#360): a secondary/abuse-limit rejection with none of the expected
+// X-RateLimit-* headers at all. ok is false for anything else (a bad
+// token, a real outage), which keeps GitHub's own message in the apiError.
 func rateLimitShortMessage(h http.Header, bodyMessage string) (msg string, ok bool) {
 	if h.Get("X-RateLimit-Remaining") == "0" {
 		return "rate limit exceeded", true
@@ -3024,7 +3021,7 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 		health.ErrorKind = apiErr.kind
 		upstreamHealth(&health, apiErr)
 	}
-	mapUnknownError(&health)
+	mapHealthError(&health)
 	// The kind and status say what failed without the reply's text (#4977).
 	slog.Warn("forge unreachable", "forge", dashboard.ForgeGitHub, "error_kind", health.ErrorKind, "status", health.UpstreamStatus, "error", err)
 	health.RateLimitREST = c.lastRESTRate.Load()
@@ -3032,13 +3029,15 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 	return dashboard.Result{Health: health}
 }
 
-// mapUnknownError swaps the raw error text for the mapped wording when the
-// failure stayed unclassified, so request addresses and reply text never
-// reach a client. The callers log the underlying error.
-func mapUnknownError(h *dashboard.ForgeHealth) {
-	if h.ErrorKind == dashboard.ForgeErrorUnknown {
-		h.Error = dashboard.HumanizeForgeError(h.ErrorKind)
+// mapHealthError swaps the raw error text for the mapped wording for every
+// kind, so request addresses, usernames and reply text never reach a client.
+// An upstream failure keeps the status line upstreamHealth wrote, which holds
+// neither. The callers log the underlying error.
+func mapHealthError(h *dashboard.ForgeHealth) {
+	if h.ErrorKind == dashboard.ForgeErrorUpstream && h.UpstreamStatus != 0 {
+		return
 	}
+	h.Error = dashboard.HumanizeForgeError(h.ErrorKind)
 }
 
 // upstreamHealth names the 5xx GitHub answered with, in the error and in
@@ -4464,7 +4463,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 			health.ErrorKind = apiErr.kind
 			upstreamHealth(&health, apiErr)
 		}
-		mapUnknownError(&health)
+		mapHealthError(&health)
 		health.RateLimitREST = c.lastRESTRate.Load()
 
 		return dashboard.Result{Health: health}.FailedBy(dashboard.FailedRequestListing, asClientError(err))

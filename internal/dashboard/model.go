@@ -541,9 +541,9 @@ var forgeErrorDetails = map[ForgeErrorKind]string{
 // HumanizeForgeError returns forgeErrorDetails' sentence for kind, or a
 // generic fallback for ForgeErrorUnknown and any kind this map hasn't
 // been taught yet — never the underlying error's own text. The real
-// error is still logged server-side (see GenericSource.Fetch's own
-// slog.Warn call) for whoever operates this instance; it just never
-// reaches a client.
+// error is still logged server-side by each source (GenericSource.Fetch,
+// and the GitHub client's unreachableResult and fetchPublicViaREST) for
+// whoever operates this instance; it just never reaches a client.
 func HumanizeForgeError(kind ForgeErrorKind) string {
 	if msg, ok := forgeErrorDetails[kind]; ok {
 		return msg
