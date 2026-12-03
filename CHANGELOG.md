@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.150.3](https://github.com/alrayyes/forge-dashboard/compare/v9.150.2...v9.150.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** send and watch a Forgejo job's attempt number ([#5619](https://github.com/alrayyes/forge-dashboard/issues/5619)) ([b21d759](https://github.com/alrayyes/forge-dashboard/commit/b21d7593da3583fe3ba6893c50d59d755e3dd4f8))
+
 ## [9.150.2](https://github.com/alrayyes/forge-dashboard/compare/v9.150.1...v9.150.2) (2026-12-03)
 
 
