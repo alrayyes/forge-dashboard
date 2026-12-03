@@ -205,8 +205,9 @@ first; the details dialog's footer builds its own until the dialog moves. It
 keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
 because the Cancel it swaps with is still built by the board, which finds the
 focus across that swap. The Renovate rebase request and its cancel are the
-second, one component in the action bar or the status block's fix slot. The two
-trade places in it, so the element and the focus on it stay.
+second, one component in the action bar or the status block's fix slot. Where
+the two trade places in one slot, the element and the focus on it stay. Across
+slots the board still finds the focus, by `data-focus-slot`.
 
 ### Forge-agnostic
 
