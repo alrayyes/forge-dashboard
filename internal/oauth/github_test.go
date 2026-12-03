@@ -518,10 +518,13 @@ func TestGitHub_Disconnect_ClosingTheDefaultTransportDoesNotLoseTheRevocation(t 
 	gh := newFakeGitHub(t)
 	conn, store := linkedGitHub(t, gh, time.Now().Add(time.Hour))
 	returned := make(chan struct{})
+	// What PutIdleConn was told, once per call.
+	pooled := make(chan error, 1)
 	ctx := httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{
 		// Runs between the connection going idle and the answer being handed
 		// over. A lost answer lets Disconnect return and ends the wait early.
-		PutIdleConn: func(error) {
+		PutIdleConn: func(err error) {
+			pooled <- err
 			http.DefaultTransport.(*http.Transport).CloseIdleConnections()
 			select {
 			case <-returned:
@@ -538,6 +541,9 @@ func TestGitHub_Disconnect_ClosingTheDefaultTransportDoesNotLoseTheRevocation(t 
 
 	require.NoError(t, err)
 	assert.Len(t, gh.grantCalls(), 1)
+	// Without this the test would pass having closed nothing.
+	require.Len(t, pooled, 1, "the connection never went idle")
+	require.NoError(t, <-pooled)
 }
 
 func TestGitHub_Disconnect_RevokesWithAFreshTokenWhenTheStoredOneExpired(t *testing.T) {
