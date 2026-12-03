@@ -26,7 +26,13 @@ export type DownForge = {
   // How the last refresh that asked or missed this forge went wrong, as the
   // server reports it (#4977). Absent from a server that doesn't send it.
   failure?: ForgeFailure;
+  // How many repositories still show earlier data, and the newest read of any
+  // of them since (#5644). Each is absent when the server doesn't say.
+  staleRepoCount?: number;
+  freshestReadAt?: string;
 };
+
+export type SharedFailure = Schema<'SharedFailure'>;
 
 export type ForgeFailure = Schema<'ForgeFailure'>;
 
@@ -52,6 +58,15 @@ export type BannerCopy = {
   incident?: string;
   // Per forge that carries a failure; none when no forge does.
   details?: FailureDetails[];
+  // Said when the server reports that every forge failing together looks like
+  // this side's fault (#5641).
+  local?: string;
+  // The signals behind it, in plain words, for the details; present with
+  // `local`.
+  shared?: string[];
+  // Per forge, how much data is older and when the freshest read was; absent
+  // when the server sent neither fact (#5644).
+  older?: string[];
   // The detail cut around the relative age, so the page can tick that part
   // alone (#3745): before + text + after is the detail.
   age?: { since: string; before: string; text: string; after: string };
@@ -108,6 +123,25 @@ const HOW: Record<NonNullable<ForgeFailure['fault']>, string> = {
   tls: 'The secure handshake failed',
   resources: 'This machine ran short of files, memory or ports',
 };
+
+const SIGNAL: Record<SharedFailure['signals'][number], string> = {
+  deadline: 'A refresh got no answer in time or was not asked',
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
+function olderOf(f: DownForge, fmt: Format): string | undefined {
+  const parts = [
+    f.staleRepoCount
+      ? `${f.staleRepoCount} ${f.staleRepoCount === 1 ? 'repository shows' : 'repositories show'} older data.`
+      : '',
+    f.freshestReadAt
+      ? `The freshest read was ${fmt.time(f.freshestReadAt)}.`
+      : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? `${f.label}: ${parts.join(' ')}` : undefined;
+}
 
 function detailsOf(f: DownForge, fmt: Format): FailureDetails | undefined {
   const x = f.failure;
@@ -167,7 +201,11 @@ function statusLinkOf(down: DownForge[]): BannerCopy['statusLink'] {
     : undefined;
 }
 
-export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
+export function bannerCopy(
+  down: DownForge[],
+  fmt: Format,
+  sharedFailure?: SharedFailure,
+): BannerCopy {
   // In the order the forge list has them, as the toolbar does. A forge the list
   // lacks goes last; the sort is stable, so those keep the order given.
   const rank = (f: DownForge) => {
@@ -195,8 +233,22 @@ export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
   const details = ordered
     .map((f) => detailsOf(f, fmt))
     .filter((d): d is FailureDetails => !!d);
+  const local = sharedFailure?.looksLocal === true;
+  const older = ordered
+    .map((f) => olderOf(f, fmt))
+    .filter((o): o is string => !!o);
   return {
     headline,
+    local: local
+      ? // The fact covers every configured forge, and the banner may name
+        // fewer (one held by its rate limit has its own banner), so it never
+        // names the forges it shows.
+        ordered.length === 1
+        ? 'This looks like a problem on this side, not at the forges.'
+        : 'This looks like a problem on this side, not at the forges. They most likely share one cause.'
+      : undefined,
+    shared: local ? sharedFailure.signals.map((s) => SIGNAL[s]) : undefined,
+    older: older.length > 0 ? older : undefined,
     details: details.length > 0 ? details : undefined,
     detail: before + text + after,
     age: oldest ? { since: oldest, before, text, after } : undefined,
@@ -207,7 +259,14 @@ export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
 
 type ForgeEntry = StartingHealth &
   Partial<
-    Pick<Schema<'ForgeHealth'>, 'error' | 'upstreamStatus' | 'failure'>
+    Pick<
+      Schema<'ForgeHealth'>,
+      | 'error'
+      | 'upstreamStatus'
+      | 'failure'
+      | 'staleRepoCount'
+      | 'freshestReadAt'
+    >
   > & {
     providerStatus?: ProviderStatus;
   };
@@ -234,6 +293,8 @@ export function downForges(
       startupGap: isStartupGap(f, page.recentlyStarted),
       providerStatus: f.providerStatus,
       failure: f.failure,
+      staleRepoCount: f.staleRepoCount,
+      freshestReadAt: f.freshestReadAt,
       // A forge that answered with a 5xx is not unreachable, so it says what it
       // answered (#3527).
       upstreamError:

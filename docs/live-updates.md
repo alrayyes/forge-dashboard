@@ -289,8 +289,9 @@ restart the saved rows count as old, one per saved repository. A forge that
 isn't stale has neither fact, and neither has one that only holds rows for a
 slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
 installations fail, the forge still answers and carries `failedInstallations`
-instead, so there is no `staleSince` and no count. The page doesn't show these
-yet.
+instead, so there is no `staleSince` and no count. The unreachable banner says,
+per forge, how many repositories show older data and when the freshest read was,
+and leaves out whichever fact is absent.
 
 When every forge has a `failure` and they were recorded within three minutes of
 each other, the dashboard response also carries `sharedFailure`, so a page can
@@ -302,6 +303,9 @@ the dashboard response. `signals` lists what points at this server's side:
 `resources`. `looksLocal` is true only when every forge's failure carries one.
 It says "looks": a shared timeout can still be a network path outside the host.
 Like `fault`, it is read from the classified failure, never from error text.
+When `looksLocal` is true the unreachable banner says the problem looks to be on
+this side rather than at the forges, and lists the signals under **Details**.
+Without it, or when it is false, the banner says nothing extra.
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as

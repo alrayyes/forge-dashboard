@@ -3,7 +3,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import { setTimezoneSetting } from '../../time.svelte.js';
 import UnreachableBanner from './UnreachableBanner.svelte';
-import type { DownForge } from './unreachable-banner.js';
+import type { DownForge, SharedFailure } from './unreachable-banner.js';
 
 // The banner that says a forge is unreachable, as the page redraws it: it hands
 // over a new list every second. The states a reader sees are stories.
@@ -18,7 +18,7 @@ const github: DownForge = {
   staleSince: '2026-01-01T06:28:00Z',
 };
 
-function draw(first: DownForge[]) {
+function draw(first: DownForge[], shared?: SharedFailure) {
   const held = new SvelteMap<string, unknown>([
     ['down', first],
     ['earlier', false],
@@ -33,6 +33,7 @@ function draw(first: DownForge[]) {
         get down() {
           return held.get('down') as DownForge[];
         },
+        shared,
         get earlier() {
           return held.get('earlier') as boolean;
         },
@@ -260,4 +261,37 @@ test('a redraw that says the same writes nothing into the details', () => {
   show([{ ...failed }]);
 
   expect(written()).toEqual([]);
+});
+
+test('says the problem looks local, with the signals in the details, only when the server says so', () => {
+  const two: DownForge[] = [
+    github,
+    { ...github, forge: 'forgejo', label: 'Forgejo' },
+  ];
+  const local = draw(two, { looksLocal: true, signals: ['dns', 'timeout'] });
+
+  expect(local.words()).toContain(
+    'This looks like a problem on this side, not at the forges.',
+  );
+  const details = local
+    .banner()
+    ?.querySelector('details') as HTMLDetailsElement;
+  const text = details.textContent?.replace(/\s+/g, ' ');
+  expect(text).toContain('The name did not resolve');
+  expect(text).toContain('No answer in time');
+
+  const quiet = draw(two, { looksLocal: false, signals: ['dns'] });
+  expect(quiet.words()).not.toContain('this side');
+  expect(quiet.banner()?.querySelector('details')).toBeNull();
+});
+
+test('says how many repositories show older data and the freshest read, only when sent', () => {
+  const { words } = draw([
+    { ...github, staleRepoCount: 3, freshestReadAt: '2026-01-01T07:30:00Z' },
+  ]);
+
+  expect(words()).toMatch(
+    /GitHub: 3 repositories show older data\. The freshest read was .+\./,
+  );
+  expect(draw([github]).words()).not.toContain('older data');
 });

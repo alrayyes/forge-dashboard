@@ -167,6 +167,7 @@
     computeRateLimitAlerts,
     type DownForge,
     downForges,
+    type SharedFailure,
     type BannerError,
     EarlierDataNotice,
     ErrorBanner,
@@ -508,6 +509,7 @@
         Schema<"Dashboard">,
         | "readIntervalSeconds"
         | "recentlyStarted"
+        | "sharedFailure"
         | "openIssueCount"
         | "firstRefreshDone"
         | "settingsHiddenIssueCount"
@@ -653,6 +655,7 @@
   // The forges the unreachable banner names, and whether rows of one of them are
   // marked as earlier data.
   let bannerForges = $state.raw<DownForge[]>([]);
+  let bannerShared = $state.raw<SharedFailure | undefined>(undefined);
   let bannerEarlier = $state(false);
   // The forges the earlier-data notice names: those the banner doesn't.
   let noticeList = $state.raw<NoticeForge[]>([]);
@@ -9774,6 +9777,7 @@
 
     function renderUnreachableBanner() {
       // A new list each time, so the banner's age counts.
+      bannerShared = dashboard.sharedFailure;
       bannerForges = downForges(dashboard.forges, {
         recentlyStarted: dashboard.recentlyStarted,
         readOnly: new Set(
@@ -10645,6 +10649,7 @@
   </div>
   <UnreachableBanner
     down={bannerForges}
+    shared={bannerShared}
     earlier={bannerEarlier}
     ago={relativeTime}
     onretry={retryRefresh}
