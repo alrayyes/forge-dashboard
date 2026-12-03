@@ -193,26 +193,38 @@ func TestAggregator_AFailedReadSaysWhatWasAskedAndTheFault(t *testing.T) {
 	}
 }
 
-// A read that says nothing of its request is a failure of the whole refresh.
+// A deadline or a skipped pass has no response to class, so it carries no
+// request or fault of a read that is still running and may fail later.
+func TestAggregator_ADeadlineAndASkippedPassHaveNoFault(t *testing.T) {
+	t.Parallel()
+
+	agg, src, timers := slowForge(t)
+	src.mu.Lock()
+	src.failed = &dashboard.RequestFailure{Request: dashboard.FailedRequestListing, Fault: dashboard.FaultTimeout}
+	src.mu.Unlock()
+
+	missOnce(t, agg, src, timers)
+	for _, path := range []dashboard.FetchPath{dashboard.FetchPathDeadline, dashboard.FetchPathSkipped} {
+		failure := health(agg.Get(), dashboard.ForgeGitHub).Failure
+		require.NotNil(t, failure)
+		assert.Equal(t, path, failure.Path)
+		assert.Equal(t, dashboard.FailedRequestRefresh, failure.Request)
+		assert.Empty(t, failure.Fault)
+
+		agg.Refresh(t.Context())
+	}
+}
+
+// A source that fails without saying what it asked is a failure of the whole
+// refresh, never an empty request.
 func TestAggregator_AFailedReadWithNoRequestIsTheWholeRefresh(t *testing.T) {
 	t.Parallel()
 
 	agg := dashboard.NewAggregator([]dashboard.Source{&reporting{failed: &dashboard.RequestFailure{Fault: dashboard.FaultTimeout}}})
 	agg.Refresh(t.Context())
 
-	assert.Equal(t, dashboard.FailedRequestRefresh, health(agg.Get(), dashboard.ForgeGitHub).Failure.Request)
-}
-
-// A deadline or a skipped pass has no response to class, so it carries no
-// fault whatever the late read might have said.
-func TestAggregator_ADeadlineHasNoFault(t *testing.T) {
-	t.Parallel()
-
-	agg, src, timers := slowForge(t)
-	missOnce(t, agg, src, timers)
-
 	failure := health(agg.Get(), dashboard.ForgeGitHub).Failure
 	require.NotNil(t, failure)
 	assert.Equal(t, dashboard.FailedRequestRefresh, failure.Request)
-	assert.Empty(t, failure.Fault)
+	assert.Equal(t, dashboard.FaultTimeout, failure.Fault)
 }

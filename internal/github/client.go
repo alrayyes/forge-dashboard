@@ -2705,7 +2705,7 @@ func (c *Client) fetchAppRepos(ctx context.Context, since *time.Time, listed []*
 	if candidates == nil {
 		var err error
 		if candidates, err = c.listAppRepos(ctx); err != nil {
-			return nil, nil, err
+			return nil, nil, inRequest(dashboard.FailedRequestListing, err)
 		}
 	}
 
@@ -2715,6 +2715,12 @@ func (c *Client) fetchAppRepos(ctx context.Context, since *time.Time, listed []*
 // fetchRepoBatches fetches the pull requests, issues and default branch of the
 // candidate repos in aliased batches of appRepoBatchSize.
 func (c *Client) fetchRepoBatches(ctx context.Context, candidates []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
+	repos, rateLimit, err := c.fetchRepoBatchesUntagged(ctx, candidates, since)
+
+	return repos, rateLimit, inRequest(dashboard.FailedRequestQuerying, err)
+}
+
+func (c *Client) fetchRepoBatchesUntagged(ctx context.Context, candidates []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	var repos []graphqlRepo
 	var rateLimit *dashboard.RateLimit
 	for start := 0; start < len(candidates); start += appRepoBatchSize {
@@ -3245,7 +3251,7 @@ func (c *Client) fetchPlanned(ctx context.Context, plan *refreshPlan, since *tim
 	case plan.partial():
 		repos, rateLimit, err := c.fetchNamedRepos(ctx, plan.changed, since)
 
-		return repos, cmp.Or(rateLimit, plan.rateLimit), err
+		return repos, cmp.Or(rateLimit, plan.rateLimit), inRequest(dashboard.FailedRequestQuerying, err)
 	case c.appAuthenticated:
 		var listed []*ghsdk.Repository
 		if plan != nil {
@@ -3254,19 +3260,12 @@ func (c *Client) fetchPlanned(ctx context.Context, plan *refreshPlan, since *tim
 
 		return c.fetchAppRepos(ctx, since, listed)
 	default:
-		return c.fetchTokenRepos(ctx, since)
-	}
-}
+		// One viewer query lists and queries together, so a failure of it is
+		// called a listing: the repositories could not be read at all.
+		repos, rateLimit, err := c.fetchTokenRepos(ctx, since)
 
-// listingFailed is the Result of a repository read that failed: a partial plan
-// reads only the repositories that changed, so it was querying them.
-func (c *Client) listingFailed(plan *refreshPlan, err error) dashboard.Result {
-	request := dashboard.FailedRequestListing
-	if plan.partial() {
-		request = dashboard.FailedRequestQuerying
+		return repos, rateLimit, inRequest(dashboard.FailedRequestListing, err)
 	}
-
-	return c.unreachableResult(err).FailedBy(request, asClientError(err))
 }
 
 func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
@@ -3286,7 +3285,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 
 	repos, rateLimit, err := c.fetchPlanned(ctx, plan, since)
 	if err != nil {
-		return c.listingFailed(plan, err)
+		return c.unreachableResult(err).FailedBy(requestOf(err), asClientError(err))
 	}
 	// A successful poll that discovers zero repos is exactly how #625
 	// shipped invisible: HTTP 200, no GraphQL errors, Reachable: true,
@@ -5389,4 +5388,38 @@ func editedByOthers(p graphqlPullRequest) bool {
 // pull request author "dependabot" but its commits "dependabot[bot]".
 func botSlug(login string) string {
 	return strings.TrimSuffix(strings.ToLower(login), "[bot]")
+}
+
+// requestError says which request an error came from. It is tagged where the
+// request is made, since only there is it known whether the repositories were
+// being listed or queried (#4977).
+type requestError struct {
+	request dashboard.FailedRequest
+	err     error
+}
+
+func (e *requestError) Error() string { return e.err.Error() }
+func (e *requestError) Unwrap() error { return e.err }
+
+// inRequest tags err with the request it came from, and leaves nil and an
+// error that is already tagged as they are.
+func inRequest(request dashboard.FailedRequest, err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, tagged := errors.AsType[*requestError](err); tagged {
+		return err
+	}
+
+	return &requestError{request: request, err: err}
+}
+
+// requestOf is the request err was tagged with, the whole refresh when it
+// wasn't.
+func requestOf(err error) dashboard.FailedRequest {
+	if tagged, ok := errors.AsType[*requestError](err); ok {
+		return tagged.request
+	}
+
+	return dashboard.FailedRequestRefresh
 }
