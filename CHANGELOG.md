@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.38](https://github.com/alrayyes/forge-dashboard/compare/v9.149.37...v9.149.38) (2026-12-03)
+
+
+### Bug Fixes
+
+* **github:** read head checks 25 commits to a query ([#5550](https://github.com/alrayyes/forge-dashboard/issues/5550)) ([823a006](https://github.com/alrayyes/forge-dashboard/commit/823a006de5a4c48bf5a9924894ea9bdb2683aa30)), closes [#5546](https://github.com/alrayyes/forge-dashboard/issues/5546)
+
 ## [9.149.37](https://github.com/alrayyes/forge-dashboard/compare/v9.149.36...v9.149.37) (2026-12-03)
 
 
