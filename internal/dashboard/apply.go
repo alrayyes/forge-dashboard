@@ -46,6 +46,10 @@ type board struct {
 	// lastGood is when each forge last fetched successfully, so a failed
 	// refresh can carry its data over and say how old it is (#922).
 	lastGood map[Forge]time.Time
+	// freshest is when a scoped read last read a whole repo of each forge, for
+	// FreshestReadAt. A later failure of the forge starts from its own
+	// StaleSince, so an older entry here never shows.
+	freshest map[Forge]time.Time
 	// failStreak counts each forge's consecutive failed fetches
 	// (ForgeFailureThreshold).
 	failStreak map[Forge]int
@@ -70,6 +74,7 @@ func newBoard() board {
 		fullSeq:      make(map[Forge]uint64),
 		unread:       make(map[repoKey]unreadRepo),
 		lastGood:     make(map[Forge]time.Time),
+		freshest:     make(map[Forge]time.Time),
 		failStreak:   make(map[Forge]int),
 		settled:      make(map[string]settledRemoval),
 		settleWindow: defaultSettleWindow,
@@ -85,6 +90,7 @@ func (b board) clone() board {
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
 	b.lastGood = maps.Clone(b.lastGood)
+	b.freshest = maps.Clone(b.freshest)
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
 
@@ -276,6 +282,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyFact(c, at)
 	}
 	next.dropHeld(at, func(heldFact) bool { return false })
+	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
 }
@@ -691,6 +698,9 @@ func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *
 // the repos whose pull requests, issues and default branch were all read.
 func (b *board) finishScoped(forge Forge, fetched map[string]bool, at time.Time) {
 	b.snap.Repos = withoutStale(b.snap.Repos, forge, fetched)
+	if len(fetched) > 0 {
+		b.freshest[forge] = at.UTC()
+	}
 	forges, changed := clearMarkWhenFresh(b.snap.Forges, b.snap.Repos, forge)
 	if changed {
 		// Every repo on show is current as of now, so the next failed full

@@ -6838,6 +6838,25 @@ components:
             runs on up to that limit, and the forge is not asked again
             meanwhile. A client can say "unreachable, showing
             data from 3 minutes ago".
+        staleRepoCount:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the forge's repositories still show an earlier answer
+            (those whose own `staleSince` is set), while `staleSince` is set.
+            The rest were read since, by a webhook refresh. Omitted with
+            `staleSince`, so it never reads 0.
+        freshestReadAt:
+          type: string
+          format: date-time
+          description: |
+            When anything of the forge last read fine: the newest of
+            `staleSince` and the last read of a single repository since, by a
+            webhook refresh. It is `staleSince` itself when no repository has
+            been read since. Set with `staleRepoCount`, and omitted with it.
+            With both a client can say "3 of 40 repositories are from 11:00,
+            the rest are current". Worked out from a repository's read, never
+            from an error.
         error:
           type: string
           description: >-
