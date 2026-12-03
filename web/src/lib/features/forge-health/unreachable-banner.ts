@@ -240,8 +240,11 @@ export function bannerCopy(
   return {
     headline,
     local: local
-      ? ordered.length === 1
-        ? `This looks like a problem on this side, not at ${ordered[0].label}.`
+      ? // The fact covers every configured forge, and the banner may name
+        // fewer (one held by its rate limit has its own banner), so it never
+        // names the forges it shows.
+        ordered.length === 1
+        ? 'This looks like a problem on this side, not at the forges.'
         : 'This looks like a problem on this side, not at the forges. They most likely share one cause.'
       : undefined,
     shared: local ? sharedFailure.signals.map((s) => SIGNAL[s]) : undefined,

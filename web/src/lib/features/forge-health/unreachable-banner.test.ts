@@ -395,9 +395,9 @@ describe('bannerCopy', () => {
       );
     });
 
-    test('names the forge when only one is down', () => {
+    test('does not name a forge when only one is shown, since the fact covers all of them', () => {
       expect(bannerCopy([gh], fmt, shared(true, ['dns'])).local).toBe(
-        'This looks like a problem on this side, not at GitHub.',
+        'This looks like a problem on this side, not at the forges.',
       );
     });
 
