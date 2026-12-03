@@ -380,9 +380,14 @@ The pull request query asks GitHub for counts only, because the checks of every
 head would pass GitHub's limit of 500,000 nodes on one query. A head with a
 [replaced run](#replaced-cancelled-runs) or a
 [repeated status](#statuses-that-repeat-a-check-run) to look for has its first
-100 checks asked for in one extra GraphQL query, which covers up to 100 commits.
-A head with both is read once. The query costs the same points as any other
-GraphQL request.
+100 checks asked for in an extra GraphQL query, which covers up to 25 commits.
+A head with both is read once. So a refresh that has 100 such heads to read, as
+the first one after a restart can, sends 4 extra requests, and 101 heads take 5.
+Each query costs the same points as any other GraphQL request.
+
+The queries are that small because GitHub gives up on larger ones. With about 38
+checks on each head, 25 heads were answered in under 4 seconds and 50 in 7 to 8,
+most queries for 75 failed, and 100 always came back `502` or `504`.
 
 The query asks for the commit's counts too, and its answer is kept only when
 they are the ones the pull request query gave. When they differ, as when a
@@ -391,10 +396,10 @@ kept answer stands until the commit's check run or status counts change, so a
 refresh where no such head has new counts sends no extra request, with the
 exceptions below. The answers are held in memory, so each such head is read
 again after a restart. A change that leaves every count as it was isn't seen
-until one moves. A lookup that fails leaves the row as GitHub gave it and is
-tried again at the next read. One thing outlives it: while the check run
-counts stand, runs already found to be replaced stay off the row, as a status
-can't change that answer.
+until one moves. A lookup that fails leaves the rows of the commits it asked for
+as GitHub gave them, and only those are tried again at the next read. One thing
+outlives it: while the check run counts stand, runs already found to be replaced
+stay off the row, as a status can't change that answer.
 
 A refresh where no head has new counts can still read some again, in two
 cases. Every head with something to look for is kept in one cache of 2000

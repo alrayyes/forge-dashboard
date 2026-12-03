@@ -51,6 +51,11 @@ const headChecksQuery = `query($ids: [ID!]!) {
   }
 }`
 
+// headChunkSize is how many commits one headChecksQuery asks about. GitHub
+// answered 25 heads of about 38 checks in under 4 seconds and 50 in 7 to 8,
+// close to its time limit; 100 always came back 502 or 504.
+const headChunkSize = 25
+
 // headChecksMax bounds the cache. Reaching it empties it, which costs one
 // more read per head that still needs one.
 const headChecksMax = 2000
@@ -176,7 +181,7 @@ func (h openHead) apply(answer headAnswer) {
 // settleHeadChecks takes the cancelled runs a later run replaced out of each
 // pull request's head rollup, and notes on it the statuses that repeat a check
 // run, before anything reads its counts. Only a head that may hold either is
-// looked up, up to suiteChunkSize commits to a query, and only again once its
+// looked up, up to headChunkSize commits to a query, and only again once its
 // counts change. A failed read leaves the rollup as GitHub gave it, less the
 // runs already known to be replaced while the check run counts stand.
 func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest) {
@@ -236,7 +241,7 @@ type headRead struct {
 // read is logged and leaves its commits out.
 func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headRead {
 	out := make(map[string]headRead, len(ids))
-	for chunk := range slices.Chunk(ids, suiteChunkSize) {
+	for chunk := range slices.Chunk(ids, headChunkSize) {
 		var resp struct {
 			Nodes []struct {
 				ID                string             `json:"id"`

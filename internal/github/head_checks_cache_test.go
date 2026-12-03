@@ -370,24 +370,25 @@ func passedByNumber(t *testing.T, client *github.Client) map[int]int {
 func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	t.Parallel()
 
-	ids := make([]string, 250)
+	ids := make([]string, 100)
 	for i := range ids {
 		ids[i] = fmt.Sprintf("C_%d", i)
 	}
-	srv := &manyHeadsServer{ids: ids, failFrom: "C_100"}
+	srv := &manyHeadsServer{ids: ids, failFrom: "C_25"}
 	client := srv.start(t)
 
 	first := passedByNumber(t, client)
 
-	require.Len(t, first, 250)
+	require.Len(t, first, 100)
 	for number, passed := range first {
 		want := 1
-		if number > 100 && number <= 200 {
+		if number > 25 && number <= 50 {
 			want = 2 // its read failed, so the repeat stays counted
 		}
 		assert.Equal(t, want, passed, "pull request %d", number)
 	}
-	assert.Equal(t, [][]string{ids[:100], ids[100:200], ids[200:]}, srv.asked)
+	// GitHub answers 502 or 504 for 100 large heads in one query.
+	assert.Equal(t, [][]string{ids[:25], ids[25:50], ids[50:75], ids[75:]}, srv.asked)
 
 	srv.failFrom, srv.asked = "", nil
 	second := passedByNumber(t, client)
@@ -395,7 +396,7 @@ func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	for number, passed := range second {
 		assert.Equal(t, 1, passed, "pull request %d", number)
 	}
-	assert.Equal(t, [][]string{ids[100:200]}, srv.asked)
+	assert.Equal(t, [][]string{ids[25:50]}, srv.asked)
 }
 
 func TestPullRequestRows_AHeadTwoPullRequestsShareIsAskedForOnce(t *testing.T) {
