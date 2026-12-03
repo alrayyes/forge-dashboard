@@ -68,8 +68,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `ForgeHealthBar.svelte` draws the chips and the one live region that says each
   forge's state, whose words are `health-announcement.ts`.
   `UnreachableBanner.svelte` draws the banner for the forges that are down,
-  which `unreachable-banner.ts` picks and words. The earlier-data notice, the
-  rate limit banner and the error banner are still built by the page.
+  which `unreachable-banner.ts` picks and words. `EarlierDataNotice.svelte`
+  draws the notice about marked rows for a forge that banner doesn't cover, told
+  what by `notice-forges.ts`. The rate limit banner and the error banner are
+  still built by the page.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

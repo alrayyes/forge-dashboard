@@ -165,7 +165,10 @@
   import {
     type DownForge,
     downForges,
+    EarlierDataNotice,
     ForgeHealthBar,
+    type NoticeForge,
+    noticeForges,
     UnreachableBanner,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -300,7 +303,6 @@
   } from "#lib/row-claim.js";
   import {
     EARLIER_DATA_LABEL,
-    earlierDataNotice,
     earlierForges,
     isEarlierData,
   } from "#lib/earlier-data.js";
@@ -640,6 +642,8 @@
   // marked as earlier data.
   let bannerForges = $state.raw<DownForge[]>([]);
   let bannerEarlier = $state(false);
+  // The forges the earlier-data notice names: those the banner doesn't.
+  let noticeList = $state.raw<NoticeForge[]>([]);
   // The page's own code reads and measures straight after it says something, so
   // what Svelte has waiting is drawn now. A fault in that is reported, and does
   // not stop the page (#5265).
@@ -9573,16 +9577,6 @@
     // ---- unreachable-forge banner (#1199, #3719) ----
     // features/forge-health draws it. The toolbar draws no chip for a forge it
     // names. A forge held back by its rate limit has that banner instead.
-    // Keeps the earlier-data notice's age counting between redraws (#3745).
-    function tickEarlierDataAge() {
-      for (const age of document.querySelectorAll<HTMLElement>(
-        "#earlier-data-notice .unreachable-banner-age",
-      )) {
-        if (!age.dataset.since) continue;
-        const next = relativeTime(age.dataset.since);
-        if (age.textContent !== next) age.textContent = next;
-      }
-    }
 
     // Says once, above the list, what the marked rows are (#5127). The
     // unreachable banner already names a forge that is down, so it takes one
@@ -9595,42 +9589,13 @@
       if (!document.getElementById("pr-rows")) return;
       const kinds = earlierForges(prShown.items, dashboard.forges);
       const inBanner = bannerForges.map((f) => f.forge);
-      const covered = kinds.some((kind) => inBanner.includes(kind));
-      const others = kinds.filter((kind) => !inBanner.includes(kind));
-      bannerEarlier = covered;
+      bannerEarlier = kinds.some((kind) => inBanner.includes(kind));
+      // A new list each time, so the notice's age counts.
+      noticeList = noticeForges(
+        kinds.filter((kind) => !inBanner.includes(kind)),
+        dashboard.forges,
+      );
       drawNow();
-
-      const existing = document.getElementById("earlier-data-notice");
-      if (others.length === 0) {
-        existing?.remove();
-        return;
-      }
-      const forges = others.map((kind) => ({
-        label: forgeLabelOf(kind),
-        staleSince: dashboard.forges
-          .filter((f) => f.forge === kind)
-          .flatMap((f) => (f.staleSince ? [f.staleSince] : []))
-          .sort((a, b) => Date.parse(a) - Date.parse(b))[0],
-      }));
-      // Redrawn only when it would say something else, so a screen reader
-      // hears it once.
-      const signature = JSON.stringify([forges, covered]);
-      if (existing?.dataset.signature === signature) return;
-      const notice = el("div", "earlier-data-notice");
-      notice.id = "earlier-data-notice";
-      notice.dataset.signature = signature;
-      notice.setAttribute("role", "status");
-      const copy = earlierDataNotice(forges, relativeTime, covered);
-      notice.append(copy.before);
-      if (copy.age) {
-        const age = el("span", "unreachable-banner-age", copy.age.text);
-        age.setAttribute("aria-live", "off");
-        age.dataset.since = copy.age.since;
-        notice.append(age);
-      }
-      notice.append(copy.after);
-      if (existing) existing.replaceWith(notice);
-      else document.querySelector(".filter-bar")?.before(notice);
     }
 
     function renderUnreachableBanner() {
@@ -9851,7 +9816,6 @@
       // Cheap to call unconditionally — it removes and, only if there's
       // still something exhausted, redraws a handful of rows.
       renderRateLimitBanner();
-      tickEarlierDataAge();
     }, 1000);
 
     function showError(message: string, onRetry?: () => void) {
@@ -10673,6 +10637,11 @@
     earlier={bannerEarlier}
     ago={relativeTime}
     onretry={retryRefresh}
+  />
+  <EarlierDataNotice
+    forges={noticeList}
+    besideBanner={bannerEarlier}
+    ago={relativeTime}
   />
   <div
     class="filter-bar"

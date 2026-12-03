@@ -3648,18 +3648,6 @@ select.col-filter {
   top: 60px;
 }
 
-/* Said once above the list for the rows marked Earlier data (#5127). */
-.earlier-data-notice {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.875rem;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
 .rate-limit-banner-row {
   display: flex;
   align-items: baseline;
