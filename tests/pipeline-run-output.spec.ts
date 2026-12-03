@@ -713,9 +713,10 @@ test.describe('a check run output in the pipeline dialog', () => {
 async function openBranchFailure(
   page: Page,
   log?: (jobId: number) => Promise<void>,
+  forge: 'github' | 'forgejo' = 'github',
 ) {
   const row = (failed: number) => ({
-    forge: 'github',
+    forge,
     fullName: 'acme/auth-service',
     url: 'https://example.com/acme/auth-service',
     branch: 'main',
@@ -779,7 +780,7 @@ async function openBranchFailure(
     await pushStream(page, { mainBranchPage: body() });
     await pushChecks(
       page,
-      { kind: 'main_branch', forge: 'github', fullName: 'acme/auth-service' },
+      { kind: 'main_branch', forge, fullName: 'acme/auth-service' },
       list(),
     );
   };
@@ -909,31 +910,38 @@ test.describe('a rerun gives a failed check a new job', () => {
     await expect(field).toHaveCount(0);
   });
 
-  test('a Forgejo job rerun that changes only the job attempt clears the field and reads the new attempt (#5606)', async ({
+  test('a Forgejo job rerun that changes only the job attempt reads the new attempt in the output panel (#5606)', async ({
     page,
   }) => {
-    await refuseClipboard(page);
     const asked: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/api/v1/checks/log')) asked.push(r.url());
     });
-    const { dialog, state, poll, rerunJobAttempt } =
-      await openBranchFailure(page);
+    const { dialog, state, poll, rerunJobAttempt } = await openBranchFailure(
+      page,
+      undefined,
+      'forgejo',
+    );
     state.jobAttempt = 1;
     await poll();
-    await dialog.getByRole('button', { name: 'Copy output: build' }).click();
-    const field = dialog.getByRole('textbox', {
-      name: 'Output to copy: build',
+    const toggle = dialog.getByRole('button', {
+      name: 'Show full output: build',
     });
-    await expect(field).toHaveValue('log of job 9\n');
+    await toggle.click();
+    await expect(dialog.getByText('log of job 9')).toBeVisible();
+    expect(asked.at(-1)).toContain('forge=forgejo');
     expect(asked.at(-1)).toContain('attempt=1');
 
     await rerunJobAttempt();
 
-    await expect(field).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Copy output: build' }).click();
-    await expect(field).toHaveValue('log of job 9\n');
-    expect(asked.at(-1)).toContain('attempt=2');
+    // An open panel keeps what it read; closing and opening it reads the new
+    // attempt.
+    await dialog.getByRole('button', { name: 'Hide output: build' }).click();
+    await dialog
+      .getByRole('button', { name: 'Show full output: build' })
+      .click();
+    await expect.poll(() => asked.at(-1)).toContain('attempt=2');
+    await expect(dialog.getByText('log of job 9')).toBeVisible();
     const results = await new AxeBuilder({ page })
       .include('#pipeline-dialog')
       .analyze();
