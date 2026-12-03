@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.43](https://github.com/alrayyes/forge-dashboard/compare/v9.149.42...v9.149.43) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** count every check on a cancelled pill ([#5582](https://github.com/alrayyes/forge-dashboard/issues/5582)) ([2dfb2b3](https://github.com/alrayyes/forge-dashboard/commit/2dfb2b316b751cded795a6adce477366838bdd85))
+* **web:** keep a deep stacked row's repository name readable ([#5580](https://github.com/alrayyes/forge-dashboard/issues/5580)) ([e941a09](https://github.com/alrayyes/forge-dashboard/commit/e941a09f6ae7a6f45b916caf0c0013ea1973ac61))
+
 ## [9.149.42](https://github.com/alrayyes/forge-dashboard/compare/v9.149.41...v9.149.42) (2026-12-03)
 
 
