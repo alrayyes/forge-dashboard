@@ -172,6 +172,19 @@ has not reported it yet. Every other job of that run is dropped. Statuses that
 can't be read in full replace nothing, and a rerun that can't read them at all
 restarts nothing.
 
+For an event that posts no status, only the job says that an older run was run
+again after a newer one finished. A failed job no status points at is listed and
+open to a rerun when it is on a second or later attempt and that attempt started
+after every run that replaced its run had stopped. The same keeps it from a
+partly cancelled newer run that had stopped by then. To find such jobs without
+reading every older run, only a run that started after a newer run of its
+workflow and event had stopped is looked at, which is what Forgejo does to a
+finished run's start when it is rerun. That leaves a limit: a job rerun inside
+an older run that was still going doesn't move the run's start, so it stays
+dropped when the run had started before the newer one stopped. A job that is
+still going again is dropped until it fails, and a Forgejo with no route to read
+one job shows none of this.
+
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An
 older failed job goes, from the list and from a rerun, once a newer run of the
