@@ -393,8 +393,9 @@ down to about 183px. A row with nothing in the comment column, the action
 column or both does not keep the room for them: its other columns move
 to the arrow and its repository name and title take what is freed, the name
 first, up to the same cap as a wide list's. That row no longer lines up with
-rows that fill those columns, but rows that fill the same columns do. A row
-with a waiting chip, a note or an armed auto-merge keeps the list's columns.
+rows that fill those columns, but rows that fill the same columns do, and a
+live update that empties or fills one of them moves that row's pills across. A
+row with a waiting chip, a note or an armed auto-merge keeps the list's columns.
 A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
 the title, so a row that has one is taller and its pills stay centred on the

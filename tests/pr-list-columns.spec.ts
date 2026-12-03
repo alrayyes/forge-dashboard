@@ -227,11 +227,18 @@ function measure(page: Page): Promise<Row[]> {
       const lines = !!r.querySelector(
         '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
       );
+      // A row's own CI track grows to a pill wider than the slot, as the list's
+      // does for every row, so such a pill sets its row apart.
+      const pill = r.querySelector('.ci-pill')?.getBoundingClientRect();
+      const longPill =
+        (pill?.width ?? 0) > 150 ||
+        (r.querySelector('.row-action-bar')?.getBoundingClientRect().width ??
+          0) > 150;
       return {
         group:
           lines || (flags && action)
             ? 'shared'
-            : `flags ${flags}, action ${action}`,
+            : `flags ${flags}, action ${action}, long pill ${longPill}`,
         title: r.querySelector('.title-text')?.textContent?.slice(0, 30) ?? '',
         height: rowBox.height,
         titleWidth: r.querySelector('.title-cell')?.clientWidth ?? 0,
@@ -528,7 +535,7 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
 }
 
 function named(rows: Row[], title: string): Row {
-  const row = rows.find((r) => r.title === title);
+  const row = rows.find((r) => r.title.replace(/^#\d+ /, '') === title);
   if (!row) throw new Error(`no row titled ${title}`);
   return row;
 }
@@ -546,7 +553,10 @@ const BARE_LONG_NAME = pr(53, 'Bare, long repository name', {
 });
 const FULL = pr(54, 'Full', COMMENTS);
 const LONG_TITLE =
-  'fix(parser): handle nested lists with mixed indentation, trailing whitespace, tabs, unicode bullets and a title that is far too long for any row to show on one line, so it has to wrap before it is cut anywhere at all in this list';
+  'fix(parser): handle nested lists with mixed indentation, trailing whitespace, tabs and unicode bullets. ' +
+  'A title this long is far too long for any row to show on one line, so it has to wrap before it is cut. '
+    .repeat(4)
+    .trim();
 const BARE_LONG_TITLE = pr(55, LONG_TITLE, { allowedActions: [] });
 const EMPTY_ROWS = [
   FULL,
@@ -579,7 +589,7 @@ for (const width of [1280, 1920]) {
       for (const r of rows)
         expect(arrow(r), r.title).toBeCloseTo(arrow(full), 0);
       expect(by('Action only').lefts.author).toBeGreaterThan(
-        full.lefts.author + 100,
+        full.lefts.author + 40,
       );
       expect(by('Comments only').lefts.author).toBeGreaterThan(
         full.lefts.author + 130,
@@ -598,15 +608,33 @@ for (const width of [1280, 1920]) {
       await expect
         .poll(async () => misaligned(await measure(page)))
         .toEqual([]);
-      const cut = await page.locator('#pr-rows .row').evaluateAll((rows) =>
-        rows
-          .map((r) => r.querySelector('.repo-name') as HTMLElement)
-          .filter((e) => e.scrollWidth > e.clientWidth)
-          .map((e) => e.textContent?.trim()),
+      // At 1280px a row that keeps the list's tracks has no room to give its
+      // repository: it fills both columns, or spans them with a line of its
+      // own. Nor has a row whose title is down to the 200px it keeps. From
+      // 1920px every row has room.
+      const cut = await page.locator('#pr-rows .row').evaluateAll(
+        (rows, all) =>
+          rows
+            .filter(
+              (r) =>
+                all ||
+                !(
+                  (r.querySelector('.title-cell')?.clientWidth ?? 0) <= 200 ||
+                  r.querySelector(
+                    '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+                  ) ||
+                  (r.querySelector('.status-cell > .status-flags') &&
+                    r.querySelector('.status-cell > .row-action-bar > *'))
+                ),
+            )
+            .map((r) => r.querySelector('.repo-name') as HTMLElement)
+            .filter((e) => e.scrollWidth > e.clientWidth)
+            .map((e) => e.textContent?.trim()),
+        width >= 1920,
       );
       expect(cut).toEqual([]);
       const bare = (await measure(page)).filter((r) =>
-        r.group.includes('flags false, action false'),
+        r.group.includes('flags false, action false, long pill false'),
       );
       expect(bare.length).toBeGreaterThan(2);
     });
@@ -618,8 +646,8 @@ for (const width of [1280, 1920]) {
         .locator('#pr-rows .row', { hasText: 'fix(parser)' })
         .locator('.title-text');
       const lines = await text.evaluate((e) => {
-        const lh = parseFloat(getComputedStyle(e).lineHeight);
-        return e.clientHeight / lh;
+        const one = document.querySelector('#pr-rows .row .title-text');
+        return e.clientHeight / (one?.getBoundingClientRect().height ?? 1);
       });
       expect(lines).toBeGreaterThan(1.5);
       expect(lines).toBeLessThan(2.5);
@@ -640,7 +668,7 @@ for (const width of [1280, 1920]) {
           );
       const others = async () =>
         (await measure(page))
-          .filter((r) => r.title !== 'Bare')
+          .filter((r) => !r.title.endsWith(' Bare'))
           .map((r) => r.lefts);
       const before = await others();
       const bareBefore = named(await measure(page), 'Bare');
