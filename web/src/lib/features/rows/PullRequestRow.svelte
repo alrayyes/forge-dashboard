@@ -38,6 +38,7 @@
     stack,
     closeLock,
     queue,
+    close,
     renovate,
     renovateFix,
     update,
@@ -95,6 +96,7 @@
       {status}
       {closeLock}
       {queue}
+      {close}
       {renovate}
       {renovateFix}
       {update}

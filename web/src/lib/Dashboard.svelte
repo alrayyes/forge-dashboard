@@ -195,9 +195,11 @@
     listGroups,
     ListPager,
     pageHolding,
+    type CloseOffer,
     type PullRow,
     type QueueOffer,
     type RenovateOffer,
+    retrySaidBefore,
     type UpdateBranchOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
@@ -1147,37 +1149,6 @@
     function liveUpdateBranch(item: PullRequestItem): boolean {
       const update = findAction(item, "update_branch");
       return !!update && !update.blocked;
-    }
-
-    // The pull-request-closed glyph (a pull request with a cross), so the
-    // Close pull request button reads as an action on the pull request and
-    // not as a bare Close. Decorative: the button's name carries the meaning.
-    function closedPullRequestIcon(): SVGElement {
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "14");
-      svg.setAttribute("height", "14");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const shapes: [string, Record<string, string>][] = [
-        ["circle", { cx: "6", cy: "6", r: "3" }],
-        ["circle", { cx: "18", cy: "18", r: "3" }],
-        ["path", { d: "M6 9v12" }],
-        ["path", { d: "m21 3-6 6" }],
-        ["path", { d: "m21 9-6-6" }],
-        ["path", { d: "M18 11.5V15" }],
-      ];
-      for (const [tag, attrs] of shapes) {
-        const node = document.createElementNS(ns, tag);
-        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-        svg.appendChild(node);
-      }
-      return svg;
     }
 
     // Who holds a Forgejo auto-merge, in the chip's note. An unnamed holder
@@ -3030,12 +3001,20 @@
       const ownAt = renovateAt < 0 ? controls.length : renovateAt;
       const isBuilt = (control: unknown): control is HTMLElement =>
         control instanceof HTMLElement;
+      const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
+      const close =
+        settledRow || armed || conflictWarnsAlone(pr)
+          ? null
+          : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt), [
+              updateFix,
+            ]);
       const update =
         settledRow || armed
           ? null
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
+              [close, updateFix],
             );
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
@@ -3073,10 +3052,11 @@
           stack: stackLines(pr),
           closeLock,
           queue,
+          close,
           renovate: (controls[ownAt] ?? null) as RenovateOffer | null,
           renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
           update,
-          updateFix: updateFixes ? rowUpdateBranchOffer(pr) : null,
+          updateFix,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -3189,7 +3169,8 @@
         case "renovate_rebase":
           return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
         case "close":
-          return closeActionCell(pr);
+          // The row draws a Close that is not yet asked, or refused, itself.
+          return closeStepShown(pr) ? closeActionCell(pr) : null;
         case undefined:
           // A Renovate rebase already requested through its box offers the
           // cancel and no request. Otherwise a locked Merge reads as the
@@ -3231,18 +3212,21 @@
 
     // A locked Merge or Close reads Retry, and so does a locked Update branch:
     // two with one reason are one button drawn twice (#516). The row's own
-    // one is left out here; dedupeRetryButtons takes out the built ones.
-    function unlessRetrySaid(
-      offer: UpdateBranchOffer | null,
+    // one is left out here, if one before it in the cell says the same;
+    // dedupeRetryButtons takes out the built ones.
+    function unlessRetrySaid<T extends CloseOffer | UpdateBranchOffer>(
+      offer: T | null,
       built: HTMLElement[],
-    ): UpdateBranchOffer | null {
+      before: (CloseOffer | UpdateBranchOffer | null)[] = [],
+    ): T | null {
       if (offer?.kind !== "locked" || !offer.retry) return offer;
-      const said = built.some(
-        (control) =>
-          control.querySelector(".row-action")?.textContent === "Retry" &&
-          control.querySelector(".row-action-reason")?.textContent ===
-            offer.reason,
-      );
+      const reason = offer.reason;
+      const said =
+        built.some(
+          (control) =>
+            control.querySelector(".row-action")?.textContent === "Retry" &&
+            control.querySelector(".row-action-reason")?.textContent === reason,
+        ) || retrySaidBefore(reason, before);
       return said ? null : offer;
     }
 
@@ -4802,36 +4786,96 @@
       return locked;
     }
 
+    // The confirm step, or the request it sent, is on the board.
+    function closeStepShown(item: PullRequestItem): boolean {
+      const phase = closeState[prKey(item)]?.phase;
+      return phase === "confirming" || phase === "closing";
+    }
+
     // Offered for every open pull request, gated only on the forge itself
     // being reachable/within budget — unlike Merge, Close needs no
     // particular mergeability or CI state to make sense. It lives in the
     // details pop-up's footer, and on the row only when the server marks it
-    // primary (an empty pull request). Its confirm button is focused by id.
-    function closeActionCell(item: PullRequestItem): HTMLElement | null {
+    // primary (an empty pull request). Null while its confirm step is shown.
+    function closeOffer(item: PullRequestItem): CloseOffer | null {
       if (!findAction(item, "close")) return null;
       const key = prKey(item);
       const scope = idScope;
       const entry = closeState[key] || { phase: "idle" };
 
-      if (entry.phase === "locked") {
-        return markClose(
-          lockedActionButton("Close pull request", lockOf(entry), () =>
-            retryLockedAction(item),
-          ),
-        );
-      }
+      if (entry.phase === "locked") return lockedClose(item, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return markClose(
-            lockedActionButton("Close pull request", proactiveReason, () =>
-              retryLockedAction(item),
-            ),
-          );
+        if (proactiveReason) return lockedClose(item, proactiveReason);
       }
+      if (closeStepShown(item)) return null;
 
+      return {
+        kind: "open",
+        id: `${scope}close-arm-${domSafeId(key)}`,
+        press: () => {
+          armConfirm("close", item);
+          renderPRBoard();
+          document
+            .getElementById(`${scope}close-confirm-${domSafeId(key)}`)
+            ?.focus();
+        },
+      };
+    }
+
+    function lockedClose(item: PullRequestItem, lock: LockInfo): CloseOffer {
+      return {
+        kind: "locked",
+        reason: lock.reason,
+        retry: retryFor(lock.code, () => retryLockedAction(item)),
+      };
+    }
+
+    // The row's Close: the one the server marks primary.
+    function rowCloseOffer(item: PullRequestItem): CloseOffer | null {
+      return primaryAction(item)?.action === "close" ? closeOffer(item) : null;
+    }
+
+    // The pull-request-closed glyph (a pull request with a cross), so the
+    // Close pull request button reads as an action on the pull request and
+    // not as a bare Close. Decorative: the button's name carries the meaning.
+    function closedPullRequestIcon(): SVGElement {
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("width", "14");
+      svg.setAttribute("height", "14");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const shapes: [string, Record<string, string>][] = [
+        ["circle", { cx: "6", cy: "6", r: "3" }],
+        ["circle", { cx: "18", cy: "18", r: "3" }],
+        ["path", { d: "M6 9v12" }],
+        ["path", { d: "m21 3-6 6" }],
+        ["path", { d: "m21 9-6-6" }],
+        ["path", { d: "M18 11.5V15" }],
+      ];
+      for (const [tag, attrs] of shapes) {
+        const node = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        svg.appendChild(node);
+      }
+      return svg;
+    }
+
+    // The pop-up's button, and the confirm step on a row or in the pop-up; a
+    // row draws its own button from the same offer.
+    function closeActionCell(item: PullRequestItem): HTMLElement | null {
+      if (!findAction(item, "close")) return null;
+      const key = prKey(item);
+      const scope = idScope;
+      const entry = closeState[key] || { phase: "idle" };
       const wrap = el("span", "row-action-group close-group");
 
       const confirming = entry.phase === "confirming";
@@ -4852,6 +4896,13 @@
         return wrap;
       }
 
+      const offer = closeOffer(item);
+      if (!offer) return null;
+      if (offer.kind === "locked")
+        return markClose(
+          lockedActionButton("Close pull request", offer.reason, offer.retry),
+        );
+
       // An outlined danger button with the pull-request-closed glyph (#2057):
       // it sits in the corner where a dialog's own Close would, and closing a
       // pull request can't be undone from the dashboard, so it must not read
@@ -4863,15 +4914,8 @@
       const closeButton = buttonEl("row-action close", "Close pull request");
       closeButton.prepend(closedPullRequestIcon());
       closeButton.type = "button";
-      closeButton.id = `${scope}close-arm-${domSafeId(key)}`;
-      closeButton.addEventListener("click", () => {
-        armConfirm("close", item);
-        renderPRBoard();
-        const justConfirmed = document.getElementById(
-          `${scope}close-confirm-${domSafeId(key)}`,
-        );
-        justConfirmed?.focus();
-      });
+      closeButton.id = offer.id;
+      closeButton.addEventListener("click", () => offer.press(closeButton));
       wrap.appendChild(closeButton);
       return wrap;
     }
