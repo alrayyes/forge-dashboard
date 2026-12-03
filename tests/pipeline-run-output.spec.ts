@@ -741,6 +741,7 @@ async function openBranchFailure(
     check: 'failure',
     seconds: 40 as number | undefined,
     attempt: undefined as number | undefined,
+    jobAttempt: undefined as number | undefined,
   };
   await page.clock.install();
   const list = () => [
@@ -754,6 +755,7 @@ async function openBranchFailure(
           ? undefined
           : new Date(Date.parse(START) + state.seconds * 1000).toISOString(),
       runAttempt: state.attempt,
+      jobAttempt: state.jobAttempt,
       jobId: state.jobId,
       excerpt: state.excerpt,
     },
@@ -828,6 +830,13 @@ async function openBranchFailure(
       state.excerpt = 'new boom';
       await send();
     },
+    // Forgejo reruns one job: its id, page, run and end time stay, and only
+    // the job's own attempt number moves.
+    rerunJobAttempt: async () => {
+      state.failed++;
+      state.jobAttempt = 2;
+      await send();
+    },
     rerun: async () => {
       state.failed = 2;
       state.jobId = 10;
@@ -898,6 +907,37 @@ test.describe('a rerun gives a failed check a new job', () => {
       'new boom',
     );
     await expect(field).toHaveCount(0);
+  });
+
+  test('a Forgejo job rerun that changes only the job attempt clears the field and reads the new attempt (#5606)', async ({
+    page,
+  }) => {
+    await refuseClipboard(page);
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/v1/checks/log')) asked.push(r.url());
+    });
+    const { dialog, state, poll, rerunJobAttempt } =
+      await openBranchFailure(page);
+    state.jobAttempt = 1;
+    await poll();
+    await dialog.getByRole('button', { name: 'Copy output: build' }).click();
+    const field = dialog.getByRole('textbox', {
+      name: 'Output to copy: build',
+    });
+    await expect(field).toHaveValue('log of job 9\n');
+    expect(asked.at(-1)).toContain('attempt=1');
+
+    await rerunJobAttempt();
+
+    await expect(field).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Copy output: build' }).click();
+    await expect(field).toHaveValue('log of job 9\n');
+    expect(asked.at(-1)).toContain('attempt=2');
+    const results = await new AxeBuilder({ page })
+      .include('#pipeline-dialog')
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('the person keeps their place when the field they are in goes away', async ({
