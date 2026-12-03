@@ -43,7 +43,11 @@
     FORGE_NAMES,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
-  import { readSetupFacts } from "#lib/setup.js";
+  import {
+    awaitsApproval,
+    listedInstallations,
+    readSetupFacts,
+  } from "#lib/setup.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
@@ -160,6 +164,7 @@
   let savedSettings = $state.raw<SettingsResponse | null>(null);
   let setupFacts = $state.raw<Schema<"SetupResponse"> | null>(null);
   let setupFactsFailed = $state(false);
+  let listedBefore = $state.raw<readonly number[] | null>(null);
   // What a sign-in came back with.
   let signInReturn = $state.raw<SignInReturn>({
     forge: "github",
@@ -210,7 +215,10 @@
         headers: { Accept: "application/json" },
       });
       const read = res.ok ? readSetupFacts(await res.json()) : null;
-      if (read) setupFacts = read;
+      if (read) {
+        setupFacts = read;
+        listedBefore = listedInstallations(listedBefore, read.github);
+      }
       setupFactsFailed = !read;
     } catch {
       setupFactsFailed = true;
@@ -2161,7 +2169,13 @@
                   facts={setupFacts}
                   factsFailed={setupFactsFailed}
                   onretry={loadSetupFacts}
-                  installRequested={signInReturn.installRequested}
+                  installRequested={setupFacts
+                    ? awaitsApproval(
+                        signInReturn.installRequested,
+                        listedBefore,
+                        setupFacts.github,
+                      )
+                    : false}
                   installationsUnreadable={signInReturn.installationsUnreadable}
                   error={signInReturn.forge === "github"
                     ? signInReturn.message

@@ -278,7 +278,7 @@ While `staleSince` is set the health also says how much of the forge is old.
 `staleSince` is the oldest data on show, so on its own it dates all of it.
 `staleRepoCount` is how many repositories still show an earlier answer (those
 whose own `staleSince` is set), and `freshestReadAt` is when anything of the
-forge last read fine: the later of `staleSince` and the last time a webhook
+forge last read fine: whichever is newer of `staleSince` and the last time a webhook
 refresh read a whole repository. With no such refresh it equals `staleSince`.
 Each webhook refresh that reads a repository lowers the count by one and moves
 `freshestReadAt` on, until none is left and `staleSince` goes with them. After a

@@ -72,8 +72,9 @@ One Go binary serves all of it. `web/` builds to static files that
   draws the notice about marked rows for a forge that banner doesn't cover, told
   what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
   spent or low request budget, whose alerts and words are
-  `rate-limit-banner.ts`. The timer that lifts the locks at the reset time and
-  the error banner are still the page's.
+  `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
+  read or write, told its words and what Retry does (`error-banner.ts`). The
+  timer that lifts the locks at the reset time is still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -86,11 +87,13 @@ One Go binary serves all of it. `web/` builds to static files that
   page says what it holds, and a row that stays keeps its element. The list
   keeps the focus through a draw: a moved row gets it back, and a row drawn
   anew in or out of a stack gets it by id or link (`keep-focus.ts`). The row
-  draws its own queue button (`QueueButton.svelte`), Renovate control
+  draws its own queue button (`QueueButton.svelte`), Close
+  (`CloseButton.svelte`, until it is armed), Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel) and Update branch
-  (`UpdateBranchButton.svelte`), the last two in the action bar or the status
-  block's fix slot, from the words and requests the page offers, and keeps them
-  through a draw. A row's other actions, its wait chip and any other fix button
+  (`UpdateBranchButton.svelte`), the last three in the action bar or, for the
+  Renovate control and Update branch, the status block's fix slot, from the
+  words and requests the page offers, and keeps them through a draw. A row's
+  other actions, Close's confirm step, its wait chip and any other fix button
   in the status block are still built by hand in the page, anew on every draw,
   and handed over to be put into the row. The page finds the focus on one of
   them again itself, as it does when the queue button and a Cancel take each

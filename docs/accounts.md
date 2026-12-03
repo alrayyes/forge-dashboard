@@ -221,9 +221,12 @@ always there, even when the page cannot load its details.
 
 - **GitHub**: authorize with GitHub, install the App on your account or an
   organization you belong to, then see the repositories it can reach. If an
-  organization owner has to approve the installation, the page shows it as waiting
-  for approval until they do. Use **Check again** after any step done on
-  GitHub: it saves an installation approved since. The installation link needs `GITHUB_APP_SLUG`
+  organization owner has to approve the installation, GitHub sends you back
+  without naming the account, so the page says one is waiting and asks you to
+  press **Check again** once they approve. Settings says the same when the
+  installation was started there. The notice is temporary, so a reload drops it.
+  Use **Check again** after any step done on GitHub: it saves an installation
+  approved since. The installation link needs `GITHUB_APP_SLUG`
   ([configuration](configuration.md)).
 - **Forgejo**: register an OAuth app on your own Forgejo (Settings,
   Applications), leave **Confidential client** off, set the redirect URI

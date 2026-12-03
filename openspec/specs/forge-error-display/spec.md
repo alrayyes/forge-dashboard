@@ -161,7 +161,7 @@ neither the field nor the line.
 
 While a forge's health carries `staleSince`, it SHALL also carry
 `staleRepoCount`, how many of its repositories still show an earlier answer,
-and `freshestReadAt`, the later of `staleSince` and the last read of a whole
+and `freshestReadAt`, whichever is newer of `staleSince` and the last read of a whole
 repository since. A forge without `staleSince` SHALL have neither. Neither SHALL
 carry error text.
 

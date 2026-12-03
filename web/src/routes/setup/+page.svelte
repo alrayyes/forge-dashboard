@@ -12,11 +12,13 @@
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import {
+    awaitsApproval,
     continueState,
     forgejoAppsUrl,
     forgejoView,
     githubView,
     installRows,
+    listedInstallations,
     parseSetupQuery,
     readSetupFacts,
     setupErrorMessage,
@@ -32,6 +34,7 @@
   let checking = $state(false);
   let failure = $state("");
   let installRequested = $state(false);
+  let listedBefore = $state.raw<readonly number[] | null>(null);
   // Disconnecting the last forge ended here without a confirmed revocation.
   let revokeUnconfirmed = $state(false);
 
@@ -61,13 +64,19 @@
 
   const gh = $derived(facts ? githubView(facts) : null);
   const fj = $derived(facts ? forgejoView(facts) : null);
-  const rows = $derived(
-    facts ? installRows(facts.github, installRequested) : [],
+  const awaiting = $derived(
+    facts
+      ? awaitsApproval(installRequested, listedBefore, facts.github)
+      : false,
   );
+  const rows = $derived(facts ? installRows(facts.github, awaiting) : []);
   const next = $derived(facts ? continueState(facts) : null);
+
+  let installHeading = $state<HTMLElement>();
 
   async function load() {
     checking = true;
+    const waited = awaiting;
     try {
       const res = await fetch("/api/v1/setup", {
         headers: { Accept: "application/json" },
@@ -79,6 +88,7 @@
       const read = res.ok ? readSetupFacts(await res.json()) : null;
       if (read) {
         facts = read;
+        listedBefore = listedInstallations(listedBefore, read.github);
         loadFailed = false;
         // That one failure is over once a read lists them, all saved.
         if (
@@ -96,6 +106,13 @@
     } finally {
       checking = false;
     }
+    // The notice and its button are gone once the install is found. Leave
+    // focus where the news is, not on the body.
+    if (waited && !awaiting) {
+      await tick();
+      if (!document.activeElement || document.activeElement === document.body)
+        installHeading?.focus();
+    }
   }
 
   onMount(() => {
@@ -109,6 +126,9 @@
     const query = parseSetupQuery(window.location.search);
     if (query.error) failure = setupErrorMessage(query.error);
     installRequested = query.installRequested;
+    // Read once, then dropped: the notice is not kept anywhere.
+    if (installRequested)
+      history.replaceState(history.state, "", window.location.pathname);
     revokeUnconfirmed = takeRevokeUnconfirmed();
     load();
   });
@@ -422,7 +442,7 @@
           >
             <span class="step-num" aria-hidden="true">2</span>
             <div>
-              <h3>Install the app</h3>
+              <h3 tabindex="-1" bind:this={installHeading}>Install the app</h3>
               {#if rows.length > 0}
                 <ul>
                   {#each rows as row (row.key)}
@@ -453,6 +473,9 @@
                     </li>
                   {/each}
                 </ul>
+              {/if}
+              {#if awaiting}
+                <p>After an owner approves it, press Check again.</p>
               {/if}
               {#if rows.some((r) => r.state === "suspended")}
                 <p>
