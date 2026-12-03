@@ -13,4 +13,8 @@ export {
   type RateLimitAlert,
 } from './rate-limit-banner.js';
 export { default as UnreachableBanner } from './UnreachableBanner.svelte';
-export { type DownForge, downForges } from './unreachable-banner.js';
+export {
+  type DownForge,
+  downForges,
+  type SharedFailure,
+} from './unreachable-banner.js';

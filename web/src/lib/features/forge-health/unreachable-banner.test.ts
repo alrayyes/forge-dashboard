@@ -370,4 +370,98 @@ describe('bannerCopy', () => {
       );
     });
   });
+
+  // The server's facts about where the fault is and how much data is old
+  // (#5641, #5644). Absent means nothing extra is said.
+  describe('shared failure', () => {
+    const shared = (looksLocal: boolean, signals: string[]) =>
+      ({ looksLocal, signals }) as never;
+
+    test('says nothing extra without the fact', () => {
+      const c = bannerCopy([gh, fj], fmt);
+      expect(c.local).toBeUndefined();
+      expect(c.shared).toBeUndefined();
+    });
+
+    test('says nothing extra when it does not look local', () => {
+      const c = bannerCopy([gh, fj], fmt, shared(false, ['deadline']));
+      expect(c.local).toBeUndefined();
+      expect(c.shared).toBeUndefined();
+    });
+
+    test('says the problem looks to be on this side, with one shared cause', () => {
+      expect(bannerCopy([gh, fj], fmt, shared(true, ['timeout'])).local).toBe(
+        'This looks like a problem on this side, not at the forges. They most likely share one cause.',
+      );
+    });
+
+    test('names the forge when only one is down', () => {
+      expect(bannerCopy([gh], fmt, shared(true, ['dns'])).local).toBe(
+        'This looks like a problem on this side, not at GitHub.',
+      );
+    });
+
+    test('puts the signals in plain words in the details, in the order sent', () => {
+      expect(
+        bannerCopy(
+          [gh, fj],
+          fmt,
+          shared(true, ['dns', 'deadline', 'timeout', 'resources']),
+        ).shared,
+      ).toEqual([
+        'The name did not resolve',
+        'A refresh got no answer in time or was not asked',
+        'No answer in time',
+        'This machine ran short of files, memory or ports',
+      ]);
+    });
+
+    test('says looks local with no signal as an empty list, never invents one', () => {
+      expect(bannerCopy([gh], fmt, shared(true, [])).shared).toEqual([]);
+    });
+  });
+
+  describe('older data', () => {
+    test('says nothing without the facts', () => {
+      expect(bannerCopy([gh], fmt).older).toBeUndefined();
+    });
+
+    test('says how many repositories show older data and when the freshest read was', () => {
+      expect(
+        bannerCopy(
+          [
+            {
+              ...gh,
+              staleRepoCount: 3,
+              freshestReadAt: '2026-01-01T07:30:00Z',
+            },
+          ],
+          fmt,
+        ).older,
+      ).toEqual([
+        'GitHub: 3 repositories show older data. The freshest read was T(2026-01-01T07:30:00Z).',
+      ]);
+    });
+
+    test('one repository is singular', () => {
+      expect(bannerCopy([{ ...gh, staleRepoCount: 1 }], fmt).older).toEqual([
+        'GitHub: 1 repository shows older data.',
+      ]);
+    });
+
+    test('says only what is present, per forge', () => {
+      expect(
+        bannerCopy(
+          [
+            { ...fj, freshestReadAt: '2026-01-01T07:30:00Z' },
+            { ...gh, staleRepoCount: 2 },
+          ],
+          fmt,
+        ).older,
+      ).toEqual([
+        'GitHub: 2 repositories show older data.',
+        'Forgejo: The freshest read was T(2026-01-01T07:30:00Z).',
+      ]);
+    });
+  });
 });
