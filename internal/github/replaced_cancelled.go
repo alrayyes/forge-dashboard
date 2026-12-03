@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	ghsdk "github.com/google/go-github/v75/github"
@@ -48,48 +47,6 @@ const headChecksQuery = `query($ids: [ID!]!) {
     }
   }
 }`
-
-// replacedRunsMax bounds the cache. Reaching it empties it, which costs one
-// more read per head that still needs one.
-const replacedRunsMax = 2000
-
-// ReplacedRunsCache remembers how many cancelled runs of a head commit a later
-// run replaced, for as long as the commit's check counts stay the same.
-type ReplacedRunsCache struct {
-	mu      sync.Mutex
-	entries map[string]replacedRuns
-}
-
-type replacedRuns struct {
-	counts   string
-	replaced int
-}
-
-// NewReplacedRunsCache returns an empty cache.
-func NewReplacedRunsCache() *ReplacedRunsCache {
-	return &ReplacedRunsCache{entries: map[string]replacedRuns{}}
-}
-
-func (c *ReplacedRunsCache) get(id, counts string) (int, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e, ok := c.entries[id]
-
-	return e.replaced, ok && e.counts == counts
-}
-
-func (c *ReplacedRunsCache) put(id, counts string, replaced int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.entries) >= replacedRunsMax {
-		clear(c.entries)
-	}
-	c.entries[id] = replacedRuns{counts: counts, replaced: replaced}
-}
-
-// ShareReplacedRunsCache makes this Client use cache. A source builder makes a
-// fresh Client per settings load, so a head is read once across them.
-func (c *Client) ShareReplacedRunsCache(cache *ReplacedRunsCache) { c.replacedRuns = cache }
 
 // headRollup is a pull request head's rollup that may hold a replaced run.
 type headRollup struct {
@@ -136,7 +93,7 @@ func (c *Client) dropReplacedCancelled(ctx context.Context, prs []graphqlPullReq
 		if !ok {
 			continue
 		}
-		if n, ok := c.replacedRuns.get(head.id, head.counts); ok {
+		if n, ok := c.headChecks.get(head.id, head.counts); ok {
 			head.rollup.dropCancelled(n)
 
 			continue
@@ -153,7 +110,7 @@ func (c *Client) dropReplacedCancelled(ctx context.Context, prs []graphqlPullReq
 	read := c.readReplacedCancelled(ctx, ids)
 	for _, head := range unread {
 		if n, ok := read[head.id]; ok {
-			c.replacedRuns.put(head.id, head.counts, n)
+			c.headChecks.put(head.id, head.counts, n)
 			head.rollup.dropCancelled(n)
 		}
 	}

@@ -147,9 +147,9 @@ type Client struct {
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
-	// replacedRuns remembers which heads hold a cancelled run a later run
-	// replaced (#5116).
-	replacedRuns *ReplacedRunsCache
+	// headChecks remembers what a head commit's checks said, such as how many
+	// cancelled runs a later run replaced (#5116).
+	headChecks *HeadChecksCache
 	// advisories remembers each repo's open dependency advisories for a while.
 	advisories *advisoryCache
 	// statusPresence remembers which commits a rollup counted no status on.
@@ -297,7 +297,7 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
-		replacedRuns:   NewReplacedRunsCache(),
+		headChecks:     NewHeadChecksCache(),
 		statusPresence: NewStatusPresenceCache(),
 	}
 }
@@ -388,7 +388,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		recorder:         rec,
 		renderedBodies:   NewRenderedBodyCache(),
 		advisories:       NewAdvisoryCache(),
-		replacedRuns:     NewReplacedRunsCache(),
+		headChecks:       NewHeadChecksCache(),
 		statusPresence:   NewStatusPresenceCache(),
 	}, nil
 }
