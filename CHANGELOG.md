@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.152.0](https://github.com/alrayyes/forge-dashboard/compare/v9.151.0...v9.152.0) (2026-12-03)
+
+
+### Features
+
+* **web:** say an owner still has to approve a GitHub install ([#5591](https://github.com/alrayyes/forge-dashboard/issues/5591)) ([25bb904](https://github.com/alrayyes/forge-dashboard/commit/25bb904c79f17ea53192c89381d73a6b88280d8a))
+
 ## [9.151.0](https://github.com/alrayyes/forge-dashboard/compare/v9.150.3...v9.151.0) (2026-12-03)
 
 
