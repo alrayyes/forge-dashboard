@@ -347,7 +347,7 @@ unknown-check-pill.spec.ts,3.619,5,2,C,,2.2
 unreachable-age-tick.spec.ts,2.179,2,1,A,,1.1
 unreachable-banner-height.spec.ts,3.47,1,1,A,web/src/lib/features/forge-health/unreachable-banner.test.ts,0.0
 unreachable-forge.spec.ts,11.995,14,3,C,,9.4
-unreachable-incident.spec.ts,4.631,3,1,C,,3.1
+unreachable-incident.spec.ts,4.631,5,2,C,,2.8
 unreachable-once.spec.ts,18.981,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,,2,0,C,,0.0
 update-all.spec.ts,6.379,23,7,C,web/src/lib/update-all.test.ts,4.4

@@ -106,3 +106,63 @@
     );
   }}
 />
+
+<!-- What the last refresh did (#4977): per path, in plain words, with no guess
+     at the cause. -->
+<Story
+  name="Failure details, open"
+  args={{
+    down: [
+      {
+        ...github,
+        failure: {
+          path: "skipped" as const,
+          at: "2026-01-01T09:00:00Z",
+          consecutive: 3,
+          lastReadAt: since,
+          request: "refresh" as const,
+        },
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    const banner = within(canvasElement).getByRole("status");
+    const summary = within(banner).getByText("Details");
+    await userEvent.click(summary);
+    await expect(summary.closest("details")).toHaveProperty("open", true);
+    await expect(banner).toHaveTextContent(
+      /GitHub\. The last refresh was skipped because the one before it was still running\. Nothing was asked\./,
+    );
+    await expect(banner).toHaveTextContent("In a row: 3 refreshes");
+    await expect(banner).toHaveTextContent(/Rows last read: .+/);
+  }}
+/>
+
+<Story
+  name="Failure details, never read"
+  args={{
+    down: [
+      {
+        ...forgejo,
+        staleSince: undefined,
+        failure: {
+          path: "error" as const,
+          at: "2026-01-01T09:00:00Z",
+          consecutive: 1,
+          request: "querying" as const,
+          fault: "dns" as const,
+        },
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent("Rows last read: Never");
+    await expect(canvasElement).toHaveTextContent("In a row: 1 refresh");
+    await expect(canvasElement).toHaveTextContent(
+      "Asked: The repositories themselves",
+    );
+    await expect(canvasElement).toHaveTextContent(
+      "How it failed: The name did not resolve",
+    );
+  }}
+/>

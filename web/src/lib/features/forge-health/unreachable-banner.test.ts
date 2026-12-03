@@ -260,4 +260,114 @@ describe('bannerCopy', () => {
       expect(c.incident).toBeUndefined();
     });
   });
+
+  // What the last refresh did, said without guessing why (#4977).
+  describe('failure details', () => {
+    const failure = {
+      path: 'error' as const,
+      at: '2026-01-01T09:00:00Z',
+      consecutive: 3,
+      lastReadAt: '2026-01-01T06:28:00Z',
+      request: 'refresh' as const,
+    };
+    const rows = (f: DownForge) => bannerCopy([f], fmt).details?.[0];
+
+    test('a forge with no failure from the server gets no details', () => {
+      expect(bannerCopy([gh, fj], fmt).details).toBeUndefined();
+    });
+
+    test('says in plain words what kind of refresh it was, per path', () => {
+      const what = (path: 'error' | 'deadline' | 'skipped') =>
+        rows({ ...gh, failure: { ...failure, path } })?.what;
+
+      expect(what('error')).toBe('The last refresh failed.');
+      expect(what('deadline')).toBe(
+        'The last refresh got no answer in time and was given up.',
+      );
+      expect(what('skipped')).toBe(
+        'The last refresh was skipped because the one before it was still running. Nothing was asked.',
+      );
+    });
+
+    test('gives when it was recorded, how many in a row and when rows were last read', () => {
+      expect(rows({ ...gh, failure })?.facts).toEqual([
+        { term: 'Asked', value: 'The whole refresh' },
+        { term: 'Recorded', value: 'T(2026-01-01T09:00:00Z)' },
+        { term: 'In a row', value: '3 refreshes' },
+        { term: 'Rows last read', value: 'T(2026-01-01T06:28:00Z)' },
+      ]);
+    });
+
+    test('one in a row is singular, and a forge never read says so', () => {
+      const { lastReadAt: _never, ...unread } = failure;
+      expect(
+        rows({ ...gh, failure: { ...unread, consecutive: 1 } })?.facts,
+      ).toEqual([
+        { term: 'Asked', value: 'The whole refresh' },
+        { term: 'Recorded', value: 'T(2026-01-01T09:00:00Z)' },
+        { term: 'In a row', value: '1 refresh' },
+        { term: 'Rows last read', value: 'Never' },
+      ]);
+    });
+
+    test('says which request failed, in words', () => {
+      const asked = (request: 'listing' | 'querying' | 'refresh') =>
+        rows({ ...gh, failure: { ...failure, request } })?.facts[0];
+
+      expect(asked('listing')).toEqual({
+        term: 'Asked',
+        value: 'Which repositories the forge has',
+      });
+      expect(asked('querying')).toEqual({
+        term: 'Asked',
+        value: 'The repositories themselves',
+      });
+      expect(asked('refresh')).toEqual({
+        term: 'Asked',
+        value: 'The whole refresh',
+      });
+    });
+
+    test('says how a request that got no response failed, when the server knows', () => {
+      const how = (fault?: string) =>
+        rows({
+          ...gh,
+          failure: { ...failure, request: 'querying', fault } as never,
+        })?.facts.find((f) => f.term === 'How it failed')?.value;
+
+      expect(how('timeout')).toBe('No answer in time');
+      expect(how('dns')).toBe('The name did not resolve');
+      expect(how('refused')).toBe('Nothing was listening');
+      expect(how('reset')).toBe('The connection was dropped');
+      expect(how('tls')).toBe('The secure handshake failed');
+      expect(how('resources')).toBe(
+        'This machine ran short of files, memory or ports',
+      );
+      expect(how(undefined)).toBeUndefined();
+    });
+
+    test('one entry per forge that has a failure, in the banner order', () => {
+      const c = bannerCopy(
+        [
+          { ...fj, failure },
+          { ...gh, failure },
+          { ...gh, forge: 'x', label: 'X' },
+        ],
+        fmt,
+      );
+      expect(c.details?.map((d) => d.label)).toEqual(['GitHub', 'Forgejo']);
+    });
+
+    test('never carries text from the server or a guess at the cause', () => {
+      const d = rows({
+        ...gh,
+        errorKind: 'unreachable',
+        failure: { ...failure, path: 'deadline' },
+      });
+      const all = JSON.stringify(d).toLowerCase();
+      expect(all).not.toMatch(
+        /outage|down for|because the (forge|server) is|http|token|dial/,
+      );
+    });
+  });
 });
