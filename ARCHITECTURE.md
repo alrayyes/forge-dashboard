@@ -72,17 +72,18 @@ One Go binary serves all of it. `web/` builds to static files that
   shows now and which wait until nothing is being disturbed.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
-  The issue list is one keyed list, `IssueList.svelte`: the page says what it
-  holds, and a row that stays keeps its element, and so its focus. The pull
-  request list is still filled by the page, which builds a row's actions, wait
-  chip, queue button and the status block's fix button by hand and hands them
-  over to be put into the row. What a list holds, in order (rows, whole stacks
-  and groups), is worked out by `list-layout.ts`, which also finds the page
-  holding a row, and `Stacks.pagesOf` splits it into pages. A group's heading
-  and the note under it are `GroupHeading.svelte`, and a stack's list is
-  `StackGroup.svelte`: the page's rows are put into its items. The page buttons
-  under a list are a component, `ListPager.svelte`: a button stays as the page
-  changes, and focus moves only from one that goes disabled or leaves.
+  Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
+  page says what it holds, and a row that stays keeps its element, along with
+  the focus on anything Svelte drew inside it. The page still builds a pull
+  request row's actions, wait chip, queue button and the status block's fix
+  button by hand, anew on every draw, and hands them over to be put into the
+  row. What a list holds, in order (rows, whole stacks and groups), is worked
+  out by `list-layout.ts`, which also finds the page holding a row, and
+  `Stacks.pagesOf` splits it into pages. A group's heading and the note under
+  it are `GroupHeading.svelte`, and a stack's list is `StackGroup.svelte`, with
+  a member's row in each item. The page buttons under a list are a component,
+  `ListPager.svelte`: a button stays as the page changes, and focus moves only
+  from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.

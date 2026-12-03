@@ -20,8 +20,11 @@ the band under the row.
 
   let { item, listId, members }: Props = $props();
 
-  // A redraw of the row draws a new block, closed again.
-  let open = $state(false);
+  // A redraw of the row says a new item, and the members are closed again.
+  let open = $derived.by(() => {
+    void item;
+    return false;
+  });
 
   const parent = $derived(item.stackedOn?.number);
   const waits = $derived(
@@ -39,8 +42,8 @@ the band under the row.
   const thisOne = " (this one)";
   // The {#if listId} around the list is always true. Without it the formatter
   // puts a space before the list, which becomes text in the block.
-  // The members are unkeyed: they don't change while mounted, and one pull
-  // request can be listed twice, which a keyed each refuses.
+  // The members are unkeyed: one pull request can be listed twice, which a
+  // keyed each refuses.
 </script>
 
 <button

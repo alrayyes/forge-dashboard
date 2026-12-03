@@ -263,19 +263,19 @@ test.describe('a pull request row opens its dialog: saved choices', () => {
     await expect(row(page)).toBeVisible();
   });
 
-  test('focus returns to the new title button when the list was rebuilt meanwhile', async ({
+  test('focus returns to the title button when the list was drawn again meanwhile', async ({
     page,
   }) => {
-    await page.evaluate(() => {
-      (
-        document.querySelector('#pr-rows .row .title') as HTMLElement & {
-          __old?: boolean;
-        }
-      ).__old = true;
+    await titleButton(page).evaluate((el) => {
+      (el as HTMLElement & { __old?: boolean }).__old = true;
+      // A redraw clears what the board put into a row's wait slot.
+      const mark = document.createElement('span');
+      mark.setAttribute('data-before-redraw', '');
+      el.closest('.row')?.querySelector('.wait-slot')?.append(mark);
     });
     await titleButton(page).click();
     await expect(dialog(page)).toBeVisible();
-    // Re-sort behind the modal: the rows are rebuilt.
+    // Re-sort behind the modal: the list is drawn again.
     await page.evaluate(() => {
       const select = document.querySelector(
         '#pr-sort-select',
@@ -286,10 +286,12 @@ test.describe('a pull request row opens its dialog: saved choices', () => {
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toBeHidden();
     await expect(titleButton(page)).toBeFocused();
-    const rebuilt = await titleButton(page).evaluate(
-      (el) => !(el as HTMLElement & { __old?: boolean }).__old,
+    await expect(page.locator('#pr-rows [data-before-redraw]')).toHaveCount(0);
+    // The list is keyed: the row and its title button are the ones from before.
+    const kept = await titleButton(page).evaluate(
+      (el) => (el as HTMLElement & { __old?: boolean }).__old,
     );
-    expect(rebuilt).toBe(true);
+    expect(kept).toBe(true);
   });
 
   test('the CI pill and a label do what they did and do not open the dialog', async ({

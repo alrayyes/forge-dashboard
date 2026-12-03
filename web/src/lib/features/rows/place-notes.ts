@@ -5,7 +5,10 @@
 // have always had room for them. The same nodes move, so nothing in them is
 // drawn again. Svelte drew them, and none is where it finds the start or end of
 // what to take down: each is inside an element that stays, or alone in its own
-// block. The band is appended after that end, so it goes with the discarded row.
+// block. The band is appended after its block's anchor; the block takes the
+// band itself down. Before a kept row is drawn again they all go back, so that
+// what Svelte takes down or adds is where it left it: a band taken down on a
+// phone would otherwise leave its stack block behind in the title cell.
 
 export interface RowLayout {
   /** The list is wide enough for the one-line row. */
@@ -14,9 +17,15 @@ export interface RowLayout {
   phone: boolean;
 }
 
-/** Takes hold of a drawn row's moving nodes, before any of them has moved, and
- * hands back what puts them where a layout wants them. */
-export function rowNotes(row: HTMLElement): (layout: RowLayout) => void {
+export interface RowNotes {
+  /** Puts the nodes where `layout` wants them. */
+  (layout: RowLayout): void;
+  /** Puts them back where Svelte drew them, ahead of a new draw. */
+  restore(): void;
+}
+
+/** Takes hold of a drawn row's moving nodes, before any of them has moved. */
+export function rowNotes(row: HTMLElement): RowNotes {
   const find = (selector: string) => row.querySelector<HTMLElement>(selector);
   const titleCell = find(':scope > .title-cell') as HTMLElement;
   const statusCell = find('.status-cell') as HTMLElement;
@@ -33,7 +42,7 @@ export function rowNotes(row: HTMLElement): (layout: RowLayout) => void {
   // The chips are under the title on the one-line row and on the phone card;
   // the status note only on the one-line row, since on a phone it stays below
   // the pills, on the side of the pill the waiting chip is on.
-  return ({ oneLine, phone }) => {
+  function place({ oneLine, phone }: RowLayout) {
     // The stack note is a sentence: on a wider screen it sits under the row
     // across its title and status tracks, where it reads at a measure of its
     // own instead of in the narrow title track. On a phone the title cell is as
@@ -60,5 +69,18 @@ export function rowNotes(row: HTMLElement): (layout: RowLayout) => void {
     if (stackedArea && band && !phone) return;
     if (oneLine) titleCell.appendChild(area);
     else statusCell.insertBefore(area, waitSlot);
-  };
+  }
+
+  // A node already where it was drawn is left alone, and so is its focus.
+  function restore() {
+    if (stack && band) {
+      if (stack.parentElement !== band) band.appendChild(stack);
+      if (band.parentElement !== row) row.appendChild(band);
+    }
+    if (cluster.parentElement !== ciSlot.parentElement) ciSlot.after(cluster);
+    if (area && area.parentElement !== statusCell)
+      statusCell.insertBefore(area, waitSlot);
+  }
+
+  return Object.assign(place, { restore });
 }

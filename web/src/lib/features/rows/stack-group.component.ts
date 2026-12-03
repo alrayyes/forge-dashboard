@@ -1,7 +1,7 @@
 import { unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createRowCells } from './index.js';
-import type { StackRow } from './list-layout.js';
+import { type Part, pullRow } from './pull-row-fixture.js';
 
 vi.mock('svelte', async (original) => {
   const real = await original<typeof import('svelte')>();
@@ -9,34 +9,19 @@ vi.mock('svelte', async (original) => {
 });
 
 // A stack of pull requests in the list: a nested list with its members in
-// order. The page builds each member's row; the stack puts it in its item.
+// order, each member's row in its item.
 
-type Pull = { forge: string; repo: string; number: number };
+type Stack = Extract<Part, { kind: 'stack' }>;
+type Member = Stack['members'][number];
 
 const all: ReturnType<typeof createRowCells>[] = [];
 
-function member(
+const member = (
   number: number,
-  over: Partial<StackRow<Pull>> = {},
-): StackRow<Pull> {
-  return {
-    item: { forge: 'github', repo: 'demo-owner/demo-repo', number },
-    matched: true,
-    depth: 0,
-    ...over,
-  };
-}
+  over: Partial<Pick<Member, 'matched' | 'depth'>> = {},
+): Member => ({ ...pullRow(number), matched: true, depth: 0, ...over });
 
-/** A row as the page builds one: only the cell the stack writes into. */
-function build({ number }: Pull) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.dataset.number = String(number);
-  const title = row.appendChild(document.createElement('div'));
-  title.className = 'title-cell';
-  title.textContent = `#${number}`;
-  return row;
-}
+const stack = (...members: Member[]): Part => ({ kind: 'stack', members });
 
 function setup() {
   const cells = createRowCells({
@@ -46,12 +31,15 @@ function setup() {
   } as unknown as Parameters<typeof createRowCells>[0]);
   all.push(cells);
   const list = document.body.appendChild(document.createElement('div'));
-  return { cells, list };
+  const pulls = cells.pullList<never>(list);
+  const draw = (...parts: Part[]) =>
+    pulls.draw(parts, { oneLine: false, phone: false });
+  return { cells, list, draw };
 }
 
 const numbers = (stack: Element) =>
   [...stack.querySelectorAll<HTMLElement>(':scope > li > .row')].map(
-    (row) => row.dataset.number,
+    (row) => row.dataset.prKey?.split('#')[1],
   );
 
 afterEach(() => {
@@ -60,115 +48,86 @@ afterEach(() => {
 });
 
 test('a stack is a list named by its size, with a row in each item', () => {
-  const { cells, list } = setup();
+  const { list, draw } = setup();
 
-  cells.drawStack(list, [member(1), member(2), member(3)], build);
+  draw(stack(member(1), member(2), member(3)));
 
-  const stack = list.querySelector(':scope > ul.stack-group') as HTMLElement;
-  expect(stack.getAttribute('aria-label')).toBe('Stack of 3 pull requests');
-  expect([...stack.children].map((li) => li.className)).toEqual([
+  const drawn = list.querySelector(':scope > ul.stack-group') as HTMLElement;
+  expect(drawn.getAttribute('aria-label')).toBe('Stack of 3 pull requests');
+  expect([...drawn.children].map((li) => li.className)).toEqual([
     'stack-member',
     'stack-member',
     'stack-member',
   ]);
-  expect(numbers(stack)).toEqual(['1', '2', '3']);
+  expect(numbers(drawn)).toEqual(['1', '2', '3']);
   // The row is all there is in its item.
-  for (const li of stack.children) {
+  for (const li of drawn.children) {
     expect(li.children).toHaveLength(1);
-    expect(li.textContent?.trim()).toBe(
-      li.querySelector('.title-cell')?.textContent,
-    );
+    expect(li.firstElementChild?.classList).toContain('row');
+    expect(li.textContent).toBe(li.firstElementChild?.textContent);
   }
 });
 
 test('each item is indented by its depth', () => {
-  const { cells, list } = setup();
+  const { list, draw } = setup();
 
-  cells.drawStack(
-    list,
-    [member(1), member(2, { depth: 1 }), member(3, { depth: 2 })],
-    build,
-  );
+  draw(stack(member(1), member(2, { depth: 1 }), member(3, { depth: 2 })));
 
   expect(
-    [...list.querySelectorAll<HTMLElement>('li')].map((li) =>
+    [...list.querySelectorAll<HTMLElement>('li.stack-member')].map((li) =>
       li.style.getPropertyValue('--stack-depth'),
     ),
   ).toEqual(['0', '1', '2']);
 });
 
 test('a member the filters left out is dimmed and says so', () => {
-  const { cells, list } = setup();
+  const { list, draw } = setup();
 
-  cells.drawStack(list, [member(1, { matched: false }), member(2)], build);
+  draw(stack(member(1, { matched: false }), member(2)));
 
   const [left, kept] = list.querySelectorAll('.row');
   expect(left.classList.contains('stack-dim')).toBe(true);
-  expect(left.querySelector('.title-cell > span.sr-only')?.textContent).toBe(
-    "Doesn't match the filters.",
-  );
+  expect(
+    left.querySelector('.title-cell > span.sr-only:last-child')?.textContent,
+  ).toBe("Doesn't match the filters.");
   expect(kept.classList.contains('stack-dim')).toBe(false);
-  expect(kept.querySelector('.sr-only')).toBeNull();
+  expect(kept.textContent).not.toContain("Doesn't match");
 });
 
-test('each stack goes after what the list holds and keeps its own rows', () => {
-  const { cells, list } = setup();
+test('each stack goes in its place and keeps its own rows', () => {
+  const { list, draw } = setup();
 
-  list.appendChild(document.createElement('article'));
-  cells.drawStack(list, [member(1), member(2)], build);
-  list.appendChild(document.createElement('article'));
-  cells.drawStack(list, [member(3)], build);
+  draw(pullRow(7), stack(member(1), member(2)), pullRow(8), stack(member(3)));
 
   expect([...list.children].map((el) => el.localName)).toEqual([
-    'article',
+    'div',
     'ul',
-    'article',
+    'div',
     'ul',
   ]);
-  const [first, second] = list.querySelectorAll('ul');
+  const [first, second] = list.querySelectorAll('ul.stack-group');
   expect(numbers(first)).toEqual(['1', '2']);
   expect(numbers(second)).toEqual(['3']);
 });
 
-test('a row the page replaces stays in its item', () => {
-  const { cells, list } = setup();
-  cells.drawStack(list, [member(1), member(2)], build);
+test('a list drawn again with another stack holds only that one', () => {
+  const { list, draw } = setup();
+  draw(stack(member(1), member(2)));
 
-  const other = build(member(9).item);
-  list.querySelector('.row')?.replaceWith(other);
+  draw(stack(member(3)));
 
-  expect(numbers(list.querySelector('ul') as Element)).toEqual(['9', '2']);
-});
-
-test('a list emptied and drawn again holds only the new stack', () => {
-  const { cells, list } = setup();
-  cells.drawStack(list, [member(1), member(2)], build);
-
-  list.innerHTML = '';
-  cells.prune();
-  cells.drawStack(list, [member(3)], build);
-
-  expect(list.querySelectorAll('ul')).toHaveLength(1);
-  expect(numbers(list.querySelector('ul') as Element)).toEqual(['3']);
-});
-
-test('a stack that left the page is unmounted when the list is pruned', () => {
-  vi.mocked(unmount).mockClear();
-  const { cells, list } = setup();
-  cells.drawStack(list, [member(1), member(2)], build);
-
-  list.innerHTML = '';
-  expect(unmount).not.toHaveBeenCalled();
-  cells.prune();
-
-  expect(unmount).toHaveBeenCalledTimes(1);
+  const stacks = list.querySelectorAll('ul.stack-group');
+  expect(stacks).toHaveLength(1);
+  expect(numbers(stacks[0])).toEqual(['3']);
 });
 
 test('destroying the rows takes the stacks off the page', () => {
-  const { cells, list } = setup();
-  cells.drawStack(list, [member(1)], build);
+  const { cells, list, draw } = setup();
+  draw(stack(member(1)));
+  vi.mocked(unmount).mockClear();
 
   cells.destroy();
 
+  expect(unmount).toHaveBeenCalledTimes(1);
   expect(list.querySelector('ul')).toBeNull();
 });

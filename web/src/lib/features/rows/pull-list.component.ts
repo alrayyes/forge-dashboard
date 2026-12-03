@@ -1,0 +1,285 @@
+import { flushSync } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+import { createTitleHover } from '#lib/title-hover.js';
+import { createRowCells } from './index.js';
+import {
+  type One,
+  opened,
+  type Part,
+  pullRow as row,
+} from './pull-row-fixture.js';
+
+// The pull request list is one keyed list: a draw with new data keeps the
+// elements of the rows that stay, and what the reader has focus on with them.
+// A kept row does everything a rebuilt one did.
+
+let now = 'at';
+const cells = createRowCells({
+  ago: (iso) => `${now} ${iso.slice(8, 10)}`,
+  titleHover: createTitleHover(),
+  prefetch: { enter: () => {}, leave: () => {} },
+});
+
+const REPO = 'demo-owner/demo-repo';
+
+const wide = { oneLine: false, phone: false };
+const oneLine = { oneLine: true, phone: false };
+const phone = { oneLine: false, phone: true };
+
+const node = (name: string) => {
+  const el = document.createElement('div');
+  el.className = name;
+  return el;
+};
+
+const status = {
+  id: 'status-area-x',
+  message: 'Behind the base branch.',
+  next: 'Update the branch.',
+  fix: true,
+  saidOnPhone: false,
+  stacked: false,
+  earlier: null,
+};
+
+const stackOf = (number: number) => ({
+  item: { number, stack: { position: 2, size: 2 }, stackedOn: { number: 1 } },
+  listId: `stack-members-${number}`,
+  members: [
+    { number: 1, title: 'Bottom' },
+    { number, title: 'Top' },
+  ],
+});
+
+type Layout = { oneLine: boolean; phone: boolean };
+
+const stacked = (...rows: One[]): Part => ({
+  kind: 'stack',
+  members: rows.map(({ row, built, drawn }, depth) => ({
+    row,
+    built,
+    drawn,
+    depth,
+    matched: true,
+  })),
+});
+
+const heading = (count: number): Part => ({
+  kind: 'heading',
+  heading: {
+    group: { forge: 'github', repo: REPO, name: REPO, count },
+    by: 'repo',
+    info: undefined,
+    pulls: true,
+  },
+});
+
+function setup() {
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  const list = cells.pullList<never>(el);
+  const draw = (parts: Part[], layout: Layout = wide) =>
+    list.draw(parts, layout);
+  return { el, draw };
+}
+
+const rowOf = (el: Element, n: number) =>
+  el.querySelector<HTMLElement>(`.row[data-pr-key$="#${n}"]`) as HTMLElement;
+const one = (el: Element, selector: string) =>
+  el.querySelector<HTMLElement>(selector) as HTMLElement;
+const classes = (el: Element) => [...el.children].map((c) => c.className);
+
+afterEach(() => {
+  now = 'at';
+  opened.length = 0;
+  cells.destroy();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+test('headings, rows and stacks are the children of the list, in order', () => {
+  const { el, draw } = setup();
+
+  draw([heading(3), row(5), stacked(row(1), row(2))]);
+
+  expect([...el.children].map((c) => c.tagName)).toEqual(['H3', 'DIV', 'UL']);
+  expect(
+    [...el.querySelectorAll<HTMLElement>('ul > li > .row')].map(
+      (r) => r.dataset.prKey?.split('#')[1],
+    ),
+  ).toEqual(['1', '2']);
+});
+
+test('a row that stays keeps its element and focus, and says the new data', () => {
+  const { el, draw } = setup();
+  draw([row(1), stacked(row(2), row(3))]);
+  const [alone, member] = [rowOf(el, 1), rowOf(el, 3)];
+  const title = one(member, 'button.title');
+  title.focus();
+  now = 'later';
+
+  draw([row(1), stacked(row(2), row(3, { title: 'Changed' }))]);
+
+  expect(rowOf(el, 1)).toBe(alone);
+  expect(rowOf(el, 3)).toBe(member);
+  expect(document.activeElement).toBe(title);
+  expect(member.textContent).toContain('Changed');
+  expect(alone.textContent).toContain('later 01');
+});
+
+test('what the board built last time makes way for what it built now', () => {
+  const { el, draw } = setup();
+  const built = (n: number) => ({
+    wait: node(`wait-${n}`),
+    actions: [node(`action-${n}`)],
+    queue: node(`queue-${n}`),
+    fix: node(`fix-${n}`),
+  });
+  draw([row(1, { status, built: built(1) })]);
+  // What lands in the slot later, beside the board's chip.
+  one(el, '.wait-slot').appendChild(node('late-chip'));
+
+  draw([row(1, { status, built: built(2) })]);
+
+  expect(classes(one(el, '.wait-slot'))).toEqual(['wait-2']);
+  expect(classes(one(el, '.row-action-bar'))).toEqual(['action-2']);
+  expect(classes(one(el, '.status-area-fix'))).toEqual(['fix-2']);
+  expect(one(el, '.status-cell').lastElementChild?.className).toBe('queue-2');
+  expect(el.querySelector('[class$="-1"]')).toBeNull();
+
+  draw([row(1)]);
+
+  expect(el.querySelector('.row-action-bar')).toBeNull();
+  expect(el.querySelector('[class$="-2"]')).toBeNull();
+});
+
+test('a kept CI pill opens what the last draw said', () => {
+  const { el, draw } = setup();
+  draw([row(1, { title: 'Old' })]);
+  const pill = one(el, '.ci-slot > .ci-pill');
+
+  draw([row(1, { title: 'New' })]);
+  pill.click();
+
+  expect(one(el, '.ci-slot > .ci-pill')).toBe(pill);
+  expect(opened).toEqual(['pipeline New']);
+});
+
+test('a stack block that leaves a phone card leaves nothing behind', () => {
+  const { el, draw } = setup();
+  draw([row(2, { stack: stackOf(2) })], phone);
+  expect(el.querySelector('.title-cell > .stack-info')).not.toBeNull();
+
+  draw([row(2)], phone);
+
+  expect(el.querySelector('.stack-info')).toBeNull();
+  expect(el.querySelector('.stack-band')).toBeNull();
+
+  draw([row(2, { stack: stackOf(2) })], phone);
+
+  expect(el.querySelectorAll('.stack-info')).toHaveLength(1);
+  expect(el.querySelector('.title-cell > .stack-info')).not.toBeNull();
+});
+
+test('a kept row moves its nodes as the layout and its status say', () => {
+  const { el, draw } = setup();
+  const stackedReason = { ...status, stacked: true };
+  draw([row(2, { stack: stackOf(2) })], oneLine);
+  const kept = rowOf(el, 2);
+
+  draw([row(2, { stack: stackOf(2), status })], oneLine);
+
+  expect(el.querySelectorAll('.status-area')).toHaveLength(1);
+  expect(kept.querySelector('.title-cell > .status-area')).not.toBeNull();
+
+  draw([row(2, { stack: stackOf(2), status: stackedReason })], wide);
+
+  expect(kept.querySelectorAll('.status-area')).toHaveLength(1);
+  expect(
+    kept.querySelector(':scope > .stack-band > .status-area'),
+  ).not.toBeNull();
+
+  draw([row(2, { stack: stackOf(2), status })], wide);
+
+  expect(kept.querySelector('.status-cell > .status-area')).not.toBeNull();
+  expect(kept.querySelectorAll(':scope > .stack-band')).toHaveLength(1);
+  expect(kept.querySelectorAll('.attr-cluster')).toHaveLength(1);
+  expect(kept.querySelector('.state-group > .attr-cluster')).not.toBeNull();
+
+  draw([row(2)], oneLine);
+
+  expect(el.querySelector('.status-area, .stack-info')).toBeNull();
+});
+
+test('a resize moves the nodes of a row that was drawn twice', () => {
+  const { el, draw } = setup();
+  draw([row(2, { stack: stackOf(2), status })], phone);
+  draw([row(2, { stack: stackOf(2), status })], phone);
+
+  cells.placeNotes(rowOf(el, 2), wide);
+
+  expect(el.querySelector('.stack-band > .stack-info')).not.toBeNull();
+  expect(el.querySelector('.status-cell > .status-area')).not.toBeNull();
+});
+
+test('a redraw closes the stack members again', () => {
+  const { el, draw } = setup();
+  draw([row(2, { stack: stackOf(2) })]);
+  one(el, '.stack-chip').click();
+  flushSync();
+  expect(one(el, '.stack-members').hidden).toBe(false);
+
+  draw([row(2, { stack: stackOf(2) })]);
+
+  expect(one(el, '.stack-members').hidden).toBe(true);
+  expect(one(el, '.stack-chip').getAttribute('aria-expanded')).toBe('false');
+});
+
+test('a member is dimmed, and says why once, only while filtered out', () => {
+  const { el, draw } = setup();
+  const filtered = (matched: boolean): Part => ({
+    kind: 'stack',
+    members: [{ ...row(1), depth: 0, matched }],
+  });
+  const said = () =>
+    rowOf(el, 1).textContent?.split("Doesn't match the filters.").length;
+
+  draw([filtered(false)]);
+  draw([filtered(false)]);
+
+  expect(rowOf(el, 1).classList).toContain('stack-dim');
+  expect(said()).toBe(2);
+
+  draw([filtered(true)]);
+
+  expect(rowOf(el, 1).classList).not.toContain('stack-dim');
+  expect(said()).toBe(1);
+});
+
+test('a kept element forgets a focus slot it was lent', () => {
+  const { el, draw } = setup();
+  draw([row(1)]);
+  one(el, 'button.title').dataset.focusSlot = 'cancel-auto-merge';
+
+  draw([row(1)]);
+
+  expect(el.querySelector('[data-focus-slot]')).toBeNull();
+});
+
+test('the board is handed each row it drew, every time', () => {
+  const { el, draw } = setup();
+  const handed: string[] = [];
+  const drawn =
+    (name: string): One['drawn'] =>
+    ({ row, titleCell, statusCell }) => {
+      expect(titleCell.parentElement).toBe(row);
+      expect(row.contains(statusCell)).toBe(true);
+      handed.push(`${name} ${row.dataset.prKey?.split('#')[1]}`);
+    };
+
+  draw([row(1, { drawn: drawn('first') })]);
+  draw([row(1, { drawn: drawn('again') }), row(1, { drawn: drawn('twin') })]);
+
+  expect(handed).toEqual(['first 1', 'again 1', 'twin 1']);
+  expect(el.querySelectorAll('.row')).toHaveLength(2);
+});
