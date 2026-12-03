@@ -217,7 +217,7 @@ pipeline-long-check-name.spec.ts,3.015,1,1,A,,0.0
 pipeline-panel-live.spec.ts,9.065,14,7,A,,4.5
 pipeline-run-output.spec.ts,77.379,90,64,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),22.4
 placeholder-contrast.spec.ts,1.045,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
-polling-only.spec.ts,10.804,13,5,C,web/src/lib/polling-only.test.ts,6.6
+polling-only.spec.ts,10.804,14,5,C,web/src/lib/polling-only.test.ts,6.9
 popup-focus-fallback-sites.spec.ts,2.739,7,0,C,,2.7
 pr-author-avatar.spec.ts,2.493,13,7,A,,1.2
 pr-auto-update.spec.ts,10.205,12,4,C,,6.8
