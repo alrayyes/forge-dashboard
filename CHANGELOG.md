@@ -1,5 +1,18 @@
 # Changelog
 
+## [9.153.0](https://github.com/alrayyes/forge-dashboard/compare/v9.152.0...v9.153.0) (2026-12-03)
+
+
+### Features
+
+* **web:** show how the last refresh failed in the unreachable banner ([#5637](https://github.com/alrayyes/forge-dashboard/issues/5637)) ([da6f11e](https://github.com/alrayyes/forge-dashboard/commit/da6f11e11ca794e83e7d4323013a18b92bc39973))
+
+
+### Bug Fixes
+
+* **github:** map every classified failure to its wording in forge health ([#5633](https://github.com/alrayyes/forge-dashboard/issues/5633)) ([2e80ce3](https://github.com/alrayyes/forge-dashboard/commit/2e80ce35e95725c86f6f5267afd02d14c4954d28)), closes [#5611](https://github.com/alrayyes/forge-dashboard/issues/5611)
+* **web:** keep focus on a Related fold toggle when its row is drawn anew ([#5643](https://github.com/alrayyes/forge-dashboard/issues/5643)) ([976c022](https://github.com/alrayyes/forge-dashboard/commit/976c0222d5e47bc5289f249fbbcdfb39bb4e40d2))
+
 ## [9.152.0](https://github.com/alrayyes/forge-dashboard/compare/v9.151.0...v9.152.0) (2026-12-03)
 
 
