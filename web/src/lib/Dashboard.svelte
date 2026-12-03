@@ -161,7 +161,10 @@
     setFirstRefresh,
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
-  import { ForgeHealthBar } from "#lib/features/forge-health/index.js";
+  import {
+    bannerCopy,
+    ForgeHealthBar,
+  } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
@@ -318,7 +321,6 @@
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
-  import { bannerCopy } from "#lib/unreachable-banner.js";
   import type { Loose, Query, Retyped, Schema } from "#lib/data/api.js";
   import type { paths } from "#lib/data/api-schema.js";
   import {
