@@ -7,7 +7,6 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // A read left behind that began after a merge ends the removal's hold like any
@@ -67,7 +66,7 @@ func newHeldLateRead(t *testing.T) heldLateRead {
 func (f lateFixture) afterRepoRead(t *testing.T) []int {
 	t.Helper()
 
-	require.True(t, f.agg.RefreshRepo(t.Context(), dashboard.ForgeForgejo, "o", "r", "o/r"))
+	f.readRepo(t)
 
 	return numbers(f.agg.Get())
 }
