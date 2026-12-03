@@ -6833,6 +6833,18 @@ components:
             is upstream_error. The forge is not shown as down until
             three fetches in a row have failed, whatever the cause, with the
             latest a 5xx; one failure among healthy ones changes nothing.
+        failure:
+          allOf:
+            - $ref: "#/components/schemas/ForgeFailure"
+          description: >-
+            How the last refresh that asked or missed this forge failed.
+            Present from the first such failure, including while the rows are
+            still held and `reachable` is true. The next full read that answers
+            removes it. A webhook refresh doesn't, since it says nothing about
+            the full refresh, so it can be present on a forge that reads as
+            reachable again. A refresh a person asked for that is still waiting,
+            and a pass that doesn't ask the forge to save its rate limit, leave
+            it as it was. Omitted otherwise.
         repoCount:
           type: integer
           minimum: 0
@@ -6907,6 +6919,40 @@ components:
             installation is read. Omitted when every installation answered.
         capabilities:
           $ref: "#/components/schemas/ForgeCapabilities"
+
+    ForgeFailure:
+      type: object
+      description: >-
+        The facts about a forge's last failed or missed refresh. What kind of
+        error it was is ForgeHealth.errorKind, once the forge is shown as down.
+      required: [path, at, consecutive]
+      properties:
+        path:
+          type: string
+          enum: [error, deadline, skipped]
+          description: |
+            "error": the read ended in a failure. "deadline": the forge had
+            not answered within the scheduled deadline of three minutes and the
+            read was given up. "skipped": an earlier read was still running past
+            that deadline, so the forge was not asked.
+        at:
+          type: string
+          format: date-time
+          description: When that failure or miss was recorded.
+        consecutive:
+          type: integer
+          minimum: 1
+          description: >-
+            How many refreshes in a row have failed or missed, this one
+            included. It starts again after a full read that answers, and after
+            a restart.
+        lastReadAt:
+          type: string
+          format: date-time
+          description: >-
+            About when the forge's rows were last read before this failure,
+            worked out as `staleSince` is, with the same limits. Omitted for a
+            forge never read.
 
     FailedInstallation:
       type: object

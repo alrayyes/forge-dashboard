@@ -560,6 +560,32 @@ const (
 	ForgeCauseSlow ForgeCause = "slow"
 )
 
+// FetchPath matches components.schemas.ForgeFailure.path.
+type FetchPath string
+
+const (
+	// FetchPathError is a read that ended in a failure.
+	FetchPathError FetchPath = "error"
+	// FetchPathDeadline is a read given up on at the scheduled deadline.
+	FetchPathDeadline FetchPath = "deadline"
+	// FetchPathSkipped is a pass that did not ask, because an earlier read was
+	// still running past that deadline.
+	FetchPathSkipped FetchPath = "skipped"
+)
+
+// ForgeFailure matches components.schemas.ForgeFailure: the facts about a
+// forge's last failed or missed refresh (#4977).
+type ForgeFailure struct {
+	Path FetchPath `json:"path"`
+	// At is when the failure or miss was recorded.
+	At time.Time `json:"at"`
+	// Consecutive is how many refreshes in a row have failed or missed.
+	Consecutive int `json:"consecutive"`
+	// LastReadAt is about when the forge's rows were last read (lastGood, as
+	// for StaleSince), nil for a forge never read.
+	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+}
+
 // ForgeHealth matches components.schemas.ForgeHealth.
 type ForgeHealth struct {
 	Forge     Forge          `json:"forge"`
@@ -591,6 +617,10 @@ type ForgeHealth struct {
 	// at this time (#922). Absent when the data is current, and for a forge
 	// that has never fetched successfully, which has nothing to show.
 	StaleSince *time.Time `json:"staleSince,omitempty"`
+	// Failure is how the last refresh that asked or missed this forge failed,
+	// held rows included. Only a full read that answers removes it, so a forge
+	// made current by webhooks keeps it.
+	Failure *ForgeFailure `json:"failure,omitempty"`
 	// RateLimitGraphQL and RateLimitREST are two independent budgets
 	// (#361) — GitHub tracks REST and GraphQL as separate 5000/hour
 	// allowances, so a client spending both (this codebase's GitHub
