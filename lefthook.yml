@@ -111,8 +111,10 @@ pre-commit:
     # The index, not the tree: what this commit is about to record. The image
     # and digest are the ones gitleaks.yml runs. CI scans the history (about
     # five seconds here), which is the part a hook can't see.
-    # scripts/gitleaks-hook.sh mounts what git needs in a linked worktree and
-    # fails when git reports an error; scripts/test-gitleaks-hook.sh runs this.
+    # scripts/gitleaks-hook.sh hands the container the index git is committing
+    # (a temporary one for `commit -a` and `commit <path>`) and what git needs
+    # in a linked worktree, and fails when git reports an error;
+    # scripts/test-gitleaks-hook.sh runs this.
     - name: gitleaks
       run: >-
         scripts/gitleaks-hook.sh
