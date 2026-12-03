@@ -797,6 +797,9 @@ jobs:
         run: bun run lint:specs
       - name: unit tests
         run: bun run test:unit
+      # Here for lefthook from node_modules; it needs Docker too.
+      - name: the pre-commit secret hook scans what is staged
+        run: scripts/test-gitleaks-hook.sh
       # Test files share module state, so an order that only some runs hit
       # hides a leak (#4206). bun prints the seed; rerun with --seed=<it>.
       - name: unit tests, random order
