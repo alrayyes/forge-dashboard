@@ -333,6 +333,10 @@ test('a request from an owner with an install says what to do, until Check again
   await expect(page.getByText('octo-org')).toBeVisible();
   await expect(notice).toBeHidden();
   await expect(page.getByText('Waiting for owner approval')).toBeHidden();
+  // The button that was pressed is gone, so focus must not fall to the body.
+  await expect(
+    page.getByRole('heading', { name: 'Install the app' }),
+  ).toBeFocused();
 });
 
 test('Forgejo: static guidance, no pasted token anywhere', async ({ page }) => {

@@ -72,8 +72,11 @@
   const rows = $derived(facts ? installRows(facts.github, awaiting) : []);
   const next = $derived(facts ? continueState(facts) : null);
 
+  let installHeading = $state<HTMLElement>();
+
   async function load() {
     checking = true;
+    const waited = awaiting;
     try {
       const res = await fetch("/api/v1/setup", {
         headers: { Accept: "application/json" },
@@ -102,6 +105,13 @@
       loadFailed = true;
     } finally {
       checking = false;
+    }
+    // The notice and its button are gone once the install is found. Leave
+    // focus where the news is, not on the body.
+    if (waited && !awaiting) {
+      await tick();
+      if (!document.activeElement || document.activeElement === document.body)
+        installHeading?.focus();
     }
   }
 
@@ -432,7 +442,7 @@
           >
             <span class="step-num" aria-hidden="true">2</span>
             <div>
-              <h3>Install the app</h3>
+              <h3 tabindex="-1" bind:this={installHeading}>Install the app</h3>
               {#if rows.length > 0}
                 <ul>
                   {#each rows as row (row.key)}
