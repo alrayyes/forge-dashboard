@@ -3,6 +3,7 @@ package forgejo
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -23,6 +24,9 @@ const (
 	maxJobTimeReads = 20
 	// jobTimeBudget caps how long those reads may hold up the list.
 	jobTimeBudget = 5 * time.Second
+	// jobTimeRetryDelay is how long a job whose read failed is left alone, so
+	// it doesn't take the same place in every list.
+	jobTimeRetryDelay = time.Minute
 	// maxJobTimes caps how many attempts' times are kept.
 	maxJobTimes = 5000
 )
@@ -67,17 +71,19 @@ func finishedJob(state dashboard.CheckState) bool {
 }
 
 // jobTimes keeps the times of finished attempts, and which attempts are not
-// worth a read: those no runner picked up. It is safe for use by several
-// goroutines.
+// worth a read: those no runner picked up, and for a while those whose read
+// failed. It is safe for use by several goroutines.
 type jobTimes struct {
 	mu       sync.Mutex
 	kept     *lru[attemptTimes]
 	neverRan *lru[struct{}]
+	failed   *lru[time.Time]
+	now      func() time.Time
 }
 
 func newJobTimes(limit int) *jobTimes {
 	return &jobTimes{
-		kept: newLRU[attemptTimes](limit), neverRan: newLRU[struct{}](limit),
+		kept: newLRU[attemptTimes](limit), neverRan: newLRU[struct{}](limit), failed: newLRU[time.Time](limit), now: time.Now,
 	}
 }
 
@@ -111,9 +117,19 @@ func (t *jobTimes) noteListed(owner, name string, listed []*listedJob) {
 func (t *jobTimes) skips(key string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	_, ok := t.neverRan.get(key)
+	if _, ok := t.neverRan.get(key); ok {
+		return true
+	}
+	until, ok := t.failed.get(key)
 
-	return ok
+	return ok && t.now().Before(until)
+}
+
+// fail leaves the attempt named key alone for a while.
+func (t *jobTimes) fail(key string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.failed.put(key, t.now().Add(jobTimeRetryDelay))
 }
 
 // keep notes what job answered for job id of owner/name, if that is final.
@@ -154,8 +170,7 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 // addJobTimes fills the start and finish of each finished check that has an
 // attempt and no finish time, and notes the finish in its job's excerpt key, so
 // the excerpt of a settled log is kept. Failed jobs are read first. The times
-// are extra: a read that fails ends the reads for this list, and the checks
-// stand without them.
+// are extra: the checks stand without those that can't be read.
 func (c *Client) addJobTimes(ctx context.Context, owner, name string, checks []dashboard.Check, keys map[int64]excerptKey) {
 	ctx, done := context.WithTimeout(ctx, jobTimeBudget)
 	defer done()
@@ -195,7 +210,8 @@ type jobTimeReader struct {
 	client      *Client
 	owner, name string
 	reads       int
-	failed      bool
+	// refused is set once the forge answers in a way it would for any job.
+	refused bool
 }
 
 // times is when attempt of job id started and stopped, zero when that isn't
@@ -205,14 +221,18 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 		return kept
 	}
 	key := attemptName(r.owner, r.name, id, attempt)
-	if r.failed || r.reads == maxJobTimeReads || r.client.jobTimes.skips(key) {
+	if r.refused || r.reads == maxJobTimeReads || ctx.Err() != nil || r.client.jobTimes.skips(key) {
 		return attemptTimes{}
 	}
 	r.reads++
 	job, found, err := r.client.readOneJob(ctx, r.owner, r.name, id)
 	if err != nil || !found {
 		slog.Debug("forgejo job times unavailable", "repo", r.owner+"/"+r.name, "job", id, "error", err)
-		r.failed = true
+		// A caller that left says nothing about the job.
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			r.client.jobTimes.fail(key)
+		}
+		r.refused = refusesEveryJob(err)
 
 		return attemptTimes{}
 	}
@@ -223,6 +243,20 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 	times, _ := job.times()
 
 	return times
+}
+
+// refusesEveryJob reports whether err would meet the next job's read too: the
+// token is refused, the rate is limited, or nothing answered. A job that is
+// missing or that the forge fails on says nothing about the others.
+func refusesEveryJob(err error) bool {
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+	if !ok {
+		return false
+	}
+
+	return clientErr.Kind == dashboard.ForgeErrorUnauthorized ||
+		clientErr.Kind == dashboard.ForgeErrorRateLimited ||
+		clientErr.Kind == dashboard.ForgeErrorUnreachable
 }
 
 func brokenFirst(state dashboard.CheckState) int {

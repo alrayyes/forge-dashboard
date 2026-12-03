@@ -206,10 +206,12 @@ a pull request or in a default branch's dialog, reads them there for each
 finished job that has an attempt. That fills the check's start and finish, which
 the page needs for a duration and the log caches need to keep a finished job's
 output. One list reads at most 20 jobs, failed ones first, within five seconds.
-A job no runner picked up, blocked or without a task, is not read. The first
-read that fails ends them, and the checks are listed without times. What a
-finished attempt answered is kept, so it is read once. A running job has no
-start time, and the rows the poll reads pay for none of this.
+A job no runner picked up, blocked or without a task, is not read. A read that
+fails leaves that job alone for a minute and the others are still read, while a
+refused token, a rate limit or no answer ends the list's reads. A check that
+couldn't be read is listed without times. What a finished attempt answered is
+kept, so it is read once. A running job has no start time, and the rows the poll
+reads pay for none of this.
 
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An

@@ -28,8 +28,10 @@ type forgejoJobs struct {
 	single map[int]map[string]any
 	// singleStatus makes the one-job route answer that status instead.
 	singleStatus int
-	logs         map[int]string
-	run          map[string]any
+	// broken is a status the one-job route answers for a job id.
+	broken map[int]int
+	logs   map[int]string
+	run    map[string]any
 	// reads is the job ids asked for on the one-job route, in order.
 	reads    []int
 	logReads int
@@ -108,6 +110,8 @@ func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {
 		defer f.mu.Unlock()
 		body, ok := f.single[id]
 		switch {
+		case f.broken[id] != 0:
+			w.WriteHeader(f.broken[id])
 		case f.singleStatus != 0:
 			w.WriteHeader(f.singleStatus)
 		case !ok:
@@ -448,10 +452,12 @@ func TestListChecks_ReadsAFailedForgejoJobsTimesFirst(t *testing.T) {
 	assert.Equal(t, 25, f.readsSeen()[0])
 }
 
-func TestListChecks_AFailedJobTimeReadStillListsTheChecksAndAsksNoMore(t *testing.T) {
+// A forge that refuses the token or limits the rate would answer every other
+// job the same way.
+func TestListChecks_ARefusedJobTimeReadStillListsTheChecksAndAsksNoMore(t *testing.T) {
 	t.Parallel()
 
-	for _, status := range []int{http.StatusNotFound, http.StatusForbidden, http.StatusTooManyRequests, http.StatusInternalServerError} {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			t.Parallel()
 
@@ -464,6 +470,36 @@ func TestListChecks_AFailedJobTimeReadStillListsTheChecksAndAsksNoMore(t *testin
 			require.Len(t, checks, 3)
 			assert.Zero(t, timed(checks))
 			assert.Len(t, f.readsSeen(), 1)
+		})
+	}
+}
+
+func TestListChecks_AForgejoJobThatCannotBeReadStarvesNoOtherJob(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			t.Parallel()
+
+			f := finishedForgejoJobs(3, "failure")
+			f.broken = map[int]int{1: status}
+			client := f.client(t)
+			now := time.Now()
+			forgejo.SetJobTimeClock(client, func() time.Time { return now })
+			list := func() []dashboard.Check {
+				checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+				require.NoError(t, err)
+
+				return checks
+			}
+
+			assert.Equal(t, 2, timed(list()), "the jobs after it are still read")
+			list()
+			assert.Equal(t, []int{1, 2, 3}, f.readsSeen(), "and it is left alone for a while")
+
+			now = now.Add(2 * time.Minute)
+			list()
+			assert.Equal(t, []int{1, 2, 3, 1}, f.readsSeen())
 		})
 	}
 }
