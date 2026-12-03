@@ -10,6 +10,7 @@ advisory-detail-scroll-share.spec.ts,6.014,1,1,A,,0.0
 allowed-actions.spec.ts,5.051,15,0,C,web/src/lib/allowed-actions.test.ts,5.1
 ambiguous-action-outcome.spec.ts,5.757,7,4,A,,2.5
 armed-behind-status.spec.ts,3.716,4,1,C,,2.8
+armed-row-large-text.spec.ts,,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,9.546,12,9,A,,2.4
 armed-wait-reason.spec.ts,2.715,4,1,C,,2.0
 auth-single-user.spec.ts,8.352,13,1,C,,7.7

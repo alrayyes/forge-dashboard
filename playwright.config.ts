@@ -362,6 +362,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/armed-row-large-text.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
