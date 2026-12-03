@@ -129,6 +129,8 @@ function draw(
     close: null,
     renovate: null,
     renovateFix: null,
+    dependabot: null,
+    dependabotFix: null,
     update: null,
     updateFix: null,
     ci: {

@@ -42,6 +42,8 @@
     close,
     renovate,
     renovateFix,
+    dependabot,
+    dependabotFix,
     update,
     updateFix,
     ci,
@@ -101,6 +103,8 @@
       {close}
       {renovate}
       {renovateFix}
+      {dependabot}
+      {dependabotFix}
       {update}
       {updateFix}
       {ci}

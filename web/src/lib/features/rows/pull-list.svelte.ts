@@ -20,7 +20,8 @@ export interface BuiltNodes {
   /** The waiting chip, for its slot. */
   wait: HTMLElement | null;
   /** The row's controls, in order, for the action bar: those ahead of the
-   * ones the row draws itself, and those after its Renovate control. */
+   * ones the row draws itself, and those after its Renovate or Dependabot
+   * control. */
   leading: HTMLElement[];
   actions: HTMLElement[];
   /** The button that clears the status block's warning (#1943). */

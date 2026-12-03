@@ -230,6 +230,12 @@ swaps the two. Merge is the fifth, first in the bar where it is the row's one
 control or is locked with none. It draws its own confirm step, with Cancel and
 the countdown, and takes the focus from the press that arms it. The board still
 says when the step ends, and finds the focus again when it is cancelled.
+The Dependabot control is the sixth, in the Renovate control's place: the
+rebase button, the toggle and the menu that holds recreate, and the confirm step
+that stands in for them all once recreate is armed. The board still decides
+which command can be asked for and which menu is open, and finds the focus on
+the confirm, the toggle and the menu's item by id. The pop-up's footer builds the
+same buttons from the same decision.
 
 ### Forge-agnostic
 
