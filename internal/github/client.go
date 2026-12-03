@@ -1519,6 +1519,9 @@ type apiError struct {
 	// GitHub's X-GitHub-Request-Id for the failing request.
 	status    int
 	requestID string
+	// fault is how a request that got no response came to none, read from the
+	// transport error before msg flattened it (#4977).
+	fault dashboard.Fault
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1535,7 +1538,7 @@ func asClientError(err error) error {
 		return nil
 	}
 	if apiErr, ok := errors.AsType[*apiError](err); ok {
-		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID}
+		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault}
 	}
 
 	return err
@@ -2929,10 +2932,7 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	if err != nil {
 		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
-		return nil, &apiError{
-			msg:  fmt.Sprintf("github: POST /graphql: %s", err),
-			kind: dashboard.ForgeErrorUnreachable,
-		}
+		return nil, noResponse("github: POST /graphql", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if rl := rateLimitFromHeaders(resp.Header); rl != nil && rl.Limit > 0 {
@@ -3258,6 +3258,17 @@ func (c *Client) fetchPlanned(ctx context.Context, plan *refreshPlan, since *tim
 	}
 }
 
+// listingFailed is the Result of a repository read that failed: a partial plan
+// reads only the repositories that changed, so it was querying them.
+func (c *Client) listingFailed(plan *refreshPlan, err error) dashboard.Result {
+	request := dashboard.FailedRequestListing
+	if plan.partial() {
+		request = dashboard.FailedRequestQuerying
+	}
+
+	return c.unreachableResult(err).FailedBy(request, asClientError(err))
+}
+
 func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// Captured before the query runs, not after: an issue that changes
 	// mid-poll needs an updatedAt at or after the *next* poll's own
@@ -3275,7 +3286,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 
 	repos, rateLimit, err := c.fetchPlanned(ctx, plan, since)
 	if err != nil {
-		return c.unreachableResult(err)
+		return c.listingFailed(plan, err)
 	}
 	// A successful poll that discovers zero repos is exactly how #625
 	// shipped invisible: HTTP 200, no GraphQL errors, Reachable: true,
@@ -4381,9 +4392,16 @@ func (c *Client) restError(ctx context.Context, method, path string, err error) 
 
 	c.recordRequest(ctx, method, path, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
+	return noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+}
+
+// noResponse is the error of a request that got no response. Its fault is read
+// from err here, before the message flattens it to text (#4977).
+func noResponse(request string, err error) *apiError {
 	return &apiError{
-		msg:  fmt.Sprintf("github: %s %s: %s", method, path, err),
-		kind: dashboard.ForgeErrorUnreachable,
+		msg:   fmt.Sprintf("%s: %s", request, err),
+		kind:  dashboard.ForgeErrorUnreachable,
+		fault: dashboard.FaultOf(err),
 	}
 }
 
@@ -4439,7 +4457,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		}
 		health.RateLimitREST = c.lastRESTRate.Load()
 
-		return dashboard.Result{Health: health}
+		return dashboard.Result{Health: health}.FailedBy(dashboard.FailedRequestListing, asClientError(err))
 	}
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{

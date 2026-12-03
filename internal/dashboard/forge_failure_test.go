@@ -39,7 +39,7 @@ func TestAggregator_AFailedReadSaysHowItFailed(t *testing.T) {
 		since := time.Now()
 		agg.Refresh(t.Context())
 		assertFailure(t, since, dashboard.ForgeFailure{
-			Path: dashboard.FetchPathError, Consecutive: consecutive, LastReadAt: &readAt,
+			Path: dashboard.FetchPathError, Request: dashboard.FailedRequestRefresh, Consecutive: consecutive, LastReadAt: &readAt,
 		}, health(agg.Get(), dashboard.ForgeGitHub).Failure)
 	}
 
@@ -72,7 +72,7 @@ func TestAggregator_HeldPassesSayTheyMissedTheDeadlineOrWereSkipped(t *testing.T
 	missed := health(agg.Get(), dashboard.ForgeGitHub)
 	require.True(t, missed.Reachable)
 	assertFailure(t, since, dashboard.ForgeFailure{
-		Path: dashboard.FetchPathDeadline, Consecutive: 1, LastReadAt: &readAt,
+		Path: dashboard.FetchPathDeadline, Request: dashboard.FailedRequestRefresh, Consecutive: 1, LastReadAt: &readAt,
 	}, missed.Failure)
 
 	since = time.Now()
@@ -80,7 +80,7 @@ func TestAggregator_HeldPassesSayTheyMissedTheDeadlineOrWereSkipped(t *testing.T
 	skipped := health(agg.Get(), dashboard.ForgeGitHub)
 	require.True(t, skipped.Reachable)
 	assertFailure(t, since, dashboard.ForgeFailure{
-		Path: dashboard.FetchPathSkipped, Consecutive: 2, LastReadAt: &readAt,
+		Path: dashboard.FetchPathSkipped, Request: dashboard.FailedRequestRefresh, Consecutive: 2, LastReadAt: &readAt,
 	}, skipped.Failure)
 
 	agg.Refresh(t.Context())
@@ -161,4 +161,58 @@ func TestAggregator_APassThatDoesNotAskKeepsTheFailure(t *testing.T) {
 
 	require.EqualValues(t, 1, src.calls.Load(), "the spent budget keeps the forge from being asked")
 	assert.Equal(t, first, health(agg.Get(), dashboard.ForgeGitHub).Failure)
+}
+
+// reporting is a source whose failed read says which request failed and how.
+type reporting struct{ failed *dashboard.RequestFailure }
+
+func (s *reporting) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (s *reporting) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, ErrorKind: dashboard.ForgeErrorUnreachable},
+		Failed: s.failed,
+	}
+}
+
+// What the source knows of the request and the fault goes on the failure.
+func TestAggregator_AFailedReadSaysWhatWasAskedAndTheFault(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []dashboard.RequestFailure{
+		{Request: dashboard.FailedRequestListing, Fault: dashboard.FaultDNS},
+		{Request: dashboard.FailedRequestQuerying},
+	} {
+		agg := dashboard.NewAggregator([]dashboard.Source{&reporting{failed: &tc}})
+		agg.Refresh(t.Context())
+
+		failure := health(agg.Get(), dashboard.ForgeGitHub).Failure
+		require.NotNil(t, failure)
+		assert.Equal(t, tc.Request, failure.Request)
+		assert.Equal(t, tc.Fault, failure.Fault)
+	}
+}
+
+// A read that says nothing of its request is a failure of the whole refresh.
+func TestAggregator_AFailedReadWithNoRequestIsTheWholeRefresh(t *testing.T) {
+	t.Parallel()
+
+	agg := dashboard.NewAggregator([]dashboard.Source{&reporting{failed: &dashboard.RequestFailure{Fault: dashboard.FaultTimeout}}})
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, dashboard.FailedRequestRefresh, health(agg.Get(), dashboard.ForgeGitHub).Failure.Request)
+}
+
+// A deadline or a skipped pass has no response to class, so it carries no
+// fault whatever the late read might have said.
+func TestAggregator_ADeadlineHasNoFault(t *testing.T) {
+	t.Parallel()
+
+	agg, src, timers := slowForge(t)
+	missOnce(t, agg, src, timers)
+
+	failure := health(agg.Get(), dashboard.ForgeGitHub).Failure
+	require.NotNil(t, failure)
+	assert.Equal(t, dashboard.FailedRequestRefresh, failure.Request)
+	assert.Empty(t, failure.Fault)
 }

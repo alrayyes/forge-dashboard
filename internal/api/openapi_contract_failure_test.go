@@ -27,7 +27,7 @@ func TestContract_ForgeFailureIsInTheSpec(t *testing.T) {
 	if len(schema.AllOf) > 0 {
 		schema = schema.AllOf[0].Value
 	}
-	assert.ElementsMatch(t, []string{"path", "at", "consecutive"}, schema.Required)
+	assert.ElementsMatch(t, []string{"path", "at", "consecutive", "request"}, schema.Required)
 	require.NotNil(t, schema.Properties["path"])
 	assert.ElementsMatch(t, []any{
 		string(dashboard.FetchPathError),
@@ -35,8 +35,25 @@ func TestContract_ForgeFailureIsInTheSpec(t *testing.T) {
 		string(dashboard.FetchPathSkipped),
 	}, schema.Properties["path"].Value.Enum)
 
+	require.NotNil(t, schema.Properties["request"])
+	assert.ElementsMatch(t, []any{
+		string(dashboard.FailedRequestListing),
+		string(dashboard.FailedRequestQuerying),
+		string(dashboard.FailedRequestRefresh),
+	}, schema.Properties["request"].Value.Enum)
+	require.NotNil(t, schema.Properties["fault"])
+	assert.NotContains(t, schema.Required, "fault")
+	assert.ElementsMatch(t, []any{
+		string(dashboard.FaultTimeout),
+		string(dashboard.FaultDNS),
+		string(dashboard.FaultRefused),
+		string(dashboard.FaultReset),
+		string(dashboard.FaultTLS),
+		string(dashboard.FaultResources),
+	}, schema.Properties["fault"].Value.Enum)
+
 	readAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	b, err := json.Marshal(dashboard.ForgeFailure{Path: dashboard.FetchPathError, At: readAt, Consecutive: 1, LastReadAt: &readAt})
+	b, err := json.Marshal(dashboard.ForgeFailure{Path: dashboard.FetchPathError, At: readAt, Consecutive: 1, LastReadAt: &readAt, Request: dashboard.FailedRequestListing, Fault: dashboard.FaultDNS})
 	require.NoError(t, err)
 	var sent map[string]any
 	require.NoError(t, json.Unmarshal(b, &sent))
@@ -52,4 +69,13 @@ func TestContract_ForgeFailureIsOmittedWhenThereIsNone(t *testing.T) {
 	b, err := json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true})
 	require.NoError(t, err)
 	assert.NotContains(t, string(b), `"failure"`)
+}
+
+func TestContract_ForgeFailureOmitsAFaultItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+
+	b, err := json.Marshal(dashboard.ForgeFailure{Path: dashboard.FetchPathDeadline, Consecutive: 1, Request: dashboard.FailedRequestRefresh})
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), `"fault"`)
+	assert.Contains(t, string(b), `"request":"refresh"`)
 }

@@ -105,7 +105,7 @@ func (s *GenericSource) CredentialLabel() string { return s.credential }
 func (s *GenericSource) Fetch(ctx context.Context) Result {
 	repos, err := s.client.ListRepos(ctx)
 	if err != nil {
-		return s.unreachable(err)
+		return s.unreachable(err).FailedBy(FailedRequestListing, err)
 	}
 
 	s.rememberRepos(repos)

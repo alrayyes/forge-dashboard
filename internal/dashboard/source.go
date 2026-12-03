@@ -40,6 +40,10 @@ type Result struct {
 	// by the Source from its own calls. Nil means the Source does not measure
 	// it, so the reserve learns nothing from the fetch.
 	Spent *Spend
+	// Failed says which request failed and how, when the refresh failed. The
+	// aggregator puts it on ForgeHealth.Failure (#4977); nil means the Source
+	// has nothing to add and the failure is of the whole refresh.
+	Failed *RequestFailure
 }
 
 // Spend is the points a fetch took from each budget. It is the type the

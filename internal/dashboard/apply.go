@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"time"
@@ -307,7 +308,11 @@ func (b *board) failureOf(r forgeRead, at time.Time) *ForgeFailure {
 	case r.result.Health.Reachable:
 		return nil
 	}
-	failure := &ForgeFailure{Path: pathOf(r), At: at, Consecutive: b.failStreak[r.forge]}
+	failure := &ForgeFailure{Path: pathOf(r), At: at, Consecutive: b.failStreak[r.forge], Request: FailedRequestRefresh}
+	if r.result.Failed != nil && pathOf(r) == FetchPathError {
+		failure.Request = cmp.Or(r.result.Failed.Request, FailedRequestRefresh)
+		failure.Fault = r.result.Failed.Fault
+	}
 	if readAt, ok := b.lastGood[r.forge]; ok {
 		failure.LastReadAt = &readAt
 	}
