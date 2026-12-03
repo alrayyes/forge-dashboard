@@ -104,7 +104,7 @@ pre-commit:
         - "Dockerfile"
         - "Dockerfile.release"
       run: >-
-        docker run --rm -v "$(pwd):/work" -w /work
+        scripts/hook-docker.sh run --rm -v "$(pwd):/work" -w /work
         hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552
         /bin/hadolint {staged_files}
 
@@ -113,7 +113,7 @@ pre-commit:
     # five seconds here), which is the part a hook can't see.
     - name: gitleaks
       run: >-
-        docker run --rm -v "$(pwd):/repo" -w /repo
+        scripts/hook-docker.sh run --rm -v "$(pwd):/repo" -w /repo
         ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
         git --staged --redact --no-banner .
 
@@ -148,6 +148,10 @@ commit-msg:
 # image build) then run one at a time, because each starts Chromium or a
 # container build and side by side they starved each other into timeouts.
 #
+# Every container a hook starts goes through scripts/hook-docker.sh, which
+# limits its CPUs (HOOK_CPUS, CONTRIBUTING.md). Jobs that run on the host
+# (bun, Storybook, the component tests) aren't limited.
+#
 # A job with a `glob` runs only when the push touches a matching file, so a
 # docs-only push skips the Go, Storybook and image jobs; `lefthook run
 # pre-push --verbose` lists each skip. The globs are each job's real inputs,
@@ -176,6 +180,7 @@ pre-push:
               - "docs/rate-limits.md"
               - "tests/generated/**"
               - "scripts/go-docker.sh"
+              - "scripts/hook-docker.sh"
               - "web/**"
               - "package.json"
               - "bun.lock"
@@ -200,6 +205,7 @@ pre-push:
               - ".golangci.yaml"
               - "scripts/golangci-lint-docker.sh"
               - "scripts/go-docker.sh"
+              - "scripts/hook-docker.sh"
             run: scripts/golangci-lint-docker.sh golangci-lint run ./...
 
           # No check-only flag on `go mod edit -fmt`, so the gate is running it
@@ -212,6 +218,7 @@ pre-push:
               - "go.mod"
               - "go.sum"
               - "scripts/go-docker.sh"
+              - "scripts/hook-docker.sh"
             run: scripts/go-docker.sh go mod edit -fmt go.mod && git diff --exit-code go.mod
 
           # go-mod.md: broader than the fmt check above — a stale require, a
@@ -224,6 +231,7 @@ pre-push:
               - "go.mod"
               - "go.sum"
               - "scripts/go-docker.sh"
+              - "scripts/hook-docker.sh"
             run: scripts/go-docker.sh go mod tidy -diff
 
           # go-releases.md: a broken release config should fail here, not on release
@@ -299,6 +307,7 @@ pre-push:
               - "*.md"
               - ".ltex.json"
               - "scripts/lint-mechanics.sh"
+              - "scripts/hook-docker.sh"
               - ".github/ltex/Dockerfile"
             run: ./scripts/lint-mechanics.sh {push_files}
 
@@ -376,6 +385,7 @@ pre-push:
               - "Dockerfile"
               - "Dockerfile.release"
               - ".dockerignore"
+              - "scripts/hook-docker.sh"
               - "cmd/**"
               - "internal/**"
               - "api/**"
@@ -388,4 +398,4 @@ pre-push:
               - "scripts/changelog-json.ts"
               - "internal/api/static/**"
               - "lefthook.yml"
-            run: docker build -t forge-dashboard:pre-push-check .
+            run: scripts/hook-docker.sh build -t forge-dashboard:pre-push-check .

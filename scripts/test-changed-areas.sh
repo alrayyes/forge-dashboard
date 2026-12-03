@@ -94,6 +94,7 @@ done
 check "web prose" "scripts/lint-prose.sh"
 check "web prose" "scripts/lint-mechanics.sh"
 check "web prose" "scripts/vale.sh"
+check "web prose" "scripts/hook-docker.sh"
 check "web prose" "scripts/check-doc-ticket-refs.ts"
 check "web prose" "scripts/check-doc-links.ts"
 check "web api image e2e prose" "package.json"
