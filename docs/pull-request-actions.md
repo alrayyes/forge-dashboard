@@ -391,10 +391,13 @@ the title can keep 200px, and past that the pill wraps its counts onto a second
 line. On the narrowest of these lists, 1191px to 1207px wide, the title can go
 down to about 183px. A row with nothing in the comment column, the action
 column or both does not keep the room for them: its other columns move
-to the arrow and its repository name and title take what is freed, the name
-first, up to the same cap as a wide list's. That row no longer lines up with
-rows that fill those columns, but rows that fill the same columns do, and a
-live update that empties or fills one of them moves that row's pills across. A
+to the arrow and its repository name and title take what is freed. The
+repository column grows until the longest name in the list is whole, up to the
+same cap as a wide list's, and the title gets the rest. That row no longer lines
+up with rows that fill those columns, but rows that fill the same columns do:
+the CI column is as wide as the longest CI pill in the list, as far as the name
+and a 200px title leave room, and past that the pill wraps. A live update that
+empties or fills a column moves that row's pills across and no other row's. A
 row with a waiting chip, a note or an armed auto-merge keeps the list's columns.
 A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
