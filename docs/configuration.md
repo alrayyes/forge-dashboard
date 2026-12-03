@@ -295,8 +295,9 @@ so a key that can't be read fails them all together: the dashboard then falls
 back to a saved token, and with none it reports GitHub as unreachable. A repo
 is read through one installation: if two see the same repo, the first one added
 keeps it. An action on a repo no installation has reported yet is refused with
-a 404. Right after you ask an organization owner to approve the App, `/setup`
-and Settings show it as waiting.
+a 404. Right after you ask an organization owner to approve the App, `/setup`,
+or Settings if you started there, says an installation is waiting and asks you to
+press **Check again** after they approve it. A reload drops that notice.
 
 **Keeping the list current.** Leave the App's own webhook off. Pointing it at
 the dashboard takes the dashboard's webhook URL and secret, and the dashboard

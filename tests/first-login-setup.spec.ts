@@ -295,6 +295,46 @@ test('a pending organization request shows as waiting', async ({ page }) => {
   ).toBeVisible();
 });
 
+// The redirect names no account, so the page can only say that one is waiting
+// and what to do about it (#4585).
+test('a request from an owner with an install says what to do, until Check again finds the new one', async ({
+  page,
+}) => {
+  const own = {
+    id: 100,
+    accountLogin: 'octo-demo',
+    saved: true,
+    suspended: false,
+  };
+  let installations = [own];
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...linkedSetupFacts,
+          github: { ...linkedSetupFacts.github, installations },
+        },
+      }),
+  );
+  await page.goto('/setup?install=requested');
+  const notice = page.getByText(
+    'After an owner approves it, press Check again.',
+  );
+  await expect(notice).toBeVisible();
+  // Temporary: a reload no longer carries the request.
+  await expect(page).toHaveURL(/\/setup$/);
+  await expectNoViolations(page);
+
+  installations = [own, { ...own, id: 101, accountLogin: 'octo-org' }];
+  await page
+    .getByRole('button', { name: 'Check again for An organization' })
+    .click();
+  await expect(page.getByText('octo-org')).toBeVisible();
+  await expect(notice).toBeHidden();
+  await expect(page.getByText('Waiting for owner approval')).toBeHidden();
+});
+
 test('Forgejo: static guidance, no pasted token anywhere', async ({ page }) => {
   await answerWith(page, base);
   await page.goto('/setup');

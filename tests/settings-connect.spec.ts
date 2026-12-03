@@ -127,11 +127,28 @@ test('an app install started on Settings comes back to Settings from /setup', as
   await page.goto('/settings.html#connections');
   await page.getByRole('link', { name: 'Install the app' }).click();
 
-  await expect(
-    page.getByText('Waiting for an organization owner to approve the install.'),
-  ).toBeVisible();
+  const notice = page.getByText(
+    'Waiting for an organization owner to approve the install. After they approve it, press Check again.',
+  );
+  await expect(notice).toBeVisible();
   await expect(page).toHaveURL(/\/settings\.html#connections$/);
   await expectNoViolations(page);
+
+  // The owner approves, and Check again finds the installation (#4585).
+  await answerSetup(page, {
+    ...notInstalled,
+    github: {
+      ...notInstalled.github,
+      installations: [
+        { id: 101, accountLogin: 'octo-org', saved: true, suspended: false },
+      ],
+    },
+  });
+  await card(page, 'GitHub')
+    .getByRole('button', { name: 'Check again' })
+    .click();
+  await expect(card(page, 'GitHub').getByText('octo-org')).toBeVisible();
+  await expect(notice).toBeHidden();
 
   // The note is spent: /setup now shows itself.
   await page.goto('/setup');

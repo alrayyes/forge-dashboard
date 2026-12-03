@@ -41,6 +41,7 @@
     factsFailed?: boolean;
     // Reads the setup details again.
     onretry?: () => void | Promise<void>;
+    // An install is still waiting on an organization owner.
     installRequested?: boolean;
     // The sign-in or install came back unable to read the installations.
     installationsUnreadable?: boolean;
@@ -216,6 +217,29 @@
   {/if}
 {:else if install}
   {@const unavailable = install.state === "unavailable"}
+  {#if installRequested}
+    <p>
+      Waiting for an organization owner to approve the install. After they
+      approve it, press Check again.
+    </p>
+    <!-- When GitHub can't be asked, the button for that is already here. -->
+    {#if !unreadable}
+      <p>
+        <ConnectionButton
+          label="Check again"
+          busyLabel="Checking…"
+          busy={checking}
+          keepFocus
+          onclick={retry}
+        />
+      </p>
+      <p class="checked" role="status">
+        {checked && !checking && !factsFailed
+          ? "Checked again. Still waiting for approval."
+          : ""}
+      </p>
+    {/if}
+  {/if}
   {#if install.suspended.length > 0}
     {#if !unavailable}
       <p>App suspended on</p>
@@ -250,11 +274,9 @@
   {:else if install.state === "suspended"}
     {@render githubLink(install.url, "Manage the app on GitHub")}
   {:else if !unavailable}
-    <p>
-      {install.state === "waiting"
-        ? "Waiting for an organization owner to approve the install."
-        : "The app is not installed yet."}
-    </p>
+    {#if install.state === "not-installed"}
+      <p>The app is not installed yet.</p>
+    {/if}
     {@render githubLink(install.url, "Install the app")}
   {/if}
 {/if}

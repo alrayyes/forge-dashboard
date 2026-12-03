@@ -101,7 +101,7 @@ filter-sheet-forced-colors.spec.ts,3.608,1,1,A,,0.0
 filter-sheet-layout.spec.ts,8.423,3,3,A,,0.0
 filter-single-option.spec.ts,2.841,5,3,A,,1.1
 filter-stale-forge-pick.spec.ts,1.235,6,0,C,,1.2
-first-login-setup.spec.ts,18.746,26,7,C,,13.7
+first-login-setup.spec.ts,18.746,27,7,C,,13.9
 first-refresh-first-paint.spec.ts,9.532,15,2,C,web/src/lib/first-refresh.test.ts,8.3
 first-refresh-loading.spec.ts,20.279,9,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),9.0
 focus-ring-consistent.spec.ts,2.861,1,1,A,,0.0

@@ -202,13 +202,54 @@ test('GitHub connected, not installed: the install link stays in this tab and no
 test('GitHub: an install an owner still has to approve says it is waiting', async () => {
   const screen = await github(signedIn, {}, { installRequested: true });
 
+  await expect.element(screen.getByText(approval)).toBeVisible();
   await expect
-    .element(
-      screen.getByText(
-        'Waiting for an organization owner to approve the install.',
-      ),
-    )
+    .element(screen.getByRole('button', { name: 'Check again' }))
     .toBeVisible();
+  await expect
+    .element(screen.getByText('The app is not installed yet.'))
+    .not.toBeInTheDocument();
+});
+
+const approval =
+  'Waiting for an organization owner to approve the install. After they approve it, press Check again.';
+
+test('GitHub: a request beside an installed account says so, names none and checks again', async () => {
+  let retried = 0;
+  const screen = await github(
+    signedIn,
+    {
+      installations: [
+        { id: 1, accountLogin: 'octo-demo', saved: true, suspended: false },
+      ],
+    },
+    { installRequested: true, onretry: () => retried++ },
+  );
+
+  await expect.element(screen.getByText(approval)).toBeVisible();
+  await expect.element(screen.getByText('App installed on')).toBeVisible();
+  const button = screen.getByRole('button', { name: 'Check again' });
+  await expect.element(button).toHaveAttribute('type', 'button');
+  await button.click();
+
+  expect(retried).toBe(1);
+  await expect
+    .element(screen.getByText('Checked again. Still waiting for approval.'))
+    .toBeVisible();
+  await expect.element(button).toHaveFocus();
+});
+
+test('GitHub: a request with GitHub unreadable offers one Check again', async () => {
+  const screen = await github(
+    signedIn,
+    { installationsUnavailable: true },
+    { installRequested: true },
+  );
+
+  await expect.element(screen.getByText(approval)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Check again' }).elements(),
+  ).toHaveLength(1);
 });
 
 async function fill(

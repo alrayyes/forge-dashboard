@@ -12,11 +12,13 @@
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import {
+    awaitsApproval,
     continueState,
     forgejoAppsUrl,
     forgejoView,
     githubView,
     installRows,
+    listedInstallations,
     parseSetupQuery,
     readSetupFacts,
     setupErrorMessage,
@@ -32,6 +34,7 @@
   let checking = $state(false);
   let failure = $state("");
   let installRequested = $state(false);
+  let listedBefore = $state.raw<readonly number[] | null>(null);
   // Disconnecting the last forge ended here without a confirmed revocation.
   let revokeUnconfirmed = $state(false);
 
@@ -61,9 +64,12 @@
 
   const gh = $derived(facts ? githubView(facts) : null);
   const fj = $derived(facts ? forgejoView(facts) : null);
-  const rows = $derived(
-    facts ? installRows(facts.github, installRequested) : [],
+  const awaiting = $derived(
+    facts
+      ? awaitsApproval(installRequested, listedBefore, facts.github)
+      : false,
   );
+  const rows = $derived(facts ? installRows(facts.github, awaiting) : []);
   const next = $derived(facts ? continueState(facts) : null);
 
   async function load() {
@@ -79,6 +85,7 @@
       const read = res.ok ? readSetupFacts(await res.json()) : null;
       if (read) {
         facts = read;
+        listedBefore = listedInstallations(listedBefore, read.github);
         loadFailed = false;
         // That one failure is over once a read lists them, all saved.
         if (
@@ -109,6 +116,9 @@
     const query = parseSetupQuery(window.location.search);
     if (query.error) failure = setupErrorMessage(query.error);
     installRequested = query.installRequested;
+    // Read once, then dropped: the notice is not kept anywhere.
+    if (installRequested)
+      history.replaceState(history.state, "", window.location.pathname);
     revokeUnconfirmed = takeRevokeUnconfirmed();
     load();
   });
@@ -453,6 +463,9 @@
                     </li>
                   {/each}
                 </ul>
+              {/if}
+              {#if awaiting}
+                <p>After an owner approves it, press Check again.</p>
               {/if}
               {#if rows.some((r) => r.state === "suspended")}
                 <p>
