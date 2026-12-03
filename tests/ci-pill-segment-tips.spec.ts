@@ -243,15 +243,10 @@ test.describe('on a touch screen', () => {
       await expect(tip(page)).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      // Closing redraws the row, from the dialog's close event. That runs
-      // after the dialog is already hidden and the browser has put focus back,
-      // so wait for the old pill to go: a tap started before then lands on a
-      // pill that is about to be replaced (#5062).
-      await expect
-        .poll(() => opener.evaluate((el) => el.isConnected))
-        .toBe(false);
-      // Focus comes back to the pill (#3313).
+      // Focus comes back to the pill (#3313). Closing draws the row again, and
+      // the list is keyed, so the pill the next tap lands on is the same one.
       await expect(p).toBeFocused();
+      expect(await opener.evaluate((el) => el.isConnected)).toBe(true);
     }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
