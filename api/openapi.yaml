@@ -4180,16 +4180,21 @@ paths:
         that a newer run of its workflow replaced on the row is left alone.
 
         The Main branches page offers it when a job of the row has failed. On
-        Forgejo that can be a job in a run still running or waiting, while the
-        row's `status` reads `running`, and this call restarts it. A failed
-        check that isn't an Actions job (a third-party check, a legacy status,
-        an external CI) can't be rerun here and is skipped. Refusals are an
-        `ActionError`; a 409 means the branch has no failed job to rerun, or
-        that the forge is a Forgejo older than version 17, which has no rerun
-        route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-        Forgejo the version is checked before the runs are looked up, as for a
-        pull request, and a refusal that comes after some jobs restarted ends
-        with which jobs restarted and which did not.
+        Forgejo that can be a job in a run still running or waiting (blocked and
+        unknown count as waiting), and this call restarts it, while the row's
+        `status` reads `running` unless another run on the commit has already
+        failed. When the job list of such a run, or of a cancelled one, can't be
+        read or is cut short, the call fails and nothing restarts. A row with a
+        `jobsTruncated` run is drawn from its `status`, so the page can show it
+        running and still offer this call, which fails if it has to read the cut
+        list. A failed check that isn't an Actions job (a third-party check, a
+        legacy status, an external CI) can't be rerun here and is skipped.
+        Refusals are an `ActionError`; a 409 means the branch has no failed job
+        to rerun, or that the forge is a Forgejo older than version 17, which
+        has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+        beforehand). On Forgejo the version is checked before the runs are
+        looked up, as for a pull request, and a refusal that comes after some
+        jobs restarted ends with which jobs restarted and which did not.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:

@@ -563,36 +563,37 @@ any other Forgejo call, so a `429` on it counts as rate limiting. A rerun click
 reads the version again under its own request when the answer has gone stale,
 and does so before it asks for anything else. A rerun then costs one request to
 find the pull request, one to list the Actions runs, one to list the jobs of
-each cancelled, running or waiting run on the commit that wasn't replaced, to
-see whether one failed, one to list the jobs of each run it reruns, and one
-`POST` per failed job. The statuses on that commit cost a read when one of these
-has a newer run of its workflow there: a failed run, a replaced run that is
-cancelled, running or waiting, whatever its jobs say, or one of those three that
-wasn't replaced and has a failed job. A replaced cancelled, running or waiting
-run has its jobs listed to find a failure only when a failure status points at
-it, when it started after a newer run had stopped, or when the statuses can't be
-read in full. A failed run, or one with a failed job, that wasn't replaced but
-has newer runs of its workflow and event, which were then cancelled, also costs
-a listing of its jobs and one for each of those newer runs. When the statuses
+each cancelled, running or waiting run on the commit that wasn't replaced (a
+blocked or unknown run counts as waiting throughout), to see whether one
+failed, one to list the jobs of each run it reruns, and one `POST` per failed
+job. The statuses on that commit cost a read when one of these has a newer run
+of its workflow there: a failed run, a replaced run that is cancelled, running
+or waiting, whatever its jobs say, or one of those three that wasn't replaced
+and has a failed job. A replaced cancelled, running or waiting run has its jobs
+listed to find a failure only when a failure status points at it, when it
+started after a newer run had stopped, or when the statuses can't be read in
+full. A failed run, or one with a failed job, that wasn't replaced but has
+newer runs of its workflow and event, which were then cancelled, also costs a
+listing of its jobs and one for each of those newer runs. When the statuses
 were read in full, a failed, cancelled, running or waiting run that started
 after a newer run of its workflow and event had stopped, as a rerun one does,
 costs a listing of its jobs and one read for each failed job no status points
-at, to see whether that job was run again since. A run's jobs are listed once to
-find the failures, however many of those reasons ask for them. The bulk
+at, to see whether that job was run again since. A run's jobs are listed once
+to find the failures, however many of those reasons ask for them. The bulk
 control's check for something to rerun costs the same up to there. Each read of
-a pull request's checks list pays for those job reads too.
-A run with two or more failed jobs
-lists its jobs once more before each job after the first, because Forgejo
-restarts the jobs that need a rerun job and refuses to rerun one that is
-already going again, and the job list doesn't say which jobs depend on which,
-so no rerun can be known to leave the next one alone. An instance older than
-17 gets no `POST`. On a default branch there is no pull request to find and no
-statuses are read. Its runs are listed, one page of 50, and the jobs of a run
-listed as running are read to grade it, as for the Main branches row. That
-listing also says whether the run has a failed job. The jobs of each waiting or
-cancelled run that wasn't replaced are then listed to see the same, so a click
-looks into at most the 50 runs of that page, each list at most 20 pages long.
-Each run it reruns has its jobs listed and its failed ones posted as above.
+a pull request's checks list pays for those job reads too. A run with two or
+more failed jobs lists its jobs once more before each job after the first,
+because Forgejo restarts the jobs that need a rerun job and refuses to rerun
+one that is already going again, and the job list doesn't say which jobs depend
+on which, so no rerun can be known to leave the next one alone. An instance
+older than 17 gets no `POST`. On a default branch there is no pull request to
+find and no statuses are read. Its runs are listed, one page of 50, and the
+jobs of a run listed as running are read to grade it, as for the Main branches
+row. That listing also says whether the run has a failed job. The jobs of each
+waiting, blocked, unknown or cancelled run that wasn't replaced are then listed
+to see the same, so a click looks into at most the 50 runs of that page, each
+list at most 20 pages long. Each run it reruns has its jobs listed and its
+failed ones posted as above.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,

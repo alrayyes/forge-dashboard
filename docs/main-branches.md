@@ -489,15 +489,20 @@ it, with the effect on the run's artifacts that
 [Pull request actions](pull-request-actions.md) describes. Forgejo reads a run
 with a failed job beside a running or waiting one as running or waiting, and
 one with a failed and a cancelled job as cancelled, so the jobs of those runs
-are read and the failed ones restart too. A run with no failed job isn't
-touched, nor is one that a newer run of its workflow replaced on the row. When
-one of those job lists can't be read, nothing restarts. The call answers 204
-when the forge has queued the jobs. The pipeline panel offers it as
+are read and the failed ones restart too. A blocked or unknown run is handled
+like a waiting one. A run with no failed job isn't touched, nor is one that a
+newer run of its workflow replaced on the row. When one of those job lists
+can't be read, or is cut short, nothing restarts. The call answers 204 when the
+forge has queued the jobs. The pipeline panel offers it as
 `Rerun failed checks` when a job it lists has failed. That includes a job in a
-Forgejo run still going: the row's pill reads Failed, from its `runs`, while
-the `status` the API sends reads `running` until the run ends. It has the same
-permission needs and the same reasons on a refusal as the pull request button
-(see [Pull request actions](pull-request-actions.md)). The button reads "Rerun
+Forgejo run still going. The row's pill reads Failed there, from its `runs`,
+while the `status` the API sends reads `running` until the run ends, unless
+another run on the commit has already failed. A row holding a run marked
+`jobsTruncated` draws that `status` instead, so its pill can read Running while
+the panel offers the button. The click answers with an error when the cut list
+belongs to a run whose jobs the rerun has to read. It has the same permission
+needs and the same reasons on a refusal as the pull request button (see
+[Pull request actions](pull-request-actions.md)). The button reads "Rerun
 queued" until the row's CI changes or ten minutes pass. When the row's forge
 can't be reached, or its REST rate limit is spent, the panel draws no button
 and says why in the pull request board's words. The button returns when the
