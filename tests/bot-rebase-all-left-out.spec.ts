@@ -110,6 +110,59 @@ test('the dialog lists the rows that rebase, then the ones left out', async ({
   ).toBeVisible();
 });
 
+// A refusal locks the row's own rebase (#5135): Rebase all stops counting and
+// listing it as rebasable, and the next snapshot frees it again.
+test('a row a refusal locked is left out until a snapshot frees it', async ({
+  page,
+}) => {
+  await open(page, [pr(1), pr(2), pr(3)]);
+  await page.route('**/api/v1/pull-requests/dependabot-action', (route) => {
+    if (route.request().postDataJSON().number === 2) {
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'Conflicts',
+          code: 'conflict',
+          message: 'Conflicts need a human.',
+        }),
+      });
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await expect(
+    page.getByRole('button', { name: 'Rebase all (3)' }),
+  ).toBeVisible();
+  const locked = page.locator('#pr-rows > .row', {
+    hasText: 'Bump dependency 2',
+  });
+  await locked.getByRole('button', { name: /Dependabot: Rebase/ }).click();
+
+  await expect(
+    page.getByRole('button', { name: 'Rebase all (2)' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Rebase all (2)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rebase 2 pull requests?' });
+  await expect(dialog.locator('#rebase-all-list > li')).toHaveCount(2);
+  const left = dialog.locator('#rebase-all-left-out-list > li');
+  await expect(left).toHaveCount(1);
+  await expect(left).toContainText('#2');
+  await expect(left).toContainText('Conflicts need a human.');
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // A locked bot command offers no Retry; any fresh snapshot clears it.
+  await expect(
+    locked.getByRole('button', { name: /Dependabot: Rebase/ }),
+  ).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('#force-refresh-button').click();
+  await expect(
+    page.getByRole('button', { name: 'Rebase all (3)' }),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
 test('with every behind row rebasable there is no second group', async ({
   page,
 }) => {

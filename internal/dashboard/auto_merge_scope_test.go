@@ -76,3 +76,42 @@ func TestService_QueuedActions_AreScopedToTheInstanceTheSourcesTalkTo(t *testing
 	require.Len(t, store.scopedTo, 1)
 	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-store.scopedTo)
 }
+
+// emptyLister answers every call of the interface with nothing, since the
+// aggregator the service starts calls them from its own goroutine.
+type emptyLister struct{}
+
+func (emptyLister) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
+	return nil, nil
+}
+
+func (emptyLister) PullRequestAutoUpdates(context.Context) (map[string]bool, error) { return nil, nil }
+func (emptyLister) ForgetPullRequestAutoUpdates(context.Context, []string) error    { return nil }
+func (emptyLister) RenovateRebaseLabel(context.Context) (string, error)             { return "", nil }
+
+func (emptyLister) RenovateAuthors(context.Context) ([]string, error) { return nil, nil }
+
+type scopingLister struct {
+	dashboard.AutoUpdateBranchLister
+	scopedTo chan map[string]string
+}
+
+func (s *scopingLister) AutoUpdateBranchScopedTo(instances map[string]string) dashboard.AutoUpdateBranchLister {
+	s.scopedTo <- instances
+
+	return s.AutoUpdateBranchLister
+}
+
+func TestService_AutoUpdateBranch_IsScopedToTheInstanceTheSourcesTalkTo(t *testing.T) {
+	t.Parallel()
+
+	lister := &scopingLister{AutoUpdateBranchLister: emptyLister{}, scopedTo: make(chan map[string]string, 1)}
+	service := dashboard.NewService(time.Hour)
+	t.Cleanup(service.Stop)
+	service.SetAutoUpdateBranchLister(lister)
+
+	service.Ensure(t.Context(), []dashboard.Source{scopedHostSource{instance: "https://git.example.com"}})
+
+	require.Len(t, lister.scopedTo, 1)
+	assert.Equal(t, map[string]string{"forgejo": "https://git.example.com"}, <-lister.scopedTo)
+}

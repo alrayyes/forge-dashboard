@@ -1765,10 +1765,11 @@ listed or updated: one in a repo with automatic branch updates switched on, or
 one switched on for itself. A pull request whose forge is out of API budget,
 can't be reached or is still starting isn't counted either, since the row draws
 no `Update branch` while the forge is read-only and the banner says why. A row
-whose `Update branch` an earlier click locked with a reason still draws it, so
-it still counts. One
-switched off for itself, or one a draft or release-please pull request keeps out
-of the automatic update, still counts.
+whose `Update branch` a refusal locked, a conflict say, shows a locked `Retry`
+and no `Update branch`, so it isn't counted or listed until the lock clears.
+`Rebase all` leaves such a row out the same way, with the refusal as its
+reason. One switched off for itself, or one a draft or release-please pull
+request keeps out of the automatic update, still counts.
 
 Pressing it opens a confirm dialog with a tick box for each pull request, all
 ticked. Clear a box to leave that one out. `Update` then updates the ticked ones
