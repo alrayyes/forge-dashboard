@@ -209,14 +209,51 @@ test('focus the board moves while it draws is left where it put it', () => {
   expect(document.activeElement).toBe(other);
 });
 
-test('focus on a control that went with its row is not put anywhere', () => {
+// A row that leaves takes the focus with it, so it goes to the title of the
+// row that took its place (#5604).
+test('focus on a row that left goes to the title of the row after it', () => {
+  const { el, draw } = setup();
+  draw([row(1), row(2), row(3)]);
+  one(rowOf(el, 2), 'button.title').focus();
+
+  draw([row(1), row(3)]);
+
+  expect(document.activeElement).toBe(one(rowOf(el, 3), 'button.title'));
+});
+
+test('focus on the last row that left goes to the title of the row before it', () => {
   const { el, draw } = setup();
   draw([row(1), row(2)]);
   one(rowOf(el, 2), 'button.title').focus();
 
   draw([row(1)]);
 
-  expect(document.activeElement).toBe(document.body);
+  expect(document.activeElement).toBe(one(rowOf(el, 1), 'button.title'));
+});
+
+test('focus on the only row that left goes to the named list', () => {
+  const { el, draw } = setup();
+  draw([row(1)]);
+  one(rowOf(el, 1), 'button.title').focus();
+
+  draw([]);
+
+  expect(document.activeElement).toBe(el);
+  expect(el.tabIndex).toBe(-1);
+  expect(el.getAttribute('role')).toBe('group');
+  expect(el.getAttribute('aria-label')).toBe('Pull requests');
+});
+
+test('focus outside the list stays put when a row leaves', () => {
+  const { draw } = setup();
+  const other = document.createElement('button');
+  document.body.appendChild(other);
+  draw([row(1), row(2)]);
+  other.focus();
+
+  draw([row(1)]);
+
+  expect(document.activeElement).toBe(other);
 });
 
 test('what the board built last time makes way for what it built now', () => {
