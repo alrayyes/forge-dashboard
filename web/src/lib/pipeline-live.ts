@@ -14,6 +14,7 @@ export function runSignature(checks: Check[]): string {
         c.url,
         c.runId ?? '',
         c.runAttempt ?? '',
+        c.jobAttempt ?? '',
         c.status,
         c.conclusion ?? '',
       ].join('\u0000'),

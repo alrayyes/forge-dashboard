@@ -196,6 +196,22 @@ describe('checkRunKey', () => {
     );
   });
 
+  test('changes when only the job attempt changes', () => {
+    const a = check({
+      url: 'u',
+      jobAttempt: 1,
+      completedAt: '2026-10-03T10:00:05Z',
+    });
+
+    expect(checkRunKey({ ...a, jobAttempt: 2 })).not.toBe(checkRunKey(a));
+  });
+
+  test('a job attempt alone counts as a known run, so the excerpt is ignored', () => {
+    const a = check({ url: 'u', jobAttempt: 1, excerpt: 'one' });
+
+    expect(checkRunKey({ ...a, excerpt: 'two' })).toBe(checkRunKey(a));
+  });
+
   test('a new end time on the same attempt is a new run', () => {
     const a = check({
       url: 'u',

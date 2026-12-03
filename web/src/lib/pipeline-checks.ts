@@ -20,12 +20,15 @@ export type Check = Omit<Schema<'Check'>, 'status'> &
 // costs a copy the person has to press again.
 export function checkRunKey(check: Check): string {
   const known =
-    check.runAttempt !== undefined || check.completedAt !== undefined;
+    check.jobAttempt !== undefined ||
+    check.runAttempt !== undefined ||
+    check.completedAt !== undefined;
 
   return [
     check.url,
     check.completedAt ?? '',
     check.runAttempt ?? '',
+    check.jobAttempt ?? '',
     known ? '' : (check.excerpt ?? ''),
   ].join('|');
 }

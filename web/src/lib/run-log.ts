@@ -43,7 +43,7 @@ type LogParam = keyof Query<'/api/v1/checks/log'>;
 export function logUrl(
   repo: RepoRef | undefined,
   jobId: number,
-  run?: Pick<Check, 'runAttempt' | 'completedAt'>,
+  run?: Pick<Check, 'jobAttempt' | 'runAttempt' | 'completedAt'>,
 ): string | null {
   if (!repo?.forge || !repo.fullName) return null;
   const { forge, fullName } = repo;
@@ -53,8 +53,9 @@ export function logUrl(
     jobId: String(jobId),
   } satisfies Query<'/api/v1/checks/log'>);
   if (run?.completedAt) {
-    if (run.runAttempt)
-      params.set('attempt' satisfies LogParam, String(run.runAttempt));
+    // Forgejo numbers the job's own attempt; a job rerun alone leaves the run's.
+    const attempt = run.jobAttempt ?? run.runAttempt;
+    if (attempt) params.set('attempt' satisfies LogParam, String(attempt));
     params.set('finishedAt' satisfies LogParam, run.completedAt);
   }
 

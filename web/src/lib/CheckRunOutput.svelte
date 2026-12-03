@@ -48,7 +48,7 @@
     repo: RepoRef | undefined;
     // The job's attempt and finish time, which let the server keep a finished
     // log and read a rerun afresh.
-    run?: Pick<Check, "runAttempt" | "completedAt">;
+    run?: Pick<Check, "jobAttempt" | "runAttempt" | "completedAt">;
     runUrl: string;
     forgeName: string;
     // Told when the panel is open with its text loaded, and when it stops
