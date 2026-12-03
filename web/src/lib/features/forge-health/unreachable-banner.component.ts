@@ -186,3 +186,78 @@ test('is drawn as a sticky box with a 44px Retry', () => {
   expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(getComputedStyle(link).textDecorationLine).toBe('none');
 });
+
+// The details a person can open (#4977). The page redraws the banner every
+// second, so the open state and the focus must stay put.
+const failed: DownForge = {
+  ...github,
+  failure: {
+    path: 'deadline',
+    at: '2026-01-01T09:00:00Z',
+    consecutive: 3,
+    lastReadAt: '2026-01-01T06:28:00Z',
+    request: 'refresh',
+  },
+};
+
+test('has no details while the server sends no failure', () => {
+  const { banner } = draw([github]);
+
+  expect(banner()?.querySelector('details')).toBeNull();
+});
+
+test('details are closed at first and say what, when, how many and last read per forge', () => {
+  const { banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLDetailsElement;
+
+  expect(details.open).toBe(false);
+  const text = details.textContent?.replace(/\s+/g, ' ');
+  expect(text).toContain('GitHub. The last refresh got no answer in time');
+  expect(text).toMatch(/Recorded: Jan 1, /);
+  expect(text).toContain('In a row: 3 refreshes');
+  expect(text).toMatch(/Rows last read: Jan 1, /);
+});
+
+test('the summary opens and closes the details from the keyboard', async () => {
+  const { banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLDetailsElement;
+  const summary = details.querySelector('summary') as HTMLElement;
+
+  summary.focus();
+  summary.click();
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(summary);
+  expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+test('a redraw keeps the details open, the same elements and the focus on the summary', () => {
+  const { show, banner } = draw([failed]);
+  const first = banner();
+  const details = first?.querySelector('details') as HTMLDetailsElement;
+  const summary = details.querySelector('summary') as HTMLElement;
+  details.open = true;
+  summary.focus();
+
+  show([
+    {
+      ...failed,
+      failure: { ...(failed.failure as object), consecutive: 4 } as never,
+    },
+  ]);
+
+  expect(banner()).toBe(first);
+  expect(banner()?.querySelector('details')).toBe(details);
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(summary);
+  expect(details.textContent).toContain('4 refreshes');
+});
+
+test('a redraw that says the same writes nothing into the details', () => {
+  const { show, banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLElement;
+  const written = watch(details);
+
+  show([{ ...failed }]);
+
+  expect(written()).toEqual([]);
+});

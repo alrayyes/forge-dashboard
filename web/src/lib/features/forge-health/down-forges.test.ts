@@ -89,3 +89,17 @@ test('keeps what a forge answered only for an upstream error with a status', () 
   expect(answered('upstream_error')).toBeUndefined();
   expect(answered('unreachable', 502)).toBeUndefined();
 });
+
+// The server's account of the last refresh passes through as it came (#4977).
+test('hands the failure the server sent to the banner', () => {
+  const failure = {
+    path: 'deadline' as const,
+    at: '2026-01-01T09:00:00Z',
+    consecutive: 2,
+    request: 'refresh' as const,
+  };
+
+  const out = downForges([down('out', { failure })], { readOnly: none });
+
+  expect(out[0].failure).toEqual(failure);
+});

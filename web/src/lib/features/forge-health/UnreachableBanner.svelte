@@ -31,7 +31,11 @@
   );
 </script>
 
-<!-- The age sits in its own live=off span, so a screen reader doesn't hear the
+<!-- What the last refresh did, for telling a false alarm from a real outage
+     (#4977), is a native disclosure under the sentence: the keyboard works and
+     the open state survives the page's redraw each second.
+
+     The age sits in its own live=off span, so a screen reader doesn't hear the
      banner again each time it counts. -->
 {#if copy}
   <div id="unreachable-banner" class="unreachable-banner" role="status">
@@ -72,6 +76,28 @@
         Retry
       </button>
     </div>
+    {#if copy.details}
+      <details class="unreachable-banner-details">
+        <summary class="unreachable-banner-summary">Details</summary>
+        {#each copy.details as d (d.forge)}
+          <section class="unreachable-banner-forge">
+            <p class="unreachable-banner-what">
+              <strong>{d.label}.</strong>
+              {d.what}
+            </p>
+            <dl class="unreachable-banner-facts">
+              {#each d.facts as fact (fact.term)}
+                <div>
+                  <dt>{fact.term}:</dt>
+                  {" "}
+                  <dd>{fact.value}</dd>
+                </div>
+              {/each}
+            </dl>
+          </section>
+        {/each}
+      </details>
+    {/if}
   </div>
 {/if}
 
@@ -142,6 +168,46 @@
     display: inline-flex;
     align-items: center;
     text-decoration: none;
+  }
+
+  /* The disclosure under the sentence (#4977): a 44px target for the summary
+     and the facts as small two-column rows that wrap at any text size. */
+  :global(.unreachable-banner-summary):where(*) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  :global(.unreachable-banner-what):where(*) {
+    margin: 4px 0;
+    font-size: 0.875rem;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  :global(.unreachable-banner-facts):where(*) {
+    margin: 0 0 8px;
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+
+  :global(.unreachable-banner-facts div):where(*) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  :global(.unreachable-banner-facts dt):where(*) {
+    font-weight: 500;
+  }
+
+  :global(.unreachable-banner-facts dd):where(*) {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   /* On a phone the one sentence takes the width and the two controls sit under

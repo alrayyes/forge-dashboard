@@ -272,7 +272,10 @@ error, never its text, so it holds no address. It's there while the rows are
 still held too, and only a full read that answers removes it. A webhook refresh
 leaves it in place. That means a forge can read as reachable again and still
 carry it. A restart or a change of settings rebuilds the aggregator, which
-clears `failure` and the `consecutive` count. The page doesn't show these yet.
+clears `failure` and the `consecutive` count. The unreachable banner shows them
+under **Details** for each down forge, in plain words: what kind of refresh it
+was, what it asked, how it failed when that is known, when it was recorded, how
+many in a row and when rows were last read. It says what happened, never why.
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
