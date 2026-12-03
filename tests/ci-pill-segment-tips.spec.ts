@@ -241,10 +241,21 @@ test.describe('on a touch screen', () => {
       await p.locator(part).first().tap({ force: true });
       await expect(dialog).toBeVisible();
       await expect(tip(page)).toBeHidden();
+      // A redraw clears what the board put into a row's wait slot.
+      await opener.evaluate((el) => {
+        const mark = document.createElement('span');
+        mark.setAttribute('data-before-redraw', '');
+        el.closest('.row')?.querySelector('.wait-slot')?.append(mark);
+      });
+      const mark = page.locator('#pr-rows [data-before-redraw]');
+      await expect(mark).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      // Focus comes back to the pill (#3313). Closing draws the row again, and
-      // the list is keyed, so the pill the next tap lands on is the same one.
+      // Closing draws the row again, from the dialog's close event. That runs
+      // after the dialog is already hidden and the browser has put focus back,
+      // so wait for the redraw before the next tap (#5062).
+      await expect(mark).toHaveCount(0);
+      // Focus comes back to the pill (#3313), the same one: the list is keyed.
       await expect(p).toBeFocused();
       expect(await opener.evaluate((el) => el.isConnected)).toBe(true);
     }
