@@ -160,15 +160,17 @@ supersede each other.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs
-have all finished, is settled. Forgejo's runs list gives a run's workflow
-file and its number in the repo, but no attempt: a rerun is the same run, so
-it is never listed twice and its jobs carry the attempt. Forgejo names it
-`attempt`, where the SDK reads Gitea's `run_attempt`, so the adapter decodes a
-job list itself. The attempt reaches each check and names the log excerpt it
-has cached. A run without a number, from an older Forgejo, is never replaced.
-As on GitHub, the row's duration is the run that finished last, from its own
-start. "Rerun failed checks" on a default branch takes the failed runs among
-those same ones, so it never restarts a replaced run.
+have all finished, is settled. Forgejo's jobs name no finish time, so such a
+run is read once more on its own for when it stopped, at most five a row, and
+shows none if that read fails or still calls it running. Forgejo's runs list
+gives a run's workflow file and its number in the repo, but no attempt: a rerun
+is the same run, so it is never listed twice and its jobs carry the attempt.
+Forgejo names it `attempt`, where the SDK reads Gitea's `run_attempt`, so the
+adapter decodes a job list itself. The attempt reaches each check and names the
+log excerpt it has cached. A run without a number, from an older Forgejo, is
+never replaced. As on GitHub, the row's duration is the run that finished last,
+from its own start. "Rerun failed checks" on a default branch takes the failed
+runs among those same ones, so it never restarts a replaced run.
 
 Forgejo applies the same rule to a pull request's head, keyed on workflow file
 and event. An event that posts a commit status names it in the context, so runs

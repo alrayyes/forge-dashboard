@@ -543,6 +543,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/pull_request_details.go` | 4     | Pull request, comments, reactions                                                                                                                                                                                     | No, Forgejo sends no ETag         |
 | `internal/forgejo/rerun.go`                | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 | `internal/forgejo/scheduled_merge.go`      | 1     | Issue timeline                                                                                                                                                                                                        | No, Forgejo sends no ETag         |
+| `internal/forgejo/settled_stop.go`         | 1     | A default-branch run listed as running whose jobs have all finished, for when it stopped (see below)                                                                                                                  | No, Forgejo sends no ETag         |
 | `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                          | No, Forgejo sends no ETag         |
 | `internal/forgejo/pending_checks.go`       | 1     | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                              | No, Forgejo sends no ETag         |
 
@@ -599,6 +600,12 @@ ends them. A finished attempt's answer is kept, up to 5,000 of them, so it costs
 one read until the instance restarts or the entry is pushed out; a run with more
 than 20 finished jobs is filled over the next lists. A job read to see whether
 it was run again fills the same memory. The poll reads none of this.
+
+A default-branch run Forgejo lists as running, whose jobs have all finished, is
+read on its own for the time it stopped, since the job list names none. That is
+one request per such run, at most five for a row or a dialog list, and the first
+that fails ends them. The answer isn't kept: the next runs list normally says
+the run is over, and then it isn't read.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,
