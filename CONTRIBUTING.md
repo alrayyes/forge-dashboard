@@ -85,9 +85,11 @@ The limit is per container, so jobs running side by side add up, and what runs
 on the host (the bun jobs, Storybook, the component tests) isn't limited. The
 scripts the hooks call behave the same when run by hand. When `CI` is set
 there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
-that has `docker build --resource`; without it the hook stops and says so. A
-new hook starts its container through `scripts/hook-docker.sh`, and
-`scripts/hook-docker.test.ts` fails when one doesn't.
+that has `docker build --resource`; without it the hook stops and says so. The
+BuildKit daemon doing the build has to be recent too: an old one ignores the
+flag without saying so, and the build runs unlimited. A new hook starts its
+container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
+fails when one doesn't.
 
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
 four, in the hook and in CI alike. A story mustn't count on running after

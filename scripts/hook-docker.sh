@@ -60,7 +60,8 @@ if [ "$command" = run ]; then
 fi
 
 # `docker build` has no --cpus. --resource limits each RUN step's container, and
-# the Dockerfile's GOMAXPROCS argument carries the number to the Go build.
+# the Dockerfile's GOMAXPROCS argument carries the number to the Go build. The
+# check below sees only the client: an old BuildKit daemon ignores --resource.
 help=$(docker build --help 2>/dev/null || true)
 if [[ "$help" != *--resource* ]]; then
   echo "this docker can't limit a build's CPUs (no 'docker build --resource')." >&2
