@@ -40,6 +40,8 @@
     queue,
     renovate,
     renovateFix,
+    update,
+    updateFix,
     ci,
     merge,
     review,
@@ -95,6 +97,8 @@
       {queue}
       {renovate}
       {renovateFix}
+      {update}
+      {updateFix}
       {ci}
       {merge}
       {review}

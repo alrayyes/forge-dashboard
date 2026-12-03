@@ -219,7 +219,9 @@ because the Cancel it swaps with is still built by the board, which finds the
 focus across that swap. The Renovate rebase request and its cancel are the
 second, one component in the action bar or the status block's fix slot. Where
 the two trade places in one slot, the element and the focus on it stay. Across
-slots the board still finds the focus, by `data-focus-slot`.
+slots the board still finds the focus, by `data-focus-slot`. Update branch is
+the third, last in the bar or in the fix slot. The request no longer writes into
+the button it came from: whoever drew that button marks it pending.
 
 ### Forge-agnostic
 
