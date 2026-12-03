@@ -370,22 +370,30 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
 }) => {
   const current = makePR(ARMED);
   const replies = [429];
-  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
-  for (const glob of ['**/api/v1/dashboard*', '**/api/v1/dashboard/refresh*'])
-    await page.route(glob, (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo')],
-          pullRequests: [current],
-          issues: [],
-          openIssueCount: 0,
-          navCounts: navCountsFor([current], 0),
-        }),
+  let answerRefresh = () => {};
+  const refreshHeld = new Promise<void>((resolve) => {
+    answerRefresh = resolve;
+  });
+  const snapshot = (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('forgejo')],
+        pullRequests: [current],
+        issues: [],
+        openIssueCount: 0,
+        navCounts: navCountsFor([current], 0),
       }),
-    );
+    });
+  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
+  await page.route('**/api/v1/dashboard*', snapshot);
+  // The one forced re-read here is the close's, held until the test lets go.
+  await page.route('**/api/v1/dashboard/refresh*', async (route: Route) => {
+    await refreshHeld;
+    await snapshot(route);
+  });
   await page.route(
     '**/api/v1/pull-requests/auto-merge/cancel',
     (route: Route) => {
@@ -407,11 +415,9 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   const cancel = row.getByRole('button', { name: /^Cancel auto-merge$/ });
 
   // An earlier close on the row finished and left a done entry behind.
-  let closed = false;
-  await page.route('**/api/v1/pull-requests/close', (route: Route) => {
-    closed = true;
-    return route.fulfill({ status: 204 });
-  });
+  await page.route('**/api/v1/pull-requests/close', (route: Route) =>
+    route.fulfill({ status: 204 }),
+  );
   const footer = actionsFooter(await openActionsDialog(row));
   await footer
     .getByRole('button', { name: 'Close pull request', exact: true })
@@ -422,11 +428,16 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await expect(confirm).toBeVisible();
   await page.waitForTimeout(500);
   await confirm.click();
-  await expect.poll(() => closed).toBe(true);
+  // The 204 takes the row off the board at once, and the re-read after it
+  // brings it back, since this snapshot still lists it. Both have to be over
+  // before the test focuses the row's button: either one draws the row anew,
+  // and a row that leaves takes the focus with it.
+  await expect(page.locator('#pr-rows .row')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  // The closing dialog hands focus back to its trigger, which has to be over
-  // before the test focuses the row's button.
+  // The closing dialog finds its row gone and hands focus to the list.
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('#pr-rows')).toBeFocused();
+  answerRefresh();
   await expect(cancel).toBeVisible();
 
   // Second Cancel fails: focus belongs on the restored button.
