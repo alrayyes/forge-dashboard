@@ -274,6 +274,16 @@ leaves it in place. That means a forge can read as reachable again and still
 carry it. A restart or a change of settings rebuilds the aggregator, which
 clears `failure` and the `consecutive` count. The page doesn't show these yet.
 
+When every forge has a `failure` and they were recorded within three minutes of
+each other, the dashboard response also carries `sharedFailure`, so a page can
+tell a host that is struggling from forges that are. It needs at least two
+forges: one alone has nothing to be told apart from, and it is left out while
+any forge still works. `signals` lists what points at this server's side:
+`deadline` (a `deadline` or `skipped` path), and the faults `timeout`, `dns` and
+`resources`. `looksLocal` is true only when every forge's failure carries one.
+It says "looks": a shared timeout can still be a network path outside the host.
+Like `fault`, it is read from the classified failure, never from error text.
+
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
 long as the forge was read at least once before. A skipped pass counts too, but
