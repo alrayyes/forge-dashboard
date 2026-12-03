@@ -19,7 +19,9 @@ import { type RowLayout, rowNotes } from './place-notes.js';
 export interface BuiltNodes {
   /** The waiting chip, for its slot. */
   wait: HTMLElement | null;
-  /** The row's controls, in order, for the action bar. */
+  /** The row's controls, in order, for the action bar: those ahead of the
+   * row's own Renovate control, and those after it. */
+  leading: HTMLElement[];
   actions: HTMLElement[];
   /** The button that clears the status block's warning (#1943). */
   fix: HTMLElement | null;
@@ -77,7 +79,8 @@ export function createPullRows() {
     place.restore();
     // Whatever else has been put in the slot beside the board's chip, too.
     waitSlot.replaceChildren();
-    for (const node of [...built.actions, built.fix, why]) node?.remove();
+    for (const node of [...built.leading, ...built.actions, built.fix, why])
+      node?.remove();
     row.classList.remove('stack-dim');
     // keepFocusAcross lends a slot to the control that stood in for another.
     for (const lent of row.querySelectorAll<HTMLElement>(
@@ -118,6 +121,8 @@ export function createPullRows() {
     if (built.wait) waitSlot.appendChild(built.wait);
     // In a bar of its own: on a phone it is the card's last tier, after a
     // divider; on a wider screen the bar adds no box of its own.
+    if (built.leading.length > 0)
+      at('.row-action-bar').prepend(...built.leading);
     for (const action of built.actions)
       at('.row-action-bar').appendChild(action);
     if (built.fix) at('.status-area-fix').appendChild(built.fix);
@@ -169,7 +174,7 @@ export function createPullRows() {
           item: { ...row.item },
           stack: row.stack && { ...row.stack },
           review: { ...row.review, item: { ...row.review.item } },
-          actions: built.actions.length > 0,
+          actions: built.leading.length + built.actions.length > 0,
           ago: (iso: string) => page.ago(iso),
         };
       }

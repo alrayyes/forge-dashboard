@@ -183,6 +183,7 @@
     pageHolding,
     type PullRow,
     type QueueOffer,
+    type RenovateOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -2901,7 +2902,10 @@
       const settledRow = isSettled(pr);
       // What it is waiting on, in its own place above the actions (#1375).
       const status = settledRow ? null : statusModel(pr, true);
-      const fix = status?.fix ? statusFixCell(pr) : null;
+      // The row draws its own Renovate control; the others are built here.
+      const renovateFixes =
+        !!status?.fix && pr.status?.action === "renovate_rebase";
+      const fix = status?.fix && !renovateFixes ? statusFixCell(pr) : null;
       // A wait the pill has already seen end keeps a chip too, saying it
       // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
       // A queued action (Update branch at the rate-limit reset) keeps its
@@ -2933,6 +2937,14 @@
           ? cancelAutoMergeCell(pr, true)
           : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
+      // The bar's controls in order. The row draws a Renovate one among
+      // them itself, so what is built here goes in ahead of it or after it.
+      const controls = [rowAction, rowCancel, rebase, update];
+      const ownAt = controls.findIndex(
+        (control) => control !== null && !(control instanceof HTMLElement),
+      );
+      const isBuilt = (control: unknown): control is HTMLElement =>
+        control instanceof HTMLElement;
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
 
@@ -2969,6 +2981,8 @@
           stack: stackLines(pr),
           closeLock,
           queue,
+          renovate: (controls[ownAt] ?? null) as RenovateOffer | null,
+          renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -2983,9 +2997,8 @@
         },
         built: {
           wait: rowWait,
-          actions: [rowAction, rowCancel, rebase, update].filter(
-            (cell) => cell !== null,
-          ),
+          leading: controls.slice(0, Math.max(ownAt, 0)).filter(isBuilt),
+          actions: controls.slice(ownAt + 1).filter(isBuilt),
           fix,
         },
         drawn: ({ row, titleCell, statusCell }) => {
@@ -3070,7 +3083,7 @@
       pr: PullRequestItem,
       settledRow: boolean,
       mergeAction: HTMLElement | null,
-    ): HTMLElement | null {
+    ): HTMLElement | RenovateOffer | null {
       if (settledRow) return mergeAction;
       const primary = primaryAction(pr)?.action;
       const fix = statusFixName(pr);
@@ -3082,9 +3095,7 @@
         case "dependabot_rebase":
           return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
         case "renovate_rebase":
-          return fix === "renovate_rebase"
-            ? null
-            : renovateRebaseActionCell(pr);
+          return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
         case "close":
           return closeActionCell(pr);
         case undefined:
@@ -3092,7 +3103,7 @@
           // cancel and no request. Otherwise a locked Merge reads as the
           // row's only button.
           if (findAction(pr, "cancel_renovate_rebase"))
-            return cancelRenovateRebaseCell(pr);
+            return cancelRenovateRebaseOffer(pr);
           // A Rebase locked by runs held for approval keeps its place, so the
           // row still says what it is waiting on.
           if (findAction(pr, "dependabot_rebase")?.blocked)
@@ -3124,7 +3135,9 @@
     // its primary action, so the rebase would be left to the pop-up. It stays
     // in the row beside Merge, locked with its reason while one is already
     // waiting, so the row says what the pull request is waiting on.
-    function rebaseBesideMerge(pr: PullRequestItem): HTMLElement | null {
+    function rebaseBesideMerge(
+      pr: PullRequestItem,
+    ): HTMLElement | RenovateOffer | null {
       if (!pr.behind || primaryAction(pr)?.action !== "merge") return null;
       // A merged or closed row keeps its badge alone, and a Merge armed for
       // confirmation or running leaves no second button to click beside it.
@@ -3133,8 +3146,8 @@
       if (phase === "confirming" || phase === "merging" || isSettled(pr))
         return null;
       return (
-        renovateRebaseActionCell(pr) ??
-        cancelRenovateRebaseCell(pr) ??
+        rowRenovateRebase(pr) ??
+        cancelRenovateRebaseOffer(pr) ??
         (findAction(pr, "dependabot_rebase") ? dependabotSplitCell(pr) : null)
       );
     }
@@ -6236,7 +6249,8 @@
 
     function doRenovateRebase(
       item: PullRequestItem,
-      button: HTMLButtonElement,
+      // The focus was on the button that asked, which the row then drops.
+      hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
       rebaseAllRun?.sent.add(key);
@@ -6244,9 +6258,6 @@
         phase: "queued",
         queued: queuedRequestInfo(item),
       };
-      const hadFocus = document.activeElement === button;
-      markPending(button, true);
-      button.textContent = queuedBotLabel(true);
       updateBulkButtons();
       const fkey = `renovate:${key}`;
       feedback.start({
@@ -6258,7 +6269,7 @@
         inline: "Renovate rebase requested",
         message: "Renovate rebase requested.",
         bot: botLineInfo("Renovate"),
-        retry: () => doRenovateRebase(item, buttonEl("row-action")),
+        retry: () => doRenovateRebase(item),
       });
 
       // Stays "queued" until the next snapshot, same as Dependabot.
@@ -6556,7 +6567,7 @@
           const asked =
             bot === "dependabot"
               ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-              : doRenovateRebase(item, buttonEl("row-action"));
+              : doRenovateRebase(item);
           // The row and its dialog say it is being asked for.
           keepFocusAcross(renderPRBoard);
           if (!(await asked)) failed++;
@@ -7012,48 +7023,69 @@
         void runRerunAll();
       });
 
-    // A button that stands in for another when the request turns into its
-    // cancel names the place it holds, so focus can follow the swap.
-    function inFocusSlot(
-      button: HTMLElement | null,
-      slot: string,
-    ): HTMLElement | null {
-      if (button) button.dataset.focusSlot = slot;
-
-      return button;
+    // ---- the Renovate control ----
+    // The request and its cancel, as plain values: the row draws its own
+    // (RenovateButton.svelte) and the pop-up's footer builds one here.
+    function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
+      return { label, lock: lock.reason };
     }
 
-    function renovateRebaseActionCell(item: PullRequestItem) {
-      return inFocusSlot(renovateRebaseButton(item), "renovate-rebase");
-    }
+    // "requested" once the bot has been asked: the wait chip says so, and
+    // only the pop-up lists the control, locked.
+    function renovateRebaseOffer(
+      item: PullRequestItem,
+    ): RenovateOffer | "requested" | null {
+      if (!findAction(item, "renovate_rebase")) return null;
+      const label = "Renovate: Rebase";
+      const entry = renovateRebaseState[prKey(item)] || { phase: "idle" };
 
-    function renovateRebaseButton(item: PullRequestItem): HTMLElement | null {
-      const offered = findAction(item, "renovate_rebase");
-      if (!offered) return null;
-
-      const key = prKey(item);
-      const entry = renovateRebaseState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Renovate: Rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Renovate: Rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
-      const queued = entry.phase === "queued" || entry.phase === "rebasing";
+      if (entry.phase === "queued" || entry.phase === "rebasing")
+        return "requested";
+      return {
+        label,
+        pending: false,
+        pressedLabel: queuedBotLabel(true),
+        press: (button) =>
+          void doRenovateRebase(item, document.activeElement === button),
+      };
+    }
 
-      if (queued) return requestedActionCell(true);
-      const button = buttonEl("row-action", "Renovate: Rebase");
-      markPending(button, queued);
+    function rowRenovateRebase(item: PullRequestItem): RenovateOffer | null {
+      const offer = renovateRebaseOffer(item);
+      return offer === "requested" ? null : offer;
+    }
+
+    // The pop-up's button for either offer.
+    function renovateCell(offer: RenovateOffer): HTMLElement {
+      if ("lock" in offer) return lockedActionButton(offer.label, offer.lock);
+      const button = buttonEl("row-action", offer.label);
+      button.type = "button";
+      // aria-disabled keeps the button focusable, so a keyboard user holds
+      // their place while a request posts.
+      markPending(button, offer.pending);
       button.addEventListener("click", () => {
         if (isPending(button)) return;
-        doRenovateRebase(item, button);
+        if (offer.pressedLabel) {
+          markPending(button, true);
+          button.textContent = offer.pressedLabel;
+        }
+        offer.press(button);
       });
       return button;
+    }
+
+    function renovateRebaseActionCell(item: PullRequestItem) {
+      const offer = renovateRebaseOffer(item);
+      if (offer === "requested") return requestedActionCell(true);
+      return offer && renovateCell(offer);
     }
 
     // ---- cancel a requested Renovate rebase ----
@@ -7151,15 +7183,11 @@
         });
     }
 
-    function cancelRenovateRebaseCell(item: PullRequestItem) {
-      return inFocusSlot(cancelRenovateRebaseButton(item), "renovate-rebase");
-    }
-
-    function cancelRenovateRebaseButton(
+    function cancelRenovateRebaseOffer(
       item: PullRequestItem,
-    ): HTMLElement | null {
+    ): RenovateOffer | null {
       if (!findAction(item, "cancel_renovate_rebase")) return null;
-
+      const label = "Cancel Renovate rebase";
       const entry = cancelRenovateRebaseState[prKey(item)] || { phase: "idle" };
 
       // The forge took the cancel and the snapshot has not caught up.
@@ -7167,32 +7195,27 @@
 
       // A refused cancel stays a lock with its reason, not a button that
       // fails the same way again.
-      if (entry.phase === "locked")
-        return lockedActionButton("Cancel Renovate rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       // Clearing the box is a write to the forge, so a spent REST budget makes
       // the row read-only here as it does for the request.
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Cancel Renovate rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
       const requesting = entry.phase === "requesting";
-      const button = buttonEl(
-        "row-action",
-        requesting ? "Cancelling…" : "Cancel Renovate rebase",
-      );
-      button.type = "button";
-      // aria-disabled keeps the button focusable, so a keyboard user holds
-      // their place while the cancel posts.
-      markPending(button, requesting);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doCancelRenovateRebase(item);
-      });
-      return button;
+      return {
+        label: requesting ? "Cancelling…" : label,
+        pending: requesting,
+        press: () => doCancelRenovateRebase(item),
+      };
+    }
+
+    function cancelRenovateRebaseCell(item: PullRequestItem) {
+      const offer = cancelRenovateRebaseOffer(item);
+      return offer && renovateCell(offer);
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
@@ -10116,7 +10139,7 @@
             (request.request as ServerBotRequest).action === "rebase"
               ? botLineInfo("Renovate")
               : undefined,
-          retry: () => doRenovateRebase(pr, buttonEl("row-action")),
+          retry: () => doRenovateRebase(pr),
         }),
       },
       {
