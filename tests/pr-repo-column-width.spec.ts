@@ -115,7 +115,13 @@ async function open(
     path = '/pull-requests.html',
     groupBy = '',
     stacked = false,
-  }: { path?: string; groupBy?: string; stacked?: boolean } = {},
+    stackOver = {},
+  }: {
+    path?: string;
+    groupBy?: string;
+    stacked?: boolean;
+    stackOver?: Record<string, unknown>;
+  } = {},
 ) {
   await page.setViewportSize({ width, height: 900 });
   const base =
@@ -142,6 +148,7 @@ async function open(
           author: base[0].author,
           kind: (base[0] as { kind?: string }).kind,
           title: base[0].title.replace(/\d(?=\)?$)/, String(p.number)),
+          ...stackOver,
         })),
         { ...base[2], number: 5, url: 'https://example.com/pull/5' },
       ]
@@ -277,6 +284,78 @@ for (const [view, options] of VIEWS.slice(0, 4)) {
       expect(new Set(lefts).size).toBe(1);
       for (const r of await measure(page))
         expect(r.title).toBeGreaterThanOrEqual(439.5);
+    });
+  }
+}
+
+// The room a row's repository name has, from where it starts to the end of the
+// column, and where the row and its title start.
+function nameRooms(page: Page) {
+  return page.locator('#pr-rows .row').evaluateAll((rows) =>
+    rows.map((row) => {
+      const box = (selector: string) =>
+        (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      return {
+        room: box('.repo').right - box('.repo-name').left,
+        left: row.getBoundingClientRect().left,
+        title: box('.title-cell').left,
+        titleWidth: box('.title-cell').width,
+        author: box('.author').left,
+        overflow:
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      };
+    }),
+  );
+}
+
+// Under 1600px the column doesn't grow, so the indent of a stack three deep
+// left its name about 37px. Short names, so that a row with an empty column
+// can't pass on the room a long name asks for (#5126).
+// https://github.com/alrayyes/forge-dashboard/issues/5137
+const SHARED_COLUMNS = { reviewComments: 2, unresolvedThreads: 1 };
+for (const [rows, over] of [
+  ['rows with every column filled', SHARED_COLUMNS],
+  ['rows with an empty column', {}],
+] as const) {
+  for (const width of [1280, 1440, 1600]) {
+    test(`${rows}: a stack three deep keeps its repository names at ${width}px`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      const unstacked = (await nameRooms(page))[0].room;
+
+      await page.unrouteAll();
+      await open(page, width, {
+        stacked: true,
+        stackOver: { repo: 'demo/web', ...over },
+      });
+      const stack = page.locator('#pr-rows .stack-member > .row');
+      await expect(stack).toHaveCount(4);
+      await expect
+        .poll(async () =>
+          (await nameRooms(page))
+            .slice(0, 4)
+            .filter((r) => r.room < unstacked - 0.5),
+        )
+        .toEqual([]);
+      const measured = (await nameRooms(page)).slice(0, 4);
+      // Each step is still indented, and the columns after the name line up.
+      expect(
+        measured.map((r) => Math.round(r.left - measured[0].left)),
+      ).toEqual([0, 18, 36, 54]);
+      for (const column of ['title', 'author'] as const)
+        expect(new Set(measured.map((r) => Math.round(r[column]))).size).toBe(
+          1,
+        );
+      for (const r of measured)
+        expect(r.titleWidth).toBeGreaterThanOrEqual(150);
+      expect(measured[0].overflow).toBeLessThanOrEqual(0);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
     });
   }
 }
