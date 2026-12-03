@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.36](https://github.com/alrayyes/forge-dashboard/compare/v9.149.35...v9.149.36) (2026-12-03)
+
+
+### Performance Improvements
+
+* **github:** read a head's checks once and keep them ([#5542](https://github.com/alrayyes/forge-dashboard/issues/5542)) ([cf2b873](https://github.com/alrayyes/forge-dashboard/commit/cf2b873e4702d26fad9c1791f6b80f2d78757499)), closes [#5465](https://github.com/alrayyes/forge-dashboard/issues/5465)
+
 ## [9.149.35](https://github.com/alrayyes/forge-dashboard/compare/v9.149.34...v9.149.35) (2026-12-03)
 
 
