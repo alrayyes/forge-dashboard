@@ -110,7 +110,8 @@ func TestListOpenPullRequests_OnlyTheFailedRunsBlockedJobsAreNoWait(t *testing.T
 
 // A failure that is a cancelled job is excused, and the jobs blocked behind it
 // in a run that failed are no wait. With nothing failed and nothing waiting,
-// the row is done: it must not stay pending on a wait the counts dropped.
+// the row is done: it must not stay pending on a wait the counts dropped. The
+// cancelled job never ran, so the row isn't a pass either.
 func TestListOpenPullRequests_NothingLeftToWaitForSettlesTheRow(t *testing.T) {
 	t.Parallel()
 	f := blockedBehindFailures("failure")
@@ -118,5 +119,6 @@ func TestListOpenPullRequests_NothingLeftToWaitForSettlesTheRow(t *testing.T) {
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CISuccess, got.CI)
+	assert.Equal(t, dashboard.CICancelled, got.CI)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Cancelled: 1, NotStarted: 2}, got.Checks)
 }
