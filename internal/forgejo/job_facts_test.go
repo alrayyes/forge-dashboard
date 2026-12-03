@@ -37,13 +37,8 @@ type forgejoJobs struct {
 
 // forgejoJob is a job as the list route sends it.
 func forgejoJob(id int, status string, attempt int) map[string]any {
-	task := 0
-	if attempt > 0 {
-		task = 1000 + id
-	}
-
 	return map[string]any{
-		"id": id, "run_id": 42, "attempt": attempt, "task_id": task, "name": "job-" + strconv.Itoa(id), "status": status,
+		"id": id, "run_id": 42, "attempt": attempt, "name": "job-" + strconv.Itoa(id), "status": status,
 		"html_url": "https://forge.example/alrayyes/a/actions/runs/7/jobs/0/attempt/" + strconv.Itoa(max(attempt, 1)),
 	}
 }
@@ -103,8 +98,8 @@ func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("job"))
 		f.mu.Lock()
-		defer f.mu.Unlock()
 		f.reads = append(f.reads, id)
+		defer f.mu.Unlock()
 		body, ok := f.single[id]
 		switch {
 		case f.singleStatus != 0:
@@ -143,7 +138,7 @@ func TestListChecks_CarriesTheAttemptForgejoNames(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, checks, 1)
-	assert.Equal(t, int64(3), checks[0].RunAttempt)
+	assert.Equal(t, int64(3), checks[0].JobAttempt)
 }
 
 func TestListDefaultBranchChecks_CarriesTheAttemptForgejoNames(t *testing.T) {
@@ -155,7 +150,42 @@ func TestListDefaultBranchChecks_CarriesTheAttemptForgejoNames(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, checks, 1)
-	assert.Equal(t, int64(2), checks[0].RunAttempt)
+	assert.Equal(t, int64(2), checks[0].JobAttempt)
+}
+
+// Forgejo numbers attempts per job, so after one job is run again its siblings
+// are still on the one before. They are all still the run's jobs.
+func TestForgejoJobRunAgainOnItsOwnHidesNoSiblingJob(t *testing.T) {
+	t.Parallel()
+
+	lists := map[string]func(*testing.T, *forgejo.Client) ([]dashboard.Check, error){
+		"pull request": func(t *testing.T, c *forgejo.Client) ([]dashboard.Check, error) {
+			t.Helper()
+
+			return c.ListChecks(t.Context(), "alrayyes", "a", 5)
+		},
+		"default branch": func(t *testing.T, c *forgejo.Client) ([]dashboard.Check, error) {
+			t.Helper()
+
+			return c.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+		},
+	}
+	for name, list := range lists {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := &forgejoJobs{jobs: []map[string]any{forgejoJob(1, "failure", 1), forgejoJob(2, "success", 2)}}
+
+			checks, err := list(t, f.client(t))
+
+			require.NoError(t, err)
+			require.Len(t, checks, 2)
+			assert.Len(t, dashboard.NewestRuns(checks), 2, "the failure still counts")
+			runs := dashboard.MainBranchRuns(checks)
+			require.Len(t, runs, 1)
+			assert.Len(t, runs[0].Checks, 2)
+		})
+	}
 }
 
 func TestJobExcerpt_AForgejoJobThatFailedAgainIsReadAgain(t *testing.T) {
@@ -331,8 +361,8 @@ func TestListChecks_AForgejoJobsTimesAreLeftOffWhenTheOneJobRouteAnswersSomethin
 func TestListChecks_AForgejoJobThatFinishedWithNoStepsIsAskedOnce(t *testing.T) {
 	t.Parallel()
 
-	// A cancelled job whose latest attempt no runner picked up has no steps,
-	// and a finished attempt gains none.
+	// A finished job the one-job route answers without steps has no times, and
+	// a finished attempt gains none.
 	listed := forgejoJob(1, "cancelled", 2)
 	f := &forgejoJobs{jobs: []map[string]any{listed}, single: map[int]map[string]any{1: listed}}
 	client := f.client(t)

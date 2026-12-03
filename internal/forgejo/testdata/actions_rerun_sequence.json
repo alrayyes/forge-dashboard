@@ -1,5 +1,5 @@
 {
-  "note": "Hand-built from the #2691 description and the SDK's field names, not captured live. Three polls of one commit around a manual rerun of run 5001: before, mid-rerun, after. A rerun is modelled as keeping the run id and job ids, bumping run_attempt and resetting the run's stop to the Unix epoch while it goes.",
+  "note": "Hand-built from the #2691 description, not captured live. Three polls of one commit around a manual rerun of run 5001: before, mid-rerun, after. A rerun is modelled as keeping the run id and job ids, bumping each rerun job's attempt and resetting the run's stop to the Unix epoch while it goes.",
   "polls": [
     {
       "label": "before the rerun: release failed, lint passed",
@@ -36,7 +36,7 @@
           {
             "id": 90010,
             "run_id": 5002,
-            "run_attempt": 1,
+            "attempt": 1,
             "name": "lint",
             "status": "success",
             "completed_at": "2026-10-27T08:02:00Z"
@@ -46,7 +46,7 @@
           {
             "id": 90001,
             "run_id": 5001,
-            "run_attempt": 1,
+            "attempt": 1,
             "name": "build",
             "status": "success",
             "completed_at": "2026-10-27T08:03:00Z"
@@ -54,7 +54,7 @@
           {
             "id": 90002,
             "run_id": 5001,
-            "run_attempt": 1,
+            "attempt": 1,
             "name": "deploy",
             "status": "failure",
             "completed_at": "2026-10-27T08:05:00Z"
@@ -97,7 +97,7 @@
           {
             "id": 90010,
             "run_id": 5002,
-            "run_attempt": 1,
+            "attempt": 1,
             "name": "lint",
             "status": "success",
             "completed_at": "2026-10-27T08:02:00Z"
@@ -107,14 +107,14 @@
           {
             "id": 90001,
             "run_id": 5001,
-            "run_attempt": 2,
+            "attempt": 2,
             "name": "build",
             "status": "running"
           },
           {
             "id": 90002,
             "run_id": 5001,
-            "run_attempt": 2,
+            "attempt": 2,
             "name": "deploy",
             "status": "waiting"
           }
@@ -156,7 +156,7 @@
           {
             "id": 90010,
             "run_id": 5002,
-            "run_attempt": 1,
+            "attempt": 1,
             "name": "lint",
             "status": "success",
             "completed_at": "2026-10-27T08:02:00Z"
@@ -166,7 +166,7 @@
           {
             "id": 90001,
             "run_id": 5001,
-            "run_attempt": 2,
+            "attempt": 2,
             "name": "build",
             "status": "success",
             "completed_at": "2026-10-27T08:23:00Z"
@@ -174,7 +174,7 @@
           {
             "id": 90002,
             "run_id": 5001,
-            "run_attempt": 2,
+            "attempt": 2,
             "name": "deploy",
             "status": "success",
             "completed_at": "2026-10-27T08:26:00Z"

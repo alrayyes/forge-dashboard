@@ -76,7 +76,7 @@ func TestJobLog_AFinishedForgejoJob_SecondOpenComesFromMemory(t *testing.T) {
 	_, first := openLog(t, srvURL, c, q)
 	_, second := openLog(t, srvURL, c, q)
 
-	assert.Equal(t, int64(2), checks[0].RunAttempt)
+	assert.Equal(t, int64(2), checks[0].JobAttempt)
 	assert.Equal(t, first, second)
 	assert.EqualValues(t, 1, logReads.Load(), "the forge is asked once")
 }

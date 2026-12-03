@@ -166,13 +166,16 @@ have all finished, is settled. Forgejo's jobs name no finish time, so such a
 run is read once more on its own for when it stopped, at most five a row, and
 shows none if that read fails or still calls it running. Forgejo's runs list
 gives a run's workflow file and its number in the repo, but no attempt: a rerun
-is the same run, so it is never listed twice and its jobs carry the attempt.
-Forgejo names it `attempt`, where the SDK reads Gitea's `run_attempt`, so the
-adapter decodes a job list itself. The attempt reaches each check and names the
-log excerpt it has cached. A run without a number, from an older Forgejo, is
-never replaced. As on GitHub, the row's duration is the run that finished last,
-from its own start. "Rerun failed checks" on a default branch takes the failed
-runs among those same ones, so it never restarts a replaced run.
+is the same run, so it is never listed twice. Forgejo numbers attempts per job,
+and a rerun bumps only the job asked for and those that need it. Forgejo names
+the number `attempt`, where the SDK reads Gitea's `run_attempt`, so the adapter
+decodes a job list itself. It reaches each check as the job's attempt, not the
+run's, so jobs of one run on different attempts stay one run and none replaces
+another. It names the log excerpt the job has cached. A run without a number,
+from an older Forgejo, is never replaced. As on GitHub, the row's duration is
+the run that finished last, from its own start. "Rerun failed checks" on a
+default branch takes the failed runs among those same ones, so it never restarts
+a replaced run.
 
 Forgejo applies the same rule to a pull request's head, keyed on workflow file
 and event. An event that posts a commit status names it in the context, so runs
@@ -200,12 +203,12 @@ one job shows none of this.
 A Forgejo job list names no times either. Only the route that reads one job has
 them, as the start and stop of the latest attempt's steps, so a checks list, of
 a pull request or in a default branch's dialog, reads them there for each
-finished job that has an attempt. That fills the check's start and finish,
-which the page needs for a duration and the log caches need to keep a finished
-job's output. One list reads at most 20 jobs, failed ones first, within five
-seconds. The first read that fails ends them, and the checks are listed without
-times. What a finished attempt answered is kept, so it is read once. A running
-job has no start time, and the rows the poll reads pay for none of this.
+finished job that has an attempt. That fills the check's start and finish, which
+the page needs for a duration and the log caches need to keep a finished job's
+output. One list reads at most 20 jobs, failed ones first, within five seconds.
+The first read that fails ends them, and the checks are listed without times.
+What a finished attempt answered is kept, so it is read once. A running job has
+no start time, and the rows the poll reads pay for none of this.
 
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An

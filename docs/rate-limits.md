@@ -599,11 +599,11 @@ failed ones posted as above.
 A Forgejo job list names no times, so a checks list, of a pull request or in a
 default branch's dialog, also reads each finished job that has an attempt, for
 the start and stop of its steps. One list makes at most 20 of those reads, one
-after another, failed jobs first, within five seconds, and the first that fails
-ends them. A finished attempt's answer is kept, up to 5,000 of them, so it costs
-one read until the instance restarts or the entry is pushed out; a run with more
-than 20 finished jobs is filled over the next lists. A job read to see whether
-it was run again fills the same memory. The poll reads none of this.
+after another, failed jobs first, within five seconds, and the first read that
+fails ends them. A finished attempt's answer is kept, up to 5,000 of them, so it
+costs one read until the instance restarts or the entry is pushed out; a run
+with more than 20 finished jobs is filled over the next lists. A job read to see
+whether it was run again fills the same memory. The poll reads none of this.
 
 A default-branch run Forgejo lists as running, whose jobs have all finished, is
 read on its own for the time it stopped, since the job list names none. That is

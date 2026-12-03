@@ -15,8 +15,9 @@ type listedJob struct {
 	Attempt int64 `json:"attempt"`
 }
 
-// job is the SDK's job with the attempt filled from Forgejo's name. A server
-// that does send the SDK's name keeps it.
+// job is the SDK's job with the attempt filled from Forgejo's name. Forgejo
+// numbers attempts per job, so inside this adapter RunAttempt is the job's own,
+// and a check carries it as JobAttempt.
 func (j *listedJob) job() *gitea.ActionWorkflowJob {
 	out := j.ActionWorkflowJob
 	if out.RunAttempt == 0 {

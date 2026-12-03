@@ -134,7 +134,7 @@ func (c *Client) addJobTimes(ctx context.Context, owner, name string, checks []d
 	reader := &jobTimeReader{client: c, owner: owner, name: name}
 	for _, i := range wantingTimes(checks) {
 		id := checks[i].JobID
-		times := reader.times(ctx, id, checks[i].RunAttempt)
+		times := reader.times(ctx, id, checks[i].JobAttempt)
 		if times.stopped.IsZero() {
 			continue
 		}
@@ -150,7 +150,7 @@ func (c *Client) addJobTimes(ctx context.Context, owner, name string, checks []d
 func wantingTimes(checks []dashboard.Check) []int {
 	var wanting []int
 	for i, check := range checks {
-		if check.JobID != 0 && check.RunAttempt != 0 && check.CompletedAt == nil && finishedJob(check.State) {
+		if check.JobID != 0 && check.JobAttempt != 0 && check.CompletedAt == nil && finishedJob(check.State) {
 			wanting = append(wanting, i)
 		}
 	}

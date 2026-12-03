@@ -2207,7 +2207,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 			WaitingFor: jobWaiting(j.Status, run.Status),
 			URL:        j.HTMLURL,
 			JobID:      j.ID,
-			RunAttempt: j.RunAttempt,
+			JobAttempt: j.RunAttempt,
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),

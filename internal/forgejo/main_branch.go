@@ -377,7 +377,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 					WaitingFor: jobWaiting(j.Status, r.Status),
 					URL:        j.HTMLURL,
 					JobID:      j.ID,
-					RunAttempt: j.RunAttempt,
+					JobAttempt: j.RunAttempt,
 
 					ReportedConclusion: reportedConclusion(j.Status),
 					ReportedStatus:     dashboard.UnknownWord(branchJobState(r, j), j.Status),
