@@ -121,9 +121,17 @@ none.
 
 They move into `features/forge-health`, one part to a pull request. The
 toolbar's health goes first: the chips and the live region, whose text is now
-derived from the forges the chips draw. The unreachable and earlier-data
-notices, the rate limit banner with its reset timer, and the error banner are
-still built by the page.
+derived from the forges the chips draw. Then the unreachable banner: the page
+hands it the forges that are down, as a new list every second so that the age
+counts, and whether to add the line about rows marked as earlier data. It stays
+one element while its words change, so focus stays on Retry, and it has a fixed
+place above the earlier-data notice. Then that notice: the page hands it the
+forges the banner doesn't cover, also as a new list every second, and whether
+the banner already carries the sentence. It is drawn anew only when it has
+something else to say, as before, and has a fixed place above the banners the
+page still builds. The page flushes straight after it says any of these, since
+the board measures in the same turn. The rate limit banner with its reset
+timer, and the error banner, are still built by the page.
 
 ### Rows
 

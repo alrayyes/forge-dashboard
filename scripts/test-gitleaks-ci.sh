@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The CI secret scan must read the history. It once logged "dubious ownership",
 # scanned 0 commits and reported no leaks. scripts/gitleaks-ci.sh trusts the
-# workspace and fails a scan that read nothing. This drives it with a fake
-# gitleaks, so no image is needed.
+# workspace and fails a scan during which git reported an error or that read
+# nothing. This drives it with a fake gitleaks, so no image is needed.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -56,6 +56,28 @@ grep -q 'scanned nothing' "$tmp/out" || fail "a zero-commit scan should say it s
 run "fatal: detected dubious ownership" 0 && fail "a scan with no commit count should fail"
 
 run "12:00AM INF 482 commits scanned. WRN leaks found: 2" 1 && fail "a scan that finds leaks should fail"
+
+# A git error doesn't change gitleaks' exit code. These lines are what the
+# pinned 8.30.1 image logged, colours and all, over a repository with a blob
+# missing from its oldest commit: one commit read, no leaks, exit 0.
+partial=$'\e[90m1:05PM\e[0m \e[31mERR\e[0m \e[1m[git] fatal: unable to read 89b24ecec50c07aef0d6640a2a9f6dc354a33125\e[0m
+\e[90m1:05PM\e[0m \e[31mERR\e[0m \e[36merror=\e[0m\e[31m\e[1m"stderr is not empty"\e[0m\e[0m
+\e[90m1:05PM\e[0m \e[32mINF\e[0m \e[1m1 commits scanned.\e[0m
+\e[90m1:05PM\e[0m \e[32mINF\e[0m \e[1mscanned ~7 bytes (7 bytes) in 26.8ms\e[0m
+\e[90m1:05PM\e[0m \e[32mINF\e[0m \e[1mno leaks found\e[0m'
+run "$partial" 0 && fail "a scan during which git reported an error should fail"
+grep -q 'git reported an error' "$tmp/out" || fail "a scan with a git error should say so"
+
+run "$partial" 7
+[ $? -eq 7 ] || fail "gitleaks' own exit code should win over the git error"
+
+# The same image logged these with diff.renameLimit=1. gitleaks knows them as
+# harmless, so they carry no "[git]" tag.
+skipped=$'\e[90m1:12PM\e[0m \e[33mWRN\e[0m \e[1mwarning: exhaustive rename detection was skipped due to too many files.\e[0m
+\e[90m1:12PM\e[0m \e[33mWRN\e[0m \e[1mwarning: you may want to set your diff.renameLimit variable to at least 4 and retry the command.\e[0m
+\e[90m1:12PM\e[0m \e[32mINF\e[0m \e[1m2 commits scanned.\e[0m
+\e[90m1:12PM\e[0m \e[32mINF\e[0m \e[1mno leaks found\e[0m'
+run "$skipped" 0 || fail "a scan with only a skipped rename detection should pass"
 
 run "12:00AM INF 482 commits scanned." 0
 grep -qxF "$PWD" "$tmp/trust" || fail "git should trust the workspace while gitleaks runs"
