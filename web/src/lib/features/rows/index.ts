@@ -1,8 +1,8 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Each row is one component, element included, and so are a group's
 // heading and a stack's list, and each list is one keyed list. The board still
-// builds a pull request row's actions, wait chip, queue button and the status
-// block's fix button by hand, and hands them over to be put into the row.
+// builds a pull request row's actions, wait chip and the status block's fix
+// button by hand, and hands them over to be put into the row.
 import type { ComponentProps } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
@@ -25,6 +25,7 @@ export type {
   PullPart,
   PullRow,
 } from './pull-list.svelte.js';
+export type { QueueOffer } from './QueueButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;

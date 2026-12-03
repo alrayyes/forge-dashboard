@@ -21,8 +21,6 @@ export interface BuiltNodes {
   wait: HTMLElement | null;
   /** The row's controls, in order, for the action bar. */
   actions: HTMLElement[];
-  /** The queue button, which ends the status cell. */
-  queue: HTMLElement | null;
   /** The button that clears the status block's warning (#1943). */
   fix: HTMLElement | null;
 }
@@ -79,11 +77,12 @@ export function createPullRows() {
     place.restore();
     // Whatever else has been put in the slot beside the board's chip, too.
     waitSlot.replaceChildren();
-    for (const node of [...built.actions, built.queue, built.fix, why])
-      node?.remove();
+    for (const node of [...built.actions, built.fix, why]) node?.remove();
     row.classList.remove('stack-dim');
     // keepFocusAcross lends a slot to the control that stood in for another.
-    for (const lent of row.querySelectorAll<HTMLElement>('[data-focus-slot]'))
+    for (const lent of row.querySelectorAll<HTMLElement>(
+      '[data-focus-slot]:not([data-own-focus-slot])',
+    ))
       delete lent.dataset.focusSlot;
   }
 
@@ -121,7 +120,6 @@ export function createPullRows() {
     // divider; on a wider screen the bar adds no box of its own.
     for (const action of built.actions)
       at('.row-action-bar').appendChild(action);
-    if (built.queue) statusCell.appendChild(built.queue);
     if (built.fix) at('.status-area-fix').appendChild(built.fix);
     const place = rowNotes(row);
     const filling: Filling = { place, built, waitSlot, why: null };
