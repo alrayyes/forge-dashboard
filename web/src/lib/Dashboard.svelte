@@ -198,6 +198,8 @@
     ListPager,
     pageHolding,
     type CloseOffer,
+    type DependabotCommand,
+    type DependabotOffer,
     type MergeOffer,
     type PullRow,
     type QueueOffer,
@@ -2969,10 +2971,12 @@
       // The row draws its own Renovate control; the others are built here.
       const renovateFixes =
         !!status?.fix && pr.status?.action === "renovate_rebase";
+      const dependabotFixes =
+        !!status?.fix && pr.status?.action === "dependabot_rebase";
       const updateFixes =
         !!status?.fix && pr.status?.action === "update_branch";
       const fix =
-        status?.fix && !renovateFixes && !updateFixes
+        status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
           ? statusFixCell(pr)
           : null;
       // A wait the pill has already seen end keeps a chip too, saying it
@@ -3021,6 +3025,10 @@
       const ownAt = renovateAt < 0 ? controls.length : renovateAt;
       const isBuilt = (control: unknown): control is HTMLElement =>
         control instanceof HTMLElement;
+      const isDependabot = (control: unknown): control is DependabotOffer =>
+        !!control && !isBuilt(control) && "kind" in (control as object);
+      const isRenovate = (control: unknown): control is RenovateOffer =>
+        !!control && !isBuilt(control) && !isDependabot(control);
       const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
       const close =
         settledRow || armed || conflictWarnsAlone(pr)
@@ -3074,8 +3082,10 @@
           queue,
           mergeAction: merge,
           close,
-          renovate: (controls[ownAt] ?? null) as RenovateOffer | null,
+          renovate: isRenovate(controls[ownAt]) ? controls[ownAt] : null,
           renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
+          dependabot: isDependabot(controls[ownAt]) ? controls[ownAt] : null,
+          dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
           update,
           updateFix,
           // The CI slot (state and outcome, fixed size) sits beside the
@@ -3181,7 +3191,7 @@
       pr: PullRequestItem,
       settledRow: boolean,
       mergeAction: HTMLElement | MergeOffer | null,
-    ): HTMLElement | MergeOffer | RenovateOffer | null {
+    ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
       if (settledRow) return mergeAction;
       const primary = primaryAction(pr)?.action;
       const fix = statusFixName(pr);
@@ -3189,7 +3199,7 @@
         case "merge":
           return mergeAction;
         case "dependabot_rebase":
-          return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
+          return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
         case "renovate_rebase":
           return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
         case "close":
@@ -3204,7 +3214,7 @@
           // A Rebase locked by runs held for approval keeps its place, so the
           // row still says what it is waiting on.
           if (findAction(pr, "dependabot_rebase")?.blocked)
-            return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
+            return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
           if (findAction(pr, "merge")?.blocked) return mergeAction;
           return null;
         default:
@@ -3260,7 +3270,7 @@
     // waiting, so the row says what the pull request is waiting on.
     function rebaseBesideMerge(
       pr: PullRequestItem,
-    ): HTMLElement | RenovateOffer | null {
+    ): HTMLElement | RenovateOffer | DependabotOffer | null {
       if (!pr.behind || primaryAction(pr)?.action !== "merge") return null;
       // A merged or closed row keeps its badge alone, and a Merge armed for
       // confirmation or running leaves no second button to click beside it.
@@ -3271,7 +3281,7 @@
       return (
         rowRenovateRebase(pr) ??
         cancelRenovateRebaseOffer(pr) ??
-        (findAction(pr, "dependabot_rebase") ? dependabotSplitCell(pr) : null)
+        (findAction(pr, "dependabot_rebase") ? dependabotOffer(pr) : null)
       );
     }
 
@@ -3956,7 +3966,13 @@
       // draws the button itself (#4022).
       if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
         return null;
-      return fixCellFor(item, action) ? (action as ActionName) : null;
+      // The row draws the Dependabot control from an offer, so there is no
+      // button to look for.
+      const drawn =
+        action === "dependabot_rebase" && idScope === ""
+          ? dependabotOffer(item)
+          : fixCellFor(item, action);
+      return drawn ? (action as ActionName) : null;
     }
 
     function statusFixCell(item: PullRequestItem): HTMLElement | null {
@@ -3972,9 +3988,7 @@
         case "update_branch":
           return updateBranchActionCell(item);
         case "dependabot_rebase":
-          return idScope === ""
-            ? dependabotSplitCell(item)
-            : dependabotRebaseCell(item);
+          return dependabotRebaseCell(item);
         case "renovate_rebase":
           return renovateRebaseActionCell(item);
         default:
@@ -5384,13 +5398,16 @@
         });
     }
 
-    function dependabotActionButton(
+    // What the row and the pop-up each draw of one command. "requested" once
+    // the bot has been asked: the row's wait chip says so, and only the pop-up
+    // lists the button, locked. "confirm" while Recreate is armed.
+    function dependabotCommand(
       item: PullRequestItem,
       action: "rebase" | "recreate",
       // Print the reason of a locked entry beside it, for the menu, where a
       // hover bubble would be clipped and a touch screen has no hover.
       printReason = false,
-    ): HTMLElement | null {
+    ): DependabotCommand | "confirm" | "requested" | null {
       const decision = dependabotButtonDecision({
         prKey: prKey(item),
         action,
@@ -5406,7 +5423,7 @@
         printReason,
       });
       if (decision.kind === "hidden") return null;
-      if (decision.kind === "confirm") return recreateConfirmCell(item);
+      if (decision.kind === "confirm") return "confirm";
       if (decision.kind === "locked") {
         // The row's status block already says the same words (a stale forge
         // blocks every action with the reason it gives Merge), so the pair is
@@ -5425,47 +5442,69 @@
               ? earlierWhyId(item)
               : statusAreaId(item)
             : undefined;
-        return lockedActionButton(
-          DEPENDABOT_ACTION_LABELS[action],
-          decision.lock,
-          undefined,
-          decision.printNote && !described ? "" : undefined,
-          described,
-        );
+        return {
+          kind: "locked",
+          label: DEPENDABOT_ACTION_LABELS[action],
+          reason,
+          printed: decision.printNote && !described,
+          describedBy: described,
+        };
       }
 
-      const queued = decision.queued;
       // The row's wait chip says the request is made; a dead button beside it
       // says it twice (#4548). The pop-up lists it as locked with its reason.
-      if (queued)
+      if (decision.queued) return "requested";
+      return {
+        kind: "open",
+        action,
+        id: `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
+        label: DEPENDABOT_ACTION_LABELS[action],
+        pressedLabel: action === "rebase" ? queuedBotLabel(true) : undefined,
+        press: (button) => {
+          if (action === "rebase") {
+            doDependabotAction(item, action, button);
+            return;
+          }
+          botMenuOpen = null;
+          armConfirm("recreate", item);
+          renderPRBoard();
+          document
+            .getElementById(
+              `${idScope}recreate-confirm-${domSafeId(prKey(item))}`,
+            )
+            ?.focus();
+        },
+      };
+    }
+
+    // The pop-up's button for one command.
+    function dependabotActionButton(
+      item: PullRequestItem,
+      action: "rebase" | "recreate",
+    ): HTMLElement | null {
+      const command = dependabotCommand(item, action);
+      if (command === null) return null;
+      if (command === "confirm") return recreateConfirmCell(item);
+      if (command === "requested")
         return requestedActionCell(
           action === "rebase",
           `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
         );
-      const button = buttonEl(
-        "row-action",
-        queued
-          ? queuedBotLabel(action === "rebase")
-          : DEPENDABOT_ACTION_LABELS[action],
-      );
-      markPending(button, queued);
+      if (command.kind === "locked")
+        return lockedActionButton(
+          command.label,
+          command.reason,
+          undefined,
+          command.printed ? "" : undefined,
+          command.describedBy,
+        );
+      const button = buttonEl("row-action", command.label);
       button.dataset.botAction = action;
       button.type = "button";
-      button.id = `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`;
+      button.id = command.id;
       button.addEventListener("click", () => {
         if (isPending(button)) return;
-        if (action === "rebase") {
-          doDependabotAction(item, action, button);
-          return;
-        }
-        botMenuOpen = null;
-        armConfirm("recreate", item);
-        renderPRBoard();
-        document
-          .getElementById(
-            `${idScope}recreate-confirm-${domSafeId(prKey(item))}`,
-          )
-          ?.focus();
+        command.press(button);
       });
       return button;
     }
@@ -5528,79 +5567,81 @@
       closeBotMenu(true);
     });
 
-    function dependabotSplitCell(item: PullRequestItem): HTMLElement | null {
-      const main = dependabotRebaseCell(item);
-      if (!main) return null;
-      const recreate = dependabotActionButton(item, "recreate", true);
-      if (!recreate) return main;
-      // Armed: the confirm step stands in for the whole split button.
-      if (recreate.classList.contains("confirm-group")) return recreate;
-
+    // The row's Dependabot control, as plain values: the row draws it
+    // (DependabotButton.svelte), and the pop-up's footer builds its own.
+    function dependabotOffer(item: PullRequestItem): DependabotOffer | null {
+      const main = dependabotCommand(item, "rebase");
+      if (main === null || main === "requested" || main === "confirm")
+        return null;
+      const recreate = dependabotCommand(item, "recreate", true);
       const key = prKey(item);
+      // Armed: the confirm step stands in for the whole split button.
+      if (recreate === "confirm") return recreateConfirmOffer(item);
       const safe = domSafeId(key);
       const open = botMenuOpen === key;
+      const toggleId = `recreate-arm-${safe}`;
       const menuId = `dependabot-menu-${safe}`;
-
-      const wrap = el("span", "row-action-group split-button");
-      const bar = el("span", "split-button-bar");
-      bar.appendChild(main);
-      const toggle = buttonEl("row-action split-button-toggle");
-      toggle.type = "button";
-      toggle.id = `recreate-arm-${safe}`;
-      toggle.setAttribute("aria-label", "More Dependabot actions");
-      toggle.setAttribute("aria-haspopup", "menu");
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-controls", menuId);
-      toggle.appendChild(chevronIcon());
-      toggle.addEventListener("click", () => {
-        botMenuOpen = open ? null : key;
-        renderPRBoard();
-        const again = document.getElementById(toggle.id);
-        if (botMenuOpen === null) again?.focus();
-        else
-          document
-            .getElementById(menuId)
-            ?.querySelector<HTMLElement>("button")
-            ?.focus();
-      });
-      bar.appendChild(toggle);
-      wrap.appendChild(bar);
-
-      if (open) {
-        const menu = el("div", "split-button-menu");
-        menu.id = menuId;
-        menu.setAttribute("role", "menu");
-        menu.setAttribute("aria-label", "More Dependabot actions");
-        const itemButton = recreate.matches("button")
-          ? recreate
-          : recreate.querySelector("button");
-        itemButton?.setAttribute("role", "menuitem");
-        if (itemButton) itemButton.id = `recreate-item-${safe}`;
-        menu.appendChild(recreate);
-        wrap.appendChild(menu);
-      }
-      return wrap;
+      return {
+        kind: "split",
+        main,
+        recreate:
+          recreate === null || recreate === "requested"
+            ? null
+            : { ...recreate, id: `recreate-item-${safe}` },
+        toggleId,
+        menuId,
+        open,
+        toggle: () => {
+          botMenuOpen = open ? null : key;
+          renderPRBoard();
+          const again = document.getElementById(toggleId);
+          if (botMenuOpen === null) again?.focus();
+          else
+            document
+              .getElementById(menuId)
+              ?.querySelector<HTMLElement>("button")
+              ?.focus();
+        },
+      };
     }
 
-    function chevronIcon(): SVGElement {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 12 12");
-      svg.setAttribute("width", "10");
-      svg.setAttribute("height", "10");
-      svg.setAttribute("aria-hidden", "true");
-      svg.setAttribute("focusable", "false");
-      const path = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "path",
-      );
-      path.setAttribute("d", "M2 4.5 6 8.5 10 4.5");
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "currentColor");
-      path.setAttribute("stroke-width", "1.75");
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      svg.appendChild(path);
-      return svg;
+    // The row's Recreate confirm step, which does what recreateConfirmCell's
+    // does for the pop-up.
+    function recreateConfirmOffer(item: PullRequestItem): DependabotOffer {
+      const key = prKey(item);
+      const scope = idScope;
+      const armKey = `recreate:${key}`;
+      // The second click of a double-click on the original button lands on
+      // whichever of the two now sits there, and a held or repeated Enter
+      // lands on Confirm: neither is a decision, for either button.
+      const tooSoon = (e: MouseEvent) =>
+        confirmArm.guardActive(armKey) && e.detail !== 1;
+      return {
+        kind: "confirm",
+        id: `${scope}recreate-confirm-${domSafeId(key)}`,
+        noteId: `${scope}recreate-note-${domSafeId(key)}`,
+        armKey,
+        groupLabel: `Confirm recreate of #${item.number}`,
+        durationMs: CONFIRM_TIMEOUT_MS,
+        elapsedMs: confirmArm.elapsedMs(),
+        confirm: (event, button) => {
+          // Before the redraw takes the confirm away.
+          const onConfirmButton = document.activeElement === button;
+          if (tooSoon(event)) return;
+          // Pending is aria-disabled, which a press still reaches (#3279).
+          if (isPending(button)) return;
+          confirmArm.disarm("confirmed", armKey);
+          delete recreateState[key];
+          doDependabotAction(item, "recreate", button, onConfirmButton);
+        },
+        cancel: (event) => {
+          if (tooSoon(event)) return;
+          if (!confirmArm.disarm("cancel", armKey)) {
+            delete recreateState[key];
+            renderPRBoard();
+          }
+        },
+      };
     }
 
     // ---- Renovate rebase action ----
