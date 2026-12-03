@@ -79,3 +79,39 @@ func TestContract_ForgeFailureOmitsAFaultItDoesNotKnow(t *testing.T) {
 	assert.NotContains(t, string(b), `"fault"`)
 	assert.Contains(t, string(b), `"request":"refresh"`)
 }
+
+// Dashboard.sharedFailure says whether every forge failing at once looks like
+// this server's own fault (#4977). The spec and the Go values must agree.
+func TestContract_SharedFailureIsInTheSpec(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+
+	dash := doc.Components.Schemas["Dashboard"].Value
+	require.NotNil(t, dash.Properties["sharedFailure"], "Dashboard has a sharedFailure")
+	assert.NotContains(t, dash.Required, "sharedFailure")
+
+	schema := doc.Components.Schemas["SharedFailure"].Value
+	assert.ElementsMatch(t, []string{"looksLocal", "signals"}, schema.Required)
+	assert.ElementsMatch(t, []any{
+		string(dashboard.SignalDeadline),
+		string(dashboard.SignalTimeout),
+		string(dashboard.SignalDNS),
+		string(dashboard.SignalResources),
+	}, schema.Properties["signals"].Value.Items.Value.Enum)
+
+	now := time.Now()
+	noSignal := dashboard.ForgeHealth{Failure: &dashboard.ForgeFailure{Path: dashboard.FetchPathError, At: now, Request: dashboard.FailedRequestRefresh}}
+	shared := dashboard.SharedFailureOf([]dashboard.ForgeHealth{noSignal, noSignal})
+	require.NotNil(t, shared)
+	b, err := json.Marshal(shared)
+	require.NoError(t, err)
+	var sent map[string]any
+	require.NoError(t, json.Unmarshal(b, &sent))
+	assert.Len(t, sent, len(schema.Properties))
+	for name := range sent {
+		assert.Contains(t, schema.Properties, name)
+	}
+	assert.JSONEq(t, `{"looksLocal":false,"signals":[]}`, string(b), "signals is an array even when empty")
+}

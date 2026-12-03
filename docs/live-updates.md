@@ -292,6 +292,17 @@ installations fail, the forge still answers and carries `failedInstallations`
 instead, so there is no `staleSince` and no count. The page doesn't show these
 yet.
 
+When every forge has a `failure` and they were recorded within three minutes of
+each other, the dashboard response also carries `sharedFailure`, so a page can
+tell a host that is struggling from forges that are. A single configured
+forge counts, and it is left out while any forge still works.
+`GET /api/v1/main-branches` doesn't carry it: it shares `ForgeHealth` but not
+the dashboard response. `signals` lists what points at this server's side:
+`deadline` (a `deadline` or `skipped` path), and the faults `timeout`, `dns` and
+`resources`. `looksLocal` is true only when every forge's failure carries one.
+It says "looks": a shared timeout can still be a network path outside the host.
+Like `fault`, it is read from the classified failure, never from error text.
+
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
 long as the forge was read at least once before. A skipped pass counts too, but

@@ -7017,6 +7017,34 @@ components:
             the transport error, never the error's text, so it carries no
             address or URL.
 
+    SharedFailure:
+      type: object
+      description: >-
+        What every forge failing together says about where the fault is
+        (Dashboard.sharedFailure). Facts only, read from each forge's
+        `failure` and never from error text.
+      required: [looksLocal, signals]
+      properties:
+        looksLocal:
+          type: boolean
+          description: >-
+            True only when every forge's failure carries a signal, so the cause
+            looks like this server's side. It says "looks", not "is": a shared
+            timeout can still be a network path outside the host.
+        signals:
+          type: array
+          description: >-
+            The distinct signals across the forges, in the order listed in the
+            items. Empty when no forge's failure carries one.
+          items:
+            type: string
+            enum: [deadline, timeout, dns, resources]
+            description: |
+              "deadline": a `failure.path` of `deadline` or `skipped`, so the
+              forge did not answer in the scheduled time or was not asked
+              because an earlier read was still running. "timeout", "dns" and
+              "resources": the forge's `failure.fault`.
+
     FailedInstallation:
       type: object
       description: One GitHub App installation that did not answer a refresh.
@@ -8651,6 +8679,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ForgeHealth"
+        sharedFailure:
+          allOf:
+            - $ref: "#/components/schemas/SharedFailure"
+          description: >-
+            Present only while every configured forge carries a `failure`, and
+            those failures were recorded within three minutes of each other. It
+            says whether that looks like this server's own fault (its network,
+            DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works.
+            The page words it; the server only reports the facts.
         pullRequests:
           type: array
           items:

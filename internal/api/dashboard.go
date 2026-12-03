@@ -59,10 +59,14 @@ type repoStatus struct {
 // stream: dashboard.Snapshot's own fields, with Repos replaced by the
 // richer repoStatus shape above.
 type dashboardResponse struct {
-	GeneratedAt  time.Time               `json:"generatedAt"`
-	Forges       []dashboard.ForgeHealth `json:"forges"`
-	PullRequests []pullRequestView       `json:"pullRequests"`
-	Issues       []issueView             `json:"issues"`
+	GeneratedAt time.Time               `json:"generatedAt"`
+	Forges      []dashboard.ForgeHealth `json:"forges"`
+	// SharedFailure is set only while every forge's latest refresh failed in
+	// the same window, and says whether that looks like this server's own
+	// fault (#4977). Omitted otherwise.
+	SharedFailure *dashboard.SharedFailure `json:"sharedFailure,omitempty"`
+	PullRequests  []pullRequestView        `json:"pullRequests"`
+	Issues        []issueView              `json:"issues"`
 	// FirstRefreshDone is true once there is something to show for this viewer:
 	// their first refresh since the process started has finished (succeeded or
 	// failed), or the snapshot already lists a forge, for instance one warmed
@@ -555,6 +559,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,
 		Forges:         dashboard.WithCapabilities(snap.Forges),
+		SharedFailure:  dashboard.SharedFailureOf(snap.Forges),
 		PullRequests:   pullRequests,
 		Issues:         issues,
 		OpenIssueCount: openIssues,
