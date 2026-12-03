@@ -55,6 +55,10 @@ export function createTitleHover(
   void fonts?.ready?.then(recheck);
   return {
     track(el, title) {
+      // An element watched already reports only a new size, so one with new
+      // text is watched afresh.
+      const had = titles.get(el);
+      if (had !== undefined && had !== title) observer.unobserve(el);
       titles.set(el, title);
       // Observing reports the first size too, so this also does the first check.
       observer.observe(el);
