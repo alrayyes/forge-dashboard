@@ -386,7 +386,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.e2e_shards) }}
     steps:
-      # Read by the cancelled() step to tell the timeout from a newer push.
+      # The cancelled() step's fallback when it can't look up the job's start.
       - name: record when this shard started
         run: echo "E2E_SHARD_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -417,6 +417,9 @@ jobs:
           SHARD_TOTAL: ${{ strategy.job-total }}
           LIMIT_MINUTES: 10
           STARTED: ${{ env.E2E_SHARD_STARTED }}
+          # To read the job's started_at, which counts the container setup too.
+          JOB_ID: ${{ job.check_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/e2e-shard-cancelled.sh
       - name: upload this shard's blob report
         if: ${{ !cancelled() }}
