@@ -1,0 +1,273 @@
+import { mount, unmount } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { afterEach, expect, test } from 'vitest';
+import {
+  type LinkedPullRequest,
+  linkedRow,
+} from '#lib/linked-pull-requests.js';
+import { createTitleHover } from '#lib/title-hover.js';
+import ForgeBadge from './ForgeBadge.svelte';
+import { createRowCells, type IssuePart } from './index.js';
+
+// The issue list is one keyed list: a draw with new data keeps the elements of
+// the rows that stay, and what the reader has focus on with them.
+
+let now = 'at';
+const cells = createRowCells({
+  ago: (iso) => `${now} ${iso.slice(8, 10)}`,
+  titleHover: createTitleHover(),
+  prefetch: { enter: () => {}, leave: () => {} },
+});
+
+const REPO = 'demo-owner/demo-repo';
+
+const pull = (number: number, title = ''): LinkedPullRequest => ({
+  forge: 'github',
+  repo: REPO,
+  number,
+  title,
+  draft: false,
+  ci: 'success',
+  checks: { passed: 2, running: 0, waiting: 0, failed: 0 },
+  awaitingWorkflowApproval: false,
+  checksIncomplete: false,
+  pageUrl: `/pull-requests.html?pr=${number}`,
+});
+
+type Issue = {
+  number: number;
+  title: string;
+  labels: string[];
+  linked: LinkedPullRequest[];
+};
+
+const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
+  number,
+  title: `Issue ${number}`,
+  labels: ['bug', 'docs'],
+  linked: [],
+  ...over,
+});
+
+const opened: string[] = [];
+
+function row(it: Issue): IssuePart<LinkedPullRequest> {
+  const item = {
+    forge: 'github',
+    repo: REPO,
+    number: it.number,
+    title: it.title,
+    labels: it.labels.map((name) => ({ name, color: 'd73a4a' })),
+    author: 'demo-user',
+    authorUrl: 'https://example.com/demo-user',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-02T00:00:00Z',
+  };
+  return {
+    kind: 'row',
+    row: {
+      rowKey: `github/${REPO}#${it.number}`,
+      item,
+      logoUrl: undefined,
+      triggerId: `details-trigger-${it.number}`,
+      activeLabel: '',
+      detailsRef: {
+        forge: 'github',
+        repo: REPO,
+        subject: 'issue',
+        number: it.number,
+      },
+      pills: [linkedRow(`k${it.number}`, REPO, it.linked, () => null)],
+      onOpen: () => opened.push(it.title),
+      onLabelClick: () => {},
+      onOpenLinked: () => {},
+    },
+  };
+}
+
+const heading = (count: number): IssuePart<LinkedPullRequest> => ({
+  kind: 'heading',
+  heading: {
+    group: { forge: 'github', repo: REPO, name: REPO, count },
+    by: 'repo',
+    info: undefined,
+    pulls: false,
+  },
+});
+
+function host() {
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  return el;
+}
+
+const shape = (el: Element) =>
+  [...el.children].map(
+    (c) => (c as HTMLElement).dataset.issueKey?.split('#')[1] ?? c.tagName,
+  );
+const rowOf = (el: Element, n: number) =>
+  el.querySelector(`[data-issue-key$="#${n}"]`) as HTMLElement;
+
+afterEach(() => {
+  now = 'at';
+  opened.length = 0;
+  cells.destroy();
+  document.body.replaceChildren();
+});
+
+test('rows and headings are the children of the list, in order', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+
+  list.draw([heading(2), row(issue(1)), row(issue(2))]);
+
+  expect(shape(el)).toEqual(['H3', '1', '2']);
+});
+
+test('a new draw keeps the elements of the rows that stay, and focus', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1)), row(issue(2))]);
+  const [one, two] = [rowOf(el, 1), rowOf(el, 2)];
+  const chip = two.querySelectorAll<HTMLElement>('.label-chip')[1];
+  chip.focus();
+
+  list.draw([row(issue(3)), row(issue(1)), row(issue(2, { title: 'New' }))]);
+
+  expect(shape(el)).toEqual(['3', '1', '2']);
+  expect(rowOf(el, 1)).toBe(one);
+  expect(rowOf(el, 2)).toBe(two);
+  expect(two.querySelector('.title-text')?.textContent).toContain('New');
+  expect(document.activeElement).toBe(chip);
+});
+
+test('a row that leaves goes, and a page change draws only its rows', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1)), row(issue(2))]);
+
+  list.draw([row(issue(3))]);
+
+  expect(shape(el)).toEqual(['3']);
+  list.draw([]);
+  expect(el.children).toHaveLength(0);
+});
+
+test('a new draw says the times again and answers with the new data', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  const it = issue(1);
+  list.draw([row(it)]);
+  now = 'later';
+
+  list.draw([row(it)]);
+
+  expect(el.querySelector('.created .time-value')?.textContent).toContain(
+    'later 01',
+  );
+  list.draw([row({ ...it, title: 'Renamed' })]);
+  el.querySelector<HTMLElement>('button.title')?.click();
+  expect(opened).toEqual(['Renamed']);
+});
+
+test('a linked pill keeps its button while it says the same, and re-reads', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1, { linked: [pull(20)] }))]);
+  const pill = el.querySelector('button.linked-pr') as HTMLElement;
+  pill.focus();
+
+  list.draw([
+    row(issue(1, { linked: [{ ...pull(20), draft: true }, pull(21)] })),
+  ]);
+
+  const pills = el.querySelectorAll('button.linked-pr');
+  expect(pills).toHaveLength(2);
+  expect(pills[0]).toBe(pill);
+  expect(pill.className).toContain('draft');
+  expect(document.activeElement).toBe(pill);
+});
+
+test("a pill's tip follows a new title", () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1, { linked: [pull(20, 'Old words')] }))]);
+
+  list.draw([row(issue(1, { linked: [pull(20, 'New words')] }))]);
+
+  expect(el.querySelector('[role="tooltip"]')?.textContent).toContain(
+    'New words',
+  );
+});
+
+test('a repository name answers one click however often it was drawn', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  for (let i = 0; i < 3; i++) list.draw([row(issue(1))]);
+
+  el.querySelector<HTMLElement>('.repo-name')?.click();
+
+  expect(opened).toEqual(['Issue 1']);
+});
+
+test('replacing rows changes only those, where they stand', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1)), row(issue(2))]);
+  const two = rowOf(el, 2);
+  two.querySelector<HTMLElement>('button.title')?.focus();
+  now = 'later';
+
+  list.replace([row(issue(2, { title: 'Changed' })), row(issue(9))]);
+
+  expect(shape(el)).toEqual(['1', '2']);
+  expect(rowOf(el, 2)).toBe(two);
+  expect(two.textContent).toContain('Changed');
+  expect(document.activeElement).toBe(two.querySelector('button.title'));
+  expect(rowOf(el, 1).textContent).toContain('at 01');
+});
+
+test('two rows with one key are both drawn', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1))]);
+
+  list.draw([row(issue(1)), row(issue(1))]);
+
+  expect(shape(el)).toEqual(['1', '1']);
+});
+
+// #5265: one fault elsewhere on the page must not empty the list.
+test('an update elsewhere that throws leaves every row listed', async () => {
+  const faults = new SvelteMap<string, boolean>();
+  // Some other part of the page, which throws once told to update.
+  const other = mount(ForgeBadge, {
+    target: host(),
+    props: {
+      get forge() {
+        if (faults.get('on')) throw new Error('a fault elsewhere');
+        return 'github';
+      },
+    },
+  });
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([row(issue(1))]);
+  const reported: unknown[] = [];
+  const catchIt = (event: ErrorEvent) => {
+    event.preventDefault();
+    reported.push(event.error);
+  };
+  window.addEventListener('error', catchIt);
+  try {
+    faults.set('on', true);
+
+    expect(() => list.draw([row(issue(1)), row(issue(2))])).not.toThrow();
+
+    expect(shape(el)).toEqual(['1', '2']);
+    expect(reported).toHaveLength(1);
+  } finally {
+    window.removeEventListener('error', catchIt);
+    await unmount(other);
+  }
+});

@@ -351,10 +351,9 @@ test.describe('steady issues refresh', () => {
 
     await expect(page.locator('#issue-rows')).toContainText('Issue 3, renamed');
     await expect(bar(page)).toHaveText('');
-    // Only that row was replaced; every other row is the same node.
+    // The list is keyed: the row is drawn again in its own node, as are the rest.
     const t = await tags(page);
-    expect(t.filter((x) => x === null)).toHaveLength(1);
-    expect(t.filter((x) => x !== null)).toHaveLength(BASE.length - 1);
+    expect(t.filter((x) => x !== null)).toHaveLength(BASE.length);
     expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
   });
 
