@@ -198,6 +198,7 @@
     ListPager,
     pageHolding,
     type CloseOffer,
+    createFooterButtons,
     type DependabotCommand,
     type DependabotOffer,
     type MergeOffer,
@@ -882,6 +883,8 @@
       titleHover,
       prefetch: detailsPrefetcher,
     });
+    // The row's own Merge, drawn into the details dialog's footer.
+    const footerButtons = createFooterButtons();
     const pullContainer = document.getElementById("pr-rows");
     const pullList = pullContainer
       ? rowCells.pullList<ClosingIssue>(pullContainer)
@@ -1785,7 +1788,7 @@
         return badge ? [badge] : [];
       }
       const named: [ActionName, HTMLElement | null][] = [
-        ["merge", mergeActionCell(item)],
+        ["merge", footerMergeCell(item)],
         ["update_branch", updateBranchActionCell(item)],
         ["dependabot_rebase", dependabotRebaseCell(item)],
         [
@@ -2054,8 +2057,10 @@
           { sig: lastChromeSig, item: lastChromeItem },
           { sig, item },
         )
-      )
+      ) {
+        footerButtons.settle(false);
         return;
+      }
       lastChromeSig = sig;
       lastChromeItem = item;
 
@@ -2085,6 +2090,7 @@
           ? document.activeElement.id
           : "";
       detailsDialog.setChrome(chrome);
+      footerButtons.settle(true);
       if (optionFocusId) {
         const back = optionHost?.querySelector<HTMLElement>(
           `[id="${optionFocusId}"]`,
@@ -4002,20 +4008,35 @@
         : null;
     }
 
-    // Always rendered for an open pull request (#705): clickable when
-    // mergeNotReady has nothing to say, locked with a visible reason
-    // otherwise.
+    // The badge that replaces Merge on a pull request found already merged or
+    // closed on the forge: say so, nothing to click.
     function mergeActionCell(item: PullRequestItem): HTMLElement | null {
-      // Found already merged or closed on the forge: say so, nothing to click.
       const settled = mergeState[prKey(item)]?.phase;
-      if (settled === "merged" || settled === "closed")
-        return settledBadge(settled);
+      return settled === "merged" || settled === "closed"
+        ? settledBadge(settled)
+        : null;
+    }
+
+    // Always offered for an open pull request (#705): clickable when
+    // mergeNotReady has nothing to say, locked with a visible reason
+    // otherwise. The footer draws the row's own component from the same offer.
+    function footerMergeCell(item: PullRequestItem): HTMLElement | null {
       const offer = mergeOffer(item);
-      return offer && mergeNode(item, offer);
+      if (!offer) return null;
+      // The footer prints the reason, which a hover bubble at its edge would
+      // clip. The focus finds the confirm step a press arms by itself, the
+      // footer's refresh putting it back by position.
+      const footer: MergeOffer =
+        offer.kind === "locked" &&
+        offer.note === undefined &&
+        !offer.describedBy
+          ? { ...offer, note: "" }
+          : offer;
+      return footerButtons.merge(footer);
     }
 
     // What Merge is on a pull request that is still open, said once for the
-    // row, which draws it, and the pop-up's footer, which builds it.
+    // row and the pop-up's footer, which each draw it.
     function mergeOffer(item: PullRequestItem): MergeOffer | null {
       // The server decides whether Merge applies and, when it can't be
       // taken yet, why (#805): empty, conflicting, draft, waiting on CI,
@@ -4164,61 +4185,6 @@
           renderPRBoard();
         },
       };
-    }
-
-    // The pop-up's footer builds what the row draws from the same offer. The
-    // first click only arms a confirm step (doMerge is never reachable from
-    // it directly); merging is a real, hard-to-reverse write to the real
-    // repo, not a filter toggle like the CI pill next to it.
-    function mergeNode(item: PullRequestItem, offer: MergeOffer): HTMLElement {
-      if (offer.kind === "wait") return el("span", "merge-wait", offer.words);
-      if (offer.kind === "locked")
-        return lockedActionButton(
-          "Merge",
-          offer.reason,
-          offer.retry,
-          offer.note,
-          offer.describedBy,
-        );
-
-      const key = prKey(item);
-      const scope = idScope;
-      const wrap = el("span", "row-action-group");
-
-      if (offer.kind === "confirm" || offer.kind === "merging") {
-        const confirming = offer.kind === "confirm";
-        const confirmButton = buttonEl(
-          "row-action confirm",
-          confirming ? "Confirm merge?" : "Merging…",
-        );
-        confirmButton.id = offer.id;
-        markPending(confirmButton, !confirming);
-        if (confirming) {
-          confirmGroup("merge", item, wrap, confirmButton, () =>
-            doMerge(item, confirmButton),
-          );
-        } else {
-          wrap.appendChild(confirmButton);
-        }
-        return wrap;
-      }
-
-      const mergeButton = buttonEl("row-action", "Merge");
-      mergeButton.type = "button";
-      mergeButton.id = offer.id;
-      mergeButton.addEventListener("click", () => {
-        offer.press();
-        // Moves focus to the confirm button that render() just built —
-        // the browser's own scroll-into-view + focus ring is what
-        // actually makes this state change noticeable, not just
-        // relying on someone watching the exact pixels the button
-        // occupies.
-        document
-          .getElementById(`${scope}merge-confirm-${domSafeId(key)}`)
-          ?.focus();
-      });
-      wrap.appendChild(mergeButton);
-      return wrap;
     }
 
     // ---- enable auto-merge action ----
@@ -10492,6 +10458,7 @@
       Filters.leavePage(page);
       titleHover.destroy();
       rowCells.destroy();
+      footerButtons.destroy();
       headerParts.destroy();
       picks.destroy();
       stopTimezone();

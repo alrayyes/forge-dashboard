@@ -94,7 +94,8 @@ One Go binary serves all of it. `web/` builds to static files that
   keeps the focus through a draw: a moved row gets it back, and a row drawn
   anew in or out of a stack gets it by id or link (`keep-focus.ts`). The row
   draws its own queue button (`QueueButton.svelte`), Merge with its confirm step
-  (`MergeButton.svelte`), Close
+  (`MergeButton.svelte`, which the footer of the details dialog draws too,
+  from the same offer, through `footer-buttons.ts`), Close
   (`CloseButton.svelte`, until it is armed), Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the

@@ -5,8 +5,8 @@ no other, while it is locked. The board says what it is: a button, a locked one
 and why, the confirm step with its Cancel and countdown, or the request on its
 way. The press that arms the confirm step hands its focus to it. A pressed
 Confirm says Merging and ignores more presses until the row is drawn again. The
-button stays focusable throughout. The details dialog's footer still builds its
-own.
+button stays focusable throughout. The details dialog's footer draws it too, in
+a node of its own, from the same offer.
 -->
 <script lang="ts" module>
   export type MergeOffer =

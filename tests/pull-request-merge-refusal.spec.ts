@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -180,6 +181,13 @@ test.describe('a refused merge explains itself from the server code', () => {
       page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
     ).toBeVisible();
     await expect(row.locator('.row-feedback')).toBeHidden();
+
+    // The dialog's footer has no hover bubble to carry the reason, so it
+    // prints it beside the locked Merge.
+    const dialog = await openActionsDialog(row);
+    await expect(
+      actionsFooter(dialog).locator('.row-action-note-reason'),
+    ).toHaveText(/rate limit/i);
   });
 
   test('unknown: shows the forge text and keeps Merge clickable', async ({

@@ -18,6 +18,7 @@ export type {
   DependabotCommand,
   DependabotOffer,
 } from './DependabotButton.svelte';
+export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
 export {
