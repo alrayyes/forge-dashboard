@@ -226,7 +226,10 @@ the third, last in the bar or in the fix slot. The request no longer writes into
 the button it came from: whoever drew that button marks it pending. Close is the
 fourth, first in the bar where the server makes it the row's one control. Its
 confirm step is still built by the board, which focuses it when the press
-swaps the two.
+swaps the two. Merge is the fifth, first in the bar where it is the row's one
+control or is locked with none. It draws its own confirm step, with Cancel and
+the countdown, and takes the focus from the press that arms it. The board still
+says when the step ends, and finds the focus again when it is cancelled.
 
 ### Forge-agnostic
 

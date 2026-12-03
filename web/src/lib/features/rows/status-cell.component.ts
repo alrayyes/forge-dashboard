@@ -24,6 +24,7 @@ function props(over: Partial<Draw> = {}): Draw {
     blockedReason: null,
     closeLock: null,
     queue: null,
+    mergeAction: null,
     close: null,
     renovate: null,
     renovateFix: null,
