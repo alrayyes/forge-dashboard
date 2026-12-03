@@ -87,10 +87,9 @@ func (s *headServer) start(t *testing.T) *github.Client {
 				return
 			}
 			assert.Equal(t, []any{"C_head"}, body.Variables["ids"])
-			writeJSON(t, w, map[string]any{"data": map[string]any{"nodes": []map[string]any{{
-				"id":                "C_head",
-				"statusCheckRollup": map[string]any{"contexts": map[string]any{"nodes": s.jobs}},
-			}}}})
+			writeJSON(t, w, map[string]any{"data": map[string]any{
+				"nodes": []map[string]any{commitNode("C_head", s.jobs, false)},
+			}})
 
 			return
 		}

@@ -17,7 +17,7 @@ func statusNode(context, state string) branchContext {
 }
 
 // rollupWith is a rollup counting runs and statuses, with the repeats among
-// nodes noted on it the way dropDuplicateStatuses does.
+// nodes noted on it the way settleHeadChecks does.
 func rollupWith(runs, statuses map[string]int, nodes ...branchContext) *statusCheckRollup {
 	r := rollupOf(runs)
 	for state, n := range statuses {

@@ -679,7 +679,7 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 type githubShared struct {
 	bodies     *github.RenderedBodyCache
 	advisories *github.AdvisoryCache
-	replaced   *github.ReplacedRunsCache
+	heads      *github.HeadChecksCache
 	status     dashboard.ProviderStatusSource
 	statuses   *github.StatusPresenceCache
 	// linked is the linked GitHub account, and visible what it can read per
@@ -693,8 +693,8 @@ func (g githubShared) apply(client *github.Client) {
 	if g.advisories != nil {
 		client.ShareAdvisoryCache(g.advisories)
 	}
-	if g.replaced != nil {
-		client.ShareReplacedRunsCache(g.replaced)
+	if g.heads != nil {
+		client.ShareHeadChecksCache(g.heads)
 	}
 	if g.status != nil {
 		client.SetStatusChecker(g.status)
@@ -733,9 +733,9 @@ func buildSources(authStore *auth.Store, requestLogWriter *requestlog.Writer, gi
 	// And the advisory counts and lists: a client lives for one request, so the
 	// advisories dialog would never find the list a refresh had just read.
 	githubAdvisories := github.NewAdvisoryCache()
-	// And which heads hold a replaced cancelled run, so a head is read once
-	// while its counts stand.
-	replacedRuns := github.NewReplacedRunsCache()
+	// And what each head commit's checks said, so a head is read once while
+	// its counts stand.
+	headChecks := github.NewHeadChecksCache()
 	// And which commits have statuses: a poll's client learns it, and the
 	// checks list's client reads it (#5101).
 	statusPresence := github.NewStatusPresenceCache()
@@ -753,7 +753,7 @@ func buildSources(authStore *auth.Store, requestLogWriter *requestlog.Writer, gi
 		var sources []dashboard.Source
 		recorder := requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter))
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: renderedBodies, advisories: githubAdvisories, replaced: replacedRuns, statuses: statusPresence, status: status, linked: linkedGitHub, visible: visible}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: renderedBodies, advisories: githubAdvisories, heads: headChecks, statuses: statusPresence, status: status, linked: linkedGitHub, visible: visible}); src != nil {
 			sources = append(sources, src)
 		}
 
