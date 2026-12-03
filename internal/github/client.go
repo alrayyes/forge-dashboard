@@ -3018,11 +3018,21 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 		health.ErrorKind = apiErr.kind
 		upstreamHealth(&health, apiErr)
 	}
+	mapUnknownError(&health)
 	// The kind and status say what failed without the reply's text (#4977).
 	slog.Warn("forge unreachable", "forge", dashboard.ForgeGitHub, "error_kind", health.ErrorKind, "status", health.UpstreamStatus, "error", err)
 	health.RateLimitREST = c.lastRESTRate.Load()
 
 	return dashboard.Result{Health: health}
+}
+
+// mapUnknownError swaps the raw error text for the mapped wording when the
+// failure stayed unclassified, so request addresses and reply text never
+// reach a client. The callers log the underlying error.
+func mapUnknownError(h *dashboard.ForgeHealth) {
+	if h.ErrorKind == dashboard.ForgeErrorUnknown {
+		h.Error = dashboard.HumanizeForgeError(h.ErrorKind)
+	}
 }
 
 // upstreamHealth names the 5xx GitHub answered with, in the error and in
@@ -4437,6 +4447,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 			health.ErrorKind = apiErr.kind
 			upstreamHealth(&health, apiErr)
 		}
+		mapUnknownError(&health)
 		health.RateLimitREST = c.lastRESTRate.Load()
 
 		return dashboard.Result{Health: health}
