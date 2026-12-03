@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.151.0](https://github.com/alrayyes/forge-dashboard/compare/v9.150.3...v9.151.0) (2026-12-03)
+
+
+### Features
+
+* **api:** say what a failed forge refresh asked and how it failed ([#5622](https://github.com/alrayyes/forge-dashboard/issues/5622)) ([bc93065](https://github.com/alrayyes/forge-dashboard/commit/bc930650171679babd924607c15c0fa15f7bdc87))
+
 ## [9.150.3](https://github.com/alrayyes/forge-dashboard/compare/v9.150.2...v9.150.3) (2026-12-03)
 
 
