@@ -2,8 +2,8 @@
 // rows (#5182). Each row is one component, element included, and so are a group's
 // heading and a stack's list, and each list is one keyed list. The board still
 // builds a pull request row's wait chip, and its actions and status block fix
-// button other than the Renovate control, by hand, and hands them over to be
-// put into the row.
+// button other than the Renovate control and Update branch, by hand, and hands
+// them over to be put into the row.
 import type { ComponentProps } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
@@ -28,6 +28,7 @@ export type {
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export type { RenovateOffer } from './RenovateButton.svelte';
+export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
