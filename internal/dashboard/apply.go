@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"time"
@@ -307,7 +308,13 @@ func (b *board) failureOf(r forgeRead, at time.Time) *ForgeFailure {
 	case r.result.Health.Reachable:
 		return nil
 	}
-	failure := &ForgeFailure{Path: pathOf(r), At: at, Consecutive: b.failStreak[r.forge]}
+	failure := &ForgeFailure{Path: pathOf(r), At: at, Consecutive: b.failStreak[r.forge], Request: FailedRequestRefresh}
+	// A deadline or a skipped pass is built by the aggregator and carries no
+	// Failed, so only a read that ended in a failure says what it asked.
+	if r.result.Failed != nil {
+		failure.Request = cmp.Or(r.result.Failed.Request, FailedRequestRefresh)
+		failure.Fault = r.result.Failed.Fault
+	}
 	if readAt, ok := b.lastGood[r.forge]; ok {
 		failure.LastReadAt = &readAt
 	}
