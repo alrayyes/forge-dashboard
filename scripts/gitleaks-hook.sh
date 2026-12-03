@@ -32,7 +32,7 @@ if [ ! -f "$index" ]; then
 fi
 
 exec "$(dirname "${BASH_SOURCE[0]}")/hook-docker.sh" run --rm \
-  -v "$tree:$tree" -w "$tree" \
+  -v "$tree:$tree:ro" -w "$tree" \
   -v "$gitdir:$gitdir:ro" -v "$common:$common:ro" \
   -v "$index:$index:ro" -e "GIT_INDEX_FILE=$index" \
   --entrypoint "$tree/scripts/gitleaks-scan.sh" \
