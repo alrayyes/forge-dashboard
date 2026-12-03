@@ -120,10 +120,30 @@ export function suspendedLabel(unavailable: boolean): string {
   return unavailable ? 'Suspended when last checked' : 'Suspended';
 }
 
-export function installRows(
-  gh: SetupGitHub,
-  installRequested: boolean,
-): InstallRow[] {
+// The installations listed when a person came back from asking for an install:
+// the first listing GitHub answered, or null while there is none.
+export function listedInstallations(
+  before: readonly number[] | null,
+  gh: Pick<SetupGitHub, 'installations' | 'installationsUnavailable'>,
+): readonly number[] | null {
+  if (before || gh.installationsUnavailable) return before;
+  return gh.installations.map((i) => i.id);
+}
+
+// Whether an install request is still waiting on an owner. The redirect names no
+// account, so the one sign of an approval is an installation the board can read
+// that was not listed before.
+export function awaitsApproval(
+  requested: boolean,
+  before: readonly number[] | null,
+  gh: Pick<SetupGitHub, 'installations' | 'installationsUnavailable'>,
+): boolean {
+  if (!requested) return false;
+  if (!before || gh.installationsUnavailable) return true;
+  return !gh.installations.some((i) => isReadable(i) && !before.includes(i.id));
+}
+
+export function installRows(gh: SetupGitHub, awaiting: boolean): InstallRow[] {
   // When GitHub could not be asked, the list is what the server stored. None
   // of it is confirmed, so only a suspension gets a row.
   const shown = gh.installationsUnavailable
@@ -152,8 +172,8 @@ export function installRows(
     });
   }
   // GitHub gives no name for a request still waiting on an owner, so it is
-  // one row for "an organization", until an install appears.
-  if (installRequested && !rows.some((r) => r.state === 'connected')) {
+  // one row for "an organization".
+  if (awaiting) {
     rows.push({
       key: 'requested',
       account: 'An organization',
