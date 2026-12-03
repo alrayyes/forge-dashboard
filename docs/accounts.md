@@ -223,7 +223,7 @@ always there, even when the page cannot load its details.
   organization you belong to, then see the repositories it can reach. If an
   organization owner has to approve the installation, the page shows it as waiting
   for approval until they do. Use **Check again** after any step done on
-  GitHub. The installation link needs `GITHUB_APP_SLUG`
+  GitHub: it saves an installation approved since. The installation link needs `GITHUB_APP_SLUG`
   ([configuration](configuration.md)).
 - **Forgejo**: register an OAuth app on your own Forgejo (Settings,
   Applications), leave **Confidential client** off, set the redirect URI
@@ -243,6 +243,9 @@ always there, even when the page cannot load its details.
   installations couldn't be read or saved, you stay signed in, and **Check
   again** reads them and saves them. After a server restart, sign in again
   instead.
+- **Installations that appear later**: when a read of the page lists one it
+  hasn't listed before, such as one an organization owner just approved, it's
+  saved. An installation you removed here stays removed until you sign in again.
 - **Why the board is not empty on upgrade**: a board that already reads a
   saved token, a username, or an installation is never sent here.
 
@@ -278,7 +281,9 @@ and signs you in from there. You don't need the setup page for it.
   `/setup` sends you back. A browser that blocks session storage stays on
   `/setup`. Signing in saves the installations your account already has. If
   they can't be read, **Check again** retries and saves them, and the card says
-  if they still can't. After a server restart, sign in again instead. A
+  if they still can't. After a server restart, sign in again instead. **Check
+  again**, or reopening the card, also saves an installation GitHub lists for
+  the first time, such as one just approved, and leaves one you removed alone. A
   suspended installation reads **Suspended** and isn't listed as installed:
   lift the suspension on GitHub, then open the setup page or **Check again**: the
   next read GitHub answers lifts it, with no new sign-in. While GitHub can't be
@@ -403,7 +408,8 @@ and puts focus on that input. The page holds no copy of those rules.
   Clearing it and saving removes that row only, and the field then shows the
   next enabled one, if there is one. Signing in saves the ones the account
   already has, and a second account or org can be added through the App's Setup
-  URL, both without pasting an ID; the existing installation
+  URL, both without pasting an ID. A setup read (**Check again**) saves one
+  GitHub lists for the first time. The existing installation
   ID is carried over as the first row when you upgrade. Every enabled row is
   read with its own installation token and the results are merged. Finishing
   the Setup URL page starts reading the new installation at once, with no

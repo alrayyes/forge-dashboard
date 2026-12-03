@@ -149,7 +149,8 @@ func upsertInstallation(ctx context.Context, q queryer, in Installation) error {
 // on GitHub. It is not enabled, so reads skip it until it is unsuspended.
 const InstallationSuspended = "suspended"
 
-// RemoveInstallation deletes an installation GitHub says is gone. The saved
+// RemoveInstallation deletes an installation GitHub says is gone, and remembers
+// it, so a list that still holds it doesn't bring it back. The saved
 // single-ID column is cleared too when it holds the same ID, or the fallback
 // in Get would read the removed installation again.
 func (s *Store) RemoveInstallation(ctx context.Context, id int64) error {
@@ -159,7 +160,7 @@ func (s *Store) RemoveInstallation(ctx context.Context, id int64) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, id); err != nil {
+	if err := deleteInstallation(ctx, tx, id); err != nil {
 		return fmt.Errorf("settings: remove installation: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE settings SET github_app_installation_id = 0 WHERE github_app_installation_id = ?`, id); err != nil {
@@ -219,7 +220,7 @@ func syncSavedInstallation(ctx context.Context, q queryer, id int64) error {
 		return nil
 	}
 	if prev != 0 {
-		if _, err := q.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, prev); err != nil {
+		if err := deleteInstallation(ctx, q, prev); err != nil {
 			return fmt.Errorf("settings: replace installation: %w", err)
 		}
 	}
@@ -253,11 +254,8 @@ var ErrNewInstallation = errors.New("settings: a new installation can't be saved
 // column holds, as an older release leaves it, gets a row first, so adding
 // another doesn't lose it.
 func applyInstallationChange(ctx context.Context, q queryer, change InstallationChange) (int64, error) {
-	if _, err := q.ExecContext(ctx, `
-		INSERT INTO github_app_installations (installation_id, enabled, status, position)
-		SELECT github_app_installation_id, 1, 'connected', 1 FROM settings
-		WHERE github_app_installation_id != 0 AND NOT EXISTS (SELECT 1 FROM github_app_installations)`); err != nil {
-		return 0, fmt.Errorf("settings: keep the saved installation: %w", err)
+	if err := keepColumnInstallation(ctx, q); err != nil {
+		return 0, fmt.Errorf("settings: %w", err)
 	}
 
 	if change.Next != change.Previous {
@@ -269,8 +267,20 @@ func applyInstallationChange(ctx context.Context, q queryer, change Installation
 	return firstEnabledInstallation(ctx, q)
 }
 
+// keepColumnInstallation gives an ID only the old column holds a row.
+func keepColumnInstallation(ctx context.Context, q queryer) error {
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO github_app_installations (installation_id, enabled, status, position)
+		SELECT github_app_installation_id, 1, 'connected', 1 FROM settings
+		WHERE github_app_installation_id != 0 AND NOT EXISTS (SELECT 1 FROM github_app_installations)`); err != nil {
+		return fmt.Errorf("keep the saved installation: %w", err)
+	}
+
+	return nil
+}
+
 func replaceInstallation(ctx context.Context, q queryer, change InstallationChange) error {
-	if _, err := q.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, change.Previous); err != nil {
+	if err := deleteInstallation(ctx, q, change.Previous); err != nil {
 		return fmt.Errorf("settings: remove installation: %w", err)
 	}
 	if change.Next == 0 {

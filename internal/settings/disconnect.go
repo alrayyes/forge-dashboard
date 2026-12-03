@@ -23,6 +23,9 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		statements = []string{
 			`UPDATE settings SET github_token = '', github_username = '', github_app_installation_id = 0, updated_at = ?`,
 			`DELETE FROM github_app_installations`,
+			// With the account gone, the next sign-in starts over.
+			`DELETE FROM github_app_known_installations`,
+			`DELETE FROM github_app_listing`,
 		}
 	case "forgejo":
 		statements = []string{

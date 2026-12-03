@@ -954,8 +954,8 @@ paths:
         GitHub no longer lists as suspended is enabled again. When the
         installations can't be listed or saved, the account stays linked and
         the browser goes there with `installations_unavailable`; the next `GET
-        /api/v1/setup` that can list them saves them, unless the server has
-        restarted since.
+        /api/v1/setup` that can list them saves them. After a server restart
+        that read saves only installations no earlier listing had.
 
         Where the browser goes was fixed when the sign-in started
         (`returnTo`), held by the server with `state`; nothing in this request
@@ -1042,9 +1042,18 @@ paths:
         be asked, `installationsUnavailable` is true and the list holds only
         the installations this server has saved, as it last stored them. It is
         empty without a linked account.
-        It stores nothing, with one exception: after a sign-in that ended in
-        `installations_unavailable`, the first read that lists them saves them
-        before answering.
+        Such a read can store installations before answering:
+
+        - A listed installation that no earlier listing had, and that was
+          never removed here, is saved as listed, a suspended one as
+          suspended, and the dashboard's sources are rebuilt. This is how one
+          an organization owner approved after the sign-in gets here. One
+          removed here stays removed, and the first listing a database ever
+          records saves nothing, since it can't tell a new installation from
+          one removed earlier.
+        - After a sign-in that ended in `installations_unavailable`, the first
+          read that lists them saves them all, as the sign-in would have.
+        - A saved installation takes the suspension GitHub lists for it.
         Repository counts come from the last refresh of the board, and
         `refreshed` says whether one has finished since this process started,
         so zero before that means "not known yet", not "none". It is also

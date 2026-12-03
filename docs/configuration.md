@@ -286,6 +286,15 @@ can't be read or saved, the sign-in still succeeds, and the next setup read
 that can list it (**Check again**) saves it. A restart forgets that, so sign in
 again then.
 
+A setup read, which both **Check again** and opening Settings or the setup page
+make, also saves an installation that appears on the list later, such as one an
+organization owner approved after you asked. It needs no webhook. The dashboard
+remembers every installation it has listed or you have removed, and only saves
+one it remembers neither way, so one you removed here stays removed until you
+sign in again, add it through the Setup URL or paste its ID. After an upgrade
+from a release that didn't remember them, the first read saves nothing: it only
+takes note of what is listed. Disconnecting GitHub forgets them all.
+
 Each installation is one row, so you never paste an ID. Reads use every enabled
 installation, each with its own installation token, and the results are merged
 into one GitHub board. If one installation fails to read, the others still
