@@ -509,8 +509,16 @@ export function mountFeedbackUI(
     return wrap;
   }
 
-  // Called by buildRow for every pull request row, and again by syncRows
-  // when a row's entries change.
+  // Called by the board for every pull request row it draws. A row element
+  // that stayed has the row's own chip drawn anew, so one set aside during an
+  // earlier draw is stale.
+  function decorateDrawnRow(row: HTMLElement, key: string) {
+    const slot = row.querySelector<HTMLElement>('.status-cell > .wait-slot');
+    if (slot) parked.delete(slot);
+    decorateRow(row, key);
+  }
+
+  // Also called by syncRows when a drawn row's entries change.
   function decorateRow(row: HTMLElement, key: string) {
     row.dataset.prKey = key;
     row.tabIndex = -1;
@@ -888,7 +896,7 @@ export function mountFeedbackUI(
   render();
 
   return {
-    decorateRow,
+    decorateRow: decorateDrawnRow,
     syncRows,
     tick,
     inlineLines: (key: string) => buildInline(key, true),
