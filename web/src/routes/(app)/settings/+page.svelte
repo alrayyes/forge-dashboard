@@ -142,6 +142,9 @@
   let githubUsername = $state("");
   let githubTokenSet = $state(false);
   let githubAppInstallationId = $state("");
+  // The saved ID that field's value came from: the one installation a Save may
+  // remove. Not always savedSettings', since typing can outlast an answer.
+  let shownInstallationId = 0;
   let githubAppConfigured = $state(false);
 
   let forgejoUrl = $state("");
@@ -271,6 +274,11 @@
     githubUsername = fields.githubUsername ?? githubUsername;
     githubAppInstallationId =
       fields.githubAppInstallationId ?? githubAppInstallationId;
+    if (fields.githubAppInstallationId !== undefined)
+      shownInstallationId = after.githubAppInstallationId;
+    // Typed over while this Save ran, so over what it sent.
+    else if (sent)
+      shownInstallationId = Number(sent.githubAppInstallationId) || 0;
     forgejoToken = fields.forgejoToken ?? forgejoToken;
     forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
     forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
@@ -650,6 +658,7 @@
       githubToken,
       githubUsername: githubUsername.trim(),
       githubAppInstallationId: installationIdPayload(githubAppInstallationId),
+      previousGithubAppInstallationId: shownInstallationId,
       forgejoUrl: forgejoUrl.trim(),
       forgejoToken,
       forgejoUsername: forgejoUsername.trim(),
@@ -1325,10 +1334,12 @@
         // still at its untouched "" default, so a real edit in flight
         // never gets silently clobbered by the initial load landing late.
         if (!githubUsername) githubUsername = data.githubUsername || "";
-        if (!githubAppInstallationId)
+        if (!githubAppInstallationId) {
           githubAppInstallationId = data.githubAppInstallationId
             ? String(data.githubAppInstallationId)
             : "";
+          shownInstallationId = data.githubAppInstallationId;
+        }
         if (!forgejoUrl) forgejoUrl = data.forgejoUrl || "";
         if (!forgejoUsername) forgejoUsername = data.forgejoUsername || "";
         githubTokenSet = data.githubTokenSet;

@@ -209,7 +209,7 @@ func firstEnabledInstallation(ctx context.Context, q queryer) (int64, error) {
 
 // syncSavedInstallation applies the single saved installation ID to the table:
 // the first row becomes id, and any other row is left alone. It runs in Set's
-// transaction.
+// transaction. A save from a client goes through applyInstallationChange.
 func syncSavedInstallation(ctx context.Context, q queryer, id int64) error {
 	prev, err := firstEnabledInstallation(ctx, q)
 	if err != nil {
@@ -228,6 +228,68 @@ func syncSavedInstallation(ctx context.Context, q queryer, id int64) error {
 	}
 
 	return promoteInstallation(ctx, q, id)
+}
+
+// InstallationChange is what one save asks of the saved installations: the ID
+// the client last saw saved, and the one it sends now. A client can be behind
+// what is saved, so only a difference between the two changes anything.
+type InstallationChange struct {
+	// Previous is the installation to remove when Next differs from it, 0 for
+	// none.
+	Previous int64
+	// Next is added as the first one when it differs from Previous and isn't
+	// saved yet, 0 for none.
+	Next int64
+	// NoNew refuses with ErrNewInstallation a change that would add one.
+	NoNew bool
+}
+
+// ErrNewInstallation says a change would have added an installation although
+// InstallationChange.NoNew was set.
+var ErrNewInstallation = errors.New("settings: a new installation can't be saved")
+
+// applyInstallationChange writes change to the table and answers the ID the old
+// column should hold: the first enabled installation, or 0. An ID only that
+// column holds, as an older release leaves it, gets a row first, so adding
+// another doesn't lose it.
+func applyInstallationChange(ctx context.Context, q queryer, change InstallationChange) (int64, error) {
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO github_app_installations (installation_id, enabled, status, position)
+		SELECT github_app_installation_id, 1, 'connected', 1 FROM settings
+		WHERE github_app_installation_id != 0 AND NOT EXISTS (SELECT 1 FROM github_app_installations)`); err != nil {
+		return 0, fmt.Errorf("settings: keep the saved installation: %w", err)
+	}
+
+	if change.Next != change.Previous {
+		if err := replaceInstallation(ctx, q, change); err != nil {
+			return 0, err
+		}
+	}
+
+	return firstEnabledInstallation(ctx, q)
+}
+
+func replaceInstallation(ctx context.Context, q queryer, change InstallationChange) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, change.Previous); err != nil {
+		return fmt.Errorf("settings: remove installation: %w", err)
+	}
+	if change.Next == 0 {
+		return nil
+	}
+
+	var saved bool
+	if err := q.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM github_app_installations WHERE installation_id = ?)`, change.Next).Scan(&saved); err != nil {
+		return fmt.Errorf("settings: read installation: %w", err)
+	}
+	switch {
+	case saved:
+		return nil
+	case change.NoNew:
+		return ErrNewInstallation
+	default:
+		return promoteInstallation(ctx, q, change.Next)
+	}
 }
 
 // promoteInstallation makes id the first row. A row that already exists keeps

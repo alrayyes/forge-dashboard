@@ -307,11 +307,12 @@ you lift the suspension on GitHub, reload **Settings, Connections** or open the
 setup page, and the dashboard reads it (signing in again works too).
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
-clear the field and save. Then restart the dashboard and reload Settings before
-you save again. Until the restart no installation is read, and saving the old
-page again removes the next one. Your saved token stays. For any other,
-[disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
-for it, and sign in again. That saves the ones still installed.
+clear the field and save. The field then shows the next saved one, if any. A save
+removes an installation only when you clear its ID or type another over it, so a
+page opened before an installation was saved can't take it away. Your saved token
+stays. For any other, [disconnect](accounts.md#disconnecting) GitHub, which
+clears everything saved for it, and sign in again. That saves the ones still
+installed.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to

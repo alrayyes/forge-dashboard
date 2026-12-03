@@ -129,10 +129,10 @@ func TestStore_Update_ConcurrentUpdatesLoseNothing(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range updates {
 		wg.Go(func() {
-			_, errs[i] = store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, error) {
+			_, errs[i] = store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, settings.InstallationChange, error) {
 				saved.RenovateRebaseLabel += "x"
 
-				return saved, nil
+				return saved, settings.InstallationChange{}, nil
 			})
 		})
 	}
@@ -150,13 +150,30 @@ func TestStore_Update_ARefusedChangeSavesNothing(t *testing.T) {
 	before := settingsRow(t, db)
 	refused := errors.New("refused")
 
-	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, error) {
+	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, settings.InstallationChange, error) {
 		assert.True(t, linked)
 		saved.GitHubUsername = "someone-else"
 
-		return saved, refused
+		return saved, settings.InstallationChange{}, refused
 	})
 
 	require.ErrorIs(t, err, refused)
 	assert.Equal(t, before, settingsRow(t, db))
+}
+
+// A rollback and upgrade can leave the ID in the old column with no row for it.
+// Adding another installation must not lose it.
+func TestStore_Update_AddingAnInstallation_KeepsOneSavedOnlyInTheOldColumn(t *testing.T) {
+	t.Parallel()
+	store, db := newTokenStore(t)
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
+	_, err := db.ExecContext(t.Context(), `DELETE FROM github_app_installations`)
+	require.NoError(t, err)
+
+	got, err := store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, settings.InstallationChange, error) {
+		return saved, settings.InstallationChange{Next: 42}, nil
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, []int64{42, 9}, got.GitHubAppInstallationIDs)
 }

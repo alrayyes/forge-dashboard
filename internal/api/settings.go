@@ -208,14 +208,16 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 type settingsPutRequest struct {
 	GitHubToken    string `json:"githubToken"`
 	GitHubUsername string `json:"githubUsername"`
-	// GitHubAppInstallationID (#620) isn't coalesced like the token fields: 0
-	// or omitted removes the first enabled installation and no other. See
-	// settingsFieldError for why a new ID needs deps.GitHubAppConfigured.
-	GitHubAppInstallationID int64  `json:"githubAppInstallationId"`
-	ForgejoURL              string `json:"forgejoUrl"`
-	ForgejoToken            string `json:"forgejoToken"`
-	ForgejoUsername         string `json:"forgejoUsername"`
-	RenovateRebaseLabel     string `json:"renovateRebaseLabel"`
+	// GitHubAppInstallationID (#620) and PreviousGitHubAppInstallationID are
+	// the installation ID the client sends and the one it last saw saved. Only
+	// a difference between them changes anything: see
+	// settings.InstallationChange.
+	GitHubAppInstallationID         int64  `json:"githubAppInstallationId"`
+	PreviousGitHubAppInstallationID int64  `json:"previousGithubAppInstallationId"`
+	ForgejoURL                      string `json:"forgejoUrl"`
+	ForgejoToken                    string `json:"forgejoToken"`
+	ForgejoUsername                 string `json:"forgejoUsername"`
+	RenovateRebaseLabel             string `json:"renovateRebaseLabel"`
 	// RenovateAuthors replaces the saved list. Omitted or empty clears it.
 	RenovateAuthors []string `json:"renovateAuthors"`
 	// HideDependencyDashboard and IgnoredTitles (#1630) replace the saved
@@ -389,7 +391,6 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 	return settings.Credentials{
 		GitHubToken:             coalesce(req.GitHubToken, existing.GitHubToken),
 		GitHubUsername:          req.GitHubUsername,
-		GitHubAppInstallationID: req.GitHubAppInstallationID,
 		ForgejoURL:              req.ForgejoURL,
 		ForgejoToken:            coalesce(req.ForgejoToken, existing.ForgejoToken),
 		ForgejoUsername:         req.ForgejoUsername,
@@ -412,7 +413,7 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 
 // settingsFieldError says which field of merged can never work, and why, or
 // returns an empty field when all of it can.
-func settingsFieldError(merged, existing settings.Credentials, req settingsPutRequest, githubAppConfigured bool) (field, message string) {
+func settingsFieldError(merged settings.Credentials, req settingsPutRequest) (field, message string) {
 	switch {
 	case merged.ForgejoURL == "" && (merged.ForgejoToken != "" || merged.ForgejoUsername != ""):
 		// buildSources skips Forgejo entirely once ForgejoURL is
@@ -424,14 +425,10 @@ func settingsFieldError(merged, existing settings.Credentials, req settingsPutRe
 		return "githubAppInstallationId", "githubAppInstallationId must be positive"
 	case req.GitHubAppInstallationID > maxInstallationID:
 		return "githubAppInstallationId", "githubAppInstallationId is too large"
-	case merged.GitHubAppInstallationID != 0 && merged.GitHubAppInstallationID != existing.GitHubAppInstallationID && !githubAppConfigured:
-		// #620: a saved installation ID this server can never actually
-		// exercise (no GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64
-		// configured) is worse than an error at save time — the same
-		// "this can never work" reasoning as the Forgejo-URL check above.
-		// The saved one passes: a sign-in saves what GitHub lists (#5315),
-		// and the form sends it back with every save.
-		return "githubAppInstallationId", "this server has no GitHub App configured; githubAppInstallationId cannot be set"
+	case req.PreviousGitHubAppInstallationID < 0:
+		return "previousGithubAppInstallationId", "previousGithubAppInstallationId must be positive"
+	case req.PreviousGitHubAppInstallationID > maxInstallationID:
+		return "previousGithubAppInstallationId", "previousGithubAppInstallationId is too large"
 	}
 
 	return "", ""
@@ -445,17 +442,30 @@ func (e *settingsRejection) Error() string { return e.message }
 // saveSettings writes req over what is saved at that moment: a blank token keeps
 // the one saved then, never one a disconnect removed since the request came in.
 func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (settings.Credentials, error) {
-	saved, err := deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, error) {
+	saved, err := deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
 		merged := mergeSettings(req, existing)
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
-			return settings.Credentials{}, err
+			return settings.Credentials{}, settings.InstallationChange{}, err
 		}
-		if field, message := settingsFieldError(merged, existing, req, deps.GitHubAppConfigured); field != "" {
-			return settings.Credentials{}, &settingsRejection{field: field, message: message}
+		if field, message := settingsFieldError(merged, req); field != "" {
+			return settings.Credentials{}, settings.InstallationChange{}, &settingsRejection{field: field, message: message}
 		}
 
-		return merged, nil
+		// #620: an installation this server can never use is worse than an
+		// error at save time. One already saved passes: a sign-in saves what
+		// GitHub lists (#5315), and the form sends it back with every save.
+		return merged, settings.InstallationChange{
+			Previous: req.PreviousGitHubAppInstallationID,
+			Next:     req.GitHubAppInstallationID,
+			NoNew:    !deps.GitHubAppConfigured,
+		}, nil
 	})
+	if errors.Is(err, settings.ErrNewInstallation) {
+		return settings.Credentials{}, &settingsRejection{
+			field:   "githubAppInstallationId",
+			message: "this server has no GitHub App configured; githubAppInstallationId cannot be set",
+		}
+	}
 	if err != nil {
 		return settings.Credentials{}, fmt.Errorf("api: save settings: %w", err)
 	}

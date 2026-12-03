@@ -250,8 +250,8 @@ func TestGitHubSignIn_ADisconnectWhileInstallationsAreListedStoresNone(t *testin
 }
 
 // On a new server nothing has saved any settings yet. The board and the
-// Settings form still have to see what the sign-in saved, or the form's first
-// Save would send no installation and so remove one.
+// Settings form still have to see what the sign-in saved, or the form
+// would open without the installation.
 func TestGitHubSignIn_BeforeAnySettingsAreSaved_TheBoardAndSettingsSeeTheInstallations(t *testing.T) {
 	t.Parallel()
 
@@ -423,7 +423,7 @@ func clearFirstInstallation(t *testing.T) (*ghConnFixture, map[string]any) {
 	c := newGHConnFixture(t, true)
 	c.signIn(t, "settings")
 	require.Equal(t, int64(100), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
-	status, body := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0}`, c.cookie)
+	status, body := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0,"previousGithubAppInstallationId":100}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	return c, body
