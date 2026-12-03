@@ -63,3 +63,20 @@ func TestListChecks_ListsEachCancelledRequiredJobAsCancelled(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"gate", "secrets", "biome"}, cancelled)
 }
+
+func TestListOpenPullRequests_ACancelledJobAndABlockedOneWithNothingPassedReadCancelled(t *testing.T) {
+	t.Parallel()
+	f := forge{
+		statuses: []map[string]string{
+			jobStatus("failure", "ci / check (pull_request)", 2, 0),
+			jobStatus("pending", "ci / deploy (pull_request)", 2, 1),
+		},
+		runs: []map[string]any{actionsRun(12, 2, "failure", nil)},
+		jobs: map[int][]string{12: {"cancelled", "blocked"}},
+	}
+
+	got := f.pullRequest(t)
+
+	assert.Equal(t, dashboard.CICancelled, got.CI)
+	assert.Equal(t, dashboard.CheckCounts{Cancelled: 1, NotStarted: 1}, got.Checks)
+}
