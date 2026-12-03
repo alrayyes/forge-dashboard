@@ -38,6 +38,8 @@
     stack,
     closeLock,
     queue,
+    renovate,
+    renovateFix,
     ci,
     merge,
     review,
@@ -91,6 +93,8 @@
       {status}
       {closeLock}
       {queue}
+      {renovate}
+      {renovateFix}
       {ci}
       {merge}
       {review}
