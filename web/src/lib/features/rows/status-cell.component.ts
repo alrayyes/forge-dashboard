@@ -23,6 +23,9 @@ function props(over: Partial<Draw> = {}): Draw {
     status: null,
     blockedReason: null,
     closeLock: null,
+    queue: null,
+    renovate: null,
+    renovateFix: null,
     ci: { model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }) },
     merge: {
       status: 'mergeable',

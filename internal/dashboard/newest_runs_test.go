@@ -19,6 +19,7 @@ type fixtureCheck struct {
 	RunName       string `json:"runName"`
 	RunNumber     int64  `json:"runNumber"`
 	RunAttempt    int64  `json:"runAttempt"`
+	JobAttempt    int64  `json:"jobAttempt"`
 	RunID         int64  `json:"runId"`
 	RunConclusion string `json:"runConclusion"`
 }
@@ -30,7 +31,7 @@ type fixtureCase struct {
 }
 
 func (f fixtureCheck) check() dashboard.Check {
-	c := dashboard.Check{Name: f.Name, RunID: f.RunID, RunName: f.RunName, RunNumber: f.RunNumber, RunAttempt: f.RunAttempt}
+	c := dashboard.Check{Name: f.Name, RunID: f.RunID, RunName: f.RunName, RunNumber: f.RunNumber, RunAttempt: f.RunAttempt, JobAttempt: f.JobAttempt}
 	if f.RunConclusion != "" {
 		c.Run = &dashboard.RunFacts{
 			Status:     dashboard.CheckStatusCompleted,

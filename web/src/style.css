@@ -1120,14 +1120,15 @@ section.board {
          as wide as its row's buttons on one line, and where that would take
          the title under 200px the buttons wrap instead of spilling over the
          arrow. The title's floor is the list less 1008px, so on lists of
-         1191px to 1207px it is 183px to 199px. */
+         1191px to 1207px it is 183px to 199px, and 56px less in a list with a
+         stack (#5137). */
       grid-template-columns:
-        max(
-          186px,
-          min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px)) +
+        calc(
+          max(168px, min(var(--repo-free), var(--repo-cap))) +
+          var(--repo-indent, 0px) +
           18px
         )
-        minmax(min(200px, calc(100% - 1008px)), 1fr)
+        minmax(min(200px, calc(100% - 1008px - var(--repo-indent, 0px))), 1fr)
         96px
         var(--dt)
         var(--dt)
@@ -1140,10 +1141,12 @@ section.board {
     #pr-rows > * {
       grid-column: 1 / -1;
     }
-    /* #470: room for the indent of the deepest stacked row, three steps of
-       18px, so its name fits too. */
+    /* #470, #5137: room for the indent of the deepest stacked row, three
+       steps of 18px and its 2px rule, added to the column at every width, its
+       growth included, so that row's name has what an unstacked row's has in a
+       list with no stack. The title gives that room up. */
     #pr-rows:has(.stack-member) {
-      --repo-indent: 54px;
+      --repo-indent: 56px;
     }
     /* A stacked row's indent comes out of the repo track, so its other
        columns stay in line with the rest of the list. */
@@ -1353,9 +1356,9 @@ section.board {
         )
       ) {
       --own-indent: calc(var(--stack-depth, 0) * 18px + var(--own-border, 0px));
-      --own-repo-floor: max(
-        168px,
-        min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px))
+      --own-repo-floor: calc(
+        max(168px, min(var(--repo-free), var(--repo-cap))) +
+        var(--repo-indent, 0px)
       );
       --own-repo-full: max(
         var(--own-repo-floor),
@@ -3646,18 +3649,6 @@ select.col-filter {
 .wrap:has(> .activity-bar:not([hidden])) .rate-limit-banner,
 .wrap:has(> .activity-bar:not([hidden])) .unreachable-banner {
   top: 60px;
-}
-
-/* Said once above the list for the rows marked Earlier data (#5127). */
-.earlier-data-notice {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.875rem;
-  color: var(--ink);
-  overflow-wrap: anywhere;
 }
 
 .rate-limit-banner-row {

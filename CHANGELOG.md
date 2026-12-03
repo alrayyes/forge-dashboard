@@ -1,5 +1,40 @@
 # Changelog
 
+## [9.150.0](https://github.com/alrayyes/forge-dashboard/compare/v9.149.43...v9.150.0) (2026-12-03)
+
+
+### Features
+
+* **api:** report how a forge refresh failed ([#5609](https://github.com/alrayyes/forge-dashboard/issues/5609)) ([6f6f0ab](https://github.com/alrayyes/forge-dashboard/commit/6f6f0abf364ace1e61b943b84d78a74c357356a3))
+
+
+### Bug Fixes
+
+* read Forgejo job attempts and job times ([#5583](https://github.com/alrayyes/forge-dashboard/issues/5583)) ([6f15127](https://github.com/alrayyes/forge-dashboard/commit/6f1512782b0edaebf67deab767855d2e9b313fd0)), closes [#5558](https://github.com/alrayyes/forge-dashboard/issues/5558)
+
+## [9.149.43](https://github.com/alrayyes/forge-dashboard/compare/v9.149.42...v9.149.43) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** count every check on a cancelled pill ([#5582](https://github.com/alrayyes/forge-dashboard/issues/5582)) ([2dfb2b3](https://github.com/alrayyes/forge-dashboard/commit/2dfb2b316b751cded795a6adce477366838bdd85))
+* **web:** keep a deep stacked row's repository name readable ([#5580](https://github.com/alrayyes/forge-dashboard/issues/5580)) ([e941a09](https://github.com/alrayyes/forge-dashboard/commit/e941a09f6ae7a6f45b916caf0c0013ea1973ac61))
+
+## [9.149.42](https://github.com/alrayyes/forge-dashboard/compare/v9.149.41...v9.149.42) (2026-12-03)
+
+
+### Bug Fixes
+
+* **oauth:** keep a revocation's answer when idle connections close ([#5414](https://github.com/alrayyes/forge-dashboard/issues/5414)) ([ef497e5](https://github.com/alrayyes/forge-dashboard/commit/ef497e5a682a7fe4b1cf77e2f9531dfe1c5642ea)), closes [#5413](https://github.com/alrayyes/forge-dashboard/issues/5413)
+
+## [9.149.41](https://github.com/alrayyes/forge-dashboard/compare/v9.149.40...v9.149.41) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun failures in unfinished branch runs ([#5572](https://github.com/alrayyes/forge-dashboard/issues/5572)) ([1cb4688](https://github.com/alrayyes/forge-dashboard/commit/1cb4688d33ac9660fd939aae57bfbd82663e3ad6)), closes [#5543](https://github.com/alrayyes/forge-dashboard/issues/5543)
+* **web:** follow board updates in the read-only pull request dialog ([#5575](https://github.com/alrayyes/forge-dashboard/issues/5575)) ([6cd2351](https://github.com/alrayyes/forge-dashboard/commit/6cd2351478bfa1294b5e4e3fa76a8962deea7c52))
+
 ## [9.149.40](https://github.com/alrayyes/forge-dashboard/compare/v9.149.39...v9.149.40) (2026-12-03)
 
 

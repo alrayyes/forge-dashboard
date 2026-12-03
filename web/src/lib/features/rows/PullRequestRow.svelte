@@ -37,6 +37,9 @@
     status,
     stack,
     closeLock,
+    queue,
+    renovate,
+    renovateFix,
     ci,
     merge,
     review,
@@ -89,6 +92,9 @@
       {chips}
       {status}
       {closeLock}
+      {queue}
+      {renovate}
+      {renovateFix}
       {ci}
       {merge}
       {review}

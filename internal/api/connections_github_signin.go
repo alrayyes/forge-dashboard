@@ -31,13 +31,21 @@ func saveSignInInstallations(ctx context.Context, deps Deps, epoch uint64) error
 	return err
 }
 
-// savePendingInstallations does what a sign-in could not. Only the first read
-// to succeed rebuilds the sources.
-func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
-	if !deps.installationsPending.Load() {
+// saveListedOnRead saves what a setup read listed that should be here: all of it
+// when a sign-in could not save, otherwise only what is new.
+func saveListedOnRead(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
+	if deps.installationsPending.Load() {
+		savePendingInstallations(ctx, deps, epoch, listed)
+
 		return
 	}
 
+	saveNewInstallations(ctx, deps, epoch, listed)
+}
+
+// savePendingInstallations does what a sign-in could not. Only the first read
+// to succeed rebuilds the sources.
+func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
 	if err := saveListedInstallations(ctx, deps, epoch, listed); err != nil {
 		slog.Warn("setup: could not save the account's installations")
 
@@ -48,6 +56,50 @@ func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, list
 		// Nothing else will rebuild, so this reader leaving mustn't stop it.
 		_ = rebuildSources(context.WithoutCancel(ctx), deps)
 	}
+}
+
+// saveNewInstallations saves what GitHub lists for the first time, as it does
+// once an organization owner approves a requested install: no redirect says so,
+// and the App's webhook is usually off. One removed here stays removed. A
+// failure is left to the next read.
+func saveNewInstallations(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
+	added := false
+	err := deps.GitHubOAuth.UnlessDisconnected(epoch, func() error {
+		var err error
+		added, err = deps.SettingsStore.AddNewlyListedInstallations(ctx, storableInstallations(listed))
+		if err != nil {
+			return fmt.Errorf("add new installations: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil && !errors.Is(err, oauth.ErrNotConnected) {
+		slog.Warn("setup: could not save the new installations")
+	}
+
+	if added {
+		// Nothing else will rebuild, so this reader leaving mustn't stop it.
+		_ = rebuildSources(context.WithoutCancel(ctx), deps)
+	}
+}
+
+// storableInstallations are the listed installations as they are saved.
+func storableInstallations(listed []oauth.UserInstallation) []settings.Installation {
+	out := make([]settings.Installation, 0, len(listed))
+	for _, in := range listed {
+		if in.ID <= 0 || in.ID > maxInstallationID {
+			continue
+		}
+
+		status := settings.InstallationConnected
+		if in.Suspended {
+			status = settings.InstallationSuspended
+		}
+
+		out = append(out, settings.Installation{ID: in.ID, AccountLogin: in.AccountLogin, Status: status})
+	}
+
+	return out
 }
 
 // saveListedInstallations stores what GitHub listed, unless there has been a
@@ -63,35 +115,32 @@ func saveListedInstallations(ctx context.Context, deps Deps, epoch uint64, liste
 	return nil
 }
 
-// storeInstallations saves each listed installation. It also lifts a stored
-// suspension GitHub no longer reports, in case the webhook that says so never
-// arrived.
+// storeInstallations saves each listed installation and remembers the listing.
+// It also lifts a stored suspension GitHub no longer reports, in case the webhook
+// that says so never arrived.
 func storeInstallations(ctx context.Context, store *settings.Store, listed []oauth.UserInstallation) error {
 	suspended, err := suspendedInstallations(ctx, store)
 	if err != nil {
 		return err
 	}
 
-	for _, in := range listed {
-		if in.ID <= 0 || in.ID > maxInstallationID {
-			continue
-		}
-
-		status := settings.InstallationConnected
-		if in.Suspended {
-			status = settings.InstallationSuspended
-		}
-
-		err := store.SaveInstallation(ctx, settings.Installation{ID: in.ID, AccountLogin: in.AccountLogin, Status: status})
-		if err != nil {
+	storable := storableInstallations(listed)
+	ids := make([]int64, 0, len(storable))
+	for _, in := range storable {
+		if err := store.SaveInstallation(ctx, in); err != nil {
 			return fmt.Errorf("save installation: %w", err)
 		}
 
-		if !in.Suspended && suspended[in.ID] {
+		if in.Status != settings.InstallationSuspended && suspended[in.ID] {
 			if err := store.SetInstallationSuspended(ctx, in.ID, false); err != nil {
 				return fmt.Errorf("lift suspension: %w", err)
 			}
 		}
+		ids = append(ids, in.ID)
+	}
+
+	if err := store.RecordListedInstallations(ctx, ids); err != nil {
+		return fmt.Errorf("record the listing: %w", err)
 	}
 
 	return nil

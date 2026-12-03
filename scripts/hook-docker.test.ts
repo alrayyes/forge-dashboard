@@ -172,6 +172,7 @@ for (const [script, args] of [
   ['scripts/goreleaser-docker.sh', ['check']],
   ['scripts/vale.sh', ['README.md']],
   ['scripts/lint-mechanics.sh', ['README.md']],
+  ['scripts/gitleaks-hook.sh', ['image']],
 ] as const) {
   test(`${script} starts its container with the limit`, () => {
     const r = run(script, [...args], { HOOK_CPUS: '3' });

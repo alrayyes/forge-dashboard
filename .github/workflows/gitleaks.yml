@@ -35,5 +35,7 @@ jobs:
       # per pull request, which a rewritten history would still leave
       # pointing at pre-rewrite commits.
       # The script trusts the workspace (the container's user doesn't own it)
-      # and fails a scan that read no commits.
+      # and fails a scan during which git reported an error or that read no
+      # commits. It also reads what a merge resolution adds, but not an
+      # octopus merge, for which git shows no remerge diff.
       - run: scripts/gitleaks-ci.sh

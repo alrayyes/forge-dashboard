@@ -126,10 +126,8 @@ describe('foldPullRequest other jobs', () => {
   });
 });
 
-// The servers disagree on a run that was only cancelled: GitHub's rollup reads
-// it as failed, Forgejo's pull request path as none or success. The branch fold
-// reads it as cancelled, and the dialog lists it as Cancelled, so the pill
-// follows them while the dialog is open.
+// A run that was only cancelled reads as cancelled: the branch fold's reading,
+// the word the dialog lists the job with, and what both servers send.
 describe('foldPullRequest on a cancelled run', () => {
   test('cancelled alone', () => {
     for (const forge of ['github', 'forgejo']) {

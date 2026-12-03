@@ -125,10 +125,13 @@ derived from the forges the chips draw. Then the unreachable banner: the page
 hands it the forges that are down, as a new list every second so that the age
 counts, and whether to add the line about rows marked as earlier data. It stays
 one element while its words change, so focus stays on Retry, and it has a fixed
-place above the earlier-data notice. The page flushes straight after it says
-either, since the board measures in the same turn. The earlier-data notice, the
-rate limit banner with its reset timer, and the error banner are still built by
-the page.
+place above the earlier-data notice. Then that notice: the page hands it the
+forges the banner doesn't cover, also as a new list every second, and whether
+the banner already carries the sentence. It is drawn anew only when it has
+something else to say, as before, and has a fixed place above the banners the
+page still builds. The page flushes straight after it says any of these, since
+the board measures in the same turn. The rate limit banner with its reset
+timer, and the error banner, are still built by the page.
 
 ### Rows
 
@@ -203,6 +206,16 @@ board put into the row comes out, so Svelte updates the row as it left it. A cel
 the nodes move into keeps the slots they are placed against, and has no `{#each}`
 as the only content of an element they go into, since Svelte can empty such an
 element whole.
+
+Row actions follow, one control per pull request. A control the row draws is
+said by the board as plain values and a request to make. The queue button is the
+first; the details dialog's footer builds its own until the dialog moves. It
+keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
+because the Cancel it swaps with is still built by the board, which finds the
+focus across that swap. The Renovate rebase request and its cancel are the
+second, one component in the action bar or the status block's fix slot. Where
+the two trade places in one slot, the element and the focus on it stay. Across
+slots the board still finds the focus, by `data-focus-slot`.
 
 ### Forge-agnostic
 

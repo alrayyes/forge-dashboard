@@ -204,6 +204,7 @@ const singleUserSpecs = [
   '**/unreachable-banner-height.spec.ts',
   '**/unreachable-once.spec.ts',
   '**/unreachable-incident.spec.ts',
+  '**/unreachable-stream-fresh.spec.ts',
   '**/upstream-error-banner.spec.ts',
   '**/update-branch-request.spec.ts',
   '**/wait-chip.spec.ts',

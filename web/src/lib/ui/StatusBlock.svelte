@@ -4,10 +4,12 @@ What is inside a pull request's status block, on a row and in the details
 dialog: an icon and, in words, what the pull request is waiting on or blocked
 by (#1375), with what to do next. The box around it, with its classes, is the
 caller's: a row's status cell, or the board for the dialog. The slot under the
-words is empty here; the button that clears the warning, which the board
-builds, goes into it (#1943). It is all drawn once, from plain values.
+words holds the button that clears the warning (#1943): the caller's, or one the
+board builds and puts there. The rest is drawn once, from plain values.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   interface Props {
     /** What a locked button is described by: the words, never the button. */
     id: string;
@@ -15,9 +17,11 @@ builds, goes into it (#1943). It is all drawn once, from plain values.
     next?: string | null;
     /** The server names an action, so room is kept for its button. */
     fix: boolean;
+    /** The button, where the caller draws it. */
+    button?: Snippet;
   }
 
-  let { id, message, next, fix }: Props = $props();
+  let { id, message, next, fix, button }: Props = $props();
 </script>
 
 <!-- No whitespace between the nodes: the board reads the block's text.
@@ -26,8 +30,9 @@ builds, goes into it (#1943). It is all drawn once, from plain values.
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg><!-- prettier-ignore
 --><span class="status-area-text" {id}
   ><span class="status-area-message">{message}</span
-  >{#if next}<span class="status-area-next">{next}</span>{/if}{#if fix}<span
-      class="status-area-fix"></span>{/if}</span
+  >{#if next}<span class="status-area-next">{next}</span>{/if}{#if fix}{#if button}<span
+        class="status-area-fix">{@render button()}</span>{:else}<span
+        class="status-area-fix"></span>{/if}{/if}</span
 >
 
 <style>

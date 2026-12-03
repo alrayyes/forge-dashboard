@@ -536,13 +536,14 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/client.go`               | 16    | Hooks, repositories, pull requests, issues, labels, reviews, statuses, Actions runs and jobs, protection                                                                                                              | No, Forgejo sends no ETag         |
 | `internal/forgejo/issue_details.go`        | 2     | One issue and its timeline: a request per 50 events and an empty page to end on, the first 10 pages of 50 events at most. The thread reads share `pull_request_details.go`                                            | No, Forgejo sends no ETag         |
 | `internal/forgejo/job_log.go`              | 1     | One job's log                                                                                                                                                                                                         | No, Forgejo sends no ETag         |
+| `internal/forgejo/job_times.go`            | 1     | One job, for its attempt and when its steps started and stopped (see below)                                                                                                                                           | No, Forgejo sends no ETag         |
 | `internal/forgejo/main_branch.go`          | 3     | Repository, Actions runs, one commit                                                                                                                                                                                  | No, Forgejo sends no ETag         |
 | `internal/forgejo/outgoing_references.go`  | 1     | One issue or pull request for each item the text of a thread names, at most 20                                                                                                                                        | No, Forgejo sends no ETag         |
 | `internal/forgejo/pull_request_body.go`    | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 | `internal/forgejo/pull_request_details.go` | 4     | Pull request, comments, reactions                                                                                                                                                                                     | No, Forgejo sends no ETag         |
-| `internal/forgejo/ran_again.go`            | 1     | One failed job of a run that started after a newer one had stopped, for its attempt and when that started                                                                                                             | No, Forgejo sends no ETag         |
 | `internal/forgejo/rerun.go`                | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 | `internal/forgejo/scheduled_merge.go`      | 1     | Issue timeline                                                                                                                                                                                                        | No, Forgejo sends no ETag         |
+| `internal/forgejo/settled_stop.go`         | 1     | A default-branch run listed as running whose jobs have all finished, for when it stopped (see below)                                                                                                                  | No, Forgejo sends no ETag         |
 | `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                          | No, Forgejo sends no ETag         |
 | `internal/forgejo/pending_checks.go`       | 1     | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                              | No, Forgejo sends no ETag         |
 
@@ -594,6 +595,23 @@ waiting, blocked, unknown or cancelled run that wasn't replaced are then listed
 to see the same, so a click looks into at most the 50 runs of that page, each
 list at most 20 pages long. Each run it reruns has its jobs listed and its
 failed ones posted as above.
+
+A Forgejo job list names no times, so a checks list, of a pull request or in a
+default branch's dialog, also reads each finished job that has an attempt, for
+the start and stop of its steps. One list makes at most 20 of those reads, one
+after another, failed jobs first, within five seconds. A job no runner picked
+up, blocked or without a task, is never read. A read that fails leaves that job
+alone for a minute, and a refused token, a rate limit or no answer also ends the
+list's reads. A finished attempt's answer is kept, up to 5,000 of them, so it
+costs one read until the instance restarts or the entry is pushed out; a run
+with more than 20 finished jobs is filled over the next lists. A job read to see
+whether it was run again fills the same memory. The poll reads none of this.
+
+A default-branch run Forgejo lists as running, whose jobs have all finished, is
+read on its own for the time it stopped, since the job list names none. That is
+one request per such run, at most five for a row or a dialog list, and the first
+that fails ends them. The answer isn't kept: the next runs list normally says
+the run is over, and then it isn't read.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,
