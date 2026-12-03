@@ -22,8 +22,9 @@ differ by kind of credential and change over time:
 GitHub also has secondary limits, which guard against bursts of requests. A
 secondary limit can refuse a request while budget is left, and the response may
 carry a `Retry-After` header and no budget headers at all. The dashboard still
-recognises it as a rate limit and shows the short message, "rate limited, retry
-after" that many seconds, instead of GitHub's long legal text. With no budget
+recognises it as a rate limit and shows the fixed sentence, "This account's
+request budget with the forge is used up for now.", instead of GitHub's long
+legal text. The `Retry-After` value goes to the logs, not to the page. With no budget
 headers it has no reset time to count down to, so it keeps the last data and
 tries again at the next scheduled refresh.
 
