@@ -35,5 +35,6 @@ jobs:
       # per pull request, which a rewritten history would still leave
       # pointing at pre-rewrite commits.
       # The script trusts the workspace (the container's user doesn't own it)
-      # and fails a scan that read no commits.
+      # and fails a scan during which git reported an error or that read no
+      # commits.
       - run: scripts/gitleaks-ci.sh

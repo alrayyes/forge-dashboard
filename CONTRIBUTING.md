@@ -288,12 +288,14 @@ shard is planned more than 300 seconds of work: add a shard then.
 A shard that runs past its 10-minute limit is cancelled, and the log ends at
 `The operation was canceled.` A final `cancelled()` step then writes an error
 annotation and a job summary line saying it hit the limit, with the elapsed
-time (`scripts/e2e-shard-cancelled.sh`). A shard cancelled by a newer push
-says so instead and claims no timeout: the script compares the elapsed time
-with the limit, allowing 40 seconds for pulling the image. On that message,
-refresh the durations, and add a shard if the refresh doesn't bring the
-slowest back well under the limit. `scripts/test-e2e-shard-timeout.sh` checks
-the step, and that its limit matches the job's `timeout-minutes`.
+time (`scripts/e2e-shard-cancelled.sh`). On that message, refresh the
+durations, and add a shard if the refresh doesn't bring the slowest back well
+under the limit. A shard cancelled by a newer push says so instead and claims
+no timeout. The script counts from the job's start as the API reports it, so
+container setup is included. If that lookup fails, it counts from the first
+step and says the cause is unknown unless that time alone reaches the limit.
+`scripts/test-e2e-shard-timeout.sh` checks the step, and that its limit
+matches the job's `timeout-minutes`.
 
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses one worker and one retry. A red run that passes alone usually
