@@ -530,7 +530,8 @@ func TestFetch_GraphQLErrorsArray_ReportsUnreachable(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Contains(t, result.Health.Error, "Could not resolve to a User")
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnknown), result.Health.Error)
+	assert.NotContains(t, result.Health.Error, "Could not resolve to a User")
 }
 
 func TestFetch_GraphQLErrorsArray_RateLimitReportedAsHTTP200_StillGetsShortMessageAndRateLimit(t *testing.T) {
