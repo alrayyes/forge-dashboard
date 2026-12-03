@@ -32,6 +32,7 @@
     release,
     armed,
     actions,
+    mergeAction,
     blockedReason,
     chips,
     status,
@@ -91,6 +92,7 @@
       {item}
       {armed}
       {actions}
+      {mergeAction}
       {blockedReason}
       {chips}
       {status}

@@ -3,7 +3,7 @@
 A pull request row's status cell: the CI pill, the attribute chip cluster, the
 link that approves a held run, the merge-state and comment pills, a stopped
 auto-merge's line, the status block, the wait chip's slot, the action bar and
-the cue for a locked Close, and the queue button. Close, the Renovate control
+the cue for a locked Close, and the queue button. Merge, Close, the Renovate control
 and Update branch are drawn here, in the bar or the status block's fix slot;
 the wait slot and the rest of those are empty here, as the board still builds
 what goes in them. The cluster and
@@ -23,6 +23,7 @@ values.
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
   import CloseButton, { type CloseOffer } from "./CloseButton.svelte";
+  import MergeButton, { type MergeOffer } from "./MergeButton.svelte";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
   import UpdateBranchButton, {
@@ -44,6 +45,9 @@ values.
     actions: boolean;
     /** The bar's Renovate control. */
     renovate: RenovateOffer | null;
+    /** The bar's Merge, first in it, where the server makes it the row's one
+     * control or it is locked with none. */
+    mergeAction: MergeOffer | null;
     /** The bar's Close, first in it, where the server makes it the row's one control. */
     close: CloseOffer | null;
     /** The Renovate control that clears the status block's warning. */
@@ -81,6 +85,7 @@ values.
     item,
     armed,
     actions,
+    mergeAction,
     close,
     renovate,
     renovateFix,
@@ -158,9 +163,9 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || updateFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || close || renovate || update}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || mergeAction || close || renovate || update}<div
       class="row-action-bar"
-    >{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if update}<UpdateBranchButton
+    >{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if update}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"

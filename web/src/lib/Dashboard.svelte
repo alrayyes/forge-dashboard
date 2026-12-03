@@ -197,6 +197,7 @@
     ListPager,
     pageHolding,
     type CloseOffer,
+    type MergeOffer,
     type PullRow,
     type QueueOffer,
     type RenovateOffer,
@@ -2954,11 +2955,12 @@
       onLabelClick: (name: string) => void,
       activeLabel: string,
     ): PullRow<ClosingIssue> {
-      const mergeAction = mergeActionCell(pr);
-      const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
-      // nothing else on the row has anything left to do.
+      // nothing else on the row has anything left to do. The row draws the
+      // rest of the offers itself.
       const settledRow = isSettled(pr);
+      const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
+      const chips = attributeChips(pr, view !== "bots", true);
       // What it is waiting on, in its own place above the actions (#1375).
       const status = settledRow ? null : statusModel(pr, true);
       // The row draws its own Renovate control; the others are built here.
@@ -3003,7 +3005,13 @@
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
       // in ahead of the Renovate one or after it.
-      const controls = [rowAction, rowCancel, rebase];
+      const merge =
+        rowAction !== null &&
+        rowAction === mergeAction &&
+        !(mergeAction instanceof HTMLElement)
+          ? mergeAction
+          : null;
+      const controls = [merge ? null : rowAction, rowCancel, rebase];
       const renovateAt = controls.findIndex(
         (control) => control !== null && !(control instanceof HTMLElement),
       );
@@ -3023,7 +3031,7 @@
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
-              [close, updateFix],
+              [merge, close, updateFix],
             );
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
@@ -3061,6 +3069,7 @@
           stack: stackLines(pr),
           closeLock,
           queue,
+          mergeAction: merge,
           close,
           renovate: (controls[ownAt] ?? null) as RenovateOffer | null,
           renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
@@ -3080,8 +3089,11 @@
         },
         built: {
           wait: rowWait,
-          leading: controls.slice(0, ownAt).filter(isBuilt),
-          actions: controls.slice(ownAt + 1).filter(isBuilt),
+          // Merge leads the bar, so what is built goes after it.
+          leading: merge ? [] : controls.slice(0, ownAt).filter(isBuilt),
+          actions: merge
+            ? controls.filter(isBuilt)
+            : controls.slice(ownAt + 1).filter(isBuilt),
           fix,
         },
         drawn: ({ row, titleCell, statusCell }) => {
@@ -3165,8 +3177,8 @@
     function rowActionCell(
       pr: PullRequestItem,
       settledRow: boolean,
-      mergeAction: HTMLElement | null,
-    ): HTMLElement | RenovateOffer | null {
+      mergeAction: HTMLElement | MergeOffer | null,
+    ): HTMLElement | MergeOffer | RenovateOffer | null {
       if (settledRow) return mergeAction;
       const primary = primaryAction(pr)?.action;
       const fix = statusFixName(pr);
@@ -3226,7 +3238,7 @@
     function unlessRetrySaid<T extends CloseOffer | UpdateBranchOffer>(
       offer: T | null,
       built: HTMLElement[],
-      before: (CloseOffer | UpdateBranchOffer | null)[] = [],
+      before: (MergeOffer | CloseOffer | UpdateBranchOffer | null)[] = [],
     ): T | null {
       if (offer?.kind !== "locked" || !offer.retry) return offer;
       const reason = offer.reason;
@@ -3622,12 +3634,16 @@
     // anything.
     function doMerge(
       item: PullRequestItem,
-      confirmButton: HTMLButtonElement,
+      // A button the pop-up built, which this marks pending; the row's marks
+      // itself.
+      confirmButton: HTMLButtonElement | null,
     ): void {
       const key = prKey(item);
       mergeState[key] = { phase: "merging" };
-      markPending(confirmButton, true);
-      confirmButton.textContent = "Merging…";
+      if (confirmButton) {
+        markPending(confirmButton, true);
+        confirmButton.textContent = "Merging…";
+      }
       const fkey = `merge:${key}`;
       feedback.start({
         actionKey: fkey,
@@ -3971,16 +3987,19 @@
 
     // Always rendered for an open pull request (#705): clickable when
     // mergeNotReady has nothing to say, locked with a visible reason
-    // otherwise. First click only arms a confirm step
-    // (doMerge is never reachable from it directly); merging is a real,
-    // hard-to-reverse write to the real repo, not a filter toggle like
-    // the CI pill next to it.
+    // otherwise.
     function mergeActionCell(item: PullRequestItem): HTMLElement | null {
       // Found already merged or closed on the forge: say so, nothing to click.
       const settled = mergeState[prKey(item)]?.phase;
       if (settled === "merged" || settled === "closed")
         return settledBadge(settled);
+      const offer = mergeOffer(item);
+      return offer && mergeNode(item, offer);
+    }
 
+    // What Merge is on a pull request that is still open, said once for the
+    // row, which draws it, and the pop-up's footer, which builds it.
+    function mergeOffer(item: PullRequestItem): MergeOffer | null {
       // The server decides whether Merge applies and, when it can't be
       // taken yet, why (#805): empty, conflicting, draft, waiting on CI,
       // behind, blocked by the forge. Merge stays on the row, locked with
@@ -4033,23 +4052,22 @@
           // The dialog's auto-merge block already says it, and once is
           // enough (#4663).
           if (idScope !== "" && armedChipOf(item)?.label === words) return null;
-          return el("span", "merge-wait", words);
+          return { kind: "wait", words };
         }
         // The status block on the row already says why, and describes the
         // button; without one (it is always sent for a blocked Merge) the
         // reason is printed beside it as before.
         if (ciWaitIsStale(item))
           // Only the dialog's footer gets here: the row draws the chip.
-          return lockedActionButton(
-            "Merge",
-            "Updating from the latest CI results",
-            undefined,
+          return {
+            kind: "locked",
+            reason: "Updating from the latest CI results",
             // The forge can count a check the job list never shows, so the
             // lock can outlast a refresh (#4433): say where to look.
-            item.pendingChecks?.length
+            note: item.pendingChecks?.length
               ? `The forge is waiting on ${joinNames(item.pendingChecks)}, which the pipeline doesn't list.`
               : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
-          );
+          };
         const described =
           idScope === "" && snapshotWaitsOnCi(item) && chipSaysCiWait(item)
             ? waitChipTipId(item)
@@ -4065,23 +4083,23 @@
                 : idScope === "" && isEarlierData(item.status)
                   ? earlierWhyId(item)
                   : statusAreaId(item);
-        return lockedActionButton(
-          "Merge",
-          merge.blocked.message,
-          undefined,
-          described ? undefined : merge.blocked.next,
-          described,
-        );
+        return {
+          kind: "locked",
+          reason: merge.blocked.message,
+          note: described ? undefined : merge.blocked.next,
+          describedBy: described,
+        };
       }
 
       const key = prKey(item);
-      const scope = idScope;
       const entry = mergeState[key] || { phase: "idle" };
 
       if (entry.phase === "locked")
-        return lockedActionButton("Merge", lockOf(entry), () =>
-          retryLockedAction(item),
-        );
+        return {
+          kind: "locked",
+          reason: lockOf(entry).reason,
+          retry: retryFor(entry.code, () => retryLockedAction(item)),
+        };
 
       // Only checked from idle — once a confirm/merge is already in
       // flight, let it finish and report its own real outcome rather
@@ -4091,20 +4109,72 @@
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
-          return lockedActionButton("Merge", proactiveReason, () =>
-            retryLockedAction(item),
-          );
+          return {
+            kind: "locked",
+            reason: proactiveReason.reason,
+            retry: retryFor(proactiveReason.code, () =>
+              retryLockedAction(item),
+            ),
+          };
       }
 
+      const confirmId = `${idScope}merge-confirm-${domSafeId(key)}`;
+      if (entry.phase === "merging") return { kind: "merging", id: confirmId };
+      if (entry.phase === "confirming") {
+        const armKey = `merge:${key}`;
+        return {
+          kind: "confirm",
+          id: confirmId,
+          number: item.number,
+          armKey,
+          timeoutMs: CONFIRM_TIMEOUT_MS,
+          elapsedMs: confirmArm.elapsedMs(),
+          confirm: (event) => {
+            if (tooSoonClick(armKey, event)) return false;
+            confirmArm.disarm("confirmed", armKey);
+            doMerge(item, null);
+            return true;
+          },
+          cancel: (event) => cancelConfirm("merge", item, event),
+        };
+      }
+
+      return {
+        kind: "open",
+        id: `${idScope}merge-arm-${domSafeId(key)}`,
+        press: () => {
+          armConfirm("merge", item);
+          renderPRBoard();
+        },
+      };
+    }
+
+    // The pop-up's footer builds what the row draws from the same offer. The
+    // first click only arms a confirm step (doMerge is never reachable from
+    // it directly); merging is a real, hard-to-reverse write to the real
+    // repo, not a filter toggle like the CI pill next to it.
+    function mergeNode(item: PullRequestItem, offer: MergeOffer): HTMLElement {
+      if (offer.kind === "wait") return el("span", "merge-wait", offer.words);
+      if (offer.kind === "locked")
+        return lockedActionButton(
+          "Merge",
+          offer.reason,
+          offer.retry,
+          offer.note,
+          offer.describedBy,
+        );
+
+      const key = prKey(item);
+      const scope = idScope;
       const wrap = el("span", "row-action-group");
 
-      const confirming = entry.phase === "confirming";
-      if (confirming || entry.phase === "merging") {
+      if (offer.kind === "confirm" || offer.kind === "merging") {
+        const confirming = offer.kind === "confirm";
         const confirmButton = buttonEl(
           "row-action confirm",
           confirming ? "Confirm merge?" : "Merging…",
         );
-        confirmButton.id = `${scope}merge-confirm-${domSafeId(key)}`;
+        confirmButton.id = offer.id;
         markPending(confirmButton, !confirming);
         if (confirming) {
           confirmGroup("merge", item, wrap, confirmButton, () =>
@@ -4118,19 +4188,17 @@
 
       const mergeButton = buttonEl("row-action", "Merge");
       mergeButton.type = "button";
-      mergeButton.id = `${scope}merge-arm-${domSafeId(key)}`;
+      mergeButton.id = offer.id;
       mergeButton.addEventListener("click", () => {
-        armConfirm("merge", item);
-        renderPRBoard();
+        offer.press();
         // Moves focus to the confirm button that render() just built —
         // the browser's own scroll-into-view + focus ring is what
         // actually makes this state change noticeable, not just
         // relying on someone watching the exact pixels the button
         // occupies.
-        const justConfirmed = document.getElementById(
-          `${scope}merge-confirm-${domSafeId(key)}`,
-        );
-        justConfirmed?.focus();
+        document
+          .getElementById(`${scope}merge-confirm-${domSafeId(key)}`)
+          ?.focus();
       });
       wrap.appendChild(mergeButton);
       return wrap;
@@ -4520,6 +4588,25 @@
       );
     }
 
+    // The second click of a double-click on the original button lands on
+    // whichever of the two now sits there, and a held or repeated Enter
+    // lands on Confirm: neither is a decision, for either button.
+    function tooSoonClick(armKey: string, e: MouseEvent): boolean {
+      return confirmArm.guardActive(armKey) && e.detail !== 1;
+    }
+
+    function cancelConfirm(
+      kind: ConfirmKind,
+      item: PullRequestItem,
+      e: MouseEvent,
+    ) {
+      if (tooSoonClick(`${kind}:${prKey(item)}`, e)) return;
+      if (!confirmArm.disarm("cancel", `${kind}:${prKey(item)}`)) {
+        delete confirmStates[kind][prKey(item)];
+        renderPRBoard();
+      }
+    }
+
     // Cancel, Confirm and the countdown line, for either action.
     function confirmGroup(
       kind: ConfirmKind,
@@ -4535,14 +4622,8 @@
       wrap.setAttribute("role", "group");
       wrap.setAttribute("aria-label", `Confirm ${kind} of #${item.number}`);
 
-      // The second click of a double-click on the original button lands on
-      // whichever of the two now sits there, and a held or repeated Enter
-      // lands on Confirm: neither is a decision, for either button.
-      const tooSoon = (e: MouseEvent) =>
-        confirmArm.guardActive(armKey) && e.detail !== 1;
-
       confirmButton.addEventListener("click", (e) => {
-        if (tooSoon(e)) return;
+        if (tooSoonClick(armKey, e)) return;
         // Pending is aria-disabled, which a press still reaches (#3279).
         // Pending is aria-disabled, which a press still reaches (#3279).
         if (isPending(confirmButton)) return;
@@ -4554,11 +4635,7 @@
       const cancelButton = buttonEl("row-action cancel", "Cancel");
       cancelButton.type = "button";
       cancelButton.addEventListener("click", (e) => {
-        if (tooSoon(e)) return;
-        if (!confirmArm.disarm("cancel", armKey)) {
-          delete confirmStates[kind][key];
-          renderPRBoard();
-        }
+        cancelConfirm(kind, item, e);
       });
       wrap.appendChild(cancelButton);
 
