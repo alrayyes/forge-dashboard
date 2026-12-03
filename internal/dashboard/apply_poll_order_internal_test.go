@@ -53,6 +53,45 @@ func TestApply_ARepoReadNewerThanAPollReplacesItsAnswers(t *testing.T) {
 	assert.Empty(t, after.polled)
 }
 
+// scopedReadOf is a scoped read of repo numbered seq, listing one pull request
+// and the default branch row, both marked with title.
+func scopedReadOf(repo string, seq uint64, number int, title string) repoRead {
+	return repoRead{
+		forge: ForgeGitHub, seq: seq, fullName: repo, branchOK: true,
+		pullRequests: []PullRequest{pull(repo, number, title)},
+		branch:       &MainBranch{Forge: ForgeGitHub, FullName: repo, Branch: title},
+	}
+}
+
+func TestApply_ARepoReadOlderThanOneOfTheSameRepoChangesNothing(t *testing.T) {
+	t.Parallel()
+	newer := applyAll(pollBoard(), scopedReadOf("o/a", 7, 1, "newer"))
+
+	after, eff := apply(newer, scopedReadOf("o/a", 5, 6, "older"), applyNow)
+
+	assert.False(t, eff.wrote)
+	assert.Equal(t, map[int]string{1: "newer", 2: "old"}, titles(after.snap.PullRequests))
+	assert.Equal(t, newer.snap, after.snap)
+	assert.Equal(t, uint64(7), after.branchSeq[repoKey{ForgeGitHub, "o/a"}])
+}
+
+func TestApply_RepoReadsOfDifferentReposBothApply(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(pollBoard(), scopedReadOf("o/a", 7, 1, "a"), scopedReadOf("o/b", 5, 2, "b"))
+
+	assert.Equal(t, map[int]string{1: "a", 2: "b"}, titles(after.snap.PullRequests))
+}
+
+func TestApply_ARepoReadNewerThanOneOfTheSameRepoReplacesIt(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(pollBoard(), scopedReadOf("o/a", 5, 6, "older"), scopedReadOf("o/a", 7, 1, "newer"))
+
+	assert.Equal(t, map[int]string{1: "newer", 2: "old"}, titles(after.snap.PullRequests))
+	assert.Equal(t, uint64(7), after.branchSeq[repoKey{ForgeGitHub, "o/a"}])
+}
+
 // The repository read began at 1, the full read at 2 and the poll at 3.
 func TestApply_ARepoReadBetweenAPollAndAnOlderFullReadKeepsThePollsAnswer(t *testing.T) {
 	t.Parallel()
