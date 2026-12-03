@@ -457,8 +457,8 @@ into whichever group holds it, once, unless that group already has a pick. The
 pills are the only CI filter: the board header has no separate CI status
 dropdown, on this page, Releases, and Bots. The **Cancelled** pill shows the
 pull requests whose row reads Cancelled, the ones whose only non-passing runs
-were cancelled. A pull request with a cancelled job doesn't read Passing,
-though a cancelled run that a newer one replaced doesn't count.
+were cancelled. A pull request doesn't read Passing while its row counts a
+cancelled job.
 The **No checks** pill shows the pull requests that have no CI
 configured. A CI status saved from when the dropdown existed becomes the
 matching CI pill when the page loads, unless a CI pill is already picked, in
