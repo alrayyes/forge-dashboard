@@ -147,8 +147,8 @@ type Client struct {
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
-	// headChecks remembers what a head commit's checks said, such as how many
-	// cancelled runs a later run replaced (#5116).
+	// headChecks remembers what a head commit's checks said that its counts
+	// can't (#5116, #5167).
 	headChecks *HeadChecksCache
 	// advisories remembers each repo's open dependency advisories for a while.
 	advisories *advisoryCache
@@ -1713,7 +1713,7 @@ type statusCheckRollup struct {
 	// Not part of the response.
 	statusesCounted bool
 	// duplicates is how many statuses of each state repeat a check run of the
-	// head (#5167), read by dropDuplicateStatuses. A pull request's row leaves
+	// head (#5167), read by settleHeadChecks. A pull request's row leaves
 	// them out of its counts; a default branch lists them and keeps them. Not
 	// part of the response.
 	duplicates map[string]int
@@ -3418,8 +3418,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	for _, r := range fetched {
 		nodes = append(nodes, r.PullRequests.Nodes...)
 	}
-	c.dropReplacedCancelled(ctx, nodes)
-	c.dropDuplicateStatuses(ctx, nodes)
+	c.settleHeadChecks(ctx, nodes)
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
 
@@ -4175,8 +4174,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	for i, e := range entries {
 		nodes[i] = e.node
 	}
-	c.dropReplacedCancelled(ctx, nodes)
-	c.dropDuplicateStatuses(ctx, nodes)
+	c.settleHeadChecks(ctx, nodes)
 	for _, e := range entries {
 		p := e.node
 		c.notePullRequestStatuses(e.fullName, p)

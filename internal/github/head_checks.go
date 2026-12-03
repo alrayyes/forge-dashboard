@@ -1,46 +1,212 @@
 package github
 
-import "sync"
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+)
+
+// The pull request query asks for counts only, as 100 checks of each of 50
+// pull requests in 50 repositories would pass GitHub's limit on nodes. Counts
+// can't say which cancelled run a later run replaced (#5116), or which commit
+// status says what a check run already says (#5167), so a head whose counts
+// leave either open has its checks read by commit id: once, for both answers.
+
+// headChecksQuery reads the checks of the given commits.
+const headChecksQuery = `query($ids: [ID!]!) {
+  rateLimit { cost }
+  nodes(ids: $ids) {
+    ... on Commit {
+      id
+      statusCheckRollup {
+        contexts(first: 100) {
+          nodes {
+            __typename
+            ... on CheckRun {
+              name
+              status
+              conclusion
+              checkSuite {
+                workflowRun {
+                  databaseId
+                  runAttempt
+                  runNumber
+                  event
+                  workflow { databaseId name }
+                }
+              }
+            }
+            ... on StatusContext { context state }
+          }
+        }
+      }
+    }
+  }
+}`
 
 // headChecksMax bounds the cache. Reaching it empties it, which costs one
 // more read per head that still needs one.
 const headChecksMax = 2000
 
-// HeadChecksCache remembers what a read of a head commit's checks found: how
-// many cancelled runs a later run replaced, for as long as the commit's check
-// counts stay the same.
+// HeadChecksCache remembers what a read of a head commit's checks found, for
+// as long as the commit's check run and status counts stay the same.
 type HeadChecksCache struct {
 	mu      sync.Mutex
-	entries map[string]headAnswer
+	entries map[string]headEntry
 }
 
+type headEntry struct {
+	counts string
+	answer headAnswer
+}
+
+// headAnswer is what a head's checks say that its counts can't.
 type headAnswer struct {
-	counts   string
+	// replaced is how many cancelled runs a later run replaced.
 	replaced int
+	// duplicates is how many statuses of each state repeat a check run. It is
+	// shared by every reader of the entry, so nothing may change it.
+	duplicates map[string]int
 }
 
 // NewHeadChecksCache returns an empty cache.
 func NewHeadChecksCache() *HeadChecksCache {
-	return &HeadChecksCache{entries: map[string]headAnswer{}}
+	return &HeadChecksCache{entries: map[string]headEntry{}}
 }
 
-func (c *HeadChecksCache) get(id, counts string) (int, bool) {
+func (c *HeadChecksCache) get(id, counts string) (headAnswer, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.entries[id]
 
-	return e.replaced, ok && e.counts == counts
+	return e.answer, ok && e.counts == counts
 }
 
-func (c *HeadChecksCache) put(id, counts string, replaced int) {
+func (c *HeadChecksCache) put(id, counts string, answer headAnswer) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.entries) >= headChecksMax {
 		clear(c.entries)
 	}
-	c.entries[id] = headAnswer{counts: counts, replaced: replaced}
+	c.entries[id] = headEntry{counts: counts, answer: answer}
 }
 
 // ShareHeadChecksCache makes this Client use cache. A source builder makes a
 // fresh Client per settings load, so a head is read once across them.
 func (c *Client) ShareHeadChecksCache(cache *HeadChecksCache) { c.headChecks = cache }
+
+// openHead is a pull request head whose counts leave a question its checks
+// answer.
+type openHead struct {
+	id, counts string
+	rollup     *statusCheckRollup
+	// replaceable says a cancelled run of it may have been replaced.
+	replaceable bool
+}
+
+// openHeadOf reports the head of p, when it needs its checks read.
+func openHeadOf(p graphqlPullRequest) (openHead, bool) {
+	if len(p.Commits.Nodes) == 0 || rollupIsOfAnotherCommit(p.Commits.Nodes, p.HeadRefOid) {
+		return openHead{}, false
+	}
+	commit := p.Commits.Nodes[0].Commit
+	r := commit.StatusCheckRollup
+	if commit.ID == "" || r == nil || r.Contexts == nil {
+		return openHead{}, false
+	}
+	replaceable := r.mayHoldReplacedRun()
+	if !replaceable && !r.mayHoldRepeatedStatus() {
+		return openHead{}, false
+	}
+
+	return openHead{id: commit.ID, counts: r.countsKey(), rollup: r, replaceable: replaceable}, true
+}
+
+// countsKey spells out the check run and status counts, in a fixed order.
+func (r *statusCheckRollup) countsKey() string {
+	sorted := func(counts []stateCount) []stateCount {
+		out := slices.Clone(counts)
+		slices.SortFunc(out, func(a, b stateCount) int { return cmp.Compare(a.State, b.State) })
+
+		return out
+	}
+
+	return fmt.Sprint(sorted(r.Contexts.CheckRunCountsByState), sorted(r.Contexts.StatusContextCountsByState))
+}
+
+// apply puts what the head's checks said on its rollup.
+func (h openHead) apply(answer headAnswer) {
+	h.rollup.duplicates = answer.duplicates
+	if h.replaceable {
+		h.rollup.dropCancelled(answer.replaced)
+	}
+}
+
+// settleHeadChecks takes the cancelled runs a later run replaced out of each
+// pull request's head rollup, and notes on it the statuses that repeat a check
+// run, before anything reads its counts. Only a head that may hold either is
+// looked up, up to suiteChunkSize commits to a query, and only again once its
+// counts change. A failed read leaves the rollup as GitHub gave it.
+func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest) {
+	var unread []openHead
+	var ids []string
+	for _, p := range prs {
+		head, ok := openHeadOf(p)
+		if !ok {
+			continue
+		}
+		if answer, ok := c.headChecks.get(head.id, head.counts); ok {
+			head.apply(answer)
+
+			continue
+		}
+		unread = append(unread, head)
+		if !slices.Contains(ids, head.id) {
+			ids = append(ids, head.id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+
+	read := c.readHeadChecks(ctx, ids)
+	for _, head := range unread {
+		if answer, ok := read[head.id]; ok {
+			c.headChecks.put(head.id, head.counts, answer)
+			head.apply(answer)
+		}
+	}
+}
+
+// readHeadChecks is what the first 100 checks of each commit say. A failed
+// read is logged and leaves its commits out.
+func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headAnswer {
+	out := make(map[string]headAnswer, len(ids))
+	for chunk := range slices.Chunk(ids, suiteChunkSize) {
+		var resp struct {
+			Nodes []struct {
+				ID                string             `json:"id"`
+				StatusCheckRollup *statusCheckRollup `json:"statusCheckRollup"`
+			} `json:"nodes"`
+		}
+		if err := c.graphqlDo(ctx, headChecksQuery, map[string]any{"ids": chunk}, &resp); err != nil {
+			slog.Warn("github head checks lookup failed", "forge", dashboard.ForgeGitHub, "error", err)
+
+			continue
+		}
+		for _, n := range resp.Nodes {
+			if n.StatusCheckRollup == nil || n.StatusCheckRollup.Contexts == nil {
+				continue
+			}
+			nodes := n.StatusCheckRollup.Contexts.Nodes
+			out[n.ID] = headAnswer{replaced: replacedIn(nodes), duplicates: duplicatesIn(nodes)}
+		}
+	}
+
+	return out
+}

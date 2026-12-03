@@ -1,10 +1,7 @@
 package github
 
 import (
-	"cmp"
 	"context"
-	"fmt"
-	"log/slog"
 	"slices"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -13,139 +10,31 @@ import (
 
 // A pull request's rollup keeps a cancelled check run after a later run of the
 // same job has replaced it, as a concurrency group does when two events start a
-// workflow seconds apart (#5116). The pull request query asks for counts only,
-// which can't say which run was replaced, so the checks of such a head are read
-// by their commit's id.
+// workflow seconds apart (#5116). settleHeadChecks reads the checks of such a
+// head, as the counts can't say which run was replaced.
 
-// headChecksQuery reads the checks of the given commits.
-const headChecksQuery = `query($ids: [ID!]!) {
-  rateLimit { cost }
-  nodes(ids: $ids) {
-    ... on Commit {
-      id
-      statusCheckRollup {
-        contexts(first: 100) {
-          nodes {
-            __typename
-            ... on CheckRun {
-              name
-              status
-              conclusion
-              checkSuite {
-                workflowRun {
-                  databaseId
-                  runAttempt
-                  runNumber
-                  event
-                  workflow { databaseId name }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}`
-
-// headRollup is a pull request head's rollup that may hold a replaced run.
-type headRollup struct {
-	id, counts string
-	rollup     *statusCheckRollup
-}
-
-// replaceable reports the head rollup of p, when it counts a cancelled run
-// beside another run that could have replaced it.
-func replaceable(p graphqlPullRequest) (headRollup, bool) {
-	if len(p.Commits.Nodes) == 0 || rollupIsOfAnotherCommit(p.Commits.Nodes, p.HeadRefOid) {
-		return headRollup{}, false
-	}
-	commit := p.Commits.Nodes[0].Commit
-	r := commit.StatusCheckRollup
-	if commit.ID == "" || r == nil || r.Contexts == nil {
-		return headRollup{}, false
-	}
+// mayHoldReplacedRun reports that the rollup counts a cancelled run beside
+// another run that could have replaced it.
+func (r *statusCheckRollup) mayHoldReplacedRun() bool {
 	runs := 0
 	for _, c := range r.Contexts.CheckRunCountsByState {
 		runs += c.Count
 	}
 	cancelled := r.runsInState("CANCELLED")
-	if cancelled == 0 || runs == cancelled {
-		return headRollup{}, false
-	}
 
-	counts := slices.Clone(r.Contexts.CheckRunCountsByState)
-	slices.SortFunc(counts, func(a, b stateCount) int { return cmp.Compare(a.State, b.State) })
-
-	return headRollup{id: commit.ID, counts: fmt.Sprint(counts), rollup: r}, true
+	return cancelled > 0 && runs != cancelled
 }
 
-// dropReplacedCancelled takes the cancelled runs a later run replaced out of
-// each pull request's head rollup, before anything reads it. Only a head with a
-// cancelled run beside others is looked up, up to suiteChunkSize commits to a
-// query, and only again once its counts change. A failed read leaves the rollup
-// as GitHub gave it.
-func (c *Client) dropReplacedCancelled(ctx context.Context, prs []graphqlPullRequest) {
-	var unread []headRollup
-	var ids []string
-	for _, p := range prs {
-		head, ok := replaceable(p)
-		if !ok {
-			continue
-		}
-		if n, ok := c.headChecks.get(head.id, head.counts); ok {
-			head.rollup.dropCancelled(n)
-
-			continue
-		}
-		unread = append(unread, head)
-		if !slices.Contains(ids, head.id) {
-			ids = append(ids, head.id)
-		}
-	}
-	if len(ids) == 0 {
-		return
-	}
-
-	read := c.readReplacedCancelled(ctx, ids)
-	for _, head := range unread {
-		if n, ok := read[head.id]; ok {
-			c.headChecks.put(head.id, head.counts, n)
-			head.rollup.dropCancelled(n)
-		}
-	}
-}
-
-// readReplacedCancelled is how many cancelled runs of each commit a later run
-// replaced, among its first 100 checks. A failed read is logged and leaves its
-// commits out.
-func (c *Client) readReplacedCancelled(ctx context.Context, ids []string) map[string]int {
-	out := make(map[string]int, len(ids))
-	for chunk := range slices.Chunk(ids, suiteChunkSize) {
-		var resp struct {
-			Nodes []struct {
-				ID                string             `json:"id"`
-				StatusCheckRollup *statusCheckRollup `json:"statusCheckRollup"`
-			} `json:"nodes"`
-		}
-		if err := c.graphqlDo(ctx, headChecksQuery, map[string]any{"ids": chunk}, &resp); err != nil {
-			slog.Warn("github replaced-run lookup failed", "forge", dashboard.ForgeGitHub, "error", err)
-
-			continue
-		}
-		for _, n := range resp.Nodes {
-			if n.StatusCheckRollup == nil || n.StatusCheckRollup.Contexts == nil {
-				continue
-			}
-			checks := make([]dashboard.Check, len(n.StatusCheckRollup.Contexts.Nodes))
-			for i, node := range n.StatusCheckRollup.Contexts.Nodes {
-				checks[i] = node.asCheck()
-			}
-			out[n.ID] = len(checks) - len(dashboard.WithoutReplacedCancelled(checks))
+// replacedIn is how many cancelled runs among nodes a later run replaced.
+func replacedIn(nodes []branchContext) int {
+	var runs []dashboard.Check
+	for _, n := range nodes {
+		if n.Typename != "StatusContext" {
+			runs = append(runs, n.asCheck())
 		}
 	}
 
-	return out
+	return len(runs) - len(dashboard.WithoutReplacedCancelled(runs))
 }
 
 // dropCancelled takes n replaced runs off the cancelled count. A state that

@@ -109,3 +109,17 @@ func duplicatesIn(nodes []branchContext) map[string]int {
 
 	return out
 }
+
+// mayHoldRepeatedStatus reports that the rollup counts check runs and statuses
+// both, the only one a repeat can be in.
+func (r *statusCheckRollup) mayHoldRepeatedStatus() bool {
+	count := func(counts []stateCount) (n int) {
+		for _, c := range counts {
+			n += c.Count
+		}
+
+		return n
+	}
+
+	return count(r.Contexts.CheckRunCountsByState) > 0 && count(r.Contexts.StatusContextCountsByState) > 0
+}
