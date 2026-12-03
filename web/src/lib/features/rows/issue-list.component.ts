@@ -1,6 +1,7 @@
-import { mount, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { FAILED_IMAGE_MS } from '#lib/avatar.js';
 import {
   type LinkedPullRequest,
   linkedRow,
@@ -39,6 +40,7 @@ type Issue = {
   title: string;
   labels: string[];
   linked: LinkedPullRequest[];
+  avatar?: string;
 };
 
 const issue = (number: number, over: Partial<Issue> = {}): Issue => ({
@@ -60,6 +62,7 @@ function row(it: Issue): IssuePart<LinkedPullRequest> {
     labels: it.labels.map((name) => ({ name, color: 'd73a4a' })),
     author: 'demo-user',
     authorUrl: 'https://example.com/demo-user',
+    authorAvatarUrl: it.avatar,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-02T00:00:00Z',
   };
@@ -113,6 +116,7 @@ afterEach(() => {
   opened.length = 0;
   cells.destroy();
   document.body.replaceChildren();
+  vi.restoreAllMocks();
 });
 
 test('rows and headings are the children of the list, in order', () => {
@@ -235,6 +239,72 @@ test('two rows with one key are both drawn', () => {
   list.draw([row(issue(1)), row(issue(1))]);
 
   expect(shape(el)).toEqual(['1', '1']);
+});
+
+const avatarOf = (el: Element) =>
+  el.querySelector<HTMLImageElement>('img.author-avatar');
+
+// A new list, with its pictures asked for.
+function drawnList(el: HTMLElement, part: IssuePart<LinkedPullRequest>) {
+  const list = cells.issueList<LinkedPullRequest>(el);
+  list.draw([part]);
+  flushSync();
+  return list;
+}
+
+function fail(img: HTMLImageElement | null) {
+  expect(img).not.toBeNull();
+  img?.dispatchEvent(new Event('error'));
+}
+
+// #5124: a refused picture is left alone for a while, then asked for once more.
+test('a kept row asks for a failed avatar again once the wait is over', () => {
+  const el = host();
+  const it = issue(1, { avatar: 'https://example.com/failing.png' });
+  const start = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const list = drawnList(el, row(it));
+  fail(avatarOf(el));
+
+  list.draw([row(it)]);
+  expect(avatarOf(el)).toBeNull();
+
+  // A quiet list: the next draw is the first after the wait.
+  clock.mockReturnValue(start + 3 * FAILED_IMAGE_MS);
+  list.draw([row({ ...it, title: 'Renamed' })]);
+
+  expect(avatarOf(el)).not.toBeNull();
+});
+
+test('a kept row asks again when no draw fell inside the wait', () => {
+  const el = host();
+  const it = issue(1, { avatar: 'https://example.com/quiet.png' });
+  const start = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const list = drawnList(el, row(it));
+  fail(avatarOf(el));
+
+  clock.mockReturnValue(start + FAILED_IMAGE_MS + 1000);
+  list.draw([row({ ...it, title: 'Renamed' })]);
+
+  expect(avatarOf(el)).not.toBeNull();
+});
+
+test('a kept row keeps a loaded avatar, and swaps it for a new address', () => {
+  const el = host();
+  const it = issue(1, { avatar: 'https://example.com/loaded.png' });
+  const list = drawnList(el, row(it));
+  const picture = avatarOf(el);
+  expect(picture).not.toBeNull();
+  picture?.dispatchEvent(new Event('load'));
+
+  list.draw([row({ ...it, title: 'Renamed' })]);
+
+  expect(avatarOf(el)).toBe(picture);
+  list.draw([row({ ...it, avatar: 'https://example.com/other.png' })]);
+  expect(el.querySelectorAll('img.author-avatar')).toHaveLength(1);
+  expect(avatarOf(el)?.src).toContain('other.png');
+  expect(el.querySelector('.has-picture')).toBeNull();
 });
 
 // #5265: one fault elsewhere on the page must not empty the list.

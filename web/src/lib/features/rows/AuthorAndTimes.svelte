@@ -27,7 +27,7 @@ cells, so no whitespace sits between elements: it would become text there.
 
   // Derived, so a row drawn again with the same words leaves both alone.
   const authorName = $derived(item.author);
-  const avatar = $derived(avatarSrc(item.forge, item.authorAvatarUrl));
+  const avatarAddress = $derived(`${item.forge} ${item.authorAvatarUrl ?? ""}`);
 
   function hoverText(name: HTMLElement) {
     if (authorName) titleHover.track(name, authorName);
@@ -36,9 +36,15 @@ cells, so no whitespace sits between elements: it would become text there.
   // The initial is always drawn and the image sits over it, so a redrawn row
   // is never an empty box (#5124).
   function picture(box: HTMLElement) {
-    const src = avatar;
-    if (!src) return;
-    drawOverInitial(box, src, "author-avatar", 20);
+    // A new address takes the old picture away.
+    void avatarAddress;
+    // Each new draw asks where there is no picture, so a failed one is tried
+    // again once its wait is over, and a drawn one is left alone.
+    $effect(() => {
+      const src = avatarSrc(item.forge, item.authorAvatarUrl);
+      if (src && !box.querySelector("img"))
+        drawOverInitial(box, src, "author-avatar", 20);
+    });
     return () => {
       box.querySelector("img")?.remove();
       box.classList.remove("has-picture");

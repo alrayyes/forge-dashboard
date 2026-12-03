@@ -164,7 +164,9 @@ The keyed issue list keeps a row's element across a draw, and so its focus.
 The board draws it from code that is not Svelte's and reads the rows in the
 same turn, so a later draw calls `flushSync()` once for the whole list, and
 reports a fault from elsewhere on the page instead of letting it stop the board
-(#5265). The re-finding code stays until both lists are keyed.
+(#5265). The re-finding code stays until both lists are keyed. Removing it has
+to deal with a row the keyed list moves: its element stays, but the focus on a
+control in it can drop to the body.
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. The row component draws them (the stack
