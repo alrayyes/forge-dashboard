@@ -66,8 +66,9 @@ grep -qxF "$PWD" "$tmp/trust" || fail "git should trust the workspace while gitl
 script="$PWD/scripts/gitleaks-ci.sh"
 (
   # A hook's GIT_DIR would point these commands at this repository.
-  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
-  export GIT_CONFIG_NOSYSTEM=1 HOME="$tmp/home"
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+  # No global config at all: XDG_CONFIG_HOME would otherwise still supply one.
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$tmp/home"
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
   export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
   git init -q "$tmp/repo" && cd "$tmp/repo" || exit 1
