@@ -183,6 +183,7 @@
     listGroups,
     ListPager,
     pageHolding,
+    type PullRow,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -702,7 +703,7 @@
 
     // Per-pull-request action feedback (#714): inline row lines, toasts
     // and the Activity panel. State lives here, outside the DOM, so it
-    // outlasts every row rebuild and snapshot.
+    // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
     // sessionStorage just means an empty list.
     const feedback = createFeedbackStore(
@@ -837,6 +838,10 @@
       titleHover,
       prefetch: detailsPrefetcher,
     });
+    const pullContainer = document.getElementById("pr-rows");
+    const pullList = pullContainer
+      ? rowCells.pullList<ClosingIssue>(pullContainer)
+      : undefined;
     const issueContainer = document.getElementById("issue-rows");
     const issueList = issueContainer
       ? rowCells.issueList<LinkedPullRequest>(issueContainer)
@@ -931,7 +936,7 @@
     // What a pull request's CI pill is drawn from, on a row and in the dialog's
     // header. No CI, no pipeline to open: a plain badge (#1139). The button has
     // a stable id: openPipelineDialog's "close" handler refocuses it by this
-    // id once a later render has rebuilt the row.
+    // id once a later render has drawn the row again.
     function ciPillProps(item: PullRequestItem, interactive = true) {
       const { status, model } = ciModel(item);
       const open = status !== "none" && interactive;
@@ -1312,7 +1317,7 @@
       const blockedReason = stoppedBlockedReason(pr);
       if (blockedReason && chip.state === "stopped")
         chip.detail = blockedReason;
-      // Cancel auto-merge is the row's action, drawn by buildRow (#4971).
+      // Cancel auto-merge is the row's action, drawn by pullPart (#4971).
       const disarms =
         !isSettled(pr) &&
         chip.action === "disarm" &&
@@ -2884,12 +2889,12 @@
         rowCells.placeNotes(row, layout);
     }
 
-    function buildRow(
+    // What the pull request list draws for one pull request.
+    function pullPart(
       pr: PullRequestItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
-      list: HTMLElement,
-    ): HTMLElement {
+    ): PullRow<ClosingIssue> {
       const mergeAction = mergeActionCell(pr);
       const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
@@ -2932,9 +2937,8 @@
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queueCell = armed ? null : queueActionCell(pr);
 
-      const { row, titleCell, statusCell } = rowCells.drawPullRequestRow(
-        list,
-        {
+      return {
+        row: {
           rowKey: prKey(pr),
           item: pr,
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
@@ -2977,7 +2981,7 @@
             onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
           },
         },
-        {
+        built: {
           wait: rowWait,
           actions: [rowAction, rowCancel, rebase, update].filter(
             (cell) => cell !== null,
@@ -2985,16 +2989,17 @@
           queue: queueCell,
           fix,
         },
-        { oneLine: oneLineKnown, phone: onPhone() },
-      );
-      // The row's main keyboard target says why a marked row is earlier data.
-      if (isEarlierData(pr.status))
-        titleCell
-          .querySelector("button.title")
-          ?.setAttribute("aria-describedby", earlierWhyId(pr));
-      dedupeRetryButtons(statusCell);
-      feedbackUI.decorateRow(row, prKey(pr));
-      return row;
+        drawn: ({ row, titleCell, statusCell }) => {
+          // The row's main keyboard target says why a marked row is earlier
+          // data.
+          const title = titleCell.querySelector("button.title");
+          if (isEarlierData(pr.status))
+            title?.setAttribute("aria-describedby", earlierWhyId(pr));
+          else title?.removeAttribute("aria-describedby");
+          dedupeRetryButtons(statusCell);
+          feedbackUI.decorateRow(row, prKey(pr));
+        },
+      };
     }
 
     // What the issue list draws for one issue.
@@ -3138,7 +3143,7 @@
     // ---- pull request merge action ----
     // mergeState persists per-PR merge-button UI state across renders —
     // the dashboard polls and pushes fresh snapshots (applySnapshot)
-    // that rebuild every row from scratch, so a lock earned from a real
+    // that build every row's controls anew, so a lock earned from a real
     // permission/rate-limit/conflict failure has to live outside the DOM
     // node itself, or the next poll would silently hand back a
     // re-clickable button and undo the whole point of locking it.
@@ -3154,7 +3159,7 @@
 
     // A stable, DOM-safe id derived from a PR's own key — used to find a
     // just-re-rendered action button again after prBoard.render()
-    // rebuilds every row from scratch, so a click handler can move
+    // has built every row's controls anew, so a click handler can move
     // focus to it.
     function domSafeId(key: string): string {
       return key.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -4339,7 +4344,7 @@
     // Merge's and Close's second click. One is armed at a time; it ends on
     // Cancel, a click anywhere else, Escape, or 8 seconds alone. The state
     // lives in confirmArm and mergeState/closeState, not in the row's DOM,
-    // so a rebuilt row comes back still armed.
+    // so a row drawn again comes back still armed.
     type ConfirmKind = "merge" | "close" | "recreate";
     // Dependabot's Recreate is armed the same way: it discards edits made to
     // the pull request, so it never fires on one click.
@@ -4504,7 +4509,7 @@
 
     // A click anywhere but the armed group disarms it. Watched in the
     // capture phase, so a handler that stops propagation can't hide it, and
-    // acted on after the click has been dispatched: rebuilding the row
+    // acted on after the click has been dispatched: redrawing the row
     // before the target's own handler ran would swallow that click.
     document.addEventListener(
       "click",
@@ -4531,7 +4536,7 @@
       if (confirmArm.disarm("escape")) e.stopImmediatePropagation();
     });
 
-    // Rows are rebuilt from scratch on every render, so the group is
+    // A row's controls are built anew on every render, so the group is
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
@@ -5206,7 +5211,7 @@
     // is the heavier fallback, so it sits in a menu behind a chevron. The
     // menu opens inline, under the button, so a row never clips it. Which
     // pull request's menu is open lives here and not in the DOM, because a
-    // poll rebuilds the row.
+    // poll builds the row's controls anew.
     let botMenuOpen: string | null = null;
 
     function closeBotMenu(focusToggle: boolean) {
@@ -5543,7 +5548,7 @@
       );
     }
     // The key of the row that holds focus and is waiting, or null. Read before
-    // the list is rebuilt, since a rebuild drops focus.
+    // the list is drawn again, which can drop focus.
     function rowWaitingUnderFocus(container: HTMLElement): string | null {
       const active = document.activeElement;
       if (!(active instanceof HTMLElement) || !container.contains(active))
@@ -6052,7 +6057,7 @@
       const anchor = captureScrollAnchor();
       const active = document.activeElement;
       // A row's open button has a stable id, so focus on it survives a row
-      // being rebuilt, even when its title (and so its text) changed.
+      // being drawn again, even when its title (and so its text) changed.
       const activeId =
         active instanceof HTMLElement && active.closest("#pr-rows, #issue-rows")
           ? active.id
@@ -6133,11 +6138,10 @@
       target?.focus({ preventScroll: true });
     }
 
-    // Every pull request row is rebuilt on a render, so the browser's own
-    // scroll anchoring has no node to hold on to and a row inserted above the
-    // viewport would push the reader's place down. Remember the first row
-    // on screen and where it was, and scroll by however far it moved. The
-    // keyed issue list keeps its nodes, and is held the same way.
+    // A row inserted above the viewport must not push the reader's place down.
+    // Remember the first row on screen and where it was, and scroll by however
+    // far it moved: nothing, if the browser's own scroll anchoring got there
+    // first.
     // Candidates in order of preference: the first row on screen, the rows
     // below it, then the rows above, so a snapshot that removes the anchor
     // itself still has a surviving row to hold on to.
@@ -7457,10 +7461,9 @@
     // Which row's dialog this is. Closing it (Escape, a backdrop click or the
     // close button) moves focus back to that row's own CI pill, the same "return
     // focus to what opened it" contract every other transient UI in this file
-    // honors. Not a direct element reference: a later render rebuilds the whole
-    // row from scratch (applySnapshot's own 30s poll, or the close below),
-    // which leaves any node captured at open time stale, so the pill is found
-    // again by its stable id once the rebuild has happened.
+    // honors. Not a direct element reference: a later render can replace the
+    // row (it joins a stack, say), which leaves any node captured at open time
+    // stale, so the pill is found again by its stable id.
     let pipelineDialogRowKey: string | null = null;
     // The newest copy of the open dialog's pull request, for the reads it makes.
     let pipelineItem: PullRequestItem | null = null;
@@ -7554,12 +7557,12 @@
     let rowObserver: IntersectionObserver | null = null;
     // The pull request rows on screen, by row key, as the observer last told.
     // Unset until it has reported once. A render keeps it, since the rows it
-    // rebuilds are mostly the ones the person is already looking at.
+    // draws are mostly the ones the person is already looking at.
     let lastInView: Set<string> | undefined;
     // Watch the pull request rows the person can see. The rows are read back
     // from the page, so a filter, a page of the pager or a group shows the rows
-    // the person sees, and scrolling moves the watch with the view. Rows are
-    // rebuilt on every render, so the observer is set up again for them.
+    // the person sees, and scrolling moves the watch with the view. A render
+    // can add and drop rows, so the observer is set up again for them.
     function watchVisiblePullRequests(
       container: HTMLElement,
       items: readonly PullRequestItem[],
@@ -7746,7 +7749,7 @@
     }
 
     // Draws the row's pill from the dialog's jobs once they say something
-    // other than the pill already shows. The rows are rebuilt, not patched, and
+    // other than the pill already shows. The whole board is drawn again, and
     // only when the fold changed, so a dialog that re-lists the same jobs does
     // not redraw the board.
     function showLiveFold(
@@ -7791,9 +7794,8 @@
             pipelineItem !== null &&
             findAction(pipelineItem, "cancel_run") !== undefined,
         },
-        // renderPRBoard() rebuilds the row from scratch first (the same
-        // poll-driven rebuild every other row action already lives with), so
-        // the refocus has to find the freshly built pill by its stable id.
+        // renderPRBoard() draws the board again first, which can replace the
+        // row, so the refocus has to find the pill by its stable id.
         onClose: () => {
           const rowKey = pipelineDialogRowKey;
           pipelineDialogRowKey = null;
@@ -8282,24 +8284,29 @@
             heading: Extract<IssuePart<never>, { kind: "heading" }>["heading"];
           };
 
-      // The pull request list is filled by hand, each part at its end.
-      function drawPulls(container: HTMLElement, parts: Part[]) {
-        container.innerHTML = "";
-        titleHover.prune();
-        rowCells.prune();
-        const build = (item: PullRequestItem | IssueItem) =>
-          buildRow(
+      // The pull request list is a keyed list, told what it holds.
+      function drawPulls(parts: Part[]) {
+        const part = (item: PullRequestItem | IssueItem) =>
+          pullPart(
             item as PullRequestItem,
             handleLabelClick,
             sharedState.shared.label,
-            container,
           );
-        for (const part of parts) {
-          if (part.kind === "heading")
-            rowCells.drawGroupHeading(container, part.heading);
-          else if (part.kind === "single") build(part.item);
-          else rowCells.drawStack(container, part.members, build);
-        }
+        pullList?.draw(
+          parts.map((p) => {
+            if (p.kind === "heading") return p;
+            if (p.kind === "single") return { kind: "row", ...part(p.item) };
+            return {
+              kind: "stack",
+              members: p.members.map(({ item, depth, matched }) => ({
+                ...part(item),
+                depth,
+                matched,
+              })),
+            };
+          }),
+          { oneLine: oneLineKnown, phone: onPhone() },
+        );
       }
 
       // The issue list is a keyed list, told what it holds. Issues don't
@@ -8440,7 +8447,7 @@
         // button hears it once; a row nobody is on stays quiet (#4528).
         const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
         const draw = (parts: Part[]) =>
-          isPR ? drawPulls(container, parts) : drawIssues(parts);
+          isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
         if (groupBy) {

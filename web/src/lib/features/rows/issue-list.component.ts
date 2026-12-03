@@ -269,7 +269,6 @@ test('a kept row asks for a failed avatar again once the wait is over', () => {
   list.draw([row(it)]);
   expect(avatarOf(el)).toBeNull();
 
-  // A quiet list: the next draw is the first after the wait.
   clock.mockReturnValue(start + 3 * FAILED_IMAGE_MS);
   list.draw([row({ ...it, title: 'Renamed' })]);
 
