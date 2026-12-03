@@ -24,10 +24,9 @@ export type PullRequestFold = {
 // the pill the server sent.
 //
 // A run that was only cancelled reads as cancelled, the branch fold's reading
-// and the word the dialog uses. The servers disagree on it: GitHub's rollup
-// says failed, and Forgejo's pull request path leaves cancelled jobs out of
-// the failed count and says none or success. The server's pill therefore
-// differs from this one until the dialog opens.
+// and the word the dialog uses. Both servers send cancelled for it too, though
+// neither forge's own status says so: GitHub's rollup calls it a failure, and
+// Forgejo records a cancelled job as a failure status.
 //
 // A job held for approval is read as each server reads it:
 // - GitHub's rollup counts a held run (action_required) as a failure, so the

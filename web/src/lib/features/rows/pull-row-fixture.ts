@@ -52,6 +52,10 @@ export function pullRow(number: number, over: Over = {}): One {
       blockedReason: null,
       closeLock: null,
       queue: null,
+      renovate: null,
+      renovateFix: null,
+      update: null,
+      updateFix: null,
       chips: [{ name: 'draft', label: 'Draft' }],
       status: null,
       stack: null,
@@ -75,7 +79,7 @@ export function pullRow(number: number, over: Over = {}): One {
       onOpenLinked: () => {},
       ...props,
     },
-    built: { wait: null, actions: [], fix: null, ...built },
+    built: { wait: null, leading: [], actions: [], fix: null, ...built },
     drawn,
   };
 }

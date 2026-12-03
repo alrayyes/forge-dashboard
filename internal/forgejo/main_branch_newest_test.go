@@ -18,7 +18,7 @@ func numbered(id, number int, workflow, status string) map[string]any {
 }
 
 func jobOf(id int, name, status string) map[string]any {
-	return map[string]any{"id": id, "name": name, "status": status, "run_attempt": 1, "started_at": started}
+	return map[string]any{"id": id, "name": name, "status": status, "attempt": 1, "started_at": started}
 }
 
 func newestServer(runs ...map[string]any) *mainBranchServer {
@@ -115,7 +115,7 @@ func TestNewestRun_ListedRunningButAllCancelledReplacesNothing(t *testing.T) {
 
 	srv := newestServer(numbered(5, 5, "ci", "running"), numbered(1, 1, "ci", "failure"))
 	srv.jobs["5"] = []map[string]any{
-		{"id": 51, "name": "unit", "status": "cancelled", "run_attempt": 1, "started_at": started, "completed_at": stopped},
+		{"id": 51, "name": "unit", "status": "cancelled", "attempt": 1, "started_at": started, "completed_at": stopped},
 	}
 	client := srv.start(t)
 

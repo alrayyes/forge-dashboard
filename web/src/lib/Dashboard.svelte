@@ -197,6 +197,8 @@
     pageHolding,
     type PullRow,
     type QueueOffer,
+    type RenovateOffer,
+    type UpdateBranchOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -1367,7 +1369,9 @@
     // keeps its button.
     function waitSwapOf(pr: PullRequestItem): SwapDrawing | undefined {
       if (idScope !== "" || isSettled(pr)) return undefined;
-      const cell = updateBranchBesidePrimary(pr);
+      const cell = updateBranchBesidePrimary(pr)
+        ? updateBranchActionCell(pr)
+        : null;
       const real = swapSourceOf(cell as (HTMLElement & SourceLike) | null) as
         HTMLButtonElement | undefined;
       if (!cell || !real) return undefined;
@@ -2977,7 +2981,15 @@
       const settledRow = isSettled(pr);
       // What it is waiting on, in its own place above the actions (#1375).
       const status = settledRow ? null : statusModel(pr, true);
-      const fix = status?.fix ? statusFixCell(pr) : null;
+      // The row draws its own Renovate control; the others are built here.
+      const renovateFixes =
+        !!status?.fix && pr.status?.action === "renovate_rebase";
+      const updateFixes =
+        !!status?.fix && pr.status?.action === "update_branch";
+      const fix =
+        status?.fix && !renovateFixes && !updateFixes
+          ? statusFixCell(pr)
+          : null;
       // A wait the pill has already seen end keeps a chip too, saying it
       // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
       // A queued action (Update branch at the rate-limit reset) keeps its
@@ -3001,7 +3013,6 @@
           : rowActionCell(pr, settledRow, mergeAction);
       const rebase =
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
-      const update = settledRow || armed ? null : updateBranchBesidePrimary(pr);
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
       const rowCancel =
@@ -3009,6 +3020,23 @@
           ? cancelAutoMergeCell(pr, true)
           : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
+      // The bar's controls in order. The row draws a Renovate one among
+      // them and Update branch after them itself, so what is built here goes
+      // in ahead of the Renovate one or after it.
+      const controls = [rowAction, rowCancel, rebase];
+      const renovateAt = controls.findIndex(
+        (control) => control !== null && !(control instanceof HTMLElement),
+      );
+      const ownAt = renovateAt < 0 ? controls.length : renovateAt;
+      const isBuilt = (control: unknown): control is HTMLElement =>
+        control instanceof HTMLElement;
+      const update =
+        settledRow || armed
+          ? null
+          : unlessRetrySaid(
+              rowUpdateBranch(pr),
+              [fix, ...controls].filter(isBuilt),
+            );
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
 
@@ -3045,6 +3073,10 @@
           stack: stackLines(pr),
           closeLock,
           queue,
+          renovate: (controls[ownAt] ?? null) as RenovateOffer | null,
+          renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
+          update,
+          updateFix: updateFixes ? rowUpdateBranchOffer(pr) : null,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -3059,9 +3091,8 @@
         },
         built: {
           wait: rowWait,
-          actions: [rowAction, rowCancel, rebase, update].filter(
-            (cell) => cell !== null,
-          ),
+          leading: controls.slice(0, ownAt).filter(isBuilt),
+          actions: controls.slice(ownAt + 1).filter(isBuilt),
           fix,
         },
         drawn: ({ row, titleCell, statusCell }) => {
@@ -3146,21 +3177,17 @@
       pr: PullRequestItem,
       settledRow: boolean,
       mergeAction: HTMLElement | null,
-    ): HTMLElement | null {
+    ): HTMLElement | RenovateOffer | null {
       if (settledRow) return mergeAction;
       const primary = primaryAction(pr)?.action;
       const fix = statusFixName(pr);
       switch (primary) {
         case "merge":
           return mergeAction;
-        case "update_branch":
-          return fix === "update_branch" ? null : updateBranchActionCell(pr);
         case "dependabot_rebase":
           return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
         case "renovate_rebase":
-          return fix === "renovate_rebase"
-            ? null
-            : renovateRebaseActionCell(pr);
+          return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
         case "close":
           return closeActionCell(pr);
         case undefined:
@@ -3168,7 +3195,7 @@
           // cancel and no request. Otherwise a locked Merge reads as the
           // row's only button.
           if (findAction(pr, "cancel_renovate_rebase"))
-            return cancelRenovateRebaseCell(pr);
+            return cancelRenovateRebaseOffer(pr);
           // A Rebase locked by runs held for approval keeps its place, so the
           // row still says what it is waiting on.
           if (findAction(pr, "dependabot_rebase")?.blocked)
@@ -3180,27 +3207,52 @@
       }
     }
 
-    // A behind pull request whose row button is something else (Merge, or
-    // nothing) still draws the Update branch the server lists, so the row
-    // offers the cure instead of an Out of date chip and a gap (#3691). Not
-    // when the Behind warning or the row's own primary already holds it.
-    function updateBranchBesidePrimary(
-      pr: PullRequestItem,
-    ): HTMLElement | null {
-      if (!pr.behind || !findAction(pr, "update_branch")) return null;
-      if (conflictShown(pr)) return null;
-      if (primaryAction(pr)?.action === "update_branch") return null;
-      if (statusFixName(pr) === "update_branch") return null;
+    // The bar's Update branch. It is the row's one control where the server
+    // marks it primary. A behind pull request whose row button is something
+    // else (Merge, or nothing) still draws the one the server lists, so the
+    // row offers the cure instead of an Out of date chip and a gap (#3691).
+    // Not when the status block already holds it.
+    function rowUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
+      const primary = primaryAction(pr)?.action === "update_branch";
+      const drawn = primary
+        ? statusFixName(pr) !== "update_branch" && !conflictWarnsAlone(pr)
+        : updateBranchBesidePrimary(pr);
+      return drawn ? rowUpdateBranchOffer(pr) : null;
+    }
+
+    function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
+      if (!pr.behind || !findAction(pr, "update_branch")) return false;
+      if (conflictShown(pr)) return false;
+      if (primaryAction(pr)?.action === "update_branch") return false;
+      if (statusFixName(pr) === "update_branch") return false;
       const phase = mergeState[prKey(pr)]?.phase;
-      if (phase === "confirming" || phase === "merging") return null;
-      return updateBranchActionCell(pr);
+      return phase !== "confirming" && phase !== "merging";
+    }
+
+    // A locked Merge or Close reads Retry, and so does a locked Update branch:
+    // two with one reason are one button drawn twice (#516). The row's own
+    // one is left out here; dedupeRetryButtons takes out the built ones.
+    function unlessRetrySaid(
+      offer: UpdateBranchOffer | null,
+      built: HTMLElement[],
+    ): UpdateBranchOffer | null {
+      if (offer?.kind !== "locked" || !offer.retry) return offer;
+      const said = built.some(
+        (control) =>
+          control.querySelector(".row-action")?.textContent === "Retry" &&
+          control.querySelector(".row-action-reason")?.textContent ===
+            offer.reason,
+      );
+      return said ? null : offer;
     }
 
     // A behind bot pull request the forge still calls mergeable has Merge as
     // its primary action, so the rebase would be left to the pop-up. It stays
     // in the row beside Merge, locked with its reason while one is already
     // waiting, so the row says what the pull request is waiting on.
-    function rebaseBesideMerge(pr: PullRequestItem): HTMLElement | null {
+    function rebaseBesideMerge(
+      pr: PullRequestItem,
+    ): HTMLElement | RenovateOffer | null {
       if (!pr.behind || primaryAction(pr)?.action !== "merge") return null;
       // A merged or closed row keeps its badge alone, and a Merge armed for
       // confirmation or running leaves no second button to click beside it.
@@ -3209,8 +3261,8 @@
       if (phase === "confirming" || phase === "merging" || isSettled(pr))
         return null;
       return (
-        renovateRebaseActionCell(pr) ??
-        cancelRenovateRebaseCell(pr) ??
+        rowRenovateRebase(pr) ??
+        cancelRenovateRebaseOffer(pr) ??
         (findAction(pr, "dependabot_rebase") ? dependabotSplitCell(pr) : null)
       );
     }
@@ -3261,6 +3313,19 @@
       return { reason: entry.reason ?? "", code: entry.code };
     }
 
+    // Retry only for a reason waiting can fix (a 502, an unreachable forge).
+    // A rate limit or a missing permission can't clear by clicking, so it
+    // stays a greyed-out action with its own label (#732). The refusal's code
+    // says which, not its wording (#806).
+    function retryFor(
+      code: string | undefined,
+      retry: (() => void) | undefined,
+    ): (() => void) | undefined {
+      return code === "rate_limited" || code === "permission"
+        ? undefined
+        : retry;
+    }
+
     // An aria-disabled button with a visible, wired-up reason, not a
     // native disabled attribute or a title-only tooltip — native disabled would drop it from the tab
     // order and hide the reason from keyboard and screen-reader users.
@@ -3284,14 +3349,7 @@
       // bubble the footer's edge would clip.
       if (idScope !== "" && visibleNote === undefined && !describedBy)
         visibleNote = "";
-      // Retry only for a reason waiting can fix (a 502, an unreachable
-      // forge). A rate limit or a missing permission can't clear by
-      // clicking, so it stays a greyed-out action with its own label
-      // (#732). The refusal's code says which, not its wording (#806).
-      const onRetry =
-        code === "rate_limited" || code === "permission"
-          ? undefined
-          : requestedRetry;
+      const onRetry = retryFor(code, requestedRetry);
       const wrap = el("span", "row-action-locked");
       const button = buttonEl("row-action", onRetry ? "Retry" : label);
       button.type = "button";
@@ -4841,8 +4899,6 @@
         phase: "queued",
         queued: queuedRequestInfo(item),
       };
-      markPending(button, true);
-      button.textContent = "Queued…";
       updateBulkButtons();
       const fkey = `update-branch:${key}`;
       feedback.start({
@@ -4952,54 +5008,81 @@
       );
     }
 
-    // Only rendered when the forge reports this pull request as behind
-    // its base, so it can show alongside the merge button rather than
-    // instead of it. A conflicting pull request gets it locked, with the
-    // reason, rather than clickable.
-    function updateBranchActionCell(item: PullRequestItem): HTMLElement | null {
-      // Offered only when the server lists it (#805): behind with
-      // something to merge, and not a Dependabot or Renovate pull request,
-      // which have their own rebase. A conflicting one is listed blocked, so
-      // it shows locked with the reason rather than clickable; derived from
-      // each snapshot, so the real button comes back by itself (#701).
+    // Offered only when the server lists it (#805): behind with something to
+    // merge, and not a Dependabot or Renovate pull request, which have their
+    // own rebase. A conflicting one is listed blocked, so it shows locked with
+    // the reason rather than clickable; derived from each snapshot, so the
+    // real button comes back by itself (#701). "requested" while one is on its
+    // way.
+    function updateBranchOffer(
+      item: PullRequestItem,
+    ): UpdateBranchOffer | "requested" | null {
       const updateBranch = findAction(item, "update_branch");
       if (!updateBranch) return null;
       if (updateBranchHidden(item)) return null;
       if (updateBranch.blocked) {
         // A conflict's words are printed once, by the block or the pill that
         // already says them; this button is described by them (#4531).
-        const described = conflictReasonOf(item);
-        return lockedActionButton(
-          "Update branch",
-          updateBranch.blocked.message,
-          undefined,
-          undefined,
-          described,
-        );
+        const describedBy = conflictReasonOf(item);
+        return describedBy
+          ? { kind: "described", describedBy }
+          : { kind: "locked", reason: updateBranch.blocked.message };
       }
 
-      const key = prKey(item);
-      const entry = updateBranchState[key] || { phase: "idle" };
-
-      // A request that is on its way is the row's Updating branch chip. No
-      // greyed "Queued…" beside it (#4532). The pop-up keeps its button.
-      if (entry.phase === "queued" && idScope === "") return null;
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Update branch", lockOf(entry), () =>
-          retryLockedAction(item),
-        );
+      const entry = updateBranchState[prKey(item)] || { phase: "idle" };
+      if (entry.phase === "queued") return "requested";
+      if (entry.phase === "locked") return lockedUpdate(item, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Update branch", proactiveReason, () =>
-            retryLockedAction(item),
-          );
+        if (proactiveReason) return lockedUpdate(item, proactiveReason);
       }
 
-      const queued = entry.phase === "queued";
+      return {
+        kind: "open",
+        press: (button) => void doUpdateBranch(item, button),
+      };
+    }
+
+    function lockedUpdate(
+      item: PullRequestItem,
+      lock: LockInfo,
+    ): UpdateBranchOffer {
+      return {
+        kind: "locked",
+        reason: lock.reason,
+        retry: retryFor(lock.code, () => retryLockedAction(item)),
+      };
+    }
+
+    // A request that is on its way is the row's Updating branch chip. No
+    // greyed "Queued…" beside it (#4532). The pop-up keeps its button.
+    function rowUpdateBranchOffer(
+      item: PullRequestItem,
+    ): UpdateBranchOffer | null {
+      const offer = updateBranchOffer(item);
+      return offer === "requested" ? null : offer;
+    }
+
+    // The pop-up's button; a row draws its own from the same offer.
+    function updateBranchActionCell(item: PullRequestItem): HTMLElement | null {
+      const offer = updateBranchOffer(item);
+      if (!offer) return null;
+      if (offer !== "requested") {
+        if (offer.kind === "described")
+          return lockedActionButton(
+            "Update branch",
+            "",
+            undefined,
+            undefined,
+            offer.describedBy,
+          );
+        if (offer.kind === "locked")
+          return lockedActionButton("Update branch", offer.reason, offer.retry);
+      }
+
+      const queued = offer === "requested";
       const button = buttonEl(
         "row-action row-action-update",
         queued ? "Queued…" : "Update branch",
@@ -5007,8 +5090,10 @@
       button.type = "button";
       markPending(button, queued);
       button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doUpdateBranch(item, button);
+        if (offer === "requested" || isPending(button)) return;
+        markPending(button, true);
+        button.textContent = "Queued…";
+        offer.press(button);
       });
       return button;
     }
@@ -6312,7 +6397,8 @@
 
     function doRenovateRebase(
       item: PullRequestItem,
-      button: HTMLButtonElement,
+      // The focus was on the button that asked, which the row then drops.
+      hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
       rebaseAllRun?.sent.add(key);
@@ -6320,9 +6406,6 @@
         phase: "queued",
         queued: queuedRequestInfo(item),
       };
-      const hadFocus = document.activeElement === button;
-      markPending(button, true);
-      button.textContent = queuedBotLabel(true);
       updateBulkButtons();
       const fkey = `renovate:${key}`;
       feedback.start({
@@ -6334,7 +6417,7 @@
         inline: "Renovate rebase requested",
         message: "Renovate rebase requested.",
         bot: botLineInfo("Renovate"),
-        retry: () => doRenovateRebase(item, buttonEl("row-action")),
+        retry: () => doRenovateRebase(item),
       });
 
       // Stays "queued" until the next snapshot, same as Dependabot.
@@ -6632,7 +6715,7 @@
           const asked =
             bot === "dependabot"
               ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-              : doRenovateRebase(item, buttonEl("row-action"));
+              : doRenovateRebase(item);
           // The row and its dialog say it is being asked for.
           keepFocusAcross(renderPRBoard);
           if (!(await asked)) failed++;
@@ -7088,48 +7171,69 @@
         void runRerunAll();
       });
 
-    // A button that stands in for another when the request turns into its
-    // cancel names the place it holds, so focus can follow the swap.
-    function inFocusSlot(
-      button: HTMLElement | null,
-      slot: string,
-    ): HTMLElement | null {
-      if (button) button.dataset.focusSlot = slot;
-
-      return button;
+    // ---- the Renovate control ----
+    // The request and its cancel, as plain values: the row draws its own
+    // (RenovateButton.svelte) and the pop-up's footer builds one here.
+    function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
+      return { label, lock: lock.reason };
     }
 
-    function renovateRebaseActionCell(item: PullRequestItem) {
-      return inFocusSlot(renovateRebaseButton(item), "renovate-rebase");
-    }
+    // "requested" once the bot has been asked: the wait chip says so, and
+    // only the pop-up lists the control, locked.
+    function renovateRebaseOffer(
+      item: PullRequestItem,
+    ): RenovateOffer | "requested" | null {
+      if (!findAction(item, "renovate_rebase")) return null;
+      const label = "Renovate: Rebase";
+      const entry = renovateRebaseState[prKey(item)] || { phase: "idle" };
 
-    function renovateRebaseButton(item: PullRequestItem): HTMLElement | null {
-      const offered = findAction(item, "renovate_rebase");
-      if (!offered) return null;
-
-      const key = prKey(item);
-      const entry = renovateRebaseState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Renovate: Rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Renovate: Rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
-      const queued = entry.phase === "queued" || entry.phase === "rebasing";
+      if (entry.phase === "queued" || entry.phase === "rebasing")
+        return "requested";
+      return {
+        label,
+        pending: false,
+        pressedLabel: queuedBotLabel(true),
+        press: (button) =>
+          void doRenovateRebase(item, document.activeElement === button),
+      };
+    }
 
-      if (queued) return requestedActionCell(true);
-      const button = buttonEl("row-action", "Renovate: Rebase");
-      markPending(button, queued);
+    function rowRenovateRebase(item: PullRequestItem): RenovateOffer | null {
+      const offer = renovateRebaseOffer(item);
+      return offer === "requested" ? null : offer;
+    }
+
+    // The pop-up's button for either offer.
+    function renovateCell(offer: RenovateOffer): HTMLElement {
+      if ("lock" in offer) return lockedActionButton(offer.label, offer.lock);
+      const button = buttonEl("row-action", offer.label);
+      button.type = "button";
+      // aria-disabled keeps the button focusable, so a keyboard user holds
+      // their place while a request posts.
+      markPending(button, offer.pending);
       button.addEventListener("click", () => {
         if (isPending(button)) return;
-        doRenovateRebase(item, button);
+        if (offer.pressedLabel) {
+          markPending(button, true);
+          button.textContent = offer.pressedLabel;
+        }
+        offer.press(button);
       });
       return button;
+    }
+
+    function renovateRebaseActionCell(item: PullRequestItem) {
+      const offer = renovateRebaseOffer(item);
+      if (offer === "requested") return requestedActionCell(true);
+      return offer && renovateCell(offer);
     }
 
     // ---- cancel a requested Renovate rebase ----
@@ -7227,15 +7331,11 @@
         });
     }
 
-    function cancelRenovateRebaseCell(item: PullRequestItem) {
-      return inFocusSlot(cancelRenovateRebaseButton(item), "renovate-rebase");
-    }
-
-    function cancelRenovateRebaseButton(
+    function cancelRenovateRebaseOffer(
       item: PullRequestItem,
-    ): HTMLElement | null {
+    ): RenovateOffer | null {
       if (!findAction(item, "cancel_renovate_rebase")) return null;
-
+      const label = "Cancel Renovate rebase";
       const entry = cancelRenovateRebaseState[prKey(item)] || { phase: "idle" };
 
       // The forge took the cancel and the snapshot has not caught up.
@@ -7243,32 +7343,27 @@
 
       // A refused cancel stays a lock with its reason, not a button that
       // fails the same way again.
-      if (entry.phase === "locked")
-        return lockedActionButton("Cancel Renovate rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       // Clearing the box is a write to the forge, so a spent REST budget makes
       // the row read-only here as it does for the request.
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Cancel Renovate rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
       const requesting = entry.phase === "requesting";
-      const button = buttonEl(
-        "row-action",
-        requesting ? "Cancelling…" : "Cancel Renovate rebase",
-      );
-      button.type = "button";
-      // aria-disabled keeps the button focusable, so a keyboard user holds
-      // their place while the cancel posts.
-      markPending(button, requesting);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doCancelRenovateRebase(item);
-      });
-      return button;
+      return {
+        label: requesting ? "Cancelling…" : label,
+        pending: requesting,
+        press: () => doCancelRenovateRebase(item),
+      };
+    }
+
+    function cancelRenovateRebaseCell(item: PullRequestItem) {
+      const offer = cancelRenovateRebaseOffer(item);
+      return offer && renovateCell(offer);
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
@@ -9774,7 +9869,7 @@
             (request.request as ServerBotRequest).action === "rebase"
               ? botLineInfo("Renovate")
               : undefined,
-          retry: () => doRenovateRebase(pr, buttonEl("row-action")),
+          retry: () => doRenovateRebase(pr),
         }),
       },
       {

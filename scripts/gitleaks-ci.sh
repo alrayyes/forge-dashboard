@@ -9,9 +9,16 @@
 # The walk starts at HEAD as well as every branch and tag. On a pull request
 # the checkout is detached on a merge commit nothing else reaches, so without
 # HEAD the pull request's own commits go unread.
+#
+# git shows no diff for a merge unless asked, so a line typed while resolving
+# one would go unread. --diff-merges=remerge redoes the merge and shows what the
+# commit changes on top of it, which needs a writable git directory. An octopus
+# merge (more than two parents) gets no remerge diff and stays unread. In a file
+# with a "remerge CONFLICT" header, gitleaks reports the path as b/<path>, so a
+# path allowlist anchored at the start doesn't match there.
 set -uo pipefail
 
-out=$("$(dirname "${BASH_SOURCE[0]}")/gitleaks-scan.sh" --log-opts="HEAD --branches --tags" . 2>&1)
+out=$("$(dirname "${BASH_SOURCE[0]}")/gitleaks-scan.sh" --log-opts="HEAD --branches --tags --diff-merges=remerge" . 2>&1)
 status=$?
 printf '%s\n' "$out"
 

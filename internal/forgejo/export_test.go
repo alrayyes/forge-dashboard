@@ -109,3 +109,9 @@ func JobLogWindow(ctx context.Context, c *Client, owner, name string, id int64, 
 
 // SetConflictClock replaces the clock the conflict check window runs by.
 func SetConflictClock(c *Client, now func() time.Time) { c.conflicts.now = now }
+
+// SetJobTimeBudget replaces how long a list's job time reads may take.
+func SetJobTimeBudget(c *Client, d time.Duration) { c.jobTimeBudget = d }
+
+// SetJobTimeClock replaces the clock a failed job time read is forgotten by.
+func SetJobTimeClock(c *Client, now func() time.Time) { c.jobTimes.now = now }

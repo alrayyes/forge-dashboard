@@ -11,7 +11,6 @@
   "runs": [
     {
       "runId": 2,
-      "runAttempt": 2,
       "status": "in_progress",
       "startedAt": "2026-10-10T09:01:00Z",
       "checks": [
@@ -23,7 +22,7 @@
           "runId": 2,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "runAttempt": 2
+          "jobAttempt": 2
         },
         {
           "name": "deploy",
@@ -34,13 +33,12 @@
           "runId": 2,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "runAttempt": 2
+          "jobAttempt": 2
         }
       ]
     },
     {
       "runId": 1,
-      "runAttempt": 1,
       "status": "completed",
       "conclusion": "failure",
       "startedAt": "2026-10-10T09:01:00Z",
@@ -55,7 +53,7 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "runAttempt": 1
+          "jobAttempt": 1
         },
         {
           "name": "unit",
@@ -66,7 +64,7 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "runAttempt": 1
+          "jobAttempt": 1
         },
         {
           "name": "docs",
@@ -77,7 +75,7 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "runAttempt": 1
+          "jobAttempt": 1
         }
       ]
     }

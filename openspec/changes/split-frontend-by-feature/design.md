@@ -218,7 +218,12 @@ said by the board as plain values and a request to make. The queue button is the
 first; the details dialog's footer builds its own until the dialog moves. It
 keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
 because the Cancel it swaps with is still built by the board, which finds the
-focus across that swap.
+focus across that swap. The Renovate rebase request and its cancel are the
+second, one component in the action bar or the status block's fix slot. Where
+the two trade places in one slot, the element and the focus on it stay. Across
+slots the board still finds the focus, by `data-focus-slot`. Update branch is
+the third, last in the bar or in the fix slot. The request no longer writes into
+the button it came from: whoever drew that button marks it pending.
 
 ### Forge-agnostic
 
