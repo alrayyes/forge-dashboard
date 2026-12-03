@@ -132,7 +132,7 @@ insights.spec.ts,8.671,27,7,C,web/src/lib/insights.test.ts,6.4
 issue-author-avatar.spec.ts,5.332,10,6,A,,2.1
 issue-close.spec.ts,10.697,15,6,C,,6.4
 issue-dialog-closing-pr.spec.ts,5.832,11,8,A,,1.6
-issue-dialog-live.spec.ts,10.085,19,10,A,,4.8
+issue-dialog-live.spec.ts,10.085,24,12,A,,5.0
 issue-dialog-refresh-subject.spec.ts,11.111,3,3,A,,0.0
 issue-dialog.spec.ts,7.288,11,4,C,web/src/lib/issue-dialog-actions.test.ts,4.6
 issue-hide-title-regex.spec.ts,7.798,13,4,C,,5.4
