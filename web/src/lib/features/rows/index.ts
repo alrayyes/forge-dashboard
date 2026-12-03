@@ -1,20 +1,22 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Each row is one component, element included, and so are a group's
-// heading and a stack's list. The board still builds a pull request row's
-// actions, wait chip, queue button and the status block's fix button by hand,
-// and hands them over to be put into the row as it is drawn.
+// heading and a stack's list. The issue list is one keyed list. The pull request
+// list is still the board's to fill: it builds a row's actions, wait chip, queue
+// button and the status block's fix button by hand, and hands them over to be
+// put into the row as it is drawn.
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import GroupHeading from './GroupHeading.svelte';
-import IssueRow from './IssueRow.svelte';
+import { createIssueList } from './issue-list.svelte.js';
 import type { StackRow } from './list-layout.js';
 import PullRequestRow from './PullRequestRow.svelte';
 import { type RowLayout, rowNotes } from './place-notes.js';
 import StackGroup from './StackGroup.svelte';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
 export {
   type ListEntry,
@@ -25,7 +27,6 @@ export {
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
-type IssueProps<T> = ComponentProps<typeof IssueRow<T>>;
 type PullProps<T> = ComponentProps<typeof PullRequestRow<T>>;
 // What the rows feature hands every row itself.
 type PageProps = 'ago' | 'titleHover' | 'prefetch';
@@ -48,6 +49,7 @@ export function createRowCells(
   const { ago, titleHover, prefetch } = page;
   const parts = createDrawnParts();
   const { keep } = parts;
+  const lists: { destroy(): void }[] = [];
   const notes = new WeakMap<HTMLElement, ReturnType<typeof rowNotes>>();
 
   // The badges listen in the turn they are drawn. Not by flushSync: that runs
@@ -108,8 +110,8 @@ export function createRowCells(
       built: BuiltNodes,
       layout: RowLayout,
     ) {
-      // Drawn in a scratch element and the row moved out of it: see
-      // drawIssueRow.
+      // Drawn in a scratch element and the row moved out of it, so the part's
+      // anchor nodes never sit around the row in the list.
       const scratch = document.createElement('div');
       const part = mount(PullRequestRow<T>, {
         target: scratch,
@@ -155,30 +157,25 @@ export function createRowCells(
     placeNotes(row: HTMLElement, layout: RowLayout) {
       notes.get(row)?.(layout);
     },
-    /** Draws an issue row, its element included, at the end of `list`, and
-     * hands the element back. */
-    drawIssueRow<T>(
-      list: HTMLElement,
-      props: Omit<IssueProps<T>, PageProps>,
-    ): HTMLElement {
-      // Drawn in a scratch element and the row moved out of it, so the part's
-      // anchor nodes never sit around the row in the list. A row moved between
-      // two rows (the board replaces one that way) would otherwise be inside
-      // the old part's range, and go with it when that is let go of.
-      const scratch = document.createElement('div');
-      const part = mount(IssueRow<T>, {
-        target: scratch,
-        props: { ...props, ago, titleHover, prefetch },
-      });
-      const row = scratch.firstElementChild as HTMLElement;
-      list.appendChild(row);
-      // Let go of when the row leaves the page.
-      keep(row, part);
-      listenBadges(row);
-      return row;
+    /** The issue list in `list`: one keyed list of headings and rows, kept
+     * until `destroy`. */
+    issueList<T>(list: HTMLElement) {
+      const issues = createIssueList<T>(
+        list,
+        { ago, titleHover, prefetch },
+        (drawn) => {
+          listenBadges(drawn);
+          titleHover.prune();
+        },
+      );
+      lists.push(issues);
+      return issues;
     },
     /** Call once rows have been taken off the page. */
     prune: parts.prune,
-    destroy: parts.destroy,
+    destroy() {
+      for (const list of lists.splice(0)) list.destroy();
+      parts.destroy();
+    },
   };
 }

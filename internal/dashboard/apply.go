@@ -506,11 +506,16 @@ func (c repoRead) within(o openParts, snap Snapshot) repoRead {
 }
 
 // applyRepo writes the repo's rows as c read them, but for the pull requests a
-// poll begun after c has answered for.
+// poll begun after c has answered for. A read older than a scoped read of the
+// repo already written changes nothing.
 func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	open := b.openParts(c.forge, c.fullName, c.seq)
 	if !open.any() {
 		return effects{overtaken: []string{c.fullName}}
+	}
+	key := repoKey{c.forge, c.fullName}
+	if b.scopedSeq[key] > c.seq {
+		return effects{}
 	}
 	previous := b.snap
 	c = c.within(open, previous)
@@ -518,8 +523,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 		return open.pulls && f == c.forge && repo == c.fullName
 	}, c.behind, c.open, at)
 	b.snap = b.keepNewerPolls(b.snap, previous, c.seq, nil)
-	key := repoKey{c.forge, c.fullName}
-	b.scopedSeq[key] = max(b.scopedSeq[key], c.seq)
+	b.scopedSeq[key] = c.seq
 	if c.branch != nil {
 		b.branchSeq[key] = c.seq
 	}

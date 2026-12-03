@@ -175,6 +175,7 @@
   import { avatarSrc } from "#lib/avatar.js";
   import {
     createRowCells,
+    type IssuePart,
     type ListEntry,
     listEntries,
     listGroups,
@@ -834,6 +835,10 @@
       titleHover,
       prefetch: detailsPrefetcher,
     });
+    const issueContainer = document.getElementById("issue-rows");
+    const issueList = issueContainer
+      ? rowCells.issueList<LinkedPullRequest>(issueContainer)
+      : undefined;
 
     // status is a real button — TitleAndLabels.svelte says why the row
     // isn't an <a> around everything. It opens the pipeline panel
@@ -2886,21 +2891,11 @@
     }
 
     function buildRow(
-      item: PullRequestItem | IssueItem,
-      isPR: boolean,
+      pr: PullRequestItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
       list: HTMLElement,
     ): HTMLElement {
-      if (!isPR)
-        return buildIssueRow(
-          item as IssueItem,
-          onLabelClick,
-          activeLabel,
-          list,
-        );
-      const pr = item as PullRequestItem;
-
       const mergeAction = mergeActionCell(pr);
       const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
@@ -3013,16 +3008,14 @@
       return row;
     }
 
-    // An issue row is one component, element included: it carries the key the
-    // live updates find it by. It is drawn at the end of `list`.
-    function buildIssueRow(
+    // What the issue list draws for one issue.
+    function issuePart(
       issue: IssueItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
-      list: HTMLElement,
-    ): HTMLElement {
+    ): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
-      return rowCells.drawIssueRow(list, {
+      const row = {
         rowKey: key,
         item: issue,
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
@@ -3030,11 +3023,11 @@
         triggerId: `details-trigger-${domSafeId(key)}`,
         activeLabel,
         onLabelClick,
-        onOpen: (triggerId) => openIssueDialog(issue, triggerId),
+        onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
           repo: issue.repo,
-          subject: "issue",
+          subject: "issue" as const,
           number: issue.number,
         },
         pills: [
@@ -3049,7 +3042,8 @@
         ],
         onOpenLinked: (linked: LinkedPullRequest, triggerId: string) =>
           void openLinkedPullRequest(linked, triggerId),
-      });
+      };
+      return { kind: "row", row };
     }
 
     // The lasting state of a Close the forge refused (a missing permission, a
@@ -6049,28 +6043,13 @@
       );
     }
 
-    // Replaces just these rows, keeping every other row's DOM node.
+    // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
-      for (const item of items) {
-        const key = prKey(item);
-        const old = Array.from(
-          document.querySelectorAll<HTMLElement>(
-            "#issue-rows [data-issue-key]",
-          ),
-        ).find((row) => row.dataset.issueKey === key);
-        if (!old) continue;
-        // Drawn at the end of the list, then moved to where the old one is.
-        old.replaceWith(
-          buildRow(
-            item,
-            false,
-            handleLabelClick,
-            sharedState.shared.label,
-            old.parentElement as HTMLElement,
-          ),
-        );
-      }
-      rowCells.prune();
+      issueList?.replace(
+        items.map((item) =>
+          issuePart(item, handleLabelClick, sharedState.shared.label),
+        ),
+      );
     }
 
     function reconcileIssues(): boolean {
@@ -6165,12 +6144,11 @@
       target?.focus({ preventScroll: true });
     }
 
-    // Every row is rebuilt on a render, so the browser's own scroll
-    // anchoring has no node to hold on to and a row inserted above the
+    // Every pull request row is rebuilt on a render, so the browser's own
+    // scroll anchoring has no node to hold on to and a row inserted above the
     // viewport would push the reader's place down. Remember the first row
-    // on screen and where it was, and scroll by however far it moved. Keeping
-    // each unchanged row's node instead would mean every row builder stays
-    // free of hidden state, which this board does not promise.
+    // on screen and where it was, and scroll by however far it moved. The
+    // keyed issue list keeps its nodes, and is held the same way.
     // Candidates in order of preference: the first row on screen, the rows
     // below it, then the rows above, so a snapshot that removes the anchor
     // itself still has a surviving row to hold on to.
@@ -8308,45 +8286,74 @@
         sizeChosen: boolean;
       } = { items: [], page: 1, pageSize: 25, sizeChosen: false };
 
-      function appendEntries(
-        container: HTMLElement,
-        entries: ListEntry<PullRequestItem | IssueItem>[],
-      ) {
+      type Part =
+        | ListEntry<PullRequestItem | IssueItem>
+        | {
+            kind: "heading";
+            heading: Extract<IssuePart<never>, { kind: "heading" }>["heading"];
+          };
+
+      // The pull request list is filled by hand, each part at its end.
+      function drawPulls(container: HTMLElement, parts: Part[]) {
+        container.innerHTML = "";
+        titleHover.prune();
+        rowCells.prune();
         const build = (item: PullRequestItem | IssueItem) =>
           buildRow(
-            item,
-            isPR,
+            item as PullRequestItem,
             handleLabelClick,
             sharedState.shared.label,
             container,
           );
-        for (const entry of entries) {
-          if (entry.kind === "single") {
-            // A row is drawn at the end of the list.
-            build(entry.item);
-            continue;
-          }
-          rowCells.drawStack(container, entry.members, build);
+        for (const part of parts) {
+          if (part.kind === "heading")
+            rowCells.drawGroupHeading(container, part.heading);
+          else if (part.kind === "single") build(part.item);
+          else rowCells.drawStack(container, part.members, build);
         }
+      }
+
+      // The issue list is a keyed list, told what it holds. Issues don't
+      // stack.
+      function drawIssues(parts: Part[]) {
+        const part = (item: PullRequestItem | IssueItem) =>
+          issuePart(
+            item as IssueItem,
+            handleLabelClick,
+            sharedState.shared.label,
+          );
+        issueList?.draw(
+          parts.map((p) =>
+            p.kind === "heading"
+              ? p
+              : part(p.kind === "single" ? p.item : p.members[0].item),
+          ),
+        );
       }
 
       // Under a real heading, not a styled div, so a group is announced as
       // structure. Off by default: a chosen mode, not a change to how the
       // flat list reads.
-      function renderGrouped(
-        container: HTMLElement,
+      function groupedParts(
         items: (PullRequestItem | IssueItem)[],
         groupBy: "repo" | "forge",
-      ) {
-        for (const group of listGroups(items, state.items, groupBy, isPR)) {
-          rowCells.drawGroupHeading(container, {
-            group,
-            by: groupBy,
-            info: dashboard.repos.get(Filters.repoKey(group.forge, group.repo)),
-            pulls: isPR,
-          });
-          appendEntries(container, group.entries);
-        }
+      ): Part[] {
+        return listGroups(items, state.items, groupBy, isPR).flatMap(
+          (group): Part[] => [
+            {
+              kind: "heading",
+              heading: {
+                group,
+                by: groupBy,
+                info: dashboard.repos.get(
+                  Filters.repoKey(group.forge, group.repo),
+                ),
+                pulls: isPR,
+              },
+            },
+            ...group.entries,
+          ],
+        );
       }
 
       // Pages hold whole stacks (#861).
@@ -8443,9 +8450,8 @@
         // A person on a row whose Merge was a line of text and now is a
         // button hears it once; a row nobody is on stays quiet (#4528).
         const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
-        container.innerHTML = "";
-        titleHover.prune();
-        rowCells.prune();
+        const draw = (parts: Part[]) =>
+          isPR ? drawPulls(container, parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
         if (groupBy) {
@@ -8454,7 +8460,7 @@
           // than either feature's own acceptance criteria asked for, so
           // grouped mode just renders the whole filtered set and the
           // pager hides.
-          renderGrouped(container, visible, groupBy);
+          draw(groupedParts(visible, groupBy));
           const groupedPagination = document.getElementById(
             `${idPrefix}-pagination`,
           );
@@ -8463,7 +8469,7 @@
           const pages = pagesFor(visible);
           const totalPages = Math.max(1, pages.length);
           if (state.page > totalPages) state.page = totalPages;
-          appendEntries(container, pages[state.page - 1] ?? []);
+          draw(pages[state.page - 1] ?? []);
           renderPagination(totalPages);
         }
 

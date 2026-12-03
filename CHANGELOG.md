@@ -1,5 +1,35 @@
 # Changelog
 
+## [9.149.38](https://github.com/alrayyes/forge-dashboard/compare/v9.149.37...v9.149.38) (2026-12-03)
+
+
+### Bug Fixes
+
+* **github:** read head checks 25 commits to a query ([#5550](https://github.com/alrayyes/forge-dashboard/issues/5550)) ([823a006](https://github.com/alrayyes/forge-dashboard/commit/823a006de5a4c48bf5a9924894ea9bdb2683aa30)), closes [#5546](https://github.com/alrayyes/forge-dashboard/issues/5546)
+
+## [9.149.37](https://github.com/alrayyes/forge-dashboard/compare/v9.149.36...v9.149.37) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun the failed job of a Forgejo run that is still going ([#5538](https://github.com/alrayyes/forge-dashboard/issues/5538)) ([e6c288e](https://github.com/alrayyes/forge-dashboard/commit/e6c288e098086c1c9b70b468b9287f457dbc223a)), closes [#5317](https://github.com/alrayyes/forge-dashboard/issues/5317)
+
+## [9.149.36](https://github.com/alrayyes/forge-dashboard/compare/v9.149.35...v9.149.36) (2026-12-03)
+
+
+### Performance Improvements
+
+* **github:** read a head's checks once and keep them ([#5542](https://github.com/alrayyes/forge-dashboard/issues/5542)) ([cf2b873](https://github.com/alrayyes/forge-dashboard/commit/cf2b873e4702d26fad9c1791f6b80f2d78757499)), closes [#5465](https://github.com/alrayyes/forge-dashboard/issues/5465)
+
+## [9.149.35](https://github.com/alrayyes/forge-dashboard/compare/v9.149.34...v9.149.35) (2026-12-03)
+
+
+### Bug Fixes
+
+* **dashboard:** scope branch auto-update choices to the Forgejo instance ([#5530](https://github.com/alrayyes/forge-dashboard/issues/5530)) ([277de44](https://github.com/alrayyes/forge-dashboard/commit/277de442027a03005af3fa9241b96fbb49503c1e)), closes [#5487](https://github.com/alrayyes/forge-dashboard/issues/5487)
+* **oauth:** remember a failed GitHub login lookup and share one in flight ([#5528](https://github.com/alrayyes/forge-dashboard/issues/5528)) ([8a18448](https://github.com/alrayyes/forge-dashboard/commit/8a18448aa2a5737ab0d4517c0956bcade99149a5)), closes [#5508](https://github.com/alrayyes/forge-dashboard/issues/5508)
+* **web:** leave rows a refusal locked out of Update all and Rebase all ([#5537](https://github.com/alrayyes/forge-dashboard/issues/5537)) ([df5e941](https://github.com/alrayyes/forge-dashboard/commit/df5e9416af5be5021641cc3a9954bd97a28916f5))
+
 ## [9.149.34](https://github.com/alrayyes/forge-dashboard/compare/v9.149.33...v9.149.34) (2026-12-02)
 
 
