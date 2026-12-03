@@ -72,7 +72,8 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { fitArmedChips, watchArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
@@ -4539,7 +4540,7 @@
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchArmedChips(prRowsEl);
+    if (prRowsEl) watchRowFits(prRowsEl, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
