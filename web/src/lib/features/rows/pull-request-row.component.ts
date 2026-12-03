@@ -125,6 +125,7 @@ function draw(
     blockedReason: null,
     closeLock: null,
     queue: null,
+    mergeAction: null,
     close: null,
     renovate: null,
     renovateFix: null,
