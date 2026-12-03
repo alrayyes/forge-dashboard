@@ -128,10 +128,9 @@ func TestRerunFailedDefaultBranchChecks_ARunListedRunningWhoseJobFailedIsRerun(t
 	assert.Equal(t, []string{"101"}, s.rerunsSeen())
 }
 
-// A job list read in part can't call a run over, so the run stays running, as
-// the row has it, and replaces the older one. Nor can it say the run has no
-// failed job, so the rerun is an error rather than nothing to rerun.
-func TestRerunFailedDefaultBranchChecks_ACutShortJobListDoesNotSettleARun(t *testing.T) {
+// A job list read in part can't say a running run has no failed job, so the
+// rerun is an error and restarts nothing.
+func TestRerunFailedDefaultBranchChecks_ACutShortJobListOnARunningRunIsAnError(t *testing.T) {
 	t.Parallel()
 	s := &branchRerunServer{runs: []map[string]any{
 		workflowRun(1, 1, "ci.yaml", "failure"),
