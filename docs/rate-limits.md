@@ -540,6 +540,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/outgoing_references.go`  | 1     | One issue or pull request for each item the text of a thread names, at most 20                                                                                                                                        | No, Forgejo sends no ETag         |
 | `internal/forgejo/pull_request_body.go`    | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 | `internal/forgejo/pull_request_details.go` | 4     | Pull request, comments, reactions                                                                                                                                                                                     | No, Forgejo sends no ETag         |
+| `internal/forgejo/ran_again.go`            | 1     | One failed job of a run that started after a newer one had stopped, for its attempt and when that started                                                                                                             | No, Forgejo sends no ETag         |
 | `internal/forgejo/rerun.go`                | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 | `internal/forgejo/scheduled_merge.go`      | 1     | Issue timeline                                                                                                                                                                                                        | No, Forgejo sends no ETag         |
 | `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                          | No, Forgejo sends no ETag         |
@@ -569,11 +570,17 @@ has a newer run of its workflow there: a failed run, a replaced run that is
 cancelled, running or waiting, whatever its jobs say, or one of those three that
 wasn't replaced and has a failed job. A replaced cancelled, running or waiting
 run has its jobs listed to find a failure only when a failure status points at
-it, or when the statuses can't be read in full. When the newer run was
-cancelled, a failed run or one with a failed job also costs a listing of the
-jobs of both. A run's jobs are listed once to find the failures, however many of
-those reasons ask for them. The bulk control's check for something to rerun
-costs the same up to there.
+it, when it started after a newer run had stopped, or when the statuses can't be
+read in full. A failed run, or one with a failed job, that wasn't replaced but
+has newer runs of its workflow and event, which were then cancelled, also costs
+a listing of its jobs and one for each of those newer runs. When the statuses
+were read in full, a failed, cancelled, running or waiting run that started
+after a newer run of its workflow and event had stopped, as a rerun one does,
+costs a listing of its jobs and one read for each failed job no status points
+at, to see whether that job was run again since. A run's jobs are listed once to
+find the failures, however many of those reasons ask for them. The bulk
+control's check for something to rerun costs the same up to there. Each read of
+a pull request's checks list pays for those job reads too.
 A run with two or more failed jobs
 lists its jobs once more before each job after the first, because Forgejo
 restarts the jobs that need a rerun job and refuses to rerun one that is
