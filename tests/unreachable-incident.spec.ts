@@ -22,6 +22,15 @@ const github = (providerStatus?: unknown) =>
   });
 const forgejo = forgeHealth('forgejo');
 
+const failing = (failure?: unknown) =>
+  forgeHealth('github', {
+    reachable: false,
+    errorKind: 'unreachable',
+    error: 'dial tcp: i/o timeout',
+    staleSince: new Date(Date.now() - 3 * 3600_000).toISOString(),
+    ...(failure ? { failure } : {}),
+  });
+
 async function open(page: Page, forges: unknown[]) {
   await page.route('**/api/v1/dashboard*', (route: Route) => {
     if (route.request().url().includes('/stream')) return route.abort();
@@ -54,7 +63,7 @@ test('incident: second sentence in the one banner, axe clean, in light and dark 
       const banner = page.locator('#unreachable-banner');
       await expect(page.locator('.unreachable-banner'), where).toHaveCount(1);
       await expect(banner, where).toHaveText(
-        /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\. GitHub reports an incident: Degraded performance\. Affects: Pull Requests\.\s*GitHub status\s*Retry$/,
+        /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\. GitHub reports an incident: Degraded performance\. Affects: Pull Requests\.\s*GitHub status\s*Retry\s*$/,
       );
       // The incident is on its own line under the first sentence.
       const incident = banner.locator('.unreachable-banner-incident');
@@ -86,7 +95,7 @@ test('no incident reported: the banner is the same as before', async ({
 
   const banner = page.locator('#unreachable-banner');
   await expect(banner).toHaveText(
-    /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry$/,
+    /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*$/,
   );
   await expect(banner).not.toContainText('incident');
 });
@@ -99,4 +108,57 @@ test('no status answer at all: the banner is the same as before', async ({
   await expect(page.locator('#unreachable-banner')).not.toContainText(
     'reports',
   );
+});
+
+test('details open from the keyboard, say what happened, and stay open and focused through the redraw', async ({
+  page,
+}) => {
+  const failure = {
+    path: 'error',
+    request: 'querying',
+    fault: 'dns',
+    at: new Date(Date.now() - 60_000).toISOString(),
+    consecutive: 3,
+    lastReadAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  };
+  await open(page, [failing(failure), forgeHealth('forgejo')]);
+
+  const banner = page.locator('#unreachable-banner');
+  const summary = banner.getByText('Details', { exact: true });
+  await expect(summary).toBeVisible();
+  await expect(banner.getByText('In a row')).toBeHidden();
+
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(banner.getByText('In a row')).toBeVisible();
+  await expect(banner).toContainText('GitHub. The last refresh failed.');
+  await expect(banner).toContainText('Asked: The repositories themselves');
+  await expect(banner).toContainText('How it failed: The name did not resolve');
+  await expect(banner).toContainText('In a row: 3 refreshes');
+  await expect(banner).toContainText(/Recorded: .+/);
+  await expect(banner).toContainText(/Rows last read: .+/);
+  // It says what happened, not why.
+  await expect(banner).not.toContainText(/i\/o timeout|dial tcp/);
+
+  // The page redraws the banner every second: it stays open, focus stays.
+  await page.waitForTimeout(2500);
+  await expect(banner.getByText('In a row')).toBeVisible();
+  await expect(summary).toBeFocused();
+
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+
+  await page.keyboard.press('Space');
+  await expect(banner.getByText('In a row')).toBeHidden();
+});
+
+test('a server that sends no failure gets no details control', async ({
+  page,
+}) => {
+  await open(page, [failing(), forgeHealth('forgejo')]);
+
+  await expect(page.locator('#unreachable-banner')).toBeVisible();
+  await expect(page.locator('.unreachable-banner-details')).toHaveCount(0);
 });

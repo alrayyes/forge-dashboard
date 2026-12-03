@@ -23,6 +23,21 @@ export type DownForge = {
   upstreamError?: string;
   // What the forge's own status page reports (#3633), when it has one.
   providerStatus?: ProviderStatus;
+  // How the last refresh that asked or missed this forge went wrong, as the
+  // server reports it (#4977). Absent from a server that doesn't send it.
+  failure?: ForgeFailure;
+};
+
+export type ForgeFailure = Schema<'ForgeFailure'>;
+
+// One forge's details, for the person who opens them (#4977): what kind of
+// refresh failed and the facts the server recorded. It says what happened, not
+// why, since the server doesn't know the cause.
+export type FailureDetails = {
+  forge: string;
+  label: string;
+  what: string;
+  facts: { term: string; value: string }[];
 };
 
 export type ProviderStatus = Schema<'ProviderStatus'>;
@@ -35,6 +50,8 @@ export type BannerCopy = {
   statusLink?: { label: string; url: string };
   // A second sentence when a forge itself reports an incident (#3633).
   incident?: string;
+  // Per forge that carries a failure; none when no forge does.
+  details?: FailureDetails[];
   // The detail cut around the relative age, so the page can tick that part
   // alone (#3745): before + text + after is the detail.
   age?: { since: string; before: string; text: string; after: string };
@@ -66,6 +83,53 @@ function causeOf(f: DownForge): string {
     default:
       return 'Something went wrong talking to it.';
   }
+}
+
+const WHAT: Record<ForgeFailure['path'], string> = {
+  error: 'The last refresh failed.',
+  deadline: 'The last refresh got no answer in time and was given up.',
+  skipped:
+    'The last refresh was skipped because the one before it was still running. Nothing was asked.',
+};
+
+const ASKED: Record<ForgeFailure['request'], string> = {
+  listing: 'Which repositories the forge has',
+  querying: 'The repositories themselves',
+  refresh: 'The whole refresh',
+};
+
+// How a request that got no response came to none, as the server read it from
+// the transport. Said as what was seen, not as why the forge is down.
+const HOW: Record<NonNullable<ForgeFailure['fault']>, string> = {
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  refused: 'Nothing was listening',
+  reset: 'The connection was dropped',
+  tls: 'The secure handshake failed',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
+function detailsOf(f: DownForge, fmt: Format): FailureDetails | undefined {
+  const x = f.failure;
+  if (!x) return undefined;
+  return {
+    forge: f.forge,
+    label: f.label,
+    what: WHAT[x.path],
+    facts: [
+      { term: 'Asked', value: ASKED[x.request] },
+      ...(x.fault ? [{ term: 'How it failed', value: HOW[x.fault] }] : []),
+      { term: 'Recorded', value: fmt.time(x.at) },
+      {
+        term: 'In a row',
+        value: `${x.consecutive} ${x.consecutive === 1 ? 'refresh' : 'refreshes'}`,
+      },
+      {
+        term: 'Rows last read',
+        value: x.lastReadAt ? fmt.time(x.lastReadAt) : 'Never',
+      },
+    ],
+  };
 }
 
 function joinLabels(labels: string[]): string {
@@ -128,8 +192,12 @@ export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
   const after = [oldest ? '.' : '', ...causes.map((c) => ` ${c}`)]
     .join('')
     .replace(/^ /, '');
+  const details = ordered
+    .map((f) => detailsOf(f, fmt))
+    .filter((d): d is FailureDetails => !!d);
   return {
     headline,
+    details: details.length > 0 ? details : undefined,
     detail: before + text + after,
     age: oldest ? { since: oldest, before, text, after } : undefined,
     statusLink: statusLinkOf(ordered),
@@ -138,7 +206,9 @@ export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
 }
 
 type ForgeEntry = StartingHealth &
-  Partial<Pick<Schema<'ForgeHealth'>, 'error' | 'upstreamStatus'>> & {
+  Partial<
+    Pick<Schema<'ForgeHealth'>, 'error' | 'upstreamStatus' | 'failure'>
+  > & {
     providerStatus?: ProviderStatus;
   };
 
@@ -163,6 +233,7 @@ export function downForges(
       staleSince: f.staleSince,
       startupGap: isStartupGap(f, page.recentlyStarted),
       providerStatus: f.providerStatus,
+      failure: f.failure,
       // A forge that answered with a 5xx is not unreachable, so it says what it
       // answered (#3527).
       upstreamError:
