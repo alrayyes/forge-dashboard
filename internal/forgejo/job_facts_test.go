@@ -1,0 +1,189 @@
+package forgejo_test
+
+import (
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"sync"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/forgejo"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// forgejoJobs plays Forgejo 17 for alrayyes/a, under the names it sends: pull
+// request 5 and the default branch both sit on commit cafef00d, which has run
+// 42. The job list is a bare array whose jobs name their attempt as "attempt"
+// and carry no times and no steps. Only the one-job route has steps.
+type forgejoJobs struct {
+	mu   sync.Mutex
+	jobs []map[string]any
+	// single is the one-job route's answer by job id; a missing id is a 404.
+	single map[int]map[string]any
+	// singleStatus makes the one-job route answer that status instead.
+	singleStatus int
+	logs         map[int]string
+	run          map[string]any
+	// reads is the job ids asked for on the one-job route, in order.
+	reads    []int
+	logReads int
+}
+
+// forgejoJob is a job as the list route sends it.
+func forgejoJob(id int, status string, attempt int) map[string]any {
+	task := 0
+	if attempt > 0 {
+		task = 1000 + id
+	}
+
+	return map[string]any{
+		"id": id, "run_id": 42, "attempt": attempt, "task_id": task, "name": "job-" + strconv.Itoa(id), "status": status,
+		"html_url": "https://forge.example/alrayyes/a/actions/runs/7/jobs/0/attempt/" + strconv.Itoa(max(attempt, 1)),
+	}
+}
+
+// withSteps is job as the one-job route answers it: "Set up job" starts when
+// the attempt did and "Complete job" stops when it did. An empty time is null.
+func withSteps(job map[string]any, started, stopped string) map[string]any {
+	optional := func(s string) any {
+		if s == "" {
+			return nil
+		}
+
+		return s
+	}
+	out := maps.Clone(job)
+	out["steps"] = []map[string]any{
+		{"number": 0, "name": "Set up job", "status": "success", "started": optional(started), "stopped": optional(started)},
+		{"number": 1, "name": "make", "status": job["status"], "started": optional(started), "stopped": optional(stopped)},
+		{"number": 2, "name": "Complete job", "status": job["status"], "started": optional(stopped), "stopped": optional(stopped)},
+	}
+
+	return out
+}
+
+func (f *forgejoJobs) client(t *testing.T) *forgejo.Client {
+	t.Helper()
+	if f.run == nil {
+		f.run = actionRun(42, "main", "cafef00d", "failure", "2026-10-10T09:00:00Z", "2026-10-10T09:05:00Z")
+	}
+	listed := f.run
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"name": "a", "default_branch": "main"})
+	})
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "head": map[string]string{"sha": "cafef00d"}})
+	})
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"total_count": 1, "workflow_runs": []map[string]any{listed}})
+	})
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/runs/42/jobs", func(w http.ResponseWriter, _ *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		writeJSON(t, w, f.jobs)
+	})
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/jobs/{job}", f.oneJob(t))
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/jobs/{job}/logs", f.log)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return forgejo.NewClient(srv.URL, "test-token", "")
+}
+
+func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {
+	t.Helper()
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("job"))
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.reads = append(f.reads, id)
+		body, ok := f.single[id]
+		switch {
+		case f.singleStatus != 0:
+			w.WriteHeader(f.singleStatus)
+		case !ok:
+			w.WriteHeader(http.StatusNotFound)
+			writeJSON(t, w, map[string]any{"message": "job not found"})
+		default:
+			writeJSON(t, w, body)
+		}
+	}
+}
+
+func (f *forgejoJobs) log(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.PathValue("job"))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logReads++
+	_, _ = io.WriteString(w, f.logs[id])
+}
+
+// set replaces the job list, and the log of job 1.
+func (f *forgejoJobs) set(log string, jobs ...map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.jobs = jobs
+	f.logs = map[int]string{1: log}
+}
+
+func TestListChecks_CarriesTheAttemptForgejoNames(t *testing.T) {
+	t.Parallel()
+
+	f := &forgejoJobs{jobs: []map[string]any{forgejoJob(1, "failure", 3)}}
+
+	checks, err := f.client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	assert.Equal(t, int64(3), checks[0].RunAttempt)
+}
+
+func TestListDefaultBranchChecks_CarriesTheAttemptForgejoNames(t *testing.T) {
+	t.Parallel()
+
+	f := &forgejoJobs{jobs: []map[string]any{forgejoJob(1, "success", 2)}}
+
+	checks, err := f.client(t).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	assert.Equal(t, int64(2), checks[0].RunAttempt)
+}
+
+func TestJobExcerpt_AForgejoJobThatFailedAgainIsReadAgain(t *testing.T) {
+	t.Parallel()
+
+	f := &forgejoJobs{}
+	client := f.client(t)
+	f.set("first attempt\n", forgejoJob(1, "failure", 1))
+	first, err := listThenExcerpt(t, client, "a", 1)
+	require.NoError(t, err)
+
+	f.set("second attempt\n", forgejoJob(1, "failure", 2))
+	second, err := listThenExcerpt(t, client, "a", 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, "first attempt", first)
+	assert.Equal(t, "second attempt", second)
+}
+
+func TestJobExcerpt_AForgejoJobRunningAgainDoesNotServeItsLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	f := &forgejoJobs{}
+	client := f.client(t)
+	f.set("first attempt\n", forgejoJob(1, "failure", 1))
+	_, err := listThenExcerpt(t, client, "a", 1)
+	require.NoError(t, err)
+
+	f.set("second attempt\n", forgejoJob(1, "running", 2))
+	again, err := listThenExcerpt(t, client, "a", 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, "second attempt", again)
+}

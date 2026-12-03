@@ -2561,16 +2561,7 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 
-	var wrapped gitea.ActionWorkflowJobsResponse
-	if jsonErr := json.Unmarshal(body, &wrapped); jsonErr == nil {
-		return wrapped.Jobs, int(wrapped.TotalCount), nil
-	}
-	var bare []*gitea.ActionWorkflowJob
-	if jsonErr := json.Unmarshal(body, &bare); jsonErr != nil {
-		return nil, 0, fmt.Errorf("forgejo: unmarshal action run jobs response: %w", jsonErr)
-	}
-
-	return bare, 0, nil
+	return decodeJobsPage(body)
 }
 
 // rawRequest is a plain authenticated request against this instance,

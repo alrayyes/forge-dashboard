@@ -184,12 +184,19 @@ func (k excerptKey) settled(now time.Time) bool {
 // rememberFailedJobs notes the excerpt key of each failed or timed-out job
 // among checks, so a later JobExcerpt can tell a settled log from one still
 // being flushed and a rerun from the first attempt, though the log endpoint
-// is asked for a job id alone. It reads no log. jobs holds each job's key by
-// its id, so no position in checks has to line up with it.
+// is asked for a job id alone. A job already noted is noted again whatever its
+// state, so one that is running again doesn't answer with the excerpt of the
+// attempt that failed. It reads no log. jobs holds each job's key by its id, so
+// no position in checks has to line up with it.
 func (c *Client) rememberFailedJobs(owner, name string, checks []dashboard.Check, jobs map[int64]excerptKey) {
-	for _, i := range newestFailures(checks) {
-		if k, ok := jobs[checks[i].JobID]; ok {
-			c.excerpts.remember(owner, name, checks[i].JobID, k)
+	for _, check := range checks {
+		k, ok := jobs[check.JobID]
+		switch {
+		case !ok || check.JobID == 0:
+		case isBroken(check.State):
+			c.excerpts.remember(owner, name, check.JobID, k)
+		default:
+			c.excerpts.renew(owner, name, check.JobID, k)
 		}
 	}
 }
@@ -244,17 +251,9 @@ func (c *Client) JobExcerpt(ctx context.Context, owner, name string, id int64) (
 	return text, nil
 }
 
-// newestFailures is the indexes of the failed or timed-out checks that have a
-// job id.
-func newestFailures(checks []dashboard.Check) []int {
-	var picked []int
-	for i := range checks {
-		if checks[i].JobID != 0 && (checks[i].State == dashboard.CheckFailure || checks[i].State == dashboard.CheckTimedOut) {
-			picked = append(picked, i)
-		}
-	}
-
-	return picked
+// isBroken reports whether state is a failed or timed-out job's.
+func isBroken(state dashboard.CheckState) bool {
+	return state == dashboard.CheckFailure || state == dashboard.CheckTimedOut
 }
 
 // readExcerpt reads job id's log under c.excerptTimeout and cuts its excerpt.
