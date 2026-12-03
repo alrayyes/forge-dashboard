@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.155.0](https://github.com/alrayyes/forge-dashboard/compare/v9.154.0...v9.155.0) (2026-12-03)
+
+
+### Features
+
+* **api:** say when every forge failing looks like this server's own fault ([#5641](https://github.com/alrayyes/forge-dashboard/issues/5641)) ([6831395](https://github.com/alrayyes/forge-dashboard/commit/68313955ffcb52d2631875a43fe0fc70ddc68387))
+
 ## [9.154.0](https://github.com/alrayyes/forge-dashboard/compare/v9.153.0...v9.154.0) (2026-12-03)
 
 
