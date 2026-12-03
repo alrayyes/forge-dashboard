@@ -4024,25 +4024,14 @@
       const offer = mergeOffer(item);
       if (!offer) return null;
       // The footer prints the reason, which a hover bubble at its edge would
-      // clip; a press moves the focus to the confirm step it arms.
+      // clip. The focus finds the confirm step a press arms by itself, the
+      // footer's refresh putting it back by position.
       const footer: MergeOffer =
         offer.kind === "locked" &&
         offer.note === undefined &&
         !offer.describedBy
           ? { ...offer, note: "" }
-          : offer.kind === "open"
-            ? {
-                ...offer,
-                press: () => {
-                  offer.press();
-                  document
-                    .getElementById(
-                      `${DIALOG_ID_SCOPE}merge-confirm-${domSafeId(prKey(item))}`,
-                    )
-                    ?.focus();
-                },
-              }
-            : offer;
+          : offer;
       return footerButtons.merge(footer);
     }
 

@@ -7,11 +7,7 @@
 import { mount, unmount } from 'svelte';
 import MergeButton, { type MergeOffer } from './MergeButton.svelte';
 
-type Part = {
-  host: HTMLElement;
-  cell: HTMLElement;
-  drawn: ReturnType<typeof mount>;
-};
+type Part = { drawn: ReturnType<typeof mount> };
 
 export function createFooterButtons() {
   // What the open footer shows, and what was built for the footer being drawn.
@@ -24,17 +20,13 @@ export function createFooterButtons() {
     const host = document.createElement('div');
     const drawn = from(host);
     const cell = host.firstElementChild as HTMLElement;
-    building.push({ host, cell, drawn });
+    building.push({ drawn });
     return cell;
   }
 
-  // Svelte takes down what a part drew by walking its siblings, so the cell
-  // goes back among them, as it was drawn, before that.
+  // Unmounting takes the cell off the page, wherever the footer put it.
   function release(parts: Part[]) {
-    for (const { host, cell, drawn } of parts) {
-      host.prepend(cell);
-      void unmount(drawn);
-    }
+    for (const { drawn } of parts) void unmount(drawn);
   }
 
   return {

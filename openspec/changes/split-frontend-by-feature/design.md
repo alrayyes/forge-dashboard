@@ -232,8 +232,7 @@ control or is locked with none. It draws its own confirm step, with Cancel and
 the countdown, and takes the focus from the press that arms it. The board still
 says when the step ends, and finds the focus again when it is cancelled. The
 details dialog's footer draws the same component from the same offer
-(`footer-buttons.ts`), in a node it places, and moves the focus to the confirm
-step itself, since the press builds the footer anew.
+(`footer-buttons.ts`), in a node it places.
 The Dependabot control is the sixth, in the Renovate control's place: the
 rebase button, the toggle and the menu that holds recreate, and the confirm step
 that stands in for them all once recreate is armed. The board still decides

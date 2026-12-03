@@ -149,3 +149,67 @@ test('letting go of a build leaves its neighbours in the footer', () => {
 
   expect(footer.querySelectorAll('.other').length).toBe(2);
 });
+
+// Svelte leaves a released build's nodes where they are. What it takes away is
+// the reaction: a pressed Confirm says Merging only while the build is live.
+
+/** Presses the Confirm of a build and says whether it answered. */
+async function answers(cell: HTMLElement) {
+  (cell.firstElementChild as HTMLButtonElement).click();
+  await tick();
+  return (cell.firstElementChild as HTMLElement).textContent === 'Merging…';
+}
+
+test('a live build reacts to a press', async () => {
+  const buttons = createFooterButtons();
+  const cell = buttons.merge(confirming());
+  footerOf(cell);
+  buttons.settle(true);
+
+  expect(await answers(cell)).toBe(true);
+  buttons.destroy();
+});
+
+test('a build the footer replaced no longer reacts', async () => {
+  const buttons = createFooterButtons();
+  const first = buttons.merge(confirming());
+  footerOf(first);
+  buttons.settle(true);
+
+  buttons.merge(confirming());
+  buttons.settle(true);
+
+  expect(await answers(first)).toBe(false);
+  buttons.destroy();
+});
+
+test('a build that was not used no longer reacts', async () => {
+  const buttons = createFooterButtons();
+  const unused = buttons.merge(confirming());
+  footerOf(unused);
+
+  buttons.settle(false);
+
+  expect(await answers(unused)).toBe(false);
+});
+
+test('destroy lets go of what the footer shows', async () => {
+  const buttons = createFooterButtons();
+  const cell = buttons.merge(confirming());
+  footerOf(cell);
+  buttons.settle(true);
+
+  buttons.destroy();
+
+  expect(await answers(cell)).toBe(false);
+});
+
+test('destroy lets go of a build not yet settled', async () => {
+  const buttons = createFooterButtons();
+  const cell = buttons.merge(confirming());
+  footerOf(cell);
+
+  buttons.destroy();
+
+  expect(await answers(cell)).toBe(false);
+});
