@@ -145,6 +145,26 @@ test('a new draw keeps the elements of the rows that stay, and focus', () => {
   expect(document.activeElement).toBe(chip);
 });
 
+// Moving a row takes the focus off what is in it, so each row is moved with
+// the focus on it in turn.
+test('focus on a link stays there when the rows swap places', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  const rows = (...numbers: number[]) => numbers.map((n) => row(issue(n)));
+  list.draw(rows(1, 2, 3));
+  for (const n of [1, 2, 3]) {
+    const link = rowOf(el, n).querySelector<HTMLElement>(
+      'a[href]',
+    ) as HTMLElement;
+    link.focus();
+
+    list.draw(rows(3, 2, 1));
+    expect(document.activeElement).toBe(link);
+    list.draw(rows(1, 2, 3));
+    expect(document.activeElement).toBe(link);
+  }
+});
+
 test('a row that leaves goes, and a page change draws only its rows', () => {
   const el = host();
   const list = cells.issueList<LinkedPullRequest>(el);

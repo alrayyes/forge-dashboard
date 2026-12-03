@@ -6,6 +6,7 @@ import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import { type HeadingProps, headingLine } from './heading-line.js';
+import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';
 import PullList, {
   type PullLine,
@@ -196,25 +197,31 @@ export function createPullRows() {
       const rows = () => [...target.querySelectorAll<HTMLElement>(ROWS)];
 
       return {
-        /** Draws the list as `parts` has it, keeping the rows that stay, and
-         * puts their moving nodes where `layout` wants them. */
+        /** Draws the list as `parts` has it, keeping the rows that stay and the
+         * focus, and puts their moving nodes where `layout` wants them. */
         draw(parts: PullPart<T>[], layout: RowLayout) {
-          for (const row of rows()) empty(row);
-          list.draw(parts.map(lineFor));
-          // By key and not by place: should the update not have run, nothing
-          // built for one row goes into another.
-          const said = new Map<string, Filled<T>[]>();
-          for (const part of parts) {
-            if (part.kind === 'heading') continue;
-            for (const member of part.kind === 'row' ? [part] : part.members) {
-              const key = member.row.rowKey;
-              said.set(key, [...(said.get(key) ?? []), member]);
+          // Around all of it: putting the moved nodes back and where they
+          // go can take the focus off them too.
+          keepingFocus(target, () => {
+            for (const row of rows()) empty(row);
+            list.draw(parts.map(lineFor));
+            // By key and not by place: should the update not have run, nothing
+            // built for one row goes into another.
+            const said = new Map<string, Filled<T>[]>();
+            for (const part of parts) {
+              if (part.kind === 'heading') continue;
+              for (const member of part.kind === 'row'
+                ? [part]
+                : part.members) {
+                const key = member.row.rowKey;
+                said.set(key, [...(said.get(key) ?? []), member]);
+              }
             }
-          }
-          for (const row of rows()) {
-            const next = said.get(row.dataset.prKey ?? '')?.shift();
-            if (next !== undefined) fill(row, next, layout, listenBadges);
-          }
+            for (const row of rows()) {
+              const next = said.get(row.dataset.prKey ?? '')?.shift();
+              if (next !== undefined) fill(row, next, layout, listenBadges);
+            }
+          });
         },
         destroy: list.destroy,
       };
