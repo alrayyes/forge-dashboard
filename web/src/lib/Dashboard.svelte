@@ -93,7 +93,7 @@
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
-  import { HeldPicks } from "#lib/features/filters/index.js";
+  import { AutoMergeSegment, HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
@@ -10587,26 +10587,7 @@
   >
     {@render pillGroups(false)}
     {#if pullsView}
-      <div class="segment am-group" role="group" aria-label="Auto-merge">
-        <span class="am-label" aria-hidden="true">Auto-merge</span>
-        <button type="button" data-am="any" aria-pressed="true">Any</button>
-        <button
-          type="button"
-          data-am="on"
-          aria-label="Auto-merge on"
-          aria-pressed="false"
-        >
-          On
-        </button>
-        <button
-          type="button"
-          data-am="off"
-          aria-label="Auto-merge off"
-          aria-pressed="false"
-        >
-          Off
-        </button>
-      </div>
+      <AutoMergeSegment />
     {/if}
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
@@ -10655,30 +10636,7 @@
     <div class="filter-controls" id="filter-controls">
       {@render pillGroups(true)}
       {#if pullsView}
-        <div
-          class="segment am-group sheet-only"
-          role="group"
-          aria-label="Auto-merge"
-        >
-          <span class="am-label" aria-hidden="true">Auto-merge</span>
-          <button type="button" data-am="any" aria-pressed="true">Any</button>
-          <button
-            type="button"
-            data-am="on"
-            aria-label="Auto-merge on"
-            aria-pressed="false"
-          >
-            On
-          </button>
-          <button
-            type="button"
-            data-am="off"
-            aria-label="Auto-merge off"
-            aria-pressed="false"
-          >
-            Off
-          </button>
-        </div>
+        <AutoMergeSegment sheet />
         <button
           type="button"
           class="drafts-toggle"
