@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -25,6 +26,8 @@ type countingHeadServer struct {
 	// rerunAtRead, once, is what the check runs are by the time they are read:
 	// a rerun that started after the list query.
 	rerunAtRead []map[string]any
+	// statusesAtRead, once, is what the statuses are by the time they are read.
+	statusesAtRead []map[string]any
 	// reversed turns round the order the counts are listed in. A read by commit
 	// lists them the other way round from the list query.
 	reversed bool
@@ -112,10 +115,17 @@ func (s *countingHeadServer) start(t *testing.T) *github.Client {
 			// name and state of a status.
 			assert.Contains(t, body.Query, "workflowRun")
 			assert.Contains(t, body.Query, "... on StatusContext { context state }")
+			// The counts that say whether the answer may be kept.
+			assert.Contains(t, body.Query, "checkRunCountsByState { state count }")
+			assert.Contains(t, body.Query, "statusContextCountsByState { state count }")
 			nodes := s.contexts()
 			if s.rerunAtRead != nil {
 				nodes = append(append([]map[string]any{}, s.rerunAtRead...), s.statuses...)
 				s.rerunAtRead = nil
+			}
+			if s.statusesAtRead != nil {
+				nodes = append(append([]map[string]any{}, s.jobs...), s.statusesAtRead...)
+				s.statusesAtRead = nil
 			}
 			writeJSON(t, w, map[string]any{"data": map[string]any{
 				"nodes": []map[string]any{commitNode("C_head", nodes, !s.reversed)},
@@ -229,6 +239,24 @@ func TestPullRequestRow_AHeadsChecksAreReadOnce(t *testing.T) {
 		assert.EqualValues(t, 2, srv.reads.Load())
 	})
 
+	t.Run("again after a read where only the status counts had moved on", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHead()
+		srv.statusesAtRead = []map[string]any{statusContextNode("build", "PENDING")}
+		client := srv.start(t)
+		fetchHead(t, client)
+
+		// The status passed again, so the list query counts what it did before.
+		pr := fetchHead(t, client)
+
+		assert.Equal(t, dashboard.CheckCounts{Passed: 1}, pr.Checks)
+		assert.EqualValues(t, 2, srv.reads.Load())
+
+		fetchHead(t, client)
+
+		assert.EqualValues(t, 2, srv.reads.Load())
+	})
+
 	t.Run("not again when GitHub lists the same counts in another order", func(t *testing.T) {
 		t.Parallel()
 		srv := repeatingHead()
@@ -305,7 +333,9 @@ type manyHeadsServer struct {
 	ids []string
 	// failFrom fails the read whose first id it is.
 	failFrom string
-	asked    [][]string
+	// refuse answers that read, when set, in place of a plain error.
+	refuse func(*testing.T, http.ResponseWriter)
+	asked  [][]string
 }
 
 func (s *manyHeadsServer) start(t *testing.T) *github.Client {
@@ -325,6 +355,11 @@ func (s *manyHeadsServer) start(t *testing.T) *github.Client {
 			}
 			s.asked = append(s.asked, ids)
 			if ids[0] == s.failFrom {
+				if s.refuse != nil {
+					s.refuse(t, w)
+
+					return
+				}
 				writeJSON(t, w, map[string]any{"errors": []map[string]any{{"message": "boom"}}})
 
 				return
@@ -370,24 +405,25 @@ func passedByNumber(t *testing.T, client *github.Client) map[int]int {
 func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	t.Parallel()
 
-	ids := make([]string, 250)
+	ids := make([]string, 100)
 	for i := range ids {
 		ids[i] = fmt.Sprintf("C_%d", i)
 	}
-	srv := &manyHeadsServer{ids: ids, failFrom: "C_100"}
+	srv := &manyHeadsServer{ids: ids, failFrom: "C_25"}
 	client := srv.start(t)
 
 	first := passedByNumber(t, client)
 
-	require.Len(t, first, 250)
+	require.Len(t, first, 100)
 	for number, passed := range first {
 		want := 1
-		if number > 100 && number <= 200 {
+		if number > 25 && number <= 50 {
 			want = 2 // its read failed, so the repeat stays counted
 		}
 		assert.Equal(t, want, passed, "pull request %d", number)
 	}
-	assert.Equal(t, [][]string{ids[:100], ids[100:200], ids[200:]}, srv.asked)
+	// GitHub answers 502 or 504 for 100 large heads in one query.
+	assert.Equal(t, [][]string{ids[:25], ids[25:50], ids[50:75], ids[75:]}, srv.asked)
 
 	srv.failFrom, srv.asked = "", nil
 	second := passedByNumber(t, client)
@@ -395,7 +431,68 @@ func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	for number, passed := range second {
 		assert.Equal(t, 1, passed, "pull request %d", number)
 	}
-	assert.Equal(t, [][]string{ids[100:200]}, srv.asked)
+	assert.Equal(t, [][]string{ids[25:50]}, srv.asked)
+}
+
+// A query sent into a limited account is only refused again.
+func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
+	t.Parallel()
+
+	refusals := map[string]func(*testing.T, http.ResponseWriter){
+		"as an error in the reply": func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
+			writeJSON(t, w, map[string]any{"errors": []map[string]any{{"type": "RATE_LIMITED", "message": "slow down"}}})
+		},
+		"as a refused request": func(_ *testing.T, w http.ResponseWriter) {
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusForbidden)
+		},
+	}
+	for name, refuse := range refusals {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ids := make([]string, 100)
+			for i := range ids {
+				ids[i] = fmt.Sprintf("C_%d", i)
+			}
+			srv := &manyHeadsServer{ids: ids, failFrom: "C_25", refuse: refuse}
+			client := srv.start(t)
+
+			first := passedByNumber(t, client)
+
+			assert.Equal(t, [][]string{ids[:25], ids[25:50]}, srv.asked)
+			assert.Equal(t, 1, first[25], "read before the refusal")
+			assert.Equal(t, 2, first[26], "refused")
+			assert.Equal(t, 2, first[100], "not asked for")
+
+			srv.failFrom, srv.asked = "", nil
+			second := passedByNumber(t, client)
+
+			assert.Equal(t, [][]string{ids[25:50], ids[50:75], ids[75:]}, srv.asked)
+			assert.Equal(t, 1, second[100])
+		})
+	}
+}
+
+// A query GitHub gave up on says nothing about the next one.
+func TestPullRequestRows_AGatewayErrorDoesNotEndTheHeadRead(t *testing.T) {
+	t.Parallel()
+	ids := make([]string, 100)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("C_%d", i)
+	}
+	srv := &manyHeadsServer{ids: ids, failFrom: "C_25", refuse: func(_ *testing.T, w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadGateway)
+	}}
+	client := srv.start(t)
+	github.SetRetryWaitForTest(client, func(time.Duration) {})
+
+	first := passedByNumber(t, client)
+
+	// The refused query is sent three times before it is given up on.
+	assert.Equal(t, [][]string{ids[:25], ids[25:50], ids[25:50], ids[25:50], ids[50:75], ids[75:]}, srv.asked)
+	assert.Equal(t, 2, first[26], "gave up on")
+	assert.Equal(t, 1, first[100], "read after it")
 }
 
 func TestPullRequestRows_AHeadTwoPullRequestsShareIsAskedForOnce(t *testing.T) {
