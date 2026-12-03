@@ -257,8 +257,9 @@ bar for saved picks the page doesn't offer goes first (`HeldPicks.svelte`): the
 page hands it the picks still held, and it keeps a line as long as its pick is
 held, so a screen reader hears only what changed. Its Clear buttons find the
 focus again themselves: the next Clear, or the note. The Insights page draws it
-with the same component. The bar's controls follow, one part at a time; they are
-still the page's.
+with the same component. The Auto-merge choice (`AutoMergeSegment.svelte`) is
+next. The bar's other controls follow, one part at a time; they are still the
+page's.
 
 ### Moves
 
