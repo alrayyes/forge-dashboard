@@ -482,27 +482,34 @@ that left. A row past the seventh keeps the pill its `runs` fold to (or the
 pill from the refresh, for a row with none) until a filter brings it into
 the first seven.
 
-`POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns the
-failed workflow runs on that same commit, only their failed jobs (on Forgejo,
-the jobs that need a failed job restart with it). On Forgejo, a run that a
-newer run of its workflow replaced on the row is left alone. The call
-answers 204 when the forge has queued them. The pipeline panel of a failed
-row offers it as `Rerun failed checks`. It has the same permission needs and the
-same reasons on a refusal as the pull request button (see
-[Pull request actions](pull-request-actions.md)). The button reads "Rerun
+`POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns only
+the failed jobs of the workflow runs on that same commit. On Forgejo the jobs
+that need a failed job restart with it, one still going after Forgejo cancels
+it, with the effect on the run's artifacts that
+[Pull request actions](pull-request-actions.md) describes. Forgejo reads a run
+with a failed job beside a running or waiting one as running or waiting, and
+one with a failed and a cancelled job as cancelled, so the jobs of those runs
+are read and the failed ones restart too. A run with no failed job isn't
+touched, nor is one that a newer run of its workflow replaced on the row. When
+one of those job lists can't be read, nothing restarts. The call answers 204
+when the forge has queued the jobs. The pipeline panel offers it as
+`Rerun failed checks` when a job it lists has failed. That includes a job in a
+Forgejo run still going: the row's pill reads Failed, from its `runs`, while
+the `status` the API sends reads `running` until the run ends. It has the same
+permission needs and the same reasons on a refusal as the pull request button
+(see [Pull request actions](pull-request-actions.md)). The button reads "Rerun
 queued" until the row's CI changes or ten minutes pass. When the row's forge
-can't be reached, or its REST rate limit is spent, the panel draws no button and
-says why in the pull request board's words. The button returns when the rate
-limit lifts, or on the first refresh that shows the forge healthy again. A queued
-note stays, with the reason after it on the same line. A failure line from an
-outage or a spent rate limit is dropped when the lock comes, since it is stale
-once the forge is back; a refusal (a missing permission, say) is kept, and
-still shows after the button returns. A Forgejo older than
-version 17 has no rerun route either, so its panel draws no button and says
-so. With several hosts of one forge kind, the button is held back only when
-every one of them would refuse it, because a row names its forge kind and not
-its host.
-The response carries each forge's health in `forges`, the same entries the
+can't be reached, or its REST rate limit is spent, the panel draws no button
+and says why in the pull request board's words. The button returns when the
+rate limit lifts, or on the first refresh that shows the forge healthy again. A
+queued note stays, with the reason after it on the same line. A failure line
+from an outage or a spent rate limit is dropped when the lock comes, since it
+is stale once the forge is back; a refusal (a missing permission, say) is kept,
+and still shows after the button returns. A Forgejo older than version 17 has
+no rerun route either, so its panel draws no button and says so. With several
+hosts of one forge kind, the button is held back only when every one of them
+would refuse it, because a row names its forge kind and not its host. The
+response carries each forge's health in `forges`, the same entries the
 dashboard serves. A branch with nothing left to rerun answers "no failed job to
 rerun on this branch" with a 409.
 

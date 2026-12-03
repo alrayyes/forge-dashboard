@@ -4173,11 +4173,15 @@ paths:
       description: |
         The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
         to rerun the failed jobs of the Actions workflow runs on the commit
-        the branch's job list shows, and nothing that passed. It
+        the branch's job list shows, and no run without a failed job. It
         answers once the forge has queued them, not when they finish, so a
         client shows a queued state and lets the next refresh carry the result.
+        On Forgejo the jobs that need a rerun job restart with it, and a run
+        that a newer run of its workflow replaced on the row is left alone.
 
-        A Main branches row offers it when its `status` is `failed`. A failed
+        The Main branches page offers it when a job of the row has failed. On
+        Forgejo that can be a job in a run still running or waiting, while the
+        row's `status` reads `running`, and this call restarts it. A failed
         check that isn't an Actions job (a third-party check, a legacy status,
         an external CI) can't be rerun here and is skipped. Refusals are an
         `ActionError`; a 409 means the branch has no failed job to rerun, or

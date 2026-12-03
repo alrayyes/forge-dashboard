@@ -586,10 +586,13 @@ lists its jobs once more before each job after the first, because Forgejo
 restarts the jobs that need a rerun job and refuses to rerun one that is
 already going again, and the job list doesn't say which jobs depend on which,
 so no rerun can be known to leave the next one alone. An instance older than
-17 gets no `POST`. On a default branch there is no pull request to find. Its
-runs are listed, and the jobs of a run listed as running are read to grade it,
-as for the Main branches row. The jobs of each cancelled run that wasn't replaced
-are then listed to see whether one failed.
+17 gets no `POST`. On a default branch there is no pull request to find and no
+statuses are read. Its runs are listed, one page of 50, and the jobs of a run
+listed as running are read to grade it, as for the Main branches row. That
+listing also says whether the run has a failed job. The jobs of each waiting or
+cancelled run that wasn't replaced are then listed to see the same, so a click
+looks into at most the 50 runs of that page, each list at most 20 pages long.
+Each run it reruns has its jobs listed and its failed ones posted as above.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,
