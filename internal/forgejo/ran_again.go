@@ -2,10 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"log/slog"
-	"net/http"
 	"slices"
 	"time"
 
@@ -115,32 +111,11 @@ func (c *Client) readRunRanAgain(ctx context.Context, owner, name string, run *g
 
 // latestRerun is when the latest attempt of a job started, and false for a job
 // on its first attempt, one no runner has picked up, or one this Forgejo has no
-// route to read. The SDK's job has neither the attempt nor the steps under the
-// names Forgejo sends, so it is decoded here.
+// route to read.
 func (c *Client) latestRerun(ctx context.Context, owner, name string, jobID int64) (time.Time, bool, error) {
-	jobPath := fmt.Sprintf("/repos/%s/%s/actions/jobs/%d", owner, name, jobID)
-	slog.Debug("forgejo request", "method", http.MethodGet, "url", jobPath)
-	body, resp, err := c.rawRequest(ctx, http.MethodGet, jobPath, nil)
-	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusNotFound {
-			c.recordRequest(ctx, http.MethodGet, jobPath, resp.StatusCode, string(dashboard.ForgeErrorNotFound))
-
-			return time.Time{}, false, nil
-		}
-
-		return time.Time{}, false, c.forgejoError(ctx, http.MethodGet, jobPath, resp, err)
-	}
-	var job struct {
-		Attempt int64 `json:"attempt"`
-		Steps   []struct {
-			Started time.Time `json:"started"`
-		} `json:"steps"`
-	}
-	if err := json.Unmarshal(body, &job); err != nil {
-		return time.Time{}, false, fmt.Errorf("forgejo: unmarshal action job response: %w", err)
-	}
-	if job.Attempt < 2 || len(job.Steps) == 0 || job.Steps[0].Started.IsZero() {
-		return time.Time{}, false, nil
+	job, found, err := c.readOneJob(ctx, owner, name, jobID)
+	if err != nil || !found || job.Attempt < 2 || len(job.Steps) == 0 || job.Steps[0].Started.IsZero() {
+		return time.Time{}, false, err
 	}
 
 	return job.Steps[0].Started, true, nil

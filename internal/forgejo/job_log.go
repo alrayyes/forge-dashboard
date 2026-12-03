@@ -169,6 +169,11 @@ func newExcerptKey(owner, name string, j *gitea.ActionWorkflowJob) excerptKey {
 	return excerptKey{key: key, finished: j.CompletedAt}
 }
 
+// finishedAt is k for a job that finished at t, which its list didn't say.
+func (k excerptKey) finishedAt(t time.Time) excerptKey {
+	return excerptKey{key: fmt.Sprintf("%s@%d", k.key, t.UnixNano()), finished: t}
+}
+
 // settled reports whether the job's log is final: it has been finished a while,
 // since a read just after the finish may have missed lines the runner had yet
 // to flush.

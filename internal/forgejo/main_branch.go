@@ -133,7 +133,9 @@ func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string
 	jobs, cut := c.runJobs(ctx, ref, runs)
 	runs = shownBranchRuns(runs, jobs, cut)
 	checks := branchChecks(runs, jobs)
-	c.rememberFailedJobs(owner, name, checks, jobExcerptKeys(ref, jobs))
+	keys := jobExcerptKeys(ref, jobs)
+	c.addJobTimes(ctx, owner, name, checks, keys)
+	c.rememberFailedJobs(owner, name, checks, keys)
 
 	return checks, nil
 }

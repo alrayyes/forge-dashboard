@@ -105,6 +105,8 @@ type clientState struct {
 
 	// finishedJobs keeps the job list of each finished run (see finishedJobs).
 	finishedJobs *finishedJobs
+	// jobTimes keeps the times of finished job attempts (see addJobTimes).
+	jobTimes *jobTimes
 
 	// advisoryScanner, when set, makes ReadMainBranch fill a row's
 	// advisories from the default branch's lockfiles; advisories remembers
@@ -200,6 +202,7 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 		conflicts:      newConflictTracker(),
 		upToDate:       &dashboard.UpToDateRuleCache{},
 		finishedJobs:   newFinishedJobs(maxFinishedJobs),
+		jobTimes:       newJobTimes(maxJobTimes),
 		excerpts:       newExcerptCache(maxExcerpts),
 		excerptTimeout: dashboard.ExcerptReadTimeout,
 		advisories:     newAdvisoryCache(),
@@ -2293,6 +2296,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		checks = append(checks, jobChecks...)
 		probes = append(probes, jobProbes...)
 	}
+	c.addJobTimes(ctx, owner, name, checks, excerptKeys)
 	c.rememberFailedJobs(owner, name, checks, excerptKeys)
 	checks, probes = withUnjobbedStatuses(statuses, checks, probes)
 

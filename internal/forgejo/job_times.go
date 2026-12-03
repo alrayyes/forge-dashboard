@@ -1,0 +1,212 @@
+package forgejo
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+)
+
+// Forgejo's job list names no times. Only the route that reads one job has them,
+// as the start and stop of its latest attempt's steps, so a checks list reads
+// them there for its finished jobs. A finished attempt never changes, so each is
+// read once and kept.
+const (
+	// maxJobTimeReads caps the jobs one checks list reads for their times. The
+	// rest are read by later lists, since what was read is kept.
+	maxJobTimeReads = 20
+	// jobTimeBudget caps how long those reads may hold up the list.
+	jobTimeBudget = 5 * time.Second
+	// maxJobTimes caps how many attempts' times are kept.
+	maxJobTimes = 5000
+)
+
+// oneJob is a job as the one-job route sends it. The SDK has no call for the
+// route, and reads neither "attempt" nor the steps' "started" and "stopped".
+type oneJob struct {
+	Attempt int64  `json:"attempt"`
+	Status  string `json:"status"`
+	Steps   []struct {
+		Started time.Time `json:"started"`
+		Stopped time.Time `json:"stopped"`
+	} `json:"steps"`
+}
+
+// attemptTimes is when an attempt of a job started and stopped. Both are zero
+// for one that finished without running.
+type attemptTimes struct{ started, stopped time.Time }
+
+// times is the attempt's start, that of its first step, and its stop, that of
+// its last. final is false while the answer can still change. A finished job
+// has no steps when no runner picked the attempt up, and never will.
+func (j oneJob) times() (t attemptTimes, final bool) {
+	if !finishedJob(checkStateFromWorkflowStatus(j.Status)) {
+		return attemptTimes{}, false
+	}
+	if len(j.Steps) == 0 {
+		return attemptTimes{}, true
+	}
+	t = attemptTimes{started: j.Steps[0].Started, stopped: j.Steps[len(j.Steps)-1].Stopped}
+	if t.stopped.IsZero() {
+		return attemptTimes{}, false
+	}
+
+	return t, true
+}
+
+// finishedJob reports whether a job in state is over and may have run. A
+// skipped job never runs.
+func finishedJob(state dashboard.CheckState) bool {
+	return slices.Contains([]dashboard.CheckState{dashboard.CheckSuccess, dashboard.CheckFailure, dashboard.CheckCancelled}, state)
+}
+
+// jobTimes keeps the times of finished attempts. It is safe for use by several
+// goroutines.
+type jobTimes struct {
+	mu   sync.Mutex
+	kept *lru[attemptTimes]
+}
+
+func newJobTimes(limit int) *jobTimes {
+	return &jobTimes{kept: newLRU[attemptTimes](limit)}
+}
+
+func attemptName(owner, name string, id, attempt int64) string {
+	return fmt.Sprintf("%s.%d", jobKeyName(owner, name, id), attempt)
+}
+
+func (t *jobTimes) get(key string) (attemptTimes, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.kept.get(key)
+}
+
+// keep notes what job answered for job id of owner/name, if that is final.
+func (t *jobTimes) keep(owner, name string, id int64, job oneJob) {
+	times, final := job.times()
+	if !final {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.kept.put(attemptName(owner, name, id, job.Attempt), times)
+}
+
+// readOneJob reads job id of owner/name, and false for one this Forgejo has no
+// route to read or no longer has.
+func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (oneJob, bool, error) {
+	jobPath := fmt.Sprintf("/repos/%s/%s/actions/jobs/%d", owner, name, id)
+	slog.Debug("forgejo request", "method", http.MethodGet, "url", jobPath)
+	body, resp, err := c.rawRequest(ctx, http.MethodGet, jobPath, nil)
+	if err != nil {
+		if resp != nil && resp.StatusCode == http.StatusNotFound {
+			c.recordRequest(ctx, http.MethodGet, jobPath, resp.StatusCode, string(dashboard.ForgeErrorNotFound))
+
+			return oneJob{}, false, nil
+		}
+
+		return oneJob{}, false, c.forgejoError(ctx, http.MethodGet, jobPath, resp, err)
+	}
+	var job oneJob
+	if err := json.Unmarshal(body, &job); err != nil {
+		return oneJob{}, false, fmt.Errorf("forgejo: unmarshal action job response: %w", err)
+	}
+	c.jobTimes.keep(owner, name, id, job)
+
+	return job, true, nil
+}
+
+// addJobTimes fills the start and finish of each finished check that has an
+// attempt and no finish time, and notes the finish in its job's excerpt key, so
+// the excerpt of a settled log is kept. Failed jobs are read first. The times
+// are extra: a read that fails ends the reads for this list, and the checks
+// stand without them.
+func (c *Client) addJobTimes(ctx context.Context, owner, name string, checks []dashboard.Check, keys map[int64]excerptKey) {
+	ctx, done := context.WithTimeout(ctx, jobTimeBudget)
+	defer done()
+	reader := &jobTimeReader{client: c, owner: owner, name: name}
+	for _, i := range wantingTimes(checks) {
+		id := checks[i].JobID
+		times := reader.times(ctx, id, checks[i].RunAttempt)
+		if times.stopped.IsZero() {
+			continue
+		}
+		setTimes(&checks[i], times)
+		if k, ok := keys[id]; ok {
+			keys[id] = k.finishedAt(times.stopped)
+		}
+	}
+}
+
+// wantingTimes is the indexes of the finished checks that have an attempt and no
+// finish time, failed ones first.
+func wantingTimes(checks []dashboard.Check) []int {
+	var wanting []int
+	for i, check := range checks {
+		if check.JobID != 0 && check.RunAttempt != 0 && check.CompletedAt == nil && finishedJob(check.State) {
+			wanting = append(wanting, i)
+		}
+	}
+	slices.SortStableFunc(wanting, func(a, b int) int {
+		return brokenFirst(checks[a].State) - brokenFirst(checks[b].State)
+	})
+
+	return wanting
+}
+
+// jobTimeReader answers one checks list's job times, from what is kept and
+// otherwise from the forge.
+type jobTimeReader struct {
+	client      *Client
+	owner, name string
+	reads       int
+	failed      bool
+}
+
+// times is when attempt of job id started and stopped, zero when that isn't
+// known.
+func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTimes {
+	if kept, ok := r.client.jobTimes.get(attemptName(r.owner, r.name, id, attempt)); ok {
+		return kept
+	}
+	if r.failed || r.reads == maxJobTimeReads {
+		return attemptTimes{}
+	}
+	r.reads++
+	job, found, err := r.client.readOneJob(ctx, r.owner, r.name, id)
+	if err != nil || !found {
+		slog.Debug("forgejo job times unavailable", "repo", r.owner+"/"+r.name, "job", id, "error", err)
+		r.failed = true
+
+		return attemptTimes{}
+	}
+	// A job run again since it was listed answers for another attempt.
+	if job.Attempt != attempt {
+		return attemptTimes{}
+	}
+	times, _ := job.times()
+
+	return times
+}
+
+func brokenFirst(state dashboard.CheckState) int {
+	if isBroken(state) {
+		return 0
+	}
+
+	return 1
+}
+
+func setTimes(check *dashboard.Check, times attemptTimes) {
+	if !times.started.IsZero() {
+		check.StartedAt = &times.started
+	}
+	check.CompletedAt = &times.stopped
+}

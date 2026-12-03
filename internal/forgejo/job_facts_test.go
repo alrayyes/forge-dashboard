@@ -5,10 +5,13 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -186,4 +189,230 @@ func TestJobExcerpt_AForgejoJobRunningAgainDoesNotServeItsLastAttempt(t *testing
 
 	require.NoError(t, err)
 	assert.Equal(t, "second attempt", again)
+}
+
+const (
+	jobStarted = "2026-10-10T09:01:00Z"
+	jobStopped = "2026-10-10T09:03:30Z"
+)
+
+// finishedForgejoJobs is n finished jobs the one-job route has times for.
+func finishedForgejoJobs(n int, status string) *forgejoJobs {
+	f := &forgejoJobs{single: map[int]map[string]any{}}
+	for id := 1; id <= n; id++ {
+		j := forgejoJob(id, status, 1)
+		f.jobs = append(f.jobs, j)
+		f.single[id] = withSteps(j, jobStarted, jobStopped)
+	}
+
+	return f
+}
+
+func (f *forgejoJobs) readsSeen() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.reads)
+}
+
+func assertJobTimes(t *testing.T, check dashboard.Check, started, stopped string) {
+	t.Helper()
+	require.NotNil(t, check.StartedAt, check.Name)
+	require.NotNil(t, check.CompletedAt, check.Name)
+	assert.Equal(t, started, check.StartedAt.UTC().Format(time.RFC3339), check.Name)
+	assert.Equal(t, stopped, check.CompletedAt.UTC().Format(time.RFC3339), check.Name)
+}
+
+func timed(checks []dashboard.Check) int {
+	n := 0
+	for _, c := range checks {
+		if c.CompletedAt != nil {
+			n++
+		}
+	}
+
+	return n
+}
+
+func TestListChecks_AFinishedForgejoJobCarriesItsTimes(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []string{"success", "failure", "cancelled"} {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+
+			checks, err := finishedForgejoJobs(1, status).client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+			require.NoError(t, err)
+			require.Len(t, checks, 1)
+			assertJobTimes(t, checks[0], jobStarted, jobStopped)
+		})
+	}
+}
+
+func TestListDefaultBranchChecks_AFinishedForgejoJobCarriesItsTimes(t *testing.T) {
+	t.Parallel()
+
+	checks, err := finishedForgejoJobs(1, "success").client(t).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	assertJobTimes(t, checks[0], jobStarted, jobStopped)
+}
+
+func TestListChecks_AForgejoJobsTimesAreReadOncePerAttempt(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(1, "success")
+	client := f.client(t)
+	list := func() dashboard.Check {
+		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+		require.NoError(t, err)
+		require.Len(t, checks, 1)
+
+		return checks[0]
+	}
+	list()
+	assertJobTimes(t, list(), jobStarted, jobStopped)
+	assert.Len(t, f.readsSeen(), 1, "a finished attempt never changes")
+
+	again := forgejoJob(1, "success", 2)
+	f.mu.Lock()
+	f.jobs = []map[string]any{again}
+	f.single[1] = withSteps(again, "2026-10-11T10:00:00Z", "2026-10-11T10:00:09Z")
+	f.mu.Unlock()
+
+	assertJobTimes(t, list(), "2026-10-11T10:00:00Z", "2026-10-11T10:00:09Z")
+	assert.Len(t, f.readsSeen(), 2)
+}
+
+func TestListChecks_AForgejoJobThatHasNotFinishedOrNeverRanCostsNoRead(t *testing.T) {
+	t.Parallel()
+
+	f := &forgejoJobs{jobs: []map[string]any{
+		forgejoJob(1, "running", 1), forgejoJob(2, "waiting", 2), forgejoJob(3, "skipped", 0), forgejoJob(4, "cancelled", 0),
+	}}
+
+	checks, err := f.client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.Len(t, checks, 4)
+	assert.Zero(t, timed(checks))
+	assert.Empty(t, f.readsSeen())
+}
+
+func TestListChecks_AForgejoJobsTimesAreLeftOffWhenTheOneJobRouteAnswersSomethingElse(t *testing.T) {
+	t.Parallel()
+
+	listed := forgejoJob(1, "success", 1)
+	for name, single := range map[string]map[string]any{
+		"run again since the listing": withSteps(forgejoJob(1, "success", 2), jobStarted, jobStopped),
+		"no stop time yet":            withSteps(listed, jobStarted, ""),
+		"running again":               withSteps(forgejoJob(1, "running", 1), jobStarted, jobStopped),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := &forgejoJobs{jobs: []map[string]any{listed}, single: map[int]map[string]any{1: single}}
+			client := f.client(t)
+
+			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+			require.NoError(t, err)
+			_, err = client.ListChecks(t.Context(), "alrayyes", "a", 5)
+			require.NoError(t, err)
+
+			require.Len(t, checks, 1)
+			assert.Nil(t, checks[0].CompletedAt)
+			assert.Len(t, f.readsSeen(), 2, "nothing is kept, so it is asked for again")
+		})
+	}
+}
+
+func TestListChecks_AForgejoJobThatFinishedWithNoStepsIsAskedOnce(t *testing.T) {
+	t.Parallel()
+
+	// A cancelled job whose latest attempt no runner picked up has no steps,
+	// and a finished attempt gains none.
+	listed := forgejoJob(1, "cancelled", 2)
+	f := &forgejoJobs{jobs: []map[string]any{listed}, single: map[int]map[string]any{1: listed}}
+	client := f.client(t)
+
+	for range 2 {
+		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+		require.NoError(t, err)
+		require.Len(t, checks, 1)
+		assert.Nil(t, checks[0].CompletedAt)
+	}
+	assert.Len(t, f.readsSeen(), 1)
+}
+
+func TestListChecks_ReadsTheTimesOfAtMostTwentyForgejoJobsAListing(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(25, "success")
+	client := f.client(t)
+	list := func() []dashboard.Check {
+		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+		require.NoError(t, err)
+
+		return checks
+	}
+
+	assert.Equal(t, 20, timed(list()))
+	assert.Len(t, f.readsSeen(), 20)
+	assert.Equal(t, 25, timed(list()), "what was read is kept, so the next listing reads the rest")
+	assert.Len(t, f.readsSeen(), 25)
+}
+
+func TestListChecks_ReadsAFailedForgejoJobsTimesFirst(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(25, "success")
+	f.jobs[24]["status"] = "failure"
+	f.single[25] = withSteps(f.jobs[24], jobStarted, jobStopped)
+
+	_, err := f.client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.NotEmpty(t, f.readsSeen())
+	assert.Equal(t, 25, f.readsSeen()[0])
+}
+
+func TestListChecks_AFailedJobTimeReadStillListsTheChecksAndAsksNoMore(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusNotFound, http.StatusForbidden, http.StatusTooManyRequests, http.StatusInternalServerError} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			t.Parallel()
+
+			f := finishedForgejoJobs(3, "success")
+			f.singleStatus = status
+
+			checks, err := f.client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+			require.NoError(t, err)
+			require.Len(t, checks, 3)
+			assert.Zero(t, timed(checks))
+			assert.Len(t, f.readsSeen(), 1)
+		})
+	}
+}
+
+func TestJobExcerpt_AForgejoJobThatFinishedLongAgoIsReadOnce(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(1, "failure")
+	f.logs = map[int]string{1: "boom\n"}
+	client := f.client(t)
+	_, err := listThenExcerpt(t, client, "a", 1)
+	require.NoError(t, err)
+	forgejo.SetExcerptClockForTest(client, func() time.Time { return time.Now().Add(time.Hour) })
+
+	text, err := listThenExcerpt(t, client, "a", 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, "boom", text)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, 1, f.logReads, "a settled log never changes")
 }

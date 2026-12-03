@@ -193,6 +193,16 @@ dropped when the run had started before the newer one stopped. A job that is
 still going again is dropped until it fails, and a Forgejo with no route to read
 one job shows none of this.
 
+A Forgejo job list names no times either. Only the route that reads one job has
+them, as the start and stop of the latest attempt's steps, so a checks list, of
+a pull request or in a default branch's dialog, reads them there for each
+finished job that has an attempt. That fills the check's start and finish,
+which the page needs for a duration and the log caches need to keep a finished
+job's output. One list reads at most 20 jobs, failed ones first, within five
+seconds. The first read that fails ends them, and the checks are listed without
+times. What a finished attempt answered is kept, so it is read once. A running
+job has no start time, and the rows the poll reads pay for none of this.
+
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An
 older failed job goes, from the list and from a rerun, once a newer run of the
