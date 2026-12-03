@@ -64,6 +64,10 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
+- **The toolbar's forge health** is `web/src/lib/features/forge-health/`:
+  `ForgeHealthBar.svelte` draws the chips and the one live region that says each
+  forge's state, whose words are `health-announcement.ts`. The banners about a
+  forge are still drawn by the page.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

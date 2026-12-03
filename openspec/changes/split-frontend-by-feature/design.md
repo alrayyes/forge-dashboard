@@ -117,6 +117,14 @@ loses. Before a rule moves, check that no later rule of its specificity matches
 the same element and sets the same property. The Repository cell's rules had
 none.
 
+### Banners and forge health
+
+They move into `features/forge-health`, one part to a pull request. The
+toolbar's health goes first: the chips and the live region, whose text is now
+derived from the forges the chips draw. The unreachable and earlier-data
+notices, the rate limit banner with its reset timer, and the error banner are
+still built by the page.
+
 ### Rows
 
 Pull request and issue rows move bottom up, into `features/rows`. The Main

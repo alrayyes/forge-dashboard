@@ -118,3 +118,109 @@
     </div>
   {/if}
 {/each}
+
+<style>
+  /* :global(...):where(*), as in features/rows/AuthorAndTimes.svelte. The
+     tap target of the details toggle is sized in /style.css with the other
+     controls. */
+  :global(.forge-health-item):where(*) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.forge-health-error):where(*) {
+    font-size: 0.6875rem;
+    color: var(--critical);
+    max-width: 320px;
+  }
+
+  :global(.forge-health-detail):where(*) {
+    font-size: 0.6875rem;
+    color: var(--ink-3);
+    max-width: 320px;
+  }
+
+  :global(.forge-health-detail summary):where(*) {
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+
+  :global(.forge-health-detail[open] summary):where(*) {
+    margin-bottom: 2px;
+  }
+
+  :global(.forge-health):where(*) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 10px 6px 8px;
+    border-radius: 999px;
+  }
+
+  :global(.forge-health.unreachable):where(*) {
+    color: var(--critical);
+    border-color: var(--critical-bg);
+  }
+
+  :global(.forge-health.starting .pulse-dot):where(*) {
+    background: var(--ink-2);
+    animation: none;
+    box-shadow: none;
+  }
+
+  :global(.pulse-dot):where(*) {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--good);
+    box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.5);
+    animation: pulse 2.2s infinite;
+  }
+
+  :global(.forge-health.unreachable .pulse-dot):where(*) {
+    background: var(--critical);
+    animation: none;
+  }
+
+  :global(.forge-health.slow .pulse-dot):where(*) {
+    background: var(--warning);
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.pulse-dot):where(*) {
+      animation: none;
+    }
+  }
+
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.35);
+    }
+    70% {
+      box-shadow: 0 0 0 6px rgba(21, 115, 71, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(21, 115, 71, 0);
+    }
+  }
+
+  /* The header's budget text, e.g. "GH REST: 0/5,000 reqs, resets 14:32". */
+  :global(.forge-health-budget):where(*) {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  /* A forge showing its last good data after a failed refresh (#933). */
+  :global(.forge-health-stale):where(*) {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+</style>

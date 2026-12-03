@@ -308,100 +308,6 @@ header,
   flex-wrap: wrap;
 }
 
-#forge-health {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.forge-health-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.forge-health-error {
-  font-size: 0.6875rem;
-  color: var(--critical);
-  max-width: 320px;
-}
-
-.forge-health-detail {
-  font-size: 0.6875rem;
-  color: var(--ink-3);
-  max-width: 320px;
-}
-
-.forge-health-detail summary {
-  cursor: pointer;
-  color: var(--ink-2);
-}
-
-.forge-health-detail[open] summary {
-  margin-bottom: 2px;
-}
-
-.forge-health {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 6px 10px 6px 8px;
-  border-radius: 999px;
-}
-
-.forge-health.unreachable {
-  color: var(--critical);
-  border-color: var(--critical-bg);
-}
-
-.forge-health.starting .pulse-dot {
-  background: var(--ink-2);
-  animation: none;
-  box-shadow: none;
-}
-
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--good);
-  box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.5);
-  animation: pulse 2.2s infinite;
-}
-
-.forge-health.unreachable .pulse-dot {
-  background: var(--critical);
-  animation: none;
-}
-
-.forge-health.slow .pulse-dot {
-  background: var(--warning);
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse-dot {
-    animation: none;
-  }
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.35);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(21, 115, 71, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(21, 115, 71, 0);
-  }
-}
-
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -5159,20 +5065,6 @@ button.pipeline-check-link:disabled {
 .group-callout a {
   color: var(--accent);
   text-decoration: underline;
-}
-
-/* The header's budget text, e.g. "GH REST: 0/5,000 reqs, resets 14:32". */
-.forge-health-budget {
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
-/* A forge showing its last good data after a failed refresh (#933). */
-.forge-health-stale {
-  font-size: 0.75rem;
-  color: var(--ink-2);
 }
 
 /* ---- Stacked pull requests (#861) ----
