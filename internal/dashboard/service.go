@@ -339,7 +339,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {
-		agg.EnableAutoUpdateBranch(s.autoUpdateBranchLister)
+		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))
 	}
 	if s.autoMergeStore != nil {
 		agg.EnableAutoMerge(scopeAutoMerge(s.autoMergeStore, sources))
