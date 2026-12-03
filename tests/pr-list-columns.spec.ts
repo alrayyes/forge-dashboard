@@ -832,3 +832,73 @@ test('the repository column grows to the longest name and stops there', async ({
   expect(short.width).toBeCloseTo(longest.width, 0);
   expect(longest.spare).toBeLessThanOrEqual(3);
 });
+
+// The two lengths the list hands CSS (own-columns-fit.ts).
+function needs(page: Page) {
+  return page.locator('#pr-rows').evaluate((list: HTMLElement) => ({
+    repo: Number.parseFloat(list.style.getPropertyValue('--repo-need')),
+    ci: Number.parseFloat(list.style.getPropertyValue('--ci-need')),
+  }));
+}
+
+test('a long CI pill on a row with both columns leaves the other rows alone', async ({
+  page,
+}) => {
+  // A failing row draws no Merge, so Close fills its action column.
+  const filled = {
+    ...COMMENTS,
+    allowedActions: [{ action: 'close', primary: true }],
+  };
+  const full = pr(54, 'Full', filled);
+  await open(page, 1280, [full, BARE]);
+  const bare = async () => named(await measure(page), 'Bare').lefts;
+  const before = await bare();
+  const length = (await needs(page)).ci;
+
+  await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.ci-pill'),
+  ).toContainText('119');
+  // A frame for the refit.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => done(null))),
+  );
+
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.row-action'),
+  ).toBeVisible();
+  expect((await needs(page)).ci).toBe(length);
+  expect(await bare()).toEqual(before);
+});
+
+test('both lengths follow a pill that changes in place and a resize', async ({
+  page,
+}) => {
+  const action = pr(62, 'Action only, short pill', {});
+  await open(page, 1280, [BARE, action]);
+  const before = await needs(page);
+
+  await push(page, [
+    pr(52, 'Bare', { allowedActions: [], ...LONG_PILL }),
+    action,
+  ]);
+  await expect
+    .poll(async () => (await needs(page)).ci)
+    .toBeGreaterThan(before.ci + 100);
+  const long = await needs(page);
+  // A cut name and a whole one are a pixel or two apart in the measure.
+  expect(Math.abs(long.repo - before.repo)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await expect.poll(async () => misaligned(await measure(page))).toEqual([]);
+  expect(await needs(page)).toEqual(long);
+
+  // Larger text makes both longer, and only the list's size says so.
+  await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
+  await expect
+    .poll(async () => (await needs(page)).repo)
+    .toBeGreaterThan(long.repo + 20);
+  await expect
+    .poll(async () => (await needs(page)).ci)
+    .toBeGreaterThan(long.ci + 5);
+});

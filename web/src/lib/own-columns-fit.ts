@@ -1,8 +1,10 @@
 // A wide-list row with an empty column is a grid of its own (#5126), so its
 // tracks can't take their size from the other rows. This measures what the
-// whole list needs and hands CSS two lengths, so those rows line up: the
-// widest repository cell with its name whole, and the widest CI status on one
-// line. CSS decides how much of each a row has room for.
+// list needs and hands CSS two lengths, so those rows line up: the widest
+// repository cell with its name whole, from every pull request row, and the
+// widest CI status on one line, from the rows that are grids of their own
+// (CSS marks them with --own-grid). CSS decides how much of each a row has
+// room for.
 
 export function fitOwnColumns(list: HTMLElement): void {
   const rows = '.row:not(.issue-row)';
@@ -14,9 +16,11 @@ export function fitOwnColumns(list: HTMLElement): void {
       return name.getBoundingClientRect().left - repo.left + name.scrollWidth;
     },
   );
-  const states = Array.from(
-    list.querySelectorAll<HTMLElement>(`${rows} .state-group`),
-  );
+  const states = Array.from(list.querySelectorAll<HTMLElement>(rows))
+    .filter((row) => getComputedStyle(row).getPropertyValue('--own-grid'))
+    .flatMap((row) =>
+      Array.from(row.querySelectorAll<HTMLElement>('.state-group')),
+    );
   // All the writes, then all the reads, so the list is laid out once.
   for (const state of states) state.style.width = 'max-content';
   const widths = states.map((state) => state.getBoundingClientRect().width);

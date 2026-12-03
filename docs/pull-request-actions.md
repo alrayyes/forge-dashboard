@@ -395,10 +395,12 @@ to the arrow and its repository name and title take what is freed. The
 repository column grows until the longest name in the list is whole, up to the
 same cap as a wide list's, and the title gets the rest. That row no longer lines
 up with rows that fill those columns, but rows that fill the same columns do:
-the CI column is as wide as the longest CI pill in the list, as far as the name
-and a 200px title leave room, and past that the pill wraps. A live update that
-empties or fills a column moves that row's pills across and no other row's. A
-row with a waiting chip, a note or an armed auto-merge keeps the list's columns.
+the CI column is as wide as the longest CI pill among the rows with an empty
+column, as far as the name and a 200px title leave room, and past that the pill
+wraps. A live update that empties or fills a column moves that row's pills
+across. It moves no other row's unless it also changes which CI pill is the
+longest among those rows, or the longest repository name. A row with a waiting
+chip, a note or an armed auto-merge keeps the list's columns.
 A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
 the title, so a row that has one is taller and its pills stay centred on the

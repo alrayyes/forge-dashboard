@@ -1423,12 +1423,12 @@ section.board {
        the row's own content. The list measures what it needs instead
        (own-columns-fit.ts). The repository track grows to --repo-need, the
        longest name, up to the cap, and the CI track to --ci-need, the longest
-       CI status, as far as that and a 200px title leave room, after which the
-       pill wraps. Both are less what a stacked row is indented by. A row with
-       a wait chip, a note, an approve link or an armed auto-merge keeps the
-       shared tracks: they lay those out on lines of their own that span them.
-       Which tracks a row has is still CSS alone, so a live update that fills
-       or empties a column moves that row alone, with no change to the DOM. */
+       CI status among these rows, as far as that and a 200px title leave
+       room, after which the pill wraps. Both are less what a stacked row is
+       indented by. A row with a wait chip, a note, an approve link or an armed
+       auto-merge keeps the shared tracks: they lay those out on lines of their
+       own that span them. Which tracks a row has is still CSS alone, with no
+       change to the DOM. */
     #pr-rows .stack-member > .row {
       --own-border: 2px;
     }
@@ -1473,6 +1473,14 @@ section.board {
       --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
       & > .go {
         grid-column: -2 / -1;
+      }
+      /* The rows that are grids of their own, for own-columns-fit.ts. */
+      &:not(
+          :has(> .row-meta > .status-cell > .status-flags):has(
+            > .row-meta > .status-cell > .row-action-bar:not(:empty)
+          )
+        ) {
+        --own-grid: 1;
       }
       /* No action: the floor that keeps the action column's width goes too. */
       &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
