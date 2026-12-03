@@ -50,12 +50,12 @@ async function mockDashboard(
   );
 }
 
-const branch = (forge: string, name: string) => ({
+const branch = (forge: string, name: string, status = 'passed') => ({
   forge,
   fullName: `demo/${name}`,
   url: `https://example.com/demo/${name}`,
   branch: 'main',
-  status: 'passed',
+  status,
   commit: {
     sha: 'd98f3c2',
     subject: 'fix: a change',
@@ -326,25 +326,60 @@ test.describe('branches: polling only', () => {
     });
   }
 
-  test('Show only these narrows the list, Clear filters undoes it, axe is clean', async ({
+  test('Show only these narrows the list and the chip counts, Clear filters undoes it, axe is clean', async ({
     page,
   }) => {
-    await mockDashboard(page, REPOS);
+    // The header draws counts only for a snapshot that carries them; its
+    // Branches pill then reads the page's own rows.
+    const zero = { total: 0, failed: 0, running: 0, passed: 0 };
+    await mockDashboard(page, REPOS, {
+      navCounts: {
+        branches: zero,
+        pullRequests: zero,
+        issues: { total: 0 },
+        releases: zero,
+        bots: zero,
+      },
+    });
+    // The one running branch has a hook, so it isn't a polling row.
     await mockBranches(page, [
-      branch('github', 'live'),
-      branch('forgejo', 'unreachable'),
+      branch('github', 'live', 'running'),
+      branch('github', 'no-token'),
+      branch('forgejo', 'unreachable', 'failed'),
     ]);
     await page.goto('/');
     const rows = page.getByTestId('main-branch-row');
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(3);
+    const chip = (group: string, name: RegExp) =>
+      page
+        .getByRole('group', { name: group, exact: true })
+        .getByRole('button', { name });
+    await expect(chip('Status', /^All 3$/)).toBeVisible();
+    await expect(chip('Status', /^Running 1$/)).toBeVisible();
+    await expect(chip('Forge', /^GitHub 2$/)).toBeVisible();
+
     const pill = page.getByRole('button', { name: 'Show only these' });
     await pill.click();
+
     await expect(pill).toHaveAttribute('aria-pressed', 'true');
-    await expect(rows).toHaveCount(1);
-    await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(rows).toHaveCount(2);
+    await expect(chip('Status', /^All 2$/)).toBeVisible();
+    await expect(chip('Status', /^Passing 1$/)).toBeVisible();
+    await expect(chip('Status', /^Running/)).toHaveCount(0);
+    await expect(chip('Forge', /^All 2$/)).toBeVisible();
+    await expect(chip('Forge', /^GitHub 1$/)).toBeVisible();
+    await expect(chip('Forge', /^Forgejo 1$/)).toBeVisible();
+    // The header counts every branch, polling or not.
+    await expect(
+      page.locator('header nav a[href="/"] .nav-running'),
+    ).toHaveText('1');
+    await expectNoAxeViolations(page);
+    await chip('Status', /^Failing 1$/).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(rows).toHaveCount(3);
     await expect(pill).toHaveAttribute('aria-pressed', 'false');
+    await expect(chip('Status', /^All 3$/)).toBeVisible();
   });
 
   test('no notice when every repo has a hook', async ({ page }) => {

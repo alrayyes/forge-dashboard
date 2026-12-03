@@ -71,7 +71,7 @@
     sortMainBranches,
     DEFAULT_FILTER,
     duration,
-    forgeCounts,
+    chipCounts,
     offeredForges,
     offeredStatuses,
     isFiltered,
@@ -81,7 +81,6 @@
     advisoryPill,
     advisoryCoverageByForge,
     advisoryPillOpensDialog,
-    advisoryCounts,
     offeredAdvisories,
     type AdvisoryFilter,
     advisoryUnknownReason,
@@ -179,11 +178,12 @@
   $effect(() => {
     if (!pollingFilterHolds(onlyPolling, pollingCount)) onlyPolling = false;
   });
-  const visible = $derived(
-    applyFilter(branches, filter).filter(
-      (b) => !onlyPolling || pollingKeys.has(rowKey(b)),
-    ),
+  // The rows the filter bar works over: "Polling only" is a choice of its own,
+  // so the rows, the chips offered and their counts all start from these.
+  const scoped = $derived(
+    onlyPolling ? branches.filter((b) => pollingKeys.has(rowKey(b))) : branches,
   );
+  const visible = $derived(applyFilter(scoped, filter));
   // The rows to watch are chosen from the snapshot's pills, not the live ones: a
   // row whose live pill left the filter would be let go, read the snapshot
   // again, come back and flap. They are the first rows the page shows, up to
@@ -205,13 +205,12 @@
     const wanted = watchedRows;
     untrack(() => rowWatcher.set(wanted));
   });
-  const perForge = $derived(forgeCounts(branches));
+  const chips = $derived(chipCounts(scoped, filter));
   // A status or forge pill is offered only when clicking it would show
   // something, and the active one stays (#1427).
-  const statusOffered = $derived(offeredStatuses(branches, filter));
-  const forgeOffered = $derived(offeredForges(branches, filter));
-  const advisoryOffered = $derived(offeredAdvisories(branches, filter));
-  const advisoryTally = $derived(advisoryCounts(branches));
+  const statusOffered = $derived(offeredStatuses(scoped, filter));
+  const forgeOffered = $derived(offeredForges(scoped, filter));
+  const advisoryOffered = $derived(offeredAdvisories(scoped, filter));
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
   const advisoryStateByForge = $derived(advisoryCoverageByForge(branches));
@@ -234,11 +233,11 @@
       .filter((s): s is string => !!s)
       .sort()[0] ?? null,
   );
-  // The server sends rows and no tally: the chips below and the nav pill read
-  // this one count of them.
+  // The server sends rows and no tally: the nav pill and the page's empty and
+  // all-green states count every branch, whatever the filter (#5540).
   const counts = $derived(countMainBranches(branches));
   const allGreen = $derived(counts.total > 0 && counts.passed === counts.total);
-  // The pill in the header is the same tally as the chips below it, and moves
+  // The pill in the header folds the same rows as the chips below it, and moves
   // with them when the open dialog's jobs do. The write reads the pill's own
   // state, so it is untracked: otherwise it would run again on its own write.
   $effect(() => {
@@ -1133,14 +1132,14 @@
       <div class="mb-bar">
         <StatusPills
           offered={statusOffered}
-          {counts}
+          counts={chips.status}
           status={filter.status}
           onselect={setStatus}
         />
         <FilterGroup label="Forge" id="mb-forge">
           <FilterPill
             pressed={filter.forge === "all"}
-            count={counts.total}
+            count={chips.forge.all}
             onclick={() => setForge("all")}
           >
             All
@@ -1148,7 +1147,7 @@
           {#each forgeIds().filter((f) => forgeOffered.has(f)) as forge (forge)}
             <FilterPill
               pressed={filter.forge === forge}
-              count={perForge[forge]}
+              count={chips.forge[forge]}
               onclick={() => setForge(forge)}
             >
               {forgeLabelOf(forge)}
@@ -1159,7 +1158,7 @@
           <FilterGroup label="Advisories" id="mb-advisories">
             <FilterPill
               pressed={filter.advisories === "all"}
-              count={counts.total}
+              count={chips.advisories.all}
               onclick={() => setAdvisories("all")}
             >
               Any
@@ -1168,17 +1167,17 @@
               {#if advisoryOffered.has(key)}
                 <FilterPill
                   pressed={filter.advisories === key}
-                  count={advisoryTally[key]}
+                  count={chips.advisories[key]}
                   onclick={() => setAdvisories(key)}
                 >
                   {label}
                 </FilterPill>
               {/if}
             {/each}
-            {#if advisoryTally.unknown > 0}
+            {#if chips.advisories.unknown > 0}
               <span class="mb-left-out" data-testid="advisory-filter-unknown">
-                {advisoryTally.unknown}
-                {advisoryTally.unknown === 1
+                {chips.advisories.unknown}
+                {chips.advisories.unknown === 1
                   ? "branch with unknown advisories is"
                   : "branches with unknown advisories are"} in neither choice
               </span>

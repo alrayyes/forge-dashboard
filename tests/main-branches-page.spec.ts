@@ -407,12 +407,12 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await pill(page, /^Failing \d/).click();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('infra/homelab');
-    await pill(page, /^All 6$/)
+    // Each group counts what the other one keeps (#5540): status All is
+    // Forgejo's two rows, forge All the two failing ones.
+    await pill(page, /^All 2$/)
       .first()
       .click();
-    await pill(page, /^All 6$/)
-      .last()
-      .click();
+    await pill(page, /^All 6$/).click();
     await page.getByRole('searchbox', { name: /search/i }).fill('billing');
     await expect(rows(page)).toHaveCount(1);
     // The search reaches the server 500 ms after the last key. A reload before

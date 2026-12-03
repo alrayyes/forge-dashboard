@@ -94,19 +94,28 @@ and the 12 pixels around it count toward the tap, 44 in all. In forced-colours
 mode a pressed pill gets a thick border. The status pills (All, Failing,
 Passing, Running, Cancelled, Waiting for approval, Unknown, No pipeline) keep
 their filter names, like the quick pills on the pull request board, and carry a
-count the page works out from the rows it lists.
-The Branches item in the navigation draws the same counts, the unknown ones with
-the question-mark glyph and an "unknown" in its spoken name. A pill, and
-each forge in its group, is offered only when a row would show under it, given
-the search and the other pill, so none leads to an empty list; the one that is
-active always stays, so it can be cleared. The forge group and a search box
-narrow the list further; search matches the repo, branch, commit, author, and
-failing job names. Once the box holds text, a **Clear search** button appears
-inside it, and Escape with focus inside the box does the same: both empty the
-search alone, leave the other filters as they are, and keep focus inside the box.
-On a phone the button is a 44px target. The filter is saved with the other
-pages' filters, in the shared filter cookie and in the copy on the server, so it
-is still set after a reload and in another browser.
+count the page works out from its rows.
+
+A pill's count is the number of rows choosing it would show. So the status
+pills count what the forge, the advisories choice, the search and **Polling
+only** keep, "All" included, and the forge and advisories pills do the same
+with the others. A group's own choice never narrows its own counts, so you can
+still see what switching would show. The line about branches left out of both
+advisories choices counts the same way.
+
+The Branches item in the navigation draws the status counts over every branch,
+whatever the filter, the unknown ones with the question-mark glyph and an
+"unknown" in its spoken name. A pill, and each forge in its group, is offered
+only when a row would show under it, given the search and the other pills, so
+none leads to an empty list; the one that is active always stays, so it can be
+cleared. The forge group and a search box narrow the list further; search
+matches the repo, branch, commit, author, and failing job names. Once the box
+holds text, a **Clear search** button appears inside it, and Escape with focus
+inside the box does the same: both empty the search alone, leave the other
+filters as they are, and keep focus inside the box. On a phone the button is a
+44px target. The filter is saved with the other pages' filters, in the shared
+filter cookie and in the copy on the server, so it is still set after a reload
+and in another browser.
 
 An advisories group (Any, Has advisories, No advisories) has its own row under
 the forge group once some row has an answer, and follows the same rule: a choice

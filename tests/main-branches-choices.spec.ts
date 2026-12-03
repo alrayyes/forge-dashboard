@@ -5,8 +5,10 @@ import { test } from './server-fixture';
 
 // #1427: the Branches page offers a status or forge pill only when clicking
 // it would show something, and keeps the one that is active so it can be
-// cleared. The counts on the pills stay what they were.
+// cleared.
 // https://github.com/alrayyes/forge-dashboard/issues/1427
+// #5540: each pill counts the rows the other filters keep.
+// https://github.com/alrayyes/forge-dashboard/issues/5540
 
 // The pills are saved with the account (#1620). The server fixture resets the
 // database before each test, so a pill one test clicks isn't there for the next.
@@ -211,6 +213,45 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     // One failing branch on each forge.
     await expect(pill(page, /^Forgejo/)).toBeVisible();
     await expect(pill(page, /^GitHub/)).toBeVisible();
+  });
+
+  test('the status counts follow the chosen forge and match the rows (#5540)', async ({
+    page,
+  }) => {
+    await open(MIXED);
+    await serve(page);
+    await page.goto('/');
+    await expect(page.getByTestId('main-branch-row')).toHaveCount(6);
+    const statuses = page.getByRole('group', { name: 'Status', exact: true });
+    const status = (name: RegExp) => statuses.getByRole('button', { name });
+    const navFailed = page.locator('header nav a[href="/"] .nav-failed');
+    await expect(status(/^Failing 2$/)).toBeVisible();
+
+    await forgePill(page, /^Forgejo 2$/).click();
+
+    await expect(status(/^All 2$/)).toBeVisible();
+    await expect(forgePill(page, /^All 6$/)).toBeVisible();
+    // The header counts every branch, whatever the filter.
+    await expect(navFailed).toHaveText('2');
+    for (const [name, rows] of [
+      [/^Failing 1$/, 1],
+      [/^No pipeline 1$/, 1],
+      [/^All 2$/, 2],
+    ] as const) {
+      await status(name).click();
+      await expect(page.getByTestId('main-branch-row')).toHaveCount(rows);
+    }
+
+    await status(/^Failing 1$/).click();
+    // One failing branch on each forge, and the choice made leaves it so.
+    await expect(forgePill(page, /^All 2$/)).toBeVisible();
+    await expect(forgePill(page, /^GitHub 1$/)).toBeVisible();
+    await expect(forgePill(page, /^Forgejo 1$/)).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('the active pill stays offered after a reload that finds nothing for it', async ({

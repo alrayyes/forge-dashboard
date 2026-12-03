@@ -431,6 +431,24 @@ export function forgeCounts(branches: MainBranch[]): Record<string, number> {
   return counts;
 }
 
+// What the filter chips read (#5540): each group counts the rows the other
+// groups and the search keep, so a chip says what choosing it would show. A
+// group's own choice doesn't narrow it, and its "All" is every row of that set.
+// The nav pill is not one of these: it counts every branch.
+export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
+  const without = (group: Partial<MainBranchFilter>) =>
+    applyFilter(branches, { ...filter, ...group });
+  const forAdvisories = without({ advisories: 'all' });
+  return {
+    status: countMainBranches(without({ status: 'all' })),
+    forge: forgeCounts(without({ forge: 'all' })),
+    advisories: {
+      all: forAdvisories.length,
+      ...advisoryCounts(forAdvisories),
+    },
+  };
+}
+
 // "12 min ago", "3 h ago", "2 d ago".
 export function ago(iso: string | null, now: number = Date.now()): string {
   if (!iso) return '';

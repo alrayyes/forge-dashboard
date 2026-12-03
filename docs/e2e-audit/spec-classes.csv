@@ -162,7 +162,7 @@ main-branch-pill-counts.spec.ts,1.903,11,6,A,web/src/lib/main-branch-pill.test.t
 main-branch-release-link.spec.ts,7.494,11,5,C,,4.1
 main-branch-snapshot-runs.spec.ts,1.101,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.6
 main-branches-advisory-filter.spec.ts,3.221,7,1,C,,2.8
-main-branches-choices.spec.ts,2.419,7,1,C,,2.1
+main-branches-choices.spec.ts,2.419,8,2,C,,1.8
 main-branches-clear-filters.spec.ts,8.038,9,6,A,,2.7
 main-branches-empty-400.spec.ts,10.546,3,3,A,,0.0
 main-branches-header-400.spec.ts,6.327,3,3,A,,0.0
@@ -170,7 +170,7 @@ main-branches-live-pill-gap.spec.ts,10.577,1,1,A,,0.0
 main-branches-page.spec.ts,27.529,41,19,C,,14.8
 main-branches-refetch-on-flag.spec.ts,6.421,4,0,C,,6.4
 main-branches-server-copy.spec.ts,4.18,7,0,B,,4.2
-main-branches-stream.spec.ts,0.663,3,0,C,,0.7
+main-branches-stream.spec.ts,0.663,4,0,C,,0.7
 mentioned-tickets.spec.ts,11.687,20,13,A,,4.1
 merge-wait-chip.spec.ts,39.506,27,14,A,,19.0
 merged-pr-pill.spec.ts,11.236,12,7,A,,4.7
