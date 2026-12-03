@@ -3,9 +3,10 @@
 A pull request row's status cell: the CI pill, the attribute chip cluster, the
 link that approves a held run, the merge-state and comment pills, a stopped
 auto-merge's line, the status block, the wait chip's slot, the action bar and
-the cue for a locked Close, and the queue button. The wait slot, the bar and the
-status block's fix slot are empty here: the board still builds what goes in
-them. The cluster and
+the cue for a locked Close, and the queue button. The Renovate control is drawn
+here, in the bar or the status block's fix slot; the wait slot and the rest of
+those two are empty here, as the board still builds what goes in them. The
+cluster and
 the status block are drawn here, where a list too narrow for the one-line row
 keeps them, and place-notes.ts moves them. It is all drawn once, from plain
 values.
@@ -22,6 +23,7 @@ values.
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
+  import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
@@ -34,8 +36,12 @@ values.
     };
     /** Auto-merge is on, so the cell is laid out around its Cancel. */
     armed: boolean;
-    /** There is at least one action to put in the bar. */
+    /** The board has at least one action to put in the bar. */
     actions: boolean;
+    /** The bar's Renovate control. */
+    renovate: RenovateOffer | null;
+    /** The Renovate control that clears the status block's warning. */
+    renovateFix: RenovateOffer | null;
     /** Why Merge is blocked, said beside a stopped auto-merge (#4944). */
     blockedReason: string | null;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
@@ -65,6 +71,8 @@ values.
     item,
     armed,
     actions,
+    renovate,
+    renovateFix,
     blockedReason,
     chips,
     status,
@@ -100,6 +108,10 @@ values.
   );
 </script>
 
+{#snippet fixButton()}{#if renovateFix}<RenovateButton
+      offer={renovateFix}
+    />{/if}{/snippet}
+
 <!-- No whitespace between the nodes: the board reads the cell's text, and an
      empty slot has to match :empty. Prettier would add some. A stopped row
      with a queued action keeps its line at every width, as the queued chip
@@ -130,9 +142,10 @@ values.
         message={status.message}
         next={status.next}
         fix={status.fix}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions}<div
+        button={renovateFix ? fixButton : undefined}
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || renovate}<div
       class="row-action-bar"
-    ></div>{/if}{#if closeLock}<span
+    >{#if renovate}<RenovateButton offer={renovate} />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span

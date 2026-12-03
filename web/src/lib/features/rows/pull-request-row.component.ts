@@ -125,6 +125,8 @@ function draw(
     blockedReason: null,
     closeLock: null,
     queue: null,
+    renovate: null,
+    renovateFix: null,
     ci: {
       model: failed(),
       id: 'pipeline-trigger-x',
@@ -149,7 +151,7 @@ function draw(
       {
         kind: 'row',
         row: said,
-        built: { wait: null, actions: [], fix: null, ...built },
+        built: { wait: null, leading: [], actions: [], fix: null, ...built },
         drawn: (drawn) => handed.push(drawn),
       },
     ],
