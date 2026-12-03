@@ -128,9 +128,9 @@ func TestRerunFailedDefaultBranchChecks_ARunListedRunningWhoseJobFailedIsRerun(t
 	assert.Equal(t, []string{"101"}, s.rerunsSeen())
 }
 
-// A job list read in part can't call a run over, so the run stays running, as
-// the row has it.
-func TestRerunFailedDefaultBranchChecks_ACutShortJobListDoesNotSettleARun(t *testing.T) {
+// A job list read in part can't say a running run has no failed job, so the
+// rerun is an error and restarts nothing.
+func TestRerunFailedDefaultBranchChecks_ACutShortJobListOnARunningRunIsAnError(t *testing.T) {
 	t.Parallel()
 	s := &branchRerunServer{runs: []map[string]any{
 		workflowRun(1, 1, "ci.yaml", "failure"),
@@ -138,8 +138,10 @@ func TestRerunFailedDefaultBranchChecks_ACutShortJobListDoesNotSettleARun(t *tes
 	}}
 	s.listBody = map[int]string{2: `{"total_count":5,"jobs":[{"id":102,"name":"job-102","status":"cancelled"}]}`}
 
-	assertNothingToRerunOnBranch(t, rerunBranch(t, s.start(t)))
+	err := rerunBranch(t, s.start(t))
 
+	require.Error(t, err)
+	assert.NotEqual(t, "no failed job to rerun on this branch", dashboard.ForgeMessage(err))
 	assert.Empty(t, s.rerunsSeen())
 }
 
