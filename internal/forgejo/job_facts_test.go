@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
+	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -28,8 +30,10 @@ type forgejoJobs struct {
 	single map[int]map[string]any
 	// singleStatus makes the one-job route answer that status instead.
 	singleStatus int
-	// broken is a status the one-job route answers for a job id.
+	// broken is a status the one-job route answers for a job id, and hang the
+	// ids it never answers.
 	broken map[int]int
+	hang   map[int]bool
 	logs   map[int]string
 	run    map[string]any
 	// reads is the job ids asked for on the one-job route, in order.
@@ -71,7 +75,7 @@ func withSteps(job map[string]any, started, stopped string) map[string]any {
 	return out
 }
 
-func (f *forgejoJobs) client(t *testing.T) *forgejo.Client {
+func (f *forgejoJobs) client(t *testing.T, recorder ...requestlog.Recorder) *forgejo.Client {
 	t.Helper()
 	if f.run == nil {
 		f.run = actionRun(42, "main", "cafef00d", "failure", "2026-10-10T09:00:00Z", "2026-10-10T09:05:00Z")
@@ -97,7 +101,7 @@ func (f *forgejoJobs) client(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token", "", recorder...)
 }
 
 func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {
@@ -107,6 +111,12 @@ func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {
 		id, _ := strconv.Atoi(r.PathValue("job"))
 		f.mu.Lock()
 		f.reads = append(f.reads, id)
+		if f.hang[id] {
+			f.mu.Unlock()
+			<-r.Context().Done()
+
+			return
+		}
 		defer f.mu.Unlock()
 		body, ok := f.single[id]
 		switch {
@@ -502,6 +512,36 @@ func TestListChecks_AForgejoJobThatCannotBeReadStarvesNoOtherJob(t *testing.T) {
 			assert.Equal(t, []int{1, 2, 3, 1}, f.readsSeen())
 		})
 	}
+}
+
+// Running out of our own time says nothing about the forge, so it is not
+// recorded as a request that failed.
+func TestListChecks_RunningOutOfTimeForJobTimesIsNoForgeFailure(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(2, "failure")
+	f.hang = map[int]bool{1: true}
+	recorder := &fakeRecorder{}
+	client := f.client(t, recorder)
+	forgejo.SetJobTimeBudget(client, 200*time.Millisecond)
+
+	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.Len(t, checks, 2)
+	require.Equal(t, []int{1}, f.readsSeen())
+	for _, e := range recorder.all() {
+		if strings.HasSuffix(e.Endpoint, "/actions/jobs/1") {
+			assert.Fail(t, "the abandoned read was recorded", "outcome %q", e.Outcome)
+		}
+	}
+
+	forgejo.SetJobTimeBudget(client, 5*time.Second)
+	checks, err = client.ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, timed(checks), "the job that hung doesn't take the next list's time too")
+	assert.Equal(t, []int{1, 2}, f.readsSeen())
 }
 
 func TestJobExcerpt_AForgejoJobThatFinishedLongAgoIsReadOnce(t *testing.T) {

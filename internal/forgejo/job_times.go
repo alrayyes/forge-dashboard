@@ -31,6 +31,10 @@ const (
 	maxJobTimes = 5000
 )
 
+// errJobTimeBudget is why a list's job time reads were cut off: our own time
+// for them ran out.
+var errJobTimeBudget = errors.New("forgejo: out of time for job times")
+
 // oneJob is a job as the one-job route sends it. The SDK has no call for the
 // route, and reads neither "attempt" nor the steps' "started" and "stopped".
 type oneJob struct {
@@ -150,6 +154,10 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 	slog.Debug("forgejo request", "method", http.MethodGet, "url", jobPath)
 	body, resp, err := c.rawRequest(ctx, http.MethodGet, jobPath, nil)
 	if err != nil {
+		if gaveUp(ctx) {
+			// We stopped waiting: that is not the forge failing the request.
+			return oneJob{}, false, fmt.Errorf("forgejo: read action job: %w", err)
+		}
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			c.recordRequest(ctx, http.MethodGet, jobPath, resp.StatusCode, string(dashboard.ForgeErrorNotFound))
 
@@ -167,12 +175,18 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 	return job, true, nil
 }
 
+// gaveUp reports whether ctx ended because the caller left or a list's own time
+// for job times ran out.
+func gaveUp(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.Canceled) || errors.Is(context.Cause(ctx), errJobTimeBudget)
+}
+
 // addJobTimes fills the start and finish of each finished check that has an
 // attempt and no finish time, and notes the finish in its job's excerpt key, so
 // the excerpt of a settled log is kept. Failed jobs are read first. The times
 // are extra: the checks stand without those that can't be read.
 func (c *Client) addJobTimes(ctx context.Context, owner, name string, checks []dashboard.Check, keys map[int64]excerptKey) {
-	ctx, done := context.WithTimeout(ctx, jobTimeBudget)
+	ctx, done := context.WithTimeoutCause(ctx, c.jobTimeBudget, errJobTimeBudget)
 	defer done()
 	reader := &jobTimeReader{client: c, owner: owner, name: name}
 	for _, i := range wantingTimes(checks) {
@@ -228,7 +242,8 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 	job, found, err := r.client.readOneJob(ctx, r.owner, r.name, id)
 	if err != nil || !found {
 		slog.Debug("forgejo job times unavailable", "repo", r.owner+"/"+r.name, "job", id, "error", err)
-		// A caller that left says nothing about the job.
+		// A caller that left says nothing about the job. One that used up the
+		// list's time does.
 		if !errors.Is(ctx.Err(), context.Canceled) {
 			r.client.jobTimes.fail(key)
 		}

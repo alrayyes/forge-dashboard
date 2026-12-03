@@ -127,6 +127,8 @@ type clientState struct {
 	excerpts *excerptCache
 	// excerptTimeout bounds one job log read for an excerpt.
 	excerptTimeout time.Duration
+	// jobTimeBudget bounds the job time reads of one checks list.
+	jobTimeBudget time.Duration
 
 	// hookGaveUp remembers, by repo, the events a hook of ours still lacked
 	// after the dashboard replaced it, so a forge that can't hold them is not
@@ -205,6 +207,7 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 		jobTimes:       newJobTimes(maxJobTimes),
 		excerpts:       newExcerptCache(maxExcerpts),
 		excerptTimeout: dashboard.ExcerptReadTimeout,
+		jobTimeBudget:  jobTimeBudget,
 		advisories:     newAdvisoryCache(),
 	}}
 }
