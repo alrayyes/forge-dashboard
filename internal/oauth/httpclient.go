@@ -2,10 +2,14 @@ package oauth
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"regexp"
+	"syscall"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -60,4 +64,37 @@ func redact(err error) string {
 	// A transport error names the URL asked, which is the instance's own
 	// address and holds no secret (the secret travels in the body).
 	return "request failed"
+}
+
+// transportReason says why a request got no usable answer, in words that are
+// safe to log. Go's own error can quote the bytes it could not parse, and a
+// proxy or a hostile host can put what was sent to it in them, so none of that
+// text is kept.
+func transportReason(err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+
+	if netErr, ok := errors.AsType[net.Error](err); ok && netErr.Timeout() {
+		return "timed out"
+	}
+
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return "could not resolve the host"
+	}
+
+	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
+		return "certificate not trusted"
+	}
+
+	// The system's own fixed text, such as "connection refused".
+	if errno, ok := errors.AsType[syscall.Errno](err); ok {
+		return "network error: " + errno.Error()
+	}
+
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return "connection closed before an answer"
+	}
+
+	return "transport error or malformed answer"
 }

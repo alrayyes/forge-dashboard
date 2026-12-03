@@ -1,10 +1,12 @@
 package oauth_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
@@ -74,7 +76,8 @@ func (m *ghTokens) current() *oauth2.Token {
 type fakeGitHub struct {
 	server *httptest.Server
 	mux    *http.ServeMux
-	down   atomic.Bool // set by hangUp
+	down   atomic.Bool            // set by hangUp
+	raw    atomic.Pointer[string] // set by answerRaw
 
 	mu        sync.Mutex
 	challenge string
@@ -118,7 +121,16 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 	mux.HandleFunc("/applications/", f.grant)
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if f.down.Load() {
+			// Read first, so the client sees a close and not a reset.
+			_, _ = io.Copy(io.Discard, r.Body)
 			panic(http.ErrAbortHandler)
+		}
+		if raw := f.raw.Load(); raw != nil {
+			// Read first, so closing doesn't reset the connection.
+			_, _ = io.Copy(io.Discard, r.Body)
+			writeRaw(w, *raw)
+
+			return
 		}
 		mux.ServeHTTP(w, r)
 	}))
@@ -131,6 +143,20 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 // would. It keeps the port: a closed server's port can be taken by a parallel
 // test's server, which would then answer (#5129).
 func (f *fakeGitHub) hangUp() { f.down.Store(true) }
+
+// answerRaw makes the fake answer every request with exactly these bytes.
+func (f *fakeGitHub) answerRaw(answer string) { f.raw.Store(&answer) }
+
+// writeRaw takes the connection over and answers with exactly these bytes.
+func writeRaw(w http.ResponseWriter, answer string) {
+	conn, buf, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_, _ = buf.WriteString(answer)
+	_ = buf.Flush()
+}
 
 func (f *fakeGitHub) grant(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
@@ -544,6 +570,61 @@ func TestGitHub_Disconnect_ClosingTheDefaultTransportDoesNotLoseTheRevocation(t 
 	// Without this the test would pass having closed nothing.
 	require.Len(t, pooled, 1, "the connection never went idle")
 	require.NoError(t, <-pooled)
+}
+
+func TestGitHub_Disconnect_SaysWhyTheRevocationFailed(t *testing.T) {
+	t.Parallel()
+
+	expired, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+	t.Cleanup(cancel)
+
+	tests := map[string]struct {
+		ctx    context.Context //nolint:containedctx // the case under test is the context.
+		expiry time.Duration
+		breaks func(*fakeGitHub)
+		want   string
+	}{
+		"a refusal": {
+			breaks: func(gh *fakeGitHub) { gh.grantStatus = http.StatusBadGateway },
+			want:   "status 502",
+		},
+		"no answer": {
+			breaks: (*fakeGitHub).hangUp,
+			want:   "connection closed before an answer",
+		},
+		"out of time": {ctx: expired, want: "timed out"},
+		// A proxy or a hostile host can echo what it was sent in a broken
+		// answer, and Go's error quotes it.
+		"a broken answer": {
+			breaks: func(gh *fakeGitHub) { gh.answerRaw("HTTP/1.1 ghu-1.gh-secret\r\n\r\n") },
+			want:   "malformed answer",
+		},
+		"a refused refresh": {
+			expiry: -time.Minute,
+			breaks: func(gh *fakeGitHub) { gh.refreshFail = 1 },
+			want:   "no usable token: oauth: refresh token: status",
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			gh := newFakeGitHub(t)
+			conn, _ := linkedGitHub(t, gh, time.Now().Add(cmp.Or(tc.expiry, time.Hour)))
+			if tc.breaks != nil {
+				tc.breaks(gh)
+			}
+
+			err := conn.Disconnect(cmp.Or(tc.ctx, t.Context()))
+
+			require.ErrorIs(t, err, oauth.ErrNotRevoked)
+			for _, secret := range []string{"ghu-1", "ghr-1", "gh-secret"} {
+				assert.NotContains(t, err.Error(), secret)
+			}
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
 }
 
 func TestGitHub_Disconnect_RevokesWithAFreshTokenWhenTheStoredOneExpired(t *testing.T) {
