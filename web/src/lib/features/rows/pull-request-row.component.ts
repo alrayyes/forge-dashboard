@@ -127,6 +127,8 @@ function draw(
     queue: null,
     renovate: null,
     renovateFix: null,
+    update: null,
+    updateFix: null,
     ci: {
       model: failed(),
       id: 'pipeline-trigger-x',

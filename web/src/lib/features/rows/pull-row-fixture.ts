@@ -54,6 +54,8 @@ export function pullRow(number: number, over: Over = {}): One {
       queue: null,
       renovate: null,
       renovateFix: null,
+      update: null,
+      updateFix: null,
       chips: [{ name: 'draft', label: 'Draft' }],
       status: null,
       stack: null,
