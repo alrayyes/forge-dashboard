@@ -1338,12 +1338,13 @@ counts the cancelled runs. A real failure beside it stays Failed, and a
 cancelled run beside one still going stays Running; either way the cancelled
 runs are counted in `checks.cancelled` beside the others. The pill says how far
 the run got, drawn like the Failed, Passed and Running pills: the word
-`Cancelled`, then a passed count and a cancelled count, each with its glyph (the
-passed part is left out when nothing passed). On a phone the word goes and the
+`Cancelled`, then a count for each state that has any, each with its glyph,
+usually passed and cancelled. Skipped checks are counted apart from passed ones,
+and jobs not started have their own count. On a phone the word goes and the
 counts stay, as on a Running pill (a Passed or Failed pill on a pull request row
 keeps its word). Its accessible name reads `Cancelled 4 9: 4 passed, 9
-cancelled out of 13 checks.` The branch pill stays the word alone; the count is
-in `checks.cancelled`.
+cancelled out of 13 checks.`, where the total is every check the pill counts.
+The branch pill stays the word alone; the count is in `checks.cancelled`.
 
 On GitHub, a cancelled run that a later run replaced doesn't count at all. Two
 events a few seconds apart can start one workflow twice, and a concurrency group

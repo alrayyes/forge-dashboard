@@ -235,6 +235,58 @@ describe('ciPillModel', () => {
     expect(m.name).toBe('Cancelled 1: 1 cancelled out of 1 check.');
   });
 
+  // The counts add up to the checks the dialog lists, whatever else the run
+  // held beside the cancelled ones (#4064).
+  test('a cancelled pill draws the jobs a failed run left not started', () => {
+    const m = ciPillModel({
+      cls: 'cancelled',
+      glyph: 'cancelled',
+      word: 'Cancelled',
+      counts: {
+        passed: 1,
+        running: 0,
+        waiting: 0,
+        failed: 0,
+        cancelled: 1,
+        notStarted: 2,
+      },
+    });
+
+    expect(m.segments).toEqual([
+      { kind: 'passed', n: 1 },
+      { kind: 'notStarted', n: 2 },
+      { kind: 'cancelled', n: 1 },
+    ]);
+    expect(m.name).toBe(
+      'Cancelled 1 2 1: 1 passed, 2 not started, 1 cancelled out of 4 checks.',
+    );
+  });
+
+  test('a cancelled pill draws skipped checks apart, each counted once', () => {
+    const m = ciPillModel({
+      cls: 'cancelled',
+      glyph: 'cancelled',
+      word: 'Cancelled',
+      counts: {
+        passed: 8,
+        skipped: 2,
+        running: 0,
+        waiting: 0,
+        failed: 0,
+        cancelled: 3,
+      },
+    });
+
+    expect(m.segments).toEqual([
+      { kind: 'passed', n: 6 },
+      { kind: 'skipped', n: 2 },
+      { kind: 'cancelled', n: 3 },
+    ]);
+    expect(m.name).toBe(
+      'Cancelled 6 2 3: 6 passed, 2 skipped, 3 cancelled out of 11 checks.',
+    );
+  });
+
   test('a cancelled pill without counts stays the plain word', () => {
     const m = ciPillModel({
       cls: 'cancelled',
