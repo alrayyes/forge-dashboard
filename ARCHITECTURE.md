@@ -70,8 +70,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `UnreachableBanner.svelte` draws the banner for the forges that are down,
   which `unreachable-banner.ts` picks and words. `EarlierDataNotice.svelte`
   draws the notice about marked rows for a forge that banner doesn't cover, told
-  what by `notice-forges.ts`. The rate limit banner and the error banner are
-  still built by the page.
+  what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
+  spent or low request budget, whose alerts and words are
+  `rate-limit-banner.ts`. The timer that lifts the locks at the reset time and
+  the error banner are still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

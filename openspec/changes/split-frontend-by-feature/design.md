@@ -128,10 +128,14 @@ one element while its words change, so focus stays on Retry, and it has a fixed
 place above the earlier-data notice. Then that notice: the page hands it the
 forges the banner doesn't cover, also as a new list every second, and whether
 the banner already carries the sentence. It is drawn anew only when it has
-something else to say, as before, and has a fixed place above the banners the
-page still builds. The page flushes straight after it says any of these, since
-the board measures in the same turn. The rate limit banner with its reset
-timer, and the error banner, are still built by the page.
+something else to say, as before. Then the rate limit banner: the page hands it
+the alerts, as a new list every second so that the countdown counts. It too is
+drawn anew only when what is spoken changes, so a count or the countdown moves in
+place. The banners' places are fixed: unreachable forge, earlier data, rate
+limit, then the error banner, the one the page still builds, nearest the list.
+The page flushes straight after it says any of these, since the board measures in
+the same turn. The timer that lifts the locks at the reset time stays with the
+page, whose row actions it unlocks.
 
 ### Rows
 
