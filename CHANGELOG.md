@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.154.0](https://github.com/alrayyes/forge-dashboard/compare/v9.153.0...v9.154.0) (2026-12-03)
+
+
+### Features
+
+* **api:** say how much of a stale forge is old and when anything last read fine ([#5644](https://github.com/alrayyes/forge-dashboard/issues/5644)) ([b0dfa6a](https://github.com/alrayyes/forge-dashboard/commit/b0dfa6a8e2a56f355a611ac4d187186ff1224c33))
+
+
+### Bug Fixes
+
+* **web:** move focus to a neighbouring row when its row leaves the list ([#5642](https://github.com/alrayyes/forge-dashboard/issues/5642)) ([6f020ca](https://github.com/alrayyes/forge-dashboard/commit/6f020ca1308d1db50ff3941e0eea4f12525ccec4))
+
 ## [9.153.0](https://github.com/alrayyes/forge-dashboard/compare/v9.152.0...v9.153.0) (2026-12-03)
 
 
