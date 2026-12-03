@@ -78,7 +78,7 @@
 <style>
   /* :global(...):where(*), as in features/rows/AuthorAndTimes.svelte. Where a
      stuck banner stops below the pinned Activity control stays in style.css,
-     beside the rate limit banner's. */
+     with the rate limit banner's. */
 
   /* An unreachable forge (#1199): the same weight as the rate-limit banner,
      in the warning colour since nothing is wrong with the account. */
