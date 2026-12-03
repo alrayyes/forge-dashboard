@@ -29,6 +29,7 @@ export type {
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export type { RenovateOffer } from './RenovateButton.svelte';
+export { retrySaidBefore } from './retry-said.js';
 export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;

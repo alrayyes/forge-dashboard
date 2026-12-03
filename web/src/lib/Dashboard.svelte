@@ -194,6 +194,7 @@
     type PullRow,
     type QueueOffer,
     type RenovateOffer,
+    retrySaidBefore,
     type UpdateBranchOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
@@ -3220,13 +3221,7 @@
           (control) =>
             control.querySelector(".row-action")?.textContent === "Retry" &&
             control.querySelector(".row-action-reason")?.textContent === reason,
-        ) ||
-        before.some(
-          (other) =>
-            other?.kind === "locked" &&
-            !!other.retry &&
-            other.reason === reason,
-        );
+        ) || retrySaidBefore(reason, before);
       return said ? null : offer;
     }
 
