@@ -105,6 +105,8 @@ type clientState struct {
 
 	// finishedJobs keeps the job list of each finished run (see finishedJobs).
 	finishedJobs *finishedJobs
+	// jobTimes keeps the times of finished job attempts (see addJobTimes).
+	jobTimes *jobTimes
 
 	// advisoryScanner, when set, makes ReadMainBranch fill a row's
 	// advisories from the default branch's lockfiles; advisories remembers
@@ -125,6 +127,8 @@ type clientState struct {
 	excerpts *excerptCache
 	// excerptTimeout bounds one job log read for an excerpt.
 	excerptTimeout time.Duration
+	// jobTimeBudget bounds the job time reads of one checks list.
+	jobTimeBudget time.Duration
 
 	// hookGaveUp remembers, by repo, the events a hook of ours still lacked
 	// after the dashboard replaced it, so a forge that can't hold them is not
@@ -200,8 +204,10 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 		conflicts:      newConflictTracker(),
 		upToDate:       &dashboard.UpToDateRuleCache{},
 		finishedJobs:   newFinishedJobs(maxFinishedJobs),
+		jobTimes:       newJobTimes(maxJobTimes),
 		excerpts:       newExcerptCache(maxExcerpts),
 		excerptTimeout: dashboard.ExcerptReadTimeout,
+		jobTimeBudget:  jobTimeBudget,
 		advisories:     newAdvisoryCache(),
 	}}
 }
@@ -2204,7 +2210,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 			WaitingFor: jobWaiting(j.Status, run.Status),
 			URL:        j.HTMLURL,
 			JobID:      j.ID,
-			RunAttempt: j.RunAttempt,
+			JobAttempt: j.RunAttempt,
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
@@ -2293,6 +2299,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		checks = append(checks, jobChecks...)
 		probes = append(probes, jobProbes...)
 	}
+	c.addJobTimes(ctx, owner, name, checks, excerptKeys)
 	c.rememberFailedJobs(owner, name, checks, excerptKeys)
 	checks, probes = withUnjobbedStatuses(statuses, checks, probes)
 
@@ -2561,16 +2568,13 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 
-	var wrapped gitea.ActionWorkflowJobsResponse
-	if jsonErr := json.Unmarshal(body, &wrapped); jsonErr == nil {
-		return wrapped.Jobs, int(wrapped.TotalCount), nil
+	listed, total, err := decodeJobsPage(body)
+	if err != nil {
+		return nil, 0, err
 	}
-	var bare []*gitea.ActionWorkflowJob
-	if jsonErr := json.Unmarshal(body, &bare); jsonErr != nil {
-		return nil, 0, fmt.Errorf("forgejo: unmarshal action run jobs response: %w", jsonErr)
-	}
+	c.jobTimes.noteListed(owner, name, listed)
 
-	return bare, 0, nil
+	return sdkJobs(listed), total, nil
 }
 
 // rawRequest is a plain authenticated request against this instance,

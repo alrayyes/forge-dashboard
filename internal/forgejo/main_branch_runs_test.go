@@ -19,7 +19,7 @@ const runFactsFixture = "../../web/src/lib/testdata/main-branch-runs.json"
 func runFactsServer() *mainBranchServer {
 	job := func(id int, name, status string, attempt int) map[string]any {
 		return map[string]any{
-			"id": id, "name": name, "status": status, "run_attempt": attempt,
+			"id": id, "name": name, "status": status, "attempt": attempt,
 			"html_url":   "https://forge.example/alrayyes/a/actions/runs/1/jobs/" + name,
 			"started_at": started,
 		}
@@ -67,8 +67,8 @@ func TestReadMainBranch_SaysWhenARunsJobsAreCutShort(t *testing.T) {
 	srv := runFactsServer()
 	srv.runs = srv.runs[1:]
 	srv.jobs = map[string][]map[string]any{"1": {
-		{"id": 11, "name": "lint", "status": "success", "run_attempt": 1, "started_at": started},
-		{"id": 12, "name": "unit", "status": "success", "run_attempt": 1, "started_at": started},
+		{"id": 11, "name": "lint", "status": "success", "attempt": 1, "started_at": started},
+		{"id": 12, "name": "unit", "status": "success", "attempt": 1, "started_at": started},
 	}}
 	srv.jobsTotal = map[string]int{"1": 40}
 	client := srv.start(t)
@@ -129,7 +129,7 @@ func TestReadMainBranch_CancelledOnlyRunSendsItsConclusion(t *testing.T) {
 		commit: goodCommit(),
 		runs:   []map[string]any{actionRun(1, "main", "cafef00d", "cancelled", started, stopped)},
 		jobs: map[string][]map[string]any{
-			"1": {{"id": 11, "name": "unit", "status": "cancelled", "run_attempt": 1, "started_at": started}},
+			"1": {{"id": 11, "name": "unit", "status": "cancelled", "attempt": 1, "started_at": started}},
 		},
 	}).start(t)
 
@@ -149,7 +149,7 @@ func TestReadMainBranch_HeldJobSendsAsQueued(t *testing.T) {
 		commit: goodCommit(),
 		runs:   []map[string]any{actionRun(1, "main", "cafef00d", "running", started, unset)},
 		jobs: map[string][]map[string]any{
-			"1": {{"id": 11, "name": "deploy", "status": "blocked", "run_attempt": 1, "started_at": started}},
+			"1": {{"id": 11, "name": "deploy", "status": "blocked", "attempt": 1, "started_at": started}},
 		},
 	}).start(t)
 

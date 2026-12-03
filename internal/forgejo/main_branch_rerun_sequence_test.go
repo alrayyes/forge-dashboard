@@ -58,7 +58,7 @@ func TestReadMainBranch_ARerunSequenceMovesThePillAndTheDialogTogether(t *testin
 	attempts := func(checks []dashboard.Check) map[string]int64 {
 		out := map[string]int64{}
 		for _, c := range checks {
-			out[c.Name] = c.RunAttempt
+			out[c.Name] = c.JobAttempt
 		}
 
 		return out

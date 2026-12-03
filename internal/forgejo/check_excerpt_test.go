@@ -376,13 +376,13 @@ func TestJobExcerpt_ARerunWithTheSameFinishTimeIsReadAgain(t *testing.T) {
 
 	var calls atomic.Int32
 	logs := map[int]string{7: "first run\n"}
-	jobs := []map[string]any{{"id": 7, "name": "build", "status": "failure", "completed_at": "2026-10-10T09:05:00Z", "run_attempt": 1}}
+	jobs := []map[string]any{{"id": 7, "name": "build", "status": "failure", "completed_at": "2026-10-10T09:05:00Z", "attempt": 1}}
 	client := excerptServer(t, jobs, logs, &calls)
 
 	first, err := listThenExcerpt(t, client, "a", 7)
 	require.NoError(t, err)
 	logs[7] = "second run\n"
-	jobs[0]["run_attempt"] = 2
+	jobs[0]["attempt"] = 2
 	second, err := listThenExcerpt(t, client, "a", 7)
 	require.NoError(t, err)
 

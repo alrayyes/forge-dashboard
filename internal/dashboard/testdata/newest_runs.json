@@ -145,5 +145,26 @@
       { "name": "codecov/project", "jobConclusion": "failure" }
     ],
     "keep": ["codecov/patch@#0.0", "codecov/project@#0.0"]
+  },
+  {
+    "name": "a job rerun on its own replaces no sibling job of its run",
+    "checks": [
+      {
+        "name": "unit",
+        "runName": "ci",
+        "runNumber": 1,
+        "runId": 10,
+        "jobAttempt": 1,
+        "jobConclusion": "failure"
+      },
+      {
+        "name": "lint",
+        "runName": "ci",
+        "runNumber": 1,
+        "runId": 10,
+        "jobAttempt": 2
+      }
+    ],
+    "keep": ["unit@ci#1.0", "lint@ci#1.0"]
   }
 ]
