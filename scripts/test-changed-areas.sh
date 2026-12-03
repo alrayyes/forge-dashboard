@@ -111,7 +111,9 @@ check "go web image e2e hadolint prose api release" ".github/workflows/ci.yml"
 # Other workflows filter themselves; prettier still checks their yml.
 check "prose" ".github/workflows/prose.yml"
 check "prose" ".github/workflows/release.yml"
-check "prose" "lefthook.yml"
+# The js job runs the hook config's own tests (scripts/hook-docker.test.ts,
+# scripts/lefthook-globs.test.ts).
+check "web prose" "lefthook.yml"
 
 # Files no job reads.
 check "" "LICENSE"

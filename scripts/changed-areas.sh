@@ -79,8 +79,9 @@ while IFS= read -r path; do
     Dockerfile | Dockerfile.release | .dockerignore | .hadolint.yaml)
       image=true hadolint=true
       ;;
+    # The js job runs the tests that read the hook config.
     lefthook.yml)
-      prose=true
+      prose=true web_checks=true
       ;;
     *)
       all

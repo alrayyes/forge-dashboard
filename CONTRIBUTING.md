@@ -105,15 +105,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                      | Jobs                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                   | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`     | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
-| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                           | `dockerfile`                                                             |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh` | `prose`, `prose-tiers` (style and mechanics)                             |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                 | `api`, `api-security`                                                    |
-| `release`  | `.goreleaser.yml`                                                                                        | `goreleaser`                                                             |
+| Area       | Changes that set it                                                                                                  | Jobs                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
+| `image`    | Go, web, or Docker changes                                                                                           | `docker`, `e2e`                                                          |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                       | `dockerfile`                                                             |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`             | `prose`, `prose-tiers` (style and mechanics)                             |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                             | `api`, `api-security`                                                    |
+| `release`  | `.goreleaser.yml`                                                                                                    | `goreleaser`                                                             |
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
