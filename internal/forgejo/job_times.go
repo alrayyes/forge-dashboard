@@ -66,15 +66,19 @@ func finishedJob(state dashboard.CheckState) bool {
 	return slices.Contains([]dashboard.CheckState{dashboard.CheckSuccess, dashboard.CheckFailure, dashboard.CheckCancelled}, state)
 }
 
-// jobTimes keeps the times of finished attempts. It is safe for use by several
+// jobTimes keeps the times of finished attempts, and which attempts are not
+// worth a read: those no runner picked up. It is safe for use by several
 // goroutines.
 type jobTimes struct {
-	mu   sync.Mutex
-	kept *lru[attemptTimes]
+	mu       sync.Mutex
+	kept     *lru[attemptTimes]
+	neverRan *lru[struct{}]
 }
 
 func newJobTimes(limit int) *jobTimes {
-	return &jobTimes{kept: newLRU[attemptTimes](limit)}
+	return &jobTimes{
+		kept: newLRU[attemptTimes](limit), neverRan: newLRU[struct{}](limit),
+	}
 }
 
 func attemptName(owner, name string, id, attempt int64) string {
@@ -86,6 +90,30 @@ func (t *jobTimes) get(key string) (attemptTimes, bool) {
 	defer t.mu.Unlock()
 
 	return t.kept.get(key)
+}
+
+// noteListed notes which of the listed jobs of owner/name no runner has picked
+// up. One that has been since is forgotten.
+func (t *jobTimes) noteListed(owner, name string, listed []*listedJob) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, j := range listed {
+		key := attemptName(owner, name, j.ID, j.job().RunAttempt)
+		if j.neverRan() {
+			t.neverRan.put(key, struct{}{})
+		} else {
+			t.neverRan.remove(key)
+		}
+	}
+}
+
+// skips reports whether the attempt named key is not worth a read now.
+func (t *jobTimes) skips(key string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	_, ok := t.neverRan.get(key)
+
+	return ok
 }
 
 // keep notes what job answered for job id of owner/name, if that is final.
@@ -176,7 +204,8 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 	if kept, ok := r.client.jobTimes.get(attemptName(r.owner, r.name, id, attempt)); ok {
 		return kept
 	}
-	if r.failed || r.reads == maxJobTimeReads {
+	key := attemptName(r.owner, r.name, id, attempt)
+	if r.failed || r.reads == maxJobTimeReads || r.client.jobTimes.skips(key) {
 		return attemptTimes{}
 	}
 	r.reads++

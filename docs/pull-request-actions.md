@@ -1509,8 +1509,9 @@ or that has expired, shows without them, and keeps its link.
 On Forgejo, a failed job carries the same kind of excerpt, but no failed step.
 A finished job's start and finish come from its steps, which the list reads one
 job at a time, at most 20 jobs a list and for up to five seconds, so a long
-pipeline fills in over the next opens; a running job shows none. The checks
-list reads no log, and a failed check shows with its link. The panel then asks
+pipeline fills in over the next opens; a running job, and one that never ran,
+shows none. The checks list reads no log, and a failed check shows with its
+link. The panel then asks
 for the excerpts of the newest five failed jobs, one after another, and fills
 each in as it lands, announcing it politely to a screen reader ("Log excerpt
 loaded for test."). That is one request per failed job (retries come out of the

@@ -2565,7 +2565,13 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 
-	return decodeJobsPage(body)
+	listed, total, err := decodeJobsPage(body)
+	if err != nil {
+		return nil, 0, err
+	}
+	c.jobTimes.noteListed(owner, name, listed)
+
+	return sdkJobs(listed), total, nil
 }
 
 // rawRequest is a plain authenticated request against this instance,

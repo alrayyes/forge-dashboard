@@ -9,10 +9,17 @@ import (
 
 // listedJob is a job as a run's job list sends it. Forgejo names its attempt
 // "attempt", where the SDK's ActionWorkflowJob reads "run_attempt", which
-// Forgejo doesn't send.
+// Forgejo doesn't send, and the SDK reads no "task_id".
 type listedJob struct {
 	gitea.ActionWorkflowJob
-	Attempt int64 `json:"attempt"`
+	Attempt int64  `json:"attempt"`
+	TaskID  *int64 `json:"task_id"`
+}
+
+// neverRan reports whether no runner has picked the job's attempt up: Forgejo
+// gives it no task, or still has it blocked on the jobs it needs.
+func (j *listedJob) neverRan() bool {
+	return j.Status == "blocked" || (j.TaskID != nil && *j.TaskID == 0)
 }
 
 // job is the SDK's job with the attempt filled from Forgejo's name. Forgejo
@@ -41,18 +48,18 @@ func sdkJobs(listed []*listedJob) []*gitea.ActionWorkflowJob {
 
 // decodeJobsPage reads a page of a run's jobs, in either shape a server sends
 // it: the wrapper with its total, or the bare array, whose total is 0.
-func decodeJobsPage(body []byte) ([]*gitea.ActionWorkflowJob, int, error) {
+func decodeJobsPage(body []byte) ([]*listedJob, int, error) {
 	var wrapped struct {
 		TotalCount int64        `json:"total_count"`
 		Jobs       []*listedJob `json:"jobs"`
 	}
 	if err := json.Unmarshal(body, &wrapped); err == nil {
-		return sdkJobs(wrapped.Jobs), int(wrapped.TotalCount), nil
+		return wrapped.Jobs, int(wrapped.TotalCount), nil
 	}
 	var bare []*listedJob
 	if err := json.Unmarshal(body, &bare); err != nil {
 		return nil, 0, fmt.Errorf("forgejo: unmarshal action run jobs response: %w", err)
 	}
 
-	return sdkJobs(bare), 0, nil
+	return bare, 0, nil
 }

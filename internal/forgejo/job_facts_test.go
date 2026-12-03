@@ -37,8 +37,14 @@ type forgejoJobs struct {
 
 // forgejoJob is a job as the list route sends it.
 func forgejoJob(id int, status string, attempt int) map[string]any {
+	// A job no runner picked up has no task.
+	task := 0
+	if attempt > 0 && status != "blocked" {
+		task = 1000 + id
+	}
+
 	return map[string]any{
-		"id": id, "run_id": 42, "attempt": attempt, "name": "job-" + strconv.Itoa(id), "status": status,
+		"id": id, "run_id": 42, "attempt": attempt, "task_id": task, "name": "job-" + strconv.Itoa(id), "status": status,
 		"html_url": "https://forge.example/alrayyes/a/actions/runs/7/jobs/0/attempt/" + strconv.Itoa(max(attempt, 1)),
 	}
 }
@@ -321,14 +327,48 @@ func TestListChecks_AForgejoJobThatHasNotFinishedOrNeverRanCostsNoRead(t *testin
 
 	f := &forgejoJobs{jobs: []map[string]any{
 		forgejoJob(1, "running", 1), forgejoJob(2, "waiting", 2), forgejoJob(3, "skipped", 0), forgejoJob(4, "cancelled", 0),
+		withoutTask(forgejoJob(5, "cancelled", 1)),
 	}}
 
 	checks, err := f.client(t).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
-	require.Len(t, checks, 4)
+	require.Len(t, checks, 5)
 	assert.Zero(t, timed(checks))
 	assert.Empty(t, f.readsSeen())
+}
+
+// withoutTask is job as Forgejo lists one no runner ever picked up.
+func withoutTask(job map[string]any) map[string]any {
+	out := maps.Clone(job)
+	out["task_id"] = 0
+
+	return out
+}
+
+// Forgejo leaves the jobs that needed a failed one blocked for good. The page
+// shows them cancelled, but they never ran, so they have no times to read.
+func TestListDefaultBranchChecks_ABlockedForgejoJobCostsNoTimeRead(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(22, "success")
+	f.jobs[0] = forgejoJob(1, "failure", 1)
+	f.single[1] = withSteps(f.jobs[0], jobStarted, jobStopped)
+	for id := 2; id <= 21; id++ {
+		f.jobs[id-1] = forgejoJob(id, "blocked", 1)
+		f.single[id] = f.jobs[id-1]
+	}
+	client := f.client(t)
+
+	var checks []dashboard.Check
+	for range 3 {
+		var err error
+		checks, err = client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, []int{1, 22}, f.readsSeen())
+	assert.Equal(t, 2, timed(checks))
 }
 
 func TestListChecks_AForgejoJobsTimesAreLeftOffWhenTheOneJobRouteAnswersSomethingElse(t *testing.T) {
