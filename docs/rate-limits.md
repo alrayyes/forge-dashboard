@@ -354,11 +354,9 @@ already made them, so it costs nothing more.
 
 GitHub's check counts can't say whether a cancelled run was replaced by a later
 run of the same job. When a pull request's head has a cancelled run beside other
-runs, the dashboard asks for the checks of that commit in one extra GraphQL
-query, which covers up to 100 commits. It keeps the answer until the check
-counts of the commit change. Heads without that mix cost nothing more, and
-neither does the pipeline panel. A lookup that fails leaves the row as GitHub
-gave it and is tried again at the next read.
+runs, the dashboard [reads that commit's checks](#the-read-of-a-heads-checks).
+Heads without that mix cost nothing more for it, and neither does the pipeline
+panel.
 
 Without a token there's no GraphQL, and the same case costs several REST requests
 for each such pull request at every refresh: a list of the head's finished
@@ -371,14 +369,49 @@ credential GitHub may charge for them.
 
 A commit status that says what a check run of the same name says is one job
 reported twice. The panel lists it once, so the row's counts leave it out too.
+When a pull request's head counts both check runs and statuses, the dashboard
+[reads that commit's checks](#the-read-of-a-heads-checks). Heads with only one
+kind cost nothing more for it. Past a commit's first 100 checks a repeat stays
+counted twice. A default branch lists every status, so its counts keep them too.
+
+## The read of a head's checks
+
 The pull request query asks GitHub for counts only, because the checks of every
-head would pass GitHub's limit of 500,000 nodes on one query. When a head's
-rollup counts both check runs and statuses, the dashboard asks for that commit's
-first 100 checks in one extra GraphQL query, which covers up to 100 commits, at
-each refresh. It costs the same points as any other GraphQL request, and heads
-with only one kind cost nothing more. A lookup that fails leaves the counts as
-GitHub gave them. Past a commit's first 100 checks a repeat stays counted twice.
-A default branch lists every status, so its counts keep them too.
+head would pass GitHub's limit of 500,000 nodes on one query. A head with a
+[replaced run](#replaced-cancelled-runs) or a
+[repeated status](#statuses-that-repeat-a-check-run) to look for has its first
+100 checks asked for in an extra GraphQL query, which covers up to 25 commits.
+A head with both is read once. So a refresh that has 100 such heads to read, as
+the first one after a restart can, sends 4 extra requests, and 101 heads take 5.
+Each of these queries costs 1 point, so 100 heads cost 4 points.
+
+A query covers 25 commits to leave room before GitHub's time limit. With about 38
+checks on each head, 25 heads were answered in under 4 seconds. 50 were answered
+too, but took 7 to 8 seconds. Most queries for 75 failed, and 100 always came
+back `502` or `504`.
+
+The query asks for the commit's counts too, and its answer is kept only when
+they are the ones the pull request query gave. When they differ, as when a
+rerun starts between the two, the head is read again at the next refresh. A
+kept answer stands until the commit's check run or status counts change, so a
+refresh where no such head has new counts sends no extra request, with the
+exceptions below. The answers are held in memory, so each such head is read
+again after a restart. A change that leaves every count as it was isn't seen
+until one moves. A lookup that fails leaves the rows of the commits it asked for
+as GitHub gave them, and only those are tried again at the next read. When GitHub
+refuses a lookup for the rate limit, the queries still to come aren't sent, as
+they would go to an account that is already limited, and their commits are read
+at the next read too. One thing outlives a failure: while the check run counts
+stand, runs already found to be replaced stay off the row, as a status can't
+change that answer.
+
+A refresh where no head has new counts can still read some again, in two
+cases. Every head with something to look for is kept in one cache of 2000
+commits, which is emptied whole when it is full, so the heads it held are read
+at their next refresh. And it keeps one answer for each commit, shared by
+everyone the dashboard fetches for: two tokens that GitHub gives different
+counts for the same commit replace each other's answer and read it again each
+time.
 
 ## What a checks list costs
 
@@ -528,17 +561,19 @@ and gives up after three seconds. A failed read is logged and classified like
 any other Forgejo call, so a `429` on it counts as rate limiting. A rerun click
 reads the version again under its own request when the answer has gone stale,
 and does so before it asks for anything else. A rerun then costs one request to
-find the pull request, one to list the Actions runs, one to list the jobs of each
-cancelled run on the commit that wasn't replaced, to see whether one failed, one
-to list the jobs of each run it reruns, and one `POST` per failed job. A failed
-run, a replaced cancelled one, or a cancelled one with a failed job, that has a
-newer run of its workflow on the commit also costs a read of the statuses on that
-commit. A replaced cancelled run has its jobs listed only when a failure status
-points at it, or when the statuses can't be read in full. When the newer run was
-cancelled, a failed run or one with a failed job also costs a listing of the jobs
-of both. A run's jobs are listed once to find the failures, however many of those
-reasons ask for them. The bulk control's check for something to rerun costs the
-same up to there.
+find the pull request, one to list the Actions runs, one to list the jobs of
+each cancelled, running or waiting run on the commit that wasn't replaced, to
+see whether one failed, one to list the jobs of each run it reruns, and one
+`POST` per failed job. The statuses on that commit cost a read when one of these
+has a newer run of its workflow there: a failed run, a replaced run that is
+cancelled, running or waiting, whatever its jobs say, or one of those three that
+wasn't replaced and has a failed job. A replaced cancelled, running or waiting
+run has its jobs listed to find a failure only when a failure status points at
+it, or when the statuses can't be read in full. When the newer run was
+cancelled, a failed run or one with a failed job also costs a listing of the
+jobs of both. A run's jobs are listed once to find the failures, however many of
+those reasons ask for them. The bulk control's check for something to rerun
+costs the same up to there.
 A run with two or more failed jobs
 lists its jobs once more before each job after the first, because Forgejo
 restarts the jobs that need a rerun job and refuses to rerun one that is

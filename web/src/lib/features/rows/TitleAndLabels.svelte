@@ -12,6 +12,7 @@ whitespace sits between elements.
   import { parsePick } from "#lib/label-filter.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
+  import { uniqueKeys } from "#lib/ui/unique-keys.js";
 
   interface Props {
     item: Pick<FilterableItem, "title" | "labels"> & { number: number };
@@ -38,8 +39,11 @@ whitespace sits between elements.
   }: Props = $props();
 
   const picked = $derived(parsePick(activeLabel));
+  const shownLabels = $derived((item.labels || []).slice(0, 3));
+  // By name, so a chip that stays keeps its button when the row is drawn again.
+  const chipKeys = $derived(uniqueKeys(shownLabels.map((label) => label.name)));
   const chips = $derived(
-    (item.labels || []).slice(0, 3).map((label) => {
+    shownLabels.map((label, i) => {
       const active = picked.includes(label.name.toLowerCase());
       const color = labelChipColor(label.color);
       // The active state has its own accent styling (.label-chip.active): a
@@ -48,7 +52,7 @@ whitespace sits between elements.
         color && !active
           ? `background-color: #${color}; border-color: #${color}; color: ${labelTextColor(color)}`
           : undefined;
-      return { name: label.name, active, style };
+      return { key: chipKeys[i], name: label.name, active, style };
     }),
   );
 
@@ -69,8 +73,9 @@ whitespace sits between elements.
 
   // The whole title as hover text, while it is cut (on the visible text, not
   // the button: a second description would be announced twice).
+  const words = $derived(item.title);
   function hoverText(text: HTMLElement) {
-    titleHover.track(text, item.title);
+    titleHover.track(text, words);
   }
 </script>
 
@@ -99,7 +104,7 @@ whitespace sits between elements.
     <span class="num">#{item.number}</span>
     {item.title}
   </span>
-</button>{#each chips as chip (chip)}<button
+</button>{#each chips as chip (chip.key)}<button
     type="button"
     class={chip.active ? "label-chip active" : "label-chip"}
     style={chip.style}
