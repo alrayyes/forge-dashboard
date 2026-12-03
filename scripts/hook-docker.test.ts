@@ -182,52 +182,131 @@ for (const [script, args] of [
 }
 
 // A container started by `docker` itself rather than through the wrapper.
-// Comments are dropped and continued lines joined first.
-function unlimited(source: string): string[] {
-  return source
-    .replace(/^\s*(#|\/\/).*$/gm, '')
-    .replace(/\\\n\s*/g, ' ')
-    .split('\n')
-    .filter(
-      (line) =>
-        /\bdocker\s+((buildx|compose|container)\s+)?(run|build|create|up|bake)\b/.test(
-          line,
-        ) ||
-        /['"]docker['"]\s*,\s*\[\s*['"](run|build|buildx|compose|create)['"]/.test(
-          line,
-        ),
-    );
+type Language = 'sh' | 'ts';
+const languageOf = (name: string): Language =>
+  /\.(ts|js)$/.test(name) ? 'ts' : 'sh';
+
+// Comments aren't code. The two languages mark them differently, and `/*` in a
+// shell script is a glob. A quote is taken to end with its line (a template
+// literal aside), so a stray apostrophe can't swallow the rest of a file.
+function withoutComments(source: string, language: Language): string {
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    const two = source.slice(i, i + 2);
+    if (c === '\\' && quote !== "'") {
+      out += two;
+      i++;
+      continue;
+    }
+    if (quote) {
+      if (c === quote || (c === '\n' && quote !== '`')) quote = '';
+    } else if (c === '"' || c === "'" || (c === '`' && language === 'ts')) {
+      quote = c;
+    } else if (language === 'ts' && two === '/*') {
+      const end = source.indexOf('*/', i + 2);
+      i = end < 0 ? source.length : end + 1;
+      continue;
+    } else if (
+      language === 'ts'
+        ? two === '//'
+        : c === '#' && /^$|[\s;&|(]/.test(source[i - 1] ?? '')
+    ) {
+      const end = source.indexOf('\n', i);
+      i = end < 0 ? source.length : end - 1;
+      continue;
+    }
+    out += c;
+  }
+  return out;
 }
 
-type Job = { run?: string; jobs?: Job[]; group?: { jobs: Job[] } };
-const flatten = (jobs: Job[]): Job[] =>
-  jobs.flatMap((j) => (j.group ? flatten(j.group.jobs) : [j]));
+// `docker`'s own flags may come before the verb, with or without a value.
+const value = String.raw`(?:"[^"]*"|'[^']*'|[^-\s"']\S*)`;
+const flags = String.raw`(?:\s+-[^\s=]+(?:(?:=|\s+)${value})?)*`;
+const shellStart = new RegExp(
+  String.raw`(?<![\w-])docker(?:-compose)?${flags}(?:\s+(?:buildx|builder|compose|container|image)${flags})?\s+(?:run|build|create|up|bake)(?![\w-])`,
+);
+// The same from TypeScript, where the arguments are an array of strings.
+const spawnStart =
+  /['"]docker(?:-compose)?['"]\s*,\s*\[\s*(?:['"]-[^'"]*['"]\s*,\s*(?:['"][^-'"][^'"]*['"]\s*,\s*)?)*['"](?:run|build|buildx|compose|create|up)['"]/g;
 
-// Everything a git hook runs: each job's command, the package scripts it names
-// and the files under scripts/ those reach.
-function hookSources(): Map<string, string> {
-  const hooks = Bun.YAML.parse(read('lefthook.yml')) as Record<
-    string,
-    { jobs?: Job[] }
-  >;
-  const packages = ['package.json', 'web/package.json'].map(
-    (p) => JSON.parse(read(p)).scripts as Record<string, string>,
+function unlimited(source: string, language: Language = 'sh'): string[] {
+  const code = withoutComments(source, language).replace(/\\\n\s*/g, ' ');
+  return [
+    ...code.split('\n').filter((line) => shellStart.test(line)),
+    ...(code.match(spawnStart) ?? []),
+  ];
+}
+
+type Repo = {
+  read: (p: string) => string;
+  exists: (p: string) => boolean;
+  packages: Record<string, string>[];
+};
+
+// The files a source names: anything under scripts/, a path beside itself
+// (`./x.sh`, `"$(dirname "$0")/x.sh"`) and a TypeScript import of a neighbour.
+function namedFiles(name: string, code: string): string[] {
+  const dir = name.includes('/') ? path.posix.dirname(name) : '.';
+  const beside = [
+    ...code.matchAll(
+      /(?:\$\([^\n]*?\)|\$\{[^}\n]*\}|\$\w+|(?<![\w.])\.)["']?\/((?:[\w.-]+\/)*[\w.-]+\.(?:sh|ts|js))\b/g,
+    ),
+  ].map((m) => m[1]);
+  const imported = [...code.matchAll(/from '(\.\.?\/[\w./-]+)'/g)].map(
+    (m) => `${m[1]}.ts`,
   );
+  return [
+    ...[...code.matchAll(/\bscripts\/[\w.-]+\.(?:sh|ts|js)\b/g)].map(
+      (m) => m[0],
+    ),
+    ...beside,
+    ...[...beside, ...imported].map((f) => path.posix.join(dir, f)),
+  ].map((f) => path.posix.normalize(f));
+}
+
+// Everything a git hook runs: each command in the hook config and each script
+// file it names, the package scripts those call, and the files they reach.
+function hookSources(
+  config: Record<string, unknown>,
+  repo: Repo,
+): Map<string, string> {
   const out = new Map<string, string>();
   const visit = (name: string, source: string) => {
     if (out.has(name)) return;
     out.set(name, source);
-    const code = source.replace(/^\s*(#|\/\/|\*).*$/gm, '');
+    const code = withoutComments(source, languageOf(name));
     for (const m of code.matchAll(/\bbun run (?:--filter \S+ )?([\w:-]+)/g))
-      for (const [i, scripts] of packages.entries())
+      for (const [i, scripts] of repo.packages.entries())
         if (scripts[m[1]]) visit(`package ${i} ${m[1]}`, scripts[m[1]]);
-    for (const m of code.matchAll(/\bscripts\/[\w.-]+\.(?:sh|ts|js)\b/g))
-      if (m[0] !== wrapper && existsSync(path.join(root, m[0])))
-        visit(m[0], read(m[0]));
+    for (const f of namedFiles(name, code))
+      if (f !== wrapper && repo.exists(f)) visit(f, repo.read(f));
   };
-  for (const [hook, config] of Object.entries(hooks))
-    for (const [i, job] of flatten(config?.jobs ?? []).entries())
-      if (job.run) visit(`lefthook ${hook} ${i}`, job.run);
+
+  const sourceDir = (config.source_dir as string | undefined) ?? '.lefthook';
+  const scriptFile = (hook: string, file: string) => {
+    const p = path.posix.join(sourceDir, hook, file);
+    if (!repo.exists(p)) throw new Error(`no such hook script: ${p}`);
+    visit(p, repo.read(p));
+  };
+  const walk = (hook: string, at: string, node: unknown) => {
+    if (typeof node !== 'object' || node === null) return;
+    for (const [key, child] of Object.entries(node)) {
+      const here = `${at}.${key}`;
+      if (typeof child === 'string') {
+        if (['run', 'files', 'runner'].includes(key)) visit(here, child);
+        if (key === 'script') scriptFile(hook, child);
+        continue;
+      }
+      if (key === 'scripts')
+        for (const file of Object.keys(child as object)) scriptFile(hook, file);
+      walk(hook, here, child);
+    }
+  };
+  for (const [hook, node] of Object.entries(config))
+    walk(hook, `lefthook ${hook}`, node);
   return out;
 }
 
@@ -236,22 +315,130 @@ test('the check sees a container started without the wrapper', () => {
     'docker run --rm image',
     'docker build -t x .',
     'docker buildx build .',
+    'docker image build .',
     'docker compose up',
+    'docker compose -f x.yml up',
+    'docker-compose up',
+    'docker-compose -f x.yml run app',
+    'docker --context x run image',
+    'docker --debug run image',
+    'docker -H "$host" --log-level=error build .',
     'docker \\\n  run image',
-    "spawn('docker', ['run', 'image'])",
+    'echo "#"; docker run image',
+    'test $# -gt 0 && docker run image',
+    'ls openspec/*; docker run image',
   ])
     expect({ line, found: unlimited(line).length }).toEqual({ line, found: 1 });
   for (const line of [
     'scripts/hook-docker.sh run --rm image',
+    '"$(dirname "$0")/hook-docker.sh" run image',
     'docker pull image',
+    'docker --context x pull image',
     'docker image inspect image',
     '# docker run image',
+    'true # docker run image',
+    'true; # then docker build .',
   ])
     expect({ line, found: unlimited(line).length }).toEqual({ line, found: 0 });
 });
 
+test('the check reads TypeScript comments as comments', () => {
+  for (const code of [
+    "spawn('docker', ['run', 'image'])",
+    "spawn('docker', [\n  '--context', 'x',\n  'run',\n])",
+    "spawn('docker-compose', ['up'])",
+    "const url = 'http://x'; exec(`docker run image`)",
+  ])
+    expect({ code, found: unlimited(code, 'ts').length }).toEqual({
+      code,
+      found: 1,
+    });
+  for (const code of [
+    '// docker run image',
+    'go(); // docker run image',
+    '/* docker run image */',
+    '/*\n  docker run image\n*/',
+    "spawn('docker', ['pull', 'image'])",
+  ])
+    expect({ code, found: unlimited(code, 'ts').length }).toEqual({
+      code,
+      found: 0,
+    });
+});
+
+// A made-up repository, for the ways of reaching a file that this one doesn't
+// use today.
+function fake(files: Record<string, string>, scripts = {}): Repo {
+  return {
+    read: (p) => files[p],
+    exists: (p) => p in files,
+    packages: [scripts],
+  };
+}
+
+test('the check follows commands, script files and sibling calls', () => {
+  const repo = fake(
+    {
+      'scripts/a.sh': '"$(dirname "$0")/sibling.sh"',
+      'scripts/sibling.sh': '"$(dirname "${BASH_SOURCE[0]}")"/second.sh',
+      'scripts/second.sh': 'cd "$here"\n./third.sh',
+      'scripts/third.sh': '"$here/fourth.sh"',
+      'scripts/fourth.sh': 'docker run image',
+      '.lefthook/pre-push/b.sh': 'docker run image',
+      '.lefthook/pre-commit/c.sh': 'docker run image',
+      'scripts/d.ts': "import { e } from './e';",
+      'scripts/e.ts': 'export const e = 1;',
+    },
+    { d: 'bun scripts/d.ts' },
+  );
+  const reached = hookSources(
+    {
+      output: ['failure'],
+      'pre-push': {
+        commands: { a: { run: 'scripts/a.sh' } },
+        scripts: { 'b.sh': { runner: 'bash' } },
+      },
+      'pre-commit': {
+        jobs: [
+          { script: 'c.sh', runner: 'bash' },
+          { group: { jobs: [{ run: 'bun run d' }] } },
+        ],
+      },
+    },
+    repo,
+  );
+  expect([...reached.keys()]).toEqual(
+    expect.arrayContaining([
+      'scripts/a.sh',
+      'scripts/sibling.sh',
+      'scripts/second.sh',
+      'scripts/third.sh',
+      'scripts/fourth.sh',
+      '.lefthook/pre-push/b.sh',
+      '.lefthook/pre-commit/c.sh',
+      'scripts/d.ts',
+      'scripts/e.ts',
+    ]),
+  );
+});
+
+test('a script job whose file the check cannot find fails it', () => {
+  expect(() =>
+    hookSources({ 'pre-push': { jobs: [{ script: 'gone.sh' }] } }, fake({})),
+  ).toThrow('.lefthook/pre-push/gone.sh');
+});
+
 test('no hook starts a container without the limit', () => {
-  const sources = hookSources();
+  const sources = hookSources(
+    Bun.YAML.parse(read('lefthook.yml')) as Record<string, unknown>,
+    {
+      read,
+      exists: (p) => existsSync(path.join(root, p)),
+      packages: ['package.json', 'web/package.json'].map(
+        (p) => JSON.parse(read(p)).scripts as Record<string, string>,
+      ),
+    },
+  );
   // The known ones, so a scan that reaches nothing cannot pass.
   for (const f of [
     'scripts/go-docker.sh',
@@ -262,5 +449,8 @@ test('no hook starts a container without the limit', () => {
   ])
     expect([...sources.keys()]).toContain(f);
   for (const [name, source] of sources)
-    expect({ name, found: unlimited(source) }).toEqual({ name, found: [] });
+    expect({ name, found: unlimited(source, languageOf(name)) }).toEqual({
+      name,
+      found: [],
+    });
 });
