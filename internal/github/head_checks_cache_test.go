@@ -25,6 +25,8 @@ type countingHeadServer struct {
 	// rerunAtRead, once, is what the check runs are by the time they are read:
 	// a rerun that started after the list query.
 	rerunAtRead []map[string]any
+	// statusesAtRead, once, is what the statuses are by the time they are read.
+	statusesAtRead []map[string]any
 	// reversed turns round the order the counts are listed in. A read by commit
 	// lists them the other way round from the list query.
 	reversed bool
@@ -116,6 +118,10 @@ func (s *countingHeadServer) start(t *testing.T) *github.Client {
 			if s.rerunAtRead != nil {
 				nodes = append(append([]map[string]any{}, s.rerunAtRead...), s.statuses...)
 				s.rerunAtRead = nil
+			}
+			if s.statusesAtRead != nil {
+				nodes = append(append([]map[string]any{}, s.jobs...), s.statusesAtRead...)
+				s.statusesAtRead = nil
 			}
 			writeJSON(t, w, map[string]any{"data": map[string]any{
 				"nodes": []map[string]any{commitNode("C_head", nodes, !s.reversed)},
@@ -219,6 +225,24 @@ func TestPullRequestRow_AHeadsChecksAreReadOnce(t *testing.T) {
 		fetchHead(t, client)
 
 		// The rerun has passed, so the list query counts what it did before.
+		pr := fetchHead(t, client)
+
+		assert.Equal(t, dashboard.CheckCounts{Passed: 1}, pr.Checks)
+		assert.EqualValues(t, 2, srv.reads.Load())
+
+		fetchHead(t, client)
+
+		assert.EqualValues(t, 2, srv.reads.Load())
+	})
+
+	t.Run("again after a read where only the status counts had moved on", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHead()
+		srv.statusesAtRead = []map[string]any{statusContextNode("build", "PENDING")}
+		client := srv.start(t)
+		fetchHead(t, client)
+
+		// The status passed again, so the list query counts what it did before.
 		pr := fetchHead(t, client)
 
 		assert.Equal(t, dashboard.CheckCounts{Passed: 1}, pr.Checks)
