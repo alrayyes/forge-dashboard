@@ -36,9 +36,9 @@ func TestSharedFailureOf(t *testing.T) {
 	}{
 		{"no forges", nil, nil},
 		{
-			"one forge failing has nothing to be compared with",
+			"a lone forge failing with a local signal looks local",
 			[]dashboard.ForgeHealth{failed(gh, now, dashboard.FetchPathError, dashboard.FaultTimeout)},
-			nil,
+			&dashboard.SharedFailure{LooksLocal: true, Signals: []dashboard.LocalSignal{dashboard.SignalTimeout}},
 		},
 		{
 			"one forge still works",

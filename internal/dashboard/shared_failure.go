@@ -35,14 +35,13 @@ type SharedFailure struct {
 var signalOrder = []LocalSignal{SignalDeadline, SignalTimeout, SignalDNS, SignalResources}
 
 // SharedFailureOf says whether the forges all failing together may be this
-// server's own fault, nil unless there are at least two forges (one alone has
-// nothing to be told apart from), every one has a failure, and the failures
+// server's own fault, nil unless every forge has a failure and the failures
 // were recorded within SharedFailureWindow of each other. It reads the facts
 // already on each failure (path and fault), never an error's text. A shared
 // timeout can still be a network path outside the host, so LooksLocal is a
 // guess the page words as one.
 func SharedFailureOf(forges []ForgeHealth) *SharedFailure {
-	if len(forges) < 2 {
+	if len(forges) < 1 {
 		return nil
 	}
 	var oldest, newest time.Time

@@ -8664,11 +8664,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/SharedFailure"
           description: >-
-            Present only while at least two forges are configured, every one
-            carries a `failure`, and those failures were recorded within three
-            minutes of each other. It says whether that looks like this
-            server's own fault (its network, DNS or resources) and not the
-            forges'. Omitted otherwise, including while one forge still works.
+            Present only while every configured forge carries a `failure`, and
+            those failures were recorded within three minutes of each other. It
+            says whether that looks like this server's own fault (its network,
+            DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works.
             The page words it; the server only reports the facts.
         pullRequests:
           type: array
