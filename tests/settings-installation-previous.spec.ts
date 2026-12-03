@@ -93,3 +93,82 @@ test('an ID typed while a Save runs names the one the field showed', async ({
 
   expect(sent[1]?.previousGithubAppInstallationId).toBe(100);
 });
+
+// A sign-in's installation can be saved while the page is open. Once the field
+// shows it, it is the one a Save may remove.
+test('an ID that a later read put in the field is the one a Save names', async ({
+  page,
+}) => {
+  let installationId = 0;
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  // The page reads the settings again once the setup facts answer.
+  await page.route(
+    (url) => url.pathname === '/api/v1/setup',
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  let sent: Record<string, unknown> | undefined;
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => {
+      if (route.request().method() === 'PUT')
+        sent = route.request().postDataJSON();
+      return route.fulfill({
+        json: { ...saved, githubAppInstallationId: installationId },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const field = page.locator('input[name="githubAppInstallationId"]');
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveValue('');
+  installationId = 100;
+  release();
+  await expect(field).toHaveValue('100');
+  await field.fill('');
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent).toBeDefined();
+
+  expect(sent?.previousGithubAppInstallationId).toBe(100);
+});
+
+test('an ID typed over one a running Save sent names the sent one', async ({
+  page,
+}) => {
+  const sent: Record<string, unknown>[] = [];
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    async (route) => {
+      if (route.request().method() !== 'PUT')
+        return route.fulfill({ json: saved });
+      sent.push(route.request().postDataJSON());
+      await held;
+      return route.fulfill({
+        json: { ...saved, githubAppInstallationId: 42 },
+      });
+    },
+  );
+  await page.goto('/settings.html#connections');
+  const field = page.locator('input[name="githubAppInstallationId"]');
+  await expect(field).toHaveValue('100');
+  await field.fill('42');
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent.length).toBe(1);
+  await field.fill('43');
+  release();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  await expect(field).toHaveValue('43');
+  await page.click('#save-connections-button');
+  await expect.poll(() => sent.length).toBe(2);
+
+  expect(sent[1]?.previousGithubAppInstallationId).toBe(42);
+});
