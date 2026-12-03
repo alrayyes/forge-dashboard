@@ -33,8 +33,8 @@ export type CiPillInput = {
   incomplete?: boolean;
   counts?: CheckCounts;
   // False for a state that has its own word and no counts (held, a branch's
-  // cancelled). A pull request's cancelled pill is the exception: it words the
-  // passed and cancelled counts after the state (#3395).
+  // cancelled). A pull request's cancelled pill is the exception: it words its
+  // counts after the state (#3395).
   segmented?: boolean;
 };
 
@@ -48,9 +48,9 @@ export type CiPillModel = {
   // A failed pill whose pipeline has checks running or queued: the failure
   // stands, but the run can still change, so the pill says it is not over.
   live: boolean;
-  // A Cancelled pill's counts (#3395): the checks that passed before the stop
-  // and the ones it cancelled. They are drawn as segments (#4323) and said in
-  // words by the name.
+  // Set on a Cancelled pill that says how far the run got (#3395): the checks
+  // that passed before the stop, skipped ones included, and the ones it
+  // cancelled. The pill draws and names every count it was sent.
   cancelled?: { passed: number; cancelled: number };
   // The accessible name, without the "Open pipeline" a button adds.
   name: string;
@@ -73,22 +73,10 @@ function cancelledCounts(
   return { passed: Math.max(0, input.counts.passed), cancelled: n };
 }
 
-function cancelledSegments({
-  passed,
-  cancelled,
-}: NonNullable<CiPillModel['cancelled']>): CheckSegment[] {
-  return [
-    ...(passed > 0 ? [{ kind: 'passed' as const, n: passed }] : []),
-    { kind: 'cancelled' as const, n: cancelled },
-  ];
-}
-
-// "13 checks", or "1 check".
-function cancelledTotal({
-  passed,
-  cancelled,
-}: NonNullable<CiPillModel['cancelled']>): string {
-  const total = passed + cancelled;
+// "13 checks", or "1 check": every check the segments count, so the total is
+// the number of jobs the dialog lists (#4064).
+function checkTotal(segments: CheckSegment[]): string {
+  const total = segments.reduce((sum, s) => sum + s.n, 0);
 
   return `${total} ${total === 1 ? 'check' : 'checks'}`;
 }
@@ -102,12 +90,12 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     input.incomplete === true && !awaiting && input.cls !== 'cancelled';
   const cancelled = cancelledCounts(input, awaiting);
   // A Cancelled pill with counts draws the same parts a failed or passed one
-  // does (#4323): a passed part, when any passed, and a cancelled part.
-  const segments = cancelled
-    ? cancelledSegments(cancelled)
-    : input.segmented === false || awaiting || input.cls === 'cancelled'
-      ? []
-      : checkSegments(input.counts);
+  // does (#4323). Without a cancelled count it is the word alone.
+  const plain =
+    input.segmented === false ||
+    awaiting ||
+    (input.cls === 'cancelled' && !cancelled);
+  const segments = plain ? [] : checkSegments(input.counts);
   const word = counting ? COUNTING : pillWord(input.cls, input.word, segments);
   const segmented = segments.length > 0;
   const live =
@@ -121,7 +109,7 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
   const base = cancelled
     ? // The visible word and counts first, as the neighbours' names lead
       // (WCAG 2.5.3), then how many checks the run held.
-      `${pillName(word, segments)} out of ${cancelledTotal(cancelled)}.`
+      `${pillName(word, segments)} out of ${checkTotal(segments)}.`
     : segmented
       ? `${pillName(word, segments)}${live ? ', still running' : ''}`
       : word;
