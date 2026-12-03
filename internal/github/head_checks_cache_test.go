@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -433,8 +434,7 @@ func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	assert.Equal(t, [][]string{ids[25:50]}, srv.asked)
 }
 
-// Every further query into a limited account is refused too, and counts
-// against it.
+// A query sent into a limited account is only refused again.
 func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
 	t.Parallel()
 
@@ -472,6 +472,27 @@ func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
 			assert.Equal(t, 1, second[100])
 		})
 	}
+}
+
+// A query GitHub gave up on says nothing about the next one.
+func TestPullRequestRows_AGatewayErrorDoesNotEndTheHeadRead(t *testing.T) {
+	t.Parallel()
+	ids := make([]string, 100)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("C_%d", i)
+	}
+	srv := &manyHeadsServer{ids: ids, failFrom: "C_25", refuse: func(_ *testing.T, w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadGateway)
+	}}
+	client := srv.start(t)
+	github.SetRetryWaitForTest(client, func(time.Duration) {})
+
+	first := passedByNumber(t, client)
+
+	// The refused query is sent three times before it is given up on.
+	assert.Equal(t, [][]string{ids[:25], ids[25:50], ids[25:50], ids[25:50], ids[50:75], ids[75:]}, srv.asked)
+	assert.Equal(t, 2, first[26], "gave up on")
+	assert.Equal(t, 1, first[100], "read after it")
 }
 
 func TestPullRequestRows_AHeadTwoPullRequestsShareIsAskedForOnce(t *testing.T) {
