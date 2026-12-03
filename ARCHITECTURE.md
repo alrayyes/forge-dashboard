@@ -182,12 +182,14 @@ status when a job's state and description are unchanged, so a job skipped both
 times still has its status on the older run: that one goes anyway and the newer
 is listed. A name two jobs of one run share is left alone. Statuses that can't
 be read in full drop nothing here either. Forgejo grades a run
-with both a cancelled and a failed job as cancelled, so a rerun on a pull request
-also reads the jobs of each cancelled run on the head and restarts the failed
-ones, by the same two rules. A replaced run no failure status points at isn't
-read. It never asks for a cancelled job, though Forgejo
+with both a cancelled and a failed job as cancelled, and one with a failed job
+beside a running or waiting one as running or waiting, so a rerun on a pull
+request also reads the jobs of each such run on the head and restarts the
+failed ones, by the same two rules. A replaced run no failure status points at
+isn't read. It never asks for a cancelled or still-going job, though Forgejo
 restarts one that needs a rerun job. A job list that can't be read restarts
-nothing. A default branch's rerun still takes only runs that failed.
+nothing. A default branch's rerun takes runs that failed and cancelled ones
+with a failed job, not ones with jobs still going.
 
 One more server-only fact never reaches the wire: on GitHub, whether held
 runs are the only reason CI reads as failing. The menu pill count reads it.

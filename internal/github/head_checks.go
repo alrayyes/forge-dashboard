@@ -3,6 +3,7 @@ package github
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -50,6 +51,11 @@ const headChecksQuery = `query($ids: [ID!]!) {
     }
   }
 }`
+
+// headChunkSize is how many commits one headChecksQuery asks about. GitHub
+// answered 25 heads of about 38 checks in under 4 seconds and 50 in 7 to 8,
+// close to its time limit; 100 always came back 502 or 504.
+const headChunkSize = 25
 
 // headChecksMax bounds the cache. Reaching it empties it, which costs one
 // more read per head that still needs one.
@@ -176,7 +182,7 @@ func (h openHead) apply(answer headAnswer) {
 // settleHeadChecks takes the cancelled runs a later run replaced out of each
 // pull request's head rollup, and notes on it the statuses that repeat a check
 // run, before anything reads its counts. Only a head that may hold either is
-// looked up, up to suiteChunkSize commits to a query, and only again once its
+// looked up, up to headChunkSize commits to a query, and only again once its
 // counts change. A failed read leaves the rollup as GitHub gave it, less the
 // runs already known to be replaced while the check run counts stand.
 func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest) {
@@ -232,11 +238,19 @@ type headRead struct {
 	answer headAnswer
 }
 
+// rateLimited reports whether err is GitHub limiting the caller.
+func rateLimited(err error) bool {
+	apiErr, ok := errors.AsType[*apiError](err)
+
+	return ok && apiErr.kind == dashboard.ForgeErrorRateLimited
+}
+
 // readHeadChecks is what the first 100 checks of each commit say. A failed
-// read is logged and leaves its commits out.
+// read is logged and leaves its commits out. One GitHub refused for the rate
+// limit leaves out the commits not yet asked for too.
 func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headRead {
 	out := make(map[string]headRead, len(ids))
-	for chunk := range slices.Chunk(ids, suiteChunkSize) {
+	for chunk := range slices.Chunk(ids, headChunkSize) {
 		var resp struct {
 			Nodes []struct {
 				ID                string             `json:"id"`
@@ -245,6 +259,9 @@ func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]he
 		}
 		if err := c.graphqlDo(ctx, headChecksQuery, map[string]any{"ids": chunk}, &resp); err != nil {
 			slog.Warn("github head checks lookup failed", "forge", dashboard.ForgeGitHub, "error", err)
+			if rateLimited(err) {
+				break
+			}
 
 			continue
 		}
