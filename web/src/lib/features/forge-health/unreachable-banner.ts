@@ -50,10 +50,10 @@ export type BannerCopy = {
   statusLink?: { label: string; url: string };
   // A second sentence when a forge itself reports an incident (#3633).
   incident?: string;
-  // The detail cut around the relative age, so the page can tick that part
-  // alone (#3745): before + text + after is the detail.
   // Per forge that carries a failure; none when no forge does.
   details?: FailureDetails[];
+  // The detail cut around the relative age, so the page can tick that part
+  // alone (#3745): before + text + after is the detail.
   age?: { since: string; before: string; text: string; after: string };
 };
 
