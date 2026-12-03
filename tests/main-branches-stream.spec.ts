@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { pushChecks, serveChecks } from './checks-feed-helper';
 import {
   closeStream,
   installFakeStream,
@@ -99,6 +100,50 @@ test.describe('main branches on the dashboard stream', () => {
       browser.getByRole('button', { name: /open pipeline/i }),
     ).toContainText('Passed');
     expect(reads).toHaveLength(1);
+  });
+
+  // #5540: the chips count the rows as the live job lists leave them, not as
+  // the last page of rows said.
+  test('the chip counts follow a job list that changes a row', async ({
+    page: browser,
+  }) => {
+    const run = (conclusion: string) => [
+      {
+        name: 'test',
+        status: 'completed',
+        conclusion,
+        url: 'https://example.com/r/1',
+      },
+    ];
+    await serveChecks(browser, () => run('failure'));
+    const first = page('fix: before', 'failed');
+    const [github] = first.branches;
+    first.branches.push({
+      ...github,
+      forge: 'forgejo',
+      fullName: 'infra/homelab',
+    });
+    await open(browser, first);
+    const chip = (group: string, name: RegExp) =>
+      browser
+        .getByRole('group', { name: group, exact: true })
+        .getByRole('button', { name });
+    const rows = browser.getByTestId('main-branch-row');
+    await chip('Status', /^Failing 2$/).click();
+    await expect(rows).toHaveCount(2);
+    await expect(chip('Forge', /^All 2$/)).toBeVisible();
+
+    await pushChecks(
+      browser,
+      { kind: 'main_branch', forge: 'forgejo', fullName: 'infra/homelab' },
+      run('success'),
+    );
+
+    await expect(rows).toHaveCount(1);
+    await expect(chip('Status', /^Failing 1$/)).toBeVisible();
+    await expect(chip('Status', /^Passing 1$/)).toBeVisible();
+    await expect(chip('Forge', /^All 1$/)).toBeVisible();
+    await expect(chip('Forge', /^Forgejo/)).toHaveCount(0);
   });
 
   test('with the stream closed the page reads the rows once more', async ({
