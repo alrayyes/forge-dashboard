@@ -204,6 +204,7 @@ const singleUserSpecs = [
   '**/unreachable-banner-height.spec.ts',
   '**/unreachable-once.spec.ts',
   '**/unreachable-incident.spec.ts',
+  '**/unreachable-stream-fresh.spec.ts',
   '**/upstream-error-banner.spec.ts',
   '**/update-branch-request.spec.ts',
   '**/wait-chip.spec.ts',
@@ -363,6 +364,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/armed-row-large-text.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
