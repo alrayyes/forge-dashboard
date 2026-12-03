@@ -250,6 +250,16 @@ bare author login under the current `author` key, which is otherwise held aside
 and saved again. This is a behaviour change
 and gets its own pull request, separate from splitting the file.
 
+### Filter bar
+
+It moves into `features/filters`, one part to a pull request. The note under the
+bar for saved picks the page doesn't offer goes first (`HeldPicks.svelte`): the
+page hands it the picks still held, and it keeps a line as long as its pick is
+held, so a screen reader hears only what changed. Its Clear buttons find the
+focus again themselves: the next Clear, or the note. The Insights page draws it
+with the same component. The bar's controls follow, one part at a time; they are
+still the page's.
+
 ### Moves
 
 Two pull requests per area, as #5180 sets out: move the code with its old tests
