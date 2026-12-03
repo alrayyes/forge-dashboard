@@ -5,6 +5,38 @@
 
   let { band }: { band: RelatedBandData } = $props();
 
+  // A row drawn anew takes its fold toggle with it, and focus on the toggle
+  // drops to the page. Before the draw, note which row's toggle had it; after,
+  // give it to that row's new toggle, or to the dialog's close button when the
+  // row no longer folds (#5579).
+  let section = $state<HTMLElement>();
+  let heldRow: string | null = null;
+  $effect.pre(() => {
+    void band;
+    const active = document.activeElement;
+    heldRow =
+      active instanceof HTMLElement &&
+      active.classList.contains("related-toggle") &&
+      section?.contains(active)
+        ? (active.closest<HTMLElement>(".related-row")?.dataset.rowKey ?? null)
+        : null;
+  });
+  $effect(() => {
+    void band;
+    const key = heldRow;
+    heldRow = null;
+    if (key === null || !section) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const row = [...section.querySelectorAll<HTMLElement>(".related-row")].find(
+      (r) => r.dataset.rowKey === key,
+    );
+    const next =
+      row?.querySelector<HTMLElement>(".related-toggle") ??
+      section.closest("dialog")?.querySelector<HTMLElement>(".details-close");
+    next?.focus({ preventScroll: true });
+  });
+
   // A pill is told apart by where it goes, and by whose band it is. A new draw
   // of the same band that lists the same pills in the same order writes them
   // where they stand, so focus and the pointer's place stay (#4328); any other
@@ -19,13 +51,22 @@
 </script>
 
 {#if band.rows.length > 0}
-  <section class="related-band" aria-labelledby="related-band-title">
+  <section
+    class="related-band"
+    aria-labelledby="related-band-title"
+    bind:this={section}
+  >
     <div class="related-head">
       <h3 id="related-band-title" class="related-title">Related</h3>
       <span class="related-count">{band.count}</span>
     </div>
     {#each band.rows as row (row.key)}
-      <div class="related-row" role="group" aria-label={row.label}>
+      <div
+        class="related-row"
+        role="group"
+        aria-label={row.label}
+        data-row-key={row.key}
+      >
         <span class="related-label">{row.label}</span>
         <div class="related-pills">
           <div class="related-host">
