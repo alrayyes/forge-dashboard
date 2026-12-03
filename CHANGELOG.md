@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.42](https://github.com/alrayyes/forge-dashboard/compare/v9.149.41...v9.149.42) (2026-12-03)
+
+
+### Bug Fixes
+
+* **oauth:** keep a revocation's answer when idle connections close ([#5414](https://github.com/alrayyes/forge-dashboard/issues/5414)) ([ef497e5](https://github.com/alrayyes/forge-dashboard/commit/ef497e5a682a7fe4b1cf77e2f9531dfe1c5642ea)), closes [#5413](https://github.com/alrayyes/forge-dashboard/issues/5413)
+
 ## [9.149.41](https://github.com/alrayyes/forge-dashboard/compare/v9.149.40...v9.149.41) (2026-12-03)
 
 
