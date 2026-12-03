@@ -259,6 +259,14 @@ the two apart. Look for these lines:
   long that earlier fetch has been going. Both forges showing this together
   points at a slow host, not at the forges.
 
+You can read the same without the log. A forge whose last refresh failed or
+missed carries `failure` on the dashboard response: its `path` (`error`,
+`deadline` or `skipped`), `at`, how many in a row (`consecutive`) and
+`lastReadAt`, about when its rows were last read, left out for a forge never
+read. It's there while the rows are still held too, and only a full read that
+answers removes it. A webhook refresh leaves it in place. That means a forge can
+read as reachable again and still carry it. The page doesn't show these yet.
+
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
 long as the forge was read at least once before. A skipped pass counts too, but

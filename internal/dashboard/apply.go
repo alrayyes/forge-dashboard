@@ -289,7 +289,42 @@ func (b *board) settle(r forgeRead, behind map[Forge]uint64, at time.Time, readF
 		return heldWhileReading(left, b.snap, b.lastGood, r.forge)
 	}
 
-	return settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
+	res := settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
+	res.Health.Failure = b.failureOf(r, at.UTC())
+
+	return res
+}
+
+// failureOf is the failure to report for forge once r has been settled, so
+// after its streak was counted. A read that neither asked nor missed says
+// nothing new, so the one on show stays.
+func (b *board) failureOf(r forgeRead, at time.Time) *ForgeFailure {
+	switch {
+	case !r.asked && !r.missed:
+		earlier, _ := healthOf(b.snap, r.forge)
+
+		return earlier.Failure
+	case r.result.Health.Reachable:
+		return nil
+	}
+	failure := &ForgeFailure{Path: pathOf(r), At: at, Consecutive: b.failStreak[r.forge]}
+	if readAt, ok := b.lastGood[r.forge]; ok {
+		failure.LastReadAt = &readAt
+	}
+
+	return failure
+}
+
+// pathOf is how the failed or missed read r came to nothing.
+func pathOf(r forgeRead) FetchPath {
+	switch {
+	case !r.missed:
+		return FetchPathError
+	case r.asked:
+		return FetchPathDeadline
+	default:
+		return FetchPathSkipped
+	}
 }
 
 // noted is res with the notes of its read on its health.
