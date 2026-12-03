@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.155.1](https://github.com/alrayyes/forge-dashboard/compare/v9.155.0...v9.155.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** say in the unreachable banner when the problem looks local and how much data is older ([#5653](https://github.com/alrayyes/forge-dashboard/issues/5653)) ([d89371d](https://github.com/alrayyes/forge-dashboard/commit/d89371dbf380afecaebf17116c1c880922475248))
+
 ## [9.155.0](https://github.com/alrayyes/forge-dashboard/compare/v9.154.0...v9.155.0) (2026-12-03)
 
 
