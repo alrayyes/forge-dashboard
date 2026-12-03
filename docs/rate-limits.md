@@ -384,12 +384,21 @@ The query asks for the commit's counts too, and its answer is kept only when
 they are the ones the pull request query gave. When they differ, as when a
 rerun starts between the two, the head is read again at the next refresh. A
 kept answer stands until the commit's check run or status counts change, so a
-refresh where no such head has new counts sends no extra request. The answers
-are held in memory, so each such head is read again after a restart. A change
-that leaves every count as it was isn't seen until one moves. A lookup that
-fails leaves the row as GitHub gave it and is tried again at the next read.
-One thing outlives it: while the check run counts stand, runs already found to
-be replaced stay off the row, as a status can't change that answer.
+refresh where no such head has new counts sends no extra request, with the
+exceptions below. The answers are held in memory, so each such head is read
+again after a restart. A change that leaves every count as it was isn't seen
+until one moves. A lookup that fails leaves the row as GitHub gave it and is
+tried again at the next read. One thing outlives it: while the check run
+counts stand, runs already found to be replaced stay off the row, as a status
+can't change that answer.
+
+A refresh where no head has new counts can still read some again, in two
+cases. Every head with something to look for is kept in one cache of 2000
+commits, which is emptied whole when it is full, so the heads it held are read
+at their next refresh. And it keeps one answer for each commit, shared by
+everyone the dashboard fetches for: two tokens that GitHub gives different
+counts for the same commit replace each other's answer and read it again each
+time.
 
 ## What a checks list costs
 
