@@ -100,7 +100,15 @@ async function titleGeometry(page: Page, board: string) {
       goRight: go.getBoundingClientRect().right,
       viewport: document.documentElement.clientWidth,
       // The status track is the one right before the arrow's.
-      statusTrack: shared ? px(-4) + px(-3) + px(-2) + 24 : px(-2),
+      // A row without a comment or action column is a grid of its own (#5126):
+      // its status area is the tracks between the dates and the arrow and the
+      // 12px gaps between them.
+      statusTrack: shared
+        ? px(-4) + px(-3) + px(-2) + 24
+        : r.classList.contains('issue-row')
+          ? px(-2)
+          : tracks.slice(5, -1).reduce((n, t) => n + Number.parseFloat(t), 0) +
+            12 * (tracks.length - 7),
       statusWidth: status ? status.getBoundingClientRect().width : 0,
       width: box.width,
       gapToAuthor: after.getBoundingClientRect().left - box.right,

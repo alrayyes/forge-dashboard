@@ -4,11 +4,18 @@
 // them together, reading every width before writing any attribute.
 // https://github.com/alrayyes/forge-dashboard/issues/1695
 
-type Measured = Pick<HTMLElement, 'scrollWidth' | 'clientWidth'>;
+type Measured = Pick<HTMLElement, 'scrollWidth' | 'clientWidth'> &
+  Partial<Pick<HTMLElement, 'scrollHeight' | 'clientHeight'>>;
 
-/** True when the text is wider than the box that clips it. */
+/**
+ * True when the text is wider than the box that clips it, or, for a title that
+ * wraps to two lines before it is cut (#5126), taller than it.
+ */
 export function isTruncated(el: Measured): boolean {
-  return el.scrollWidth > el.clientWidth;
+  return (
+    el.scrollWidth > el.clientWidth ||
+    (el.scrollHeight ?? 0) > (el.clientHeight ?? 0)
+  );
 }
 
 export interface TitleHover {

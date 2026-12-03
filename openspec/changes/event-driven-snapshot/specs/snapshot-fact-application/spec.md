@@ -233,6 +233,20 @@ be kept past the window only while such a read of its forge is still behind.
   no longer lists the item and no read of its forge is still behind
 - **THEN** the held removal is dropped
 
+#### Scenario: Read left behind no longer lists it
+
+- **WHEN** a read left behind that began after the removal is applied, listed
+  the repository's items and no longer lists the item, and no other read of its
+  forge is still behind
+- **THEN** the held removal is dropped, whether or not a newer pass has begun
+  since
+
+#### Scenario: Another read is still behind
+
+- **WHEN** a read that began after the removal lands inside the settle window
+  without listing the item while another read of its forge is still behind
+- **THEN** the hold stays
+
 #### Scenario: Window passes
 
 - **WHEN** a read that began after the removal lands after the settle window has
