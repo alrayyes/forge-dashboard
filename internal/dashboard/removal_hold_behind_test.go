@@ -65,7 +65,10 @@ func TestAggregator_AScopedReadEndsNoHoldWhileAReadIsLeftBehind(t *testing.T) {
 	assert.Empty(t, numbers(f.agg.Get()))
 }
 
-// The late read is itself still left behind while it is put on the board.
+// This pins what happens today, not an intended rule: neither the spec nor
+// docs/webhooks.md asks for it, and #5554 is to decide it. The late read is
+// still marked as left behind while it is put on the board, so it names itself
+// and ends no hold early.
 func TestAggregator_ALateReadEndsNoHoldEarly(t *testing.T) {
 	t.Parallel()
 	f, src := newMergedThenLeftBehind(t)
