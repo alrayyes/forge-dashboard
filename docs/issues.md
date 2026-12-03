@@ -289,6 +289,16 @@ open any more opens from a pill in the pop-up as described above, and from its
 pill to a pull request in a repo the dashboard doesn't track is a forge link
 instead, as the Related band section above says.
 
+A pull request's pop-up that opens read only follows the board while it stays
+open. When its pull request changes, or leaves the board, the details are read
+again and only what differs is swapped, so scroll, focus and open folds stay. A
+read that fails is tried again on the next refresh. A pop-up reached through a
+`#12` that turns out to be a pull request does the same. The status in the
+header stays as it was when the pop-up opened. A pull request this page's board
+doesn't list when the pop-up opens (a draft while **Show drafts** is off, one
+you hid, a merged or closed one) isn't read again unless it appears on the
+board.
+
 ## Pull requests that mention an issue
 
 A pull request can mention an issue without closing it, with `Refs #12` or a
