@@ -1525,8 +1525,8 @@ aren't asked for. A cancelled job isn't asked for. Forgejo restarts the jobs
 that need a rerun job along with it, so a job that passed, was cancelled or is
 still going but waits on a failed one goes again too, a going one after Forgejo
 cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
-so a job still going or blocked that wasn't asked for can fail to download one
-an earlier job uploaded. On Forgejo, a failed job that a newer run of the same
+so any job of that run, including the one rerun, can fail to download one an
+earlier job uploaded. On Forgejo, a failed job that a newer run of the same
 workflow and event has since passed is left out of the panel and not restarted,
 even when that run was partly cancelled.
 It answers when the forge has queued them: the button says "Rerun queued" and

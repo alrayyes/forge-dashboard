@@ -96,3 +96,25 @@ func TestRerunFailedChecks_AReplacedRunStillGoingPointedAtByACancelledJob_IsNoth
 
 	assertNothingToRerunOnPullRequest(t, s)
 }
+
+func TestRerunFailedChecks_RestartsTheFailedJobAStatusStillPointsAtInAReplacedRunStillGoing(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []string{"running", "waiting", "blocked"} {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+			s := cancelledRuns(
+				[]map[string]string{
+					jobStatus("success", "ci / lint (pull_request)", 2, 0),
+					jobStatus("failure", "ci / e2e (pull_request)", 1, 1),
+				},
+				[]map[string]any{namedJob(1, "lint", "running"), namedJob(2, "e2e", "failure")},
+				[]map[string]any{namedJob(3, "lint", "success")},
+			)
+			s.runs[0]["status"] = status
+			s.runs[1]["status"] = "success"
+
+			assertRerunsOnPullRequest(t, s, "2")
+		})
+	}
+}
