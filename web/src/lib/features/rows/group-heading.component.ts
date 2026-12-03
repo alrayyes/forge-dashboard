@@ -1,17 +1,12 @@
-import { unmount } from 'svelte';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { createRowCells } from './index.js';
+import { type Part, pullRow } from './pull-row-fixture.js';
 
-vi.mock('svelte', async (original) => {
-  const real = await original<typeof import('svelte')>();
-  return { ...real, unmount: vi.fn(real.unmount) };
-});
-
-// A group's heading in the list, with the note that follows it. The page draws
-// one per group at the end of the list, then the group's rows after it.
+// A group's heading in the list, with the note that follows it, then the
+// group's rows.
 
 type Cells = ReturnType<typeof createRowCells>;
-type Heading = Parameters<Cells['drawGroupHeading']>[1];
+type Heading = Extract<Part, { kind: 'heading' }>['heading'];
 
 const all: Cells[] = [];
 
@@ -38,12 +33,18 @@ function draw(...headings: Heading[]) {
   } as unknown as Parameters<typeof createRowCells>[0]);
   all.push(cells);
   const list = document.body.appendChild(document.createElement('div'));
-  for (const heading of headings) {
-    cells.drawGroupHeading(list, heading);
-    // The group's rows.
-    list.appendChild(document.createElement('article'));
-  }
-  return { list, cells };
+  const pulls = cells.pullList<never>(list);
+  const again = (...next: Heading[]) =>
+    pulls.draw(
+      next.flatMap((heading, i): Part[] => [
+        { kind: 'heading', heading },
+        // The group's rows.
+        pullRow(i + 1),
+      ]),
+      { oneLine: false, phone: false },
+    );
+  again(...headings);
+  return { list, again };
 }
 
 /** The list's elements, by tag and class, in order. */
@@ -120,7 +121,7 @@ test('a Forgejo pull request group says who merges, with a way to more', () => {
   expect(order(list)).toEqual([
     'h3.group-heading',
     'p.group-callout',
-    'article',
+    'div.row',
   ]);
   const note = list.querySelector('p.group-callout') as HTMLElement;
   expect(note.textContent).toBe(
@@ -134,39 +135,25 @@ test('a Forgejo pull request group says who merges, with a way to more', () => {
 test('an issue group has no auto-merge note', () => {
   const { list } = draw(props({ group: forgejo, pulls: false }));
 
-  expect(order(list)).toEqual(['h3.group-heading', 'article']);
+  expect(order(list)).toEqual(['h3.group-heading', 'div.row']);
 });
 
-test('each heading goes after what the list already holds', () => {
+test('each heading goes before the rows of its group', () => {
   const { list } = draw(props(), props({ group: forgejo }));
 
   expect(order(list)).toEqual([
     'h3.group-heading',
-    'article',
+    'div.row',
     'h3.group-heading',
     'p.group-callout',
-    'article',
+    'div.row',
   ]);
 });
 
-test('a list emptied and drawn again holds only the new headings', () => {
-  const { list, cells } = draw(props({ group: forgejo }));
+test('a list drawn again holds only the new headings', () => {
+  const { list, again } = draw(props({ group: forgejo }));
 
-  list.innerHTML = '';
-  cells.prune();
-  cells.drawGroupHeading(list, props());
+  again(props());
 
-  expect(order(list)).toEqual(['h3.group-heading']);
-});
-
-test('a heading that left the page is unmounted when the list is pruned', () => {
-  vi.mocked(unmount).mockClear();
-  const { list, cells } = draw(props({ group: forgejo }));
-
-  list.innerHTML = '';
-  expect(unmount).not.toHaveBeenCalled();
-  cells.prune();
-
-  // One part per heading host: raise this if a second part is ever added.
-  expect(unmount).toHaveBeenCalledTimes(1);
+  expect(order(list)).toEqual(['h3.group-heading', 'div.row']);
 });
