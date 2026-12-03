@@ -276,6 +276,48 @@ test('the toggle opens the rest, focuses the first and stays as the reader set i
   expect(pills()).toHaveLength(8);
 });
 
+test('focus on the fold toggle follows a row the band draws anew', async () => {
+  const nine = Array.from({ length: 9 }, (_, i) => pull(i + 1));
+  const screen = await render(RelatedBand, {
+    band: issueBand('fold-focus', eight()),
+  });
+  toggle()?.click();
+  flushSync();
+  const before = toggle() as HTMLButtonElement;
+  before.focus();
+
+  // Another set of pills replaces the row, and its toggle with it.
+  await screen.rerender({ band: issueBand('fold-focus', nine) });
+  expect(toggle()).not.toBe(before);
+  expect(document.activeElement).toBe(toggle());
+});
+
+test('focus on the fold toggle goes to the dialog close button when the row no longer folds', async () => {
+  const host = document.createElement('dialog');
+  const close = document.createElement('button');
+  close.className = 'details-close';
+  host.append(close);
+  document.body.append(host);
+  host.show();
+  try {
+    const screen = await render(RelatedBand, {
+      band: issueBand('fold-gone', eight()),
+    });
+    host.append(screen.container);
+    toggle()?.click();
+    flushSync();
+    toggle()?.focus();
+
+    await screen.rerender({
+      band: issueBand('fold-gone', [pull(1), pull(2)]),
+    });
+    expect(toggle()).toBeNull();
+    expect(document.activeElement).toBe(close);
+  } finally {
+    host.remove();
+  }
+});
+
 test('a pill behind the fold is right when the fold opens', async () => {
   const screen = await render(RelatedBand, {
     band: issueBand('folded', eight()),
