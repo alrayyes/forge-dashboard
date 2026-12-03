@@ -58,6 +58,8 @@ own.
   // The press that arms the confirm step takes the focus with it: the button it
   // was on is gone once the step is drawn. Plain, so that binding them does not
   // run the effect again.
+  // Only the effect reads it, which must not run again when the button is bound.
+  // svelte-ignore non_reactive_update
   let confirmButton: HTMLButtonElement | undefined;
   let pressed = false;
   $effect(() => {
@@ -90,7 +92,6 @@ own.
     role="group"
     aria-label={`Confirm merge of #${offer.number}`}
     data-arm-key={offer.armKey}
-   
     ><button
       class="row-action confirm"
       id={offer.id}
