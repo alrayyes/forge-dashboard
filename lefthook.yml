@@ -111,11 +111,12 @@ pre-commit:
     # The index, not the tree: what this commit is about to record. The image
     # and digest are the ones gitleaks.yml runs. CI scans the history (about
     # five seconds here), which is the part a hook can't see.
+    # scripts/gitleaks-hook.sh mounts what git needs in a linked worktree and
+    # fails when git reports an error; scripts/test-gitleaks-hook.sh runs this.
     - name: gitleaks
       run: >-
-        scripts/hook-docker.sh run --rm -v "$(pwd):/repo" -w /repo
+        scripts/gitleaks-hook.sh
         ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-        git --staged --redact --no-banner .
 
 commit-msg:
   jobs:
