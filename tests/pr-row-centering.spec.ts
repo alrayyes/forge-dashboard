@@ -80,7 +80,7 @@ const PRS = [
     allowedActions: [{ action: 'update_branch' }, { action: 'close' }],
   }),
   pr(8, {
-    title: 'Row with failed checks and comments',
+    title: 'Row failed, with comments',
     ci: 'failure',
     checks: { passed: 8, running: 0, waiting: 0, failed: 3 },
     reviewComments: 5,
@@ -106,8 +106,10 @@ const BEHIND = pr(9, {
 
 // A ready-to-merge row that is also behind: the server lists Merge as primary
 // and Update branch beside it (#4518).
+// Both titles are short, so neither wraps in the 200px a row keeps for its
+// title once its repository column has grown (#5126).
 const BOTH = pr(10, {
-  title: 'Row with Merge and Update branch',
+  title: 'Both buttons',
   behind: true,
   allowedActions: [
     { action: 'merge', primary: true },
@@ -116,7 +118,7 @@ const BOTH = pr(10, {
   ],
 });
 const ONE = pr(11, {
-  title: 'Row with Merge only',
+  title: 'One button',
   allowedActions: [{ action: 'merge', primary: true }, { action: 'close' }],
 });
 async function open(page: Page, width: number, prs = PRS) {
@@ -242,6 +244,20 @@ test.describe('at 1280px', () => {
             const ci = r.querySelector('.ci-pill')?.getBoundingClientRect();
             const rv = r.querySelector('.review-pill')?.getBoundingClientRect();
             return {
+              // Rows that fill the same columns share them; a row with both
+              // columns, or a wait chip or note, keeps the list's (#5126).
+              group: (() => {
+                const flags = !!r.querySelector('.status-cell > .status-flags');
+                const action = !!r.querySelector(
+                  '.status-cell > .row-action-bar > *',
+                );
+                const lines = !!r.querySelector(
+                  '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+                );
+                return lines || (flags && action)
+                  ? 'shared'
+                  : `${flags} ${action}`;
+              })(),
               ciLeft: ci?.left ?? 0,
               reviewTop: rv?.top ?? null,
               ciTop: ci?.top ?? 0,
@@ -251,7 +267,9 @@ test.describe('at 1280px', () => {
           }),
         );
         return info.flatMap((i, n) => [
-          ...(Math.abs(i.ciLeft - info[0].ciLeft) > 1
+          ...(Math.abs(
+            i.ciLeft - (info.find((o) => o.group === i.group)?.ciLeft ?? 0),
+          ) > 1
             ? [`row ${n}: CI pill is not in the column`]
             : []),
           ...(i.reviewTop !== null &&
@@ -267,13 +285,38 @@ test.describe('at 1280px', () => {
   test('the action buttons share one column and the page does not scroll sideways', async ({
     page,
   }) => {
+    // A second row that fills both columns, so that group has two to compare.
+    await open(page, 1280, [
+      ...PRS,
+      pr(12, {
+        title: 'Comments and button',
+        reviewComments: 2,
+        unresolvedThreads: 1,
+        allowedActions: [{ action: 'merge', primary: true }],
+      }),
+    ]);
+    // Rows with the same filled columns share the action column (#5126).
     const lefts = await page
       .locator('#pr-rows > .row .row-action')
       .evaluateAll((els) =>
-        els.map((e) => Math.round(e.getBoundingClientRect().left)),
+        els.map((e) => {
+          const r = e.closest('.row') as Element;
+          const flags = !!r.querySelector('.status-cell > .status-flags');
+          const lines = !!r.querySelector(
+            '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+          );
+          return {
+            group: lines || flags ? 'shared' : 'action only',
+            left: Math.round(e.getBoundingClientRect().left),
+          };
+        }),
       );
     expect(lefts.length).toBeGreaterThan(2);
-    expect(new Set(lefts).size).toBe(1);
+    for (const group of ['shared', 'action only']) {
+      const have = lefts.filter((l) => l.group === group);
+      expect(have.length, group).toBeGreaterThan(1);
+      expect(new Set(have.map((l) => l.left)).size, group).toBe(1);
+    }
     const over = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
@@ -530,7 +573,7 @@ test.describe('at 390px', () => {
 
   test('a failed-CI row draws no action button', async ({ page }) => {
     const failed = page.locator('#pr-rows > .row', {
-      hasText: 'failed checks and comments',
+      hasText: 'failed, with comments',
     });
     await expect(failed.locator('.row-action')).toHaveCount(0);
   });

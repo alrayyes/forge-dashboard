@@ -72,7 +72,9 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { fitArmedChips, watchArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitOwnColumns } from "#lib/own-columns-fit.js";
+  import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
@@ -4537,7 +4539,7 @@
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchArmedChips(prRowsEl);
+    if (prRowsEl) watchRowFits(prRowsEl, fitOwnColumns, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
@@ -8469,7 +8471,10 @@
         // Before anything reads the new rows' places: keepFocusAcross puts
         // the reader back as soon as this returns, and a wrap found a frame
         // later would move the rows under them (#4971).
-        if (isPR) fitArmedChips(container);
+        if (isPR) {
+          fitOwnColumns(container);
+          fitArmedChips(container);
+        }
 
         if (unlockWatch) announceIfUnlocked(container, unlockWatch);
         if (isPR) renderEarlierData();

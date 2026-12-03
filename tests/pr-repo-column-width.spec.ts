@@ -124,6 +124,15 @@ async function open(
       : path === '/releases.html'
         ? RELEASE_PRS
         : PRS;
+  // A row with an empty comment or action column is a grid of its own, whose
+  // repository column takes what that frees (#5126). These pin the list's own
+  // column, so they fill both. The stack stays as it is, and so covers rows of
+  // their own grid under an indent.
+  const filled = base.map((p) => ({
+    reviewComments: 2,
+    unresolvedThreads: 1,
+    ...p,
+  }));
   // The stack takes the view's author, kind and title from its first row. A
   // second repository keeps the Group rows by control on the page.
   const prs = stacked
@@ -136,7 +145,7 @@ async function open(
         })),
         { ...base[2], number: 5, url: 'https://example.com/pull/5' },
       ]
-    : base;
+    : filled;
   const issues = path === '/issues.html' ? ISSUES : [];
   await routeImage(
     page,

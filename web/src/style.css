@@ -1320,6 +1320,143 @@ section.board {
     .row:not(.issue-row) .attr-cluster:empty {
       display: none;
     }
+
+    /* #5126: a row with nothing in the comments column, the action column or
+       both keeps no room for them. It is a grid of its own with the tracks it
+       uses, so its title and repository take what is freed and its other
+       columns move to the arrow. Such a row no longer lines up with the rest,
+       but rows with the same filled columns do: no track takes its size from
+       the row's own content. The list measures what it needs instead
+       (own-columns-fit.ts). The repository track grows to --repo-need, the
+       longest name, up to the cap, and the CI track to --ci-need, the longest
+       CI status among these rows, as far as that and a 200px title leave
+       room, after which the pill wraps. Both are less what a stacked row is
+       indented by. A row with a wait chip, a note, an approve link or an armed
+       auto-merge keeps the shared tracks: they lay those out on lines of their
+       own that span them. Which tracks a row has is still CSS alone, with no
+       change to the DOM. */
+    #pr-rows .stack-member > .row {
+      --own-border: 2px;
+    }
+    #pr-rows
+      .row:not(.issue-row):not(
+        :has(
+          .status-cell-armed,
+          .status-cell
+            > :is(
+              .wait-slot:not(:empty),
+              .status-area,
+              .auto-merge-status,
+              .approve-link,
+              .row-lock-cue
+            )
+        )
+      ) {
+      --own-indent: calc(var(--stack-depth, 0) * 18px + var(--own-border, 0px));
+      --own-repo-floor: max(
+        168px,
+        min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px))
+      );
+      --own-repo-full: max(
+        var(--own-repo-floor),
+        min(var(--repo-need, 0px), var(--repo-cap)) +
+        var(--repo-indent, 0px)
+      );
+      --own-repo: minmax(
+        calc(var(--own-repo-floor) - var(--own-indent)),
+        calc(var(--own-repo-full) - var(--own-indent))
+      );
+      /* What the CI track may take beyond the repository name, the title's
+         200px, the author, the dates, the arrow and six gaps. */
+      --own-ci-room: calc(
+        100% +
+        var(--own-indent) -
+        var(--own-repo-full) -
+        390px -
+        2 *
+        var(--dt)
+      );
+      --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
+      & > .go {
+        grid-column: -2 / -1;
+      }
+      /* The rows that are grids of their own, for own-columns-fit.ts. */
+      &:not(
+          :has(> .row-meta > .status-cell > .status-flags):has(
+            > .row-meta > .status-cell > .row-action-bar:not(:empty)
+          )
+        ) {
+        --own-grid: 1;
+      }
+      /* No action: the floor that keeps the action column's width goes too. */
+      &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
+        .status-cell::after {
+          display: none;
+        }
+        &:not(:has(> .row-meta > .status-cell > .status-flags)) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(
+              10.25rem,
+              max(10.25rem, min(var(--ci-need, 0px), var(--own-ci-room)))
+            )
+            22px;
+          .status-cell {
+            grid-column: 6 / 7;
+          }
+        }
+        &:has(> .row-meta > .status-cell > .status-flags) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(
+              calc(10.25rem - 4px),
+              max(
+                10.25rem -
+                4px,
+                min(var(--ci-need, 0px), var(--own-ci-room) - 7.5rem - 8px)
+              )
+            )
+            calc(7.5rem - 4px) 22px;
+          .status-cell {
+            grid-column: 6 / 8;
+          }
+        }
+      }
+      &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
+          :has(> .row-meta > .status-cell > .status-flags)
+        ) {
+        grid-template-columns:
+          var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+          minmax(
+            calc(10.25rem - 4px),
+            max(
+              10.25rem -
+              4px,
+              min(var(--ci-need, 0px), var(--own-ci-room) - 13.5rem - 12px)
+            )
+          )
+          13.5rem 22px;
+        .status-cell {
+          grid-column: 6 / 8;
+        }
+        .status-cell > .row-action-bar {
+          grid-column: 2;
+        }
+        .status-cell::after {
+          display: none;
+        }
+      }
+    }
+    /* #5126: a title too long for what its row has left wraps to a second line
+       and is cut only there. */
+    .row:not(.issue-row) .title-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      text-overflow: clip;
+    }
   }
 }
 

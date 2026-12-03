@@ -534,10 +534,12 @@ export function mountPickFilter(
     }
     for (const row of rows.values()) row.remove();
 
-    if (focused && document.activeElement !== focused) {
+    if (focused && (document.activeElement !== focused || focused.disabled)) {
       // The same box when it is still offered; otherwise the button, so focus
       // stays inside the open panel's control rather than dropping to the page.
       // A box disabled by the 20-pick cap counts as gone: it cannot take focus.
+      // It is handed on at once, while it still holds focus: the browser blurs
+      // it at its next style update, after which no redraw can tell.
       if (focused.isConnected && !focused.disabled)
         focused.focus({ preventScroll: true });
       else {
