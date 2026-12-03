@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.37](https://github.com/alrayyes/forge-dashboard/compare/v9.149.36...v9.149.37) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun the failed job of a Forgejo run that is still going ([#5538](https://github.com/alrayyes/forge-dashboard/issues/5538)) ([e6c288e](https://github.com/alrayyes/forge-dashboard/commit/e6c288e098086c1c9b70b468b9287f457dbc223a)), closes [#5317](https://github.com/alrayyes/forge-dashboard/issues/5317)
+
 ## [9.149.36](https://github.com/alrayyes/forge-dashboard/compare/v9.149.35...v9.149.36) (2026-12-03)
 
 
