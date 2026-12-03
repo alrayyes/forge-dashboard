@@ -191,6 +191,13 @@ the nodes move into keeps the slots they are placed against, and has no `{#each}
 as the only content of an element they go into, since Svelte can empty such an
 element whole.
 
+Row actions follow, one control per pull request. A control the row draws is
+said by the board as plain values and a request to make. The queue button is the
+first; the details dialog's footer builds its own until the dialog moves. It
+keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
+because the Cancel it swaps with is still built by the board, which finds the
+focus across that swap.
+
 ### Forge-agnostic
 
 Outside connection settings and setup, no code decides behaviour or wording from

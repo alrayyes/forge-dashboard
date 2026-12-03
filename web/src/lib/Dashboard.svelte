@@ -182,6 +182,7 @@
     ListPager,
     pageHolding,
     type PullRow,
+    type QueueOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -2933,7 +2934,7 @@
           : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
       // An armed row shows one action (#4971): queueing is in the pop-up.
-      const queueCell = armed ? null : queueActionCell(pr);
+      const queue = armed ? null : queueOffer(pr);
 
       return {
         row: {
@@ -2967,6 +2968,7 @@
           status,
           stack: stackLines(pr),
           closeLock,
+          queue,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -2984,7 +2986,6 @@
           actions: [rowAction, rowCancel, rebase, update].filter(
             (cell) => cell !== null,
           ),
-          queue: queueCell,
           fix,
         },
         drawn: ({ row, titleCell, statusCell }) => {
@@ -6055,9 +6056,10 @@
     }
 
     // The lists keep the focus on what stays in them, and find an id or a link
-    // again in a row drawn anew. A pull request row's controls are built here,
-    // new on every draw, so focus on one of them is found again here, and so is
-    // focus on a button or link that went (#3279, #982).
+    // again in a row drawn anew. Most of a pull request row's controls are built
+    // here, new on every draw, so focus on one of them is found again here, and
+    // so is focus on a button or link that went, the row's own queue button
+    // among them (#3279, #982).
     function keepFocusAcross(draw: () => void) {
       const active = document.activeElement;
       // A wait chip holds focus too: it takes it from a button it hides while
@@ -7291,7 +7293,9 @@
       return minutes === 0 ? "Resetting now" : `Resets in ${minutes}m`;
     }
 
-    function queueActionCell(item: PullRequestItem): HTMLElement | null {
+    // The offer to queue what can be done at the reset; null where there is
+    // none to make.
+    function queueOffer(item: PullRequestItem): QueueOffer | null {
       if (item.queued) return null;
       // Only while the forge's REST budget is spent: with budget left the
       // direct button is there, and there is nothing to wait for.
@@ -7303,28 +7307,37 @@
       const action = queueableAction(item);
       if (!action) return null;
       const resets = lock.resetsAt ?? "";
-      const button = buttonEl(
-        "row-action",
-        `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
-      );
+      return {
+        label: `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
+        send: () => queueForReset(item, action),
+      };
+    }
+
+    // The pop-up's queue button; a row draws its own from the same offer.
+    function queueActionCell(item: PullRequestItem): HTMLElement | null {
+      const offer = queueOffer(item);
+      if (!offer) return null;
+      const button = buttonEl("row-action", offer.label);
       button.type = "button";
-      // The queue button gives way to the wait chip's Cancel; the slot is how
-      // focus follows the swap (#3312).
+      // The queue button gives way to a Cancel; the slot is how focus follows
+      // the swap (#3312).
       button.dataset.focusSlot = "queued-action";
-      button.addEventListener("click", () =>
-        queueForReset(item, action, button),
-      );
+      button.addEventListener("click", () => {
+        if (isPending(button)) return;
+        markPending(button, true);
+        void offer.send().then((took) => {
+          if (!took) markPending(button, false);
+        });
+      });
       return button;
     }
 
+    // Resolves to whether the server queued it; a failure has been said.
     function queueForReset(
       item: PullRequestItem,
       action: QueuedActionItem["action"],
-      button: HTMLButtonElement,
-    ) {
-      if (isPending(button)) return;
-      markPending(button, true);
-      fetch("/api/v1/queued-actions", {
+    ): Promise<boolean> {
+      return fetch("/api/v1/queued-actions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -7353,11 +7366,12 @@
             throw err;
           });
         })
+        .then(() => true)
         .catch((err: Error) => {
-          markPending(button, false);
           showError(
             `Couldn't queue the ${QUEUE_VERBS[action]} for ${item.repo}#${item.number}: ${err.message}`,
           );
+          return false;
         });
     }
 
