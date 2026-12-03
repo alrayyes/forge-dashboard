@@ -30,25 +30,3 @@ function wraps(cell: HTMLElement): boolean {
     return box.width > 0 && left < box.right + GAP - 0.5;
   });
 }
-
-// A render fits its own rows before it returns. This fits them again whenever
-// they change in place (a live CI pill) or the list does (the window, the text
-// size), once per frame.
-export function watchArmedChips(list: HTMLElement): void {
-  let frame = 0;
-  const later = () => {
-    frame ||= requestAnimationFrame(() => {
-      frame = 0;
-      fitArmedChips(list);
-    });
-  };
-  new MutationObserver(later).observe(list, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
-  if (typeof ResizeObserver !== 'undefined')
-    new ResizeObserver(later).observe(list);
-  void document.fonts?.ready.then(later);
-  later();
-}

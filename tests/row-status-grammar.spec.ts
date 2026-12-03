@@ -130,7 +130,19 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test.describe('row status grammar (#1563)', () => {
   test('a run turns into its result in the same box', async ({ page }) => {
-    await open(page, [makePR(1)]);
+    // The same columns filled in every state, and no waiting line: a row that
+    // empties its comment or action column gives the room away, and its CI slot
+    // moves with it (#5126). A failing row draws no Merge, so its button is
+    // Close.
+    const state = (ci: string, action: string) =>
+      makePR(1, {
+        ci,
+        reviewComments: 2,
+        unresolvedThreads: 1,
+        status: null,
+        allowedActions: [{ action, primary: true }],
+      });
+    await open(page, [state('pending', 'close')]);
     const row = firstRow(page);
     await expect(row.locator('.ci-pill')).toHaveText('Running');
     // A live glyph, not a dot.
@@ -139,16 +151,16 @@ test.describe('row status grammar (#1563)', () => {
     const before = await boxes(page);
     expect(before.slot).not.toBeNull();
 
-    await push(page, [makePR(1, { ci: 'failure' })]);
+    await push(page, [state('failure', 'close')]);
     await expect(row.locator('.ci-pill')).toHaveText('Failed');
     await expect(
       row.locator('.ci-pill svg[data-glyph="cross"]'),
     ).toBeAttached();
     expect(await boxes(page)).toEqual(before);
 
-    await push(page, [makePR(1, { ci: 'pending' })]);
+    await push(page, [state('pending', 'close')]);
     await expect(row.locator('.ci-pill')).toHaveText('Running');
-    await push(page, [makePR(1, { ci: 'success' })]);
+    await push(page, [state('success', 'merge')]);
     await expect(row.locator('.ci-pill')).toHaveText('Passed');
     await expect(
       row.locator('.ci-pill svg[data-glyph="check"]'),

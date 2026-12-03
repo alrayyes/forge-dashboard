@@ -73,6 +73,15 @@ async function open(page: Page, width: number, prs: unknown[]) {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(prs.length);
 }
 
+// A row that empties a column gives its room away (#5126), so the tests of the
+// list's own tracks fill both: comments or a conflict, and a button. A failing
+// row draws no Merge, so the button is Close.
+const withButton = (rows: ReturnType<typeof pr>[]) =>
+  rows.map((r) => ({
+    ...r,
+    allowedActions: [{ action: 'close', primary: true }],
+  }));
+
 // Every pill and the action button on a row, as boxes, once the row settles.
 async function boxes(page: Page) {
   return page.locator('#pr-rows > .row').evaluateAll((rows) =>
@@ -147,7 +156,11 @@ for (const width of [1440, 1280, 1186, 1124, 1000, 800]) {
 test('pills that fit leave the status area at 27.5rem at 1280px', async ({
   page,
 }) => {
-  await open(page, 1280, [ROWS['Failed with two counts and a comment pill']]);
+  await open(
+    page,
+    1280,
+    withButton([ROWS['Failed with two counts and a comment pill']]),
+  );
   const widths = await page
     .locator('#pr-rows > .row .status-cell')
     .evaluateAll((cells) => cells.map((c) => c.getBoundingClientRect().width));
@@ -160,16 +173,23 @@ test('pills that fit leave the status area at 27.5rem at 1280px', async ({
 test('a wide pill moves no row out of line with the others', async ({
   page,
 }) => {
-  await open(page, 1280, Object.values(ROWS));
+  await open(page, 1280, withButton(Object.values(ROWS)));
   const rows = await page.locator('#pr-rows > .row').evaluateAll((els) =>
     els.map((r) => ({
+      filled:
+        !!r.querySelector('.status-flags') &&
+        !!r.querySelector('.row-action-bar')?.childElementCount,
       title: r.querySelector('.title-cell')?.getBoundingClientRect().width ?? 0,
       created: r.querySelector('.created')?.getBoundingClientRect().left ?? 0,
     })),
   );
-  expect(new Set(rows.map((r) => r.created)).size).toBe(1);
-  expect(new Set(rows.map((r) => r.title)).size).toBe(1);
-  expect(rows[0].title).toBeGreaterThanOrEqual(200);
+  // The conflicting row has nothing for the comment column, so it gives that
+  // room away (#5126) and is held to the title's 200px alone.
+  const filled = rows.filter((r) => r.filled);
+  expect(filled).toHaveLength(3);
+  expect(new Set(filled.map((r) => r.created)).size).toBe(1);
+  expect(new Set(filled.map((r) => r.title)).size).toBe(1);
+  for (const r of rows) expect(r.title).toBeGreaterThanOrEqual(200);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

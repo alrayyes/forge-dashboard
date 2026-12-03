@@ -39,6 +39,11 @@ async function routeDashboard(page: Page) {
             createdAt: ago(3 * 86400),
             updatedAt: ago(100),
             mergeStatus: 'mergeable',
+            // Both the comment and the action column are filled, so the row
+            // keeps the list's tracks, which this spec pins (#5126).
+            reviewComments: 2,
+            unresolvedThreads: 1,
+            allowedActions: [{ action: 'merge', primary: true }],
           },
         ],
         issues: [
