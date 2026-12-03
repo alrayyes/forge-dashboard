@@ -2145,6 +2145,16 @@
       if (swappedFocus !== triggerId) swappedFocus = null;
       openedFrom = triggerId;
     }
+    // The pull request a read-only dialog shows (the Issues page's, a draft or
+    // a hidden one, a number that turned out to be one), and the updatedAt the
+    // snapshot had for it at its last read: undefined while it isn't listed,
+    // null after a read that failed.
+    type ReadOnlyPull = {
+      forge: string;
+      repo: string;
+      number: number;
+      seenUpdatedAt: string | null | undefined;
+    };
     let issueDialog: {
       forge: string;
       repo: string;
@@ -2159,24 +2169,18 @@
       // pull requests included (#4462).
       found: IncomingRows;
       shown: string;
+      // The number as a pull request, should the read say it is one: taken at
+      // the open, so a change while that read is out is still read (#4327).
+      asPull: ReadOnlyPull;
     } | null = null;
 
-    // The pull request a read-only dialog shows (the Issues page's, a draft or
-    // a hidden one, a number that turned out to be one), and the updatedAt the
-    // snapshot had for it at its last read: undefined while it isn't listed,
-    // null after a read that failed.
-    let readOnlyPull: {
-      forge: string;
-      repo: string;
-      number: number;
-      seenUpdatedAt: string | null | undefined;
-    } | null = null;
+    let readOnlyPull: ReadOnlyPull | null = null;
 
     function readOnlyPullAt(at: {
       forge: string;
       repo: string;
       number: number;
-    }): NonNullable<typeof readOnlyPull> {
+    }): ReadOnlyPull {
       return {
         forge: at.forge,
         repo: at.repo,
@@ -2329,6 +2333,7 @@
         outgoing: noOutgoing(),
         found: rowsOf({}),
         shown: attributesSignature(item, noOutgoing()),
+        asPull: readOnlyPullAt(item),
       };
       detailsDialog?.open(
         {
@@ -2766,7 +2771,7 @@
     };
 
     pullRequestFound = () => {
-      if (issueDialog) readOnlyPull = readOnlyPullAt(issueDialog);
+      if (issueDialog) readOnlyPull = issueDialog.asPull;
       issueDialog = null;
       issueActions.dispose();
       detailsDialog?.setChrome({

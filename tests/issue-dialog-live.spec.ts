@@ -835,6 +835,159 @@ test('a pull request reached through a number in the text follows the board', as
   expect(axe.violations).toEqual([]);
 });
 
+// Issue 1 names #10 in its text; the issues route says that number is a pull
+// request, and what it closes and references, as the forge has it when asked.
+async function startAtNumberInText(
+  page: Page,
+  world: World,
+  // Holds the answer, which is what the forge had when asked.
+  gate: () => Promise<void> = async () => {},
+) {
+  world.issueText[1] = 'Issue one text, see #10.';
+  world.issueText[10] = 'Pull ten text.';
+  // The text's numbers are read against the issue's own address.
+  world.issues[1] = {
+    ...world.issues[1],
+    url: `https://example.com/${REPO}/issues/1`,
+  };
+  await start(page, world);
+  await page.route(
+    '**/api/v1/issues/details*number=10*',
+    async (route: Route) => {
+      const answer = {
+        ...detailsOf(world.issueText[10]),
+        kind: 'pullRequest',
+        references: world.references[10] ?? [],
+      };
+      await gate();
+
+      return route.fulfill({ json: answer });
+    },
+  );
+}
+
+async function followNumberInText(page: Page) {
+  await page
+    .locator('#issue-rows .row', { hasText: 'Issue 1' })
+    .locator('button.title')
+    .click();
+  await issueDialog(page)
+    .locator('.details-body')
+    .getByRole('link', { name: /#10/ })
+    .click();
+}
+
+const outgoing = (number: number, relation: 'closes' | 'refs') => ({
+  ...ticket(number),
+  forge: 'github',
+  title: `Issue ${number}`,
+  kind: 'issue',
+  state: 'open',
+  direction: 'outgoing',
+  relation,
+});
+
+const bandLink = (dialog: Locator, label: string, number: number) =>
+  band(dialog, label).locator(`.linked-pr[href$="/${number}"]`);
+
+test('the Related band of a pull request reached through a number follows a new read', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  world.references[10] = [outgoing(41, 'closes'), outgoing(43, 'refs')];
+  await startAtNumberInText(page, world);
+  await followNumberInText(page);
+  const pr = pullDialog(page);
+  await expect(bandLink(pr, 'Closes', 41)).toBeVisible();
+  await tag(pr);
+  const nodes = await survivors(pr);
+  const refsPill = `pill:/issues.html?issue=github/${REPO}/43`;
+  await bandLink(pr, 'Closes', 41).focus();
+
+  // A second issue in the row: the row is drawn again, the reader stays put.
+  world.references[10] = [
+    outgoing(41, 'closes'),
+    outgoing(42, 'closes'),
+    outgoing(43, 'refs'),
+  ];
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(2) };
+  world.issueText[10] = 'Pull ten text, edited.';
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  await expect(bandLink(pr, 'Closes', 42)).toBeVisible();
+  await expect(bandLink(pr, 'Closes', 41)).toBeFocused();
+  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
+    nodes,
+  );
+  expect(await keptPills(pr), 'the row that did not change').toEqual([
+    refsPill,
+  ]);
+
+  // The issue the reader was on goes: focus has the close button to go to.
+  world.references[10] = [outgoing(42, 'closes'), outgoing(43, 'refs')];
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(1) };
+  await push(page, world);
+  await expect(bandLink(pr, 'Closes', 41)).toHaveCount(0);
+  await expect(pr.locator('.details-close')).toBeFocused();
+  expect(await keptPills(pr), 'the row that did not change').toEqual([
+    refsPill,
+  ]);
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+test('the Related band of a pull request reached again follows the read behind the cached one', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  world.references[10] = [outgoing(41, 'closes')];
+  await startAtNumberInText(page, world);
+  await followNumberInText(page);
+  const pr = pullDialog(page);
+  await expect(bandLink(pr, 'Closes', 41)).toBeVisible();
+  await pr.locator('.details-close').click();
+  await expect(pr).toHaveCount(0);
+
+  world.references[10] = [outgoing(42, 'closes')];
+  world.issueText[10] = 'Pull ten text, edited.';
+  await followNumberInText(page);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  await expect(bandLink(pr, 'Closes', 42)).toBeVisible();
+  await expect(bandLink(pr, 'Closes', 41)).toHaveCount(0);
+});
+
+test('a change while the first read of a number is out is read on the next snapshot', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let taken = () => {};
+  const asked = new Promise<void>((resolve) => {
+    taken = resolve;
+  });
+  await startAtNumberInText(page, world, () => {
+    taken();
+    return held;
+  });
+  await followNumberInText(page);
+  await asked;
+
+  // The pull request changes before the forge's first answer arrives.
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(1) };
+  world.issueText[10] = 'Pull ten text, edited.';
+  await push(page, world);
+  await settled(page);
+  release();
+  const pr = pullDialog(page);
+  await expect(pr).toContainText('Pull ten text.');
+
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
+});
+
 test('a pull request looked up late does not open over what the reader chose since', async ({
   page,
 }) => {
