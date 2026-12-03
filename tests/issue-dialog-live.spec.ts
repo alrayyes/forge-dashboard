@@ -693,20 +693,30 @@ test('clicking a related pull request, then its related issue, while the open it
   await expect(issueDialog(page)).toHaveCount(0);
   await tag(pr);
   const before = await survivors(pr);
-  // On the Issues page a pull request opens read-only, and the dialog follows
-  // pushes only for an issue (followIssueDialog) or for the Pull requests
-  // page's own dialog (followDialogIn). So this one is not read again, and its
-  // text stays as it was. Count the reads to check that.
+  // On the Issues page a pull request opens read-only. It follows the board
+  // all the same: its own change reads it again, and only what changed is
+  // written. Count the reads to check that.
   let pullReads = 0;
   page.on('request', (r) => {
     if (r.url().includes('/api/v1/pull-requests/details')) pullReads++;
   });
+  const closes = band(pr, 'Closes').locator('.linked-pr');
+  await closes.focus();
 
-  // The pull request merges, and the issue it left changes again.
+  // The pull request's checks finish, and the issue it left changes again.
   world.pulls[10] = { ...world.pulls[10], ci: 'success', updatedAt: ago(1) };
   world.pullText[10] = 'Pull ten text, edited.';
   world.issues[1] = { ...world.issues[1], updatedAt: ago(0) };
   world.issueText[1] = 'Issue one text, edited twice.';
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  await expect(pr).not.toContainText('Issue one text');
+  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
+    before,
+  );
+  await expect(closes).toBeFocused();
+
+  // A change to something the dialog doesn't show reads nothing.
   world.issues[2] = { ...world.issues[2], title: 'Issue 2 after the push' };
   await push(page, world);
   // Polls are handled in order, so a change to the board that shows up says
@@ -717,13 +727,7 @@ test('clicking a related pull request, then its related issue, while the open it
   // The marker says the push was handled; two frames let a read it started
   // reach the page.
   await settled(page);
-  expect(pullReads, 'a push read the read-only pull request again').toBe(0);
-  await expect(pr).toContainText('Pull ten text.');
-  await expect(pr).not.toContainText('Pull ten text, edited.');
-  await expect(pr).not.toContainText('Issue one text');
-  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
-    before,
-  );
+  expect(pullReads, 'only its own change reads the pull request again').toBe(1);
 
   // Step 4: its related issue opens, and the issue then changes.
   await band(pr, 'Closes').locator('.linked-pr').click();
@@ -742,6 +746,246 @@ test('clicking a related pull request, then its related issue, while the open it
   );
   const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test('a read-only pull request that leaves the board is read again, and a failed read is tried again', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  await start(page, world);
+  let reads = 0;
+  const forge = { down: false };
+  await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    reads++;
+    if (forge.down)
+      return route.fulfill({ status: 502, json: { error: 'down' } });
+    return route.fulfill({ json: detailsOf(world.pullText[10]) });
+  });
+  await page
+    .locator('#issue-rows .row', { hasText: 'Issue 1' })
+    .locator('.linked-pr')
+    .first()
+    .click();
+  const pr = pullDialog(page);
+  await expect(pr).toContainText('Pull ten text.');
+  await tag(pr);
+  const before = await survivors(pr);
+
+  // It merges, so the board leaves it out, and the read that follows fails.
+  delete world.pulls[10];
+  world.pullText[10] = 'Pull ten text, merged.';
+  forge.down = true;
+  await push(page, world);
+  await expect(pr).toContainText('These details may be out of date');
+
+  // The next snapshot tries again, though nothing in it changed.
+  forge.down = false;
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, merged.');
+  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
+    before,
+  );
+
+  // Once that read lands there is nothing more to read.
+  const landed = reads;
+  await push(page, world);
+  await settled(page);
+  expect(reads).toBe(landed);
+});
+
+test('a pull request reached through a number in the text follows the board', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  world.issueText[1] = 'Issue one text, see #10.';
+  world.issueText[10] = 'Pull ten text.';
+  // The text's numbers are read against the issue's own address.
+  world.issues[1] = {
+    ...world.issues[1],
+    url: `https://example.com/${REPO}/issues/1`,
+  };
+  await start(page, world);
+  // The issues route says what the number is.
+  await page.route('**/api/v1/issues/details*number=10*', (route: Route) =>
+    route.fulfill({
+      json: { ...detailsOf(world.issueText[10]), kind: 'pullRequest' },
+    }),
+  );
+  await page
+    .locator('#issue-rows .row', { hasText: 'Issue 1' })
+    .locator('button.title')
+    .click();
+  await issueDialog(page)
+    .locator('.details-body')
+    .getByRole('link', { name: /#10/ })
+    .click();
+  const pr = pullDialog(page);
+  await expect(pr).toContainText('Pull ten text.');
+  await tag(pr);
+  const before = await survivors(pr);
+
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(1) };
+  world.issueText[10] = 'Pull ten text, edited.';
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
+    before,
+  );
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+// Issue 1 names #10 in its text; the issues route says that number is a pull
+// request, and what it closes and references, as the forge has it when asked.
+async function startAtNumberInText(
+  page: Page,
+  world: World,
+  // Holds the answer, which is what the forge had when asked.
+  gate: () => Promise<void> = async () => {},
+) {
+  world.issueText[1] = 'Issue one text, see #10.';
+  world.issueText[10] = 'Pull ten text.';
+  // The text's numbers are read against the issue's own address.
+  world.issues[1] = {
+    ...world.issues[1],
+    url: `https://example.com/${REPO}/issues/1`,
+  };
+  await start(page, world);
+  await page.route(
+    '**/api/v1/issues/details*number=10*',
+    async (route: Route) => {
+      const answer = {
+        ...detailsOf(world.issueText[10]),
+        kind: 'pullRequest',
+        references: world.references[10] ?? [],
+      };
+      await gate();
+
+      return route.fulfill({ json: answer });
+    },
+  );
+}
+
+async function followNumberInText(page: Page) {
+  await page
+    .locator('#issue-rows .row', { hasText: 'Issue 1' })
+    .locator('button.title')
+    .click();
+  await issueDialog(page)
+    .locator('.details-body')
+    .getByRole('link', { name: /#10/ })
+    .click();
+}
+
+const outgoing = (number: number, relation: 'closes' | 'refs') => ({
+  ...ticket(number),
+  forge: 'github',
+  title: `Issue ${number}`,
+  kind: 'issue',
+  state: 'open',
+  direction: 'outgoing',
+  relation,
+});
+
+const bandLink = (dialog: Locator, label: string, number: number) =>
+  band(dialog, label).locator(`.linked-pr[href$="/${number}"]`);
+
+test('the Related band of a pull request reached through a number follows a new read', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  world.references[10] = [outgoing(41, 'closes'), outgoing(43, 'refs')];
+  await startAtNumberInText(page, world);
+  await followNumberInText(page);
+  const pr = pullDialog(page);
+  await expect(bandLink(pr, 'Closes', 41)).toBeVisible();
+  await tag(pr);
+  const nodes = await survivors(pr);
+  const refsPill = `pill:/issues.html?issue=github/${REPO}/43`;
+  await bandLink(pr, 'Closes', 41).focus();
+
+  // A second issue in the row: the row is drawn again, the reader stays put.
+  world.references[10] = [
+    outgoing(41, 'closes'),
+    outgoing(42, 'closes'),
+    outgoing(43, 'refs'),
+  ];
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(2) };
+  world.issueText[10] = 'Pull ten text, edited.';
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  await expect(bandLink(pr, 'Closes', 42)).toBeVisible();
+  await expect(bandLink(pr, 'Closes', 41)).toBeFocused();
+  expect(await survivors(pr), 'a push replaced the pull request nodes').toEqual(
+    nodes,
+  );
+  expect(await keptPills(pr), 'the row that did not change').toEqual([
+    refsPill,
+  ]);
+
+  // The issue the reader was on goes: focus has the close button to go to.
+  world.references[10] = [outgoing(42, 'closes'), outgoing(43, 'refs')];
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(1) };
+  await push(page, world);
+  await expect(bandLink(pr, 'Closes', 41)).toHaveCount(0);
+  await expect(pr.locator('.details-close')).toBeFocused();
+  expect(await keptPills(pr), 'the row that did not change').toEqual([
+    refsPill,
+  ]);
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+test('the Related band of a pull request reached again follows the read behind the cached one', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  world.references[10] = [outgoing(41, 'closes')];
+  await startAtNumberInText(page, world);
+  await followNumberInText(page);
+  const pr = pullDialog(page);
+  await expect(bandLink(pr, 'Closes', 41)).toBeVisible();
+  await pr.locator('.details-close').click();
+  await expect(pr).toHaveCount(0);
+
+  world.references[10] = [outgoing(42, 'closes')];
+  world.issueText[10] = 'Pull ten text, edited.';
+  await followNumberInText(page);
+  await expect(pr).toContainText('Pull ten text, edited.');
+  await expect(bandLink(pr, 'Closes', 42)).toBeVisible();
+  await expect(bandLink(pr, 'Closes', 41)).toHaveCount(0);
+});
+
+test('a change while the first read of a number is out is read on the next snapshot', async ({
+  page,
+}) => {
+  const world = makeWorld();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let taken = () => {};
+  const asked = new Promise<void>((resolve) => {
+    taken = resolve;
+  });
+  await startAtNumberInText(page, world, () => {
+    taken();
+    return held;
+  });
+  await followNumberInText(page);
+  await asked;
+
+  // The pull request changes before the forge's first answer arrives.
+  world.pulls[10] = { ...world.pulls[10], updatedAt: ago(1) };
+  world.issueText[10] = 'Pull ten text, edited.';
+  await push(page, world);
+  await settled(page);
+  release();
+  const pr = pullDialog(page);
+  await expect(pr).toContainText('Pull ten text.');
+
+  await push(page, world);
+  await expect(pr).toContainText('Pull ten text, edited.');
 });
 
 test('a pull request looked up late does not open over what the reader chose since', async ({

@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.149.40](https://github.com/alrayyes/forge-dashboard/compare/v9.149.39...v9.149.40) (2026-12-03)
+
+
+### Bug Fixes
+
+* **web:** give an armed card's chip its own line when text is large ([#5568](https://github.com/alrayyes/forge-dashboard/issues/5568)) ([b7a1060](https://github.com/alrayyes/forge-dashboard/commit/b7a10606a04b32674e4e9aa78a762ffa52024208))
+
 ## [9.149.39](https://github.com/alrayyes/forge-dashboard/compare/v9.149.38...v9.149.39) (2026-12-03)
 
 

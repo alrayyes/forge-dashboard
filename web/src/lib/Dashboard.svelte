@@ -50,7 +50,7 @@
           : "pull requests",
   );
 
-  import { type ComponentProps, onMount, tick } from "svelte";
+  import { type ComponentProps, flushSync, onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -132,7 +132,6 @@
     forgeClassOf,
     forgeLabelOf,
     forgeIds,
-    statusPageUrlOf,
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
@@ -163,7 +162,12 @@
     setFirstRefresh,
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
-  import { ForgeHealthBar } from "#lib/features/forge-health/index.js";
+  import {
+    type DownForge,
+    downForges,
+    ForgeHealthBar,
+    UnreachableBanner,
+  } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
@@ -295,7 +299,6 @@
     UNCONFIRMED_CONFLICT_WHY,
   } from "#lib/row-claim.js";
   import {
-    EARLIER_DATA_BANNER_LINE,
     EARLIER_DATA_LABEL,
     earlierDataNotice,
     earlierForges,
@@ -321,14 +324,11 @@
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
-  import { bannerCopy } from "#lib/unreachable-banner.js";
   import type { Loose, Query, Retyped, Schema } from "#lib/data/api.js";
   import type { paths } from "#lib/data/api-schema.js";
   import {
     chipClass,
     chipLabel,
-    isOutage,
-    isStartupGap,
     isUnreachable,
     needsChip,
     staleNote,
@@ -636,6 +636,22 @@
 
   // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
+  // The forges the unreachable banner names, and whether rows of one of them are
+  // marked as earlier data.
+  let bannerForges = $state.raw<DownForge[]>([]);
+  let bannerEarlier = $state(false);
+  // The page's own code reads and measures straight after it says something, so
+  // what Svelte has waiting is drawn now. A fault in that is reported, and does
+  // not stop the page (#5265).
+  function drawNow() {
+    try {
+      flushSync();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+  const retryRefresh = () =>
+    document.getElementById("force-refresh-button")?.click();
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
@@ -2097,6 +2113,7 @@
       dialogOpens++;
       endChainUnlessSwap(triggerId);
       dialogKey = prKey(item);
+      readOnlyPull = null;
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
@@ -2145,6 +2162,16 @@
       if (swappedFocus !== triggerId) swappedFocus = null;
       openedFrom = triggerId;
     }
+    // The pull request a read-only dialog shows (the Issues page's, a draft or
+    // a hidden one, a number that turned out to be one), and the updatedAt the
+    // snapshot had for it at its last read: undefined while it isn't listed,
+    // null after a read that failed.
+    type ReadOnlyPull = {
+      forge: string;
+      repo: string;
+      number: number;
+      seenUpdatedAt: string | null | undefined;
+    };
     let issueDialog: {
       forge: string;
       repo: string;
@@ -2159,7 +2186,41 @@
       // pull requests included (#4462).
       found: IncomingRows;
       shown: string;
+      // The number as a pull request, should the read say it is one: taken at
+      // the open, so a change while that read is out is still read (#4327).
+      asPull: ReadOnlyPull;
     } | null = null;
+
+    let readOnlyPull: ReadOnlyPull | null = null;
+
+    function readOnlyPullAt(at: {
+      forge: string;
+      repo: string;
+      number: number;
+    }): ReadOnlyPull {
+      return {
+        forge: at.forge,
+        repo: at.repo,
+        number: at.number,
+        seenUpdatedAt: dashboard.pulls.find((p) => sameAddress(at, p))
+          ?.updatedAt,
+      };
+    }
+
+    // It has no footer to redraw, so a change to its pull request (one that
+    // leaves the board included) only reads the details again, which patches
+    // what differs (#4327).
+    function followReadOnlyPull() {
+      const open = readOnlyPull;
+      if (!open || !detailsDialog) return;
+      const now = dashboard.pulls.find((p) => sameAddress(open, p))?.updatedAt;
+      if (now === open.seenUpdatedAt) return;
+      open.seenUpdatedAt = now;
+      void detailsDialog.reload().then((ok) => {
+        // A read that failed is tried again on the next snapshot.
+        if (!ok && readOnlyPull === open) open.seenUpdatedAt = null;
+      });
+    }
 
     const noOutgoing = (): OutgoingRows => ({
       closes: [],
@@ -2264,6 +2325,7 @@
       dialogOpens++;
       endChainUnlessSwap(triggerId);
       dialogKey = null;
+      readOnlyPull = null;
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
@@ -2288,6 +2350,7 @@
         outgoing: noOutgoing(),
         found: rowsOf({}),
         shown: attributesSignature(item, noOutgoing()),
+        asPull: readOnlyPullAt(item),
       };
       detailsDialog?.open(
         {
@@ -2353,6 +2416,7 @@
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
+      readOnlyPull = readOnlyPullAt(item);
       detailsDialog?.setChrome({
         status: null,
         feedback: null,
@@ -2724,6 +2788,7 @@
     };
 
     pullRequestFound = () => {
+      if (issueDialog) readOnlyPull = issueDialog.asPull;
       issueDialog = null;
       issueActions.dispose();
       detailsDialog?.setChrome({
@@ -2829,6 +2894,7 @@
       dialogKey = null;
       dialogClosed = null;
       issueDialog = null;
+      readOnlyPull = null;
       issueActions.dispose();
       if (confirmArm.disarm("dropped")) renderPRBoard();
       // The dialog hands focus back to its row. When that row left the board
@@ -9505,14 +9571,12 @@
     }
 
     // ---- unreachable-forge banner (#1199, #3719) ----
-    // One banner for every forge that can't be reached: which forge, how old
-    // the rows on screen are and that the page retries on its own, once, with
-    // one Retry that forces a refresh. The toolbar draws no chip for the
-    // forge. A forge held back by its rate limit has that banner instead.
-    // Keeps the banner's relative age counting between redraws (#3745).
-    function tickUnreachableBannerAge() {
+    // features/forge-health draws it. The toolbar draws no chip for a forge it
+    // names. A forge held back by its rate limit has that banner instead.
+    // Keeps the earlier-data notice's age counting between redraws (#3745).
+    function tickEarlierDataAge() {
       for (const age of document.querySelectorAll<HTMLElement>(
-        ".unreachable-banner-age",
+        "#earlier-data-notice .unreachable-banner-age",
       )) {
         if (!age.dataset.since) continue;
         const next = relativeTime(age.dataset.since);
@@ -9530,20 +9594,11 @@
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
       const kinds = earlierForges(prShown.items, dashboard.forges);
-      const banner = document.getElementById("unreachable-banner");
-      const inBanner = banner?.dataset.forges?.split(" ") ?? [];
+      const inBanner = bannerForges.map((f) => f.forge);
       const covered = kinds.some((kind) => inBanner.includes(kind));
       const others = kinds.filter((kind) => !inBanner.includes(kind));
-
-      const line = banner?.querySelector(".unreachable-banner-earlier");
-      if (!covered) line?.remove();
-      else if (!line)
-        banner
-          ?.querySelector(".unreachable-banner-text")
-          ?.append(
-            " ",
-            el("span", "unreachable-banner-earlier", EARLIER_DATA_BANNER_LINE),
-          );
+      bannerEarlier = covered;
+      drawNow();
 
       const existing = document.getElementById("earlier-data-notice");
       if (others.length === 0) {
@@ -9579,104 +9634,16 @@
     }
 
     function renderUnreachableBanner() {
-      const existing = document.getElementById("unreachable-banner");
-      const readOnlyByLimit = new Set(
-        rateLimitAlerts
-          .filter((a) => a.kind === "readonly")
-          .map((a) => a.label),
-      );
-      const down = dashboard.forges.filter(
-        (f) => isOutage(f) && !readOnlyByLimit.has(forgeLabelOf(f.forge)),
-      );
-      if (down.length === 0) {
-        existing?.remove();
-        return;
-      }
-      // The zone is part of it: a changed zone redraws the times.
-      const signature = [
-        effectiveZone(),
-        ...down.map(
-          (f) =>
-            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, dashboard.recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
+      // A new list each time, so the banner's age counts.
+      bannerForges = downForges(dashboard.forges, {
+        recentlyStarted: dashboard.recentlyStarted,
+        readOnly: new Set(
+          rateLimitAlerts
+            .filter((a) => a.kind === "readonly")
+            .map((a) => a.label),
         ),
-      ].join(";");
-      if (existing && existing.dataset.signature === signature) return;
-      existing?.remove();
-      const banner = el("div", "unreachable-banner");
-      banner.id = "unreachable-banner";
-      banner.dataset.signature = signature;
-      banner.dataset.forges = down.map((f) => f.forge).join(" ");
-      banner.setAttribute("role", "status");
-      const copy = bannerCopy(
-        down.map((f) => ({
-          forge: f.forge,
-          label: forgeLabelOf(f.forge),
-          statusPageUrl: statusPageUrlOf(f.forge),
-          errorKind: f.errorKind,
-          staleSince: f.staleSince,
-          startupGap: isStartupGap(f, dashboard.recentlyStarted),
-          providerStatus: f.providerStatus,
-          // A forge that answered with a 5xx is not unreachable, so it says
-          // what it answered (#3527).
-          upstreamError:
-            f.errorKind === "upstream_error" && f.upstreamStatus
-              ? f.error
-              : undefined,
-        })),
-        { time: (iso) => formatTime(iso), ago: relativeTime },
-      );
-      const row = el("div", "unreachable-banner-row");
-      const text = el("p", "unreachable-banner-text");
-      text.appendChild(el("strong", "", copy.headline));
-      if (copy.age) {
-        // The age ticks (#3745). It sits in its own live=off span, so a
-        // screen reader hears the banner only when its signature changes.
-        const age = el("span", "unreachable-banner-age", copy.age.text);
-        age.setAttribute("aria-live", "off");
-        age.dataset.since = copy.age.since;
-        text.appendChild(document.createTextNode(` ${copy.age.before}`));
-        text.appendChild(age);
-        text.appendChild(document.createTextNode(copy.age.after));
-      } else {
-        text.appendChild(document.createTextNode(` ${copy.detail}`));
-      }
-      // The forge's own report, a second line of the same banner (#3633).
-      if (copy.incident) {
-        text.appendChild(document.createTextNode(" "));
-        text.appendChild(
-          el("span", "unreachable-banner-incident", copy.incident),
-        );
-      }
-      row.appendChild(text);
-      // A forge's own status page says whether the fault is theirs. A
-      // self-hosted instance has none to link (#1301).
-      if (copy.statusLink) {
-        const status = el(
-          "a",
-          "unreachable-banner-retry unreachable-banner-link",
-          copy.statusLink.label,
-        ) as HTMLAnchorElement;
-        status.href = copy.statusLink.url;
-        status.target = "_blank";
-        status.rel = "noopener noreferrer";
-        status.setAttribute(
-          "aria-label",
-          `${copy.statusLink.label} (opens in a new tab)`,
-        );
-        row.appendChild(status);
-      }
-      const retry = buttonEl("unreachable-banner-retry", "Retry");
-      retry.type = "button";
-      retry.addEventListener("click", () => forceRefreshButton?.click());
-      row.appendChild(retry);
-      banner.appendChild(row);
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      // A notice for another forge reads after the banner.
-      (
-        document.getElementById("earlier-data-notice") ??
-        document.querySelector(".filter-bar")
-      )?.before(banner);
+      });
+      drawNow();
     }
 
     // Same rounding/format as Insights' own countdown (#361) — kept as a
@@ -9884,7 +9851,7 @@
       // Cheap to call unconditionally — it removes and, only if there's
       // still something exhausted, redraws a handful of rows.
       renderRateLimitBanner();
-      tickUnreachableBannerAge();
+      tickEarlierDataAge();
     }, 1000);
 
     function showError(message: string, onRetry?: () => void) {
@@ -10440,6 +10407,7 @@
         if (view === "issues") issueRows.ingest(issues, userAsked);
         else issueBoard.setItems(issues);
         followIssueDialog(issues);
+        followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
       },
@@ -10700,6 +10668,12 @@
   <div class="dashboard-toolbar">
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
+  <UnreachableBanner
+    down={bannerForges}
+    earlier={bannerEarlier}
+    ago={relativeTime}
+    onretry={retryRefresh}
+  />
   <div
     class="filter-bar"
     hidden
