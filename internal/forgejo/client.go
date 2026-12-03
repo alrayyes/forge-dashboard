@@ -1576,12 +1576,8 @@ func (c *Client) excuseCancelled(ctx context.Context, owner, name string, runs [
 	if counts.Failed > 0 {
 		return state, counts
 	}
-	state = stateWithoutFailures(counts, statuses)
-	if state == dashboard.CISuccess || state == dashboard.CINone {
-		state = dashboard.CICancelled
-	}
 
-	return state, counts
+	return stateWithoutFailures(counts, statuses), counts
 }
 
 // settledState is state once the waits are split out. A pending state that
@@ -1694,12 +1690,15 @@ func hasJobTarget(statuses []*gitea.Status) bool {
 
 // stateWithoutFailures is the state of counts once no check has failed. A
 // warning counts as passed but still needs a look, as statusFromCombinedState
-// has it.
+// has it. A cancelled job never ran, so with nothing waiting it keeps the rest
+// from reading as a pass.
 func stateWithoutFailures(counts dashboard.CheckCounts, statuses []*gitea.Status) dashboard.CIStatus {
 	hasWarning := slices.ContainsFunc(statuses, func(s *gitea.Status) bool { return s != nil && s.State == gitea.StatusWarning })
 	switch {
 	case counts.Waiting > 0 || hasWarning:
 		return dashboard.CIPending
+	case counts.Cancelled > 0:
+		return dashboard.CICancelled
 	case counts.Passed > 0:
 		return dashboard.CISuccess
 	default:
