@@ -560,10 +560,11 @@ has a newer run of its workflow there: a failed run, a replaced run that is
 cancelled, running or waiting, whatever its jobs say, or one of those three that
 wasn't replaced and has a failed job. A replaced cancelled, running or waiting
 run has its jobs listed to find a failure only when a failure status points at
-it, or when the statuses can't be read in full. When the newer run was
-cancelled, a failed run or one with a failed job also costs a listing of the
-jobs of both. A run's jobs are listed once to find the failures, however many of
-those reasons ask for them. The bulk control's check for something to rerun
+it, or when the statuses can't be read in full. A failed run, or one with a
+failed job, that wasn't replaced but has newer runs of its workflow and event,
+which were then cancelled, also costs a listing of its jobs and one for each of
+those newer runs. A run's jobs are listed once to find the failures, however
+many of those reasons ask for them. The bulk control's check for something to rerun
 costs the same up to there.
 A run with two or more failed jobs
 lists its jobs once more before each job after the first, because Forgejo

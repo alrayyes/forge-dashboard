@@ -1535,7 +1535,9 @@ cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
 so any job of that run, including the one rerun, can fail to download one an
 earlier job uploaded. On Forgejo, a failed job that a newer run of the same
 workflow and event has since passed is left out of the panel and not restarted,
-even when that run was partly cancelled.
+even when that run was partly cancelled. It stays in these cases: a commit status
+still points at it; the commit's statuses can't be read in full; or, when the
+newer run was partly cancelled, two jobs of one run share its name.
 It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in
