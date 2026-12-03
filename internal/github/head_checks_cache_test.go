@@ -241,3 +241,43 @@ func TestPullRequestRow_AHeadsChecksAreReadOnce(t *testing.T) {
 		assert.EqualValues(t, 2, srv.reads.Load())
 	})
 }
+
+// A status posted on a head says nothing about which of its runs were
+// replaced, so that answer stands while a new read is failing.
+func TestPullRequestRow_AReplacedRunStaysGoneWhenTheNextReadFails(t *testing.T) {
+	t.Parallel()
+
+	t.Run("after only the status counts changed", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHeadWithAReplacedRun()
+		client := srv.start(t)
+		fetchHead(t, client)
+
+		srv.statuses = append(srv.statuses, statusContextNode("scan", "PENDING"))
+		srv.fails = true
+		pr := fetchHead(t, client)
+
+		// The repeat stays counted twice, as the failed read left it.
+		assert.Equal(t, dashboard.CheckCounts{Passed: 3, Waiting: 1}, pr.Checks)
+		assert.Equal(t, dashboard.CIPending, pr.CI)
+
+		srv.fails = false
+		pr = fetchHead(t, client)
+
+		assert.Equal(t, dashboard.CheckCounts{Passed: 2, Waiting: 1}, pr.Checks)
+		assert.EqualValues(t, 3, srv.reads.Load())
+	})
+
+	t.Run("not after the check run counts changed", func(t *testing.T) {
+		t.Parallel()
+		srv := repeatingHeadWithAReplacedRun()
+		client := srv.start(t)
+		fetchHead(t, client)
+
+		srv.jobs = append(srv.jobs, rollupJob("ci", "e2e", 1, "CANCELLED"))
+		srv.fails = true
+		pr := fetchHead(t, client)
+
+		assert.Equal(t, 2, cancelledCount(t, pr.Checks))
+	})
+}

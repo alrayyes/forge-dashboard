@@ -64,9 +64,12 @@ type HeadChecksCache struct {
 }
 
 type headEntry struct {
-	counts string
+	counts headCounts
 	answer headAnswer
 }
+
+// headCounts spells out a head's check run and status counts.
+type headCounts struct{ runs, statuses string }
 
 // headAnswer is what a head's checks say that its counts can't.
 type headAnswer struct {
@@ -82,7 +85,7 @@ func NewHeadChecksCache() *HeadChecksCache {
 	return &HeadChecksCache{entries: map[string]headEntry{}}
 }
 
-func (c *HeadChecksCache) get(id, counts string) (headAnswer, bool) {
+func (c *HeadChecksCache) get(id string, counts headCounts) (headAnswer, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.entries[id]
@@ -90,7 +93,18 @@ func (c *HeadChecksCache) get(id, counts string) (headAnswer, bool) {
 	return e.answer, ok && e.counts == counts
 }
 
-func (c *HeadChecksCache) put(id, counts string, answer headAnswer) {
+// replaced is how many cancelled runs a later run replaced, as last kept for
+// these check run counts. A status says nothing about that, so the status
+// counts may have moved since.
+func (c *HeadChecksCache) replaced(id, runs string) (int, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[id]
+
+	return e.answer.replaced, ok && e.counts.runs == runs
+}
+
+func (c *HeadChecksCache) put(id string, counts headCounts, answer headAnswer) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.entries) >= headChecksMax {
@@ -106,8 +120,9 @@ func (c *Client) ShareHeadChecksCache(cache *HeadChecksCache) { c.headChecks = c
 // openHead is a pull request head whose counts leave a question its checks
 // answer.
 type openHead struct {
-	id, counts string
-	rollup     *statusCheckRollup
+	id     string
+	counts headCounts
+	rollup *statusCheckRollup
 	// replaceable says a cancelled run of it may have been replaced.
 	replaceable bool
 }
@@ -131,30 +146,39 @@ func openHeadOf(p graphqlPullRequest) (openHead, bool) {
 }
 
 // countsKey spells out the check run and status counts, in a fixed order.
-func (r *statusCheckRollup) countsKey() string {
-	sorted := func(counts []stateCount) []stateCount {
+func (r *statusCheckRollup) countsKey() headCounts {
+	spelled := func(counts []stateCount) string {
 		out := slices.Clone(counts)
 		slices.SortFunc(out, func(a, b stateCount) int { return cmp.Compare(a.State, b.State) })
 
-		return out
+		return fmt.Sprint(out)
 	}
 
-	return fmt.Sprint(sorted(r.Contexts.CheckRunCountsByState), sorted(r.Contexts.StatusContextCountsByState))
+	return headCounts{
+		runs:     spelled(r.Contexts.CheckRunCountsByState),
+		statuses: spelled(r.Contexts.StatusContextCountsByState),
+	}
+}
+
+// applyReplaced takes the replaced runs off the head's rollup.
+func (h openHead) applyReplaced(n int) {
+	if h.replaceable {
+		h.rollup.dropCancelled(n)
+	}
 }
 
 // apply puts what the head's checks said on its rollup.
 func (h openHead) apply(answer headAnswer) {
 	h.rollup.duplicates = answer.duplicates
-	if h.replaceable {
-		h.rollup.dropCancelled(answer.replaced)
-	}
+	h.applyReplaced(answer.replaced)
 }
 
 // settleHeadChecks takes the cancelled runs a later run replaced out of each
 // pull request's head rollup, and notes on it the statuses that repeat a check
 // run, before anything reads its counts. Only a head that may hold either is
 // looked up, up to suiteChunkSize commits to a query, and only again once its
-// counts change. A failed read leaves the rollup as GitHub gave it.
+// counts change. A failed read leaves the rollup as GitHub gave it, less the
+// runs already known to be replaced while the check run counts stand.
 func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest) {
 	var unread []openHead
 	var ids []string
@@ -181,6 +205,10 @@ func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest)
 	for _, head := range unread {
 		r, ok := read[head.id]
 		if !ok {
+			if n, known := c.headChecks.replaced(head.id, head.counts.runs); known {
+				head.applyReplaced(n)
+			}
+
 			continue
 		}
 		// The checks are read after the counts. Where they have moved on, as
@@ -195,7 +223,7 @@ func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest)
 
 // headRead is what a read of a head commit found, and the counts it saw.
 type headRead struct {
-	counts string
+	counts headCounts
 	answer headAnswer
 }
 
