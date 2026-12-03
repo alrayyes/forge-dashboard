@@ -114,6 +114,9 @@ func (s *countingHeadServer) start(t *testing.T) *github.Client {
 			// name and state of a status.
 			assert.Contains(t, body.Query, "workflowRun")
 			assert.Contains(t, body.Query, "... on StatusContext { context state }")
+			// The counts that say whether the answer may be kept.
+			assert.Contains(t, body.Query, "checkRunCountsByState { state count }")
+			assert.Contains(t, body.Query, "statusContextCountsByState { state count }")
 			nodes := s.contexts()
 			if s.rerunAtRead != nil {
 				nodes = append(append([]map[string]any{}, s.rerunAtRead...), s.statuses...)
