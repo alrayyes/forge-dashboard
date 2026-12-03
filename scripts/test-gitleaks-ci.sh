@@ -110,6 +110,76 @@ grep -qxF "$(cat "$tmp/proposed")" "$tmp/walk" ||
 grep -qxF "$(cat "$tmp/other")" "$tmp/walk" &&
   fail "the scan shouldn't walk refs/pull/*"
 
+# git shows no diff for a merge unless it's asked to, so a line typed while
+# resolving one would go unread. The fake gitleaks below reports a leak when the
+# patch the script's log options select adds the token, which exists in no
+# commit but the merge.
+mkdir "$tmp/mergebin"
+cat >"$tmp/mergebin/gitleaks" <<'FAKE'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    --log-opts=*) read -ra opts <<<"${arg#--log-opts=}" ;;
+  esac
+done
+git log -p -U0 "${opts[@]}" >"$FAKE_GITLEAKS_PATCH" || exit 2
+echo "12:00AM INF $(grep -c '^commit ' "$FAKE_GITLEAKS_PATCH") commits scanned."
+# A whole added line: a combined diff, which gitleaks can't read, marks it "++".
+if grep -qxF "+token = \"$FAKE_GITLEAKS_TOKEN\"" "$FAKE_GITLEAKS_PATCH"; then
+  echo "12:00AM WRN leaks found: 1"
+  exit 1
+fi
+FAKE
+chmod +x "$tmp/mergebin/gitleaks"
+
+# Made up afresh on every run, so no token is ever written into this file.
+token="ghp_$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36)"
+
+# merge_scan <repo> <conflict|clean>: builds a repository whose HEAD is a merge,
+# with the token typed into the resolution of a conflict, or a merge git
+# completes by itself, and runs the CI scan on it.
+merge_scan() (
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$tmp/home"
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
+  export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+  commit() { echo "$2" >"$1" && git add "$1" && git commit -qm "$2"; }
+  git init -q "$1" && cd "$1" || exit 99
+  commit settings base || exit 99
+  git branch other
+  if [ "$2" = conflict ]; then
+    commit settings ours || exit 99
+    git checkout -q other && commit settings theirs || exit 99
+    git checkout -q --detach '@{-1}'
+    git merge -q other >/dev/null 2>&1 && exit 99
+    commit settings "token = \"$token\"" || exit 99
+  else
+    commit ours ours || exit 99
+    git checkout -q other && commit theirs theirs || exit 99
+    git checkout -q --detach '@{-1}'
+    git merge -q --no-edit other || exit 99
+  fi
+  git rev-parse -q --verify 'HEAD^2' >/dev/null || exit 99
+  git rev-parse HEAD >"$1.head"
+  PATH="$tmp/mergebin:$PATH" GITHUB_WORKSPACE="$1" \
+    FAKE_GITLEAKS_TOKEN="$token" FAKE_GITLEAKS_PATCH="$1.patch" "$script" >"$tmp/out" 2>&1
+)
+
+merge_scan "$tmp/conflict" conflict
+status=$?
+[ "$status" -eq 1 ] ||
+  fail "a token typed while resolving a merge conflict should fail the scan (exit $status)"
+
+merge_scan "$tmp/clean" clean
+status=$?
+[ "$status" -eq 0 ] || fail "a merge git completed by itself should pass the scan (exit $status)"
+grep -qxF "commit $(cat "$tmp/clean.head")" "$tmp/clean.patch" ||
+  fail "the clean merge should be in the walk"
+grep -q '^diff --git a/ours ' "$tmp/clean.patch" ||
+  fail "the clean merge's parents should still be read"
+[ "$(grep -c '^diff --git ' "$tmp/clean.patch")" -eq 3 ] ||
+  fail "a clean merge should add no diff of its own"
+
 grep -q 'scripts/gitleaks-ci.sh' .github/workflows/gitleaks.yml ||
   fail "gitleaks.yml should run scripts/gitleaks-ci.sh, not gitleaks directly"
 
