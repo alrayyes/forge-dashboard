@@ -389,7 +389,19 @@ button wraps under the first and that row is taller. A CI pill with many counts
 (a Failed pill with four, say) takes room from the title of every row, as far as
 the title can keep 200px, and past that the pill wraps its counts onto a second
 line. On the narrowest of these lists, 1191px to 1207px wide, the title can go
-down to about 183px. The
+down to about 183px. A row with nothing in the comment column, the action
+column or both does not keep the room for them: its other columns move
+to the arrow and its repository name and title take what is freed. The
+repository column grows until the longest name in the list is whole, up to the
+same cap as a wide list's, and the title gets the rest. That row no longer lines
+up with rows that fill those columns, but rows that fill the same columns do:
+the CI column is as wide as the longest CI pill among the rows with an empty
+column, as far as the name and a 200px title leave room, and past that the pill
+wraps. A live update that empties or fills a column moves that row's pills
+across. It moves no other row's unless it also changes which CI pill is the
+longest among those rows, or the longest repository name. A row with a waiting
+chip, a note or an armed auto-merge keeps the list's columns.
+A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
 the title, so a row that has one is taller and its pills stay centred on the
 title and the note together. Rarer lines (a close cue, a queued note) take a
@@ -1535,7 +1547,11 @@ cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
 so any job of that run, including the one rerun, can fail to download one an
 earlier job uploaded. On Forgejo, a failed job that a newer run of the same
 workflow and event has since passed is left out of the panel and not restarted,
-even when that run was partly cancelled.
+even when that run was partly cancelled. It stays in these cases: a commit status
+still points at it; it was run again, and failed, after the newer run had
+finished (a job rerun inside a run that was still going isn't always noticed);
+the commit's statuses can't be read in full; or, when the newer run was partly
+cancelled, two jobs of one run share its name.
 It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in

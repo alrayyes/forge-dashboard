@@ -171,25 +171,31 @@ once the row is gone. Each slice is one pull request:
    (`GroupHeading.svelte`), which the board still draws one at a time. Then the
    stacks (`StackGroup.svelte`), drawn the same way, with the board's rows put
    into them. Then the list component, the issue list first (`IssueList.svelte`),
-   which has no actions, stacks or moved nodes. The pull request list is last.
+   which has no actions, stacks or moved nodes. The pull request list is last
+   (`PullList.svelte`), and taking out the code that finds focus again comes
+   after it.
 
-The keyed issue list keeps a row's element across a draw, and so its focus.
-The board draws it from code that is not Svelte's and reads the rows in the
-same turn, so a later draw calls `flushSync()` once for the whole list, and
+A keyed list keeps a row's element across a draw, and so the focus in what stays
+in it. The board draws it from code that is not Svelte's and reads the rows in
+the same turn, so a later draw calls `flushSync()` once for the whole list, and
 reports a fault from elsewhere on the page instead of letting it stop the board
-(#5265). The re-finding code stays until both lists are keyed. Removing it has
-to deal with a row the keyed list moves: its element stays, but the focus on a
-control in it can drop to the body.
+(#5265). A row that joins or leaves a stack changes lists, and is drawn anew.
+The re-finding code is still there. Removing it has to deal with a row the keyed
+list moves (its element stays, but the focus on a control in it can drop to the
+body) and with the pull request row's controls, which the board builds anew on
+every draw.
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. The row component draws them (the stack
 block, the attribute chip cluster, the status area and the band), and
 `place-notes.ts` moves the same nodes. It takes hold of them as the row is
-drawn. None is where Svelte finds the start or end of what to take down: each is
-inside an element that stays, or alone in its own block. The band is appended
-after that end, so it leaves the page with the discarded row. A cell the nodes move into keeps
-the slots they are placed against, and has no `{#each}` as the only content of an
-element they go into, since Svelte can empty such an element whole.
+filled. None is where Svelte finds the start or end of what to take down: each is
+inside an element that stays, or alone in its own block. Before a kept row is
+drawn again, every moved node goes back where it was drawn and everything the
+board put into the row comes out, so Svelte updates the row as it left it. A cell
+the nodes move into keeps the slots they are placed against, and has no `{#each}`
+as the only content of an element they go into, since Svelte can empty such an
+element whole.
 
 ### Forge-agnostic
 

@@ -241,17 +241,23 @@ test.describe('on a touch screen', () => {
       await p.locator(part).first().tap({ force: true });
       await expect(dialog).toBeVisible();
       await expect(tip(page)).toBeHidden();
+      // A redraw clears what the board put into a row's wait slot.
+      await opener.evaluate((el) => {
+        const mark = document.createElement('span');
+        mark.setAttribute('data-before-redraw', '');
+        el.closest('.row')?.querySelector('.wait-slot')?.append(mark);
+      });
+      const mark = page.locator('#pr-rows [data-before-redraw]');
+      await expect(mark).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      // Closing redraws the row, from the dialog's close event. That runs
+      // Closing draws the row again, from the dialog's close event. That runs
       // after the dialog is already hidden and the browser has put focus back,
-      // so wait for the old pill to go: a tap started before then lands on a
-      // pill that is about to be replaced (#5062).
-      await expect
-        .poll(() => opener.evaluate((el) => el.isConnected))
-        .toBe(false);
-      // Focus comes back to the pill (#3313).
+      // so wait for the redraw before the next tap (#5062).
+      await expect(mark).toHaveCount(0);
+      // Focus comes back to the pill (#3313), the same one: the list is keyed.
       await expect(p).toBeFocused();
+      expect(await opener.evaluate((el) => el.isConnected)).toBe(true);
     }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
