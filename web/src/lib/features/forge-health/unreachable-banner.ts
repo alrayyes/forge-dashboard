@@ -3,7 +3,12 @@
 // page retries on its own. Forges down together share one sentence.
 
 import type { Schema } from '../../data/api.js';
-import { forgeIds } from '../../forges';
+import {
+  isOutage,
+  isStartupGap,
+  type StartingHealth,
+} from '../../forge-starting';
+import { forgeIds, forgeLabelOf, statusPageUrlOf } from '../../forges';
 
 export type DownForge = {
   forge: string;
@@ -130,4 +135,39 @@ export function bannerCopy(down: DownForge[], fmt: Format): BannerCopy {
     statusLink: statusLinkOf(ordered),
     incident: incidentOf(ordered),
   };
+}
+
+type ForgeEntry = StartingHealth &
+  Partial<Pick<Schema<'ForgeHealth'>, 'error' | 'upstreamStatus'>> & {
+    providerStatus?: ProviderStatus;
+  };
+
+// The forges the banner names: those that were asked and did not answer. One
+// held back by its rate limit has that banner instead.
+export function downForges(
+  forges: readonly ForgeEntry[],
+  page: {
+    // The server restarted a moment ago.
+    recentlyStarted?: boolean;
+    // The labels of the forges the rate limit banner calls read-only.
+    readOnly: ReadonlySet<string>;
+  },
+): DownForge[] {
+  return forges
+    .filter((f) => isOutage(f) && !page.readOnly.has(forgeLabelOf(f.forge)))
+    .map((f) => ({
+      forge: f.forge,
+      label: forgeLabelOf(f.forge),
+      statusPageUrl: statusPageUrlOf(f.forge),
+      errorKind: f.errorKind,
+      staleSince: f.staleSince,
+      startupGap: isStartupGap(f, page.recentlyStarted),
+      providerStatus: f.providerStatus,
+      // A forge that answered with a 5xx is not unreachable, so it says what it
+      // answered (#3527).
+      upstreamError:
+        f.errorKind === 'upstream_error' && f.upstreamStatus
+          ? f.error
+          : undefined,
+    }));
 }
