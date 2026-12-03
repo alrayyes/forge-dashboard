@@ -2241,6 +2241,7 @@ func (c *Client) statusesAndReplaced(ctx context.Context, owner, name, sha strin
 // an Actions job reports under ("<workflow> / <job> (<event>)"), or ""
 // for a legacy status whose name already is its context.
 func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) ([]dashboard.Check, []string, error) {
+	ctx = withJobPagesMemo(ctx)
 	c = c.withContext(ctx)
 	runsPath := fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name)
 	runs, runsResp, err := c.listRunsForSHA(ctx, owner, name, sha)
@@ -2264,6 +2265,9 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 	}
 
 	statuses, replaced := c.statusesAndReplaced(ctx, owner, name, sha, runs.WorkflowRuns)
+	if err := c.readRanAgain(ctx, owner, name, runs.WorkflowRuns, replaced); err != nil {
+		return nil, nil, err
+	}
 
 	// A run's jobs can take over from another's, so all are read first.
 	listed := slices.DeleteFunc(slices.Clone(runs.WorkflowRuns), replaced.dropsRun)

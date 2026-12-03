@@ -521,6 +521,9 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 		if whole {
 			replaced = replacementOf(list.WorkflowRuns, statuses)
 		}
+		if err := c.readRanAgain(ctx, owner, name, list.WorkflowRuns, replaced); err != nil {
+			return nil, err
+		}
 	}
 
 	var out []failedRun
@@ -588,8 +591,8 @@ func (c *Client) mayHoldFailedJob(ctx context.Context, owner, name string, run *
 }
 
 // standingFailures is the run as a rerun works on it, and left is false when
-// none of it still counts. A replaced run keeps the jobs a failure status
-// points at, which in a cancelled or unfinished run may be cancelled ones only,
+// none of it still counts. A replaced run keeps the jobs run again since
+// (readRanAgain) and those a failure status points at, which in a cancelled or unfinished run may be cancelled ones only,
 // as Forgejo reports those as failures too, so its job list is read. Any other
 // loses the jobs a newer run took over (replacement.outdate), for which the job
 // lists are read, only when there is a newer run to compare with and the
@@ -598,6 +601,9 @@ func (c *Client) standingFailures(ctx context.Context, owner, name string, run *
 	out = failedRun{id: run.ID}
 	if replaced.runs[run.ID] {
 		out.standing = failedPositions(statuses, run.RunNumber)
+		for _, position := range replaced.revivedPositions(run.RunNumber) {
+			out.standing[position] = true
+		}
 		if len(out.standing) == 0 || checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
 			return out, len(out.standing) > 0, nil
 		}
