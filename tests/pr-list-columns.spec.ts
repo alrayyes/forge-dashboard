@@ -154,6 +154,20 @@ async function open(
   );
   await page.goto(path);
   await expect(page.locator('#pr-rows .row')).toHaveCount(prs.length);
+  await fontsSettled(page);
+}
+
+// The badge's font is asked for only once a row draws it, so the rows are first
+// measured with the fallback face, 2px wider. The list measures again a frame
+// after the font arrives; until then --repo-need is 3px too long (#5590).
+function fontsSettled(page: Page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    // The refit's frame, then one more so it has run.
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+  });
 }
 
 async function push(page: Page, prs: unknown[]) {
@@ -838,7 +852,6 @@ test('the repository column is measured again once a font arrives late', async (
   page,
 }) => {
   await open(page, 1280, [BARE_LONG_NAME]);
-  await page.evaluate(() => document.fonts.ready);
   // A wider face for the badge beside the name, which the page asks for only
   // now. Nothing in the list changes, nor its size.
   await page.route('**/late-badge.woff2', (route) =>
