@@ -5,8 +5,8 @@
 # fails when one doesn't.
 #
 # HOOK_CPUS sets the CPUs each container may use, as a whole number, and 0
-# removes the limit. Unset, it is 4 (or every CPU, where Docker has fewer),
-# except on CI, where there is no limit.
+# removes the limit. Unset, it is 4, except on CI, where there is no limit.
+# A number above what Docker has is cut to that.
 #
 # GOMAXPROCS follows the limit, so `go build`, `go test` and golangci-lint start
 # no more parallel work than they have CPUs for.
@@ -29,18 +29,26 @@ if [ -z "$cpus" ]; then
     cpus=0
   else
     cpus=$default_cpus
-    # Docker refuses more CPUs than its host has, which under Docker Desktop is
-    # the VM and not this machine.
-    available=$(docker info --format '{{.NCPU}}' 2>/dev/null || true)
-    if [[ "$available" =~ ^[1-9][0-9]*$ ]] && [ "$available" -lt "$cpus" ]; then
-      cpus=$available
-    fi
   fi
 fi
 
 if ! [[ "$cpus" =~ ^(0|[1-9][0-9]*)$ ]]; then
   echo "HOOK_CPUS must be a whole number of CPUs, or 0 for no limit: got '$cpus'" >&2
   exit 2
+fi
+
+# Past what the shell can compare or multiply; no machine has that many.
+if [ "${#cpus}" -gt 4 ]; then
+  cpus=9999
+fi
+
+# Cut to what Docker has, which under Docker Desktop is the VM's count and not
+# this machine's: `docker run` refuses more, and a build quota would take it.
+if [ "$cpus" -ne 0 ]; then
+  available=$(docker info --format '{{.NCPU}}' 2>/dev/null || true)
+  if [[ "$available" =~ ^[1-9][0-9]*$ ]] && [ "$available" -lt "$cpus" ]; then
+    cpus=$available
+  fi
 fi
 
 if [ "$cpus" -eq 0 ]; then

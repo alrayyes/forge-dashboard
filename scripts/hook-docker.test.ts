@@ -84,6 +84,36 @@ test('HOOK_CPUS changes the limit', () => {
   expect(r.calls).toEqual(['run --cpus 7 -e GOMAXPROCS=7 --rm image cmd']);
 });
 
+// Docker refuses `run --cpus` above its host's count but takes any build quota,
+// so both are cut to what it has.
+for (const asked of ['64', '99999999999999999999']) {
+  test(`HOOK_CPUS=${asked} is cut to what Docker has, for run and build`, () => {
+    const started = run(wrapper, runArgs, { HOOK_CPUS: asked });
+    expect(started.out).toBe('');
+    expect(started.calls).toEqual([
+      'run --cpus 16 -e GOMAXPROCS=16 --rm image cmd',
+    ]);
+    const built = run(wrapper, ['build', '.'], { HOOK_CPUS: asked });
+    expect(built.out).toBe('');
+    expect(built.calls).toEqual([
+      'build --resource cpu-period=100000 --resource cpu-quota=1600000 --build-arg GOMAXPROCS=16 .',
+    ]);
+  });
+}
+
+test('a huge HOOK_CPUS is still a number when Docker gives no count', () => {
+  const r = run(
+    wrapper,
+    runArgs,
+    { HOOK_CPUS: '99999999999999999999' },
+    { ncpu: '' },
+  );
+  expect(r.out).toBe('');
+  expect(r.calls).toEqual([
+    'run --cpus 9999 -e GOMAXPROCS=9999 --rm image cmd',
+  ]);
+});
+
 test('HOOK_CPUS=0 removes the limit', () => {
   const r = run(wrapper, runArgs, { HOOK_CPUS: '0' });
   expect(r.calls).toEqual(['run --rm image cmd']);

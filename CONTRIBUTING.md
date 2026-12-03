@@ -76,16 +76,17 @@ component tests and the image build, but not Go lint or the `go mod` checks.
 CI still runs everything the hook skips, and the CI-only list at the top of
 `lefthook.yml` still holds.
 
-Each container a hook starts, in either hook, may use four CPUs, or all of
-them where Docker has fewer. Set `HOOK_CPUS` to a whole number to change that,
-for one push (`HOOK_CPUS=2 git push`) or from your shell profile for every one.
-`HOOK_CPUS=0` removes the limit. The Go tools in those containers get the same
-number as `GOMAXPROCS`. The limit is per container, so jobs running side by side
-add up, and what runs on the host (the bun jobs, Storybook, the component tests)
-isn't limited. The scripts the hooks call behave the same when run by hand. When
-`CI` is set there's no limit unless `HOOK_CPUS` is set too. The image build
-needs a Docker that has `docker build --resource`; without it the hook stops and
-says so. A new hook starts its container through `scripts/hook-docker.sh`, and
+Each container a hook starts, in either hook, may use four CPUs. Where Docker
+has fewer than the number asked for, a container gets all of them. Set
+`HOOK_CPUS` to a whole number to change that, for one push (`HOOK_CPUS=2 git
+push`) or from your shell profile for every one. `HOOK_CPUS=0` removes the
+limit. The Go tools in those containers get the same number as `GOMAXPROCS`.
+The limit is per container, so jobs running side by side add up, and what runs
+on the host (the bun jobs, Storybook, the component tests) isn't limited. The
+scripts the hooks call behave the same when run by hand. When `CI` is set
+there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
+that has `docker build --resource`; without it the hook stops and says so. A
+new hook starts its container through `scripts/hook-docker.sh`, and
 `scripts/hook-docker.test.ts` fails when one doesn't.
 
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
