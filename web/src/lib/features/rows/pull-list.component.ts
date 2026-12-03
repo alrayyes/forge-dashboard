@@ -127,6 +127,98 @@ test('a row that stays keeps its element and focus, and says the new data', () =
   expect(alone.textContent).toContain('later 01');
 });
 
+// Moving a row takes the focus off what is in it, so each row is moved with
+// the focus on it in turn.
+for (const [what, find] of [
+  ['title button', (row: HTMLElement) => one(row, 'button.title')],
+  ['link', (row: HTMLElement) => one(row, 'a[href]')],
+  [
+    'row element itself',
+    (row: HTMLElement) => {
+      row.tabIndex = -1;
+      return row;
+    },
+  ],
+] as const)
+  test(`focus on a ${what} stays there when the rows swap places`, () => {
+    const { el, draw } = setup();
+    draw([row(1), row(2), row(3)]);
+    for (const n of [1, 2, 3]) {
+      const held = find(rowOf(el, n));
+      held.focus();
+
+      draw([row(3), row(2), row(1)]);
+      expect(document.activeElement).toBe(held);
+      draw([row(1), row(2), row(3)]);
+      expect(document.activeElement).toBe(held);
+    }
+  });
+
+for (const [what, find] of [
+  ['title button', (row: HTMLElement) => one(row, 'button.title')],
+  ['link', (row: HTMLElement) => one(row, 'a[href]')],
+  [
+    'row element itself',
+    (row: HTMLElement) => {
+      row.tabIndex = -1;
+      return row;
+    },
+  ],
+] as const)
+  test(`focus follows a ${what} into a row drawn anew in a stack`, () => {
+    const { el, draw } = setup();
+    // A row is focusable only once something makes it so, again on the new one.
+    const focusable = (n: number): One => ({
+      ...row(n),
+      drawn: ({ row }) => {
+        row.tabIndex = -1;
+      },
+    });
+    draw([focusable(1), focusable(2)]);
+    const held = find(rowOf(el, 2));
+    held.focus();
+
+    draw([stacked(focusable(1), focusable(2))]);
+
+    const now = find(rowOf(el, 2));
+    expect(now).not.toBe(held);
+    expect(document.activeElement).toBe(now);
+  });
+
+test('focus on the stack chip survives a redraw that moves it', () => {
+  const { el, draw } = setup();
+  draw([row(2, { stack: stackOf(2) })], wide);
+  const chip = one(el, '.stack-chip');
+  chip.focus();
+
+  draw([row(2, { stack: stackOf(2) })], phone);
+  expect(document.activeElement).toBe(chip);
+  draw([row(2, { stack: stackOf(2) })], wide);
+  expect(document.activeElement).toBe(chip);
+});
+
+test('focus the board moves while it draws is left where it put it', () => {
+  const { el, draw } = setup();
+  const other = document.createElement('button');
+  document.body.appendChild(other);
+  draw([row(1), row(2)]);
+  one(rowOf(el, 2), 'button.title').focus();
+
+  draw([row(2), row(1, { drawn: () => other.focus() })]);
+
+  expect(document.activeElement).toBe(other);
+});
+
+test('focus on a control that went with its row is not put anywhere', () => {
+  const { el, draw } = setup();
+  draw([row(1), row(2)]);
+  one(rowOf(el, 2), 'button.title').focus();
+
+  draw([row(1)]);
+
+  expect(document.activeElement).toBe(document.body);
+});
+
 test('what the board built last time makes way for what it built now', () => {
   const { el, draw } = setup();
   const built = (n: number) => ({

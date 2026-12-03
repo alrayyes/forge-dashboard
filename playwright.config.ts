@@ -275,6 +275,7 @@ const singleUserSpecs = [
   '**/settings-ignore-counts.spec.ts',
   '**/settings-ignore-issues.spec.ts',
   '**/settings-ignore-regex-colour.spec.ts',
+  '**/settings-installation-previous.spec.ts',
   '**/settings.spec.ts',
   '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',
@@ -363,6 +364,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/armed-row-large-text.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

@@ -14,6 +14,7 @@ func TestReadDelivery(t *testing.T) {
 	t.Parallel()
 
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
 	closed := dashboard.Delivery{
 		ID: "d1", Event: "pull_request", Action: "closed", Owner: "o", Name: "r", FullName: "o/r",
 		PullRequest: 7, Closed: true, Class: dashboard.EventClassPullRequest,
@@ -49,9 +50,8 @@ func TestReadDelivery(t *testing.T) {
 		return `"run":{"id":9,"index_in_repo":4,"status":"success","commit_sha":"` + sha + `",` + extra + `}`
 	}
 	finished := func(action string) string {
-		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + repo + `}}`
+		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + other + `}}`
 	}
-	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
 	// An installation is a GitHub App's. Forgejo has none, whatever the header says.
 	installation := dashboard.Delivery{ID: "d1", Event: "installation", Action: "created", Class: dashboard.EventClassOther}
 

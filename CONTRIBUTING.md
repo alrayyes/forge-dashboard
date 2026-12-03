@@ -76,6 +76,21 @@ component tests and the image build, but not Go lint or the `go mod` checks.
 CI still runs everything the hook skips, and the CI-only list at the top of
 `lefthook.yml` still holds.
 
+Each container a hook starts, in either hook, may use four CPUs. Where Docker
+has fewer than the number asked for, a container gets all of them. Set
+`HOOK_CPUS` to a whole number to change that, for one push (`HOOK_CPUS=2 git
+push`) or from your shell profile for every one. `HOOK_CPUS=0` removes the
+limit. The Go tools in those containers get the same number as `GOMAXPROCS`.
+The limit is per container, so jobs running side by side add up, and what runs
+on the host (the bun jobs, Storybook, the component tests) isn't limited. The
+scripts the hooks call behave the same when run by hand. When `CI` is set
+there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
+that has `docker build --resource`; without it the hook stops and says so. The
+BuildKit daemon doing the build has to be recent too: an old one ignores the
+flag without saying so, and the build runs unlimited. A new hook starts its
+container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
+fails when one doesn't.
+
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
 four, in the hook and in CI alike. A story mustn't count on running after
 another one. A story whose render hasn't finished 15 seconds after its page
@@ -93,15 +108,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                  | Jobs                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
-| `image`    | Go, web, or Docker changes                                                                           | `docker`, `e2e`                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                       | `dockerfile`                                                             |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`                       | `prose`, `prose-tiers` (style and mechanics)                             |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                             | `api`, `api-security`                                                    |
-| `release`  | `.goreleaser.yml`                                                                                    | `goreleaser`                                                             |
+| Area       | Changes that set it                                                                                                  | Jobs                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
+| `image`    | Go, web, or Docker changes                                                                                           | `docker`, `e2e`                                                          |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                       | `dockerfile`                                                             |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`             | `prose`, `prose-tiers` (style and mechanics)                             |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                             | `api`, `api-security`                                                    |
+| `release`  | `.goreleaser.yml`                                                                                                    | `goreleaser`                                                             |
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which

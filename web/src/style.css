@@ -3793,17 +3793,20 @@ footer a.mono:focus-visible {
   }
   /* An armed card's chip and its Cancel share a line, so the card is no
      taller than one with Merge (#4971). The slot's basis leaves just the
-     button's width, so both wrap under the pills together. A stopped
-     auto-merge draws no chip here, so its Cancel keeps its own tier. */
+     button's width, so both wrap under the pills together. The chip needs
+     9rem for its words: where the card can't give it that beside Cancel, as
+     at 320px with large text, it takes the line and Cancel the next one, the
+     full width (#5171). A stopped auto-merge draws no chip here, so its
+     Cancel keeps its own tier. */
   .row:not(.issue-row)
     .status-cell-armed:has(
       > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
     ) {
     > .wait-slot {
-      flex: 1 0 calc(100% - 5.5rem - 6px);
+      flex: 1 0 min(100%, max(100% - 5.5rem - 6px, 9rem));
     }
     > .row-action-bar {
-      flex: 0 0 5.5rem;
+      flex: 1 0 5.5rem;
       align-self: flex-start;
       margin-top: 7px;
       padding-top: 0;
