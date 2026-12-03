@@ -8,6 +8,13 @@ import { test } from './server-fixture';
 // is here: the app layout's gate, the real page around the cards, and the way
 // back through /setup after a GitHub App install.
 
+// Most tests here read the real response in a route handler, and a test can
+// end while one is still reading. Wait for the handlers before the page closes,
+// or the read fails with "Response has been disposed" (#5616).
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 const notAuthorized = {
   ...linkedSetupFacts,
   github: {
