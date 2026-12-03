@@ -21,6 +21,9 @@ export type UpdatePlan<T extends UpdateRow> = {
 type PlanOptions<T extends UpdateRow> = {
   // An update already asked for and waiting on the next snapshot.
   updating?: (item: T) => boolean;
+  // A refusal locked this row's Update branch: the row shows a locked Retry
+  // and no Update branch, so the count can't promise one (#5135).
+  locked?: (item: T) => boolean;
   // The page draws no row controls for this row: its forge is out of budget,
   // can't be reached or is still starting. A count of rows with no button to
   // press would promise what the board doesn't show (#3971).
@@ -29,7 +32,7 @@ type PlanOptions<T extends UpdateRow> = {
 
 export function updateAllPlan<T extends UpdateRow>(
   items: readonly T[],
-  { updating, controlsHidden }: PlanOptions<T> = {},
+  { updating, locked, controlsHidden }: PlanOptions<T> = {},
 ): UpdatePlan<T> {
   const eligible = items.filter((item) => {
     const update = findAction(item, 'update_branch');
@@ -38,6 +41,7 @@ export function updateAllPlan<T extends UpdateRow>(
       !update.blocked &&
       !item.autoUpdate?.enabled &&
       !updating?.(item) &&
+      !locked?.(item) &&
       !controlsHidden?.(item)
     );
   });

@@ -83,6 +83,21 @@ describe('updateAllPlan', () => {
   });
 });
 
+describe('updateAllPlan and a refusal that locked the row', () => {
+  test('leaves out a row whose Update branch a refusal locked', () => {
+    const plan = updateAllPlan([row({ number: 1 }), row({ number: 2 })], {
+      locked: (r) => r.number === 1,
+    });
+    expect(plan.eligible.map((r) => r.number)).toEqual([2]);
+    expect(plan.total).toBe(2);
+  });
+
+  test('counts the row again once the lock clears', () => {
+    const plan = updateAllPlan([row({ number: 1 })], { locked: () => false });
+    expect(plan.eligible.map((r) => r.number)).toEqual([1]);
+  });
+});
+
 describe('updateAllPlan and automatic branch update', () => {
   const auto = (over: Partial<AutoUpdate>): AutoUpdate => ({
     enabled: false,

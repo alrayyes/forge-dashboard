@@ -84,7 +84,7 @@ async function open(
         contentType: 'application/json',
         body: JSON.stringify({
           error: 'Conflicts',
-          code: 'conflicts',
+          code: 'conflict',
           message: 'The pull request has conflicts.',
         }),
       });
@@ -210,6 +210,21 @@ test('a refused update shows its reason on its row', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 1 of 2. 1 failed.',
   );
+});
+
+test('a row a refusal locked is no longer counted', async ({ page }) => {
+  const posts = await open(page, [pr(3)]);
+  await page.getByRole('button', { name: 'Update all (1)' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Change number 3' }),
+  ).toContainText('The pull request has conflicts.');
+  await expect(page.getByRole('button', { name: /^Update all/ })).toHaveCount(
+    0,
+  );
+  await expectNoAxeViolations(page);
 });
 
 test('Escape on the confirm updates nothing', async ({ page }) => {
