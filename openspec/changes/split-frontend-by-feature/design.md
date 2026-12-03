@@ -157,9 +157,16 @@ once the row is gone. Each slice is one pull request:
    (`ListPager.svelte`), which find their own focus. Then the group headings
    (`GroupHeading.svelte`), which the board still draws one at a time. Then the
    stacks (`StackGroup.svelte`), drawn the same way, with the board's rows put
-   into them. Then the list component.
+   into them. Then the list component, the issue list first (`IssueList.svelte`),
+   which has no actions, stacks or moved nodes. The pull request list is last.
 
-Focus is kept by today's re-finding code until slice 8.
+The keyed issue list keeps a row's element across a draw, and so its focus.
+The board draws it from code that is not Svelte's and reads the rows in the
+same turn, so a later draw calls `flushSync()` once for the whole list, and
+reports a fault from elsewhere on the page instead of letting it stop the board
+(#5265). The re-finding code stays until both lists are keyed. Removing it has
+to deal with a row the keyed list moves: its element stays, but the focus on a
+control in it can drop to the body.
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. The row component draws them (the stack

@@ -22,7 +22,12 @@ would become text there.
   // The repository's own logo, only when the forge has one; a repository
   // without one draws nothing, so the row doesn't shift.
   const src = $derived(avatarSrc(item.forge, logoUrl));
-  let failed = $state(false);
+  // Until the row is drawn again, which hands in a new item.
+  let failed = $derived.by(() => {
+    void item;
+    return false;
+  });
+  const repo = $derived(item.repo);
 
   // A failed load drops the image and leaves the name alone, and a redraw
   // shortly after doesn't ask again (#5124).
@@ -31,14 +36,18 @@ would become text there.
     failed = true;
   }
 
-  // Added as plain listeners: Svelte's own would run later, from the row.
-  function name(repoName: HTMLElement) {
+  function hoverText(repoName: HTMLElement) {
     // .repo-name truncates via CSS text-overflow: ellipsis — a title is what
     // lets a mouse user actually read the full name on hover. It is set only
     // while the name is cut, as for a pull request title (#1961); the
     // truncation is purely visual, so a screen reader already reads the
     // untruncated text content regardless.
-    titleHover.track(repoName, item.repo);
+    titleHover.track(repoName, repo);
+  }
+
+  // Added as plain listeners: Svelte's own would run later, from the row. It
+  // reads nothing that changes, so they go on once.
+  function passClick(repoName: HTMLElement) {
     // The name sits above the row's stretched link so the pointer reaches it
     // and the hover text shows; a click on it still does what a click anywhere
     // else on the row does. A drag over the name is a text selection, as on the
@@ -77,7 +86,7 @@ would become text there.
       loading="lazy"
       referrerpolicy="no-referrer"
       onerror={dropLogo}
-    />{/if}<span class="repo-name" {@attach name}>
+    />{/if}<span class="repo-name" {@attach hoverText} {@attach passClick}>
     {item.repo}
   </span>
 </div>

@@ -519,27 +519,34 @@ test('prune lets go of a row that left the page, and only that one', () => {
 
 test('destroy lets go of every row', () => {
   draw({ status, stack }, {}, phone);
-  const issue = cells.drawIssueRow(document.body, {
-    rowKey: 'github/demo-owner/demo-repo#1',
-    item,
-    logoUrl: undefined,
-    triggerId: 'details-trigger-y',
-    activeLabel: '',
-    detailsRef: {
-      forge: item.forge,
-      repo: item.repo,
-      subject: 'issue',
-      number: item.number,
+  const issues = document.createElement('div');
+  document.body.appendChild(issues);
+  cells.issueList(issues).draw([
+    {
+      kind: 'row',
+      row: {
+        rowKey: 'github/demo-owner/demo-repo#1',
+        item,
+        logoUrl: undefined,
+        triggerId: 'details-trigger-y',
+        activeLabel: '',
+        detailsRef: {
+          forge: item.forge,
+          repo: item.repo,
+          subject: 'issue',
+          number: item.number,
+        },
+        pills: [],
+        onOpen: () => {},
+        onLabelClick: () => {},
+        onOpenLinked: () => {},
+      },
     },
-    pills: [],
-    onOpen: () => {},
-    onLabelClick: () => {},
-    onOpenLinked: () => {},
-  });
+  ]);
   vi.mocked(unmount).mockClear();
 
   cells.destroy();
 
   expect(unmount).toHaveBeenCalledTimes(2);
-  expect(issue.isConnected).toBe(true);
+  expect(issues.children).toHaveLength(0);
 });

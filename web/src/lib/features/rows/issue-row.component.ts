@@ -7,7 +7,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
-import { createRowCells } from './index.js';
+import { createRowCells, type IssuePart } from './index.js';
 
 vi.mock('svelte', async (original) => {
   const real = await original<typeof import('svelte')>();
@@ -60,7 +60,10 @@ const ci = (pr: LinkedPullRequest) => {
   };
 };
 
-type Props = Parameters<typeof cells.drawIssueRow<LinkedPullRequest>>[1];
+type Props = Extract<IssuePart<LinkedPullRequest>, { kind: 'row' }>['row'];
+
+const drawRow = (list: HTMLElement, row: Props) =>
+  cells.issueList<LinkedPullRequest>(list).draw([{ kind: 'row', row }]);
 
 function draw(over: Partial<Props> = {}) {
   const list = document.createElement('div');
@@ -68,7 +71,7 @@ function draw(over: Partial<Props> = {}) {
   const opened: string[] = [];
   const picked: string[] = [];
   const linked: [number, string][] = [];
-  cells.drawIssueRow(list, {
+  drawRow(list, {
     rowKey: 'github/demo-owner/demo-repo#12',
     item,
     logoUrl: undefined,
@@ -186,43 +189,12 @@ test("the row's last cell takes no part in what is seen", () => {
   expect(getComputedStyle(cell).visibility).toBe('hidden');
 });
 
-test('prune lets go of a row that left the page, and only that one', () => {
+test('destroy lets go of the list', () => {
   vi.mocked(unmount).mockClear();
-  const gone = draw();
-  const kept = draw();
+  const { row } = draw();
 
-  gone.row.remove();
-  expect(unmount).not.toHaveBeenCalled();
-  cells.prune();
+  cells.destroy();
 
   expect(unmount).toHaveBeenCalledTimes(1);
-  expect(kept.row.childElementCount).toBe(4);
-});
-
-// The board draws a changed row at the end of the list and moves it to the old
-// one's place (#5466). Pruning the old row must not take the new one with it.
-test('a row drawn to replace a middle one survives the prune of the old', () => {
-  const list = document.createElement('div');
-  document.body.appendChild(list);
-  const make = (number: number) =>
-    cells.drawIssueRow(list, {
-      rowKey: `github/demo-owner/demo-repo#${number}`,
-      item: { ...item, number },
-      logoUrl: undefined,
-      triggerId: `details-trigger-${number}`,
-      activeLabel: '',
-      detailsRef: { ...item, subject: 'issue', number },
-      pills: [],
-      onOpen: () => {},
-      onLabelClick: () => {},
-      onOpenLinked: () => {},
-    });
-  const [a, b, c] = [make(1), make(2), make(3)];
-  const fresh = make(2);
-
-  b.replaceWith(fresh);
-  cells.prune();
-
-  expect([...list.children]).toEqual([a, fresh, c]);
-  expect(fresh.childElementCount).toBe(4);
+  expect(row.isConnected).toBe(false);
 });
