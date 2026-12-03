@@ -411,11 +411,13 @@ column once the list is wider than 1438px (a 1600px window). Issue rows start
 wider, so theirs only grows past a list of about 1550px (a 1720px window).
 Both stop at 376px (23.5rem). That fits a repository name of 34 characters,
 owner included, beside the forge badge and the logo, so a 1920px window shows
-it whole. The column is the same width on every row. A list with stacked pull
-requests makes it 56px wider at every width, and takes that from the titles
-while the list is narrow. A stacked row's indent comes out of that column, so
-even a row three steps deep shows as much of its repository name as a row in a
-list without stacks.
+it whole. Rows with every column filled share one column width. A row that's
+missing its comment counts, its action or both can widen its repository column
+to fit the longest name in the list, up to the same cap, where there is room. A
+list with stacked pull requests makes the column 56px wider at every width, cap
+included, and takes that from the titles. A stacked row's indent comes out of
+that column, so even a row three steps deep shows as much of its repository
+name as a row in a list without stacks.
 
 A repository name that is too long for its column is cut with an ellipsis. Hover
 it and the whole `owner/name` shows as hover text, the same as a cut pull

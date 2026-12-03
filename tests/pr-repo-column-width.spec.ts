@@ -309,16 +309,17 @@ function nameRooms(page: Page) {
   );
 }
 
-// Under 1600px the column doesn't grow, so the indent of a stack three deep
-// left its name about 37px. Short names, so that a row with an empty column
-// can't pass on the room a long name asks for (#5126).
+// The indent of a stack three deep left its name about 37px under 1600px, where
+// the column doesn't grow, and ate into what it grew by until about 1890px.
+// Short names, so that a row with an empty column can't pass on the room a long
+// name asks for (#5126).
 // https://github.com/alrayyes/forge-dashboard/issues/5137
 const SHARED_COLUMNS = { reviewComments: 2, unresolvedThreads: 1 };
 for (const [rows, over] of [
   ['rows with every column filled', SHARED_COLUMNS],
   ['rows with an empty column', {}],
 ] as const) {
-  for (const width of [1280, 1440, 1600]) {
+  for (const width of [1280, 1440, 1600, 1750]) {
     test(`${rows}: a stack three deep keeps its repository names at ${width}px`, async ({
       page,
     }) => {

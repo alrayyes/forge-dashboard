@@ -1123,10 +1123,9 @@ section.board {
          1191px to 1207px it is 183px to 199px, and 56px less in a list with a
          stack (#5137). */
       grid-template-columns:
-        max(
-          186px +
-          var(--repo-indent, 0px),
-          min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px)) +
+        calc(
+          max(168px, min(var(--repo-free), var(--repo-cap))) +
+          var(--repo-indent, 0px) +
           18px
         )
         minmax(min(200px, calc(100% - 1008px - var(--repo-indent, 0px))), 1fr)
@@ -1143,9 +1142,9 @@ section.board {
       grid-column: 1 / -1;
     }
     /* #470, #5137: room for the indent of the deepest stacked row, three
-       steps of 18px and its 2px rule, added to the column at every width, so
-       its name has what an unstacked row's has in a list with no stack. Under
-       the width where the column grows, the title gives that room up. */
+       steps of 18px and its 2px rule, added to the column at every width, its
+       growth included, so that row's name has what an unstacked row's has in a
+       list with no stack. The title gives that room up. */
     #pr-rows:has(.stack-member) {
       --repo-indent: 56px;
     }
@@ -1357,10 +1356,9 @@ section.board {
         )
       ) {
       --own-indent: calc(var(--stack-depth, 0) * 18px + var(--own-border, 0px));
-      --own-repo-floor: max(
-        168px +
-        var(--repo-indent, 0px),
-        min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px))
+      --own-repo-floor: calc(
+        max(168px, min(var(--repo-free), var(--repo-cap))) +
+        var(--repo-indent, 0px)
       );
       --own-repo-full: max(
         var(--own-repo-floor),
