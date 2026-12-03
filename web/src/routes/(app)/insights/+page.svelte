@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -10,6 +10,7 @@
   import { firstRefreshLoading, readPhase } from "#lib/first-refresh.js";
   import * as Filters from "#lib/filters.js";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
+  import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import {
@@ -193,7 +194,6 @@
   // Saved picks this page does not offer, said out loud with a way to drop
   // each (#1620).
   let heldList: Filters.HeldPick[] = $state([]);
-  let heldPicksEl: HTMLDivElement | undefined = $state();
 
   // The forge buttons: every forge the API has reported, so a new one needs no
   // edit here. Reading the answer makes the list follow the registry (#3976).
@@ -218,7 +218,6 @@
 
   function releaseHeldPick(pick: Filters.HeldPick) {
     heldList = releaseHeldPickWiring(sharedState, pick);
-    tick().then(() => heldPicksEl && Filters.focusHeldPicks(heldPicksEl));
   }
 
   // skipTitleSuggestions: set while someone types in the title box, so the
@@ -828,21 +827,7 @@
       <div id="shared-label-filter" bind:this={labelHost}></div>
     </div>
 
-    <div class="held-picks" role="status" tabindex="-1" bind:this={heldPicksEl}>
-      {#each heldList as pick (pick.group + pick.key)}
-        <p class="held-pick">
-          <span>{Filters.heldPickNote(pick)}</span>
-          <button
-            type="button"
-            class="held-pick-clear"
-            aria-label={Filters.heldPickClearLabel(pick)}
-            onclick={() => releaseHeldPick(pick)}
-          >
-            Clear
-          </button>
-        </p>
-      {/each}
-    </div>
+    <HeldPicks picks={heldList} onclear={releaseHeldPick} />
 
     <label
       class="checkbox-filter issue-only-filter"

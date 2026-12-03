@@ -93,6 +93,7 @@
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
@@ -208,7 +209,11 @@
   import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
-  import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
+  import type {
+    FilterableItem,
+    HeldPick,
+    SharedFilterState,
+  } from "#lib/filters.js";
   import {
     type ActionCode,
     type ActionRequestError,
@@ -654,6 +659,10 @@
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   let errorBanner = $state.raw<BannerError | null>(null);
+  // The saved picks this page does not offer, said under the filter bar.
+  let heldList = $state.raw<HeldPick[]>([]);
+  // Drops one of them: the board sets it once it has the saved state to change.
+  let clearHeldPick: (pick: HeldPick) => void = () => {};
   // The page's own code reads and measures straight after it says something, so
   // what Svelte has waiting is drawn now. A fault in that is reported, and does
   // not stop the page (#5265).
@@ -9454,14 +9463,14 @@
 
     // A saved pick this page does not offer is kept for the page that does;
     // say so, with a way to drop it (#1620).
-    const heldPicksEl = document.getElementById("held-picks");
     function renderHeldNote() {
-      if (!heldPicksEl) return;
-      Filters.renderHeldPicks(heldPicksEl, (pick) => {
-        releaseHeldPick(sharedState, pick);
-        updateClearFiltersButton();
-      });
+      heldList = Filters.heldPicks();
+      drawNow();
     }
+    clearHeldPick = (pick) => {
+      heldList = releaseHeldPick(sharedState, pick);
+      updateClearFiltersButton();
+    };
 
     function renderFilterChrome() {
       renderHeldNote();
@@ -10787,7 +10796,7 @@
 
   <!-- Saved picks this page does not offer (#1620). Always in the page, so a
        screen reader hears a line appear in it. -->
-  <div class="held-picks" id="held-picks" role="status" tabindex="-1"></div>
+  <HeldPicks picks={heldList} onclear={(pick) => clearHeldPick(pick)} />
 
   <!-- The Filters sheet (#828), phones only: the controls move in here
        while it's open and back when it closes, so every id and handler
