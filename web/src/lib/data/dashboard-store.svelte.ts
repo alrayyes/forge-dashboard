@@ -2,9 +2,11 @@
 // forced read and a stream message all arrive here (data/dashboard-feed.ts).
 // This is the latest the server said: what the board shows of it, and what
 // waits, are data/row-holds.ts, and row actions stay with the page.
+
 import { type RepoRef, repoKey } from '../filters';
 import { hasTimestamp } from '../first-refresh';
 import { isUnreachable } from '../forge-starting';
+import type { Schema } from './api.js';
 
 type ForgeFacts = { forge: string; reachable?: boolean; starting?: boolean };
 type PullFacts = { kind?: string };
@@ -12,6 +14,7 @@ type PullFacts = { kind?: string };
 export type Snapshot<F, P, I> = {
   generatedAt: string;
   recentlyStarted?: boolean;
+  sharedFailure?: Schema<'SharedFailure'>;
   forges?: F[];
   pullRequests?: P[];
   issues?: I[];
@@ -68,6 +71,9 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
   forges = $state.raw<F[]>([]);
   // The server's word that it restarted in the last few minutes.
   recentlyStarted = $state.raw(false);
+  // What every forge failing together says about where the fault is; absent
+  // when the server doesn't say.
+  sharedFailure = $state.raw<Snapshot<F, P, I>['sharedFailure']>(undefined);
   pulls = $state.raw<P[]>([]);
   issues = $state.raw<I[]>([]);
   repos = $state.raw(new Map<string, RepoRef>());
@@ -172,7 +178,11 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     }
   }
 
-  #takeForges(data: { forges?: F[]; recentlyStarted?: boolean }) {
+  #takeForges(data: {
+    forges?: F[];
+    recentlyStarted?: boolean;
+    sharedFailure?: Snapshot<F, P, I>['sharedFailure'];
+  }) {
     const wasUnreachable = new Set(
       this.forges.filter((f) => isUnreachable(f)).map((f) => f.forge),
     );
@@ -183,6 +193,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     );
     this.forges = data.forges || [];
     this.recentlyStarted = data.recentlyStarted === true;
+    this.sharedFailure = data.sharedFailure;
     return {
       recovered: this.forges.filter(
         (f) =>

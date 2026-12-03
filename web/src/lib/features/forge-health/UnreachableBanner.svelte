@@ -6,16 +6,24 @@
   // itself.
   import { EARLIER_DATA_BANNER_LINE } from "#lib/earlier-data.js";
   import { formatTime } from "#lib/time.svelte.js";
-  import { bannerCopy, type DownForge } from "./unreachable-banner.js";
+  import {
+    bannerCopy,
+    type DownForge,
+    type SharedFailure,
+  } from "./unreachable-banner.js";
 
   let {
     down,
+    shared,
     earlier,
     ago,
     onretry,
   }: {
     // The forges that are down; none draws nothing.
     down: DownForge[];
+    // What every forge failing together says about where the fault is (#5641);
+    // absent says nothing.
+    shared?: SharedFailure;
     // Whether rows of a forge named here are marked as earlier data (#5127).
     earlier: boolean;
     // The age of the rows, as the page words it ("5m ago").
@@ -26,7 +34,7 @@
 
   const copy = $derived(
     down.length > 0
-      ? bannerCopy(down, { time: (iso) => formatTime(iso), ago })
+      ? bannerCopy(down, { time: (iso) => formatTime(iso), ago }, shared)
       : null,
   );
 </script>
@@ -53,6 +61,13 @@
         {#if copy.incident}
           <span class="unreachable-banner-incident">{copy.incident}</span>
         {/if}
+        <!-- Facts the server sent about the data on show (#5644). -->
+        {#each copy.older ?? [] as line (line)}
+          <span class="unreachable-banner-incident">{line}</span>
+        {/each}
+        {#if copy.local}
+          <span class="unreachable-banner-incident">{copy.local}</span>
+        {/if}
         {#if earlier}
           <span class="unreachable-banner-earlier">
             {EARLIER_DATA_BANNER_LINE}
@@ -76,10 +91,27 @@
         Retry
       </button>
     </div>
-    {#if copy.details}
+    {#if copy.details || copy.shared}
       <details class="unreachable-banner-details">
         <summary class="unreachable-banner-summary">Details</summary>
-        {#each copy.details as d (d.forge)}
+        {#if copy.shared}
+          <section class="unreachable-banner-forge">
+            <p class="unreachable-banner-what">
+              <strong>Shared by every forge.</strong>
+              {copy.shared.length > 0
+                ? "What was seen:"
+                : "No single sign was recorded."}
+            </p>
+            {#if copy.shared.length > 0}
+              <ul class="unreachable-banner-facts">
+                {#each copy.shared as signal (signal)}
+                  <li>{signal}</li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
+        {#each copy.details ?? [] as d (d.forge)}
           <section class="unreachable-banner-forge">
             <p class="unreachable-banner-what">
               <strong>{d.label}.</strong>
