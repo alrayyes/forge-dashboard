@@ -34,6 +34,8 @@
     ForgejoConnection,
     GitHubConnection,
     parseSignInReturn,
+    SignInCheck,
+    warnForgejoChoices,
     recheck,
     rememberRevokeUnconfirmed,
     follow,
@@ -140,6 +142,9 @@
   let githubUsername = $state("");
   let githubTokenSet = $state(false);
   let githubAppInstallationId = $state("");
+  // The saved ID that field's value came from: the one installation a Save may
+  // remove. Not always savedSettings', since typing can outlast an answer.
+  let shownInstallationId = 0;
   let githubAppConfigured = $state(false);
 
   let forgejoUrl = $state("");
@@ -212,6 +217,18 @@
     }
   }
 
+  // Saving another Forgejo instance deletes its choices (#5364). The question
+  // is asked on the read taken at that moment, not the one from page load.
+  let instanceCheck = $state<SignInCheck>();
+  const instanceWarnings = $derived(
+    warnForgejoChoices(setupFacts?.forgejo.choices, forgejoUrl),
+  );
+  async function mayChangeInstance(): Promise<boolean> {
+    await readSetup();
+    await tick();
+    return (await instanceCheck?.ask()) ?? true;
+  }
+
   // One write at a time: a Save, or one forge's disconnect. Either could put
   // back what the other removes.
   let disconnecting = $state<Forge | null>(null);
@@ -257,6 +274,11 @@
     githubUsername = fields.githubUsername ?? githubUsername;
     githubAppInstallationId =
       fields.githubAppInstallationId ?? githubAppInstallationId;
+    if (fields.githubAppInstallationId !== undefined)
+      shownInstallationId = after.githubAppInstallationId;
+    // Typed over while this Save ran, so over what it sent.
+    else if (sent)
+      shownInstallationId = Number(sent.githubAppInstallationId) || 0;
     forgejoToken = fields.forgejoToken ?? forgejoToken;
     forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
     forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
@@ -585,6 +607,8 @@
       return;
     }
 
+    if (!(await mayChangeInstance())) return;
+
     // A pattern typed but not added yet counts: add it now, and stop here
     // when it can't be kept.
     if (ignoredPattern.trim()) {
@@ -634,6 +658,7 @@
       githubToken,
       githubUsername: githubUsername.trim(),
       githubAppInstallationId: installationIdPayload(githubAppInstallationId),
+      previousGithubAppInstallationId: shownInstallationId,
       forgejoUrl: forgejoUrl.trim(),
       forgejoToken,
       forgejoUsername: forgejoUsername.trim(),
@@ -1309,10 +1334,12 @@
         // still at its untouched "" default, so a real edit in flight
         // never gets silently clobbered by the initial load landing late.
         if (!githubUsername) githubUsername = data.githubUsername || "";
-        if (!githubAppInstallationId)
+        if (!githubAppInstallationId) {
           githubAppInstallationId = data.githubAppInstallationId
             ? String(data.githubAppInstallationId)
             : "";
+          shownInstallationId = data.githubAppInstallationId;
+        }
         if (!forgejoUrl) forgejoUrl = data.forgejoUrl || "";
         if (!forgejoUsername) forgejoUsername = data.forgejoUsername || "";
         githubTokenSet = data.githubTokenSet;
@@ -2734,6 +2761,14 @@
             </p>
           </div>
         </div>
+
+        <SignInCheck
+          bind:this={instanceCheck}
+          forge="forgejo"
+          warnings={instanceWarnings}
+          continueLabel="Save and delete the choices"
+          cancelName="Cancel saving"
+        />
       </form>
 
       <div

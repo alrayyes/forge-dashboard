@@ -61,9 +61,12 @@ type Aggregator struct {
 	fetchStarted []atomic.Int64
 	// flights holds each source's latest fetch, which may outlive its pass,
 	// and foldMu serialises whatever puts a fetch's outcome on the board: a
-	// refresh and a late read (late_fetch.go). Lock order: foldMu before mu.
+	// refresh and a late read (late_fetch.go). Lock order: foldMu, mu,
+	// openReads.mu; a flight's mu before openReads.mu.
 	flights []atomic.Pointer[flight]
-	foldMu  sync.Mutex
+	// openReads is every read begun and not yet on the board (#5308).
+	openReads openReads
+	foldMu    sync.Mutex
 	// writeBudget is how long a refresh waits for the writes that follow it,
 	// the auto update-branch and auto-merge passes, before it moves on, and how
 	// long a pass may run at all. writeAfter schedules it. writing marks a pass
@@ -306,7 +309,7 @@ func settledKey(forge Forge, repo string, number int) string {
 // listed instead of leaving every client to wait for the forge to catch up.
 func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
 	a.mu.Lock()
-	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.fetchSeq.Load()}, time.Now())
+	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.currentSeq()}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -564,7 +567,8 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		}
 		started := a.now()
 		tallied, tally := apistats.WithTally(scoped)
-		seq := a.fetchSeq.Add(1)
+		seq := a.beginRead(forge)
+		defer a.openReads.end(seq, forge)
 		var branch *MainBranch
 		var branchOK bool
 		prs, issues, err := refresher.FetchRepo(tallied, owner, name, fullName)
@@ -654,7 +658,8 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	a.checkDependabotAcks(ctx)
 
 	a.mu.Lock()
-	next, eff := apply(a.board, c.whileBehind(a.behindForges()), time.Now())
+	a.openReads.end(seq, forge)
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), time.Now())
 	if eff.wrote {
 		// Under mu, which every tick and request takes, so none lands between
 		// the settling and the swap (#976).
@@ -854,7 +859,11 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 			// No budget left until the reset: a call would only fail, and
 			// the attempt itself counts against the forge (#755). Keep the
 			// last rows and the exhausted budget, so the banner holds.
-			results[i].Result = carryOver(Result{Health: notSlow(health)}, earlier, src.Forge())
+			// The rows are old, and stay so if the reset passes before the
+			// pass ends: a queued action is not decided from them.
+			health = notSlow(health)
+			health.rowsHeld = true
+			results[i].Result = carryOver(Result{Health: health}, earlier, src.Forge())
 
 			continue
 		}
@@ -875,7 +884,7 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 		}
 		fetched = true
 		fetchCtx, cancel := context.WithCancel(ctx)
-		f := &flight{i: i, seq: seq, cancel: cancel}
+		f := &flight{i: i, seq: seq, cancel: cancel, reads: &a.openReads, forge: src.Forge()}
 		defer f.release()
 		pending[i] = f
 		a.flights[i].Store(f)
@@ -1147,7 +1156,8 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 }
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
-	seq := a.fetchSeq.Add(1)
+	seq := a.beginRead("")
+	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
 	a.checkDependabotAcks(ctx)
@@ -1170,8 +1180,9 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 
 	a.mu.Lock()
 	previous := a.snap
+	a.openReads.end(seq, "")
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	next, eff := apply(a.board, c.whileBehind(a.behindForges()), at)
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
 	a.applyBotRequests(eff.asRead, seq, eff.covers)
 	// The box overrides are settled here too, under the lock every tick and
 	// cancel takes, so none can land between the settling and the swap. Rows
@@ -1214,7 +1225,7 @@ func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forge
 	preview := before.clone()
 	for i, r := range reads {
 		src := a.sourceFor(r.forge)
-		health := preview.settle(r, behind, at, map[Forge]bool{}, map[repoKey]bool{}).Health
+		health := preview.settle(r, behind, at, map[Forge]bool{}, map[repoKey]FailedRepo{}).Health
 		notes := healthNotes{dependabotBlocked: DependabotCommandsBlockedReason(src), rerunBlocked: RerunChecksBlockedReason(src)}
 		if ps, ok := src.(ProviderStatusSource); ok && providerCouldBeBehind(health) {
 			notes.providerAsked, notes.providerStatus = true, ps.ProviderStatus(ctx)
@@ -1250,7 +1261,7 @@ func (s *Snapshot) add(r Result) {
 
 // settleOrHold is forge's result for the snapshot: held over from earlier for a
 // blip of the forge's own 5xx, else settled as settleSource does.
-func settleOrHold(r Result, asked, missed bool, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, now time.Time, readForges map[Forge]bool, unread map[repoKey]bool, forge Forge) Result {
+func settleOrHold(r Result, asked, missed bool, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, now time.Time, readForges map[Forge]bool, unread map[repoKey]FailedRepo, forge Forge) Result {
 	if held, ok := holdUpstreamError(r, asked, missed, earlier, goodAt, streaks, forge); ok {
 		return held
 	}
@@ -1304,6 +1315,7 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 	held := rowsWhere(earlier, func(other Forge) bool { return other == forge })
 	held.Health = notSlow(prev)
 	held.Health.rowsHeld = true
+	held.Health.heldBy = r.Health.ErrorKind
 	if missed {
 		held.Health.Cause = ForgeCauseSlow
 		held.Health.RowsReadAt = &readAt
@@ -1316,14 +1328,14 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 // (noting the forge in readForges and the repos it could not read in unread),
 // held back, or carried over from earlier after a failed fetch. goodAt is
 // updated for a forge that was read.
-func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.Time, now time.Time, readForges map[Forge]bool, unread map[repoKey]bool, forge Forge) Result {
+func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.Time, now time.Time, readForges map[Forge]bool, unread map[repoKey]FailedRepo, forge Forge) Result {
 	at, good := goodAt[forge]
 	switch {
 	case r.Health.Reachable && asked:
 		goodAt[forge] = now
 		readForges[forge] = true
 		for _, f := range r.FailedRepos {
-			unread[repoKey{forge, f.FullName}] = true
+			unread[repoKey{forge, f.FullName}] = f
 		}
 
 		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge, now), earlier, forge)
@@ -1756,15 +1768,11 @@ type repoKey struct {
 // read the forge before the merge, still lists it. For every repo a scoped
 // refresh merged after this full one started (a larger seq), the snapshot's
 // current entries win, the repo's own row included, and so does a default
-// branch row such a refresh wrote (#5071). Every other repo takes the full
+// branch row such a refresh wrote (#5071). A repo the full refresh no longer
+// lists keeps no row (#5175). Every other repo takes the full
 // refresh's data.
-func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot {
-	newer := make(map[repoKey]bool)
-	for key, scopedSeq := range b.scopedSeq {
-		if scopedSeq > seq {
-			newer[key] = true
-		}
-	}
+func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64, gone func(repoKey) bool) Snapshot {
+	newer := b.scopedSince(gone, seq)
 	if len(newer) == 0 {
 		return snap
 	}
@@ -1790,7 +1798,8 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 
 	snap.PullRequests, snap.Issues, snap.Repos = prs, issues, repos
 	for _, branch := range current.MainBranches {
-		if b.branchSeq[repoKey{branch.Forge, branch.FullName}] > seq {
+		key := repoKey{branch.Forge, branch.FullName}
+		if !gone(key) && b.branchSeq[key] > seq {
 			snap.MainBranches = withMainBranch(snap.MainBranches, branch.Forge, branch.FullName, &branch)
 		}
 	}
@@ -1803,6 +1812,32 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64) Snapshot
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
+}
+
+// goneRepos says which repos a full read left out although its forge was read:
+// the repo is no longer tracked (#5175). A forge that was held, carried over or
+// still being read lists nothing of its own, which says nothing of its repos, so
+// none of them is gone. readForges is the forges the pass really read.
+func goneRepos(listed []Repo, readForges map[Forge]bool) func(repoKey) bool {
+	have := make(map[repoKey]bool, len(listed))
+	for _, r := range listed {
+		have[repoKey{r.Forge, r.FullName}] = true
+	}
+
+	return func(key repoKey) bool { return readForges[key.forge] && !have[key] }
+}
+
+// scopedSince is the repos a scoped refresh merged after seq, but for those
+// gone says the full refresh no longer lists: they keep no row.
+func (b board) scopedSince(gone func(repoKey) bool, seq uint64) map[repoKey]bool {
+	newer := make(map[repoKey]bool)
+	for key, scopedSeq := range b.scopedSeq {
+		if scopedSeq > seq && !gone(key) {
+			newer[key] = true
+		}
+	}
+
+	return newer
 }
 
 // keepRows is repos with the row of each repo in newer replaced by current's.
@@ -1868,4 +1903,33 @@ func providerCouldBeBehind(h ForgeHealth) bool {
 	}
 
 	return h.ErrorKind == ForgeErrorUnreachable || h.ErrorKind == ForgeErrorUpstream || h.ErrorKind == ForgeErrorUnknown
+}
+
+// forges is the forge of each source.
+func (a *Aggregator) forges() []Forge {
+	forges := make([]Forge, len(a.sources))
+	for i, src := range a.sources {
+		forges[i] = src.Forge()
+	}
+
+	return forges
+}
+
+// beginRead takes the next number from fetchSeq and registers the read under it
+// in one step, so a removal never sees a number that no open read has yet.
+func (a *Aggregator) beginRead(forge Forge) uint64 {
+	a.openReads.mu.Lock()
+	defer a.openReads.mu.Unlock()
+	seq := a.fetchSeq.Add(1)
+	a.openReads.add(seq, forge)
+
+	return seq
+}
+
+// currentSeq is the newest number taken, once every read that took it is open.
+func (a *Aggregator) currentSeq() uint64 {
+	a.openReads.mu.Lock()
+	defer a.openReads.mu.Unlock()
+
+	return a.fetchSeq.Load()
 }

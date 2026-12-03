@@ -63,6 +63,8 @@ jobs:
         run: scripts/test-changes-step.sh
       - name: test the release type check
         run: scripts/test-check-release-type.sh
+      - name: test the ticket reference check
+        run: scripts/test-check-commit-refs.sh
       - name: test the prose gate wiring
         run: scripts/test-prose-gate.sh
       - name: check Vale runs from its one pinned image
@@ -73,6 +75,8 @@ jobs:
         run: scripts/test-hadolint-pin.sh
       - name: check the gitleaks pins agree
         run: scripts/test-gitleaks-pin.sh
+      - name: check the gitleaks scan reads the history
+        run: scripts/test-gitleaks-ci.sh
       - name: check the Playwright image matches the library
         run: scripts/test-playwright-image.sh
       - name: check the e2e shard timeout message
@@ -883,6 +887,14 @@ jobs:
         run: |
           scripts/check-release-type.sh range "$BASE" "$HEAD"
           scripts/check-release-type.sh title "$TITLE" "$BASE" "$HEAD"
+      - name: ticket references
+        # release-please writes every ticket a commit message names as "closes
+        # #N", and merging the release pull request closes it. Only Closes,
+        # Fixes and Resolves may name one; Refs goes in the pull request description.
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: scripts/check-commit-refs.sh range "$BASE" "$HEAD"
 
   # The one check branch protection requires (rules/ci.md). It needs every job
   # above and fails when any of them failed or was cancelled. A job skipped by

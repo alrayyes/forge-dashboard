@@ -14,6 +14,7 @@ func TestReadDelivery(t *testing.T) {
 	t.Parallel()
 
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
 	closed := dashboard.Delivery{
 		ID: "d1", Event: "pull_request", Action: "closed", Owner: "o", Name: "r", FullName: "o/r",
 		PullRequest: 7, Closed: true, Class: dashboard.EventClassPullRequest,
@@ -49,9 +50,8 @@ func TestReadDelivery(t *testing.T) {
 		return `"run":{"id":9,"index_in_repo":4,"status":"success","commit_sha":"` + sha + `",` + extra + `}`
 	}
 	finished := func(action string) string {
-		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + repo + `}}`
+		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + other + `}}`
 	}
-	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
 	// An installation is a GitHub App's. Forgejo has none, whatever the header says.
 	installation := dashboard.Delivery{ID: "d1", Event: "installation", Action: "created", Class: dashboard.EventClassOther}
 
@@ -113,4 +113,19 @@ func TestReadDelivery(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestReadDelivery_InstanceIsTheRepositoryAddressWithoutItsOwnPath(t *testing.T) {
+	t.Parallel()
+
+	read := func(body string) string {
+		return forgejo.ReadDelivery(http.Header{}, []byte(body)).Instance
+	}
+
+	assert.Equal(t, "https://git.example.com",
+		read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://git.example.com/me/a"}}`))
+	assert.Equal(t, "https://example.com/forge",
+		read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://example.com/forge/me/a/"}}`), "a path the instance lives under stays")
+	assert.Empty(t, read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"}}}`), "no address says nothing")
+	assert.Empty(t, read(`{"repository":{"full_name":"me/a","name":"a","owner":{"login":"me"},"html_url":"https://git.example.com/other"}}`), "an address that isn't the repository's says nothing")
 }

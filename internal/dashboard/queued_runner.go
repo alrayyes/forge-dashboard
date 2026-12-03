@@ -21,6 +21,25 @@ type QueuedActionStore interface {
 	RenovateAuthors(ctx context.Context) ([]string, error)
 }
 
+// QueuedActionScoper is optionally implemented by a QueuedActionStore that can
+// narrow itself to the instances of the self-hosted forges one Aggregator talks
+// to, so a runner for a replaced instance leaves the new one's queue alone.
+type QueuedActionScoper interface {
+	QueuedActionsScopedTo(instances map[string]string) QueuedActionStore
+}
+
+// scopeQueuedActions narrows store to the instances of the self-hosted sources,
+// when it can be.
+func scopeQueuedActions(store QueuedActionStore, sources []Source) QueuedActionStore {
+	scoper, ok := store.(QueuedActionScoper)
+	instances := instancesOf(sources)
+	if !ok || len(instances) == 0 {
+		return store
+	}
+
+	return scoper.QueuedActionsScopedTo(instances)
+}
+
 // queuedActionsConfig is nil on an Aggregator that never called
 // EnableQueuedActions.
 type queuedActionsConfig struct {
@@ -42,6 +61,7 @@ const (
 	// queuedForgeUnanswered and queuedRepoUnread are what a given-up action
 	// says never came.
 	queuedForgeUnanswered = "The forge didn't answer. Try again in a moment."
+	queuedForgeFailed     = "The forge answered with an error. Try again in a moment."
 	queuedRepoUnread      = "The repository couldn't be read. Try again in a moment."
 	// queuedMinWait keeps the scheduler from spinning when the store can't
 	// save an item that is due.
@@ -220,7 +240,11 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 	// earlier one. Its actions stay open to a person; this runs with nobody
 	// looking, and a skip is final.
 	if !ClaimOf(ClaimAction, health, true).ActionsOpen || health.Cause == ForgeCauseSlow || health.rowsHeld {
-		a.retryQueued(ctx, q, queuedForgeUnanswered)
+		reason := queuedForgeUnanswered
+		if health.heldBy == ForgeErrorUpstream || health.ErrorKind == ForgeErrorUpstream {
+			reason = queuedForgeFailed
+		}
+		a.retryQueued(ctx, q, reason)
 
 		return
 	}

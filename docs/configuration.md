@@ -303,15 +303,16 @@ the dashboard takes the dashboard's webhook URL and secret, and the dashboard
 doesn't show you them. So it isn't told when an installation is removed or
 suspended on GitHub: that installation stays in the list and fails to read.
 One that was already suspended when sign-in saved it is skipped instead. After
-you lift the suspension on GitHub, choose **Sign in again** under **Settings,
-Connections**, and the dashboard reads it.
+you lift the suspension on GitHub, reload **Settings, Connections** or open the
+setup page, and the dashboard reads it (signing in again works too).
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
-clear the field and save. Then restart the dashboard and reload Settings before
-you save again. Until the restart no installation is read, and saving the old
-page again removes the next one. Your saved token stays. For any other,
-[disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
-for it, and sign in again. That saves the ones still installed.
+clear the field and save. The field then shows the next saved one, if any. A save
+removes an installation only when you clear its ID or type another over it, so a
+page opened before an installation was saved can't take it away. Your saved token
+stays. For any other, [disconnect](accounts.md#disconnecting) GitHub, which
+clears everything saved for it, and sign in again. That saves the ones still
+installed.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to
@@ -431,9 +432,11 @@ To use it:
 
 An installation always wins over a saved token
 when both are set for polling and every other action — the token stays
-saved rather than being cleared, and is used for one thing only:
-sending `@dependabot` comments, which Dependabot refuses from a GitHub
-App (see the Dependabot buttons in
-[Pull request actions](pull-request-actions.md)). Leave `GITHUB_APP_ID`
+saved rather than being cleared. The one exception is comments: every
+comment the dashboard posts on an issue or pull request, `@dependabot`
+commands and ordinary comments alike, goes out as the token's user, since
+Dependabot refuses commands from a GitHub App (see the Dependabot buttons in
+[Pull request actions](pull-request-actions.md)). With no token saved,
+comments go out as the App. Leave `GITHUB_APP_ID`
 unset and the installation ID field is greyed out; nothing else about GitHub
 credentials changes.

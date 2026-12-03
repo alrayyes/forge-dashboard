@@ -19,13 +19,16 @@ type flight struct {
 	seq uint64
 	// cancel ends this fetch alone.
 	cancel context.CancelFunc
+	// reads and forge name this fetch in the open reads while it is left behind.
+	reads *openReads
+	forge Forge
 
 	mu    sync.Mutex
 	state flightState
 	// stops releases the timer and hook that can end a read left behind.
 	stops []func() bool
-	// behind is set from when the pass leaves the read until the board holds
-	// its outcome, or it is dropped.
+	// behind is set from when the pass leaves the read until its outcome is
+	// applied to the board, or it is dropped.
 	behind atomic.Bool
 }
 
@@ -36,6 +39,13 @@ const (
 	flightLeft                      // its pass moved on, the read goes on
 	flightOver                      // answered or given up on
 )
+
+// ends is when the read left behind has its outcome on the board or is dropped.
+func (f *flight) ends() {
+	if f.reads != nil {
+		f.reads.end(f.seq, f.forge)
+	}
+}
 
 func (f *flight) in(state flightState) bool {
 	f.mu.Lock()
@@ -55,6 +65,9 @@ func (f *flight) stopWaiting(early bool) {
 	if early {
 		f.state = flightLeft
 		f.behind.Store(true)
+		if f.reads != nil {
+			f.reads.begin(f.seq, f.forge)
+		}
 	}
 }
 
@@ -145,6 +158,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.foldMu.Lock()
 	defer a.foldMu.Unlock()
 	defer f.behind.Store(false)
+	defer f.ends()
 
 	forge := a.sources[f.i].Forge()
 
@@ -164,8 +178,12 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	previous = a.snap
+	f.ends()
+	// The read being applied is no longer behind: left marked, it would keep
+	// the removal holds it is itself able to end.
+	f.behind.Store(false)
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
-	next, eff := apply(a.board, lateRead{seq: f.seq, read: reads[0], behind: a.behindForges()}, at)
+	next, eff := apply(a.board, lateRead{seq: f.seq, read: reads[0], behind: a.behindForges(), open: a.openReads.oldest(a.forges())}, at)
 	if !eff.wrote {
 		return Snapshot{}, Snapshot{}, false
 	}

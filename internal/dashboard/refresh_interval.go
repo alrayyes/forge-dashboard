@@ -11,8 +11,9 @@ const (
 	maxStretchedInterval = 2 * time.Hour
 	// permanentFailureIntervals is how many refresh intervals a repo may stay
 	// stale before it counts as failing for good. A repo that fails the same
-	// way on every refresh (issues disabled, an empty repo, a token without
-	// the scope) would otherwise hold the short wait for every other repo.
+	// way on every refresh (a pull-request list that is gone, an empty repo, a
+	// token without the scope) would otherwise hold the short wait for every
+	// other repo.
 	permanentFailureIntervals = 3
 )
 

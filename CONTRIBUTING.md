@@ -19,10 +19,12 @@
   before the image may still hold `styles/Google/` and `styles/proselint/`;
   delete them.
 
-  `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
-  on first use. The pre-push hook runs it only when the push contains
-  Markdown, and checks just those files; `bun run lint:mechanics` and CI
-  check everything.
+  The grammar check needs nothing installed beyond Docker either:
+  `scripts/lint-mechanics.sh` runs the
+  [ghcr.io/alrayyes/ltex-cli-plus](https://github.com/alrayyes/ltex-cli-plus)
+  image, pinned once in `.github/ltex/Dockerfile`, which Dependabot bumps. The
+  pre-push hook runs it only when the push contains Markdown, and checks just
+  those files; `bun run lint:mechanics` and CI check everything.
 
 - **Docker**, for `internal/forgejo`'s container-based integration test
   (real testcontainers-go, a real Forgejo instance — see its own file
@@ -74,6 +76,21 @@ component tests and the image build, but not Go lint or the `go mod` checks.
 CI still runs everything the hook skips, and the CI-only list at the top of
 `lefthook.yml` still holds.
 
+Each container a hook starts, in either hook, may use four CPUs. Where Docker
+has fewer than the number asked for, a container gets all of them. Set
+`HOOK_CPUS` to a whole number to change that, for one push (`HOOK_CPUS=2 git
+push`) or from your shell profile for every one. `HOOK_CPUS=0` removes the
+limit. The Go tools in those containers get the same number as `GOMAXPROCS`.
+The limit is per container, so jobs running side by side add up, and what runs
+on the host (the bun jobs, Storybook, the component tests) isn't limited. The
+scripts the hooks call behave the same when run by hand. When `CI` is set
+there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
+that has `docker build --resource`; without it the hook stops and says so. The
+BuildKit daemon doing the build has to be recent too: an old one ignores the
+flag without saying so, and the build runs unlimited. A new hook starts its
+container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
+fails when one doesn't.
+
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
 four, in the hook and in CI alike. A story mustn't count on running after
 another one. A story whose render hasn't finished 15 seconds after its page
@@ -91,15 +108,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                  | Jobs                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
-| `image`    | Go, web, or Docker changes                                                                           | `docker`, `e2e`                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                       | `dockerfile`                                                             |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`                       | `prose`, `prose-tiers` (style and mechanics)                             |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                             | `api`, `api-security`                                                    |
-| `release`  | `.goreleaser.yml`                                                                                    | `goreleaser`                                                             |
+| Area       | Changes that set it                                                                                                  | Jobs                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
+| `image`    | Go, web, or Docker changes                                                                                           | `docker`, `e2e`                                                          |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                       | `dockerfile`                                                             |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`             | `prose`, `prose-tiers` (style and mechanics)                             |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                             | `api`, `api-security`                                                    |
+| `release`  | `.goreleaser.yml`                                                                                                    | `goreleaser`                                                             |
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -567,6 +584,19 @@ Otherwise release-please cuts a version and a changelog entry for a change
 nobody gets. Type a docs, test, CI or tooling change `docs`, `test`, `ci`,
 `build` or `chore`. `scripts/check-release-type.sh` fails the commit at
 commit-msg, and in CI for each commit and for the pull request title.
+
+Name a ticket in a commit message only to close it, with `Closes #N`, one per
+line (`Closes #1, #2` renders nothing and closes nothing). A commit that
+finishes part of a ticket leaves it out: put `Refs #N` in the pull request
+description. release-please writes a line of the trailing footer block (the
+`Name: value` and `Name #N` lines at the end of the message, blank lines allowed
+between them) of the form `Refs #N` or `Name: #N` as `closes #N` in the release
+notes, whatever the name, and GitHub closes the ticket when the release pull
+request merges. Prose mentions and a `#N` in the subject render nothing. The
+release-please version the pinned action bundles has no fix for that
+(release-please 17.11 does).
+`scripts/check-commit-refs.sh` fails the commit at commit-msg, and in CI for
+each commit.
 
 ## Branching, review, and release
 

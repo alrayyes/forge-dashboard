@@ -2,13 +2,10 @@
 # Grammar, spelling and the phonetic article, over the prose this repository
 # owns. The tier with a right answer, so it fails rather than advises.
 #
-# Locally, runs the same ltex-ls-plus in the pre-push hook as in CI. It ships
-# its own JDK and is a ~300 MB download the first time, which is why this
-# caches it outside the repository; after that a run over a handful of
-# documents takes about ten seconds. In CI the mechanics job's own container
-# is ghcr.io/alrayyes/ltex-cli-plus (built once by that repo, not fetched
-# fresh here), so ltex-cli-plus is already on PATH and this script's only job
-# there is to skip the fetch and use it.
+# Runs ghcr.io/alrayyes/ltex-cli-plus, the same image in the pre-push hook as in
+# CI. A machine needs docker and nothing else. The image is pinned once, in
+# .github/ltex/Dockerfile, which the dependency bot reads, so the hook and the
+# pipeline can't check against different versions.
 #
 # With arguments (the pre-push hook passes the pushed files), only the pushed
 # Markdown is checked: ltex starts a JVM, and a push with no prose should not
@@ -19,12 +16,6 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Pinned, and the same version the workflow's container image and the
-# fallback download below use. When these disagree the hook passes and the
-# pipeline fails, which is the failure this whole arrangement exists to
-# avoid.
-VERSION=18.7.0
-
 # Which files to check: the whole tree on a bare run, or when the push
 # changes what every document is held to; otherwise only the pushed Markdown
 # that still exists (a deleted file is in the push list but not on disk).
@@ -33,7 +24,7 @@ if [ $# -gt 0 ]; then
   whole=false
   for f in "$@"; do
     case "$f" in
-      .ltex.json | scripts/lint-mechanics.sh) whole=true ;;
+      .ltex.json | scripts/lint-mechanics.sh | .github/ltex/Dockerfile) whole=true ;;
     esac
   done
 fi
@@ -58,42 +49,35 @@ if [ -z "$files" ]; then
   exit 0
 fi
 
+# Where ltex-cli-plus is already on PATH, as inside its image, it runs as it is.
+# Anywhere else the image runs under docker.
 if command -v ltex-cli-plus >/dev/null 2>&1; then
-  CLI=$(command -v ltex-cli-plus)
-else
-  # Outside the repository, so a second clone does not download it again and
-  # no .gitignore has to know about it.
-  CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ltex-ls-plus/$VERSION"
-  HOME_DIR="$CACHE/ltex-ls-plus-$VERSION"
-  CLI="$HOME_DIR/bin/ltex-cli-plus"
-
-  if [ ! -x "$CLI" ]; then
-    echo "Fetching ltex-ls-plus $VERSION (~300 MB, once per machine)"
-    mkdir -p "$CACHE"
-    url="https://github.com/ltex-plus/ltex-ls-plus/releases/download/${VERSION}/ltex-ls-plus-${VERSION}-linux-x64.tar.gz"
-    # No --strip-components: the archive has a leading "./" entry, so
-    # stripping one component removes that rather than the version
-    # directory, and the binary ends up somewhere nobody looks.
-    curl -fsSL "$url" | tar -xz -C "$CACHE"
-  fi
-
-  # The archive ships its own JDK and the launcher prefers JAVA_HOME, which
-  # on a machine with an older Java set dies on a class-file-version
-  # mismatch — a Java error reported as a prose failure. Found by glob so a
-  # JDK bump upstream does not silently break it.
-  jdk=$(find "$HOME_DIR" -maxdepth 1 -type d -name 'jdk-*' | head -1)
-  if [ -z "$jdk" ]; then
-    echo "no bundled JDK found in the ltex archive" >&2
+  run_ltex() { ltex-cli-plus "$@"; }
+elif command -v docker >/dev/null 2>&1; then
+  image=$(grep -oE -m 1 'ghcr\.io/alrayyes/ltex-cli-plus:[^[:space:]]+@sha256:[0-9a-f]{64}' .github/ltex/Dockerfile)
+  if [ -z "$image" ]; then
+    echo "no ltex-cli-plus image in .github/ltex/Dockerfile" >&2
     exit 1
   fi
-  export JAVA_HOME="$jdk"
+  # Pulled first, so a download that fails is named and never read as a prose
+  # finding.
+  if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull "$image"; then
+    echo "could not pull $image" >&2
+    exit 1
+  fi
+  run_ltex() {
+    scripts/hook-docker.sh run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work:ro" -w /work --entrypoint /usr/local/bin/ltex-cli-plus "$image" "$@"
+  }
+else
+  echo "lint-mechanics needs docker, or ltex-cli-plus on PATH" >&2
+  exit 1
 fi
 
 echo "Checking:"
 echo "$files"
 
 # shellcheck disable=SC2086
-"$CLI" --client-configuration=.ltex.json $files
+run_ltex --client-configuration=.ltex.json $files
 status=$?
 
 # ltex-cli-plus exits 3 when it finds something, not 1. Testing for a specific

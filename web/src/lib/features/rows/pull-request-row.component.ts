@@ -1,16 +1,21 @@
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
-import { createRowCells } from './index.js';
+import { createRowCells, type DrawnRow, type PullPart } from './index.js';
 
-// A pull request row is drawn whole, into the row element the board builds,
-// with what the board builds by hand put in as it is drawn. Some of its nodes
-// then move between its cells with the width of the list.
+vi.mock('svelte', async (original) => {
+  const real = await original<typeof import('svelte')>();
+  return { ...real, unmount: vi.fn(real.unmount) };
+});
+
+// A pull request row is drawn whole, its element included, with what the board
+// builds by hand put in as it is drawn. Some of its nodes then move between its
+// cells with the width of the list.
 
 const cells = createRowCells({
   ago: (iso) => `at ${iso.slice(8, 10)}`,
@@ -47,10 +52,12 @@ const failed = () =>
     counts: { passed: 8, running: 0, waiting: 0, failed: 3 },
   });
 
-type Draw = typeof cells.drawPullRequestRow<ClosingIssue>;
-type Props = Parameters<Draw>[1];
-type Built = Parameters<Draw>[2];
-type Layout = Parameters<Draw>[3];
+type One = Extract<PullPart<ClosingIssue>, { kind: 'row' }>;
+type Props = One['row'];
+type Built = One['built'];
+type Layout = Parameters<
+  ReturnType<typeof cells.pullList<ClosingIssue>>['draw']
+>[1];
 
 const wide = { oneLine: false, phone: false };
 const oneLine = { oneLine: true, phone: false };
@@ -91,57 +98,64 @@ function draw(
   built: Partial<Built> = {},
   layout: Layout = wide,
 ) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  document.body.appendChild(row);
   const opened: string[] = [];
   const picked: string[] = [];
   const linked: [number, string][] = [];
   const pipelines: Element[] = [];
   const comments: string[] = [];
-  const slots = cells.drawPullRequestRow(
-    row,
-    {
-      item,
-      logoUrl: undefined,
-      triggerId: 'details-trigger-x',
-      activeLabel: '',
-      detailsRef: {
-        forge: item.forge,
-        repo: item.repo,
-        subject: 'pull-request',
-        number: item.number,
-      },
-      pills: [
-        closingRow('x', item.repo, [closing(20)]),
-        closingRow('x:refs', item.repo, [closing(21)]),
-      ],
-      release: true,
-      armed: false,
-      blockedReason: null,
-      closeLock: null,
-      ci: {
-        model: failed(),
-        id: 'pipeline-trigger-x',
-        onopen: (button) => pipelines.push(button),
-      },
-      merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
-      review: {
-        item: { reviewComments: 2 },
-        triggerId: 'review-pill-x',
-        onOpen: (id) => comments.push(id),
-      },
-      onOpen: (id) => opened.push(id),
-      onLabelClick: (name) => picked.push(name),
-      onOpenLinked: (issue, id) => linked.push([issue.number, id]),
-      chips: [{ name: 'draft', label: 'Draft' }],
-      status: null,
-      stack: null,
-      ...over,
+  const handed: DrawnRow[] = [];
+  const said: Props = {
+    rowKey: 'github/demo-owner/demo-repo#7',
+    item,
+    logoUrl: undefined,
+    triggerId: 'details-trigger-x',
+    activeLabel: '',
+    detailsRef: {
+      forge: item.forge,
+      repo: item.repo,
+      subject: 'pull-request',
+      number: item.number,
     },
-    { wait: null, actions: [], queue: null, fix: null, ...built },
+    pills: [
+      closingRow('x', item.repo, [closing(20)]),
+      closingRow('x:refs', item.repo, [closing(21)]),
+    ],
+    release: true,
+    armed: false,
+    blockedReason: null,
+    closeLock: null,
+    ci: {
+      model: failed(),
+      id: 'pipeline-trigger-x',
+      onopen: (button) => pipelines.push(button),
+    },
+    merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
+    review: {
+      item: { reviewComments: 2 },
+      triggerId: 'review-pill-x',
+      onOpen: (id) => comments.push(id),
+    },
+    onOpen: (id) => opened.push(id),
+    onLabelClick: (name) => picked.push(name),
+    onOpenLinked: (issue, id) => linked.push([issue.number, id]),
+    chips: [{ name: 'draft', label: 'Draft' }],
+    status: null,
+    stack: null,
+    ...over,
+  };
+  cells.pullList<ClosingIssue>(document.body).draw(
+    [
+      {
+        kind: 'row',
+        row: said,
+        built: { wait: null, actions: [], queue: null, fix: null, ...built },
+        drawn: (drawn) => handed.push(drawn),
+      },
+    ],
     layout,
   );
+  const [slots] = handed;
+  const { row } = slots;
   return { row, slots, opened, picked, linked, pipelines, comments };
 }
 
@@ -205,6 +219,14 @@ test('draws the whole row into its element at once, with no text between', () =>
     .flatMap((el) => [...el.childNodes])
     .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent);
   expect(stray).toEqual([]);
+});
+
+test('draws the row element with the key the board finds it by', () => {
+  const { row } = draw();
+
+  expect(row.parentElement).toBe(document.body);
+  expect(classes(row)).toEqual(['row']);
+  expect(row.dataset.prKey).toBe('github/demo-owner/demo-repo#7');
 });
 
 test('hands back the title cell and the status cell', () => {
@@ -489,44 +511,36 @@ test('the parts bring their own look into the row', async () => {
   expect(style(at(row, '.attr-cluster')).display).toBe('flex');
 });
 
-test('prune lets go of a row that left the page, and only that one', () => {
-  const gone = draw({ status, stack }, {}, oneLine);
-  const kept = draw();
-  // Moved once more, so nodes are away from where they were drawn.
-  cells.placeNotes(gone.row, phone);
-  cells.placeNotes(gone.row, wide);
-
-  gone.row.remove();
-  cells.prune();
-
-  // The band is put after what Svelte takes down, and goes with the row.
-  expect([...gone.row.children].flatMap(classes)).toEqual(['stack-band']);
-  expect(kept.row.childElementCount).toBe(4);
-});
-
-test('destroy lets go of every row', () => {
-  const pull = draw({ status, stack }, {}, phone);
-  const issue = document.body.appendChild(node('row'));
-  cells.drawIssueRow(issue, {
-    item,
-    logoUrl: undefined,
-    triggerId: 'details-trigger-y',
-    activeLabel: '',
-    detailsRef: {
-      forge: item.forge,
-      repo: item.repo,
-      subject: 'issue',
-      number: item.number,
+test('destroy lets go of both lists', () => {
+  draw({ status, stack }, {}, phone);
+  const issues = document.createElement('div');
+  document.body.appendChild(issues);
+  cells.issueList(issues).draw([
+    {
+      kind: 'row',
+      row: {
+        rowKey: 'github/demo-owner/demo-repo#1',
+        item,
+        logoUrl: undefined,
+        triggerId: 'details-trigger-y',
+        activeLabel: '',
+        detailsRef: {
+          forge: item.forge,
+          repo: item.repo,
+          subject: 'issue',
+          number: item.number,
+        },
+        pills: [],
+        onOpen: () => {},
+        onLabelClick: () => {},
+        onOpenLinked: () => {},
+      },
     },
-    pills: [],
-    onOpen: () => {},
-    onLabelClick: () => {},
-    onOpenLinked: () => {},
-  });
-  expect(issue.childElementCount).toBeGreaterThan(0);
+  ]);
+  vi.mocked(unmount).mockClear();
 
   cells.destroy();
 
-  expect(pull.row.childElementCount).toBe(0);
-  expect(issue.childElementCount).toBe(0);
+  expect(unmount).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('.row')).toBeNull();
 });

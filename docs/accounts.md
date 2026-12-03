@@ -280,7 +280,8 @@ and signs you in from there. You don't need the setup page for it.
   they can't be read, **Check again** retries and saves them, and the card says
   if they still can't. After a server restart, sign in again instead. A
   suspended installation reads **Suspended** and isn't listed as installed:
-  lift the suspension on GitHub, then sign in again. While GitHub can't be
+  lift the suspension on GitHub, then open the setup page or **Check again**: the
+  next read GitHub answers lifts it, with no new sign-in. While GitHub can't be
   asked, the card lists no installation as connected, and one stored as
   suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
@@ -305,6 +306,12 @@ asks when you've typed in the Forgejo card's **Instance address** or **Client
 ID**, which **Save** doesn't keep. The Forgejo card asks before signing in to
 another instance than the one your pasted token is saved for, since linking
 [removes that token](#forgejo). A link you open in another tab isn't held back.
+
+**Save** keeps what you entered even when the dashboard can't use it yet. If it
+can't read the saved settings to rebuild its connections (a timeout, a database
+error or a decryption error), it answers with an error saying the settings are
+saved but not in effect, logs the reason, and keeps whatever connection it had
+before. Save again to retry.
 
 **Disconnect** is on a card as soon as anything is saved for that forge: a
 sign-in, a token, a username, an App installation or an instance address. It
@@ -402,8 +409,9 @@ and puts focus on that input. The page holds no copy of those rules.
   the Setup URL page starts reading the new installation at once, with no
   restart. Running it again for an installation you already have changes
   nothing but its account name: a suspended or disabled one stays that way.
-  Signing in once GitHub no longer lists it as suspended lifts the suspension,
-  and so does GitHub's `unsuspend` webhook. Installation webhooks, where they
+  Signing in, or a setup read once GitHub no longer lists it as suspended,
+  lifts the suspension, and so does GitHub's `unsuspend` webhook. Installation
+  webhooks, where they
   [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
   current: an installation removed on GitHub drops its row, and a suspended one
   is skipped until the suspension is lifted.
@@ -475,6 +483,17 @@ Settings, with or without a disconnect first, it deletes these for Forgejo:
 So nothing armed or queued on one instance acts on a repository of the same name
 on another. Going back doesn't restore them. GitHub's choices aren't touched.
 
+Work already under way for the old instance leaves the choices on the new one
+alone: auto-merge and queued actions are matched to the instance they were made
+on, and a hook check that ran for the old instance doesn't count against a
+repository of the same name on the new one. Branch auto-update and the other
+choices listed above are cleared at the move, but a pass already running at that
+moment can still read what was saved after it.
+
+The webhook token and secret stay the same, so a hook still set up on the old
+instance can send deliveries. They're ignored when they provably come from
+another instance; see [Webhooks](webhooks.md).
+
 The same instance keeps them all, whichever account you use. Capitals in the
 scheme and host, the default port and a trailing slash make no difference.
 Another host, scheme, port or path is another instance.
@@ -482,6 +501,11 @@ Another host, scheme, port or path is another instance.
 `GET /api/v1/setup` says in `forgejo.choices` whether any of these are stored,
 linked or not, and for which instance. That instance is empty when the server
 doesn't know it, and saving any address then deletes them.
+
+Settings and the setup page use it to ask first. Signing in or saving an
+address for another instance says what goes, and Cancel keeps it. The same
+instance asks nothing. The page reads `forgejo.choices` again at that moment, so
+a change since it loaded counts.
 
 An upgrade takes the address saved at that moment as the owner of the choices
 you already have. If Forgejo was disconnected then, nothing says where they were

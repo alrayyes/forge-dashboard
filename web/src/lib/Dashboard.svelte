@@ -72,7 +72,9 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { fitArmedChips, watchArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitOwnColumns } from "#lib/own-columns-fit.js";
+  import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
@@ -133,11 +135,7 @@
     statusPageUrlOf,
     registerForgeCapabilities,
   } from "#lib/forges.js";
-  import {
-    autoMergeGroupNote,
-    pageDescription,
-    scheduledOnCopy,
-  } from "#lib/forge-copy.js";
+  import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
   import {
     appHoldsAutoMerge,
     forgeHoldsArmed,
@@ -165,7 +163,7 @@
     setFirstRefresh,
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
-  import ForgeHealth from "#lib/ForgeHealth.svelte";
+  import { ForgeHealthBar } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
@@ -179,11 +177,13 @@
   import { avatarSrc } from "#lib/avatar.js";
   import {
     createRowCells,
+    type IssuePart,
     type ListEntry,
     listEntries,
     listGroups,
     ListPager,
     pageHolding,
+    type PullRow,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -327,7 +327,6 @@
   import {
     chipClass,
     chipLabel,
-    healthSentence,
     isOutage,
     isStartupGap,
     isUnreachable,
@@ -501,6 +500,8 @@
         | "hiddenDrafts"
         | "hiddenDraftsByPage"
         | "hiddenPullRequests"
+        | "hideDependencyDashboard"
+        | "ignoredTitlesSet"
       >
     > &
     Retyped<
@@ -516,13 +517,7 @@
         autoMerged?: ServerAutoMerged[];
         queuedActions?: QueuedActionItem[];
       }
-    > & {
-      // The viewer's issue settings (#1630): whether the Dependency Dashboard is
-      // hidden, and whether the ignored-titles list has an entry. Sent by the
-      // server, missing from the schema (#5207).
-      hideDependencyDashboard?: boolean;
-      ignoredTitlesSet?: boolean;
-    };
+    >;
   type ActionPhase =
     | "idle"
     | "confirming"
@@ -639,7 +634,7 @@
     issue: onePage,
   });
 
-  // What the toolbar's health chips draw; the live region is separate.
+  // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
@@ -707,7 +702,7 @@
 
     // Per-pull-request action feedback (#714): inline row lines, toasts
     // and the Activity panel. State lives here, outside the DOM, so it
-    // outlasts every row rebuild and snapshot.
+    // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
     // sessionStorage just means an empty list.
     const feedback = createFeedbackStore(
@@ -842,6 +837,14 @@
       titleHover,
       prefetch: detailsPrefetcher,
     });
+    const pullContainer = document.getElementById("pr-rows");
+    const pullList = pullContainer
+      ? rowCells.pullList<ClosingIssue>(pullContainer)
+      : undefined;
+    const issueContainer = document.getElementById("issue-rows");
+    const issueList = issueContainer
+      ? rowCells.issueList<LinkedPullRequest>(issueContainer)
+      : undefined;
 
     // status is a real button — TitleAndLabels.svelte says why the row
     // isn't an <a> around everything. It opens the pipeline panel
@@ -932,7 +935,7 @@
     // What a pull request's CI pill is drawn from, on a row and in the dialog's
     // header. No CI, no pipeline to open: a plain badge (#1139). The button has
     // a stable id: openPipelineDialog's "close" handler refocuses it by this
-    // id once a later render has rebuilt the row.
+    // id once a later render has drawn the row again.
     function ciPillProps(item: PullRequestItem, interactive = true) {
       const { status, model } = ciModel(item);
       const open = status !== "none" && interactive;
@@ -1313,7 +1316,7 @@
       const blockedReason = stoppedBlockedReason(pr);
       if (blockedReason && chip.state === "stopped")
         chip.detail = blockedReason;
-      // Cancel auto-merge is the row's action, drawn by buildRow (#4971).
+      // Cancel auto-merge is the row's action, drawn by pullPart (#4971).
       const disarms =
         !isSettled(pr) &&
         chip.action === "disarm" &&
@@ -2885,18 +2888,12 @@
         rowCells.placeNotes(row, layout);
     }
 
-    function buildRow(
-      item: PullRequestItem | IssueItem,
-      isPR: boolean,
+    // What the pull request list draws for one pull request.
+    function pullPart(
+      pr: PullRequestItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
-    ): HTMLElement {
-      if (!isPR)
-        return buildIssueRow(item as IssueItem, onLabelClick, activeLabel);
-      const pr = item as PullRequestItem;
-      const row = el("div", "row");
-      row.dataset.prKey = prKey(pr);
-
+    ): PullRow<ClosingIssue> {
       const mergeAction = mergeActionCell(pr);
       const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
@@ -2939,9 +2936,9 @@
       // An armed row shows one action (#4971): queueing is in the pop-up.
       const queueCell = armed ? null : queueActionCell(pr);
 
-      const { titleCell, statusCell } = rowCells.drawPullRequestRow(
-        row,
-        {
+      return {
+        row: {
+          rowKey: prKey(pr),
           item: pr,
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
@@ -2983,7 +2980,7 @@
             onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
           },
         },
-        {
+        built: {
           wait: rowWait,
           actions: [rowAction, rowCancel, rebase, update].filter(
             (cell) => cell !== null,
@@ -2991,41 +2988,39 @@
           queue: queueCell,
           fix,
         },
-        { oneLine: oneLineKnown, phone: onPhone() },
-      );
-      // The row's main keyboard target says why a marked row is earlier data.
-      if (isEarlierData(pr.status))
-        titleCell
-          .querySelector("button.title")
-          ?.setAttribute("aria-describedby", earlierWhyId(pr));
-      dedupeRetryButtons(statusCell);
-      feedbackUI.decorateRow(row, prKey(pr));
-      return row;
+        drawn: ({ row, titleCell, statusCell }) => {
+          // The row's main keyboard target says why a marked row is earlier
+          // data.
+          const title = titleCell.querySelector("button.title");
+          if (isEarlierData(pr.status))
+            title?.setAttribute("aria-describedby", earlierWhyId(pr));
+          else title?.removeAttribute("aria-describedby");
+          dedupeRetryButtons(statusCell);
+          feedbackUI.decorateRow(row, prKey(pr));
+        },
+      };
     }
 
-    // An issue row is one component. The board makes the row element, which
-    // carries the key the live updates find it by, and the rows feature draws
-    // the whole of what is in it.
-    function buildIssueRow(
+    // What the issue list draws for one issue.
+    function issuePart(
       issue: IssueItem,
       onLabelClick: (name: string) => void,
       activeLabel: string,
-    ): HTMLElement {
-      const row = el("div", "row issue-row");
+    ): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
-      row.dataset.issueKey = key;
-      rowCells.drawIssueRow(row, {
+      const row = {
+        rowKey: key,
         item: issue,
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
         activeLabel,
         onLabelClick,
-        onOpen: (triggerId) => openIssueDialog(issue, triggerId),
+        onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
           repo: issue.repo,
-          subject: "issue",
+          subject: "issue" as const,
           number: issue.number,
         },
         pills: [
@@ -3040,8 +3035,8 @@
         ],
         onOpenLinked: (linked: LinkedPullRequest, triggerId: string) =>
           void openLinkedPullRequest(linked, triggerId),
-      });
-      return row;
+      };
+      return { kind: "row", row };
     }
 
     // The lasting state of a Close the forge refused (a missing permission, a
@@ -3147,7 +3142,7 @@
     // ---- pull request merge action ----
     // mergeState persists per-PR merge-button UI state across renders —
     // the dashboard polls and pushes fresh snapshots (applySnapshot)
-    // that rebuild every row from scratch, so a lock earned from a real
+    // that build every row's controls anew, so a lock earned from a real
     // permission/rate-limit/conflict failure has to live outside the DOM
     // node itself, or the next poll would silently hand back a
     // re-clickable button and undo the whole point of locking it.
@@ -3163,7 +3158,7 @@
 
     // A stable, DOM-safe id derived from a PR's own key — used to find a
     // just-re-rendered action button again after prBoard.render()
-    // rebuilds every row from scratch, so a click handler can move
+    // has built every row's controls anew, so a click handler can move
     // focus to it.
     function domSafeId(key: string): string {
       return key.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -3182,19 +3177,6 @@
     // the row's otherwise.
     function activeScope(): string {
       return dialogKey !== null ? DIALOG_ID_SCOPE : "";
-    }
-
-    // Forgejo has no auto-merge this app can read, so Forge Dashboard does
-    // the merging itself. Said once under each Forgejo group heading, with a
-    // way to the full explanation.
-    function groupAutoMergeCallout(forgeName: string): HTMLElement | null {
-      if (!appHoldsAutoMerge(forgeName)) return null;
-      const note = el("p", "group-callout", autoMergeGroupNote(forgeName));
-      const link = el("a", "", "Settings") as HTMLAnchorElement;
-      link.href = `/settings.html#${forgeName}-auto-merge`;
-      note.appendChild(link);
-      note.appendChild(document.createTextNode("."));
-      return note;
     }
 
     let actionLockReasonCounter = 0;
@@ -4361,7 +4343,7 @@
     // Merge's and Close's second click. One is armed at a time; it ends on
     // Cancel, a click anywhere else, Escape, or 8 seconds alone. The state
     // lives in confirmArm and mergeState/closeState, not in the row's DOM,
-    // so a rebuilt row comes back still armed.
+    // so a row drawn again comes back still armed.
     type ConfirmKind = "merge" | "close" | "recreate";
     // Dependabot's Recreate is armed the same way: it discards edits made to
     // the pull request, so it never fires on one click.
@@ -4526,7 +4508,7 @@
 
     // A click anywhere but the armed group disarms it. Watched in the
     // capture phase, so a handler that stops propagation can't hide it, and
-    // acted on after the click has been dispatched: rebuilding the row
+    // acted on after the click has been dispatched: redrawing the row
     // before the target's own handler ran would swallow that click.
     document.addEventListener(
       "click",
@@ -4553,11 +4535,11 @@
       if (confirmArm.disarm("escape")) e.stopImmediatePropagation();
     });
 
-    // Rows are rebuilt from scratch on every render, so the group is
+    // A row's controls are built anew on every render, so the group is
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchArmedChips(prRowsEl);
+    if (prRowsEl) watchRowFits(prRowsEl, fitOwnColumns, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
@@ -5228,7 +5210,7 @@
     // is the heavier fallback, so it sits in a menu behind a chevron. The
     // menu opens inline, under the button, so a row never clips it. Which
     // pull request's menu is open lives here and not in the DOM, because a
-    // poll rebuilds the row.
+    // poll builds the row's controls anew.
     let botMenuOpen: string | null = null;
 
     function closeBotMenu(focusToggle: boolean) {
@@ -5565,7 +5547,7 @@
       );
     }
     // The key of the row that holds focus and is waiting, or null. Read before
-    // the list is rebuilt, since a rebuild drops focus.
+    // the list is drawn again, which can drop focus.
     function rowWaitingUnderFocus(container: HTMLElement): string | null {
       const active = document.activeElement;
       if (!(active instanceof HTMLElement) || !container.contains(active))
@@ -6054,21 +6036,13 @@
       );
     }
 
-    // Replaces just these rows, keeping every other row's DOM node.
+    // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
-      for (const item of items) {
-        const key = prKey(item);
-        const old = Array.from(
-          document.querySelectorAll<HTMLElement>(
-            "#issue-rows [data-issue-key]",
-          ),
-        ).find((row) => row.dataset.issueKey === key);
-        if (!old) continue;
-        old.replaceWith(
-          buildRow(item, false, handleLabelClick, sharedState.shared.label),
-        );
-      }
-      rowCells.prune();
+      issueList?.replace(
+        items.map((item) =>
+          issuePart(item, handleLabelClick, sharedState.shared.label),
+        ),
+      );
     }
 
     function reconcileIssues(): boolean {
@@ -6082,7 +6056,7 @@
       const anchor = captureScrollAnchor();
       const active = document.activeElement;
       // A row's open button has a stable id, so focus on it survives a row
-      // being rebuilt, even when its title (and so its text) changed.
+      // being drawn again, even when its title (and so its text) changed.
       const activeId =
         active instanceof HTMLElement && active.closest("#pr-rows, #issue-rows")
           ? active.id
@@ -6163,12 +6137,10 @@
       target?.focus({ preventScroll: true });
     }
 
-    // Every row is rebuilt on a render, so the browser's own scroll
-    // anchoring has no node to hold on to and a row inserted above the
-    // viewport would push the reader's place down. Remember the first row
-    // on screen and where it was, and scroll by however far it moved. Keeping
-    // each unchanged row's node instead would mean every row builder stays
-    // free of hidden state, which this board does not promise.
+    // A row inserted above the viewport must not push the reader's place down.
+    // Remember the first row on screen and where it was, and scroll by however
+    // far it moved: nothing, if the browser's own scroll anchoring got there
+    // first.
     // Candidates in order of preference: the first row on screen, the rows
     // below it, then the rows above, so a snapshot that removes the anchor
     // itself still has a surviving row to hold on to.
@@ -6396,11 +6368,23 @@
       );
     }
 
+    // The reason a refusal gave when it locked this row's rebase (#5135).
+    function rebaseLockReason(item: PullRequestItem): string | undefined {
+      for (const entry of [
+        dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
+        renovateRebaseState[prKey(item)],
+      ]) {
+        if (entry?.phase === "locked") return entry.reason ?? "";
+      }
+      return undefined;
+    }
+
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
         blockedReason: (forge) =>
           dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
+        locked: rebaseLockReason,
       });
     }
 
@@ -6637,6 +6621,8 @@
     function currentUpdatePlan() {
       return updateAllPlan(visiblePullRows, {
         updating: (item) => updateBranchState[prKey(item)]?.phase === "queued",
+        // A refusal locked the row: it shows Retry, not Update branch (#5135).
+        locked: (item) => updateBranchState[prKey(item)]?.phase === "locked",
         // Rows that draw no Update branch are not offered either (#3971).
         controlsHidden: updateBranchHidden,
       });
@@ -7474,10 +7460,9 @@
     // Which row's dialog this is. Closing it (Escape, a backdrop click or the
     // close button) moves focus back to that row's own CI pill, the same "return
     // focus to what opened it" contract every other transient UI in this file
-    // honors. Not a direct element reference: a later render rebuilds the whole
-    // row from scratch (applySnapshot's own 30s poll, or the close below),
-    // which leaves any node captured at open time stale, so the pill is found
-    // again by its stable id once the rebuild has happened.
+    // honors. Not a direct element reference: a later render can replace the
+    // row (it joins a stack, say), which leaves any node captured at open time
+    // stale, so the pill is found again by its stable id.
     let pipelineDialogRowKey: string | null = null;
     // The newest copy of the open dialog's pull request, for the reads it makes.
     let pipelineItem: PullRequestItem | null = null;
@@ -7571,12 +7556,12 @@
     let rowObserver: IntersectionObserver | null = null;
     // The pull request rows on screen, by row key, as the observer last told.
     // Unset until it has reported once. A render keeps it, since the rows it
-    // rebuilds are mostly the ones the person is already looking at.
+    // draws are mostly the ones the person is already looking at.
     let lastInView: Set<string> | undefined;
     // Watch the pull request rows the person can see. The rows are read back
     // from the page, so a filter, a page of the pager or a group shows the rows
-    // the person sees, and scrolling moves the watch with the view. Rows are
-    // rebuilt on every render, so the observer is set up again for them.
+    // the person sees, and scrolling moves the watch with the view. A render
+    // can add and drop rows, so the observer is set up again for them.
     function watchVisiblePullRequests(
       container: HTMLElement,
       items: readonly PullRequestItem[],
@@ -7763,7 +7748,7 @@
     }
 
     // Draws the row's pill from the dialog's jobs once they say something
-    // other than the pill already shows. The rows are rebuilt, not patched, and
+    // other than the pill already shows. The whole board is drawn again, and
     // only when the fold changed, so a dialog that re-lists the same jobs does
     // not redraw the board.
     function showLiveFold(
@@ -7808,9 +7793,8 @@
             pipelineItem !== null &&
             findAction(pipelineItem, "cancel_run") !== undefined,
         },
-        // renderPRBoard() rebuilds the row from scratch first (the same
-        // poll-driven rebuild every other row action already lives with), so
-        // the refocus has to find the freshly built pill by its stable id.
+        // renderPRBoard() draws the board again first, which can replace the
+        // row, so the refocus has to find the pill by its stable id.
         onClose: () => {
           const rowKey = pipelineDialogRowKey;
           pipelineDialogRowKey = null;
@@ -8292,90 +8276,79 @@
         sizeChosen: boolean;
       } = { items: [], page: 1, pageSize: 25, sizeChosen: false };
 
-      // Forge badge, instance host chip, repo name and sync status
-      // (#679). Host and status come from repos[]; a repo missing from
-      // it gets neither rather than a guess.
-      function appendRepoHeading(
-        heading: HTMLElement,
-        forge: string,
-        repo: string,
-      ) {
-        const badge = el("span", `forge-badge ${forgeClassOf(forge)}`);
-        badge.appendChild(el("span", "dot"));
-        badge.appendChild(document.createTextNode(forgeLabelOf(forge)));
-        heading.appendChild(badge);
-        const info = dashboard.repos.get(Filters.repoKey(forge, repo));
-        const host = Filters.hostFromUrl(info?.url);
-        if (host) heading.appendChild(el("span", "group-host", host));
-        heading.appendChild(el("span", "group-name", repo));
-        if (info) {
-          const status = Filters.repoSyncStatus(info);
-          heading.appendChild(
-            el("span", `group-sync ${status.toLowerCase()}`, status),
+      type Part =
+        | ListEntry<PullRequestItem | IssueItem>
+        | {
+            kind: "heading";
+            heading: Extract<IssuePart<never>, { kind: "heading" }>["heading"];
+          };
+
+      // The pull request list is a keyed list, told what it holds.
+      function drawPulls(parts: Part[]) {
+        const part = (item: PullRequestItem | IssueItem) =>
+          pullPart(
+            item as PullRequestItem,
+            handleLabelClick,
+            sharedState.shared.label,
           );
-        }
+        pullList?.draw(
+          parts.map((p) => {
+            if (p.kind === "heading") return p;
+            if (p.kind === "single") return { kind: "row", ...part(p.item) };
+            return {
+              kind: "stack",
+              members: p.members.map(({ item, depth, matched }) => ({
+                ...part(item),
+                depth,
+                matched,
+              })),
+            };
+          }),
+          { oneLine: oneLineKnown, phone: onPhone() },
+        );
       }
 
-      function appendEntries(
-        container: HTMLElement,
-        entries: ListEntry<PullRequestItem | IssueItem>[],
-      ) {
-        const build = (item: PullRequestItem | IssueItem) =>
-          buildRow(item, isPR, handleLabelClick, sharedState.shared.label);
-        for (const entry of entries) {
-          if (entry.kind === "single") {
-            container.appendChild(build(entry.item));
-            continue;
-          }
-          // A stack is a plain nested list: its members in order, each
-          // saying what it depends on in words (#861).
-          const group = el("ul", "stack-group");
-          group.setAttribute(
-            "aria-label",
-            `Stack of ${entry.members.length} pull requests`,
+      // The issue list is a keyed list, told what it holds. Issues don't
+      // stack.
+      function drawIssues(parts: Part[]) {
+        const part = (item: PullRequestItem | IssueItem) =>
+          issuePart(
+            item as IssueItem,
+            handleLabelClick,
+            sharedState.shared.label,
           );
-          for (const member of entry.members) {
-            const li = el("li", "stack-member");
-            const row = build(member.item);
-            li.style.setProperty("--stack-depth", String(member.depth));
-            if (!member.matched) {
-              // Kept so the stack stays whole, but not what was asked for.
-              row.classList.add("stack-dim");
-              row
-                .querySelector(".title-cell")
-                ?.appendChild(
-                  el("span", "sr-only", "Doesn't match the filters."),
-                );
-            }
-            li.appendChild(row);
-            group.appendChild(li);
-          }
-          container.appendChild(group);
-        }
+        issueList?.draw(
+          parts.map((p) =>
+            p.kind === "heading"
+              ? p
+              : part(p.kind === "single" ? p.item : p.members[0].item),
+          ),
+        );
       }
 
       // Under a real heading, not a styled div, so a group is announced as
       // structure. Off by default: a chosen mode, not a change to how the
       // flat list reads.
-      function renderGrouped(
-        container: HTMLElement,
+      function groupedParts(
         items: (PullRequestItem | IssueItem)[],
         groupBy: "repo" | "forge",
-      ) {
-        for (const group of listGroups(items, state.items, groupBy, isPR)) {
-          const heading = document.createElement("h3");
-          heading.className = "group-heading";
-          if (groupBy === "repo") {
-            appendRepoHeading(heading, group.forge, group.repo);
-          } else {
-            heading.appendChild(document.createTextNode(group.name));
-          }
-          heading.appendChild(el("span", "group-count", String(group.count)));
-          container.appendChild(heading);
-          const callout = isPR ? groupAutoMergeCallout(group.forge) : null;
-          if (callout) container.appendChild(callout);
-          appendEntries(container, group.entries);
-        }
+      ): Part[] {
+        return listGroups(items, state.items, groupBy, isPR).flatMap(
+          (group): Part[] => [
+            {
+              kind: "heading",
+              heading: {
+                group,
+                by: groupBy,
+                info: dashboard.repos.get(
+                  Filters.repoKey(group.forge, group.repo),
+                ),
+                pulls: isPR,
+              },
+            },
+            ...group.entries,
+          ],
+        );
       }
 
       // Pages hold whole stacks (#861).
@@ -8472,9 +8445,8 @@
         // A person on a row whose Merge was a line of text and now is a
         // button hears it once; a row nobody is on stays quiet (#4528).
         const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
-        container.innerHTML = "";
-        titleHover.prune();
-        rowCells.prune();
+        const draw = (parts: Part[]) =>
+          isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
         if (groupBy) {
@@ -8483,7 +8455,7 @@
           // than either feature's own acceptance criteria asked for, so
           // grouped mode just renders the whole filtered set and the
           // pager hides.
-          renderGrouped(container, visible, groupBy);
+          draw(groupedParts(visible, groupBy));
           const groupedPagination = document.getElementById(
             `${idPrefix}-pagination`,
           );
@@ -8492,14 +8464,17 @@
           const pages = pagesFor(visible);
           const totalPages = Math.max(1, pages.length);
           if (state.page > totalPages) state.page = totalPages;
-          appendEntries(container, pages[state.page - 1] ?? []);
+          draw(pages[state.page - 1] ?? []);
           renderPagination(totalPages);
         }
 
         // Before anything reads the new rows' places: keepFocusAcross puts
         // the reader back as soon as this returns, and a wrap found a frame
         // later would move the rows under them (#4971).
-        if (isPR) fitArmedChips(container);
+        if (isPR) {
+          fitOwnColumns(container);
+          fitArmedChips(container);
+        }
 
         if (unlockWatch) announceIfUnlocked(container, unlockWatch);
         if (isPR) renderEarlierData();
@@ -9472,55 +9447,6 @@
       if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
     });
 
-    // ---- forge health ----
-    // What the health live region says: each forge's reachability, and
-    // whether a budget is spent or running low. The counts and times in the
-    // visible pill change on every poll and are left out, so an unchanged
-    // state yields the same string.
-    function healthAnnouncement(forges: Forge[]): string {
-      return forges
-        .map((f) => {
-          const name = forgeLabelOf(f.forge);
-          const limited =
-            isRateLimited(f.rateLimitREST) || isRateLimited(f.rateLimitGraphQL);
-          // A spent budget outranks a low one, so the text changes at low
-          // and again at spent, never on the count in between.
-          // The band is spoken with it, so a drain from under 5% to under 1%
-          // is told as it happens and the count inside a band is not.
-          const lows = [f.rateLimitREST, f.rateLimitGraphQL].filter(
-            (l): l is RateLimit => !!l && isRunningLow(l),
-          );
-          const band = lows
-            .map((l) => remainingBand(l))
-            .filter((b): b is string => b !== null)
-            .sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)))[0];
-          return (
-            healthSentence(name, f) +
-            (limited
-              ? ", rate limited"
-              : lows.length > 0
-                ? `, rate limit low${band ? `, ${band} left` : ""}`
-                : "")
-          );
-        })
-        .join(". ");
-    }
-
-    let lastHealthAnnouncement = "";
-    function announceForgeHealth(forges: Forge[]) {
-      const live = document.getElementById("forge-health-live");
-      if (!live) return;
-      const next = healthAnnouncement(forges);
-      if (next === lastHealthAnnouncement) return;
-      lastHealthAnnouncement = next;
-      live.textContent = next;
-    }
-
-    function renderForgeHealth(forges: Forge[]) {
-      announceForgeHealth(forges);
-      healthForges = forges;
-    }
-
     // ---- rate-limit-exceeded banner (#361) ----
     // An exhausted REST or GraphQL budget silently locks every proactive
     // action it drives (merge, update branch, Dependabot/Renovate
@@ -10433,7 +10359,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        renderForgeHealth(data.forges || []);
+        healthForges = data.forges || [];
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
@@ -10587,7 +10513,6 @@
     // change it: redraw everything that shows a reset time (#996).
     const stopTimezone = onTimezoneChange(() => {
       if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderForgeHealth(dashboard.forges);
       renderRateLimitBanner();
       renderPRBoard();
     });
@@ -10791,20 +10716,7 @@
     </div>
   </div>
   <div class="dashboard-toolbar">
-    <div id="forge-health">
-      <ForgeHealth forges={healthForges} ago={relativeTime} />
-    </div>
-    <!-- The one polite live region for forge health. #forge-health is
-         redrawn on every snapshot, so it can't be live itself: this text
-         changes only when the state it states does (WCAG 4.1.3). It exists
-         from first paint so the first announcement is spoken. -->
-    <span
-      id="forge-health-live"
-      class="sr-only"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-    ></span>
+    <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
   <div
     class="filter-bar"

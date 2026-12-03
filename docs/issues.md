@@ -6,6 +6,13 @@ issues without Renovate's Dependency Dashboard, which the page hides by
 default. The badge is set from each snapshot on the dashboard and issues
 pages, and loaded once on the other signed-in pages.
 
+Every open issue of a tracked GitHub repository is listed, however many there
+are. The poll reads the newest 50 of each repository, and a repository with
+more open than that is read again on its own, a page of 100 at a time, which
+costs one more request per page. Open pull requests work the same way: a
+repository with more than 50 is read again on its own. If that read fails, the
+repository shows as failed and keeps its last good list.
+
 An issue's title opens a pop-up with its description and comments, laid out
 like a pull request's. It loads when it opens, from `GET
 /api/v1/issues/details`, and nothing about it is part of the snapshot. The

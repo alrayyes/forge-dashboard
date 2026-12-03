@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -11,7 +12,12 @@ import (
 // the things that must outlive a replacement (the first-refresh marks, the
 // force-refresh cooldown, the webhook upgrade record) live here.
 type Service struct {
-	mu              sync.Mutex
+	mu sync.Mutex
+	// ticket numbers every Ensure and EnsureFrom call as it begins, outside
+	// mu. applied is the highest number whose sources are running, under mu.
+	// A call whose number is below applied was overtaken and is dropped.
+	ticket          atomic.Uint64
+	applied         uint64
 	current         *managedAggregator
 	refreshInterval time.Duration
 	// autoUpdateBranchLister is nil until SetAutoUpdateBranchLister is
@@ -235,30 +241,43 @@ func (s *Service) Activity() *Activity {
 // save: there's no way to add or remove a Source from a running Aggregator, so
 // a changed configuration means a new one.
 func (s *Service) Ensure(ctx context.Context, sources []Source) {
+	n := s.ticket.Add(1)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current != nil {
-		s.latchFirstRefreshLocked()
-		s.current.cancel()
-	}
-
-	s.startLocked(ctx, sources)
+	s.swapLocked(ctx, n, sources)
 }
 
-// EnsureFrom is Ensure, but load runs under the same lock as the swap. A
-// caller that reads the saved credentials itself and then calls Ensure can be
-// overtaken by a settings save in between, and its older read would then
-// replace the newer Aggregator. load returns the sources and true, or false to
-// leave whatever is running untouched (nothing saved, or the read failed).
+// EnsureFrom is Ensure, but load builds the sources, and runs outside the
+// Service lock: building one can call a forge, and every reader needs that lock.
+// The call is numbered before load starts, and its result is dropped if a
+// later call has swapped in meanwhile, so the sources match what was saved
+// last. Reads of the saved credentials belong inside load, after the number is
+// taken. load returns the sources and true, or false to leave whatever is
+// running untouched (nothing saved, or the read failed).
 func (s *Service) EnsureFrom(ctx context.Context, load func() ([]Source, bool)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	n := s.ticket.Add(1)
 
 	sources, ok := load()
 	if !ok {
 		return
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.swapLocked(ctx, n, sources)
+}
+
+// swapLocked replaces the running Aggregator with one built from sources,
+// unless a call numbered after n already did. The caller holds s.mu.
+func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
+	if n < s.applied {
+		return
+	}
+
+	s.applied = n
 
 	if s.current != nil {
 		s.latchFirstRefreshLocked()
@@ -320,10 +339,10 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {
-		agg.EnableAutoUpdateBranch(s.autoUpdateBranchLister)
+		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))
 	}
 	if s.autoMergeStore != nil {
-		agg.EnableAutoMerge(s.autoMergeStore)
+		agg.EnableAutoMerge(scopeAutoMerge(s.autoMergeStore, sources))
 	}
 	if s.webhookCreds != nil {
 		agg.EnableWebhookUpgrade(runCtx, s.webhookCreds, s.webhookOrigin, s.webhookUpgrade)
@@ -337,7 +356,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 		go agg.RunCIPoll(runCtx, s.ciPollInterval)
 	}
 	if s.queuedActionStore != nil {
-		agg.EnableQueuedActions(s.queuedActionStore)
+		agg.EnableQueuedActions(scopeQueuedActions(s.queuedActionStore, sources))
 		go agg.RunQueuedActions(runCtx)
 	}
 }
@@ -415,6 +434,18 @@ func (s *Service) SetFirstRefreshGrace(d time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.firstRefreshGrace = d
+}
+
+// RepoPage is the page address the forge itself gives a repository the board
+// lists, and false for one it doesn't.
+func (s *Service) RepoPage(forge Forge, fullName string) (string, bool) {
+	for _, r := range s.Get().Repos {
+		if r.Forge == forge && r.FullName == fullName && r.URL != "" {
+			return r.URL, true
+		}
+	}
+
+	return "", false
 }
 
 // Get returns the current snapshot, empty (not nil arrays) if Ensure was never
@@ -695,6 +726,10 @@ func (s *Service) Subscribe() (<-chan Snapshot, func(), bool) {
 func (s *Service) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// A load still in flight holds an older number, so it is dropped when it
+	// finishes instead of starting an aggregator after the stop.
+	s.applied = s.ticket.Add(1)
 
 	if s.current != nil {
 		s.current.cancel()

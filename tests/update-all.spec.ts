@@ -84,7 +84,7 @@ async function open(
         contentType: 'application/json',
         body: JSON.stringify({
           error: 'Conflicts',
-          code: 'conflicts',
+          code: 'conflict',
           message: 'The pull request has conflicts.',
         }),
       });
@@ -210,6 +210,21 @@ test('a refused update shows its reason on its row', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 1 of 2. 1 failed.',
   );
+});
+
+test('a row a refusal locked is no longer counted', async ({ page }) => {
+  const posts = await open(page, [pr(3)]);
+  await page.getByRole('button', { name: 'Update all (1)' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Change number 3' }),
+  ).toContainText('The pull request has conflicts.');
+  await expect(page.getByRole('button', { name: /^Update all/ })).toHaveCount(
+    0,
+  );
+  await expectNoAxeViolations(page);
 });
 
 test('Escape on the confirm updates nothing', async ({ page }) => {
@@ -517,7 +532,12 @@ test('taking the last counted row removes the button and keeps focus', async ({
   await open(page, [pr(1)]);
   const release = await holdUpdates(page);
   const all = page.locator('#update-all-button');
+  // The button is in the page from the start but hidden until the first
+  // snapshot is drawn, and focusing a hidden button does nothing. Without this
+  // wait the click below could land with focus already on the body (#5195).
+  await expect(all).toBeVisible();
   await all.focus();
+  await expect(all).toBeFocused();
 
   // Pressed from script, so focus is still on the bulk button as it goes.
   await rowUpdate(page, 1).evaluate((el) => {

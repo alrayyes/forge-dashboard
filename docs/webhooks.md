@@ -270,6 +270,18 @@ which is read from that payload only. A delivery that names no repo (the
 initial "ping", most concretely) falls back to a full refresh instead, so every
 event type still results in _something_ refreshing either way.
 
+The token and secret stay the same when you link another Forgejo instance, so a
+hook still set up on the old one would pass the check. Such a delivery is
+answered and then ignored, so it records nothing, settles no pull request and
+refreshes nothing, when two things hold: its repository address is on another
+instance than both the saved one and the page address the saved instance gave
+that repository, and the board lists that repository. Forgejo writes those
+addresses from its own root URL, which can differ from the address you saved (a
+container name, or plain HTTP behind a proxy), so a delivery matching either is
+kept. A delivery for a repository the board doesn't list yet is kept as well,
+because nothing proves where it came from. To cut the old hooks off for good,
+delete them on the old instance.
+
 A single push sends several deliveries within a moment: the push itself, the
 pull request update, and a check suite for each CI system. Refreshing the repo
 once per delivery would fetch the same data several times over, so the
@@ -313,8 +325,11 @@ on listing a pull request it just merged as open for a few seconds, and a
 refresh that fails lists nothing, so the delivery itself is trusted. The
 pull request stays off until a refresh that started after the delivery and read
 its repository no longer lists it, or two minutes pass, and a `reopened`
-delivery puts it back at once. A slow refresh left running since before the
-delivery doesn't put it back either, even if it answers after the two minutes.
+delivery puts it back at once. A slow refresh left running counts as such a
+refresh when it started after the delivery. While one is still running, no other
+refresh ends the hold early. A slow refresh left running since before the
+delivery doesn't put the pull request back either, even if it answers after the
+two minutes.
 
 ## What the dashboard checks on its own
 
@@ -337,9 +352,29 @@ with admin on the repo.
 - **A hook that is switched off or lacks an event** the dashboard now subscribes
   to is edited in place on the first refresh after it is found. The dashboard
   lists each hooked repo's hooks for this at most once an hour, so a hook
-  switched off later is switched back on within the hour, with no restart. It
-  can't read a hook's secret back from the forge, so it can't tell a stale
-  secret from a current one by looking.
+  switched off later is switched back on within the hour, with no restart.
+  Forgejo's hook edit leaves the `action_run_failure` and `action_run_success`
+  events as they were, so for a hook missing those the dashboard reads it back,
+  and if they are still absent it makes a new hook and then deletes the old
+  one. That costs one more listing, one POST and one DELETE for that repo. The
+  new hook has a new id and none of the old one's delivery history, and it is
+  made from the dashboard's own settings: the URL, content type, secret and
+  events. Anything set by hand on the old hook, such as a branch filter or an
+  authorization header, is lost. The dashboard knows a hook as its own by the
+  path of its URL alone, so a hook made by hand that reuses that path is
+  replaced too. If a delete fails, the next pass deletes the leftover copy when
+  a hook that has every event exists, and otherwise replaces them all again, so
+  the repo ends with one hook. The exception is a forge that both won't keep
+  the events and keeps failing the delete: each retry then adds a hook, until
+  one of the two faults clears. A repo whose read-back or replacement failed is
+  tried again after the retry wait (an hour), with a PATCH and a replacement
+  each time. A forge that is unreachable, rate-limited or failing upstream is
+  asked again on the next pass instead. If the forge still won't keep the
+  events, the log says which the hook lacks and the dashboard stops replacing
+  it until it restarts: tick them in the hook's settings by hand. A
+  switched-off hook is still switched back on.
+  The dashboard can't read a hook's secret back from the forge, so it can't
+  tell a stale secret from a current one by looking.
 - **A changed secret** is handled by remembering. The dashboard keeps a
   fingerprint (a hash, never the secret) of the secret it last wrote to every
   hook. When the secret in use differs, the pass rewrites the secret on each of

@@ -104,6 +104,9 @@ type Delivery struct {
 	Owner    string
 	Name     string
 	FullName string
+	// Instance is the address of the self-hosted instance the repository lives
+	// on, as the body writes it. Empty when the body doesn't say.
+	Instance string
 	// PullRequest is the number of the pull request the body is about, or 0.
 	// Closed and Reopened say it left or came back.
 	PullRequest int

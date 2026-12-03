@@ -125,6 +125,11 @@ type clientState struct {
 	excerpts *excerptCache
 	// excerptTimeout bounds one job log read for an excerpt.
 	excerptTimeout time.Duration
+
+	// hookGaveUp remembers, by repo, the events a hook of ours still lacked
+	// after the dashboard replaced it, so a forge that can't hold them is not
+	// written to again every hour (#5325).
+	hookGaveUp sync.Map
 }
 
 // cachedReview is one pull request's review state as of updatedAt.
@@ -295,9 +300,21 @@ func (c *Client) HasWebhook(ctx context.Context, owner, name string) (bool, erro
 // path its own targetURL argument carries, independent of whether
 // SetWebhookPath was ever called on this Client at all).
 func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) (*gitea.Hook, error) {
+	hooks, err := c.findOwnHooks(ctx, owner, name, wantPath)
+	if err != nil || len(hooks) == 0 {
+		return nil, err
+	}
+
+	return hooks[0], nil
+}
+
+// findOwnHooks is findOwnHook for every match, in the forge's order. There is
+// more than one only after a replacement whose delete failed.
+func (c *Client) findOwnHooks(ctx context.Context, owner, name, wantPath string) ([]*gitea.Hook, error) {
 	c = c.withContext(ctx)
 	path := fmt.Sprintf("/repos/%s/%s/hooks", owner, name)
 	opt := gitea.ListHooksOptions{PageSize: pageLimit}
+	var found []*gitea.Hook
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
@@ -308,7 +325,7 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, h := range hooks {
 			if dashboard.WebhookTargetsPath(h.Config["url"], wantPath) {
-				return h, nil
+				found = append(found, h)
 			}
 		}
 		if resp.NextPage == 0 {
@@ -317,7 +334,7 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 		opt.Page = resp.NextPage
 	}
 
-	return nil, nil
+	return found, nil
 }
 
 // forgejoWebhookEvents is the event list of the webhook this dashboard
@@ -372,6 +389,12 @@ func (c *Client) EnsureWebhook(ctx context.Context, owner, name, targetURL, secr
 		return c.editHook(ctx, owner, name, existing.ID, config)
 	}
 
+	return c.createHook(ctx, owner, name, config)
+}
+
+// createHook POSTs a new hook with the current event list.
+func (c *Client) createHook(ctx context.Context, owner, name string, config map[string]string) error {
+	c = c.withContext(ctx)
 	path := fmt.Sprintf("/repos/%s/%s/hooks", owner, name)
 	slog.Debug("forgejo request", "method", http.MethodPost, "url", path)
 	// HookTypeGitea, not a "forgejo" one: this SDK version has no such
@@ -412,24 +435,139 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, con
 	return nil
 }
 
+// Instance implements dashboard.InstanceHost: the address this client talks to.
+func (c *Client) Instance() string {
+	return c.instanceURL
+}
+
 // UpgradeWebhook implements dashboard.WebhookUpgrader: one hooks listing, and
 // a PATCH only when this app's hook is switched off or lacks an event it
-// subscribes to now. It never creates a hook.
+// subscribes to now. When the PATCH can't add the events it lists again and
+// replaces the hook (a POST, then a DELETE of every old copy of ours, then one
+// more listing); it also removes copies left by a replacement whose delete
+// failed. If the PATCH worked but the read-back or the replacement failed, it
+// reports the error, and the retry repeats the PATCH and the replacement for
+// as long as the failure lasts. While the forge also keeps failing the
+// DELETE, each retry adds a hook.
 func (c *Client) UpgradeWebhook(ctx context.Context, owner, name, targetURL, secret string) (bool, error) {
 	u, err := url.Parse(targetURL)
 	if err != nil {
 		return false, fmt.Errorf("forgejo: invalid webhook target URL: %w", err)
 	}
-	existing, err := c.findOwnHook(ctx, owner, name, u.Path)
-	if err != nil || existing == nil || (existing.Active && dashboard.WebhookCoversEvents(existing.Events, forgejoWebhookEvents)) {
+	hooks, err := c.findOwnHooks(ctx, owner, name, u.Path)
+	if err != nil || len(hooks) == 0 {
 		return false, err
+	}
+	repoKey := owner + "/" + name
+	if good := goodHook(hooks); good != nil {
+		c.hookGaveUp.Delete(repoKey)
+
+		return c.deleteStale(ctx, owner, name, hooks, good)
+	}
+	existing := hooks[0]
+	missing := missingEvents(existing.Events)
+	gaveUp, _ := c.hookGaveUp.Load(repoKey)
+	settled := len(missing) > 0 && gaveUp == strings.Join(missing, ",")
+	if settled && existing.Active {
+		return false, nil
 	}
 	config := map[string]string{"url": targetURL, "content_type": "json", "secret": secret}
 	if err := c.editHook(ctx, owner, name, existing.ID, config); err != nil {
 		return false, err
 	}
+	if len(missing) == 0 || settled {
+		return true, nil
+	}
 
-	return true, nil
+	// Forgejo's hook PATCH leaves the action_run events as they were
+	// (routers/api/v1/utils/hook.go, v16), so read the hook back and, when it
+	// still lacks something, replace it.
+	after, err := c.findOwnHooks(ctx, owner, name, u.Path)
+	if err != nil || len(after) == 0 || goodHook(after) != nil {
+		return true, err
+	}
+
+	return true, c.replaceHook(ctx, owner, name, u.Path, after, config)
+}
+
+// goodHook is the first of hooks that is on and has every event, or nil.
+func goodHook(hooks []*gitea.Hook) *gitea.Hook {
+	for _, h := range hooks {
+		if h.Active && dashboard.WebhookCoversEvents(h.Events, forgejoWebhookEvents) {
+			return h
+		}
+	}
+
+	return nil
+}
+
+// deleteStale deletes the hooks of ours other than good, which are copies a
+// replacement left behind when its delete failed. It reports whether it
+// deleted any.
+func (c *Client) deleteStale(ctx context.Context, owner, name string, hooks []*gitea.Hook, good *gitea.Hook) (bool, error) {
+	deleted := false
+	for _, h := range hooks {
+		if h.ID == good.ID {
+			continue
+		}
+		if err := c.deleteHook(ctx, owner, name, h.ID); err != nil {
+			return deleted, err
+		}
+		deleted = true
+	}
+
+	return deleted, nil
+}
+
+// replaceHook makes a new hook and then deletes every hook in old, so a
+// failure never leaves the repo with none and a retry leaves one, not a pile.
+// When the new one still lacks events the forge won't keep, it remembers that
+// and says what to tick by hand.
+func (c *Client) replaceHook(ctx context.Context, owner, name, wantPath string, old []*gitea.Hook, config map[string]string) error {
+	if err := c.createHook(ctx, owner, name, config); err != nil {
+		return err
+	}
+	for _, h := range old {
+		if err := c.deleteHook(ctx, owner, name, h.ID); err != nil {
+			return err
+		}
+	}
+	again, err := c.findOwnHook(ctx, owner, name, wantPath)
+	if err != nil || again == nil || dashboard.WebhookCoversEvents(again.Events, forgejoWebhookEvents) {
+		return err
+	}
+	left := missingEvents(again.Events)
+	c.hookGaveUp.Store(owner+"/"+name, strings.Join(left, ","))
+	slog.Warn("forgejo webhook still lacks events after it was replaced; tick them in the hook's settings by hand",
+		"repo", owner+"/"+name, "missing", left)
+
+	return nil
+}
+
+// missingEvents lists the events in forgejoWebhookEvents that are not in have.
+func missingEvents(have []string) []string {
+	var out []string
+	for _, e := range forgejoWebhookEvents {
+		if !slices.Contains(have, e) {
+			out = append(out, e)
+		}
+	}
+
+	return out
+}
+
+// deleteHook removes hook id.
+func (c *Client) deleteHook(ctx context.Context, owner, name string, id int64) error {
+	c = c.withContext(ctx)
+	path := fmt.Sprintf("/repos/%s/%s/hooks/%d", owner, name, id)
+	slog.Debug("forgejo request", "method", http.MethodDelete, "url", path)
+	resp, err := c.sdk.DeleteRepoHook(owner, name, id)
+	if err != nil {
+		return c.forgejoError(ctx, http.MethodDelete, path, resp, err)
+	}
+	c.recordRequest(ctx, http.MethodDelete, path, resp.StatusCode, requestlog.OutcomeSuccess)
+
+	return nil
 }
 
 // RewriteWebhookSecret implements dashboard.WebhookSecretRewriter: one hooks
@@ -1265,6 +1403,11 @@ func (c *Client) ListOpenPullRequests(ctx context.Context, owner, name, repo str
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, p := range batch {
+			// Pages are read by number, so a pull request opened meanwhile
+			// can push one onto the next page as well (#5225).
+			if _, repeat := open[reviewKey(owner, name, p.Index)]; repeat {
+				continue
+			}
 			open[reviewKey(owner, name, p.Index)] = struct{}{}
 			if mergeStatusOf(p) == dashboard.MergeChecking {
 				unconfirmed[conflictKey(owner, name, p)] = struct{}{}
@@ -1293,6 +1436,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	var issues []dashboard.Issue
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
 	opt := gitea.ListIssueOption{State: gitea.StateOpen, Type: gitea.IssueTypeIssue, PageSize: pageLimit}
+	seen := map[int64]struct{}{}
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
@@ -1302,6 +1446,11 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, i := range batch {
+			// An issue opened between two page reads can show on both (#5225).
+			if _, repeat := seen[i.Index]; repeat {
+				continue
+			}
+			seen[i.Index] = struct{}{}
 			issues = append(issues, dashboard.Issue{
 				Forge:           dashboard.ForgeForgejo,
 				Repo:            repo,
@@ -1427,12 +1576,8 @@ func (c *Client) excuseCancelled(ctx context.Context, owner, name string, runs [
 	if counts.Failed > 0 {
 		return state, counts
 	}
-	state = stateWithoutFailures(counts, statuses)
-	if state == dashboard.CISuccess || state == dashboard.CINone {
-		state = dashboard.CICancelled
-	}
 
-	return state, counts
+	return stateWithoutFailures(counts, statuses), counts
 }
 
 // settledState is state once the waits are split out. A pending state that
@@ -1545,12 +1690,15 @@ func hasJobTarget(statuses []*gitea.Status) bool {
 
 // stateWithoutFailures is the state of counts once no check has failed. A
 // warning counts as passed but still needs a look, as statusFromCombinedState
-// has it.
+// has it. A cancelled job never ran, so with nothing waiting it keeps the rest
+// from reading as a pass.
 func stateWithoutFailures(counts dashboard.CheckCounts, statuses []*gitea.Status) dashboard.CIStatus {
 	hasWarning := slices.ContainsFunc(statuses, func(s *gitea.Status) bool { return s != nil && s.State == gitea.StatusWarning })
 	switch {
 	case counts.Waiting > 0 || hasWarning:
 		return dashboard.CIPending
+	case counts.Cancelled > 0:
+		return dashboard.CICancelled
 	case counts.Passed > 0:
 		return dashboard.CISuccess
 	default:
@@ -2092,6 +2240,7 @@ func (c *Client) statusesAndReplaced(ctx context.Context, owner, name, sha strin
 // an Actions job reports under ("<workflow> / <job> (<event>)"), or ""
 // for a legacy status whose name already is its context.
 func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) ([]dashboard.Check, []string, error) {
+	ctx = withJobPagesMemo(ctx)
 	c = c.withContext(ctx)
 	runsPath := fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name)
 	runs, runsResp, err := c.listRunsForSHA(ctx, owner, name, sha)
@@ -2115,6 +2264,9 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 	}
 
 	statuses, replaced := c.statusesAndReplaced(ctx, owner, name, sha, runs.WorkflowRuns)
+	if err := c.readRanAgain(ctx, owner, name, runs.WorkflowRuns, replaced); err != nil {
+		return nil, nil, err
+	}
 
 	// A run's jobs can take over from another's, so all are read first.
 	listed := slices.DeleteFunc(slices.Clone(runs.WorkflowRuns), replaced.dropsRun)

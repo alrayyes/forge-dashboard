@@ -64,6 +64,10 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
+- **The toolbar's forge health** is `web/src/lib/features/forge-health/`:
+  `ForgeHealthBar.svelte` draws the chips and the one live region that says each
+  forge's state, whose words are `health-announcement.ts`. The banners about a
+  forge are still drawn by the page.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -72,14 +76,18 @@ One Go binary serves all of it. `web/` builds to static files that
   shows now and which wait until nothing is being disturbed.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
-  The page still builds a pull request row's actions, wait chip, queue button
-  and the status block's fix button by hand and hands them over to be put into
-  the row. It makes every row element itself. What the list holds, in order
-  (rows, whole stacks and groups), is worked out by `list-layout.ts`, which also
-  finds the page holding a row. `Stacks.pagesOf` splits it into pages, and the
-  page makes the elements for it. The page buttons under a list are a
-  component, `ListPager.svelte`: a button stays as the page changes, and focus
-  moves only from one that goes disabled or leaves.
+  Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
+  page says what it holds, and a row that stays keeps its element, along with
+  the focus on anything Svelte drew inside it. The page still builds a pull
+  request row's actions, wait chip, queue button and the status block's fix
+  button by hand, anew on every draw, and hands them over to be put into the
+  row. What a list holds, in order (rows, whole stacks and groups), is worked
+  out by `list-layout.ts`, which also finds the page holding a row, and
+  `Stacks.pagesOf` splits it into pages. A group's heading and the note under
+  it are `GroupHeading.svelte`, and a stack's list is `StackGroup.svelte`, with
+  a member's row in each item. The page buttons under a list are a component,
+  `ListPager.svelte`: a button stays as the page changes, and focus moves only
+  from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser.
@@ -168,6 +176,19 @@ has not reported it yet. Every other job of that run is dropped. Statuses that
 can't be read in full replace nothing, and a rerun that can't read them at all
 restarts nothing.
 
+For an event that posts no status, only the job says that an older run was run
+again after a newer one finished. A failed job no status points at is listed and
+open to a rerun when it is on a second or later attempt and that attempt started
+after every run that replaced its run had stopped. The same keeps it from a
+partly cancelled newer run that had stopped by then. To find such jobs without
+reading every older run, only a run that started after a newer run of its
+workflow and event had stopped is looked at, which is what Forgejo does to a
+finished run's start when it is rerun. That leaves a limit: a job rerun inside
+an older run that was still going doesn't move the run's start, so it stays
+dropped when the run had started before the newer one stopped. A job that is
+still going again is dropped until it fails, and a Forgejo with no route to read
+one job shows none of this.
+
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An
 older failed job goes, from the list and from a rerun, once a newer run of the
@@ -178,12 +199,14 @@ status when a job's state and description are unchanged, so a job skipped both
 times still has its status on the older run: that one goes anyway and the newer
 is listed. A name two jobs of one run share is left alone. Statuses that can't
 be read in full drop nothing here either. Forgejo grades a run
-with both a cancelled and a failed job as cancelled, so a rerun on a pull request
-also reads the jobs of each cancelled run on the head and restarts the failed
-ones, by the same two rules. A replaced run no failure status points at isn't
-read. It never asks for a cancelled job, though Forgejo
+with both a cancelled and a failed job as cancelled, and one with a failed job
+beside a running or waiting one as running or waiting, so a rerun on a pull
+request also reads the jobs of each such run on the head and restarts the
+failed ones, by the same two rules. A replaced run no failure status points at
+isn't read. It never asks for a cancelled or still-going job, though Forgejo
 restarts one that needs a rerun job. A job list that can't be read restarts
-nothing. A default branch's rerun still takes only runs that failed.
+nothing. A default branch's rerun takes runs that failed and cancelled ones
+with a failed job, not ones with jobs still going.
 
 One more server-only fact never reaches the wire: on GitHub, whether held
 runs are the only reason CI reads as failing. The menu pill count reads it.

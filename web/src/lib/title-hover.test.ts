@@ -13,6 +13,25 @@ describe('isTruncated', () => {
     expect(isTruncated({ scrollWidth: 200, clientWidth: 300 })).toBe(false);
   });
 
+  test('is also true when a wrapped title is cut at its last line (#5126)', () => {
+    expect(
+      isTruncated({
+        scrollWidth: 300,
+        clientWidth: 300,
+        scrollHeight: 60,
+        clientHeight: 40,
+      }),
+    ).toBe(true);
+    expect(
+      isTruncated({
+        scrollWidth: 300,
+        clientWidth: 300,
+        scrollHeight: 40,
+        clientHeight: 40,
+      }),
+    ).toBe(false);
+  });
+
   test('is false for a box with no layout (hidden, detached)', () => {
     expect(isTruncated({ scrollWidth: 0, clientWidth: 0 })).toBe(false);
   });
@@ -74,6 +93,28 @@ function fakeObserver() {
 }
 
 describe('createTitleHover', () => {
+  test('watches an element afresh when its text changes', () => {
+    const ro = fakeObserver();
+    const hover = createTitleHover(ro.ctor);
+    const el = box(500, 300);
+    const track = (title: string) =>
+      hover.track(el as unknown as HTMLElement, title);
+    track('Old');
+    let dropped = 0;
+    const had = ro.observed.delete.bind(ro.observed);
+    ro.observed.delete = (t) => {
+      dropped++;
+      return had(t);
+    };
+
+    track('Old');
+    expect(dropped).toBe(0);
+    track('New');
+
+    expect(dropped).toBe(1);
+    expect(ro.observed.has(el)).toBe(true);
+  });
+
   test('sets the full title as an attribute only while truncated', () => {
     const ro = fakeObserver();
     const hover = createTitleHover(ro.ctor);

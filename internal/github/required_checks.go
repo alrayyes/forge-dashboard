@@ -275,21 +275,32 @@ func (c *Client) hasUnreportedRequired(ctx context.Context, cand missingRequired
 	return verdictUnreadable, nil
 }
 
+// getBranch reads one branch. It is built by hand because go-github's
+// GetBranch skips the client's own error handling and timeout, so a refusal
+// would read as an unreachable forge and a stalled endpoint would hold the
+// caller for as long as its context lasts.
+func (c *Client) getBranch(ctx context.Context, owner, name, branch string) (*ghsdk.Branch, *ghsdk.Response, error) {
+	var found ghsdk.Branch
+	req, err := c.restClient.NewRequest(http.MethodGet,
+		fmt.Sprintf("repos/%s/%s/branches/%s", owner, name, url.PathEscape(branch)), nil)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // restError reads the SDK's typed errors
+	}
+	resp, err := c.restClient.Do(ctx, req, &found)
+	if err != nil {
+		return nil, resp, err //nolint:wrapcheck // restError reads the SDK's typed errors
+	}
+
+	return &found, resp, nil
+}
+
 // branchSummaryContexts adds the classic protection's required contexts as the
 // branch itself lists them, which needs only read access to the repo, and
 // reports whether it answered. The protection endpoint needs admin.
 func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base string, required map[string]bool) bool {
 	path := fmt.Sprintf("/repos/%s/%s/branches/%s", owner, name, base)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	// Built by hand: go-github's GetBranch skips its own error handling and the
-	// client's timeout, so a refusal would read as an unreachable forge.
-	var branch ghsdk.Branch
-	var resp *ghsdk.Response
-	req, err := c.restClient.NewRequest(http.MethodGet,
-		fmt.Sprintf("repos/%s/%s/branches/%s", owner, name, url.PathEscape(base)), nil)
-	if err == nil {
-		resp, err = c.restClient.Do(ctx, req, &branch)
-	}
+	branch, resp, err := c.getBranch(ctx, owner, name, base)
 	if err != nil {
 		slog.Debug("github branch unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base,
 			"error", c.restError(ctx, http.MethodGet, path, err))

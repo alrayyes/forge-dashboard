@@ -32,6 +32,7 @@ check "prose" "docs/design/README.md"
 check "prose" "docs/screenshots/pull-requests-dark.png"
 check "prose" "styles/Vale/style.yml"
 check "prose" ".github/vale/Dockerfile"
+check "prose" ".github/ltex/Dockerfile"
 check "api prose" "docs/api/index.html"
 
 # Go only.
@@ -93,6 +94,7 @@ done
 check "web prose" "scripts/lint-prose.sh"
 check "web prose" "scripts/lint-mechanics.sh"
 check "web prose" "scripts/vale.sh"
+check "web prose" "scripts/hook-docker.sh"
 check "web prose" "scripts/check-doc-ticket-refs.ts"
 check "web prose" "scripts/check-doc-links.ts"
 check "web api image e2e prose" "package.json"
@@ -109,7 +111,9 @@ check "go web image e2e hadolint prose api release" ".github/workflows/ci.yml"
 # Other workflows filter themselves; prettier still checks their yml.
 check "prose" ".github/workflows/prose.yml"
 check "prose" ".github/workflows/release.yml"
-check "prose" "lefthook.yml"
+# The js job runs the hook config's own tests (scripts/hook-docker.test.ts,
+# scripts/lefthook-globs.test.ts).
+check "web prose" "lefthook.yml"
 
 # Files no job reads.
 check "" "LICENSE"

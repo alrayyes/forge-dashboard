@@ -134,11 +134,11 @@ func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string
 }
 
 // RerunFailedChecks implements dashboard.ChecksRerunner: it finds the Actions
-// runs on the pull request's head commit, reads the jobs of each run that failed
-// or was cancelled, and asks Forgejo to rerun each job that failed. A commit
-// status doesn't say which run it came from, so the runs are looked up by
-// commit instead. A status with no run behind it (an external CI) isn't there to
-// find and is skipped.
+// runs on the pull request's head commit, reads the jobs of each run that
+// failed, was cancelled or is still going, and asks Forgejo to rerun each job
+// that failed. A commit status doesn't say which run it came from, so the runs
+// are looked up by commit instead. A status with no run behind it (an external
+// CI) isn't there to find and is skipped.
 //
 // The rerun is a raw request, not an SDK call: the SDK drops the body of a
 // refusal, and Forgejo's own reason (a token without the Actions scope, an
@@ -201,7 +201,8 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 	return nil
 }
 
-// failedRunsOfBranch is the failed runs among those repo's row shows. Only a run
+// failedRunsOfBranch is the failed runs among those repo's row shows, and the
+// cancelled ones with a failed job. Only a run
 // listed as running needs its jobs read to be graded (settledRuns).
 func (c *Client) failedRunsOfBranch(ctx context.Context, repo dashboard.RepoRef) ([]failedRun, error) {
 	runs, err := c.branchRunsList(ctx, repo, true)
@@ -215,8 +216,20 @@ func (c *Client) failedRunsOfBranch(ctx context.Context, repo dashboard.RepoRef)
 
 	var failed []failedRun
 	for _, run := range shownBranchRuns(runs, jobs, cut) {
-		if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
+		switch checkStateFromWorkflowStatus(run.Status) {
+		case dashboard.CheckFailure:
 			failed = append(failed, failedRun{id: run.ID})
+		case dashboard.CheckCancelled:
+			// Forgejo grades a run with a cancelled and a failed job as
+			// cancelled, so only its job list says (#5313).
+			holds, err := c.mayHoldFailedJob(ctx, repo.Owner, repo.Name, &gitea.ActionWorkflowRun{ID: run.ID, Status: run.Status})
+			if err != nil {
+				return nil, err
+			}
+			if holds {
+				failed = append(failed, failedRun{id: run.ID})
+			}
+		case dashboard.CheckSuccess, dashboard.CheckSkipped, dashboard.CheckRunning, dashboard.CheckQueued:
 		}
 	}
 
@@ -472,14 +485,14 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 }
 
 // failedRunsOfCommit is every Actions run on commit sha with a failed job that
-// still counts (replacement): a run that failed, or a cancelled one whose job
-// list has a failure. A replaced run is left out unless a failure status still
-// points at one of its jobs, and then only those jobs go again. Any other keeps
-// the jobs no newer run took over (standingFailures). The statuses are read only
-// when a failed or cancelled run that may count (runsWithFailures) has a newer
-// one of its workflow; when they, or a job list, can't be read, nothing is
-// restarted on a guess. Each job list is read once here, and the rerun reads its
-// own afresh. A commit nobody can name has no run.
+// still counts (replacement): a run that failed, or a cancelled, running or
+// waiting one whose job list has a failure. A replaced run is left out unless a
+// failure status still points at one of its jobs, and then only those jobs go
+// again. Any other keeps the jobs no newer run took over (standingFailures).
+// The statuses are read only when a run that may count (runsWithFailures) has a
+// newer one of its workflow; when they, or a job list, can't be read, nothing
+// is restarted on a guess. Each job list is read once here, and the rerun reads
+// its own afresh. A commit nobody can name has no run.
 func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
 	if sha == "" {
 		return nil, nil
@@ -508,6 +521,9 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 		if whole {
 			replaced = replacementOf(list.WorkflowRuns, statuses)
 		}
+		if err := c.readRanAgain(ctx, owner, name, list.WorkflowRuns, replaced); err != nil {
+			return nil, err
+		}
 	}
 
 	var out []failedRun
@@ -524,14 +540,25 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 	return out, nil
 }
 
-// runsWithFailures is the runs a rerun has to look at: those that failed or were
-// cancelled, less the cancelled ones with no failed job. A replaced one is kept
-// unread: only the statuses say whether any of it counts (standingFailures).
+// mayHoldFailure is true for a run a failed job can be in: one that failed, was
+// cancelled, or is still running or waiting (#5317).
+func mayHoldFailure(run *gitea.ActionWorkflowRun) bool {
+	switch checkStateFromWorkflowStatus(run.Status) {
+	case dashboard.CheckFailure, dashboard.CheckCancelled, dashboard.CheckRunning, dashboard.CheckQueued:
+		return true
+	}
+
+	return false
+}
+
+// runsWithFailures is the runs a rerun has to look at: those that failed, were
+// cancelled or are still going, less the ones going or cancelled with no failed
+// job. A replaced one is kept unread: only the statuses say whether any of it
+// counts (standingFailures).
 func (c *Client) runsWithFailures(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, replaced replacement) ([]*gitea.ActionWorkflowRun, error) {
 	var out []*gitea.ActionWorkflowRun
 	for _, run := range runs {
-		state := checkStateFromWorkflowStatus(run.Status)
-		if state != dashboard.CheckFailure && state != dashboard.CheckCancelled {
+		if !mayHoldFailure(run) {
 			continue
 		}
 		if !replaced.runs[run.ID] {
@@ -549,12 +576,13 @@ func (c *Client) runsWithFailures(ctx context.Context, owner, name string, runs 
 	return out, nil
 }
 
-// mayHoldFailedJob is true for a run that failed, and for a cancelled one only
-// when its job list has a failure. Forgejo grades a run with both a cancelled
-// and a failed job as cancelled (AggregateJobStatus), so only the list tells
-// (#5297).
+// mayHoldFailedJob is true for a run that failed, and for a cancelled or
+// unfinished one only when its job list has a failure. Forgejo grades a run
+// with both a cancelled and a failed job as cancelled, and one with a failed
+// job and a running or waiting one as running or waiting (AggregateJobStatus),
+// so only the list tells (#5297, #5317).
 func (c *Client) mayHoldFailedJob(ctx context.Context, owner, name string, run *gitea.ActionWorkflowRun) (bool, error) {
-	if checkStateFromWorkflowStatus(run.Status) != dashboard.CheckCancelled {
+	if checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
 		return true, nil
 	}
 	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.ID)
@@ -563,16 +591,20 @@ func (c *Client) mayHoldFailedJob(ctx context.Context, owner, name string, run *
 }
 
 // standingFailures is the run as a rerun works on it, and left is false when
-// none of it still counts. A replaced run keeps the jobs a failure status points
-// at, which in a cancelled run may be cancelled ones only, as Forgejo reports
-// those as failures too. Any other loses the jobs a newer run took over
-// (replacement.outdate), for which the job lists are read, only when there is a
-// newer run to compare with and the statuses were read, and have to be whole.
+// none of it still counts. A replaced run keeps the jobs run again since
+// (readRanAgain) and those a failure status points at, which in a cancelled or unfinished run may be cancelled ones only,
+// as Forgejo reports those as failures too, so its job list is read. Any other
+// loses the jobs a newer run took over (replacement.outdate), for which the job
+// lists are read, only when there is a newer run to compare with and the
+// statuses were read, and have to be whole.
 func (c *Client) standingFailures(ctx context.Context, owner, name string, run *gitea.ActionWorkflowRun, runs []*gitea.ActionWorkflowRun, replaced replacement, statuses []*gitea.Status) (out failedRun, left bool, err error) {
 	out = failedRun{id: run.ID}
 	if replaced.runs[run.ID] {
 		out.standing = failedPositions(statuses, run.RunNumber)
-		if len(out.standing) == 0 || checkStateFromWorkflowStatus(run.Status) != dashboard.CheckCancelled {
+		for _, position := range replaced.revivedPositions(run.RunNumber) {
+			out.standing[position] = true
+		}
+		if len(out.standing) == 0 || checkStateFromWorkflowStatus(run.Status) == dashboard.CheckFailure {
 			return out, len(out.standing) > 0, nil
 		}
 		jobs, err := c.listWholeRunJobs(ctx, owner, name, run.ID)

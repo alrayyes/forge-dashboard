@@ -1,17 +1,17 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
-// rows (#5182). Each row's contents are one component. The board still builds a
-// pull request row's actions, wait chip, queue button and the status block's
-// fix button by hand, and hands them over to be put into the row as it is
-// drawn.
-import { type ComponentProps, mount } from 'svelte';
+// rows (#5182). Each row is one component, element included, and so are a group's
+// heading and a stack's list, and each list is one keyed list. The board still
+// builds a pull request row's actions, wait chip, queue button and the status
+// block's fix button by hand, and hands them over to be put into the row.
+import type { ComponentProps } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
-import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
-import IssueRow from './IssueRow.svelte';
-import PullRequestRow from './PullRequestRow.svelte';
-import { type RowLayout, rowNotes } from './place-notes.js';
+import { createIssueList } from './issue-list.svelte.js';
+import type { RowLayout } from './place-notes.js';
+import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
 export {
   type ListEntry,
@@ -19,111 +19,69 @@ export {
   listGroups,
   pageHolding,
 } from './list-layout.js';
+export type {
+  BuiltNodes,
+  DrawnRow,
+  PullPart,
+  PullRow,
+} from './pull-list.svelte.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
-type IssueProps<T> = ComponentProps<typeof IssueRow<T>>;
-type PullProps<T> = ComponentProps<typeof PullRequestRow<T>>;
-// What the rows feature hands every row itself.
-type PageProps = 'ago' | 'titleHover' | 'prefetch';
-
-/** What the board builds by hand for a pull request row. */
-export interface BuiltNodes {
-  /** The waiting chip, for its slot. */
-  wait: HTMLElement | null;
-  /** The row's controls, in order, for the action bar. */
-  actions: HTMLElement[];
-  /** The queue button, which ends the status cell. */
-  queue: HTMLElement | null;
-  /** The button that clears the status block's warning (#1943). */
-  fix: HTMLElement | null;
-}
 
 export function createRowCells(
   page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
 ) {
   const { ago, titleHover, prefetch } = page;
-  const parts = createDrawnParts();
-  const { keep } = parts;
-  const notes = new WeakMap<HTMLElement, ReturnType<typeof rowNotes>>();
+  const pulls = createPullRows();
+  const lists: { destroy(): void }[] = [];
 
-  // The badges listen in the turn they are drawn. Not by flushSync: that runs
-  // every waiting update in the middle of the board's redraw, and an error in
-  // any of them would stop the rows.
-  function listenBadges(pills: Element) {
+  // The badges listen in the turn they are drawn, not from an effect, which
+  // the first draw of a list leaves waiting.
+  function listenBadges(within: Element) {
     // No onopen or wire here, as these are badges. If ItemPill ever passes
     // them to CiPill, the once-per-element guard would drop CiPill's own.
-    for (const badge of pills.querySelectorAll<HTMLElement>('.ci-pill'))
+    for (const badge of within.querySelectorAll<HTMLElement>('.ci-pill'))
       listenCiPill(badge);
   }
 
+  const kept = <L extends { destroy(): void }>(list: L) => {
+    lists.push(list);
+    return list;
+  };
+
   return {
-    /** Draws the whole of a pull request row into `row`, with what the board
-     * built, and puts its moving nodes where `layout` wants them. Hands back
-     * the two cells the board still reads. */
-    drawPullRequestRow<T>(
-      row: HTMLElement,
-      props: Omit<PullProps<T>, PageProps | 'actions'>,
-      built: BuiltNodes,
-      layout: RowLayout,
-    ) {
-      keep(
-        row,
-        mount(PullRequestRow<T>, {
-          target: row,
-          props: {
-            ...props,
-            actions: built.actions.length > 0,
-            ago,
-            titleHover,
-            prefetch,
-          },
-        }),
+    /** The pull request list in `list`: one keyed list of headings, rows and
+     * stacks, kept until `destroy`. */
+    pullList<T>(list: HTMLElement) {
+      const drawn = kept(
+        pulls.list<T>(list, { ago, titleHover, prefetch }, listenBadges),
       );
-      const part = (selector: string) =>
-        row.querySelector<HTMLElement>(selector) as HTMLElement;
-      const titleCell = part(':scope > .title-cell');
-      const statusCell = part(':scope > .row-meta > .status-cell');
-      // The row's own pill first, with what its click opens: it is set up once
-      // per element, and the badges listen for less.
-      listenCiPill(part('.ci-slot > .ci-pill'), props.ci.onopen, props.ci.wire);
-      listenBadges(titleCell);
-      // The slot takes room only while a chip is in it (#4590). It follows the
-      // status in the markup, and on a phone and a narrow list that is the
-      // order on screen (#3264). On a list wide enough for the one-line row the
-      // status block moves under the title, so a fix button in it (Update
-      // branch) takes Tab before the CI and comment pills. That matches the
-      // screen, and tests/pr-row-centering.spec.ts pins it.
-      if (built.wait) part('.wait-slot').appendChild(built.wait);
-      // In a bar of its own: on a phone it is the card's last tier, after a
-      // divider; on a wider screen the bar adds no box of its own.
-      for (const action of built.actions)
-        part('.row-action-bar').appendChild(action);
-      if (built.queue) statusCell.appendChild(built.queue);
-      if (built.fix) part('.status-area-fix').appendChild(built.fix);
-      const place = rowNotes(row);
-      notes.set(row, place);
-      place(layout);
-      return { titleCell, statusCell };
+      return {
+        draw(...args: Parameters<typeof drawn.draw>) {
+          drawn.draw(...args);
+          titleHover.prune();
+        },
+        destroy: drawn.destroy,
+      };
     },
     /** Moves a pull request row's nodes to where `layout` wants them; nothing
      * for any other row. */
     placeNotes(row: HTMLElement, layout: RowLayout) {
-      notes.get(row)?.(layout);
+      pulls.placeNotes(row, layout);
     },
-    /** Draws the whole of an issue row into `row`. */
-    drawIssueRow<T>(row: HTMLElement, props: Omit<IssueProps<T>, PageProps>) {
-      keep(
-        row,
-        mount(IssueRow<T>, {
-          target: row,
-          props: { ...props, ago, titleHover, prefetch },
+    /** The issue list in `list`: one keyed list of headings and rows, kept
+     * until `destroy`. */
+    issueList<T>(list: HTMLElement) {
+      return kept(
+        createIssueList<T>(list, { ago, titleHover, prefetch }, (drawn) => {
+          listenBadges(drawn);
+          titleHover.prune();
         }),
       );
-      listenBadges(row);
     },
-    /** Call once rows have been taken off the page. */
-    prune: parts.prune,
-    destroy: parts.destroy,
+    destroy() {
+      for (const list of lists.splice(0)) list.destroy();
+    },
   };
 }

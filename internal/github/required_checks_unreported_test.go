@@ -307,3 +307,55 @@ func TestFetch_ReadableProtection_DoesNotReadTheBranchToo(t *testing.T) {
 
 	assert.Zero(t, j.branchReads.Load())
 }
+
+// noRunServer is a pull request whose head commit has no check run yet, on a
+// base branch that requires the given contexts.
+func noRunServer(t *testing.T, required []string) *github.Client {
+	t.Helper()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "head": map[string]string{"sha": "cafef00d"}, "base": map[string]string{"ref": "main"}})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"check_runs": []map[string]any{}})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"state": "pending", "total_count": 0, "statuses": []map[string]any{}})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/branches/main/protection/required_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"strict": true, "contexts": required})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/rules/branches/main", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return github.NewClient("test-token", "", srv.URL)
+}
+
+func TestListChecks_NoCheckRunYet_ListsEachRequiredCheckAsNotReported(t *testing.T) {
+	t.Parallel()
+
+	checks, err := noRunServer(t, []string{"build", "lint"}).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.Len(t, checks, 2)
+	for i, want := range []string{"build", "lint"} {
+		assert.Equal(t, want, checks[i].Name)
+		assert.True(t, checks[i].NotReported)
+		assert.Equal(t, dashboard.CheckQueued, checks[i].State)
+		require.NotNil(t, checks[i].Required)
+		assert.True(t, *checks[i].Required)
+	}
+}
+
+func TestListChecks_NoCheckRunAndNothingRequired_ListsNothing(t *testing.T) {
+	t.Parallel()
+
+	checks, err := noRunServer(t, []string{}).ListChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	assert.Empty(t, checks)
+}

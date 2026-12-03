@@ -3,50 +3,26 @@ import { describe, expect, test } from 'bun:test';
 import {
   createNoteRenderer,
   createPlainNotes,
-  withoutHeading,
+  demoteHeadings,
+  limitEntries,
+  moreEntriesLabel,
+  pickRendered,
 } from './changelog-notes';
 
 const release = (version: string) => ({
   version,
-  notes: `## ${version}\n* note ${version}`,
+  notes: `* note ${version}`,
 });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe('withoutHeading', () => {
-  test('drops the release heading line and keeps the rest', () => {
-    expect(
-      withoutHeading('## [1.0.0](x) (2026-01-01)\n### Features\n* a'),
-    ).toBe('### Features\n* a');
-  });
-
-  test('treats missing notes as empty', () => {
-    expect(withoutHeading(null)).toBe('');
-  });
-
-  test('keeps a "## " line inside a fenced code block', () => {
-    const notes = '## 1.0.0\n```md\n## not a heading\n```\ntext';
-    expect(withoutHeading(notes)).toBe('```md\n## not a heading\n```\ntext');
-  });
-
-  test('a fence closes only on a fence at least as long as the opener', () => {
-    const notes = '## 1.0.0\n````md\n```\n## inside\n````\ntext';
-    expect(withoutHeading(notes)).toBe('````md\n```\n## inside\n````\ntext');
-  });
-
-  test('a fence with text after it does not close the block', () => {
-    const notes = '## 1.0.0\n```\n``` not a close\n## inside\n```\ntext';
-    expect(withoutHeading(notes)).toBe(
-      '```\n``` not a close\n## inside\n```\ntext',
+describe('createPlainNotes', () => {
+  test('shows the notes as they are, a first-line "## " included', () => {
+    const plain = createPlainNotes();
+    expect(plain({ version: '1.0.0', notes: '## Upgrading\n* a' })).toBe(
+      '## Upgrading\n* a',
     );
   });
 
-  test('drops only the leading heading, not a "## " line in prose', () => {
-    const notes = '## 1.0.0\n\nintro\n## later heading\n* a';
-    expect(withoutHeading(notes)).toBe('\nintro\n## later heading\n* a');
-  });
-});
-
-describe('createPlainNotes', () => {
   test('strips the heading once per release however often it is asked', () => {
     const calls: string[] = [];
     const plain = createPlainNotes((body) => {
@@ -66,6 +42,20 @@ describe('createPlainNotes', () => {
 });
 
 describe('createNoteRenderer', () => {
+  test('renders the notes as they are, a first-line "## " included', async () => {
+    const seen: string[] = [];
+    const request = createNoteRenderer(
+      async (text) => {
+        seen.push(text);
+        return text;
+      },
+      () => {},
+    );
+    await request([{ version: '1.0.0', notes: '## Upgrading\n* a' }]);
+    request.stop();
+    expect(seen).toEqual(['## Upgrading\n* a']);
+  });
+
   test('the promise it returns says whether every asked release rendered', async () => {
     const request = createNoteRenderer(
       async (text) => {
@@ -213,5 +203,84 @@ describe('createNoteRenderer', () => {
     request.stop();
     await new Promise((r) => setTimeout(r, 30));
     expect(attempts).toBe(1);
+  });
+});
+
+describe('demoteHeadings', () => {
+  test('turns h1 and h2 in the notes into h3, keeping their content', () => {
+    expect(
+      demoteHeadings('<h2>Upgrading</h2><ul><li><h1 id="x">Big</h1></li></ul>'),
+    ).toBe('<h3>Upgrading</h3><ul><li><h3 id="x">Big</h3></li></ul>');
+  });
+
+  test('leaves h3 to h6, h20 and escaped text alone', () => {
+    const html = '<h3>a</h3><h6>b</h6><h20>c</h20><p>&lt;h2&gt;</p>';
+    expect(demoteHeadings(html)).toBe(html);
+  });
+});
+
+describe('limitEntries', () => {
+  const list = (n: number) =>
+    Array.from({ length: n }, (_, i) => `* entry ${i}`).join('\n');
+
+  test('returns notes with no more entries than the cap unchanged', () => {
+    expect(limitEntries(list(3), 3)).toEqual({ text: list(3), hidden: 0 });
+  });
+
+  test('cuts at the entry after the cap and counts what is left out', () => {
+    expect(limitEntries(list(5), 2)).toEqual({ text: list(2), hidden: 3 });
+  });
+
+  test('keeps a heading before the cut and ignores bullets in fences', () => {
+    const notes = '### Features\n* a\n```\n* not an entry\n```\n* b\n* c';
+    expect(limitEntries(notes, 2)).toEqual({
+      text: '### Features\n* a\n```\n* not an entry\n```\n* b',
+      hidden: 1,
+    });
+  });
+
+  test('counts indented and numbered entries', () => {
+    expect(limitEntries('* a\n  * b\n1. c', 2)).toEqual({
+      text: '* a\n  * b',
+      hidden: 1,
+    });
+  });
+});
+
+describe('limitEntries, edge cases', () => {
+  test('a horizontal rule is not an entry', () => {
+    const notes = '* a\n* * *\n- - -\n***\n* b';
+    expect(limitEntries(notes, 2)).toEqual({ text: notes, hidden: 0 });
+  });
+
+  test('a fence closes only on one as long as the opener, with nothing after', () => {
+    const notes = '````\n```\n* in\n``` not a close\n* in\n````\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '````\n```\n* in\n``` not a close\n* in\n````\n* a',
+      hidden: 1,
+    });
+  });
+});
+
+describe('pickRendered', () => {
+  test('uses the notes for the key, else the ones already shown for the release', () => {
+    expect(pickRendered({ '1.0.0': 'short' }, '1.0.0:all', '1.0.0')).toBe(
+      'short',
+    );
+    expect(
+      pickRendered(
+        { '1.0.0': 'short', '1.0.0:all': 'full' },
+        '1.0.0:all',
+        '1.0.0',
+      ),
+    ).toBe('full');
+    expect(pickRendered({}, '1.0.0', '1.0.0')).toBeUndefined();
+  });
+});
+
+describe('moreEntriesLabel', () => {
+  test('says entry for one and entries for more', () => {
+    expect(moreEntriesLabel(1)).toBe('Show 1 more entry');
+    expect(moreEntriesLabel(300)).toBe('Show 300 more entries');
   });
 });

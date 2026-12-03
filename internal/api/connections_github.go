@@ -95,7 +95,8 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 		}
 
 		err := saveSignInInstallations(r.Context(), deps, epoch)
-		rebuildSources(r.Context(), deps)
+		// The link is saved and nothing else will rebuild: the browser leaving mustn't stop it.
+		_ = rebuildSources(context.WithoutCancel(r.Context()), deps)
 
 		if err != nil {
 			redirectSignInError(w, r, to, githubForge, setupErrInstallationsUnavailable)
@@ -112,19 +113,33 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 // chosen when the sources are built, so without this the running source keeps the
 // old one until the next settings save or restart. Nothing saved reads as empty
 // settings: a linked account can read with no other setting.
-func rebuildSources(ctx context.Context, deps Deps) {
+//
+// The read of what is saved ends after the rebuild limit, or sooner with ctx.
+// When it fails the running sources stay, the failure is logged and returned,
+// so a caller can tell the person the new connection isn't in effect.
+func rebuildSources(ctx context.Context, deps Deps) error {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(deps.DisconnectTimeout, disconnectTimeout))
+	defer cancel()
+
+	var failure error
+
 	deps.Service.EnsureFrom(deps.AppContext, func() ([]dashboard.Source, bool) {
 		creds, err := deps.SettingsStore.Get(ctx)
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
+			slog.Error("could not rebuild the sources: the saved settings could not be read", "err", err)
+			failure = err
+
 			return nil, false
 		}
 
 		return deps.BuildSources(creds), true
 	})
+
+	return failure
 }
 
-// disconnectTimeout is how long a disconnect's removal, and then its rebuild,
-// may each take, once neither ends with its request.
+// disconnectTimeout is how long a disconnect's removal, and any rebuild of the
+// sources, may each take, once neither ends with its request.
 const disconnectTimeout = 30 * time.Second
 
 // endLink ends a forge's sign-in and calls remove to delete what is saved.
@@ -155,7 +170,7 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
 
-		rebuildSources(ctx, deps)
+		_ = rebuildSources(ctx, deps)
 	}
 
 	return err
@@ -264,7 +279,8 @@ func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps,
 		return
 	}
 
-	rebuildSources(r.Context(), deps)
+	// The installation is saved and nothing else will rebuild: the browser leaving mustn't stop it.
+	_ = rebuildSources(context.WithoutCancel(r.Context()), deps)
 	http.Redirect(w, r, setupPath, http.StatusSeeOther)
 }
 

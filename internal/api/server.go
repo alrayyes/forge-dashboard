@@ -107,8 +107,8 @@ type Deps struct {
 	// Service holds the one Aggregator, built from the saved Credentials via
 	// BuildSources.
 	Service *dashboard.Service
-	// DisconnectTimeout is how long a disconnect's removal, and then its
-	// rebuild, may each take; zero means the default. Only tests set it.
+	// DisconnectTimeout is how long a disconnect's removal, and any rebuild
+	// of the sources, may each take; zero means the default. Only tests set it.
 	DisconnectTimeout time.Duration
 	// FirstLoadWait is how long a read waits for the first refresh; zero
 	// means the default. Only tests set it.

@@ -1,10 +1,13 @@
 package dashboard
 
 import (
+	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // apply takes plain values only: no forge, store or clock stands behind these.
@@ -376,4 +379,287 @@ func TestAggregator_AReadLeftBehindIsNamedWithItsNumber(t *testing.T) {
 	agg.flights[0].Store(f)
 
 	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.behindForges())
+}
+
+// scopedBoard is applyBoard with a default branch row and an issue for o/b, and
+// a scoped refresh of o/b numbered 2 behind them.
+func scopedBoard() board {
+	b := applyBoard()
+	b.snap.Issues = append(b.snap.Issues, Issue{Forge: ForgeGitHub, Repo: "o/b", Number: 8})
+	b.snap.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/b"}}
+	b.scopedSeq[repoKey{ForgeGitHub, "o/b"}] = 2
+	b.branchSeq[repoKey{ForgeGitHub, "o/b"}] = 2
+
+	return b
+}
+
+func readOfA() forgeRead {
+	r := readOfAll(pull("o/a", 1, "read"))
+	r.result.Repos = r.result.Repos[:1]
+
+	return r
+}
+
+func hasRepoB(b board) bool {
+	return slices.ContainsFunc(b.snap.Repos, func(r Repo) bool { return r.FullName == "o/b" })
+}
+
+func rowsOfB(b board) int {
+	n := len(slices.DeleteFunc(slices.Clone(b.snap.PullRequests), func(p PullRequest) bool { return p.Repo != "o/b" }))
+	n += len(slices.DeleteFunc(slices.Clone(b.snap.Issues), func(i Issue) bool { return i.Repo != "o/b" }))
+
+	return n + len(slices.DeleteFunc(slices.Clone(b.snap.MainBranches), func(m MainBranch) bool { return m.FullName != "o/b" }))
+}
+
+func TestApply_AFullReadThatNoLongerListsARepoLeavesNoRowOfItAfterAScopedRefresh(t *testing.T) {
+	t.Parallel()
+
+	for name, read := range map[string]change{
+		"full": fullRead{seq: 1, forges: []forgeRead{readOfA()}},
+		"late": lateRead{seq: 1, read: readOfA()},
+	} {
+		after := applyAll(scopedBoard(), read)
+
+		assert.False(t, hasRepoB(after), name)
+		assert.Zero(t, rowsOfB(after), name)
+	}
+}
+
+func TestApply_AFullReadThatNoLongerListsARepoLeavesNoPolledRowOfIt(t *testing.T) {
+	t.Parallel()
+
+	b := applyBoard()
+	polled := applyAll(b, pollOf(6, []PullRequest{pull("o/b", 2, "polled")}))
+
+	after := applyAll(polled, fullRead{seq: 5, forges: []forgeRead{readOfA()}})
+
+	assert.Equal(t, map[int]string{1: "read"}, titles(after.snap.PullRequests))
+}
+
+func TestApply_AFullReadThatCouldNotReachTheForgeKeepsTheRepoAndItsRows(t *testing.T) {
+	t.Parallel()
+
+	down := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUnreachable}}}
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{down}})
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+// No good read came before, so a failed first read carries nothing over and
+// lists no repo; that says nothing of whether they are gone.
+func TestApply_AFirstFullReadThatFailedDropsNoScopedRow(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.lastGood = map[Forge]time.Time{}
+	down := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUnreachable}}}
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{down}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AFullReadThatCouldNotReadARepoKeepsItsRows(t *testing.T) {
+	t.Parallel()
+
+	read := readOfAll()
+	read.result.FailedRepos = []FailedRepo{{FullName: "o/b", PullRequests: true, Issues: true, MainBranch: true}}
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{read}})
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AListedRepoKeepsItsNewerScopedRows(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.snap.PullRequests = []PullRequest{pull("o/b", 2, "scoped")}
+
+	after := applyAll(b, fullReadOf(1, pull("o/b", 2, "read")))
+
+	assert.Equal(t, map[int]string{2: "scoped"}, titles(after.snap.PullRequests))
+	assert.Len(t, after.snap.Issues, 1)
+	assert.Len(t, after.snap.MainBranches, 1)
+}
+
+func TestApply_AScopedRefreshOlderThanTheFullReadChangesNothingForAGoneRepo(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.scopedSeq[repoKey{ForgeGitHub, "o/b"}] = 1
+	b.branchSeq[repoKey{ForgeGitHub, "o/b"}] = 1
+
+	after := applyAll(b, fullRead{seq: 2, forges: []forgeRead{readOfA()}})
+
+	assert.Zero(t, rowsOfB(after))
+}
+
+func TestApply_ARepoTrackedAgainShowsItsRowsFromTheNextFullRead(t *testing.T) {
+	t.Parallel()
+
+	after := applyAll(scopedBoard(),
+		fullRead{seq: 1, forges: []forgeRead{readOfA()}},
+		fullReadOf(3, pull("o/b", 2, "again")))
+
+	assert.True(t, hasRepoB(after))
+	assert.Equal(t, map[int]string{2: "again"}, titles(after.snap.PullRequests))
+}
+
+// Its repos are not known yet, so a scoped refresh of one of them is not of a
+// repo the read dropped.
+func TestApply_AForgeStillBeingReadForTheFirstTimeDropsNoScopedRow(t *testing.T) {
+	t.Parallel()
+
+	b := scopedBoard()
+	b.snap.Forges = nil
+	b.snap.Repos = nil
+	b.lastGood = map[Forge]time.Time{}
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{{forge: ForgeGitHub, waiting: true}}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldAfterAnUpstreamBlipKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	blip := forgeRead{forge: ForgeGitHub, asked: true, result: Result{Health: ForgeHealth{Forge: ForgeGitHub, ErrorKind: ForgeErrorUpstream}}}
+	b := scopedBoard()
+	b.snap.Repos = b.snap.Repos[:1]
+
+	after := applyAll(b, fullRead{seq: 1, forges: []forgeRead{blip}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+func TestApply_AForgeHeldBackOnItsBudgetKeepsTheRowsOfARepoThatIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	held := readOfA()
+	held.asked = false
+
+	after := applyAll(scopedBoard(), fullRead{seq: 1, forges: []forgeRead{held}})
+
+	assert.Equal(t, 3, rowsOfB(after))
+}
+
+// A read begun before the removal that is still running keeps the hold past the
+// window, whatever kind it is, and the hold goes once none is left.
+func TestApply_AnOpenReadBegunBeforeARemovalKeepsTheHoldPastTheWindow(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+	past := applyNow.Add(removed.settleWindow + time.Second)
+
+	for kind, read := range holdReads(5) {
+		owed, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 3}), past)
+		assert.Len(t, owed.settled, 1, "a %s while a read begun before the removal is open", kind)
+
+		since, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 4}), past)
+		assert.Empty(t, since.settled, "a %s while only a read begun since is open", kind)
+
+		none, _ := apply(removed, read.whileOpen(nil), past)
+		assert.Empty(t, none.settled, "a %s with no read open", kind)
+	}
+}
+
+// Every read is registered from its start to its landing, with the forges it
+// covers, and a pass covers them all.
+func TestOpenReads_NameTheOldestReadPerForge(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	agg.openReads.begin(4, "")
+	agg.openReads.begin(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 3}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(3, ForgeGitHub)
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 4}, agg.openReads.oldest(agg.forges()))
+	agg.openReads.end(4, "")
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
+}
+
+// Only a read begun before the removal blocks its early release: a newer one
+// that is open, a CI poll say, says nothing about what the forge listed before.
+func TestApply_ANewerOpenReadDoesNotBlockTheEndOfAHold(t *testing.T) {
+	t.Parallel()
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 3}, applyNow)
+
+	for kind, read := range holdReads(5) {
+		newer, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 6}), applyNow)
+		assert.Empty(t, newer.settled, "a %s while a newer read is open", kind)
+
+		older, _ := apply(removed, read.whileOpen(map[Forge]uint64{ForgeGitHub: 3}), applyNow)
+		assert.Len(t, older.settled, 1, "a %s while an older read is open", kind)
+	}
+}
+
+// A read is open from the number it takes, so a removal that follows never gets
+// a number at or above one that no open read holds.
+func TestAggregator_ABeganReadIsOpenUnderItsNumber(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+
+	seq := agg.beginRead(ForgeGitHub)
+
+	assert.Equal(t, seq, agg.currentSeq())
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: seq}, agg.openReads.oldest(agg.forges()))
+}
+
+func leftBehind(agg *Aggregator, seq uint64) *flight {
+	f := &flight{i: 0, seq: seq, cancel: func() {}, reads: &agg.openReads, forge: ForgeGitHub}
+	f.stopWaiting(true)
+
+	return f
+}
+
+// The read a pass left behind is open until its outcome is folded in, or
+// dropped because the run ended.
+func TestAggregator_AReadLeftBehindIsOpenUntilItsOutcomeIsFolded(t *testing.T) {
+	t.Parallel()
+
+	t.Run("folded", func(t *testing.T) {
+		t.Parallel()
+		agg := NewAggregator([]Source{githubSource{}})
+		f := leftBehind(agg, 7)
+		require.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.openReads.oldest(agg.forges()))
+
+		agg.foldLate(t.Context(), f, sourceResult{})
+		assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	})
+
+	t.Run("dropped", func(t *testing.T) {
+		t.Parallel()
+		agg := NewAggregator([]Source{githubSource{}})
+		f := leftBehind(agg, 7)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, _, ok := agg.foldLate(ctx, f, sourceResult{})
+		assert.False(t, ok)
+		assert.Empty(t, agg.openReads.oldest(agg.forges()))
+	})
+}
+
+// A new pass can replace the source's flight before the late read is applied.
+// The read is still open then, though behindForges no longer names it.
+func TestAggregator_AReplacedFlightsLateReadStillKeepsTheHold(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{githubSource{}})
+	f := leftBehind(agg, 7)
+	agg.flights[0].Store(&flight{i: 0, seq: 9})
+
+	assert.Empty(t, agg.behindForges())
+	assert.Equal(t, map[Forge]uint64{ForgeGitHub: 7}, agg.openReads.oldest(agg.forges()))
+
+	removed, _ := apply(applyBoard(), removal{forge: ForgeGitHub, repo: "o/a", number: 1, seq: 8}, applyNow)
+	past := applyNow.Add(removed.settleWindow + time.Second)
+	kept, _ := apply(removed, lateRead{seq: 9, read: readOfAll(), open: agg.openReads.oldest(agg.forges())}, past)
+	assert.Len(t, kept.settled, 1)
+
+	agg.foldLate(t.Context(), f, sourceResult{})
+	assert.Empty(t, agg.openReads.oldest(agg.forges()))
 }

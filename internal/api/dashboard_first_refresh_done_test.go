@@ -74,7 +74,7 @@ func firstRefreshDoneOverMCP(t *testing.T, url, token string) any {
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_dashboard"})
 	require.NoError(t, err)
 	require.False(t, result.IsError)
-	content, ok := result.StructuredContent.(map[string]any)
+	content, ok := plainStructured(t, result).(map[string]any)
 	require.True(t, ok)
 	v, present := content["firstRefreshDone"]
 	require.True(t, present, "get_dashboard carries firstRefreshDone")

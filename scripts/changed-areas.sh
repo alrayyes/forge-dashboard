@@ -60,7 +60,7 @@ while IFS= read -r path; do
     docs/api/*)
       api=true prose=true
       ;;
-    docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
+    docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .github/ltex/Dockerfile | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
       prose=true
       ;;
     package.json | bun.lock | bunfig.toml)
@@ -79,8 +79,9 @@ while IFS= read -r path; do
     Dockerfile | Dockerfile.release | .dockerignore | .hadolint.yaml)
       image=true hadolint=true
       ;;
+    # The js job runs the tests that read the hook config.
     lefthook.yml)
-      prose=true
+      prose=true web_checks=true
       ;;
     *)
       all
@@ -92,7 +93,7 @@ while IFS= read -r path; do
     *.md | *.yml | *.yaml | *.svelte) prose=true ;;
     # The prose jobs run these scripts, so they are inputs to those jobs on
     # top of whatever area the path belongs to above (#884).
-    scripts/lint-*.sh | scripts/vale.sh | scripts/check-doc-ticket-refs.ts | scripts/check-doc-links.ts) prose=true ;;
+    scripts/lint-*.sh | scripts/vale.sh | scripts/hook-docker.sh | scripts/check-doc-ticket-refs.ts | scripts/check-doc-links.ts) prose=true ;;
   esac
 done
 

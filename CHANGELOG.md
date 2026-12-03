@@ -1,5 +1,217 @@
 # Changelog
 
+## [9.149.39](https://github.com/alrayyes/forge-dashboard/compare/v9.149.38...v9.149.39) (2026-12-03)
+
+
+### Bug Fixes
+
+* end a removal hold on a late read begun after it ([#5566](https://github.com/alrayyes/forge-dashboard/issues/5566)) ([62e09b5](https://github.com/alrayyes/forge-dashboard/commit/62e09b557cf35402555c80664ab33509bb4c4b9a)), closes [#5554](https://github.com/alrayyes/forge-dashboard/issues/5554)
+* **forgejo:** never read a pull request with a cancelled job as passed ([#5560](https://github.com/alrayyes/forge-dashboard/issues/5560)) ([c046c1f](https://github.com/alrayyes/forge-dashboard/commit/c046c1fa7fdb283ee1e00af9382441455ff2a92b))
+* list and rerun a Forgejo job that failed again after a newer pass ([#5557](https://github.com/alrayyes/forge-dashboard/issues/5557)) ([0ecca55](https://github.com/alrayyes/forge-dashboard/commit/0ecca55367df065107c2eb6fb77d200afa7d0028)), closes [#5305](https://github.com/alrayyes/forge-dashboard/issues/5305)
+* **settings:** remove a GitHub App installation only when a save names it ([#5553](https://github.com/alrayyes/forge-dashboard/issues/5553)) ([a828bf5](https://github.com/alrayyes/forge-dashboard/commit/a828bf556ca44ebc72581753f544b01cb200e624)), closes [#5370](https://github.com/alrayyes/forge-dashboard/issues/5370)
+* **web:** a row with empty columns uses the full row ([#5535](https://github.com/alrayyes/forge-dashboard/issues/5535)) ([b182e37](https://github.com/alrayyes/forge-dashboard/commit/b182e3775abf297c8ee1dc04a92f6ab8817b8c46))
+* **web:** count Main branches filter chips under the other filters ([#5547](https://github.com/alrayyes/forge-dashboard/issues/5547)) ([4f931c2](https://github.com/alrayyes/forge-dashboard/commit/4f931c27d883158a2a8bb9011a07f96ad22655c6))
+
+## [9.149.38](https://github.com/alrayyes/forge-dashboard/compare/v9.149.37...v9.149.38) (2026-12-03)
+
+
+### Bug Fixes
+
+* **github:** read head checks 25 commits to a query ([#5550](https://github.com/alrayyes/forge-dashboard/issues/5550)) ([823a006](https://github.com/alrayyes/forge-dashboard/commit/823a006de5a4c48bf5a9924894ea9bdb2683aa30)), closes [#5546](https://github.com/alrayyes/forge-dashboard/issues/5546)
+
+## [9.149.37](https://github.com/alrayyes/forge-dashboard/compare/v9.149.36...v9.149.37) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun the failed job of a Forgejo run that is still going ([#5538](https://github.com/alrayyes/forge-dashboard/issues/5538)) ([e6c288e](https://github.com/alrayyes/forge-dashboard/commit/e6c288e098086c1c9b70b468b9287f457dbc223a)), closes [#5317](https://github.com/alrayyes/forge-dashboard/issues/5317)
+
+## [9.149.36](https://github.com/alrayyes/forge-dashboard/compare/v9.149.35...v9.149.36) (2026-12-03)
+
+
+### Performance Improvements
+
+* **github:** read a head's checks once and keep them ([#5542](https://github.com/alrayyes/forge-dashboard/issues/5542)) ([cf2b873](https://github.com/alrayyes/forge-dashboard/commit/cf2b873e4702d26fad9c1791f6b80f2d78757499)), closes [#5465](https://github.com/alrayyes/forge-dashboard/issues/5465)
+
+## [9.149.35](https://github.com/alrayyes/forge-dashboard/compare/v9.149.34...v9.149.35) (2026-12-03)
+
+
+### Bug Fixes
+
+* **dashboard:** scope branch auto-update choices to the Forgejo instance ([#5530](https://github.com/alrayyes/forge-dashboard/issues/5530)) ([277de44](https://github.com/alrayyes/forge-dashboard/commit/277de442027a03005af3fa9241b96fbb49503c1e)), closes [#5487](https://github.com/alrayyes/forge-dashboard/issues/5487)
+* **oauth:** remember a failed GitHub login lookup and share one in flight ([#5528](https://github.com/alrayyes/forge-dashboard/issues/5528)) ([8a18448](https://github.com/alrayyes/forge-dashboard/commit/8a18448aa2a5737ab0d4517c0956bcade99149a5)), closes [#5508](https://github.com/alrayyes/forge-dashboard/issues/5508)
+* **web:** leave rows a refusal locked out of Update all and Rebase all ([#5537](https://github.com/alrayyes/forge-dashboard/issues/5537)) ([df5e941](https://github.com/alrayyes/forge-dashboard/commit/df5e9416af5be5021641cc3a9954bd97a28916f5))
+
+## [9.149.34](https://github.com/alrayyes/forge-dashboard/compare/v9.149.33...v9.149.34) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** say Forgejo choices go before another instance is signed in or saved ([#5529](https://github.com/alrayyes/forge-dashboard/issues/5529)) ([8a46268](https://github.com/alrayyes/forge-dashboard/commit/8a4626870988311b7a8480949ab280a264c13470))
+
+## [9.149.33](https://github.com/alrayyes/forge-dashboard/compare/v9.149.32...v9.149.33) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** show the server's permission message on a refused action ([#5513](https://github.com/alrayyes/forge-dashboard/issues/5513)) ([f4cd2f3](https://github.com/alrayyes/forge-dashboard/commit/f4cd2f3b93657c632d7b6979fdec3d546a40acf8))
+
+## [9.149.32](https://github.com/alrayyes/forge-dashboard/compare/v9.149.31...v9.149.32) (2026-12-02)
+
+
+### Bug Fixes
+
+* **settings:** report a save whose sources could not be rebuilt ([#5519](https://github.com/alrayyes/forge-dashboard/issues/5519)) ([ed84f1a](https://github.com/alrayyes/forge-dashboard/commit/ed84f1aec17024386fde650123abcab69941b098)), closes [#5380](https://github.com/alrayyes/forge-dashboard/issues/5380)
+
+## [9.149.31](https://github.com/alrayyes/forge-dashboard/compare/v9.149.30...v9.149.31) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** keep a rendered body entry in the cache while callers use it ([#5512](https://github.com/alrayyes/forge-dashboard/issues/5512)) ([d0332a3](https://github.com/alrayyes/forge-dashboard/commit/d0332a32e61606945ce78c1583c78fc91cf3e559)), closes [#5476](https://github.com/alrayyes/forge-dashboard/issues/5476)
+* **settings:** build sources outside the service lock on a save ([#5505](https://github.com/alrayyes/forge-dashboard/issues/5505)) ([d21084e](https://github.com/alrayyes/forge-dashboard/commit/d21084e772e441dc21392e941d8e8a7ac1dd5283)), closes [#5379](https://github.com/alrayyes/forge-dashboard/issues/5379)
+* **web:** keep changelog note headings out of the page outline ([#5511](https://github.com/alrayyes/forge-dashboard/issues/5511)) ([9a22546](https://github.com/alrayyes/forge-dashboard/commit/9a2254677090d61d0e4d80df4e52bc6b301582e6))
+
+## [9.149.30](https://github.com/alrayyes/forge-dashboard/compare/v9.149.29...v9.149.30) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** say reload, not sign in again, for a suspended installation ([#5507](https://github.com/alrayyes/forge-dashboard/issues/5507)) ([9bff226](https://github.com/alrayyes/forge-dashboard/commit/9bff226d52cea58d98df164b0fa606eada1d2338))
+
+## [9.149.29](https://github.com/alrayyes/forge-dashboard/compare/v9.149.28...v9.149.29) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** rebuild the sources even when the browser has left ([#5498](https://github.com/alrayyes/forge-dashboard/issues/5498)) ([addaaf6](https://github.com/alrayyes/forge-dashboard/commit/addaaf64ca4f8a0bbb1d3bd6786239943087dfe7)), closes [#5371](https://github.com/alrayyes/forge-dashboard/issues/5371)
+* **web:** follow an issue pill for the pull request whose dialog it is in ([#5500](https://github.com/alrayyes/forge-dashboard/issues/5500)) ([2b23af0](https://github.com/alrayyes/forge-dashboard/commit/2b23af001b2ab257144aeac7ce9f7a37c3698d11))
+
+## [9.149.28](https://github.com/alrayyes/forge-dashboard/compare/v9.149.27...v9.149.28) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** lift or set a saved suspension from GitHub on a setup read ([#5495](https://github.com/alrayyes/forge-dashboard/issues/5495)) ([13cab2e](https://github.com/alrayyes/forge-dashboard/commit/13cab2eff328152e4fa7fae02e6963c9bb5c4864)), closes [#5395](https://github.com/alrayyes/forge-dashboard/issues/5395)
+
+## [9.149.27](https://github.com/alrayyes/forge-dashboard/compare/v9.149.26...v9.149.27) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a poll answer and a newer scoped read from an older poll ([#5496](https://github.com/alrayyes/forge-dashboard/issues/5496)) ([e6ca08d](https://github.com/alrayyes/forge-dashboard/commit/e6ca08d6e81f17a9076a3b5e674f8d654a98d30e)), closes [#5478](https://github.com/alrayyes/forge-dashboard/issues/5478)
+* **web:** return every settings summary field from the WebMCP get_settings ([#5489](https://github.com/alrayyes/forge-dashboard/issues/5489)) ([6bdf5b6](https://github.com/alrayyes/forge-dashboard/commit/6bdf5b669f8e2b93a66e9a224d7f7b1483b78bed))
+
+## [9.149.26](https://github.com/alrayyes/forge-dashboard/compare/v9.149.25...v9.149.26) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a removed pull request off the board while any read that began before is open ([#5484](https://github.com/alrayyes/forge-dashboard/issues/5484)) ([8a83363](https://github.com/alrayyes/forge-dashboard/commit/8a833630eaed954bb3cb41a4e78ac22ec5210b74)), closes [#5308](https://github.com/alrayyes/forge-dashboard/issues/5308)
+* **forgejo:** keep work from a replaced instance off the new one ([#5485](https://github.com/alrayyes/forge-dashboard/issues/5485)) ([6622b4a](https://github.com/alrayyes/forge-dashboard/commit/6622b4a68fc9924f1d4cee982638e6eda62a02c1)), closes [#5367](https://github.com/alrayyes/forge-dashboard/issues/5367)
+
+## [9.149.25](https://github.com/alrayyes/forge-dashboard/compare/v9.149.24...v9.149.25) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** hold queued actions while rows are carried over a spent budget ([#5483](https://github.com/alrayyes/forge-dashboard/issues/5483)) ([d4b6cc4](https://github.com/alrayyes/forge-dashboard/commit/d4b6cc4fa1e5299a82702c2ec705c8625291b963)), closes [#5422](https://github.com/alrayyes/forge-dashboard/issues/5422)
+* **github:** read every page of a repository's open pull requests ([#5482](https://github.com/alrayyes/forge-dashboard/issues/5482)) ([69b77f3](https://github.com/alrayyes/forge-dashboard/commit/69b77f372666290cf3787e2438840575d05f81f9))
+
+## [9.149.24](https://github.com/alrayyes/forge-dashboard/compare/v9.149.23...v9.149.24) (2026-12-02)
+
+
+### Bug Fixes
+
+* **settings:** drop forgejo choices when the remembered instance isn't the saved one ([#5481](https://github.com/alrayyes/forge-dashboard/issues/5481)) ([e9d24a2](https://github.com/alrayyes/forge-dashboard/commit/e9d24a280f5ad3ec8f1953e14a1bb2f2fd7dc918)), closes [#5366](https://github.com/alrayyes/forge-dashboard/issues/5366)
+
+## [9.149.23](https://github.com/alrayyes/forge-dashboard/compare/v9.149.22...v9.149.23) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep what a partly failed full read listed against older reads ([#5475](https://github.com/alrayyes/forge-dashboard/issues/5475)) ([1b9dec0](https://github.com/alrayyes/forge-dashboard/commit/1b9dec09dea484585b689415203e4a88ca17489e)), closes [#5303](https://github.com/alrayyes/forge-dashboard/issues/5303)
+
+## [9.149.22](https://github.com/alrayyes/forge-dashboard/compare/v9.149.21...v9.149.22) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** list hideDependencyDashboard and ignoredTitlesSet in the Dashboard schema ([#5471](https://github.com/alrayyes/forge-dashboard/issues/5471)) ([bfa8e56](https://github.com/alrayyes/forge-dashboard/commit/bfa8e569e67ff2db8cedd1cfd35a1ff4a3db49e5)), closes [#5207](https://github.com/alrayyes/forge-dashboard/issues/5207)
+
+## [9.149.21](https://github.com/alrayyes/forge-dashboard/compare/v9.149.20...v9.149.21) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** report a listed provider status indicator only ([#5470](https://github.com/alrayyes/forge-dashboard/issues/5470)) ([872f3f3](https://github.com/alrayyes/forge-dashboard/commit/872f3f34cdae22fbdc6fc1efed55a8f922ad8526)), closes [#5203](https://github.com/alrayyes/forge-dashboard/issues/5203)
+
+## [9.149.20](https://github.com/alrayyes/forge-dashboard/compare/v9.149.19...v9.149.20) (2026-12-02)
+
+
+### Bug Fixes
+
+* **dashboard:** drop every row of a repository a full read no longer lists ([#5459](https://github.com/alrayyes/forge-dashboard/issues/5459)) ([b31a230](https://github.com/alrayyes/forge-dashboard/commit/b31a2308c2a6ea7d9125b9285d917f0c7f0437a9)), closes [#5175](https://github.com/alrayyes/forge-dashboard/issues/5175)
+
+## [9.149.19](https://github.com/alrayyes/forge-dashboard/compare/v9.149.18...v9.149.19) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** replace a hook whose edit can't add the action_run events ([#5451](https://github.com/alrayyes/forge-dashboard/issues/5451)) ([83db126](https://github.com/alrayyes/forge-dashboard/commit/83db126aa9994d46d45490bc489773ef572c3058)), closes [#5325](https://github.com/alrayyes/forge-dashboard/issues/5325)
+
+## [9.149.18](https://github.com/alrayyes/forge-dashboard/compare/v9.149.17...v9.149.18) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** read every page of a commit's check runs ([#5455](https://github.com/alrayyes/forge-dashboard/issues/5455)) ([3a92ee2](https://github.com/alrayyes/forge-dashboard/commit/3a92ee2873eb7373a28a778af460895b7dded511)), closes [#5415](https://github.com/alrayyes/forge-dashboard/issues/5415)
+
+## [9.149.17](https://github.com/alrayyes/forge-dashboard/compare/v9.149.16...v9.149.17) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** list a repeated pull request or issue once ([#5458](https://github.com/alrayyes/forge-dashboard/issues/5458)) ([c37a30a](https://github.com/alrayyes/forge-dashboard/commit/c37a30a1669578dc5bae3f107f95053f87df3636)), closes [#5225](https://github.com/alrayyes/forge-dashboard/issues/5225)
+
+## [9.149.16](https://github.com/alrayyes/forge-dashboard/compare/v9.149.15...v9.149.16) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump the MCP Go SDK to 1.9.0 ([#5454](https://github.com/alrayyes/forge-dashboard/issues/5454)) ([9564128](https://github.com/alrayyes/forge-dashboard/commit/9564128c4093288692b2b94e7dce1466f3e3eb97))
+* **github:** keep a repository's rows when its public read fails ([#5447](https://github.com/alrayyes/forge-dashboard/issues/5447)) ([ba82ea0](https://github.com/alrayyes/forge-dashboard/commit/ba82ea03d32d666fd9b3c8bde2b685415491969f)), closes [#5176](https://github.com/alrayyes/forge-dashboard/issues/5176)
+* **github:** read a commit with no checks as no CI without a token ([#5457](https://github.com/alrayyes/forge-dashboard/issues/5457)) ([94aa9de](https://github.com/alrayyes/forge-dashboard/commit/94aa9de96c9c797df629aab412ecfb55feb9ab1b)), closes [#5409](https://github.com/alrayyes/forge-dashboard/issues/5409)
+* **github:** read every page of a repository's open issues ([#5426](https://github.com/alrayyes/forge-dashboard/issues/5426)) ([fb5f0fa](https://github.com/alrayyes/forge-dashboard/commit/fb5f0faa21fb9774ac79a866c0ab49edcee2818a))
+
+## [9.149.15](https://github.com/alrayyes/forge-dashboard/compare/v9.149.14...v9.149.15) (2026-12-02)
+
+
+### Bug Fixes
+
+* **forgejo:** rerun a failed job inside a cancelled default branch run ([#5448](https://github.com/alrayyes/forge-dashboard/issues/5448)) ([ec4d2eb](https://github.com/alrayyes/forge-dashboard/commit/ec4d2eb1eee9ef28df6e7278ca25ba6c1ca00dde)), closes [#5313](https://github.com/alrayyes/forge-dashboard/issues/5313)
+
+## [9.149.14](https://github.com/alrayyes/forge-dashboard/compare/v9.149.13...v9.149.14) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** read the branch before a deletion through the client ([#5445](https://github.com/alrayyes/forge-dashboard/issues/5445)) ([3bf590b](https://github.com/alrayyes/forge-dashboard/commit/3bf590bb47edeccf1afbefa0995e2a947462abcd)), closes [#5159](https://github.com/alrayyes/forge-dashboard/issues/5159)
+
+## [9.149.13](https://github.com/alrayyes/forge-dashboard/compare/v9.149.12...v9.149.13) (2026-12-02)
+
+
+### Bug Fixes
+
+* say the forge answered with an error when a queued action gives up on a server error ([#5442](https://github.com/alrayyes/forge-dashboard/issues/5442)) ([5f1ef26](https://github.com/alrayyes/forge-dashboard/commit/5f1ef26af8430c49c5e6369a944a5e9f6a85ea53)), closes [#5437](https://github.com/alrayyes/forge-dashboard/issues/5437)
+
+## [9.149.12](https://github.com/alrayyes/forge-dashboard/compare/v9.149.11...v9.149.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* **github:** list the required checks when none has reported ([#5441](https://github.com/alrayyes/forge-dashboard/issues/5441)) ([7294f33](https://github.com/alrayyes/forge-dashboard/commit/7294f3361331f3dff58894839436eeb3375b8c07)), closes [#5160](https://github.com/alrayyes/forge-dashboard/issues/5160)
+
 ## [9.149.11](https://github.com/alrayyes/forge-dashboard/compare/v9.149.10...v9.149.11) (2026-12-01)
 
 

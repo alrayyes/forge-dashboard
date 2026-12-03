@@ -30,11 +30,15 @@ afterEach(() => {
 
 // A throwaway repository holding a copy of the script, a tracked tree of
 // Markdown, and a fake ltex-cli-plus on PATH that records what it was given.
-function repo(files: string[]) {
+function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
   const dir = mkdtempSync(path.join(tmpdir(), 'mechanics-'));
   dirs.push(dir);
   mkdirSync(path.join(dir, 'scripts'));
   copyFileSync(script, path.join(dir, 'scripts', 'lint-mechanics.sh'));
+  copyFileSync(
+    path.join(import.meta.dir, 'hook-docker.sh'),
+    path.join(dir, 'scripts', 'hook-docker.sh'),
+  );
   writeFileSync(path.join(dir, '.ltex.json'), '{}');
   for (const f of files) {
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
@@ -42,12 +46,27 @@ function repo(files: string[]) {
   }
   const bin = path.join(dir, 'bin');
   mkdirSync(bin);
-  const fake = path.join(bin, 'ltex-cli-plus');
-  writeFileSync(
-    fake,
-    `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${dir}/received.txt"\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
-  );
-  chmodSync(fake, 0o755);
+  if (runner === 'ltex') {
+    const fake = path.join(bin, 'ltex-cli-plus');
+    writeFileSync(
+      fake,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${dir}/received.txt"\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
+    );
+    chmodSync(fake, 0o755);
+  } else {
+    // No ltex-cli-plus on PATH: a fake docker that records each call.
+    const fake = path.join(bin, 'docker');
+    writeFileSync(
+      fake,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/docker.log"\ncase "$1" in\n  image) exit "\${FAKE_INSPECT_STATUS:-1}" ;;\n  pull) exit "\${FAKE_PULL_STATUS:-0}" ;;\n  run) printf '%s\\n' "$@" > "${dir}/received.txt"; exit "\${FAKE_LTEX_STATUS:-0}" ;;\nesac\n`,
+    );
+    chmodSync(fake, 0o755);
+    mkdirSync(path.join(dir, '.github', 'ltex'), { recursive: true });
+    copyFileSync(
+      path.join(import.meta.dir, '..', '.github', 'ltex', 'Dockerfile'),
+      path.join(dir, '.github', 'ltex', 'Dockerfile'),
+    );
+  }
   const git = (...args: string[]) =>
     spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: cleanEnv() });
   git('init', '-q');
@@ -68,7 +87,15 @@ function repo(files: string[]) {
       } catch {
         received = null;
       }
-      return { status: r.status, out: r.stdout + r.stderr, received };
+      let docker: string[] | null = null;
+      try {
+        docker = readFileSync(path.join(dir, 'docker.log'), 'utf8')
+          .split('\n')
+          .filter(Boolean);
+      } catch {
+        docker = null;
+      }
+      return { status: r.status, out: r.stdout + r.stderr, received, docker };
     },
   };
 }
@@ -140,7 +167,11 @@ test('a pushed file that no longer exists is not handed to ltex', () => {
   expect(r.received).toEqual(['docs/a.md']);
 });
 
-for (const trigger of ['.ltex.json', 'scripts/lint-mechanics.sh']) {
+for (const trigger of [
+  '.ltex.json',
+  'scripts/lint-mechanics.sh',
+  '.github/ltex/Dockerfile',
+]) {
   test(`${trigger} in the push checks the whole tree`, () => {
     const r = repo(tree).run([trigger, 'docs/a.md']);
     expect(r.received?.sort()).toEqual(['README.md', 'docs/a.md', 'docs/b.md']);
@@ -150,4 +181,45 @@ for (const trigger of ['.ltex.json', 'scripts/lint-mechanics.sh']) {
 test('an ltex finding still fails the script', () => {
   const r = repo(tree).run(['docs/a.md'], { FAKE_LTEX_STATUS: '3' });
   expect(r.status).toBe(1);
+});
+
+const pin = readFileSync(
+  path.join(import.meta.dir, '..', '.github', 'ltex', 'Dockerfile'),
+  'utf8',
+).match(/ghcr\.io\/alrayyes\/ltex-cli-plus:\S+@sha256:[0-9a-f]{64}/)?.[0];
+
+test('the pin names an image by tag and digest', () => {
+  expect(pin).toBeDefined();
+});
+
+test('without ltex on PATH it runs the image the Dockerfile pins', () => {
+  const r = repo(tree, 'docker').run(['docs/a.md']);
+  expect(r.status).toBe(0);
+  expect(r.docker?.some((l) => l.startsWith('pull ') && l.includes(pin!))).toBe(
+    true,
+  );
+  const run = r.docker?.find((l) => l.startsWith('run '));
+  expect(run).toContain(pin!);
+  expect(run).toContain('docs/a.md');
+  expect(run).toContain('--entrypoint /usr/local/bin/ltex-cli-plus');
+});
+
+test('an image already on the machine is not pulled again', () => {
+  const r = repo(tree, 'docker').run(['docs/a.md'], {
+    FAKE_INSPECT_STATUS: '0',
+  });
+  expect(r.status).toBe(0);
+  expect(r.docker?.some((l) => l.startsWith('pull '))).toBe(false);
+});
+
+test('a pull that fails is named and never read as a prose finding', () => {
+  const r = repo(tree, 'docker').run(['docs/a.md'], { FAKE_PULL_STATUS: '1' });
+  expect(r.status).toBe(1);
+  expect(r.out).toContain('could not pull');
+  expect(r.docker?.some((l) => l.startsWith('run '))).toBe(false);
+});
+
+test('the script fetches nothing and writes no second version', () => {
+  const text = readFileSync(script, 'utf8');
+  expect(text).not.toMatch(/curl|wget|VERSION=|releases\/download/);
 });

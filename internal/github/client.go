@@ -50,10 +50,10 @@ const defaultBaseURL = "https://api.github.com"
 const perPage = 100
 
 // itemsPerRepo bounds how many open pull requests/issues/labels the
-// GraphQL query fetches per repository in one page. Generous for a
-// personal or small-team account; a repo with more open items than this
-// undercounts rather than paginating a second, nested dimension — a
-// tradeoff worth revisiting if it ever bites a real account.
+// GraphQL query fetches per repository in one page. A repo with more open
+// pull requests than this undercounts them rather than paginating a second,
+// nested dimension. Issues are paged on: a repo whose own open count is
+// higher than its page is read in full on its own (#5424).
 const itemsPerRepo = 50
 
 // appRepoBatchSize bounds how many repos' pull requests/issues one
@@ -147,9 +147,9 @@ type Client struct {
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
-	// replacedRuns remembers which heads hold a cancelled run a later run
-	// replaced (#5116).
-	replacedRuns *ReplacedRunsCache
+	// headChecks remembers what a head commit's checks said that its counts
+	// can't (#5116, #5167).
+	headChecks *HeadChecksCache
 	// advisories remembers each repo's open dependency advisories for a while.
 	advisories *advisoryCache
 	// statusPresence remembers which commits a rollup counted no status on.
@@ -174,8 +174,8 @@ type Client struct {
 	// linked user can read (#4576). Nil reads everything the installation sees.
 	visibleRepos func(context.Context) (map[string]struct{}, error)
 
-	// commentRestClient, when set, posts CommentPullRequest as a real user
-	// (#666): Dependabot ignores "@dependabot" commands from GitHub App
+	// commentRestClient, when set, posts every comment (CommentPullRequest and
+	// CommentIssue) as a real user (#666, #5346): Dependabot ignores "@dependabot" commands from GitHub App
 	// accounts whatever permissions the App holds, so an App-mode Client
 	// can only send them with a personal token the user saved too. Nil
 	// otherwise — a PAT Client's own restClient already is a user.
@@ -297,7 +297,7 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
-		replacedRuns:   NewReplacedRunsCache(),
+		headChecks:     NewHeadChecksCache(),
 		statusPresence: NewStatusPresenceCache(),
 	}
 }
@@ -388,7 +388,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		recorder:         rec,
 		renderedBodies:   NewRenderedBodyCache(),
 		advisories:       NewAdvisoryCache(),
-		replacedRuns:     NewReplacedRunsCache(),
+		headChecks:       NewHeadChecksCache(),
 		statusPresence:   NewStatusPresenceCache(),
 	}, nil
 }
@@ -422,7 +422,7 @@ func NewUnreachableClient(reason string) *Client {
 // credential is a GitHub App with no personal token to send commands as.
 const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Save a personal access token in Settings to send them as you."
 
-// SetCommentToken makes CommentPullRequest post with token (a user's
+// SetCommentToken makes every comment (CommentPullRequest and CommentIssue) post with token (a user's
 // personal access token) instead of this Client's own credential, so
 // Dependabot accepts the command (#666). Only meaningful on an App-mode
 // Client; every other request still uses the App.
@@ -974,12 +974,13 @@ func (c *Client) DeletePullRequestBranch(ctx context.Context, owner, name string
 
 	branchPath := fmt.Sprintf("/repos/%s/%s/branches/%s", owner, name, branch)
 	slog.Debug("github request", "method", http.MethodGet, "url", branchPath)
-	found, resp, err := c.restClient.Repositories.GetBranch(ctx, owner, name, branch, 0)
+	found, resp, err := c.getBranch(ctx, owner, name, branch)
 	switch {
 	case resp != nil && resp.StatusCode == http.StatusNotFound:
 		return dashboard.BranchDeletion{Outcome: dashboard.BranchDeleted}
 	case err != nil:
-		slog.Warn("reading the branch before deleting it failed", "repo", owner+"/"+name, "branch", branch, "error", err)
+		slog.Warn("reading the branch before deleting it failed", "repo", owner+"/"+name, "branch", branch,
+			"error", c.restError(ctx, http.MethodGet, branchPath, err))
 
 		return failed
 	}
@@ -1711,6 +1712,11 @@ type statusCheckRollup struct {
 	// status, so rebuilding the counts from the listed checks can't hide it.
 	// Not part of the response.
 	statusesCounted bool
+	// duplicates is how many statuses of each state repeat a check run of the
+	// head (#5167), read by settleHeadChecks. A pull request's row leaves
+	// them out of its counts; a default branch lists them and keeps them. Not
+	// part of the response.
+	duplicates map[string]int
 }
 
 // settleFailedRollup applies #722's rule to a FAILURE/ERROR rollup. GitHub
@@ -1842,7 +1848,11 @@ func checkCountsOf(commits []prCommitNode) dashboard.CheckCounts {
 // conclusion (SUCCESS, FAILURE, ...), so a bare COMPLETED carries no failure of
 // its own, and a failing one is a state of its own that is counted as failed.
 func (r *statusCheckRollup) checkCounts() dashboard.CheckCounts {
-	out := r.rawCheckCounts()
+	var duplicates map[string]int
+	if r != nil {
+		duplicates = r.duplicates
+	}
+	out := r.tally(duplicates)
 	out.Cancelled = r.runsInState("CANCELLED")
 	out.Held = r.runsInState("ACTION_REQUIRED")
 
@@ -1850,8 +1860,12 @@ func (r *statusCheckRollup) checkCounts() dashboard.CheckCounts {
 }
 
 // rawCheckCounts is the tally with cancelled and held runs left out, which
-// checkCounts adds, and every state it cannot grade in unknown.
-func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts {
+// checkCounts adds, and every state it cannot grade in unknown. It counts every
+// status the rollup counts: a default branch lists them all.
+func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts { return r.tally(nil) }
+
+// tally is rawCheckCounts less the statuses in duplicates, by state.
+func (r *statusCheckRollup) tally(duplicates map[string]int) dashboard.CheckCounts {
 	var out dashboard.CheckCounts
 	if r == nil || r.Contexts == nil {
 		return out
@@ -1878,6 +1892,7 @@ func (r *statusCheckRollup) rawCheckCounts() dashboard.CheckCounts {
 		}
 	}
 	for _, c := range r.Contexts.StatusContextCountsByState {
+		c.Count = max(c.Count-duplicates[c.State], 0)
 		switch c.State {
 		case "SUCCESS":
 			out.Passed += c.Count
@@ -2186,6 +2201,11 @@ type graphqlRepo struct {
 	PullRequests  struct {
 		Nodes []graphqlPullRequest `json:"nodes"`
 	} `json:"pullRequests"`
+	// PullRequestsTotal is the repo's true open pull request count, which a
+	// batched page of itemsPerRepo can fall short of (#5425).
+	PullRequestsTotal struct {
+		TotalCount int `json:"totalCount"`
+	} `json:"pullRequestsTotal"`
 	// IssuesTotal is the repo's own true current open-issue count,
 	// queried unfiltered alongside Issues' own since-filtered delta
 	// (#381) — what mergeIssueDelta reconciles a merge against. See
@@ -2371,6 +2391,9 @@ query($cursor: String, $since: DateTime) {
             }
           }
         }
+        pullRequestsTotal: pullRequests(states: OPEN) {
+          totalCount
+        }
         issuesTotal: issues(states: OPEN) {
           totalCount
         }
@@ -2509,6 +2532,9 @@ const appRepoFieldsTemplate = `
           }
         }
       }
+    }
+    pullRequestsTotal: pullRequests(states: OPEN) {
+      totalCount
     }
     issuesTotal: issues(states: OPEN) {
       totalCount
@@ -3282,6 +3308,10 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		probes = c.checkWebhooks(ctx, tracked)
 	}
 	issuesByRepo := c.reconcileIssues(ctx, fetched, since != nil)
+	// Before the issue state and stamps are saved: a repo whose pull requests
+	// could not be read in full must look unread, so the next poll fetches it
+	// again instead of skipping it as unchanged.
+	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
 	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
 	c.recordStamps(plan, keysOf(issuesByRepo))
 
@@ -3296,6 +3326,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		result.Unchanged = plan.skipped
 		result.FailedRepos = plan.missingFrom(fetched)
 	}
+	result.FailedRepos = withFailedPullRequests(result.FailedRepos, incompletePulls)
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
@@ -3308,6 +3339,76 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	return result
 }
 
+// completePullRequests gives each repo whose open pull requests are more than
+// the batched page held all of them (#5425), the way reconcileIssues does for
+// issues. A repo whose full read fails is left out of what comes back and
+// named in the second result and dropped from issuesByRepo: a short page shown as if it were all there is
+// would drop the older rows, where a failed repo keeps its last good ones.
+func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo, issuesByRepo map[string][]dashboard.Issue) (complete []graphqlRepo, failed []string) {
+	complete = make([]graphqlRepo, len(fetched))
+	copy(complete, fetched)
+	ok := make([]bool, len(fetched))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
+	for i, r := range complete {
+		ok[i] = true
+		if len(r.PullRequests.Nodes) >= r.PullRequestsTotal.TotalCount {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			fullName := r.Owner.Login + "/" + r.Name
+			pulls, err := c.readPullRequestPages(ctx, r.Owner.Login, r.Name, fullName, "")
+			if err != nil {
+				slog.Warn("github full pull request read failed", "repo", fullName, "error", err)
+				ok[i] = false
+
+				return
+			}
+			complete[i].PullRequests.Nodes = pulls
+		}()
+	}
+	wg.Wait()
+
+	kept := complete[:0]
+	for i, r := range complete {
+		if ok[i] {
+			kept = append(kept, r)
+
+			continue
+		}
+		failed = append(failed, r.Owner.Login+"/"+r.Name)
+		delete(issuesByRepo, r.Owner.Login+"/"+r.Name)
+	}
+
+	return kept, failed
+}
+
+// withFailedPullRequests adds the repos whose pull requests could not be read
+// in full to failed, unless one is named there already. The whole repo is
+// left out of the poll, so all three of its parts are flagged.
+func withFailedPullRequests(failed []dashboard.FailedRepo, names []string) []dashboard.FailedRepo {
+	for _, name := range names {
+		named := false
+		for i := range failed {
+			if failed[i].FullName == name {
+				failed[i].PullRequests = true
+				failed[i].Issues = true
+				failed[i].MainBranch = true
+				named = true
+			}
+		}
+		if !named {
+			failed = append(failed, dashboard.FailedRepo{FullName: name, PullRequests: true, Issues: true, MainBranch: true})
+		}
+	}
+
+	return failed
+}
+
 // appendFetched adds the pull requests, issues and main branches of the repos
 // this refresh read, then settles the checks those pull requests left open.
 func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetched []graphqlRepo, issuesByRepo map[string][]dashboard.Issue, advisories map[string]*dashboard.Advisories) {
@@ -3317,7 +3418,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	for _, r := range fetched {
 		nodes = append(nodes, r.PullRequests.Nodes...)
 	}
-	c.dropReplacedCancelled(ctx, nodes)
+	c.settleHeadChecks(ctx, nodes)
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
 
@@ -3830,11 +3931,19 @@ query($owner: String!, $name: String!) {
   rateLimit { cost }
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
 %[2]s
       }
     }
     issues(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         number
         title
@@ -3851,6 +3960,59 @@ query($owner: String!, $name: String!) {
         }
         createdAt
         updatedAt
+      }
+    }
+  }
+}
+`
+
+// issuesPageQuery reads the pages of a repository's open issues that follow
+// the first one repoQuery returns (#5424), newest first like the first page.
+const issuesPageQuery = `
+query($owner: String!, $name: String!, $after: String!) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, first: 100, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        title
+        url
+        author {
+          login
+          avatarUrl
+        }
+        labels(first: 20) {
+          nodes {
+            name
+            color
+          }
+        }
+        createdAt
+        updatedAt
+      }
+    }
+  }
+}
+`
+
+// pullRequestsPageQueryTemplate reads a repository's open pull requests a
+// page at a time (#5425): the pages after the first one repoQuery returns,
+// or all of them when $after is left out. Newest first, like the first page.
+const pullRequestsPageQueryTemplate = `
+query($owner: String!, $name: String!, $after: String) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: %[1]d, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+%[2]s
       }
     }
   }
@@ -3957,15 +4119,31 @@ const pullRequestFields = `        number
 
 var repoQuery = fmt.Sprintf(repoQueryTemplate, itemsPerRepo, pullRequestFields)
 
+var pullRequestsPageQuery = fmt.Sprintf(pullRequestsPageQueryTemplate, itemsPerRepo, pullRequestFields)
+
 type repoQueryResponse struct {
 	Repository *struct {
-		PullRequests struct {
-			Nodes []graphqlPullRequest `json:"nodes"`
-		} `json:"pullRequests"`
-		Issues struct {
-			Nodes []graphqlIssue `json:"nodes"`
-		} `json:"issues"`
+		PullRequests graphqlPullRequestsPage `json:"pullRequests"`
+		Issues       graphqlIssuesPage       `json:"issues"`
 	} `json:"repository"`
+}
+
+// graphqlIssuesPage is one page of a repository's issues connection, with the
+// cursor of the page after it when there is one.
+type graphqlPullRequestsPage struct {
+	PageInfo struct {
+		HasNextPage bool   `json:"hasNextPage"`
+		EndCursor   string `json:"endCursor"`
+	} `json:"pageInfo"`
+	Nodes []graphqlPullRequest `json:"nodes"`
+}
+
+type graphqlIssuesPage struct {
+	PageInfo struct {
+		HasNextPage bool   `json:"hasNextPage"`
+		EndCursor   string `json:"endCursor"`
+	} `json:"pageInfo"`
+	Nodes []graphqlIssue `json:"nodes"`
 }
 
 // mapPullRequests maps one repo's pull request nodes and settles what the
@@ -3996,7 +4174,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	for i, e := range entries {
 		nodes[i] = e.node
 	}
-	c.dropReplacedCancelled(ctx, nodes)
+	c.settleHeadChecks(ctx, nodes)
 	for _, e := range entries {
 		p := e.node
 		c.notePullRequestStatuses(e.fullName, p)
@@ -4019,6 +4197,10 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	return prs
 }
 
+// errCursorStuck is a page of issues that hands back the cursor it was asked
+// for. Asking again would loop for ever.
+var errCursorStuck = errors.New("github: graphql: issues did not advance")
+
 // FetchRepo implements dashboard.RepoRefresher: the single-repo
 // counterpart to Fetch's account-wide GraphQL query, for a webhook
 // delivery that already knows exactly which repo changed.
@@ -4031,13 +4213,85 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		return nil, nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
 	}
 
-	prs := c.mapPullRequests(ctx, owner, name, fullName, resp.Repository.PullRequests.Nodes)
+	pulls, err := c.allPullRequests(ctx, owner, name, fullName, resp.Repository.PullRequests)
+	if err != nil {
+		return nil, nil, err
+	}
+	prs := c.mapPullRequests(ctx, owner, name, fullName, pulls)
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))
 	}
+	// A repository with more open issues than one page holds: read the rest
+	// instead of dropping the older ones (#5424).
+	page := resp.Repository.Issues.PageInfo
+	for page.HasNextPage && page.EndCursor != "" {
+		var next repoQueryResponse
+		vars := map[string]any{"owner": owner, "name": name, "after": page.EndCursor}
+		if err := c.graphqlDo(ctx, issuesPageQuery, vars, &next); err != nil {
+			return nil, nil, err
+		}
+		if next.Repository == nil {
+			return nil, nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
+		}
+		for _, i := range next.Repository.Issues.Nodes {
+			issues = append(issues, mapIssue(fullName, i))
+		}
+		// A cursor that comes back unchanged would ask for the same page for
+		// ever: fail the read, so the repository keeps its last good list.
+		if next.Repository.Issues.PageInfo.EndCursor == page.EndCursor {
+			return nil, nil, fmt.Errorf("%w: %s past cursor %q", errCursorStuck, fullName, page.EndCursor)
+		}
+		page = next.Repository.Issues.PageInfo
+	}
 
 	return prs, issues, nil
+}
+
+// allPullRequests is a first page of a repository's open pull requests plus
+// every page after it: a repository with more than one page's worth must not
+// drop the older ones (#5425).
+func (c *Client) allPullRequests(ctx context.Context, owner, name, fullName string, first graphqlPullRequestsPage) ([]graphqlPullRequest, error) {
+	if !first.PageInfo.HasNextPage || first.PageInfo.EndCursor == "" {
+		return first.Nodes, nil
+	}
+	rest, err := c.readPullRequestPages(ctx, owner, name, fullName, first.PageInfo.EndCursor)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(first.Nodes, rest...), nil
+}
+
+// readPullRequestPages reads a repository's open pull requests from the page
+// after the cursor `after` (every page when it is empty), following the
+// cursors until GitHub says there are no more (#5425).
+func (c *Client) readPullRequestPages(ctx context.Context, owner, name, fullName, after string) ([]graphqlPullRequest, error) {
+	var pulls []graphqlPullRequest
+	for {
+		vars := map[string]any{"owner": owner, "name": name}
+		if after != "" {
+			vars["after"] = after
+		}
+		var page repoQueryResponse
+		if err := c.graphqlDo(ctx, pullRequestsPageQuery, vars, &page); err != nil {
+			return nil, err
+		}
+		if page.Repository == nil {
+			return nil, fmt.Errorf("github: graphql: repository %s not found: %w", fullName, errRepositoryNotFound)
+		}
+		pulls = append(pulls, page.Repository.PullRequests.Nodes...)
+		info := page.Repository.PullRequests.PageInfo
+		if !info.HasNextPage || info.EndCursor == "" {
+			return pulls, nil
+		}
+		// A cursor that comes back unchanged would ask for the same page for
+		// ever: fail the read, so the repository keeps its last good list.
+		if info.EndCursor == after {
+			return nil, fmt.Errorf("%w: %s pull requests past cursor %q", errCursorStuck, fullName, after)
+		}
+		after = info.EndCursor
+	}
 }
 
 // ==== REST fallback (username only, no token) ====
@@ -4199,13 +4453,21 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		// CanManageWebhooks stays false: an unauthenticated, username-only
 		// listing has no credential to manage anything with.
 		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL()})
+		// A failed list is not an empty one: naming the repo lets the
+		// aggregator keep its earlier rows and mark it stale (#1194).
+		failed := dashboard.FailedRepo{FullName: fullName}
 		prs, err := c.listOpenPullRequestsREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list pull requests failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.PullRequests = true
 		}
 		issues, err := c.listOpenIssuesREST(ctx, owner, name, fullName)
 		if err != nil {
 			slog.Warn("list issues failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+			failed.Issues = true
+		}
+		if failed.PullRequests || failed.Issues {
+			result.FailedRepos = append(result.FailedRepos, failed)
 		}
 		result.PullRequests = append(result.PullRequests, prs...)
 		result.Issues = append(result.Issues, issues...)
@@ -4336,6 +4598,14 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.restClient.Issues.ListByRepo(ctx, owner, name, opts)
 		if err != nil {
+			// 410 is GitHub's answer for a repo with issues switched off: an
+			// empty list, not a failure worth keeping stale rows for.
+			if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && statusCodeOf(errResp.Response) == http.StatusGone {
+				c.recordRESTSuccess(ctx, http.MethodGet, path, &ghsdk.Response{Response: errResp.Response})
+
+				return nil, nil
+			}
+
 			return nil, c.restError(ctx, http.MethodGet, path, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
@@ -4375,18 +4645,13 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 		return dashboard.CINone, nil
 	}
 
-	checkRunsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", checkRunsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{
-		PerPage: perPage,
-	})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return dashboard.CINone, c.restError(ctx, http.MethodGet, checkRunsPath, err)
+		return partialRunsStatus(runs, err)
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, checkRunsPath, runsResp)
 	var fromRuns dashboard.CIStatus
-	if len(runs.CheckRuns) > 0 {
-		fromRuns = statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs.CheckRuns))
+	if len(runs) > 0 {
+		fromRuns = statusFromCheckRuns(c.withoutReplacedRuns(ctx, owner, name, sha, runs))
 		if fromRuns == dashboard.CIFailure {
 			return fromRuns, nil
 		}
@@ -4399,7 +4664,7 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 		refused := c.restError(ctx, http.MethodGet, statusPath, err)
 		// Runs that haven't passed still describe the row. Passing ones
 		// alone don't prove the commit passed.
-		if len(runs.CheckRuns) > 0 && fromRuns != dashboard.CISuccess {
+		if len(runs) > 0 && fromRuns != dashboard.CISuccess {
 			return fromRuns, nil
 		}
 
@@ -4407,7 +4672,12 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, statusPath, statusResp)
 	fromStatuses := statusFromCombinedState(combined.GetState())
-	if len(runs.CheckRuns) == 0 {
+	if len(runs) == 0 {
+		// GitHub calls a commit with no statuses "pending": no CI at all.
+		if combined.GetTotalCount() == 0 {
+			return dashboard.CINone, nil
+		}
+
 		return fromStatuses, nil
 	}
 	// GitHub calls a commit with no statuses "pending".
@@ -4416,6 +4686,53 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 
 	return fromRuns, nil
+}
+
+// partialRunsStatus is the row when only part of the check runs could be read.
+// A failure already read settles it. Anything else is unknown, never Passed
+// from part of the list.
+func partialRunsStatus(runs []*ghsdk.CheckRun, err error) (dashboard.CIStatus, error) {
+	if statusFromCheckRuns(runs) == dashboard.CIFailure {
+		return dashboard.CIFailure, nil
+	}
+
+	return dashboard.CINone, err
+}
+
+// maxCheckRunPages bounds allCheckRuns: 50 pages is 5000 runs, far past what a
+// commit carries.
+const maxCheckRunPages = 50
+
+// errCheckRunsStuck is a read of check runs that never reached a last page: the
+// Link header named a next page that isn't further on, or there were too many.
+var errCheckRunsStuck = errors.New("github: check runs did not advance to a last page")
+
+// allCheckRuns is every check run of sha. GitHub caps a page at 100, so a
+// commit with more takes one more request for each further 100 (#5415). When a
+// later page can't be read, it returns the runs read so far beside the error:
+// the caller may use what a failure among them already settles, but never
+// treat them as the whole list.
+func (c *Client) allCheckRuns(ctx context.Context, owner, name, sha string) ([]*ghsdk.CheckRun, error) {
+	path := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
+	var all []*ghsdk.CheckRun
+	opts := &ghsdk.ListCheckRunsOptions{}
+	opts.PerPage = perPage
+	for page := 1; ; page++ {
+		slog.Debug("github request", "method", http.MethodGet, "url", path, "page", opts.Page)
+		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, opts)
+		if err != nil {
+			return all, c.restError(ctx, http.MethodGet, path, err)
+		}
+		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+		all = append(all, runs.CheckRuns...)
+		if resp.NextPage == 0 {
+			return all, nil
+		}
+		if resp.NextPage <= page || page >= maxCheckRunPages {
+			return all, errCheckRunsStuck
+		}
+		opts.Page = resp.NextPage
+	}
 }
 
 func statusFromCheckRuns(runs []*ghsdk.CheckRun) dashboard.CIStatus {
@@ -4484,10 +4801,9 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	runs := c.headWorkflowRuns(ctx, owner, name, sha, false)
 	held := slices.Clone(runs.checks)
 	failed := slices.Clone(runs.failed)
-	var missing []string
-	if len(checks)+len(held)+len(failed) > 0 {
-		missing = c.markRequired(ctx, owner, name, pr.GetBase().GetRef(), checks)
-	}
+	// Asked even when nothing reported at all: a just-opened pull request
+	// still waits for its required checks, as the row says (#5160).
+	missing := c.markRequired(ctx, owner, name, pr.GetBase().GetRef(), checks)
 	// Appended after markRequired on purpose: a held run is named after its
 	// workflow, which protection never lists (it lists job names), so marking
 	// it would file it under Advisory when it is what blocks the merge. It is
@@ -4663,18 +4979,13 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 // legacy commit statuses. Beside check runs the statuses are not read when the
 // row's rollup counted none (#5101).
 func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) ([]dashboard.Check, error) {
-	checkRunsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
-	slog.Debug("github request", "method", http.MethodGet, "url", checkRunsPath)
-	runs, runsResp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, &ghsdk.ListCheckRunsOptions{
-		PerPage: perPage,
-	})
+	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return nil, asClientError(c.restError(ctx, http.MethodGet, checkRunsPath, err))
+		return nil, asClientError(err)
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, checkRunsPath, runsResp)
-	if len(runs.CheckRuns) > 0 {
-		checks := make([]dashboard.Check, 0, len(runs.CheckRuns))
-		for _, r := range runs.CheckRuns {
+	if len(runs) > 0 {
+		checks := make([]dashboard.Check, 0, len(runs))
+		for _, r := range runs {
 			checks = append(checks, dashboard.Check{
 				Name:  r.GetName(),
 				State: checkStateFromRun(r),
@@ -4687,7 +4998,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 				CompletedAt:        runTime(r.CompletedAt),
 			})
 		}
-		c.addFailureDetail(ctx, owner, name, runs.CheckRuns, checks)
+		c.addFailureDetail(ctx, owner, name, runs, checks)
 		c.attachRuns(ctx, owner, name, sha, checks)
 
 		return c.withStatuses(ctx, owner, name, sha, checks), nil

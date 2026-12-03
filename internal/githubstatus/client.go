@@ -181,12 +181,24 @@ func (c *Client) fetch(ctx context.Context) (*dashboard.ProviderStatus, error) {
 	return relevant(s), nil
 }
 
+// listed passes one of the four words the contract lists through unchanged. Any
+// other word reads as "minor": the page still names an incident on something the
+// dashboard uses, and a guess at a worse level would claim more than we know.
+func listed(indicator string) string {
+	switch indicator {
+	case "none", "minor", "major", "critical":
+		return indicator
+	}
+
+	return "minor"
+}
+
 func used(name string) bool { return slices.Contains(usedComponents, name) }
 
 // relevant keeps the incidents and degraded components that concern what the
 // dashboard uses, and nil when there are none.
 func relevant(s summary) *dashboard.ProviderStatus {
-	out := &dashboard.ProviderStatus{Indicator: s.Status.Indicator}
+	out := &dashboard.ProviderStatus{Indicator: listed(s.Status.Indicator)}
 	for _, comp := range s.Components {
 		if comp.Status != "operational" {
 			out.Components = addUsed(out.Components, comp.Name)

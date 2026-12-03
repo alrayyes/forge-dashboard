@@ -389,7 +389,19 @@ button wraps under the first and that row is taller. A CI pill with many counts
 (a Failed pill with four, say) takes room from the title of every row, as far as
 the title can keep 200px, and past that the pill wraps its counts onto a second
 line. On the narrowest of these lists, 1191px to 1207px wide, the title can go
-down to about 183px. The
+down to about 183px. A row with nothing in the comment column, the action
+column or both does not keep the room for them: its other columns move
+to the arrow and its repository name and title take what is freed. The
+repository column grows until the longest name in the list is whole, up to the
+same cap as a wide list's, and the title gets the rest. That row no longer lines
+up with rows that fill those columns, but rows that fill the same columns do:
+the CI column is as wide as the longest CI pill among the rows with an empty
+column, as far as the name and a 200px title leave room, and past that the pill
+wraps. A live update that empties or fills a column moves that row's pills
+across. It moves no other row's unless it also changes which CI pill is the
+longest among those rows, or the longest repository name. A row with a waiting
+chip, a note or an armed auto-merge keeps the list's columns.
+A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
 the title, so a row that has one is taller and its pills stay centred on the
 title and the note together. Rarer lines (a close cue, a queued note) take a
@@ -551,6 +563,13 @@ action, and a forge error keeps Reopen with Retry and Copy. A permission refusal
 is re-read too: if the pull request turns out to be merged or closed, that is
 what the row says, not "check your token". Only a rate limit skips the re-read,
 since it would be limited as well.
+
+A permission refusal shows the server's own sentence when it sent one, so the
+row names what is missing: updating a branch that changes workflow files needs
+the GitHub App's Workflows permission, and the row says "GitHub won't let this
+app update a branch that changes workflow files. The app needs the Workflows
+permission, or update the branch by hand." Only a refusal with no message falls
+back to "Missing permission — check your token in Settings."
 
 An issue's pop-up closes the same way, with a confirm step, a Closed header and
 Reopen as the undo, and adds a comment that posts before the close. See
@@ -724,7 +743,9 @@ or already has the request. A forge that is still limited moves the item to the
 new reset. It also waits when there's no fresh picture to look at: the forge
 doesn't answer, is slow, or has a server error the board isn't showing yet, or
 the repository's pull requests couldn't be read, including when its GitHub App
-installation failed. Rows kept from an earlier read never decide it. It's tried
+installation failed. Rows kept from an earlier read never decide it, including
+rows kept because the budget was spent when that read began, even if the reset
+has passed since. It's tried
 again every five minutes, and the item is recorded as failed once an hour has
 passed since it first came due. Retries, a later reset and a server restart
 don't start that hour again. A
@@ -1515,13 +1536,22 @@ of that panel on both GitHub and Forgejo. It reruns only the failed jobs of each
 workflow run on the head commit, and a job that passed isn't started again. On
 Forgejo 17 and later that takes one extra read per failed run to list its jobs,
 then one request per failed job. A run with both a failed and a cancelled job
-reads as cancelled there, so the jobs of each cancelled run that can still
-count are read too, and a failed one is restarted. A cancelled job isn't asked
-for. Forgejo restarts the jobs that need a rerun job along with it, so a job
-that passed or was cancelled but waits on a failed one goes again too. On
-Forgejo, a failed job that a newer run of the same workflow and event has since
-passed is left out of the panel and not restarted, even when that run was
-partly cancelled.
+reads as cancelled there, so the jobs of each cancelled run that can still count
+are read too, and a failed one is restarted. So are the jobs of each run still
+running or waiting, which Forgejo grades by its unfinished jobs ahead of a
+failed one; a run with no failed job isn't touched, and the jobs still going
+aren't asked for. A cancelled job isn't asked for. Forgejo restarts the jobs
+that need a rerun job along with it, so a job that passed, was cancelled or is
+still going but waits on a failed one goes again too, a going one after Forgejo
+cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
+so any job of that run, including the one rerun, can fail to download one an
+earlier job uploaded. On Forgejo, a failed job that a newer run of the same
+workflow and event has since passed is left out of the panel and not restarted,
+even when that run was partly cancelled. It stays in these cases: a commit status
+still points at it; it was run again, and failed, after the newer run had
+finished (a job rerun inside a run that was still going isn't always noticed);
+the commit's statuses can't be read in full; or, when the newer run was partly
+cancelled, two jobs of one run share its name.
 It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in
@@ -1750,10 +1780,11 @@ listed or updated: one in a repo with automatic branch updates switched on, or
 one switched on for itself. A pull request whose forge is out of API budget,
 can't be reached or is still starting isn't counted either, since the row draws
 no `Update branch` while the forge is read-only and the banner says why. A row
-whose `Update branch` an earlier click locked with a reason still draws it, so
-it still counts. One
-switched off for itself, or one a draft or release-please pull request keeps out
-of the automatic update, still counts.
+whose `Update branch` a refusal locked, a conflict say, shows a locked `Retry`
+and no `Update branch`, so it isn't counted or listed until the lock clears.
+`Rebase all` leaves such a row out the same way, with the refusal as its
+reason. One switched off for itself, or one a draft or release-please pull
+request keeps out of the automatic update, still counts.
 
 Pressing it opens a confirm dialog with a tick box for each pull request, all
 ticked. Clear a box to leave that one out. `Update` then updates the ticked ones
