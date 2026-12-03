@@ -166,7 +166,9 @@
     computeRateLimitAlerts,
     type DownForge,
     downForges,
+    type BannerError,
     EarlierDataNotice,
+    ErrorBanner,
     ForgeHealthBar,
     type NoticeForge,
     noticeForges,
@@ -648,6 +650,8 @@
   let noticeList = $state.raw<NoticeForge[]>([]);
   // What the rate limit banner says.
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
+  // What the error banner says, if anything.
+  let errorBanner = $state.raw<BannerError | null>(null);
   // The page's own code reads and measures straight after it says something, so
   // what Svelte has waiting is drawn now. A fault in that is reported, and does
   // not stop the page (#5265).
@@ -9715,37 +9719,17 @@
       renderRateLimitBanner();
     }, 1000);
 
+    // A new object each time, so the banner is drawn anew and said again.
     function showError(message: string, onRetry?: () => void) {
       if (destroyed) return;
-      document.getElementById("error-banner")?.remove();
-      const banner = el("div", "error-banner");
-      banner.id = "error-banner";
-      banner.append(el("span", "error-banner-text", message));
-      if (onRetry) {
-        // A failed read recovers by itself on the next poll; Retry is for
-        // someone who does not want to wait (#3211).
-        const retry = el("button", "error-banner-retry", "Retry");
-        retry.setAttribute("type", "button");
-        retry.addEventListener("click", onRetry);
-        banner.append(retry);
-      }
-      // role="alert" carries an implicit aria-live="assertive" — this
-      // was never actually wired up to announce to a screen reader
-      // before, despite being the one place a failed write to a forge
-      // surfaces.
-      banner.setAttribute("role", "alert");
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      document
-        .querySelector(".filter-bar")
-        ?.parentElement?.insertBefore(
-          banner,
-          document.querySelector(".filter-bar"),
-        );
+      errorBanner = { message, onretry: onRetry };
+      drawNow();
     }
 
     function clearError() {
-      document.getElementById("error-banner")?.remove();
+      if (errorBanner === null) return;
+      errorBanner = null;
+      drawNow();
     }
 
     // ---- queued actions (#680, #714) ----
@@ -10541,6 +10525,7 @@
     ago={relativeTime}
   />
   <RateLimitBanner alerts={rateLimitList} />
+  <ErrorBanner error={errorBanner} />
   <div
     class="filter-bar"
     hidden
