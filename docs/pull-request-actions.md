@@ -38,9 +38,14 @@ the chip: on a pull request behind its base, the chip's label can be the Update
 branch button (below). Merge, Update branch, the Renovate and Dependabot
 rebases, Recreate and Close stay in the pop-up's footer, and a "Behind the base
 branch" block keeps its words without its button. On a phone the chip and
-Cancel share one line under the pills, with no divider, so the chip adds no line
-for the button. A stopped auto-merge draws no chip there, and its Cancel takes
-the line after the divider.
+Cancel share one line under the pills, with no divider, so the chip adds no
+line for the button. Where the card can't give the chip 9rem beside Cancel, as
+at 320px with large text, the chip takes the whole line and Cancel the next
+one. At some sizes in between (390px at 125% text, 430px at 125% to 150%, 600px
+at 125% to 200%) the chip stays on the CI pill's line and only Cancel moves
+down. Cancel is the full width whenever it has a line to itself. A stopped
+auto-merge draws no chip there, and its Cancel takes the line after the
+divider.
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
@@ -980,12 +985,13 @@ so the card is no taller than its content and the divider sits within 16px of
 the pill line, with no band under the action either. A chip takes its own room,
 59px plus the 6px flex gap, and the divider then sits 10px under it (the flex
 gap and the bar's top margin). An armed row has no divider under its chip,
-because Cancel is beside it. The trade-off: when your own tap makes a chip
-appear, the card grows once, downwards, by about that much. Nothing above the
-chip in the card moves and the page keeps its scroll position, the change is
-announced once by the live region, and with reduced motion on there is no
-animation (the card has none to turn off). Clearing the chip shrinks the card
-the same way. `tests/phone-row-status-gap.spec.ts` measures all of it.
+because Cancel is beside it, or on a line under it. The trade-off: when your
+own tap makes a chip appear, the card grows once, downwards, by about that
+much. Nothing above the chip in the card moves and the page keeps its scroll
+position, the change is announced once by the live region, and with reduced
+motion on there is no animation (the card has none to turn off). Clearing the
+chip shrinks the card the same way. `tests/phone-row-status-gap.spec.ts`
+measures all of it.
 
 The server's auto-merge sentences never name a forge. Where one would, it says
 "the forge" and the page swaps in the forge's capability label (GitHub,
