@@ -93,6 +93,28 @@ function fakeObserver() {
 }
 
 describe('createTitleHover', () => {
+  test('watches an element afresh when its text changes', () => {
+    const ro = fakeObserver();
+    const hover = createTitleHover(ro.ctor);
+    const el = box(500, 300);
+    const track = (title: string) =>
+      hover.track(el as unknown as HTMLElement, title);
+    track('Old');
+    let dropped = 0;
+    const had = ro.observed.delete.bind(ro.observed);
+    ro.observed.delete = (t) => {
+      dropped++;
+      return had(t);
+    };
+
+    track('Old');
+    expect(dropped).toBe(0);
+    track('New');
+
+    expect(dropped).toBe(1);
+    expect(ro.observed.has(el)).toBe(true);
+  });
+
   test('sets the full title as an attribute only while truncated', () => {
     const ro = fakeObserver();
     const hover = createTitleHover(ro.ctor);
