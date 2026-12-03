@@ -1,0 +1,164 @@
+package dashboard_test
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// assertFailure checks got against want, whose At is any time since since: the
+// board stamps its reads with the wall clock, as it does staleSince.
+func assertFailure(t *testing.T, since time.Time, want dashboard.ForgeFailure, got *dashboard.ForgeFailure) {
+	t.Helper()
+
+	require.NotNil(t, got)
+	assert.WithinRange(t, got.At, since, time.Now())
+	want.At = got.At
+	assert.Equal(t, want, *got)
+}
+
+// The details behind the banner (#4977): how the last refresh failed, how many
+// in a row have, and when the forge's rows were last read.
+func TestAggregator_AFailedReadSaysHowItFailed(t *testing.T) {
+	t.Parallel()
+
+	src := &answeringBadly{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	readAt := agg.Get().GeneratedAt
+	assert.Nil(t, health(agg.Get(), dashboard.ForgeGitHub).Failure, "a good read has no failure")
+
+	src.set(dashboard.ForgeErrorUnreachable)
+
+	for consecutive := 1; consecutive <= 2; consecutive++ {
+		since := time.Now()
+		agg.Refresh(t.Context())
+		assertFailure(t, since, dashboard.ForgeFailure{
+			Path: dashboard.FetchPathError, Consecutive: consecutive, LastReadAt: &readAt,
+		}, health(agg.Get(), dashboard.ForgeGitHub).Failure)
+	}
+
+	src.set("")
+	agg.Refresh(t.Context())
+	assert.Nil(t, health(agg.Get(), dashboard.ForgeGitHub).Failure, "the next good read removes it")
+}
+
+func TestAggregator_AForgeNeverReadHasNoLastRead(t *testing.T) {
+	t.Parallel()
+
+	agg := dashboard.NewAggregator([]dashboard.Source{failingSource{dashboard.ForgeGitHub, dashboard.ForgeErrorUnreachable}})
+	agg.Refresh(t.Context())
+
+	failure := health(agg.Get(), dashboard.ForgeGitHub).Failure
+	require.NotNil(t, failure)
+	assert.Equal(t, 1, failure.Consecutive)
+	assert.Nil(t, failure.LastReadAt)
+}
+
+// A pass that is held below the threshold still says it missed, and which way.
+func TestAggregator_HeldPassesSayTheyMissedTheDeadlineOrWereSkipped(t *testing.T) {
+	t.Parallel()
+
+	agg, src, timers := slowForge(t)
+	readAt := agg.Get().GeneratedAt
+
+	since := time.Now()
+	missOnce(t, agg, src, timers)
+	missed := health(agg.Get(), dashboard.ForgeGitHub)
+	require.True(t, missed.Reachable)
+	assertFailure(t, since, dashboard.ForgeFailure{
+		Path: dashboard.FetchPathDeadline, Consecutive: 1, LastReadAt: &readAt,
+	}, missed.Failure)
+
+	since = time.Now()
+	agg.Refresh(t.Context())
+	skipped := health(agg.Get(), dashboard.ForgeGitHub)
+	require.True(t, skipped.Reachable)
+	assertFailure(t, since, dashboard.ForgeFailure{
+		Path: dashboard.FetchPathSkipped, Consecutive: 2, LastReadAt: &readAt,
+	}, skipped.Failure)
+
+	agg.Refresh(t.Context())
+	down := health(agg.Get(), dashboard.ForgeGitHub)
+	require.False(t, down.Reachable)
+	require.NotNil(t, down.Failure)
+	assert.Equal(t, 3, down.Failure.Consecutive)
+}
+
+// failsFull is a source whose full reads can be made to fail while its scoped
+// reads go on working.
+type failsFull struct {
+	*fakeRepoRefresherSource
+
+	down atomic.Bool
+}
+
+func (s *failsFull) Fetch(ctx context.Context) dashboard.Result {
+	if s.down.Load() {
+		return dashboard.Result{Health: dashboard.ForgeHealth{
+			Forge: dashboard.ForgeGitHub, ErrorKind: dashboard.ForgeErrorUnreachable,
+		}}
+	}
+
+	return s.fakeRepoRefresherSource.Fetch(ctx)
+}
+
+// A webhook refresh brings the rows up to date, but says nothing about the full
+// refresh, which is still failing.
+func TestAggregator_WebhookRefreshesKeepTheFullRefreshFailure(t *testing.T) {
+	t.Parallel()
+
+	src := &failsFull{fakeRepoRefresherSource: newFakeRepoRefresherSource()}
+	src.setRepo("o/a", nil)
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	src.down.Store(true)
+	agg.Refresh(t.Context())
+
+	require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "a", "o/a"))
+
+	h := health(agg.Get(), dashboard.ForgeGitHub)
+	require.True(t, h.Reachable, "every repository is current again")
+	require.NotNil(t, h.Failure)
+	assert.Equal(t, dashboard.FetchPathError, h.Failure.Path)
+}
+
+// spent is a source whose one read ends with its budget gone.
+type spent struct {
+	resetsAt time.Time
+	calls    atomic.Int32
+}
+
+func (s *spent) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (s *spent) Fetch(context.Context) dashboard.Result {
+	s.calls.Add(1)
+
+	return dashboard.Result{Health: dashboard.ForgeHealth{
+		Forge: dashboard.ForgeGitHub, ErrorKind: dashboard.ForgeErrorRateLimited,
+		RateLimitGraphQL: &dashboard.RateLimit{Limit: 5000, ResetsAt: s.resetsAt},
+	}}
+}
+
+// A pass that doesn't ask has nothing new to say about the failure.
+func TestAggregator_APassThatDoesNotAskKeepsTheFailure(t *testing.T) {
+	t.Parallel()
+
+	timers := newFakeTimers()
+	src := &spent{resetsAt: timers.Now().Add(time.Hour)}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(timers.Now))
+	agg.Refresh(t.Context())
+	first := health(agg.Get(), dashboard.ForgeGitHub).Failure
+	require.NotNil(t, first)
+
+	timers.Advance(time.Minute)
+	agg.Refresh(t.Context())
+
+	require.EqualValues(t, 1, src.calls.Load(), "the spent budget keeps the forge from being asked")
+	assert.Equal(t, first, health(agg.Get(), dashboard.ForgeGitHub).Failure)
+}
