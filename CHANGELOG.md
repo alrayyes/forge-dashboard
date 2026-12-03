@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.149.41](https://github.com/alrayyes/forge-dashboard/compare/v9.149.40...v9.149.41) (2026-12-03)
+
+
+### Bug Fixes
+
+* rerun failures in unfinished branch runs ([#5572](https://github.com/alrayyes/forge-dashboard/issues/5572)) ([1cb4688](https://github.com/alrayyes/forge-dashboard/commit/1cb4688d33ac9660fd939aae57bfbd82663e3ad6)), closes [#5543](https://github.com/alrayyes/forge-dashboard/issues/5543)
+* **web:** follow board updates in the read-only pull request dialog ([#5575](https://github.com/alrayyes/forge-dashboard/issues/5575)) ([6cd2351](https://github.com/alrayyes/forge-dashboard/commit/6cd2351478bfa1294b5e4e3fa76a8962deea7c52))
+
 ## [9.149.40](https://github.com/alrayyes/forge-dashboard/compare/v9.149.39...v9.149.40) (2026-12-03)
 
 
