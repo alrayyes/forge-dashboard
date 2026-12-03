@@ -204,21 +204,26 @@ func (c *Client) settleHeadChecks(ctx context.Context, prs []graphqlPullRequest)
 	read := c.readHeadChecks(ctx, ids)
 	for _, head := range unread {
 		r, ok := read[head.id]
-		if !ok {
-			if n, known := c.headChecks.replaced(head.id, head.counts.runs); known {
-				head.applyReplaced(n)
-			}
-
-			continue
-		}
-		// The checks are read after the counts. Where they have moved on, as
-		// when a rerun starts in between, the answer isn't one of these
-		// counts, so it isn't kept under them.
-		if r.counts == head.counts {
-			c.headChecks.put(head.id, head.counts, r.answer)
-		}
-		head.apply(r.answer)
+		c.settleHead(head, r, ok)
 	}
+}
+
+// settleHead puts a read on its head, and keeps the answer where it can.
+func (c *Client) settleHead(head openHead, r headRead, ok bool) {
+	if !ok {
+		if n, known := c.headChecks.replaced(head.id, head.counts.runs); known {
+			head.applyReplaced(n)
+		}
+
+		return
+	}
+	// The checks are read after the counts. Where they have moved on, as when
+	// a rerun starts in between, the answer isn't one of these counts, so it
+	// isn't kept under them.
+	if r.counts == head.counts {
+		c.headChecks.put(head.id, head.counts, r.answer)
+	}
+	head.apply(r.answer)
 }
 
 // headRead is what a read of a head commit found, and the counts it saw.
