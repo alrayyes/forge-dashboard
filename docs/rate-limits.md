@@ -383,11 +383,12 @@ head would pass GitHub's limit of 500,000 nodes on one query. A head with a
 100 checks asked for in an extra GraphQL query, which covers up to 25 commits.
 A head with both is read once. So a refresh that has 100 such heads to read, as
 the first one after a restart can, sends 4 extra requests, and 101 heads take 5.
-Each query costs the same points as any other GraphQL request.
+Each of these queries costs 1 point, so 100 heads cost 4 points.
 
-The queries are that small because GitHub gives up on larger ones. With about 38
-checks on each head, 25 heads were answered in under 4 seconds and 50 in 7 to 8,
-most queries for 75 failed, and 100 always came back `502` or `504`.
+A query covers 25 commits to leave room before GitHub's time limit. With about 38
+checks on each head, 25 heads were answered in under 4 seconds. 50 were answered
+too, but took 7 to 8 seconds. Most queries for 75 failed, and 100 always came
+back `502` or `504`.
 
 The query asks for the commit's counts too, and its answer is kept only when
 they are the ones the pull request query gave. When they differ, as when a
