@@ -37,6 +37,7 @@
     status,
     stack,
     closeLock,
+    queue,
     ci,
     merge,
     review,
@@ -89,6 +90,7 @@
       {chips}
       {status}
       {closeLock}
+      {queue}
       {ci}
       {merge}
       {review}

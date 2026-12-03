@@ -68,8 +68,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `ForgeHealthBar.svelte` draws the chips and the one live region that says each
   forge's state, whose words are `health-announcement.ts`.
   `UnreachableBanner.svelte` draws the banner for the forges that are down,
-  which `unreachable-banner.ts` picks and words. The earlier-data notice, the
-  rate limit banner and the error banner are still built by the page.
+  which `unreachable-banner.ts` picks and words. `EarlierDataNotice.svelte`
+  draws the notice about marked rows for a forge that banner doesn't cover, told
+  what by `notice-forges.ts`. The rate limit banner and the error banner are
+  still built by the page.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -81,11 +83,14 @@ One Go binary serves all of it. `web/` builds to static files that
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
   page says what it holds, and a row that stays keeps its element. The list
   keeps the focus through a draw: a moved row gets it back, and a row drawn
-  anew in or out of a stack gets it by id or link (`keep-focus.ts`). The page
-  still builds a pull request row's actions, wait chip, queue button and the
-  status block's fix button by hand, anew on every draw, hands them over to be
-  put into the row, and finds the focus on one of them again itself. What a
-  list holds, in order (rows, whole stacks and groups), is worked
+  anew in or out of a stack gets it by id or link (`keep-focus.ts`). The row
+  draws its own queue button (`QueueButton.svelte`) from the words and request
+  the page offers. A row's
+  actions, its wait chip and the status block's fix button are still built by
+  hand in the page, anew on every draw, and handed over to be put into the row.
+  The page finds the focus on one of them again itself, as it does when the
+  queue button and a Cancel take each other's place. What a list
+  holds, in order (rows, whole stacks and groups), is worked
   out by `list-layout.ts`, which also finds the page holding a row, and
   `Stacks.pagesOf` splits it into pages. A group's heading and the note under
   it are `GroupHeading.svelte`, and a stack's list is `StackGroup.svelte`, with

@@ -39,6 +39,15 @@ export const pollingOnlyKeys = (repos: PollingRepo[]): Set<string> =>
 export const pollingFilterHolds = (pressed: boolean, count: number): boolean =>
   pressed && count > 0;
 
+// The rows "Polling only" leaves: all of them while it is off. What the page
+// shows and what it watches live both start here (#5548).
+export const scopeToPolling = <T extends { forge: string; fullName: string }>(
+  rows: T[],
+  pressed: boolean,
+  keys: Set<string>,
+): T[] =>
+  pressed ? rows.filter((r) => keys.has(`${r.forge}:${r.fullName}`)) : rows;
+
 export function pollingOnlyNotice(count: number): string {
   if (count <= 0) return '';
   return count === 1

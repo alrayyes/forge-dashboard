@@ -1,0 +1,44 @@
+/// <reference types="bun" />
+import { afterEach, expect, test } from 'bun:test';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
+import { noticeForges } from './notice-forges';
+
+// What the earlier-data notice is told about each forge it names.
+
+afterEach(resetForgeCapabilities);
+
+test('names each forge by its label, in the order asked', () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+    { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+  ]);
+
+  expect(noticeForges(['github', 'forgejo'], []).map((f) => f.label)).toEqual([
+    'GitHub',
+    'Forgejo',
+  ]);
+});
+
+// The oldest rows on screen are the ones to be careful with.
+test('dates a forge by the oldest of its own hosts', () => {
+  const [forge] = noticeForges(
+    ['forgejo'],
+    [
+      { forge: 'forgejo', staleSince: '2026-01-01T09:00:00Z' },
+      { forge: 'forgejo' },
+      { forge: 'forgejo', staleSince: '2026-01-01T07:00:00Z' },
+      { forge: 'github', staleSince: '2026-01-01T01:00:00Z' },
+    ],
+  );
+
+  expect(forge.staleSince).toBe('2026-01-01T07:00:00Z');
+});
+
+test('leaves a forge with no dated rows undated', () => {
+  const [forge] = noticeForges(['github'], [{ forge: 'github' }]);
+
+  expect(forge.staleSince).toBeUndefined();
+});

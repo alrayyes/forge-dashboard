@@ -224,7 +224,6 @@ test('what the board built last time makes way for what it built now', () => {
   const built = (n: number) => ({
     wait: node(`wait-${n}`),
     actions: [node(`action-${n}`)],
-    queue: node(`queue-${n}`),
     fix: node(`fix-${n}`),
   });
   draw([row(1, { status, built: built(1) })]);
@@ -236,7 +235,6 @@ test('what the board built last time makes way for what it built now', () => {
   expect(classes(one(el, '.wait-slot'))).toEqual(['wait-2']);
   expect(classes(one(el, '.row-action-bar'))).toEqual(['action-2']);
   expect(classes(one(el, '.status-area-fix'))).toEqual(['fix-2']);
-  expect(one(el, '.status-cell').lastElementChild?.className).toBe('queue-2');
   expect(el.querySelector('[class$="-1"]')).toBeNull();
 
   draw([row(1)]);
