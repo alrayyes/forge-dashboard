@@ -274,6 +274,21 @@ leaves it in place. That means a forge can read as reachable again and still
 carry it. A restart or a change of settings rebuilds the aggregator, which
 clears `failure` and the `consecutive` count. The page doesn't show these yet.
 
+While `staleSince` is set the health also says how much of the forge is old.
+`staleSince` is the oldest data on show, so on its own it dates all of it.
+`staleRepoCount` is how many repositories still show an earlier answer (those
+whose own `staleSince` is set), and `freshestReadAt` is when anything of the
+forge last read fine: the later of `staleSince` and the last time a webhook
+refresh read a whole repository. With no such refresh it equals `staleSince`.
+Each webhook refresh that reads a repository lowers the count by one and moves
+`freshestReadAt` on, until none is left and `staleSince` goes with them. After a
+restart the saved rows count as old, one per saved repository. A forge that
+isn't stale has neither fact, and neither has one that only holds rows for a
+slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
+installations fail, the forge still answers and carries `failedInstallations`
+instead, so there is no `staleSince` and no count. The page doesn't show these
+yet.
+
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
 long as the forge was read at least once before. A skipped pass counts too, but

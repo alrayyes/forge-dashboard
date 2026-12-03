@@ -628,6 +628,12 @@ type ForgeHealth struct {
 	// at this time (#922). Absent when the data is current, and for a forge
 	// that has never fetched successfully, which has nothing to show.
 	StaleSince *time.Time `json:"staleSince,omitempty"`
+	// StaleRepoCount is how many of the forge's repos still show an earlier
+	// answer, and FreshestReadAt when anything of it last read fine: the newer
+	// of StaleSince and the last scoped read of a whole repo. Both are set only
+	// while StaleSince is (#4977), worked out from the repos by freshness.
+	StaleRepoCount int        `json:"staleRepoCount,omitempty"`
+	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
 	// Failure is how the last refresh that asked or missed this forge failed,
 	// held rows included. Only a full read that answers removes it, so a forge
 	// made current by webhooks keeps it.

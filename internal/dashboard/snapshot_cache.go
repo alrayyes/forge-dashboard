@@ -66,6 +66,7 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 		return
 	}
 	sortByRecency(snap.PullRequests, snap.Issues)
+	snap.Forges = withFreshness(snap.Forges, snap.Repos, nil)
 	a.snap = snap
 	a.restored.Store(true)
 }

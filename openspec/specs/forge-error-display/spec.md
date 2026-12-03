@@ -157,6 +157,26 @@ neither the field nor the line.
 - **WHEN** a later pass answers in time
 - **THEN** the health carries no `rowsReadAt` and the line is gone
 
+### Requirement: A stale forge says how much of it is old
+
+While a forge's health carries `staleSince`, it SHALL also carry
+`staleRepoCount`, how many of its repositories still show an earlier answer,
+and `freshestReadAt`, the later of `staleSince` and the last read of a whole
+repository since. A forge without `staleSince` SHALL have neither. Neither SHALL
+carry error text.
+
+#### Scenario: Webhooks refresh some repositories while full reads fail
+
+- **WHEN** a forge's full read fails and a webhook refresh then reads one of its
+  three repositories
+- **THEN** its health carries `staleRepoCount` 2 and a `freshestReadAt` after
+  `staleSince`
+
+#### Scenario: Every repository is current again
+
+- **WHEN** the last old repository is read
+- **THEN** `staleSince`, `staleRepoCount` and `freshestReadAt` are all gone
+
 ### Requirement: A person's refresh leaves a slow read running
 
 A refresh a person asked for, including the catch-up when the board is opened
