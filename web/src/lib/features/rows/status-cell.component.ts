@@ -28,6 +28,8 @@ function props(over: Partial<Draw> = {}): Draw {
     close: null,
     renovate: null,
     renovateFix: null,
+    dependabot: null,
+    dependabotFix: null,
     update: null,
     updateFix: null,
     ci: { model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }) },
