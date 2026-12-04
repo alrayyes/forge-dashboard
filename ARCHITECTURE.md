@@ -485,7 +485,10 @@ can't fire a tracking pixel when the dialog opens.
   `gist.githubusercontent.com.evil.example` is refused), fetched with no token (its
   attachment links carry their own signature).
 - A `github.com/user-attachments/...` link in a private repository isn't served
-  unsigned. When the page names the item it sits in, or the comment, the
+  unsigned. This path is built from GitHub's documented behaviour (the
+  rendered HTML carries a signed address) and has not been checked against a
+  real private repository: nobody has recorded that the signed address
+  loads. When the page names the item it sits in, or the comment, the
   server reads that rendered HTML from the GitHub API. A comment's body is a
   different object, read from `/repos/{owner}/{repo}/issues/comments/{id}`;
   the page sends its numeric id, which wins over the item. The saved token is
