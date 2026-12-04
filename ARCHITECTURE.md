@@ -41,8 +41,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
   advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, and (server-side only, not in the API) how its
-  bot logins are spelled and which bot profile pages exist, so
+  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
+  set, `none` when it has no tone, `unknown` when the server has no answer),
+  and (server-side only, not in the API) how its bot logins are spelled and
+  which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
