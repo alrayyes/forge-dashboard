@@ -36,7 +36,9 @@ One Go binary serves all of it. `web/` builds to static files that
   or payload names of either forge. Each adapter also declares how it handles
   every event it is sent (`webhook_events.go`), with the kinds of fact that name
   the rows it reaches. A test fails when a subscribed event has no declaration,
-  and an undeclared delivery is fetched as an unread one and counted.
+  and an undeclared delivery is fetched as an unread one and counted. Review,
+  review thread and comment deliveries are read into facts naming their row;
+  the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
@@ -53,12 +55,15 @@ One Go binary serves all of it. `web/` builds to static files that
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
+  The two log abilities are also answered per check, so a client needn't read
+  them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
+  `no` for an answer the server lacks) and, for a failed job whose list carries
+  no excerpt, `excerptUrl` on each check.
 - **A pull request says whether a run waits for approval** as
   `runAwaitingApproval` (`yes`, `no` or `unknown`, `dashboard.ApprovalWait`),
   read from the forge's rollup for the head commit. `unknown` is sent when the
   rollup was of an earlier commit or was not read, and is never `no`; Forgejo,
   which has no held runs, says `no`. The page reads it, not a capability flag.
-
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -107,6 +112,13 @@ One Go binary serves all of it. `web/` builds to static files that
   one module with one instance. `filters.ts` is now only the compatibility entry
   that re-exports all of this, so callers and tests keep their imports. The rest
   of the bar's controls are still the page's.
+- **The dialog that shows an item's details** is
+  `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
+  `web/src/lib/features/details/`. The image viewer is the first out:
+  `ImageViewer.svelte` owns its own `<dialog>`, the image it shows and where
+  focus goes back to. The dialog catches a plain click on an embedded image
+  (`imageOpener` in `image-viewer.ts` says which link counts) and calls its
+  `show`, and calls its `close` when it closes itself.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

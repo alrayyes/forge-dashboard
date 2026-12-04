@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -170,6 +171,10 @@ func onlyChecksCanBlock(p graphqlPullRequest) bool {
 	return *p.ReviewDecision != "REVIEW_REQUIRED" && *p.ReviewDecision != "CHANGES_REQUESTED"
 }
 
+// errPageCap is a list the settle step stopped reading at maxReportedPages. What
+// it read is a prefix, so neither "reported" nor "missing" can be told from it.
+var errPageCap = errors.New("github: page cap reached")
+
 // requiredVerdict is what the required-check lookup could conclude.
 type requiredVerdict int
 
@@ -253,6 +258,11 @@ func (c *Client) hasUnreportedRequired(ctx context.Context, cand missingRequired
 		return verdictUnreadable, nil
 	}
 	reported, err := c.reportedContexts(ctx, cand.owner, cand.name, cand.headOid)
+	if errors.Is(err, errPageCap) {
+		// Unknown, like a lookup that failed: the rollup stands and the commit
+		// is never marked complete.
+		return verdictKeepRollup, nil
+	}
 	if err != nil {
 		slog.Warn("github required-check lookup failed", "forge", dashboard.ForgeGitHub, "error", err)
 
@@ -352,9 +362,12 @@ func (c *Client) addReportedRuns(ctx context.Context, owner, name, sha string, r
 	runsPath := fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha)
 	runOpts := &ghsdk.ListCheckRunsOptions{}
 	runOpts.PerPage = perPage
-	for opts := runOpts; ; {
-		slog.Debug("github request", "method", http.MethodGet, "url", runsPath, "page", opts.Page)
-		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, opts)
+	for pages := 0; ; pages++ {
+		if pages == maxReportedPages {
+			return c.pageCapReached(owner, name, sha, runsPath)
+		}
+		slog.Debug("github request", "method", http.MethodGet, "url", runsPath, "page", runOpts.Page)
+		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, runOpts)
 		if err != nil {
 			return asClientError(c.restError(ctx, http.MethodGet, runsPath, err))
 		}
@@ -374,15 +387,29 @@ func (c *Client) addReportedRuns(ctx context.Context, owner, name, sha string, r
 
 			return nil
 		}
-		opts.Page = resp.NextPage
+		runOpts.Page = resp.NextPage
 	}
+}
+
+// pageCapReached logs, at debug, which commit and endpoint ran past
+// maxReportedPages, and returns the error that makes the answer unknown. It
+// logs only what the caller knows: no token, no response text.
+func (c *Client) pageCapReached(owner, name, sha, path string) error {
+	c.logger().Debug("github page cap reached, required checks stay unknown",
+		"repo", owner+"/"+name, "sha", sha, "url", path, "maxPages", maxReportedPages)
+
+	return errPageCap
 }
 
 // addReportedStatuses marks every commit status that has left pending as
 // reported.
 func (c *Client) addReportedStatuses(ctx context.Context, owner, name, sha string, reported map[string]bool) error {
 	statusPath := fmt.Sprintf("/repos/%s/%s/commits/%s/status", owner, name, sha)
-	for opts := (&ghsdk.ListOptions{PerPage: perPage}); ; {
+	opts := &ghsdk.ListOptions{PerPage: perPage}
+	for pages := 0; ; pages++ {
+		if pages == maxReportedPages {
+			return c.pageCapReached(owner, name, sha, statusPath)
+		}
 		slog.Debug("github request", "method", http.MethodGet, "url", statusPath, "page", opts.Page)
 		combined, resp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, opts)
 		if err != nil {
