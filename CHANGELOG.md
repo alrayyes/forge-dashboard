@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.161.0](https://github.com/alrayyes/forge-dashboard/compare/v9.160.0...v9.161.0) (2026-12-04)
+
+
+### Features
+
+* **webhooks:** read reviews and comments into facts naming their row ([#5691](https://github.com/alrayyes/forge-dashboard/issues/5691)) ([8b86f8e](https://github.com/alrayyes/forge-dashboard/commit/8b86f8e88d5fe1abd884c7f311f07a352ba7de26))
+
 ## [9.160.0](https://github.com/alrayyes/forge-dashboard/compare/v9.159.0...v9.160.0) (2026-12-04)
 
 
