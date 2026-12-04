@@ -22,7 +22,7 @@ func serverApp(d *api.Deps) {
 }
 
 func savedApp() settingspkg.GitHubApp {
-	return settingspkg.GitHubApp{
+	return settingspkg.GitHubApp{ //nolint:gosec // fake values the test looks for in the answer
 		ID: 222, ClientID: "Iv1.saved", Slug: "saved-app", Name: "Saved app", Owner: "octo",
 		ClientSecret: "CLIENT-SECRET-VALUE", PrivateKeyPEM: "PRIVATE-KEY-VALUE", WebhookSecret: "WEBHOOK-SECRET-VALUE",
 	}

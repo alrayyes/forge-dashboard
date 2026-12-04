@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -86,7 +87,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 
 	saved, found, err := deps.SettingsStore.GitHubApp(r.Context())
 	if err != nil {
-		return GitHubAppStatus{}, err
+		return GitHubAppStatus{}, fmt.Errorf("read the saved GitHub App: %w", err)
 	}
 
 	var server *GitHubApp

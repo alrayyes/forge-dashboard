@@ -12,7 +12,7 @@ import (
 )
 
 func sampleApp() settings.GitHubApp {
-	return settings.GitHubApp{
+	return settings.GitHubApp{ //nolint:gosec // fake values the test looks for in the store
 		ID: 4242, ClientID: "Iv1.public", Slug: "my-board", Name: "My board", Owner: "octo",
 		ClientSecret:  "client-secret-VALUE",
 		PrivateKeyPEM: "-----BEGIN RSA PRIVATE KEY-----\nKEY-BODY-VALUE\n-----END RSA PRIVATE KEY-----\n",
