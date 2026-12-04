@@ -9,14 +9,9 @@ import type { Schema } from './data/api.js';
 // (components.schemas.ForgeCapabilities, which describes each field).
 export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 
-export type ForgeFlag =
-  | 'approvalGatedRuns'
-  | 'autoMergeHeldByApp';
+export type ForgeFlag = 'approvalGatedRuns' | 'autoMergeHeldByApp';
 
-const FLAGS: ForgeFlag[] = [
-  'approvalGatedRuns',
-  'autoMergeHeldByApp',
-];
+const FLAGS: ForgeFlag[] = ['approvalGatedRuns', 'autoMergeHeldByApp'];
 
 // The flags of the two shipped forges, so a page that asks before the first
 // read behaves as it will after it. tests/generated/forge-capabilities.json

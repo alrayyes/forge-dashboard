@@ -117,10 +117,7 @@ describe('forgeCan', () => {
     ) as { forges: Record<string, Record<string, unknown>> };
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
-      for (const flag of [
-        'approvalGatedRuns',
-        'autoMergeHeldByApp',
-      ] as const) {
+      for (const flag of ['approvalGatedRuns', 'autoMergeHeldByApp'] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
@@ -185,15 +182,15 @@ describe('forgeCan', () => {
     expect(forgeCan(undefined, 'autoMergeHeldByApp')).toBe(false);
   });
 
-  test('a registered third forge says whether it serves a running log', () => {
+  test('a registered third forge says whether the app holds its auto-merge', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-      { forge: 'other', capabilities: { servesRunningLog: false } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
+      { forge: 'other', capabilities: { autoMergeHeldByApp: false } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
-    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('other', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 
   test('a read teaches the flags a forge sent', () => {
@@ -202,7 +199,7 @@ describe('forgeCan', () => {
     ]);
 
     expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
-    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 });
 
