@@ -198,6 +198,7 @@ const singleUserSpecs = [
   '**/stale-data-notice.spec.ts',
   '**/startup-banner.spec.ts',
   '**/stream-after-first-poll.spec.ts',
+  '**/stream-subject-events.spec.ts',
   '**/title-hover-text.spec.ts',
   '**/unreachable-forge.spec.ts',
   '**/unreachable-age-tick.spec.ts',

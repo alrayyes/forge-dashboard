@@ -2,7 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import { createDashboardFeed, type FeedEnv } from './dashboard-feed';
 
-type Snapshot = { n: number };
+type Snapshot = {
+  n: number;
+  pullRequests?: { forge: string; repo: string; number: number; t?: string }[];
+};
 
 class FakeSource {
   static CLOSED = 2;
@@ -11,6 +14,13 @@ class FakeSource {
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
+  listeners = new Map<string, (e: { data: string }) => void>();
+  addEventListener(name: string, fn: (e: { data: string }) => void) {
+    this.listeners.set(name, fn);
+  }
+  emit(name: string, data: unknown) {
+    this.listeners.get(name)?.({ data: JSON.stringify(data) });
+  }
   constructor(readonly url: string) {}
   close() {
     this.closed = true;
@@ -114,6 +124,7 @@ function harness(opts: { noEventSource?: boolean } = {}) {
     applied,
     failures,
     sources,
+    listenerNames: (i: number) => [...sources[i].listeners.keys()],
     timers,
     answer,
     refuse,
@@ -303,6 +314,103 @@ describe('the stream', () => {
     h.sources[0].onmessage?.({ data: 'not json' });
     h.sources[0].onmessage?.({ data: '{"n":5}' });
     expect(h.applied.slice(1)).toEqual([[{ n: 5 }, undefined, undefined]]);
+  });
+
+  const pr = (number: number, t = 'a') => ({
+    forge: 'f',
+    repo: 'o/r',
+    number,
+    t,
+  });
+
+  test('after the first whole snapshot, the stream is applied by subject', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({ n: 1, pullRequests: [pr(1), pr(2)] });
+    const source = h.sources[0];
+    source.onmessage?.({
+      data: JSON.stringify({ n: 2, pullRequests: [pr(1)] }),
+    });
+    expect(h.applied).toHaveLength(2);
+    source.emit('subject', {
+      kind: 'pullRequest',
+      forge: 'f',
+      repo: 'o/r',
+      number: 1,
+      removed: false,
+      pullRequest: pr(1, 'b'),
+    });
+    expect(h.applied).toHaveLength(3);
+    expect(h.applied[2][0]).toEqual({ n: 2, pullRequests: [pr(1, 'b')] });
+    source.emit('subject', {
+      kind: 'pullRequest',
+      forge: 'f',
+      repo: 'o/r',
+      number: 1,
+      removed: true,
+    });
+    expect(h.applied[3][0]).toEqual({ n: 2, pullRequests: [] });
+    // Once the connection names its changes, its whole snapshots no longer
+    // redraw the page.
+    source.onmessage?.({
+      data: JSON.stringify({ n: 3, pullRequests: [pr(9)] }),
+    });
+    expect(h.applied).toHaveLength(4);
+  });
+
+  test('a board event replaces the facts and keeps the rows', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({ n: 1, pullRequests: [pr(1)] });
+    h.sources[0].emit('board', { openIssueCount: 4 });
+    expect(h.applied[1][0]).toMatchObject({
+      pullRequests: [pr(1)],
+      openIssueCount: 4,
+    });
+  });
+
+  test('a malformed or unknown event is ignored', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({ n: 1 });
+    h.sources[0].listeners.get('subject')?.({ data: 'not json' });
+    h.sources[0].emit('subject', {
+      kind: 'discussion',
+      forge: 'f',
+      removed: false,
+    });
+    h.sources[0].emit('subject', null);
+    expect(h.listenerNames(0)).toEqual(['subject', 'board']);
+    expect(h.applied).toHaveLength(1);
+  });
+
+  test('events apply to the newest snapshot, however it arrived', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({ n: 1, pullRequests: [pr(1)] });
+    await h.toNextPoll();
+    await h.answer({ n: 2, pullRequests: [pr(1), pr(2)] });
+    h.sources[0].emit('subject', {
+      kind: 'pullRequest',
+      forge: 'f',
+      repo: 'o/r',
+      number: 2,
+      removed: true,
+    });
+    expect(h.applied[2][0]).toEqual({ n: 2, pullRequests: [pr(1)] });
+  });
+
+  test('a new connection starts from a whole snapshot again', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer({ n: 1 });
+    h.sources[0].emit('board', { n: 2 });
+    h.sources[0].onmessage?.({ data: '{"n":9}' });
+    h.sources[0].fail();
+    await h.advance(2000);
+    h.sources[1].onmessage?.({ data: '{"n":3}' });
+    expect(h.applied.map((a) => a[0].n)).toEqual([1, 2, 3]);
+    expect(h.sources[1].listeners.size).toBe(2);
   });
 
   test('a closed stream is reopened after a growing wait, five times at most', async () => {
