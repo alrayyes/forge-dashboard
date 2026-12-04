@@ -1,5 +1,23 @@
 # Changelog
 
+## [9.162.0](https://github.com/alrayyes/forge-dashboard/compare/v9.161.2...v9.162.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send a brand mark slug with each forge's capabilities ([#5723](https://github.com/alrayyes/forge-dashboard/issues/5723)) ([f3fb702](https://github.com/alrayyes/forge-dashboard/commit/f3fb70242a7ac62cb39bafe8ba4437d01515f83f)), closes [#5698](https://github.com/alrayyes/forge-dashboard/issues/5698)
+* **api:** send a pull request's web address with its details ([#5726](https://github.com/alrayyes/forge-dashboard/issues/5726)) ([c4383f4](https://github.com/alrayyes/forge-dashboard/commit/c4383f4ac2293c90c5d39554939f5e50dee7a530))
+* **api:** send request budgets as a list of named budgets ([#5733](https://github.com/alrayyes/forge-dashboard/issues/5733)) ([a1d362a](https://github.com/alrayyes/forge-dashboard/commit/a1d362ac5bf10492152bfc2e2beccd6733e83729))
+* **api:** send who manages auto-merge with each pull request ([#5722](https://github.com/alrayyes/forge-dashboard/issues/5722)) ([799ffc7](https://github.com/alrayyes/forge-dashboard/commit/799ffc7ddab8609a00e0ff81edc97b370da6cd62))
+* **dashboard:** compare a push's tip with the next read ([#5732](https://github.com/alrayyes/forge-dashboard/issues/5732)) ([61fac9e](https://github.com/alrayyes/forge-dashboard/commit/61fac9e9ea6930c0ea335dbeb3727498c60dbcab))
+
+## [9.161.2](https://github.com/alrayyes/forge-dashboard/compare/v9.161.1...v9.161.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** focus the image viewer's Close button once it is drawn ([#5710](https://github.com/alrayyes/forge-dashboard/issues/5710)) ([2683eed](https://github.com/alrayyes/forge-dashboard/commit/2683eed777450666b5280f90925fe2b79e16d89b))
+
 ## [9.161.1](https://github.com/alrayyes/forge-dashboard/compare/v9.161.0...v9.161.1) (2026-12-04)
 
 

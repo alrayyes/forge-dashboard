@@ -43,6 +43,7 @@
       "headSha": "",
       "empty": false,
       "autoMergeEnabled": true,
+      "autoMergeManager": "forge",
       "baseRequiresUpToDate": false,
       "kind": "regular",
       "allowedActions": [
@@ -124,6 +125,7 @@
       "headSha": "",
       "empty": false,
       "autoMergeEnabled": true,
+      "autoMergeManager": "forge",
       "baseRequiresUpToDate": true,
       "kind": "regular",
       "allowedActions": [

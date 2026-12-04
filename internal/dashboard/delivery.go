@@ -57,6 +57,11 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 			forgetter.Forget(f)
 		}
 	}
+	for _, f := range c.Facts {
+		if comparedOnly(f.Kind) {
+			a.Report(f)
+		}
+	}
 	if len(c.Facts) == 0 {
 		return false
 	}
