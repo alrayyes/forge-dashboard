@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -57,5 +58,10 @@ func (h ForgeHealth) MarshalJSON() ([]byte, error) {
 
 	h.RateLimits = RateLimitBudgets(h)
 
-	return json.Marshal(plain(h))
+	b, err := json.Marshal(plain(h))
+	if err != nil {
+		return nil, fmt.Errorf("marshal forge health: %w", err)
+	}
+
+	return b, nil
 }
