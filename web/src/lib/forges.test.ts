@@ -457,6 +457,29 @@ describe('forgeLabelOf and forgeToneClassOf', () => {
     },
   );
 
+  test('before any read, no forge has a tone, the shipped ones included', () => {
+    expect(forgeToneClassOf('github')).toBe('');
+    expect(forgeToneClassOf('forgejo')).toBe('');
+  });
+
+  test('github sent as orange is orange, so its id decides nothing', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { badgeTone: 'orange' } },
+      { forge: 'forgejo', capabilities: { badgeTone: 'slate' } },
+    ]);
+
+    expect(forgeToneClassOf('github')).toBe('tone-orange');
+    expect(forgeToneClassOf('forgejo')).toBe('tone-slate');
+  });
+
+  test('github sent as none is neutral', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { badgeTone: 'none' } },
+    ]);
+
+    expect(forgeToneClassOf('github')).toBe('');
+  });
+
   test('a later read replaces the tone', () => {
     registerForgeCapabilities([
       { forge: 'gitea', capabilities: { badgeTone: 'slate' } },
