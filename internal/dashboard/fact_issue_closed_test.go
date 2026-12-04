@@ -65,8 +65,9 @@ func boardIssueNumbers(snap dashboard.Snapshot) []int {
 	return out
 }
 
-func issueFact(kind dashboard.FactKind, number int) dashboard.Fact {
-	return dashboard.Fact{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number}
+// issueFact is a fact about the first issue.
+func issueFact(kind dashboard.FactKind) dashboard.Fact {
+	return dashboard.Fact{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1}
 }
 
 func TestAggregator_Report_IssueClosed(t *testing.T) {
@@ -82,7 +83,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
 
-		fetch := agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		fetch := agg.Report(issueFact(dashboard.FactIssueClosed))
 
 		assert.Equal(t, []int{2}, boardIssueNumbers(agg.Get()))
 		assert.Equal(t, []dashboard.Item{{Kind: dashboard.ItemPullRequest, Repo: "o/r", Number: 7}}, fetch)
@@ -94,7 +95,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		src.list(1, 2)
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 
 		agg.Refresh(t.Context())
 
@@ -107,7 +108,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		src.list(1, 2)
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 
 		require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "r", "o/r"))
 
@@ -120,7 +121,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		src.list(1, 2)
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 		src.list(2)
 		agg.Refresh(t.Context())
 
@@ -136,9 +137,9 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		src.list(1, 2)
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 
-		agg.Report(issueFact(dashboard.FactIssueReopened, 1))
+		agg.Report(issueFact(dashboard.FactIssueReopened))
 		agg.Refresh(t.Context())
 
 		assert.Equal(t, []int{1, 2}, boardIssueNumbers(agg.Get()))
@@ -151,7 +152,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
 
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 
 		assert.Equal(t, []int{5}, numbers(agg.Get()))
 	})
@@ -162,7 +163,7 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		src.list(1, 2)
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
-		agg.Report(issueFact(dashboard.FactIssueClosed, 1))
+		agg.Report(issueFact(dashboard.FactIssueClosed))
 		src.mu.Lock()
 		src.issuesFail = true
 		src.mu.Unlock()

@@ -62,9 +62,9 @@ type webhookBody struct {
 }
 
 // WebhookChange reads what a push, release, Dependabot alert, branch rule,
-// workflow run, pull request, issue or repository delivery moved. It reports false for every other delivery. The
-// kind comes from the body's own keys: the signature covers the body, not the
-// event header.
+// workflow run, pull request, issue or repository delivery moved. It reports
+// false for every other delivery. The kind comes from the body's own keys: the
+// signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
 	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
@@ -83,9 +83,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Ruleset != nil:
 		p.Ruleset.addTo(&c)
 	case p.Ref != "" && p.Before != "" && p.After != "":
-		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
-			addFact(&c, dashboard.FactPush, branch, "")
-		}
+		p.addPush(&c)
 	case p.addItem(&c):
 	case relists(p.Action, body):
 		c.Relisted = true
@@ -94,6 +92,13 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 
 	return c, true
+}
+
+// addPush records a push to a branch, and nothing for one to a tag.
+func (p *webhookBody) addPush(c *dashboard.RepoChange) {
+	if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
+		addFact(c, dashboard.FactPush, branch, "")
+	}
 }
 
 func addFact(c *dashboard.RepoChange, kind dashboard.FactKind, branch, commit string) {
@@ -167,36 +172,51 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return false
 	}
+	var kind dashboard.FactKind
+	var number int
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
-		kind := dashboard.FactPullRequestChanged
-		switch {
-		case p.Action == "closed" && p.PullRequest.Merged != nil && !*p.PullRequest.Merged:
-			kind = dashboard.FactPullRequestClosed
-		case p.Action == "closed":
-			kind = dashboard.FactPullRequestMerged
-		case p.Action == "reopened":
-			kind = dashboard.FactPullRequestReopened
-		case !slices.Contains(pullRequestActions, p.Action):
-			return false
-		}
-		addNumbered(c, kind, p.PullRequest.Number)
+		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
 	case p.Issue != nil && p.Issue.Number > 0:
-		kind := dashboard.FactIssueChanged
-		switch {
-		case p.Action == "closed", p.Action == "deleted", p.Action == "transferred":
-			kind = dashboard.FactIssueClosed
-		case p.Action == "reopened":
-			kind = dashboard.FactIssueReopened
-		case !slices.Contains(issueActions, p.Action):
-			return false
-		}
-		addNumbered(c, kind, p.Issue.Number)
-	default:
+		number, kind = p.Issue.Number, issueKind(p.Action)
+	}
+	if kind == "" {
 		return false
 	}
+	addNumbered(c, kind, number)
 
 	return true
+}
+
+// pullRequestKind is what an action did to a pull request, empty for one
+// nothing declares.
+func pullRequestKind(action string, merged *bool) dashboard.FactKind {
+	switch {
+	case action == "closed" && merged != nil && !*merged:
+		return dashboard.FactPullRequestClosed
+	case action == "closed":
+		return dashboard.FactPullRequestMerged
+	case action == "reopened":
+		return dashboard.FactPullRequestReopened
+	case slices.Contains(pullRequestActions, action):
+		return dashboard.FactPullRequestChanged
+	}
+
+	return ""
+}
+
+// issueKind is what an action did to an issue, empty for one nothing declares.
+func issueKind(action string) dashboard.FactKind {
+	switch {
+	case action == "closed", action == "deleted", action == "transferred":
+		return dashboard.FactIssueClosed
+	case action == "reopened":
+		return dashboard.FactIssueReopened
+	case slices.Contains(issueActions, action):
+		return dashboard.FactIssueChanged
+	}
+
+	return ""
 }
 
 func addNumbered(c *dashboard.RepoChange, kind dashboard.FactKind, number int) {
