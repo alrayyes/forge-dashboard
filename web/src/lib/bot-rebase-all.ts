@@ -4,6 +4,7 @@
 
 import { type AllowedAction, findAction } from './allowed-actions';
 import { isFailing } from './filters';
+import { dependabotBlockedReason } from './forge-lock';
 
 export type RebaseRow = {
   forge: string;
@@ -43,8 +44,6 @@ export type RebasePlan<T extends RebaseRow> = {
 };
 
 type PlanOptions<T extends RebaseRow> = {
-  // Why Dependabot commands are refused on a forge kind, or nothing.
-  blockedReason: (forge: string) => string | undefined;
   // A request already made and waiting on the next snapshot.
   requested?: (item: T) => boolean;
   // A refusal locked the row's rebase: the reason it gave, else nothing. The
@@ -71,7 +70,7 @@ function noBotReason(item: RebaseRow): string {
 
 export function rebaseAllPlan<T extends RebaseRow>(
   items: readonly T[],
-  { blockedReason, requested, locked }: PlanOptions<T>,
+  { requested, locked }: PlanOptions<T> = {},
 ): RebasePlan<T> {
   const eligible: Eligible<T>[] = [];
   const leftOut: LeftOut<T>[] = [];
@@ -93,16 +92,13 @@ export function rebaseAllPlan<T extends RebaseRow>(
     }
     const bot = botFor(item);
     if (!bot) {
+      // A Dependabot row on a credential that can't send commands is listed
+      // blocked; its reason is also said once in the summary.
+      const unavailable = dependabotBlockedReason(item);
+      if (unavailable && !blockedReasons.includes(unavailable))
+        blockedReasons.push(unavailable);
       leftOut.push({ item, reason: noBotReason(item) });
       continue;
-    }
-    if (bot === 'dependabot') {
-      const reason = blockedReason(item.forge);
-      if (reason) {
-        if (!blockedReasons.includes(reason)) blockedReasons.push(reason);
-        leftOut.push({ item, reason });
-        continue;
-      }
     }
     eligible.push({ item, bot });
   }
