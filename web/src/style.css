@@ -4951,6 +4951,16 @@ button.pipeline-check-link:disabled {
   padding-top: 12px;
   border-top: 1px solid var(--border-strong);
 }
+.stack-group > .stack-label {
+  display: block;
+  grid-column: 1 / -1;
+  padding: 6px 12px 2px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
 .stack-member {
   list-style: none;
   margin-left: calc(var(--stack-depth, 0) * 18px);

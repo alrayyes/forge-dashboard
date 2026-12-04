@@ -57,13 +57,14 @@ test('a stack is a list named by its size, with a row in each item', () => {
     'Stack of 3 pull requests, from #1',
   );
   expect([...drawn.children].map((li) => li.className)).toEqual([
+    'stack-label',
     'stack-member',
     'stack-member',
     'stack-member',
   ]);
   expect(numbers(drawn)).toEqual(['1', '2', '3']);
   // The row is all there is in its item.
-  for (const li of drawn.children) {
+  for (const li of drawn.querySelectorAll('.stack-member')) {
     expect(li.children).toHaveLength(1);
     expect(li.firstElementChild?.classList).toContain('row');
     expect(li.textContent).toBe(li.firstElementChild?.textContent);
@@ -147,4 +148,25 @@ test('two stacks listed one after the other are each named by their bottom pull 
     'Stack of 2 pull requests, from #1',
     'Stack of 2 pull requests, from #5',
   ]);
+});
+
+test('the group opens with a visible "Stack of N" label that is not read twice', () => {
+  const { list, draw } = setup();
+
+  draw(stack(member(1), member(2)), stack(member(5), member(6), member(7)));
+
+  const labels = [...list.querySelectorAll('ul.stack-group > .stack-label')];
+  expect(labels.map((l) => l.textContent)).toEqual([
+    'Stack of 2',
+    'Stack of 3',
+  ]);
+  // The list's own name says it for a screen reader, so the label is hidden.
+  for (const label of labels) {
+    expect(label.getAttribute('aria-hidden')).toBe('true');
+  }
+  expect(
+    [...list.querySelectorAll('ul.stack-group')].map(
+      (ul) => ul.firstElementChild?.className,
+    ),
+  ).toEqual(['stack-label', 'stack-label']);
 });

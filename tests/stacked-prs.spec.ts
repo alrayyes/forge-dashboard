@@ -145,7 +145,7 @@ test.describe('stacked pull requests (#861)', () => {
     const group = page.locator('#pr-rows ul.stack-group');
     await expect(group).toHaveCount(1);
     await expect(group).toHaveAttribute('aria-label', /Stack of 3/);
-    await expect(group.locator('> li')).toHaveCount(3);
+    await expect(group.locator('> li.stack-member')).toHaveCount(3);
     await expect(page.locator('#pr-rows [role="tree"]')).toHaveCount(0);
   });
 
@@ -267,15 +267,23 @@ const TWO = [
   }),
   pr(20, {
     title: 'Second stack bottom',
-    stack: { position: 1, size: 2 },
+    stack: { position: 1, size: 3 },
     stackChildren: [21],
   }),
   pr(21, {
-    title: 'Second stack top',
-    stack: { position: 2, size: 2 },
+    title: 'Second stack middle',
+    stack: { position: 2, size: 3 },
     stackedOn: { number: 20, url: 'https://example.com/20' },
+    stackChildren: [22],
     baseBranch: 'branch-20',
     allowedActions: blockedMerge(20),
+  }),
+  pr(22, {
+    title: 'Second stack top',
+    stack: { position: 3, size: 3 },
+    stackedOn: { number: 21, url: 'https://example.com/21' },
+    baseBranch: 'branch-21',
+    allowedActions: blockedMerge(21),
   }),
 ];
 
@@ -284,49 +292,72 @@ test.describe('two stacks under each other (#5737)', () => {
     ['desktop', { width: 1280, height: 900 }],
     ['phone', { width: 390, height: 844 }],
   ] as const) {
-    test(`each stack is its own labelled group, set apart by a gap and a rule, at ${name}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(size);
-      await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-        route.abort(),
-      );
-      await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ allowBotPrUpdates: false }),
-        }),
-      );
-      await page.route('**/api/v1/dashboard*', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: TWO,
-            issues: [],
-            repos: [],
-            hiddenDrafts: 0,
-          }),
-        }),
-      );
-      await page.goto('/pull-requests.html');
-      await expect(page.locator('#pr-rows .row')).toHaveCount(TWO.length);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test.describe(`${name}, ${colorScheme}`, () => {
+        test.use({ colorScheme });
+        test(`each stack is its own labelled group, set apart by a gap and a rule`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(size);
+          await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+            route.abort(),
+          );
+          await page.route(
+            '**/api/v1/settings/bot-pr-updates',
+            (route: Route) =>
+              route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ allowBotPrUpdates: false }),
+              }),
+          );
+          await page.route('**/api/v1/dashboard*', (route: Route) =>
+            route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                generatedAt: new Date().toISOString(),
+                forges: [forgeHealth('github')],
+                pullRequests: TWO,
+                issues: [],
+                repos: [],
+                hiddenDrafts: 0,
+              }),
+            }),
+          );
+          await page.goto('/pull-requests.html');
+          await expect(page.locator('#pr-rows .row')).toHaveCount(TWO.length);
 
-      const groups = page.locator('#pr-rows ul.stack-group');
-      await expect(groups).toHaveCount(2);
-      await expect(groups.nth(0)).toHaveAttribute('aria-label', /from #10$/);
-      await expect(groups.nth(1)).toHaveAttribute('aria-label', /from #20$/);
-      await expect(groups.nth(1)).toHaveCSS('border-top-style', 'solid');
-      await expect(groups.nth(1)).toHaveCSS('margin-top', '12px');
-      await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
+          const groups = page.locator('#pr-rows ul.stack-group');
+          await expect(groups).toHaveCount(2);
+          await expect(groups.nth(0)).toHaveAttribute(
+            'aria-label',
+            /from #10$/,
+          );
+          await expect(groups.nth(1)).toHaveAttribute(
+            'aria-label',
+            /from #20$/,
+          );
+          await expect(groups.nth(1)).toHaveCSS('border-top-style', 'solid');
+          await expect(groups.nth(1)).toHaveCSS('margin-top', '12px');
+          // A visible label opens each group, read once: the list carries the
+          // name, the label is hidden from a screen reader.
+          const labels = page.locator('#pr-rows ul.stack-group > .stack-label');
+          await expect(labels).toHaveText(['Stack of 2', 'Stack of 3']);
+          await expect(labels.first()).toBeVisible();
+          await expect(labels.first()).toHaveAttribute('aria-hidden', 'true');
+          await expect(groups.nth(1)).toHaveAttribute(
+            'aria-label',
+            'Stack of 3 pull requests, from #20',
+          );
+          await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
 
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
-    });
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      });
+    }
   }
 });
