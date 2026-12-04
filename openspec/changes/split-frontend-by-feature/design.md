@@ -51,8 +51,9 @@ type imports are erased. A change to `api/` runs the web checks.
   navigation counts keep their own feeds.
 - `initDashboard` goes by pieces, each a module that has no page in it.
   WebMCP registration is the first (`registerWebMCPTools`); the late drafts
-  choice and the time zone redraw are next (`page-subscriptions.ts`). The name
-  is gone when the last piece is out.
+  choice and the time zone redraw are next (`page-subscriptions.ts`), then the
+  "/" key for the title search (`title-search-shortcut.ts`). The name is gone
+  when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
@@ -120,6 +121,16 @@ so a global rule of the same specificity that used to come later and win now
 loses. Before a rule moves, check that no later rule of its specificity matches
 the same element and sets the same property. The Repository cell's rules had
 none.
+
+### The details dialog
+
+It splits into `features/details`: header, description, comments and image
+viewer, one part to a pull request. The image viewer goes first, as it shares no
+state with the rest. The dialog catches a plain click on an embedded image and
+hands the link to the viewer, which owns its own `<dialog>`, the image it shows
+and the focus it gives back on close; the dialog calls its `close` when it
+closes itself, as the viewer must not outlive it. A modified click keeps the
+link's own behaviour. The styles move with the markup.
 
 ### Banners and forge health
 
