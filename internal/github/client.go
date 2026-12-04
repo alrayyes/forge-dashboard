@@ -49,6 +49,16 @@ const defaultBaseURL = "https://api.github.com"
 // calls. 100 is GitHub's maximum.
 const perPage = 100
 
+// maxReportedPages bounds the pages of check runs, and again of commit
+// statuses, that the required-check settle step follows for one commit. It runs
+// on every refresh of a blocked pull request and holds that row until it ends,
+// so a commit that thousands of checks report on (a huge matrix, or an
+// integration that posts a status per file) must not cost a request per page
+// for ever. At perPage results a page that is 1,000 runs and 1,000 statuses,
+// well past what a real pipeline reports. Past the cap the answer is unknown:
+// the rollup stands and the commit is never marked complete.
+const maxReportedPages = 10
+
 // itemsPerRepo bounds how many open pull requests/issues/labels the
 // GraphQL query fetches per repository in one page. A repo with more open
 // pull requests than this undercounts them rather than paginating a second,
