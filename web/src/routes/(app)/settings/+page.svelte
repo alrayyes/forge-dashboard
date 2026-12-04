@@ -1458,13 +1458,8 @@
     .card .hint a {
       color: var(--accent);
     }
-    /* Same segmented-control visual as index.html's forge filter
-       (.forge-segmented in style.css) but self-contained rather than
-       reused: that class's hidden-input positioning rule is
-       deliberately scoped to .filter-bar .forge-segmented (see its own
-       comment there on a real specificity bug that scoping fixed), so
-       reusing it bare here would leave the radio itself visible instead
-       of hidden behind the pill. */
+    /* A segmented control: real radio inputs hidden behind the pill, so
+       keyboard use and screen readers come from the browser. */
     .theme-segmented {
       display: inline-flex;
       border: 1px solid var(--border-strong);

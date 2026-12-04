@@ -174,6 +174,9 @@ See [Main branches](docs/main-branches.md#forgejo-advisories).
   account over OAuth.
 - [Configuration](docs/configuration.md): every environment variable, how repositories
   are discovered and the GitHub App option.
+- [Set up a GitHub App](docs/github-app.md): create the App, set every
+  permission and variable, connect it, rotate its secrets and fix what goes
+  wrong.
 - [Running it](docs/running.md): building and starting the app, and running the
   Docker image with its health check.
 - [Deployment](docs/deployment.md): where the project's own instance runs.
