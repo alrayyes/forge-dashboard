@@ -147,7 +147,7 @@ func TestContract_PullRequestsCarryRunAwaitingApproval(t *testing.T) {
 		for _, w := range doc.Components.Schemas["ApprovalWait"].Value.Enum {
 			words = append(words, w.(string))
 		}
-		assert.ElementsMatch(t, []string{"yes", "no", "unknown"}, words)
+		assert.ElementsMatch(t, []string{"waiting", "not_waiting", "unknown"}, words)
 	})
 	t.Run("every pull request in the response has it", func(t *testing.T) {
 		t.Parallel()
@@ -163,7 +163,7 @@ func TestContract_PullRequestsCarryRunAwaitingApproval(t *testing.T) {
 		require.NoError(t, json.Unmarshal(got.body, &body))
 		require.NotEmpty(t, body.PullRequests)
 		for _, p := range body.PullRequests {
-			assert.Contains(t, []any{"yes", "no", "unknown"}, p["runAwaitingApproval"], "pull request %v", p["number"])
+			assert.Contains(t, []any{"waiting", "not_waiting", "unknown"}, p["runAwaitingApproval"], "pull request %v", p["number"])
 		}
 	})
 }

@@ -1934,7 +1934,7 @@ func awaitingApprovalOf(commits []prCommitNode) bool {
 	return commits[0].Commit.StatusCheckRollup.awaitingApproval()
 }
 
-// runAwaitingApprovalOf is the row's yes, no or unknown. Only a rollup read for
+// runAwaitingApprovalOf is the row's waiting, not_waiting or unknown. Only a rollup read for
 // the head commit answers: no commit came back, the commit's id is missing
 // while the head's is known, or the rollup is of another commit, and the
 // answer is unknown, never no.
@@ -1945,9 +1945,9 @@ func runAwaitingApprovalOf(commits []prCommitNode, headOid string, awaiting bool
 		rollupIsOfAnotherCommit(commits, headOid):
 		return dashboard.ApprovalWaitUnknown
 	case awaiting:
-		return dashboard.ApprovalWaitYes
+		return dashboard.ApprovalWaitWaiting
 	default:
-		return dashboard.ApprovalWaitNo
+		return dashboard.ApprovalWaitNotWaiting
 	}
 }
 

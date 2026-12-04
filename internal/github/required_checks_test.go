@@ -157,7 +157,7 @@ func TestFetch_RequiredCheckMissingBecauseRunsAwaitApproval_IsAwaitingApproval(t
 		"four held runs are why the required checks never reported")
 	assert.True(t, result.PullRequests[0].FailingOnlyForApproval,
 		"held runs are the only failure, which the menu's Failed count relies on")
-	assert.Equal(t, dashboard.ApprovalWaitYes, result.PullRequests[0].RunAwaitingApproval)
+	assert.Equal(t, dashboard.ApprovalWaitWaiting, result.PullRequests[0].RunAwaitingApproval)
 }
 
 // A failed workflow-runs read says nothing about held runs, which the rollup

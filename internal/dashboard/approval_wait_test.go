@@ -19,8 +19,8 @@ func TestApprovalWait_JSON(t *testing.T) {
 		in   dashboard.ApprovalWait
 		want string
 	}{
-		{"yes", dashboard.ApprovalWaitYes, `"yes"`},
-		{"no", dashboard.ApprovalWaitNo, `"no"`},
+		{"waiting", dashboard.ApprovalWaitWaiting, `"waiting"`},
+		{"not_waiting", dashboard.ApprovalWaitNotWaiting, `"not_waiting"`},
 		{"unknown", dashboard.ApprovalWaitUnknown, `"unknown"`},
 		{"no answer given", "", `"unknown"`},
 	}

@@ -233,7 +233,7 @@ func (c *Client) settleUnreported(ctx context.Context, prs []dashboard.PullReque
 	case runs.held:
 		prs[cand.prIndex].CI = dashboard.CIFailure
 		prs[cand.prIndex].AwaitingWorkflowApproval = true
-		prs[cand.prIndex].RunAwaitingApproval = dashboard.ApprovalWaitYes
+		prs[cand.prIndex].RunAwaitingApproval = dashboard.ApprovalWaitWaiting
 		prs[cand.prIndex].FailingOnlyForApproval = true
 	case len(runs.failed) > 0:
 		prs[cand.prIndex].CI = dashboard.CIFailure
@@ -242,7 +242,7 @@ func (c *Client) settleUnreported(ctx context.Context, prs []dashboard.PullReque
 		prs[cand.prIndex].CI = dashboard.CIPending
 		prs[cand.prIndex].PendingChecks = missing
 		if runs.unknown {
-			// Held runs create no check run, so the rollup's "no" said nothing
+			// Held runs create no check run, so the rollup's "not_waiting" said nothing
 			// about them, and the read that could tell failed.
 			prs[cand.prIndex].RunAwaitingApproval = dashboard.ApprovalWaitUnknown
 		}
