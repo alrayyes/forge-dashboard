@@ -520,6 +520,14 @@ test.describe('pull request close button', () => {
     await closeActionsDialog(dialog);
     const cue = row.locator('.row-lock-cue');
     await expect(cue).toContainText("This token can't close pull requests");
+
+    // The dialog's footer has no hover bubble to carry the reason, so it
+    // prints it beside the locked Close.
+    const again = await openActionsDialog(row);
+    await expect(
+      actionsFooter(again).locator('.close-group .row-action-note-reason'),
+    ).toHaveText("This token can't close pull requests on this repository.");
+    await closeActionsDialog(again);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(cue).toBeVisible();

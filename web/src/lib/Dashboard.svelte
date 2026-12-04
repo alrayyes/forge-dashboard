@@ -4850,11 +4850,6 @@
         });
     }
 
-    function markClose(locked: HTMLElement): HTMLElement {
-      locked.classList.add("close-group");
-      return locked;
-    }
-
     // The confirm step, or the request it sent, is on the board.
     function closeStepShown(item: PullRequestItem): boolean {
       const phase = closeState[prKey(item)]?.phase;
@@ -4907,39 +4902,8 @@
       return primaryAction(item)?.action === "close" ? closeOffer(item) : null;
     }
 
-    // The pull-request-closed glyph (a pull request with a cross), so the
-    // Close pull request button reads as an action on the pull request and
-    // not as a bare Close. Decorative: the button's name carries the meaning.
-    function closedPullRequestIcon(): SVGElement {
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "14");
-      svg.setAttribute("height", "14");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const shapes: [string, Record<string, string>][] = [
-        ["circle", { cx: "6", cy: "6", r: "3" }],
-        ["circle", { cx: "18", cy: "18", r: "3" }],
-        ["path", { d: "M6 9v12" }],
-        ["path", { d: "m21 3-6 6" }],
-        ["path", { d: "m21 9-6-6" }],
-        ["path", { d: "M18 11.5V15" }],
-      ];
-      for (const [tag, attrs] of shapes) {
-        const node = document.createElementNS(ns, tag);
-        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-        svg.appendChild(node);
-      }
-      return svg;
-    }
-
-    // The pop-up's button, and the confirm step on a row or in the pop-up; a
-    // row draws its own button from the same offer.
+    // The pop-up's button, which draws the row's own from the same offer, and
+    // the confirm step on a row or in the pop-up.
     function closeActionCell(item: PullRequestItem): HTMLElement | null {
       if (!findAction(item, "close")) return null;
       const key = prKey(item);
@@ -4967,26 +4931,13 @@
 
       const offer = closeOffer(item);
       if (!offer) return null;
-      if (offer.kind === "locked")
-        return markClose(
-          lockedActionButton("Close pull request", offer.reason, offer.retry),
-        );
-
-      // An outlined danger button with the pull-request-closed glyph (#2057):
-      // it sits in the corner where a dialog's own Close would, and closing a
-      // pull request can't be undone from the dashboard, so it must not read
-      // as a plain Close. Green read as the affirmative, so an empty pull
-      // request still doesn't get it. Merge stays visible-and-locked there (a
-      // past incident: a vanished Merge button with no explanation read as
-      // broken), and Close is the only enabled action beside it. The name
-      // says what it closes; only the confirm step carries the warning tone.
-      const closeButton = buttonEl("row-action close", "Close pull request");
-      closeButton.prepend(closedPullRequestIcon());
-      closeButton.type = "button";
-      closeButton.id = offer.id;
-      closeButton.addEventListener("click", () => offer.press(closeButton));
-      wrap.appendChild(closeButton);
-      return wrap;
+      // The footer prints a locked Close's reason, which a hover bubble at its
+      // edge would clip. The row draws the button from the same offer.
+      return footerButtons.close(
+        offer.kind === "locked" && offer.note === undefined
+          ? { ...offer, note: "" }
+          : offer,
+      );
     }
 
     // ---- pull request update-branch action ----
@@ -7628,19 +7579,7 @@
     function queueActionCell(item: PullRequestItem): HTMLElement | null {
       const offer = queueOffer(item);
       if (!offer) return null;
-      const button = buttonEl("row-action", offer.label);
-      button.type = "button";
-      // The queue button gives way to a Cancel; the slot is how focus follows
-      // the swap (#3312).
-      button.dataset.focusSlot = "queued-action";
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        markPending(button, true);
-        void offer.send().then((took) => {
-          if (!took) markPending(button, false);
-        });
-      });
-      return button;
+      return footerButtons.queue(offer);
     }
 
     // Resolves to whether the server queued it; a failure has been said.
