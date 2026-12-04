@@ -60,6 +60,10 @@ type ForgeCapabilities struct {
 	// serves only at a signed link found in the item's rendered body, or empty
 	// when it has none. The server then looks that link up before fetching.
 	SignedAttachmentPrefix string `json:"signedAttachmentPrefix"`
+	// BadgeTone is the tone the forge's badge takes: one of the BadgeTone
+	// constants. "none" is an answer (the forge has no tone); "unknown" is
+	// sent for a forge this build has no entry for. Never empty in a response.
+	BadgeTone string `json:"badgeTone"`
 	// BotLoginSuffix is what the forge appends to a bot account's login
 	// ("[bot]" on GitHub), or empty when it has no bot accounts of this kind.
 	// Server-side only: profile links are built here, so it is not in the API.
@@ -83,6 +87,15 @@ const (
 	IssueRefHashOrGHPref = "hash_or_gh_prefix"
 )
 
+// Values of ForgeCapabilities.BadgeTone. A closed list in the API; a new tone
+// is an additive change that a client without it shows as neutral.
+const (
+	BadgeToneSlate   = "slate"
+	BadgeToneOrange  = "orange"
+	BadgeToneNone    = "none"
+	BadgeToneUnknown = "unknown"
+)
+
 // capabilitiesByForge is the one place a forge's abilities are written down.
 var capabilitiesByForge = map[Forge]ForgeCapabilities{
 	ForgeGitHub: {
@@ -101,6 +114,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
+		BadgeTone:                  BadgeToneSlate,
 		// An image in a pull request, issue or release comes from GitHub's
 		// attachment route and the user-content hosts it redirects to. A public
 		// gist's raw files live on another (#3888). Nothing else is fetched
@@ -142,6 +156,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
+		BadgeTone:                  BadgeToneOrange,
 		// No fixed hosts: its images come from the saved instance.
 		ImageHosts:  []string{},
 		AvatarHosts: []string{},
@@ -175,12 +190,17 @@ func CapabilitiesOf(forge Forge) (ForgeCapabilities, bool) {
 
 // WithCapabilities returns a copy of forges with each entry's capabilities
 // filled in, for a response. The input is left as it was. A forge the table
-// doesn't know gets the zero value (an empty label), and the web falls back
+// doesn't know gets the zero value (an empty label) and a "unknown" badge tone, and the web falls back
 // to the forge's id.
 func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 	out := make([]ForgeHealth, len(forges))
 	for i, f := range forges {
-		f.Capabilities, _ = CapabilitiesOf(f.Forge)
+		caps, ok := CapabilitiesOf(f.Forge)
+		if !ok {
+			caps.BadgeTone = BadgeToneUnknown
+		}
+
+		f.Capabilities = caps
 		out[i] = f
 	}
 
