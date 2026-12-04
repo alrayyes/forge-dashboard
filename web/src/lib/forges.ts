@@ -12,13 +12,11 @@ export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 export type ForgeFlag =
   | 'servesRunningLog'
   | 'serverLogExcerpts'
-  | 'approvalGatedRuns'
   | 'autoMergeHeldByApp';
 
 const FLAGS: ForgeFlag[] = [
   'servesRunningLog',
   'serverLogExcerpts',
-  'approvalGatedRuns',
   'autoMergeHeldByApp',
 ];
 
@@ -29,13 +27,11 @@ const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
   github: {
     servesRunningLog: false,
     serverLogExcerpts: false,
-    approvalGatedRuns: true,
     autoMergeHeldByApp: false,
   },
   forgejo: {
     servesRunningLog: true,
     serverLogExcerpts: true,
-    approvalGatedRuns: false,
     autoMergeHeldByApp: true,
   },
 };
