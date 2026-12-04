@@ -110,6 +110,10 @@ type Deps struct {
 	// DisconnectTimeout is how long a disconnect's removal, and any rebuild
 	// of the sources, may each take; zero means the default. Only tests set it.
 	DisconnectTimeout time.Duration
+	// BeforeSetupRebuild, when set, is called with the setup read's request
+	// context after it saved the account's installations and before it
+	// rebuilds the sources. Only tests set it.
+	BeforeSetupRebuild func(ctx context.Context)
 	// FirstLoadWait is how long a read waits for the first refresh; zero
 	// means the default. Only tests set it.
 	FirstLoadWait time.Duration

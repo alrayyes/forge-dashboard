@@ -53,6 +53,9 @@ func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, list
 	}
 
 	if deps.installationsPending.CompareAndSwap(true, false) {
+		if deps.BeforeSetupRebuild != nil {
+			deps.BeforeSetupRebuild(ctx)
+		}
 		// Nothing else will rebuild, so this reader leaving mustn't stop it.
 		_ = rebuildSources(context.WithoutCancel(ctx), deps)
 	}
