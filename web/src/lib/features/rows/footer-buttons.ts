@@ -5,7 +5,9 @@
 // holds on to what a mount drew until it is unmounted.
 
 import { mount, unmount } from 'svelte';
+import CloseButton, { type CloseOffer } from './CloseButton.svelte';
 import MergeButton, { type MergeOffer } from './MergeButton.svelte';
+import QueueButton, { type QueueOffer } from './QueueButton.svelte';
 
 type Part = { drawn: ReturnType<typeof mount> };
 
@@ -35,6 +37,18 @@ export function createFooterButtons() {
       return draw((host) =>
         mount(MergeButton, { target: host, props: { offer } }),
       );
+    },
+    /** The row's Close for `offer`, as the one element it draws. */
+    close(offer: CloseOffer): HTMLElement {
+      return draw((host) =>
+        mount(CloseButton, { target: host, props: { offer } }),
+      );
+    },
+    /** The row's queue button for `offer`. */
+    queue(offer: QueueOffer): HTMLButtonElement {
+      return draw((host) =>
+        mount(QueueButton, { target: host, props: { offer } }),
+      ) as HTMLButtonElement;
     },
     /** Once the footer is known to use what it built (`used`) or to keep what
      * it had. Call it for every build. */
