@@ -1,5 +1,7 @@
 // The one entry to the details feature: the pieces of the pull request and
 // issue details dialog, which move out of it one by one (#5182). So far that is
-// the image viewer.
+// the image viewer and the header.
+export { default as DetailsHeader } from './DetailsHeader.svelte';
+export { STATE_WORDS } from './header.js';
 export { default as ImageViewer } from './ImageViewer.svelte';
 export { imageOpener } from './image-viewer.js';

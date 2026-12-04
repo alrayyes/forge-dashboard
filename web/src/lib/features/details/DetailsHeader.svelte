@@ -1,0 +1,344 @@
+<script lang="ts">
+  // The details dialog's header (#5182): the forge, the repository and the
+  // number, the title, the status the row drew, who opened it, and Close. The
+  // dialog hands over what it worked out and closes itself on `onClose`.
+  import type { Snippet } from "svelte";
+  import AttrChip from "#lib/ui/AttrChip.svelte";
+  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { profileHref } from "#lib/profile-link.js";
+  import { forgeClassOf, forgeLabelOf } from "#lib/forges.js";
+  import { titleSegments } from "#lib/title-code.js";
+  import { repoUrlOf } from "#lib/repo-url.js";
+  import { adopt, STATE_WORDS, type Byline } from "./header.js";
+
+  let {
+    target,
+    title,
+    refText,
+    isRelease,
+    stateWord,
+    byline,
+    brokenFilerAvatar = $bindable(),
+    mergedGlyph,
+    onClose,
+  }: {
+    target: {
+      forge: string;
+      repo: string;
+      url: string;
+      status?: { state?: HTMLElement; attributes: HTMLElement };
+    };
+    title: string;
+    refText: string;
+    isRelease: boolean;
+    // null: the row drew its own chip; "": held at the chip's height.
+    stateWord: string | null;
+    byline: Byline | null;
+    // The filer's avatar failed to load; the dialog clears it on every open.
+    brokenFilerAvatar: boolean;
+    mergedGlyph: Snippet;
+    onClose: () => void;
+  } = $props();
+
+  const forgeId = $derived(target.forge);
+  const forgeLabel = $derived(forgeLabelOf(target.forge));
+</script>
+
+<div class="details-header">
+  <div class="details-heading">
+    <p class="details-ref">
+      <span class="forge-badge {forgeClassOf(target.forge)}">
+        <span class="dot"></span>{forgeLabel}
+      </span>
+      <!-- The repository is a link to it on the forge, named by its own
+        text. A pull request's or issue's number is plain text (#3744): the dialog is already
+        this item's, and "Open on <forge>" in the footer is the way to
+        the forge. Without a repository address (an item address of an
+        unknown shape) both stay plain text. -->
+      <span class="mono">
+        {#if repoUrlOf(target.url)}
+          <a
+            class="ref-link"
+            href={repoUrlOf(target.url) ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {target.repo}<span class="visually-hidden">
+              (opens in a new tab)
+            </span>
+          </a>
+          {#if isRelease}
+            <a
+              class="ref-link"
+              href={target.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {refText}<span class="visually-hidden">
+                (opens in a new tab)
+              </span>
+            </a>
+          {:else}
+            {refText}
+          {/if}
+        {:else}
+          {target.repo}
+          {refText}
+        {/if}
+      </span>
+    </p>
+    <h2 class="details-title">
+      {#each titleSegments(title) as seg}{#if seg.code}<code class="title-code">
+            {seg.text}
+          </code>{:else}{seg.text}{/if}{/each}
+    </h2>
+    <!-- The status describes the title, so it follows it in the DOM and not
+      only on screen (#4405). The filer shares its line when there is room. -->
+    <div class="details-meta">
+      {#if target.status?.state}
+        <div class="details-status" {@attach adopt(target.status.state)}></div>
+      {:else if stateWord !== null}
+        <div class="details-status">
+          <div
+            class="details-state"
+            role={stateWord ? "group" : undefined}
+            aria-label={stateWord ? "Status" : undefined}
+            aria-hidden={stateWord ? undefined : true}
+          >
+            <AttrChip
+              name={stateWord === STATE_WORDS.merged
+                ? "merged-pill"
+                : !stateWord
+                  ? "held"
+                  : undefined}
+              label={stateWord || "Open"}
+              glyph={stateWord === STATE_WORDS.merged ? mergedGlyph : undefined}
+            />
+          </div>
+        </div>
+      {/if}
+      {#if byline}
+        {#snippet filer()}
+          {@const src = avatarSrc(forgeId, byline?.avatar)}
+          {#if src && !brokenFilerAvatar}
+            <img
+              class="filer-avatar"
+              {src}
+              alt=""
+              width="20"
+              height="20"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              onerror={() => {
+                noteImageFailed(src);
+                brokenFilerAvatar = true;
+              }}
+            />
+          {/if}
+          <span class="filer-name">{byline?.name}</span>
+        {/snippet}
+        <p class="details-author">
+          <span>{byline.label}</span>
+          <!-- The avatar and the name are one link to the filer's page on
+            the forge, as on the row. Without an address, or for a deleted
+            account, they are plain text. -->
+          {#if profileHref(byline.url)}
+            <a
+              class="filer-link"
+              href={profileHref(byline.url) ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {@render filer()}
+            </a>
+          {:else}
+            {@render filer()}
+          {/if}
+        </p>
+      {/if}
+    </div>
+    {#if target.status?.attributes.hasChildNodes()}
+      <div
+        class="details-attributes"
+        {@attach adopt(target.status.attributes)}
+      ></div>
+    {/if}
+  </div>
+  <button
+    type="button"
+    class="details-close"
+    aria-label="Close details"
+    onclick={onClose}
+  >
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" /><path d="M6 6l12 12" />
+    </svg>
+  </button>
+</div>
+
+<style>
+  .details-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 18px 14px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .details-heading {
+    min-width: 0;
+  }
+  .details-ref {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .details-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .title-code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.92em;
+    font-weight: 500;
+    padding: 0 0.3em;
+    border-radius: 4px;
+    background: var(--surface-sunken);
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+  /* The status group, then the filer on the same line when it fits. */
+  .details-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 4px;
+    margin-top: 8px;
+  }
+  .details-meta:empty {
+    display: none;
+  }
+  .details-author {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+  }
+  .filer-name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  /* One link on the avatar and the name; 24px tall at least (WCAG 2.5.8). */
+  .filer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .filer-link:hover .filer-name {
+    text-decoration: underline;
+  }
+  .filer-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .filer-avatar {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .details-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-sunken);
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .details-close:hover {
+    color: var(--ink);
+  }
+  .details-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .details-status {
+    margin: 0;
+  }
+  .details-status :global(.details-state) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .details-attributes {
+    margin-top: 8px;
+  }
+  .ref-link {
+    color: var(--accent);
+    overflow-wrap: anywhere;
+  }
+  /* The header links are small text where colour alone would be the cue. */
+  .ref-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    min-width: 24px;
+    max-width: 100%;
+    text-decoration: underline;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (width <= 760px) {
+    .details-close {
+      width: 44px;
+      height: 44px;
+    }
+    .ref-link {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+  @media (max-height: 500px) {
+    .details-header {
+      padding: 10px 18px 8px;
+    }
+  }
+</style>

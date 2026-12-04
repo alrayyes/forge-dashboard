@@ -132,6 +132,15 @@ and the focus it gives back on close; the dialog calls its `close` when it
 closes itself, as the viewer must not outlive it. A modified click keeps the
 link's own behaviour. The styles move with the markup.
 
+The header goes second. Of the three parts left it has the least state: the
+dialog works out the title, the state word, the byline and the reference text,
+and the header only draws them, so it is a component of props and one `onClose`
+callback. The filer's failed-avatar flag is bound back, as the dialog clears it
+on every open. The merge glyph stays a snippet in the dialog, which hands it
+over, as a test ties that markup to `MERGE_GLYPH`. The description and the
+comments share the loaded details, the rendered HTML, the reaction pills and
+the focus landing, so they come after.
+
 ### Banners and forge health
 
 They move into `features/forge-health`, one part to a pull request. The

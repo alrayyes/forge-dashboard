@@ -114,6 +114,10 @@ One Go binary serves all of it. `web/` builds to static files that
   focus goes back to. The dialog catches a plain click on an embedded image
   (`imageOpener` in `image-viewer.ts` says which link counts) and calls its
   `show`, and calls its `close` when it closes itself.
+  The header is the second: `DetailsHeader.svelte` words the forge, repository,
+  number, title, status and filer from what the dialog hands it, adopts the
+  row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
+  Close button. The dialog still decides the state word and the byline.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
