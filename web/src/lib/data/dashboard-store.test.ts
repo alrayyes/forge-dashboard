@@ -292,6 +292,20 @@ describe('forges', () => {
     expect(h.store.forges).toEqual([]);
     expect(h.store.recentlyStarted).toBe(false);
   });
+
+  test('keeps the shared failure the server reports, and drops it when absent', () => {
+    const h = harness();
+    h.apply({
+      forges: [up('a')],
+      sharedFailure: { looksLocal: true, signals: ['dns' as const] },
+    });
+    expect(h.store.sharedFailure).toEqual({
+      looksLocal: true,
+      signals: ['dns' as const],
+    });
+    h.apply({ forges: [up('a')] });
+    expect(h.store.sharedFailure).toBeUndefined();
+  });
 });
 
 describe('what the snapshot says about this viewer', () => {

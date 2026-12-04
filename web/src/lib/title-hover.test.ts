@@ -13,6 +13,25 @@ describe('isTruncated', () => {
     expect(isTruncated({ scrollWidth: 200, clientWidth: 300 })).toBe(false);
   });
 
+  test('is also true when a wrapped title is cut at its last line (#5126)', () => {
+    expect(
+      isTruncated({
+        scrollWidth: 300,
+        clientWidth: 300,
+        scrollHeight: 60,
+        clientHeight: 40,
+      }),
+    ).toBe(true);
+    expect(
+      isTruncated({
+        scrollWidth: 300,
+        clientWidth: 300,
+        scrollHeight: 40,
+        clientHeight: 40,
+      }),
+    ).toBe(false);
+  });
+
   test('is false for a box with no layout (hidden, detached)', () => {
     expect(isTruncated({ scrollWidth: 0, clientWidth: 0 })).toBe(false);
   });

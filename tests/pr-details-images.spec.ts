@@ -388,6 +388,7 @@ for (const [width, height] of [
     const lightbox = page.getByRole('dialog', { name: 'wide mockup' });
     await expect(lightbox).toBeVisible();
     const close = lightbox.getByRole('button', { name: 'Close' });
+    await expect(close).toBeFocused();
     const original = lightbox.getByRole('link', {
       name: 'Open original in new tab',
     });

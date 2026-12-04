@@ -142,6 +142,15 @@ func (e *excerptCache) remember(owner, name string, id int64, k excerptKey) {
 	e.keys.put(jobKeyName(owner, name, id), k)
 }
 
+// renew replaces the key kept for job id of owner/name, if one is.
+func (e *excerptCache) renew(owner, name string, id int64, k excerptKey) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.keys.get(jobKeyName(owner, name, id)); ok {
+		e.keys.put(jobKeyName(owner, name, id), k)
+	}
+}
+
 // keyFor is the excerpt key of job id of owner/name: the one the last list
 // built, or for a job no list showed here (after a restart) one from the id
 // alone, which counts as unsettled and so is kept only briefly.

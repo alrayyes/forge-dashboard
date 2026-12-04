@@ -22,8 +22,9 @@ differ by kind of credential and change over time:
 GitHub also has secondary limits, which guard against bursts of requests. A
 secondary limit can refuse a request while budget is left, and the response may
 carry a `Retry-After` header and no budget headers at all. The dashboard still
-recognises it as a rate limit and shows the short message, "rate limited, retry
-after" that many seconds, instead of GitHub's long legal text. With no budget
+recognises it as a rate limit and shows the fixed sentence, "This account's
+request budget with the forge is used up for now.", instead of GitHub's long
+legal text. The `Retry-After` value goes to the logs, not to the page. With no budget
 headers it has no reset time to count down to, so it keeps the last data and
 tries again at the next scheduled refresh.
 
@@ -519,31 +520,33 @@ Each row below is one source file with its number of REST `GET` call sites. A
 test reads this table and fails when a file's count differs from the source, so
 a new read can't skip the question of whether it can be conditional.
 
-| File                                       | Calls | Reads                                                                                                                                                                                                                 | Conditional                       |
-| ------------------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `internal/github/cancel_run.go`            | 3     | The queued and the running workflow runs of a commit, then the jobs of each, only while a check is running, and the completed runs, only when a finished job names a run not yet known                                | Yes                               |
-| `internal/github/client.go`                | 21    | Hooks, repository, pull requests, files, issues, commits, check runs, statuses, runs, branch protection and rules, jobs, and installation and user repository lists                                                   | Yes, all but the job log download |
-| `internal/github/commit_statuses.go`       | 1     | The commit statuses of a commit, for the checks list                                                                                                                                                                  | Yes                               |
-| `internal/github/dependabot_ack.go`        | 2     | Comments and comment reactions                                                                                                                                                                                        | Yes                               |
-| `internal/github/job_log.go`               | 2     | One job's log, then its download                                                                                                                                                                                      | No, a log is never cached         |
-| `internal/github/pull_request_body.go`     | 1     | One pull request                                                                                                                                                                                                      | Yes                               |
-| `internal/github/required_checks.go`       | 2     | Check runs and statuses, for its required checks. Without admin rights on the repository it also reads the branch, built by hand and so not counted here. The same branch read runs before a merged branch is deleted | Yes                               |
-| `internal/github/rerun.go`                 | 2     | One pull request, commits, check runs, one job                                                                                                                                                                        | Yes                               |
-| `internal/github/up_to_date_rule.go`       | 1     | A base branch's required status checks, for the up-to-date rule, once per branch while a pull request is behind                                                                                                       | Yes                               |
-| `internal/forgejo/advisories.go`           | 3     | The repository's file tree, one call per 1000 files up to five, a slashed default branch's commit, and each lock file (at most 20)                                                                                    | No, Forgejo sends no ETag         |
-| `internal/forgejo/advisory_list.go`        | 1     | The repository, for its default branch, when a kept list has aged out or a refresh is asked for                                                                                                                       | No, Forgejo sends no ETag         |
-| `internal/forgejo/cancel_run.go`           | 1     | The Actions runs of a commit, for the row, the pipeline dialog and a rerun                                                                                                                                            | No, Forgejo sends no ETag         |
-| `internal/forgejo/client.go`               | 16    | Hooks, repositories, pull requests, issues, labels, reviews, statuses, Actions runs and jobs, protection                                                                                                              | No, Forgejo sends no ETag         |
-| `internal/forgejo/issue_details.go`        | 2     | One issue and its timeline: a request per 50 events and an empty page to end on, the first 10 pages of 50 events at most. The thread reads share `pull_request_details.go`                                            | No, Forgejo sends no ETag         |
-| `internal/forgejo/job_log.go`              | 1     | One job's log                                                                                                                                                                                                         | No, Forgejo sends no ETag         |
-| `internal/forgejo/main_branch.go`          | 3     | Repository, Actions runs, one commit                                                                                                                                                                                  | No, Forgejo sends no ETag         |
-| `internal/forgejo/outgoing_references.go`  | 1     | One issue or pull request for each item the text of a thread names, at most 20                                                                                                                                        | No, Forgejo sends no ETag         |
-| `internal/forgejo/pull_request_body.go`    | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
-| `internal/forgejo/pull_request_details.go` | 4     | Pull request, comments, reactions                                                                                                                                                                                     | No, Forgejo sends no ETag         |
-| `internal/forgejo/rerun.go`                | 1     | One pull request                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
-| `internal/forgejo/scheduled_merge.go`      | 1     | Issue timeline                                                                                                                                                                                                        | No, Forgejo sends no ETag         |
-| `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                          | No, Forgejo sends no ETag         |
-| `internal/forgejo/pending_checks.go`       | 1     | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                              | No, Forgejo sends no ETag         |
+| File                                       | Calls | Reads                                                                                                                                                                                                                                                                                                                                                         | Conditional                       |
+| ------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `internal/github/cancel_run.go`            | 3     | The queued and the running workflow runs of a commit, then the jobs of each, only while a check is running, and the completed runs, only when a finished job names a run not yet known                                                                                                                                                                        | Yes                               |
+| `internal/github/client.go`                | 21    | Hooks, repository, pull requests, files, issues, commits, check runs, statuses, runs, branch protection and rules, jobs, and installation and user repository lists                                                                                                                                                                                           | Yes, all but the job log download |
+| `internal/github/commit_statuses.go`       | 1     | The commit statuses of a commit, for the checks list                                                                                                                                                                                                                                                                                                          | Yes                               |
+| `internal/github/dependabot_ack.go`        | 2     | Comments and comment reactions                                                                                                                                                                                                                                                                                                                                | Yes                               |
+| `internal/github/job_log.go`               | 2     | One job's log, then its download                                                                                                                                                                                                                                                                                                                              | No, a log is never cached         |
+| `internal/github/pull_request_body.go`     | 1     | One pull request                                                                                                                                                                                                                                                                                                                                              | Yes                               |
+| `internal/github/required_checks.go`       | 2     | Check runs and statuses, for its required checks, each list read 10 pages of 100 at most: past that the answer is unknown, GitHub's rollup stands and the commit is read again next time. Without admin rights on the repository it also reads the branch, built by hand and so not counted here. The same branch read runs before a merged branch is deleted | Yes                               |
+| `internal/github/rerun.go`                 | 2     | One pull request, commits, check runs, one job                                                                                                                                                                                                                                                                                                                | Yes                               |
+| `internal/github/up_to_date_rule.go`       | 1     | A base branch's required status checks, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                               | Yes                               |
+| `internal/forgejo/advisories.go`           | 3     | The repository's file tree, one call per 1000 files up to five, a slashed default branch's commit, and each lock file (at most 20)                                                                                                                                                                                                                            | No, Forgejo sends no ETag         |
+| `internal/forgejo/advisory_list.go`        | 1     | The repository, for its default branch, when a kept list has aged out or a refresh is asked for                                                                                                                                                                                                                                                               | No, Forgejo sends no ETag         |
+| `internal/forgejo/cancel_run.go`           | 1     | The Actions runs of a commit, for the row, the pipeline dialog and a rerun                                                                                                                                                                                                                                                                                    | No, Forgejo sends no ETag         |
+| `internal/forgejo/client.go`               | 16    | Hooks, repositories, pull requests, issues, labels, reviews, statuses, Actions runs and jobs, protection                                                                                                                                                                                                                                                      | No, Forgejo sends no ETag         |
+| `internal/forgejo/issue_details.go`        | 2     | One issue and its timeline: a request per 50 events and an empty page to end on, the first 10 pages of 50 events at most. The thread reads share `pull_request_details.go`                                                                                                                                                                                    | No, Forgejo sends no ETag         |
+| `internal/forgejo/job_log.go`              | 1     | One job's log                                                                                                                                                                                                                                                                                                                                                 | No, Forgejo sends no ETag         |
+| `internal/forgejo/job_times.go`            | 1     | One job, for its attempt and when its steps started and stopped (see below)                                                                                                                                                                                                                                                                                   | No, Forgejo sends no ETag         |
+| `internal/forgejo/main_branch.go`          | 3     | Repository, Actions runs, one commit                                                                                                                                                                                                                                                                                                                          | No, Forgejo sends no ETag         |
+| `internal/forgejo/outgoing_references.go`  | 1     | One issue or pull request for each item the text of a thread names, at most 20                                                                                                                                                                                                                                                                                | No, Forgejo sends no ETag         |
+| `internal/forgejo/pull_request_body.go`    | 1     | One pull request                                                                                                                                                                                                                                                                                                                                              | No, Forgejo sends no ETag         |
+| `internal/forgejo/pull_request_details.go` | 4     | Pull request, comments, reactions                                                                                                                                                                                                                                                                                                                             | No, Forgejo sends no ETag         |
+| `internal/forgejo/rerun.go`                | 1     | One pull request                                                                                                                                                                                                                                                                                                                                              | No, Forgejo sends no ETag         |
+| `internal/forgejo/scheduled_merge.go`      | 1     | Issue timeline                                                                                                                                                                                                                                                                                                                                                | No, Forgejo sends no ETag         |
+| `internal/forgejo/settled_stop.go`         | 1     | A default-branch run listed as running whose jobs have all finished, for when it stopped (see below)                                                                                                                                                                                                                                                          | No, Forgejo sends no ETag         |
+| `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                                  | No, Forgejo sends no ETag         |
+| `internal/forgejo/pending_checks.go`       | 1     | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 
 The rule that a branch must be current before it merges (GitHub's `strict`
 branch protection setting, Forgejo's "Block merge if the pull request is
@@ -562,27 +565,60 @@ any other Forgejo call, so a `429` on it counts as rate limiting. A rerun click
 reads the version again under its own request when the answer has gone stale,
 and does so before it asks for anything else. A rerun then costs one request to
 find the pull request, one to list the Actions runs, one to list the jobs of
-each cancelled, running or waiting run on the commit that wasn't replaced, to
-see whether one failed, one to list the jobs of each run it reruns, and one
-`POST` per failed job. The statuses on that commit cost a read when one of these
-has a newer run of its workflow there: a failed run, a replaced run that is
-cancelled, running or waiting, whatever its jobs say, or one of those three that
-wasn't replaced and has a failed job. A replaced cancelled, running or waiting
-run has its jobs listed to find a failure only when a failure status points at
-it, or when the statuses can't be read in full. When the newer run was
-cancelled, a failed run or one with a failed job also costs a listing of the
-jobs of both. A run's jobs are listed once to find the failures, however many of
-those reasons ask for them. The bulk control's check for something to rerun
-costs the same up to there.
-A run with two or more failed jobs
-lists its jobs once more before each job after the first, because Forgejo
-restarts the jobs that need a rerun job and refuses to rerun one that is
-already going again, and the job list doesn't say which jobs depend on which,
-so no rerun can be known to leave the next one alone. An instance older than
-17 gets no `POST`. On a default branch there is no pull request to find. Its
-runs are listed, and the jobs of a run listed as running are read to grade it,
-as for the Main branches row. The jobs of each cancelled run that wasn't replaced
-are then listed to see whether one failed.
+each cancelled, running or waiting run on the commit that wasn't replaced (a
+blocked or unknown run counts as waiting throughout), to see whether one
+failed, one to list the jobs of each run it reruns, and one `POST` per failed
+job. The statuses on that commit cost a read when one of these has a newer run
+of its workflow there: a failed run, a replaced run that is cancelled, running
+or waiting, whatever its jobs say, or one of those three that wasn't replaced
+and has a failed job. A replaced cancelled, running or waiting run has its jobs
+listed to find a failure only when a failure status points at it, when it
+started after a newer run had stopped, or when the statuses can't be read in
+full. A failed run, or one with a failed job, that wasn't replaced but has
+newer runs of its workflow and event, which were then cancelled, also costs a
+listing of its jobs and one for each of those newer runs. When the statuses
+were read in full, a failed, cancelled, running or waiting run that started
+after a newer run of its workflow and event had stopped, as a rerun one does,
+costs a listing of its jobs and one read for each failed job no status points
+at, to see whether that job was run again since. A run's jobs are listed once
+to find the failures, however many of those reasons ask for them. The bulk
+control's check for something to rerun costs the same up to there. Each read of
+a pull request's checks list pays for those job reads too. A run with two or
+more failed jobs lists its jobs once more before each job after the first,
+because Forgejo restarts the jobs that need a rerun job and refuses to rerun
+one that is already going again, and the job list doesn't say which jobs depend
+on which, so no rerun can be known to leave the next one alone. An instance
+older than 17 gets no `POST`. On a default branch there is no pull request to
+find and no statuses are read. Its runs are listed, one page of 50, and the
+jobs of a run listed as running are read to grade it, as for the Main branches
+row. That listing also says whether the run has a failed job. The jobs of each
+waiting, blocked, unknown or cancelled run that wasn't replaced are then listed
+to see the same, so a click looks into at most the 50 runs of that page, each
+list at most 20 pages long. Each run it reruns has its jobs listed and its
+failed ones posted as above.
+
+A Forgejo job list names no times, so a checks list, of a pull request or in a
+default branch's dialog, also reads each finished job that has an attempt, for
+the start and stop of its steps. One list makes at most 20 of those reads, one
+after another, failed jobs first, within five seconds. A job no runner picked
+up, blocked or without a task, is never read. A read that fails leaves that job
+alone for a minute, and a refused token, a rate limit or no answer also ends the
+list's reads. A finished attempt's answer is kept, up to 5,000 of them, so it
+costs one read until the instance restarts or the entry is pushed out; a run
+with more than 20 finished jobs is filled over the next lists. A job read to see
+whether it was run again fills the same memory. The poll reads none of this.
+Forgejo before 17 has no route that reads one job, and answers every read 404.
+A 404 is told from a missing job only by the next read, so after one the list
+reads a single job, and goes on with the rest if that one answers. Each list
+after that reads one job until an answer comes, so a Forgejo without the route
+costs one request a list, and rows show without times. A Forgejo that gains the
+route is read again from the next answer, or at once after a restart.
+
+A default-branch run Forgejo lists as running, whose jobs have all finished, is
+read on its own for the time it stopped, since the job list names none. That is
+one request per such run, at most five for a row or a dialog list, and the first
+that fails ends them. The answer isn't kept: the next runs list normally says
+the run is over, and then it isn't read.
 
 The one GitHub read that isn't conditional is the download of a job's log. The
 API answers with a redirect to a short-lived signed address on GitHub's storage,

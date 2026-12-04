@@ -4,6 +4,7 @@ import { type ComponentProps, mount } from 'svelte';
 import { headingLine } from './heading-line.js';
 import IssueList, { type IssueLine } from './IssueList.svelte';
 import type IssueRow from './IssueRow.svelte';
+import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';
 
 type RowProps<T> = ComponentProps<typeof IssueRow<T>>;
@@ -51,9 +52,10 @@ export function createIssueList<T>(
   }
 
   return {
-    /** Draws the list as `parts` has it, keeping the rows that stay. */
+    /** Draws the list as `parts` has it, keeping the rows that stay and the
+     * focus. */
     draw(parts: IssuePart<T>[]) {
-      list.draw(parts.map(lineFor));
+      keepingFocus(target, () => list.draw(parts.map(lineFor)));
       drawn(target);
     },
     /** Draws these rows again where they stand; one not listed is ignored. */

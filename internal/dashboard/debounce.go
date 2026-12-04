@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"log/slog"
 	"maps"
 	"sync"
 	"time"
@@ -295,22 +294,11 @@ func WithDebounceOwner(ctx context.Context) AggregatorOption {
 // interrupted: an event that arrives during it starts a new window, and the
 // refresh that follows merges into the coalescer's one trailing run.
 func (a *Aggregator) RefreshRepoDebounced(ctx context.Context, forge Forge, owner, name, fullName string, attrs ...any) bool {
-	refresher := a.repoRefresherFor(forge)
-	if refresher == nil {
+	if a.repoRefresherFor(forge) == nil {
 		return false
 	}
-
 	key := string(forge) + "/" + fullName
-	var refresh func()
-	refresh = func() {
-		if reset, held := a.scopedHold(ctx, forge, owner, name); held {
-			slog.Info("webhook refresh waits for the budget to reset", "forge", forge, "repo", fullName, "resets_at", reset)
-			a.debounce.deferUntil(ctx, key, reset.Add(backoffBuffer), refresh)
+	a.targets.wantWhole(key)
 
-			return
-		}
-		a.fetchRepo(ctx, refresher, forge, owner, name, fullName, refresh, attrs...)
-	}
-
-	return a.debounce.Submit(ctx, key, refresh)
+	return a.debounce.Submit(ctx, key, a.dueRepo(ctx, forge, owner, name, fullName, attrs))
 }

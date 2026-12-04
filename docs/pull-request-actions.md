@@ -38,9 +38,14 @@ the chip: on a pull request behind its base, the chip's label can be the Update
 branch button (below). Merge, Update branch, the Renovate and Dependabot
 rebases, Recreate and Close stay in the pop-up's footer, and a "Behind the base
 branch" block keeps its words without its button. On a phone the chip and
-Cancel share one line under the pills, with no divider, so the chip adds no line
-for the button. A stopped auto-merge draws no chip there, and its Cancel takes
-the line after the divider.
+Cancel share one line under the pills, with no divider, so the chip adds no
+line for the button. Where the card can't give the chip 9rem beside Cancel, as
+at 320px with large text, the chip takes the whole line and Cancel the next
+one. At some sizes in between (390px at 125% text, 430px at 125% to 150%, 600px
+at 125% to 200%) the chip stays on the CI pill's line and only Cancel moves
+down. Cancel is the full width whenever it has a line to itself. A stopped
+auto-merge draws no chip there, and its Cancel takes the line after the
+divider.
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
@@ -316,9 +321,10 @@ in a cluster under the title, with the labels, never inside the CI slot.
 behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button, a
-confirmed conflict's warning, or a requested bot rebase (the waiting chip says
-the fix is under way). The pop-up keeps the chip, except beside a confirmed
-conflict, where the pill and the status block already say it, and an Update
+confirmed conflict's warning, the "Behind the base branch" block, or a
+requested bot rebase (the waiting chip says the fix is under way). The pop-up
+drops the chip whenever it draws that block, and beside a confirmed
+conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing
 its reason again. The Out of date quick filter and the badge read one answer the
 server sends on each pull request, `outOfDate`, so the page holds no copy of the
@@ -391,7 +397,19 @@ button wraps under the first and that row is taller. A CI pill with many counts
 (a Failed pill with four, say) takes room from the title of every row, as far as
 the title can keep 200px, and past that the pill wraps its counts onto a second
 line. On the narrowest of these lists, 1191px to 1207px wide, the title can go
-down to about 183px. The
+down to about 183px. A row with nothing in the comment column, the action
+column or both does not keep the room for them: its other columns move
+to the arrow and its repository name and title take what is freed. The
+repository column grows until the longest name in the list is whole, up to the
+same cap as a wide list's, and the title gets the rest. That row no longer lines
+up with rows that fill those columns, but rows that fill the same columns do:
+the CI column is as wide as the longest CI pill among the rows with an empty
+column, as far as the name and a 200px title leave room, and past that the pill
+wraps. A live update that empties or fills a column moves that row's pills
+across. It moves no other row's unless it also changes which CI pill is the
+longest among those rows, or the longest repository name. A row with a waiting
+chip, a note or an armed auto-merge keeps the list's columns.
+A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
 the title, so a row that has one is taller and its pills stay centred on the
 title and the note together. Rarer lines (a close cue, a queued note) take a
@@ -859,6 +877,12 @@ merge, or GitHub's auto-merge). With both on Forgejo it is `dashboard`, since
 this app's loop merges and Cancel clears both. It is absent whenever
 `autoMergeEnabled` isn't true, and absent means unknown: don't guess it.
 
+Every pull request also carries `autoMergeManager`, armed or not: `dashboard`
+when this app stores the intent and merges (Forgejo), `forge` when the forge's
+own auto-merge does it (GitHub). It is absent for a forge this build doesn't
+know, and absent means unknown: don't guess it, and don't say auto-merge is
+unavailable.
+
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
 auto-merge" card in Settings, which explains it in plain words.
@@ -970,12 +994,13 @@ so the card is no taller than its content and the divider sits within 16px of
 the pill line, with no band under the action either. A chip takes its own room,
 59px plus the 6px flex gap, and the divider then sits 10px under it (the flex
 gap and the bar's top margin). An armed row has no divider under its chip,
-because Cancel is beside it. The trade-off: when your own tap makes a chip
-appear, the card grows once, downwards, by about that much. Nothing above the
-chip in the card moves and the page keeps its scroll position, the change is
-announced once by the live region, and with reduced motion on there is no
-animation (the card has none to turn off). Clearing the chip shrinks the card
-the same way. `tests/phone-row-status-gap.spec.ts` measures all of it.
+because Cancel is beside it, or on a line under it. The trade-off: when your
+own tap makes a chip appear, the card grows once, downwards, by about that
+much. Nothing above the chip in the card moves and the page keeps its scroll
+position, the change is announced once by the live region, and with reduced
+motion on there is no animation (the card has none to turn off). Clearing the
+chip shrinks the card the same way. `tests/phone-row-status-gap.spec.ts`
+measures all of it.
 
 The server's auto-merge sentences never name a forge. Where one would, it says
 "the forge" and the page swaps in the forge's capability label (GitHub,
@@ -1328,11 +1353,13 @@ counts the cancelled runs. A real failure beside it stays Failed, and a
 cancelled run beside one still going stays Running; either way the cancelled
 runs are counted in `checks.cancelled` beside the others. The pill says how far
 the run got, drawn like the Failed, Passed and Running pills: the word
-`Cancelled`, then a passed count and a cancelled count, each with its glyph (the
-passed part is left out when nothing passed). On a phone the word goes and the
-counts stay, as it does for those pills. Its accessible name reads `Cancelled
-4 9: 4 passed, 9 cancelled out of 13 checks.` The branch pill stays the word
-alone; the count is in `checks.cancelled`.
+`Cancelled`, then a count for each state that has any, each with its glyph,
+usually passed and cancelled. Skipped checks are counted apart from passed ones,
+and jobs not started have their own count. On a phone the word goes and the
+counts stay, as on a Running pill (a Passed or Failed pill on a pull request row
+keeps its word). Its accessible name reads `Cancelled 4 9: 4 passed, 9
+cancelled out of 13 checks.`, where the total is every check the pill counts.
+The branch pill stays the word alone; the count is in `checks.cancelled`.
 
 On GitHub, a cancelled run that a later run replaced doesn't count at all. Two
 events a few seconds apart can start one workflow twice, and a concurrency group
@@ -1437,12 +1464,13 @@ with no job shows its excerpt in the same view, with no toggle.
 
 Opening the output of a job that finished more than 30 seconds ago a second time
 costs no forge request: the server keeps its log in memory (up to 32 MB, the
-least recently opened going first), named by the job, its attempt and its finish
-time, so a rerun reads afresh. A running job's log is never kept, and neither is
-a read that failed. The browser still asks each time (`Cache-Control: no-store`).
-The finish time is the page's own word, since the server has no per-job record to
-check it against. A made-up time for a running job keeps its partial log under
-that key only, which no other open uses.
+least recently opened going first), named by the job and its finish time, and by
+its attempt where the page sends one, so a rerun reads afresh. A running job's
+log is never kept, and neither is a read that failed. The browser still asks
+each time (`Cache-Control: no-store`). The finish time is the page's own word,
+since the server has no per-job record to check it against. A made-up time for a
+running job keeps its partial log under that key only, which no other open
+uses.
 
 A row's controls sit in one row at its right edge: the text `Show output` or
 `Hide output` with a chevron, then `Copy` and `Open job` as 44-pixel icon buttons.
@@ -1489,35 +1517,38 @@ to three extra requests per failed job (at most five jobs), made only when the
 panel opens. A check that isn't an Actions job, or a log the token can't read
 or that has expired, shows without them, and keeps its link.
 
-On Forgejo, a failed job carries the same kind of excerpt, but no steps and no
-timing, since its API doesn't serve them. The checks list reads no log, so it
-answers at the speed of the forge's job list, and a failed check shows at once
-with its link. The panel then asks for the excerpts of the newest five failed
-jobs, one after another, and fills each in as it lands, announcing it politely
-to a screen reader ("Log excerpt loaded for test."). That is one request per
-failed job (retries come out of the same five), each given 15 seconds, made only
-when the panel is open and the person is about to look at the check, through
-`GET /api/v1/checks/log` with `excerpt=true`. A log with text is read once per
-finished job and kept, so a branch that stays red costs no more reads. A log
-that can't be read, or that is missing, is not asked for again for a minute, and
-an empty log, which is usually one the runner has not flushed yet, for ten
-seconds. A read that comes back empty is asked for again by the panel after 15
-seconds, at most twice more, while it stays open, so the excerpt of a job that
-just failed appears when its log lands. A read that failed is not asked for
-again by the panel, since the server would answer it with nothing for the
-minute. A job with no log address shows without an excerpt and costs no read;
-the other jobs still get theirs. A token that is refused, or a forge that limits
-requests, stops the rest of the panel's reads and every retry. The five reads
-are a budget for one time the panel is open, and the retries spend from it: each
-job's first read and each retry takes one of the five, so an open never makes a
-sixth read, and with five failed jobs there is no room left to retry. A failed
-job that appears later takes only the places left, and a rerun of a job already
-read takes a place of its own. An excerpt of a job with no finish time is kept
-for a minute only. Whether a log has settled is judged by comparing the forge's
-finish time with this machine's clock, so the two are assumed to agree to within
-the settle delay of 30 seconds. A job whose log can't be read keeps its link and
-shows without an excerpt. A Forgejo too old to serve job logs answers those
-reads with a bare 404 that carries none of its own error body; the request log
+On Forgejo, a failed job carries the same kind of excerpt, but no failed step.
+A finished job's start and finish come from its steps, which the list reads one
+job at a time, at most 20 jobs a list and for up to five seconds, so a long
+pipeline fills in over the next opens; a running job, and one that never ran,
+shows none. The checks list reads no log, and a failed check shows with its
+link. The panel then asks
+for the excerpts of the newest five failed jobs, one after another, and fills
+each in as it lands, announcing it politely to a screen reader ("Log excerpt
+loaded for test."). That is one request per failed job (retries come out of the
+same five), each given 15 seconds, made only when the panel is open and the
+person is about to look at the check, through `GET /api/v1/checks/log` with
+`excerpt=true`. A log with text is read once per finished job and kept, so a
+branch that stays red costs no more reads. A log that can't be read, or that is
+missing, is not asked for again for a minute, and an empty log, which is
+usually one the runner has not flushed yet, for ten seconds. A read that comes
+back empty is asked for again by the panel after 15 seconds, at most twice
+more, while it stays open, so the excerpt of a job that just failed appears
+when its log lands. A read that failed is not asked for again by the panel,
+since the server would answer it with nothing for the minute. A job with no log
+address shows without an excerpt and costs no read; the other jobs still get
+theirs. A token that is refused, or a forge that limits requests, stops the
+rest of the panel's reads and every retry. The five reads are a budget for one
+time the panel is open, and the retries spend from it: each job's first read
+and each retry takes one of the five, so an open never makes a sixth read, and
+with five failed jobs there is no room left to retry. A failed job that appears
+later takes only the places left, and a rerun of a job already read takes a
+place of its own. An excerpt of a job with no finish time is kept for a minute
+only. Whether a log has settled is judged by comparing the forge's finish time
+with this machine's clock, so the two are assumed to agree to within the settle
+delay of 30 seconds. A job whose log can't be read keeps its link and shows
+without an excerpt. A Forgejo too old to serve job logs answers those reads
+with a bare 404 that carries none of its own error body; the request log
 records that as an error rather than as a pruned log, so the gap stays visible
 there. The API stats page counts requests only and doesn't show outcomes.
 
@@ -1537,7 +1568,11 @@ cancels it. Forgejo's job rerun also marks all the run's artifacts for deletion,
 so any job of that run, including the one rerun, can fail to download one an
 earlier job uploaded. On Forgejo, a failed job that a newer run of the same
 workflow and event has since passed is left out of the panel and not restarted,
-even when that run was partly cancelled.
+even when that run was partly cancelled. It stays in these cases: a commit status
+still points at it; it was run again, and failed, after the newer run had
+finished (a job rerun inside a run that was still going isn't always noticed);
+the commit's statuses can't be read in full; or, when the newer run was partly
+cancelled, two jobs of one run share its name.
 It answers when the forge has queued them: the button says "Rerun queued" and
 the status line says only that the new results show after the next refresh. The
 button stays pending and reads "Rerun queued" in the panel and in

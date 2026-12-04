@@ -11,16 +11,19 @@ export type BehindPillInput = {
   liveUpdateBranch: boolean;
   // A bot rebase was asked for and hasn't timed out.
   rebaseRequested: boolean;
+  // The "Behind the base branch" block is drawn and says it in words.
+  blockSaysBehind: boolean;
 };
 
 // The Out of date chip. On a row it stays out while the row already says it
 // another way: a live Update branch, a confirmed conflict's warning (#3770),
 // or a requested rebase, whose wait chip says the fix is under way. The
 // pop-up keeps it, except beside a confirmed conflict: the pill and the block
-// already say it there (#4531).
+// already say it there (#4531). Wherever the behind block is drawn, row or
+// pop-up, the block is the one statement and the chip goes (#4655).
 export function showsBehindPill(input: BehindPillInput): boolean {
   if (!input.outOfDate) return false;
-  if (input.conflictShown) return false;
+  if (input.conflictShown || input.blockSaysBehind) return false;
   if (!input.onRow) return true;
   return !(input.liveUpdateBranch || input.rebaseRequested);
 }

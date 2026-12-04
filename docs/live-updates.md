@@ -148,6 +148,29 @@ has no button. Each page counts its own: the server sends `hiddenDraftsByPage`,
 the hidden drafts split into pull requests, releases and bots, so a draft
 dependency pull request offers the button on Bots and not on Releases.
 
+## What the stream sends
+
+Each connection to the live stream starts with the whole snapshot, the same
+data `GET /api/v1/dashboard` answers, so a reconnect always begins from the full
+board. After every snapshot, the stream also names what changed, so a client
+can redraw only that:
+
+- A `subject` event for each pull request, issue or main branch that is new,
+  changed or gone. It carries that subject's data in the shape the dashboard
+  endpoint lists it in, or `removed: true` when it is no longer listed. An
+  event that changes several subjects sends several events.
+- A `board` event when something that belongs to no single subject changed:
+  forge health, the counts, repositories, rate limits, queued actions or
+  auto-merged pull requests.
+
+The events follow the connection's own `includeDrafts` and `includeHidden`: a
+pull request that a filter now leaves out arrives as removed, and one it now
+lets in arrives as changed. The server compares each snapshot with what that
+connection was last sent, so a slow reader that misses a snapshot still gets
+every difference in the next events. The default message stays, so a client
+that only listens for it keeps working. The page itself still redraws from the
+whole snapshot; it moves to the per-subject events separately.
+
 ## When nobody is looking
 
 The server refreshes your forges on a schedule (`REFRESH_INTERVAL`), but it
@@ -258,6 +281,61 @@ the two apart. Look for these lines:
   this pass because the previous fetch had not returned. `running_for` is how
   long that earlier fetch has been going. Both forges showing this together
   points at a slow host, not at the forges.
+
+You can read the same without the log. A forge whose last refresh failed or
+missed carries `failure` on the dashboard response: its `path` (`error`,
+`deadline` or `skipped`), `at`, how many in a row (`consecutive`) and
+`lastReadAt`, about when its rows were last read, left out for a forge never
+read. It also says what was being asked (`request`: `listing` the repositories,
+`querying` them, or the whole `refresh`, which a `deadline` or `skipped` pass
+always is) and, for a request that got no response, how it failed (`fault`:
+`timeout`, `dns`, `refused`, `reset`, `tls` or `resources`; left out when
+there was an answer or none fits). The fault is a class read from the transport
+error, never its text, so it holds no address. It's there while the rows are
+still held too, and only a full read that answers removes it. A webhook refresh
+leaves it in place. That means a forge can read as reachable again and still
+carry it. A restart or a change of settings rebuilds the aggregator, which
+clears `failure` and the `consecutive` count. The unreachable banner shows them
+under **Details** for each down forge, in plain words: what kind of refresh it
+was, what it asked, how it failed when that is known, when it was recorded, how
+many in a row and when rows were last read. It says what happened, never why.
+
+While `staleSince` is set the health also says how much of the forge is old.
+`staleSince` is the oldest data on show, so on its own it dates all of it.
+`staleRepoCount` is how many repositories still show an earlier answer (those
+whose own `staleSince` is set), and `freshestReadAt` is when anything of the
+forge last read fine: whichever is newer of `staleSince` and the last time a webhook
+refresh read a whole repository. With no such refresh it equals `staleSince`.
+Each webhook refresh that reads a repository lowers the count by one and moves
+`freshestReadAt` on, until none is left and `staleSince` goes with them. After a
+restart the saved rows count as old, one per saved repository. A webhook
+refresh that lands before the full read fails moves `freshestReadAt` past
+`staleSince` without making any repository current: the page may say "some
+data is current" only when `staleRepoCount` is below the repository count. A
+forge that last answered with no repositories has `staleSince` but neither
+count nor `freshestReadAt`, as there is nothing old to count. A forge that
+isn't stale has neither fact, and neither has one that only holds rows for a
+slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
+installations fail, the forge still answers and carries `failedInstallations`
+instead, so there is no `staleSince` and no count. The unreachable banner says,
+per forge, how many repositories show older data and when the freshest read was,
+and leaves out whichever fact is absent.
+
+When every forge has a `failure` and they were recorded within three minutes of
+each other, the dashboard response also carries `sharedFailure`, so a page can
+tell a host that is struggling from forges that are. A single configured
+forge counts, and it is left out while any forge still works.
+`GET /api/v1/main-branches` doesn't carry it: it shares `ForgeHealth` but not
+the dashboard response. `signals` lists what points at this server's side:
+`deadline` (a `deadline` or `skipped` path), and the faults `timeout`, `dns` and
+`resources`. `looksLocal` is true only when every forge's failure carries one.
+It says "looks": a shared timeout can still be a network path outside the host.
+Like `fault`, it is read from the classified failure, never from error text.
+When `looksLocal` is true the unreachable banner says the problem looks to be on
+this side rather than at the forges, lists the signals under **Details**, and,
+with more than one forge down, heads with "did not answer this server" instead
+of "are unreachable".
+Without it, or when it is false, the banner says nothing extra.
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as

@@ -19,6 +19,9 @@ import (
 type Aggregator struct {
 	sources []Source
 
+	// comparisons is what reads said of the facts set against them.
+	comparisons comparisonLog
+
 	// mu guards board, which only apply (apply.go), the confirmed actions and
 	// the start-up restore write.
 	mu sync.RWMutex
@@ -110,6 +113,8 @@ type Aggregator struct {
 	debounceOwner context.Context
 	// webhookMinInterval is the least time between two webhook refreshes of a repo.
 	webhookMinInterval time.Duration
+	// targets is what webhook deliveries asked to be fetched, until it is.
+	targets targetQueue
 
 	// firstRefreshed flips once, when the first refreshOnce finishes —
 	// every source answered or reported itself unreachable — or when Run is
@@ -349,11 +354,12 @@ func (a *Aggregator) Unsettle(forge Forge, repo string, number int) {
 	a.board, _ = apply(a.board, reopening{forge: forge, repo: repo, number: number}, time.Now())
 }
 
-// settledRemoval is a pull request MarkSettled is holding back, and since when:
-// seq as removal has it, at for the settle window.
+// settledRemoval is a pull request MarkSettled is holding back, or an issue
+// that closed, and since when: seq as removal has it, at for the settle window.
 type settledRemoval struct {
 	forge Forge
 	repo  string
+	issue bool
 	seq   uint64
 	at    time.Time
 }
@@ -669,6 +675,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 		// registry and on the snapshot this one replaces (#976).
 		a.annotateBotRequests(next.snap.PullRequests)
 		a.board = next
+		a.recordComparisons(eff.compared)
 	}
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
@@ -1189,6 +1196,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	// a newer scoped refresh brought back get their requests here (#976).
 	a.annotateUnderLock(next.snap.PullRequests, seq, eff.covers, read)
 	a.board = next
+	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
 	a.markFirstRefreshed()
@@ -1932,4 +1940,57 @@ func (a *Aggregator) currentSeq() uint64 {
 	defer a.openReads.mu.Unlock()
 
 	return a.fetchSeq.Load()
+}
+
+// withFreshness is forges with the freshness facts of each forge that shows an
+// earlier answer, StaleSince set (#4977): how many of its repos are still old,
+// by the same test as clearMarkWhenFresh, and when anything of it last read
+// fine: the later of StaleSince and freshest, the last scoped read of a whole
+// repo. A forge without StaleSince has neither, so a stale one's are cleared,
+// and neither has one with no old repo to count (it last answered with none):
+// the two are both set or both absent.
+// forges is never edited in place; a reader may hold it.
+func withFreshness(forges []ForgeHealth, repos []Repo, freshest map[Forge]time.Time) []ForgeHealth {
+	var out []ForgeHealth
+	for i, h := range forges {
+		count, readAt := 0, (*time.Time)(nil)
+		if h.StaleSince != nil {
+			count = countOldRepos(repos, h.Forge)
+		}
+		if count > 0 {
+			latest := *h.StaleSince
+			if at := freshest[h.Forge]; at.After(latest) {
+				latest = at
+			}
+			readAt = &latest
+		}
+		if count == h.StaleRepoCount && sameTime(readAt, h.FreshestReadAt) {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(forges)
+		}
+		out[i].StaleRepoCount, out[i].FreshestReadAt = count, readAt
+	}
+	if out == nil {
+		return forges
+	}
+
+	return out
+}
+
+// countOldRepos is how many of forge's repos still show an earlier answer.
+func countOldRepos(repos []Repo, forge Forge) int {
+	return len(slices.DeleteFunc(slices.Clone(repos), func(r Repo) bool {
+		return r.Forge != forge || ClaimOfRow(ClaimState, r.StaleSince).State != ClaimCarriedOver
+	}))
+}
+
+// sameTime reports whether a and b are both absent or the same instant.
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return a.Equal(*b)
 }

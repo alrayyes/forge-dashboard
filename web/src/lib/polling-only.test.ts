@@ -6,6 +6,7 @@ import {
   pollingOnlyKeys,
   pollingOnlyNotice,
   pollingOnlyReason,
+  scopeToPolling,
 } from './polling-only';
 
 const repo = (over = {}) => ({
@@ -102,5 +103,21 @@ describe('pollingFilterHolds', () => {
   });
   test('is off when the pill was never pressed', () => {
     expect(pollingFilterHolds(false, 3)).toBe(false);
+  });
+});
+
+describe('scopeToPolling', () => {
+  const rows = [
+    { forge: 'github', fullName: 'o/live' },
+    { forge: 'github', fullName: 'o/polls' },
+    { forge: 'forgejo', fullName: 'o/polls' },
+  ];
+  const keys = new Set(['forgejo:o/polls']);
+
+  test('keeps only the polling rows, by forge and name, while pressed', () => {
+    expect(scopeToPolling(rows, true, keys)).toEqual([rows[2]]);
+  });
+  test('keeps every row while it is off', () => {
+    expect(scopeToPolling(rows, false, keys)).toEqual(rows);
   });
 });

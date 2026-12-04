@@ -1,0 +1,309 @@
+// The words of the one banner that says a forge is unreachable (#3719). Each
+// fact appears once: which forge, how old the rows on screen are, and that the
+// page retries on its own. Forges down together share one sentence.
+
+import type { Schema } from '../../data/api.js';
+import {
+  isOutage,
+  isStartupGap,
+  type StartingHealth,
+} from '../../forge-starting';
+import { forgeIds, forgeLabelOf, statusPageUrlOf } from '../../forges';
+
+export type DownForge = {
+  forge: string;
+  label: string;
+  // The forge's public status page, empty or absent when it has none.
+  statusPageUrl?: string;
+  errorKind?: string;
+  staleSince?: string;
+  // Right after a restart the first refresh is still running (#3554).
+  startupGap?: boolean;
+  // What the forge answered, for a 5xx that is not an outage (#3527).
+  upstreamError?: string;
+  // What the forge's own status page reports (#3633), when it has one.
+  providerStatus?: ProviderStatus;
+  // How the last refresh that asked or missed this forge went wrong, as the
+  // server reports it (#4977). Absent from a server that doesn't send it.
+  failure?: ForgeFailure;
+  // How many repositories still show earlier data, and the newest read of any
+  // of them since (#5644). Each is absent when the server doesn't say.
+  staleRepoCount?: number;
+  freshestReadAt?: string;
+};
+
+export type SharedFailure = Schema<'SharedFailure'>;
+
+export type ForgeFailure = Schema<'ForgeFailure'>;
+
+// One forge's details, for the person who opens them (#4977): what kind of
+// refresh failed and the facts the server recorded. It says what happened, not
+// why, since the server doesn't know the cause.
+export type FailureDetails = {
+  forge: string;
+  label: string;
+  what: string;
+  facts: { term: string; value: string }[];
+};
+
+export type ProviderStatus = Schema<'ProviderStatus'>;
+
+export type BannerCopy = {
+  headline: string;
+  detail: string;
+  // The first down forge with a status page to link; a self-hosted forge may
+  // have none (#1301).
+  statusLink?: { label: string; url: string };
+  // A second sentence when a forge itself reports an incident (#3633).
+  incident?: string;
+  // Per forge that carries a failure; none when no forge does.
+  details?: FailureDetails[];
+  // Said when the server reports that every forge failing together looks like
+  // this side's fault (#5641).
+  local?: string;
+  // The signals behind it, in plain words, for the details; present with
+  // `local`.
+  shared?: string[];
+  // Per forge, how much data is older and when the freshest read was; absent
+  // when the server sent neither fact (#5644).
+  older?: string[];
+  // The detail cut around the relative age, so the page can tick that part
+  // alone (#3745): before + text + after is the detail.
+  age?: { since: string; before: string; text: string; after: string };
+};
+
+type Format = {
+  time: (iso: string) => string;
+  ago: (iso: string) => string;
+};
+
+function headlineOf(f: DownForge): string {
+  if (f.startupGap) return `${f.label} is starting up.`;
+  if (f.errorKind === 'upstream_error' && f.upstreamError)
+    return `${f.upstreamError}.`;
+  return `${f.label} is unreachable.`;
+}
+
+// What the page does about it, or what the reader has to fix.
+function causeOf(f: DownForge): string {
+  if (f.startupGap) return 'Retrying automatically.';
+  switch (f.errorKind) {
+    case 'unauthorized':
+      return 'Check the token in Settings.';
+    case 'not_found':
+      return 'Check the instance URL in Settings.';
+    case 'unreachable':
+    case 'upstream_error':
+      return 'Retrying automatically.';
+    default:
+      return 'Something went wrong talking to it.';
+  }
+}
+
+const WHAT: Record<ForgeFailure['path'], string> = {
+  error: 'The last refresh failed.',
+  deadline: 'The last refresh got no answer in time and was given up.',
+  skipped:
+    'The last refresh was skipped because the one before it was still running. Nothing was asked.',
+};
+
+const ASKED: Record<ForgeFailure['request'], string> = {
+  listing: 'Which repositories the forge has',
+  querying: 'The repositories themselves',
+  refresh: 'The whole refresh',
+};
+
+// How a request that got no response came to none, as the server read it from
+// the transport. Said as what was seen, not as why the forge is down.
+const HOW: Record<NonNullable<ForgeFailure['fault']>, string> = {
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  refused: 'Nothing was listening',
+  reset: 'The connection was dropped',
+  tls: 'The secure handshake failed',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
+const SIGNAL: Record<SharedFailure['signals'][number], string> = {
+  deadline: 'A refresh got no answer in time or was not asked',
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
+function olderOf(f: DownForge, fmt: Format): string | undefined {
+  const parts = [
+    f.staleRepoCount
+      ? `${f.staleRepoCount} ${f.staleRepoCount === 1 ? 'repository shows' : 'repositories show'} older data.`
+      : '',
+    f.freshestReadAt
+      ? `The freshest read was ${fmt.time(f.freshestReadAt)}.`
+      : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? `${f.label}: ${parts.join(' ')}` : undefined;
+}
+
+function detailsOf(f: DownForge, fmt: Format): FailureDetails | undefined {
+  const x = f.failure;
+  if (!x) return undefined;
+  return {
+    forge: f.forge,
+    label: f.label,
+    what: WHAT[x.path],
+    facts: [
+      { term: 'Asked', value: ASKED[x.request] },
+      ...(x.fault ? [{ term: 'How it failed', value: HOW[x.fault] }] : []),
+      { term: 'Recorded', value: fmt.time(x.at) },
+      {
+        term: 'In a row',
+        value: `${x.consecutive} ${x.consecutive === 1 ? 'refresh' : 'refreshes'}`,
+      },
+      {
+        term: 'Rows last read',
+        value: x.lastReadAt ? fmt.time(x.lastReadAt) : 'Never',
+      },
+    ],
+  };
+}
+
+function joinLabels(labels: string[]): string {
+  return labels.length <= 2
+    ? labels.join(' and ')
+    : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
+// The forge's own report, said when it names something this page uses. A
+// restart still waiting for its first answer is not an outage to blame on the
+// forge.
+function incidentOf(down: DownForge[]): string | undefined {
+  const reporter = down.find(
+    (f) =>
+      !f.startupGap &&
+      ((f.providerStatus?.incidents?.length ?? 0) > 0 ||
+        (f.providerStatus?.components?.length ?? 0) > 0),
+  );
+  const incidents = reporter?.providerStatus?.incidents ?? [];
+  const components = reporter?.providerStatus?.components ?? [];
+  if (incidents.length > 0) {
+    const affects =
+      components.length > 0 ? ` Affects: ${components.join(', ')}.` : '';
+    return `${reporter?.label} reports an incident: ${incidents.join('; ')}.${affects}`;
+  }
+  if (components.length > 0)
+    return `${reporter?.label} reports trouble with: ${components.join(', ')}.`;
+  return undefined;
+}
+
+function statusLinkOf(down: DownForge[]): BannerCopy['statusLink'] {
+  const f = down.find((d) => d.statusPageUrl);
+  return f?.statusPageUrl
+    ? { label: `${f.label} status`, url: f.statusPageUrl }
+    : undefined;
+}
+
+export function bannerCopy(
+  down: DownForge[],
+  fmt: Format,
+  sharedFailure?: SharedFailure,
+): BannerCopy {
+  // In the order the forge list has them, as the toolbar does. A forge the list
+  // lacks goes last; the sort is stable, so those keep the order given.
+  const rank = (f: DownForge) => {
+    const i = forgeIds().indexOf(f.forge);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const ordered = [...down].sort((a, b) => rank(a) - rank(b));
+  const local = sharedFailure?.looksLocal === true;
+  const headline =
+    ordered.length === 1
+      ? headlineOf(ordered[0])
+      : local && !ordered.every((f) => f.startupGap)
+        ? // The fault looks to be on this side, so the headline doesn't say the
+          // forges are down (#4977).
+          `${joinLabels(ordered.map((f) => f.label))} did not answer this server.`
+        : `${joinLabels(ordered.map((f) => f.label))} are ${
+            ordered.every((f) => f.startupGap) ? 'starting up' : 'unreachable'
+          }.`;
+  // The oldest rows on screen are the ones to be careful with.
+  const oldest = ordered
+    .map((f) => f.staleSince)
+    .filter((s): s is string => !!s)
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
+  const causes = [...new Set(ordered.map(causeOf))];
+  const before = oldest ? `Showing data from ${fmt.time(oldest)}, ` : '';
+  const text = oldest ? fmt.ago(oldest) : '';
+  const after = [oldest ? '.' : '', ...causes.map((c) => ` ${c}`)]
+    .join('')
+    .replace(/^ /, '');
+  const details = ordered
+    .map((f) => detailsOf(f, fmt))
+    .filter((d): d is FailureDetails => !!d);
+  const older = ordered
+    .map((f) => olderOf(f, fmt))
+    .filter((o): o is string => !!o);
+  return {
+    headline,
+    local: local
+      ? // The fact covers every configured forge, and the banner may name
+        // fewer (one held by its rate limit has its own banner), so it never
+        // names the forges it shows.
+        ordered.length === 1
+        ? 'This looks like a problem on this side, not at the forges.'
+        : 'This looks like a problem on this side, not at the forges. They most likely share one cause.'
+      : undefined,
+    shared: local ? sharedFailure.signals.map((s) => SIGNAL[s]) : undefined,
+    older: older.length > 0 ? older : undefined,
+    details: details.length > 0 ? details : undefined,
+    detail: before + text + after,
+    age: oldest ? { since: oldest, before, text, after } : undefined,
+    statusLink: statusLinkOf(ordered),
+    incident: incidentOf(ordered),
+  };
+}
+
+type ForgeEntry = StartingHealth &
+  Partial<
+    Pick<
+      Schema<'ForgeHealth'>,
+      | 'error'
+      | 'upstreamStatus'
+      | 'failure'
+      | 'staleRepoCount'
+      | 'freshestReadAt'
+    >
+  > & {
+    providerStatus?: ProviderStatus;
+  };
+
+// The forges the banner names: those that were asked and did not answer. One
+// held back by its rate limit has that banner instead.
+export function downForges(
+  forges: readonly ForgeEntry[],
+  page: {
+    // The server restarted a moment ago.
+    recentlyStarted?: boolean;
+    // The labels of the forges the rate limit banner calls read-only.
+    readOnly: ReadonlySet<string>;
+  },
+): DownForge[] {
+  return forges
+    .filter((f) => isOutage(f) && !page.readOnly.has(forgeLabelOf(f.forge)))
+    .map((f) => ({
+      forge: f.forge,
+      label: forgeLabelOf(f.forge),
+      statusPageUrl: statusPageUrlOf(f.forge),
+      errorKind: f.errorKind,
+      staleSince: f.staleSince,
+      startupGap: isStartupGap(f, page.recentlyStarted),
+      providerStatus: f.providerStatus,
+      failure: f.failure,
+      staleRepoCount: f.staleRepoCount,
+      freshestReadAt: f.freshestReadAt,
+      // A forge that answered with a 5xx is not unreachable, so it says what it
+      // answered (#3527).
+      upstreamError:
+        f.errorKind === 'upstream_error' && f.upstreamStatus
+          ? f.error
+          : undefined,
+    }));
+}

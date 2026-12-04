@@ -254,6 +254,7 @@ test('every file a Go test reads from outside its package is a go test input', (
 // fails here unless another glob covers the same files.
 const mustMatch: Record<string, string[]> = {
   test: [
+    'scripts/hook-docker.sh',
     'go.mod',
     'go.sum',
     'api/openapi.yaml',
@@ -264,6 +265,7 @@ const mustMatch: Record<string, string[]> = {
     'lefthook.yml',
   ],
   'golangci-lint': [
+    'scripts/hook-docker.sh',
     'go.mod',
     'go.sum',
     '.golangci.yml',
@@ -272,12 +274,26 @@ const mustMatch: Record<string, string[]> = {
     'scripts/golangci-lint-docker.sh',
     'scripts/go-docker.sh',
   ],
-  gomod: ['go.mod', 'go.sum', 'internal/api/server.go', 'scripts/go-docker.sh'],
+  gomod: [
+    'go.mod',
+    'go.sum',
+    'internal/api/server.go',
+    'scripts/go-docker.sh',
+    'scripts/hook-docker.sh',
+  ],
   'gomod-tidy': [
     'go.mod',
     'go.sum',
     'internal/api/server.go',
     'scripts/go-docker.sh',
+    'scripts/hook-docker.sh',
+  ],
+  mechanics: [
+    'README.md',
+    '.ltex.json',
+    'scripts/lint-mechanics.sh',
+    'scripts/hook-docker.sh',
+    '.github/ltex/Dockerfile',
   ],
   storybook: [
     'web/src/a.svelte',
@@ -295,6 +311,7 @@ const mustMatch: Record<string, string[]> = {
     'lefthook.yml',
   ],
   'docker-build': [
+    'scripts/hook-docker.sh',
     'Dockerfile',
     'Dockerfile.release',
     '.dockerignore',

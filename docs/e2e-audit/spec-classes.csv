@@ -10,6 +10,7 @@ advisory-detail-scroll-share.spec.ts,6.014,1,1,A,,0.0
 allowed-actions.spec.ts,5.051,15,0,C,web/src/lib/allowed-actions.test.ts,5.1
 ambiguous-action-outcome.spec.ts,5.757,7,4,A,,2.5
 armed-behind-status.spec.ts,3.716,4,1,C,,2.8
+armed-row-large-text.spec.ts,,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,9.546,12,9,A,,2.4
 armed-wait-reason.spec.ts,2.715,4,1,C,,2.0
 auth-single-user.spec.ts,8.352,13,1,C,,7.7
@@ -100,7 +101,7 @@ filter-sheet-forced-colors.spec.ts,3.608,1,1,A,,0.0
 filter-sheet-layout.spec.ts,8.423,3,3,A,,0.0
 filter-single-option.spec.ts,2.841,5,3,A,,1.1
 filter-stale-forge-pick.spec.ts,1.235,6,0,C,,1.2
-first-login-setup.spec.ts,18.746,26,7,C,,13.7
+first-login-setup.spec.ts,18.746,27,8,C,,13.2
 first-refresh-first-paint.spec.ts,9.532,15,2,C,web/src/lib/first-refresh.test.ts,8.3
 first-refresh-loading.spec.ts,20.279,9,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),9.0
 focus-ring-consistent.spec.ts,2.861,1,1,A,,0.0
@@ -131,7 +132,7 @@ insights.spec.ts,8.671,27,7,C,web/src/lib/insights.test.ts,6.4
 issue-author-avatar.spec.ts,5.332,10,6,A,,2.1
 issue-close.spec.ts,10.697,15,6,C,,6.4
 issue-dialog-closing-pr.spec.ts,5.832,11,8,A,,1.6
-issue-dialog-live.spec.ts,10.085,19,10,A,,4.8
+issue-dialog-live.spec.ts,10.085,24,12,A,,5.0
 issue-dialog-refresh-subject.spec.ts,11.111,3,3,A,,0.0
 issue-dialog.spec.ts,7.288,11,4,C,web/src/lib/issue-dialog-actions.test.ts,4.6
 issue-hide-title-regex.spec.ts,7.798,13,4,C,,5.4
@@ -162,7 +163,7 @@ main-branch-pill-counts.spec.ts,1.903,11,6,A,web/src/lib/main-branch-pill.test.t
 main-branch-release-link.spec.ts,7.494,11,5,C,,4.1
 main-branch-snapshot-runs.spec.ts,1.101,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.6
 main-branches-advisory-filter.spec.ts,3.221,7,1,C,,2.8
-main-branches-choices.spec.ts,2.419,7,1,C,,2.1
+main-branches-choices.spec.ts,2.419,8,2,C,,1.8
 main-branches-clear-filters.spec.ts,8.038,9,6,A,,2.7
 main-branches-empty-400.spec.ts,10.546,3,3,A,,0.0
 main-branches-header-400.spec.ts,6.327,3,3,A,,0.0
@@ -170,7 +171,7 @@ main-branches-live-pill-gap.spec.ts,10.577,1,1,A,,0.0
 main-branches-page.spec.ts,27.529,41,19,C,,14.8
 main-branches-refetch-on-flag.spec.ts,6.421,4,0,C,,6.4
 main-branches-server-copy.spec.ts,4.18,7,0,B,,4.2
-main-branches-stream.spec.ts,0.663,3,0,C,,0.7
+main-branches-stream.spec.ts,0.663,4,0,C,,0.7
 mentioned-tickets.spec.ts,11.687,20,13,A,,4.1
 merge-wait-chip.spec.ts,39.506,27,14,A,,19.0
 merged-pr-pill.spec.ts,11.236,12,7,A,,4.7
@@ -214,9 +215,9 @@ pipeline-dialog-footer.spec.ts,17.363,12,8,A,,5.8
 pipeline-dialog-name.spec.ts,1.363,3,1,C,,0.9
 pipeline-long-check-name.spec.ts,3.015,1,1,A,,0.0
 pipeline-panel-live.spec.ts,9.065,14,7,A,,4.5
-pipeline-run-output.spec.ts,77.379,90,64,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),22.4
+pipeline-run-output.spec.ts,77.379,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),22.1
 placeholder-contrast.spec.ts,1.045,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
-polling-only.spec.ts,10.804,13,5,C,web/src/lib/polling-only.test.ts,6.6
+polling-only.spec.ts,10.804,14,5,C,web/src/lib/polling-only.test.ts,6.9
 popup-focus-fallback-sites.spec.ts,2.739,7,0,C,,2.7
 pr-author-avatar.spec.ts,2.493,13,7,A,,1.2
 pr-auto-update.spec.ts,10.205,12,4,C,,6.8
@@ -230,8 +231,8 @@ pr-details-task-lists.spec.ts,3.392,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.75,5,3,A,,1.9
 pr-dialog-actions.spec.ts,18.079,29,14,C,web/src/lib/footer-order.test.ts (proven),9.4
 pr-filter-pill.spec.ts,10.696,12,7,A,,4.5
-pr-list-columns.spec.ts,,7,4,A,,0.0
-pr-repo-column-width.spec.ts,,9,1,C,,0.0
+pr-list-columns.spec.ts,,19,13,A,,0.0
+pr-repo-column-width.spec.ts,,10,3,C,,0.0
 pr-row-action-centre.spec.ts,3.086,18,12,A,,1.0
 pr-row-centering.spec.ts,11.247,21,8,C,,7.0
 pr-title-root-font-size-band.spec.ts,15.883,6,2,C,,10.6
@@ -257,7 +258,7 @@ pulls-dialog-close-fallback.spec.ts,1.841,2,2,A,,0.0
 queued-action-feedback.spec.ts,14.522,13,4,C,,10.1
 queued-for-reset.spec.ts,3.536,10,2,C,,2.8
 rate-limit-actions.spec.ts,2.023,4,1,C,web/src/lib/rate-limit.test.ts,1.5
-rate-limit-readonly.spec.ts,4.019,11,2,C,web/src/lib/rate-limit.test.ts,3.3
+rate-limit-readonly.spec.ts,4.019,12,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
 rebase-requested-behind.spec.ts,12.432,15,5,C,,8.3
 reference-links-open-dialog.spec.ts,11.348,12,10,A,web/src/lib/reference-links.test.ts,1.9
@@ -303,6 +304,7 @@ settings-hint-size.spec.ts,1.804,1,1,A,,0.0
 settings-ignore-counts.spec.ts,3.635,8,2,C,,2.7
 settings-ignore-issues.spec.ts,7.876,19,6,C,,5.4
 settings-ignore-regex-colour.spec.ts,3.077,3,3,A,,0.0
+settings-installation-previous.spec.ts,,4,0,C,,0.0
 settings-mcp-help.spec.ts,5.183,3,2,A,,1.7
 settings-repositories-auto-update-message.spec.ts,17.766,10,2,C,,14.2
 settings-repositories-clear-filters.spec.ts,,4,4,A,,0.0
@@ -315,8 +317,9 @@ settings-repositories-status-line.spec.ts,1.12,3,0,C,,1.1
 settings-repositories-toggle-filters.spec.ts,10.904,5,2,C,,6.5
 settings-repositories.spec.ts,9.682,16,5,C,,6.7
 settings-save-gap.spec.ts,22.369,4,3,A,,5.6
-settings.spec.ts,15.779,46,9,C,web/src/lib/settings-groups.test.ts,12.7
+settings.spec.ts,15.779,47,9,C,web/src/lib/settings-groups.test.ts,12.8
 shared-dashboard-read.spec.ts,5.251,6,0,C,,5.3
+shared-failure-banner.spec.ts,1.7,2,1,A,,0.8
 show-drafts-by-page.spec.ts,5.972,2,2,A,,0.0
 show-drafts.spec.ts,7.622,8,4,A,,3.8
 show-row-clears-filters.spec.ts,1.056,2,0,C,,1.1
@@ -343,10 +346,11 @@ title-hover-text.spec.ts,2.369,9,4,C,web/src/lib/title-hover.test.ts,1.3
 transient-failure-clears.spec.ts,6.019,9,3,C,,4.0
 unknown-check-pill.spec.ts,3.619,5,2,C,,2.2
 unreachable-age-tick.spec.ts,2.179,2,1,A,,1.1
-unreachable-banner-height.spec.ts,3.47,1,1,A,web/src/lib/unreachable-banner.test.ts,0.0
+unreachable-banner-height.spec.ts,3.47,1,1,A,web/src/lib/features/forge-health/unreachable-banner.test.ts,0.0
 unreachable-forge.spec.ts,11.995,14,3,C,,9.4
-unreachable-incident.spec.ts,4.631,3,1,C,,3.1
+unreachable-incident.spec.ts,4.631,5,2,C,,2.8
 unreachable-once.spec.ts,18.981,1,1,A,,0.0
+unreachable-stream-fresh.spec.ts,,2,0,C,,0.0
 update-all.spec.ts,6.379,23,7,C,web/src/lib/update-all.test.ts,4.4
 update-branch-on-row.spec.ts,4.699,13,5,C,,2.9
 update-branch-request.spec.ts,3.929,8,0,C,,3.9

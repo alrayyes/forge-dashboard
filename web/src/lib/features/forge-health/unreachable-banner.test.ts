@@ -1,6 +1,9 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
 import { bannerCopy, type DownForge } from './unreachable-banner';
 
 const fmt = {
@@ -255,6 +258,238 @@ describe('bannerCopy', () => {
         fmt,
       );
       expect(c.incident).toBeUndefined();
+    });
+  });
+
+  // What the last refresh did, said without guessing why (#4977).
+  describe('failure details', () => {
+    const failure = {
+      path: 'error' as const,
+      at: '2026-01-01T09:00:00Z',
+      consecutive: 3,
+      lastReadAt: '2026-01-01T06:28:00Z',
+      request: 'refresh' as const,
+    };
+    const rows = (f: DownForge) => bannerCopy([f], fmt).details?.[0];
+
+    test('a forge with no failure from the server gets no details', () => {
+      expect(bannerCopy([gh, fj], fmt).details).toBeUndefined();
+    });
+
+    test('says in plain words what kind of refresh it was, per path', () => {
+      const what = (path: 'error' | 'deadline' | 'skipped') =>
+        rows({ ...gh, failure: { ...failure, path } })?.what;
+
+      expect(what('error')).toBe('The last refresh failed.');
+      expect(what('deadline')).toBe(
+        'The last refresh got no answer in time and was given up.',
+      );
+      expect(what('skipped')).toBe(
+        'The last refresh was skipped because the one before it was still running. Nothing was asked.',
+      );
+    });
+
+    test('gives when it was recorded, how many in a row and when rows were last read', () => {
+      expect(rows({ ...gh, failure })?.facts).toEqual([
+        { term: 'Asked', value: 'The whole refresh' },
+        { term: 'Recorded', value: 'T(2026-01-01T09:00:00Z)' },
+        { term: 'In a row', value: '3 refreshes' },
+        { term: 'Rows last read', value: 'T(2026-01-01T06:28:00Z)' },
+      ]);
+    });
+
+    test('one in a row is singular, and a forge never read says so', () => {
+      const { lastReadAt: _never, ...unread } = failure;
+      expect(
+        rows({ ...gh, failure: { ...unread, consecutive: 1 } })?.facts,
+      ).toEqual([
+        { term: 'Asked', value: 'The whole refresh' },
+        { term: 'Recorded', value: 'T(2026-01-01T09:00:00Z)' },
+        { term: 'In a row', value: '1 refresh' },
+        { term: 'Rows last read', value: 'Never' },
+      ]);
+    });
+
+    test('says which request failed, in words', () => {
+      const asked = (request: 'listing' | 'querying' | 'refresh') =>
+        rows({ ...gh, failure: { ...failure, request } })?.facts[0];
+
+      expect(asked('listing')).toEqual({
+        term: 'Asked',
+        value: 'Which repositories the forge has',
+      });
+      expect(asked('querying')).toEqual({
+        term: 'Asked',
+        value: 'The repositories themselves',
+      });
+      expect(asked('refresh')).toEqual({
+        term: 'Asked',
+        value: 'The whole refresh',
+      });
+    });
+
+    test('says how a request that got no response failed, when the server knows', () => {
+      const how = (fault?: string) =>
+        rows({
+          ...gh,
+          failure: { ...failure, request: 'querying', fault } as never,
+        })?.facts.find((f) => f.term === 'How it failed')?.value;
+
+      expect(how('timeout')).toBe('No answer in time');
+      expect(how('dns')).toBe('The name did not resolve');
+      expect(how('refused')).toBe('Nothing was listening');
+      expect(how('reset')).toBe('The connection was dropped');
+      expect(how('tls')).toBe('The secure handshake failed');
+      expect(how('resources')).toBe(
+        'This machine ran short of files, memory or ports',
+      );
+      expect(how(undefined)).toBeUndefined();
+    });
+
+    test('one entry per forge that has a failure, in the banner order', () => {
+      const c = bannerCopy(
+        [
+          { ...fj, failure },
+          { ...gh, failure },
+          { ...gh, forge: 'x', label: 'X' },
+        ],
+        fmt,
+      );
+      expect(c.details?.map((d) => d.label)).toEqual(['GitHub', 'Forgejo']);
+    });
+
+    test('never carries text from the server or a guess at the cause', () => {
+      const d = rows({
+        ...gh,
+        errorKind: 'unreachable',
+        failure: { ...failure, path: 'deadline' },
+      });
+      const all = JSON.stringify(d).toLowerCase();
+      expect(all).not.toMatch(
+        /outage|down for|because the (forge|server) is|http|token|dial/,
+      );
+    });
+  });
+
+  // The server's facts about where the fault is and how much data is old
+  // (#5641, #5644). Absent means nothing extra is said.
+  describe('shared failure', () => {
+    const shared = (looksLocal: boolean, signals: string[]) =>
+      ({ looksLocal, signals }) as never;
+
+    test('says nothing extra without the fact', () => {
+      const c = bannerCopy([gh, fj], fmt);
+      expect(c.local).toBeUndefined();
+      expect(c.shared).toBeUndefined();
+    });
+
+    test('says nothing extra when it does not look local', () => {
+      const c = bannerCopy([gh, fj], fmt, shared(false, ['deadline']));
+      expect(c.local).toBeUndefined();
+      expect(c.shared).toBeUndefined();
+    });
+
+    test('says the problem looks to be on this side, with one shared cause', () => {
+      expect(bannerCopy([gh, fj], fmt, shared(true, ['timeout'])).local).toBe(
+        'This looks like a problem on this side, not at the forges. They most likely share one cause.',
+      );
+    });
+
+    test('does not name a forge when only one is shown, since the fact covers all of them', () => {
+      expect(bannerCopy([gh], fmt, shared(true, ['dns'])).local).toBe(
+        'This looks like a problem on this side, not at the forges.',
+      );
+    });
+
+    test('does not say every forge is unreachable when the fault looks shared and local', () => {
+      expect(
+        bannerCopy([gh, fj], fmt, shared(true, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo did not answer this server.');
+      expect(
+        bannerCopy([gh, fj], fmt, shared(false, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo are unreachable.');
+    });
+
+    test('still says starting up when every forge is in a startup gap, even if it looks local', () => {
+      expect(
+        bannerCopy(
+          [
+            { ...gh, startupGap: true },
+            { ...fj, startupGap: true },
+          ],
+          fmt,
+          shared(true, ['timeout']),
+        ).headline,
+      ).toBe('GitHub and Forgejo are starting up.');
+    });
+
+    test('keeps the one-forge headline when the fault looks local', () => {
+      expect(bannerCopy([gh], fmt, shared(true, ['timeout'])).headline).toBe(
+        'GitHub is unreachable.',
+      );
+    });
+
+    test('puts the signals in plain words in the details, in the order sent', () => {
+      expect(
+        bannerCopy(
+          [gh, fj],
+          fmt,
+          shared(true, ['dns', 'deadline', 'timeout', 'resources']),
+        ).shared,
+      ).toEqual([
+        'The name did not resolve',
+        'A refresh got no answer in time or was not asked',
+        'No answer in time',
+        'This machine ran short of files, memory or ports',
+      ]);
+    });
+
+    test('says looks local with no signal as an empty list, never invents one', () => {
+      expect(bannerCopy([gh], fmt, shared(true, [])).shared).toEqual([]);
+    });
+  });
+
+  describe('older data', () => {
+    test('says nothing without the facts', () => {
+      expect(bannerCopy([gh], fmt).older).toBeUndefined();
+    });
+
+    test('says how many repositories show older data and when the freshest read was', () => {
+      expect(
+        bannerCopy(
+          [
+            {
+              ...gh,
+              staleRepoCount: 3,
+              freshestReadAt: '2026-01-01T07:30:00Z',
+            },
+          ],
+          fmt,
+        ).older,
+      ).toEqual([
+        'GitHub: 3 repositories show older data. The freshest read was T(2026-01-01T07:30:00Z).',
+      ]);
+    });
+
+    test('one repository is singular', () => {
+      expect(bannerCopy([{ ...gh, staleRepoCount: 1 }], fmt).older).toEqual([
+        'GitHub: 1 repository shows older data.',
+      ]);
+    });
+
+    test('says only what is present, per forge', () => {
+      expect(
+        bannerCopy(
+          [
+            { ...fj, freshestReadAt: '2026-01-01T07:30:00Z' },
+            { ...gh, staleRepoCount: 2 },
+          ],
+          fmt,
+        ).older,
+      ).toEqual([
+        'GitHub: 2 repositories show older data.',
+        'Forgejo: The freshest read was T(2026-01-01T07:30:00Z).',
+      ]);
     });
   });
 });

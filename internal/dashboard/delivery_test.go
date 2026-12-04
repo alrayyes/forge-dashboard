@@ -46,6 +46,12 @@ func TestAggregator_Delivered(t *testing.T) {
 
 		return c
 	}
+	numbered := func(kind dashboard.FactKind, number int) dashboard.RepoChange {
+		f := fact(kind, "", "")
+		f.Number = number
+
+		return change(f)
+	}
 	unfiltered := change(fact(dashboard.FactCheck, "", "bbbbbbb"))
 	unfiltered.Unfiltered = true
 	elsewhere := change(fact(dashboard.FactPush, "scratch", ""))
@@ -72,8 +78,13 @@ func TestAggregator_Delivered(t *testing.T) {
 		"run that can't be told apart":           {unfiltered, true},
 		"release":                                {change(fact(dashboard.FactRelease, "", "")), true},
 		"advisory":                               {change(fact(dashboard.FactAdvisory, "", "")), true},
-		"draft release":                          {draft("v2"), false},
-		"the shown release made a draft":         {draft("v1"), true},
+		// Not proven to show what the forge shows, so each is fetched as before.
+		"review on a shown pull request":   {numbered(dashboard.FactReview, 1), true},
+		"review on a pull request unknown": {numbered(dashboard.FactReview, 99), true},
+		"comment on a shown pull request":  {numbered(dashboard.FactComment, 1), true},
+		"comment on an unknown number":     {numbered(dashboard.FactComment, 99), true},
+		"draft release":                    {draft("v2"), false},
+		"the shown release made a draft":   {draft("v1"), true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -106,4 +117,50 @@ func TestAggregator_Delivered_DefaultBranchWithNoStoredRow(t *testing.T) {
 			}))
 		})
 	}
+}
+
+func TestAggregator_Delivered_ComparesAPushWithTheNextRead(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		tip  string
+		want dashboard.FactComparisonCount
+	}{
+		"a tip the read agrees with": {"aaaaaaa000000000000000000000000000000000", dashboard.FactComparisonCount{Agreed: 1}},
+		"a tip the read differs on":  {"bbbbbbb000000000000000000000000000000000", dashboard.FactComparisonCount{Differed: 1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg := dashboard.NewAggregator([]dashboard.Source{shownRepoSource()})
+			agg.Refresh(t.Context())
+			before := agg.Get()
+
+			agg.Delivered(dashboard.RepoChange{
+				Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
+				Facts: []dashboard.Fact{{Kind: dashboard.FactPush, Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: "feature", Commit: tc.tip}},
+			})
+
+			assert.Zero(t, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactPush), "nothing is compared before a read")
+			assert.Equal(t, before, agg.Get(), "a push shows nothing by itself")
+
+			agg.Refresh(t.Context())
+
+			assert.Equal(t, tc.want, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactPush))
+			assert.Equal(t, before.PullRequests, agg.Get().PullRequests, "the row shows what the read said")
+		})
+	}
+}
+
+func TestAggregator_Delivered_ReportsOnlyKindsItCompares(t *testing.T) {
+	t.Parallel()
+
+	agg := dashboard.NewAggregator([]dashboard.Source{shownRepoSource()})
+	agg.Refresh(t.Context())
+
+	agg.Delivered(dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
+		Facts: []dashboard.Fact{{Kind: dashboard.FactPullRequestMerged, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1}},
+	})
+
+	assert.Len(t, agg.Get().PullRequests, 1, "a merge is not applied from a delivery here")
 }

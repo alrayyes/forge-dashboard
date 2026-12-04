@@ -119,7 +119,20 @@ for (const width of WIDTHS) {
     test('an armed row is at most one chip line taller than a chipless one, and the title keeps its width', async ({
       page,
     }) => {
-      await open(page, width, makePR());
+      // Comments and a button fill both columns, so the row keeps the list's
+      // tracks, as the armed one does (#5126).
+      await open(
+        page,
+        width,
+        makePR({
+          reviewComments: 2,
+          unresolvedThreads: 1,
+          allowedActions: [
+            { action: 'merge', primary: true },
+            { action: 'close' },
+          ],
+        }),
+      );
       const plain = await measure(page);
       await open(page, width, armed());
       await expect(row(page).locator('.wait-chip')).toBeVisible();

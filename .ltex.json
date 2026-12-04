@@ -19,6 +19,7 @@
       "gzip",
       "Cobertura",
       "dialog",
+      "BuildKit",
       "Codecov",
       "Forgejo",
       "Forgejo-hosted",

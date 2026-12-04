@@ -49,6 +49,11 @@ type imports are erased. A change to `api/` runs the web checks.
   paused or the pointer rests on the list. That stays.
 - The store covers what `initDashboard` loads. Branches, Insights and the
   navigation counts keep their own feeds.
+- `initDashboard` goes by pieces, each a module that has no page in it.
+  WebMCP registration is the first (`registerWebMCPTools`); the late drafts
+  choice and the time zone redraw are next (`page-subscriptions.ts`), then the
+  "/" key for the title search (`title-search-shortcut.ts`). The name is gone
+  when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
@@ -117,6 +122,47 @@ loses. Before a rule moves, check that no later rule of its specificity matches
 the same element and sets the same property. The Repository cell's rules had
 none.
 
+### The details dialog
+
+It splits into `features/details`: header, description, comments and image
+viewer, one part to a pull request. The image viewer goes first, as it shares no
+state with the rest. The dialog catches a plain click on an embedded image and
+hands the link to the viewer, which owns its own `<dialog>`, the image it shows
+and the focus it gives back on close; the dialog calls its `close` when it
+closes itself, as the viewer must not outlive it. A modified click keeps the
+link's own behaviour. The styles move with the markup.
+
+The header goes second. Of the three parts left it has the least state: the
+dialog works out the title, the state word, the byline and the reference text,
+and the header only draws them, so it is a component of props and one `onClose`
+callback. The filer's failed-avatar flag is bound back, as the dialog clears it
+on every open. The merge glyph stays a snippet in the dialog, which hands it
+over, as a test ties that markup to `MERGE_GLYPH`. The description and the
+comments share the loaded details, the rendered HTML, the reaction pills and
+the focus landing, so they come after.
+
+### Banners and forge health
+
+They move into `features/forge-health`, one part to a pull request. The
+toolbar's health goes first: the chips and the live region, whose text is now
+derived from the forges the chips draw. Then the unreachable banner: the page
+hands it the forges that are down, as a new list every second so that the age
+counts, and whether to add the line about rows marked as earlier data. It stays
+one element while its words change, so focus stays on Retry, and it has a fixed
+place above the earlier-data notice. Then that notice: the page hands it the
+forges the banner doesn't cover, also as a new list every second, and whether
+the banner already carries the sentence. It is drawn anew only when it has
+something else to say, as before. Then the rate limit banner: the page hands it
+the alerts, as a new list every second so that the countdown counts. It too is
+drawn anew only when what is spoken changes, so a count or the countdown moves in
+place. Last, the error banner: the page hands it the words and what Retry does, as
+a new object each time, so it is drawn anew and said again even for the same
+words, and it has no Retry when the page gives nothing to retry. The banners'
+places are fixed: unreachable forge, earlier data, rate limit, then the error
+banner, nearest the list. The page flushes straight after it says any of these,
+since the board measures in the same turn. The timer that lifts the locks at the
+reset time stays with the page, whose row actions it unlocks.
+
 ### Rows
 
 Pull request and issue rows move bottom up, into `features/rows`. The Main
@@ -159,18 +205,25 @@ once the row is gone. Each slice is one pull request:
    stacks (`StackGroup.svelte`), drawn the same way, with the board's rows put
    into them. Then the list component, the issue list first (`IssueList.svelte`),
    which has no actions, stacks or moved nodes. The pull request list is last
-   (`PullList.svelte`), and taking out the code that finds focus again comes
-   after it.
+   (`PullList.svelte`). After it the lists keep the focus themselves, and the
+   board's code that finds focus again shrinks to what the board builds by
+   hand.
 
 A keyed list keeps a row's element across a draw, and so the focus in what stays
 in it. The board draws it from code that is not Svelte's and reads the rows in
 the same turn, so a later draw calls `flushSync()` once for the whole list, and
 reports a fault from elsewhere on the page instead of letting it stop the board
 (#5265). A row that joins or leaves a stack changes lists, and is drawn anew.
-The re-finding code is still there. Removing it has to deal with a row the keyed
-list moves (its element stays, but the focus on a control in it can drop to the
-body) and with the pull request row's controls, which the board builds anew on
-every draw.
+
+A row the keyed list moves keeps its element, but moving it takes the focus off
+what is in it. So each list notes the focus before a draw and, where the draw
+dropped it to the body, gives it back: to the same element, or in a row drawn
+anew to the one with its id, the link going where it went, or the row itself
+(`keep-focus.ts`). The pull request row's controls are built by the board anew on
+every draw, so the board still finds focus on one of them again
+(`keepFocusAcross`), by its words or the slot it fills, and falls back to the
+row's title button. That goes when the row actions become components (task
+3.2).
 
 `placeNotes` moves nodes between the title cell, the status cell, the row and a
 band under it, as the width changes. The row component draws them (the stack
@@ -183,6 +236,37 @@ board put into the row comes out, so Svelte updates the row as it left it. A cel
 the nodes move into keeps the slots they are placed against, and has no `{#each}`
 as the only content of an element they go into, since Svelte can empty such an
 element whole.
+
+Row actions follow, one control per pull request. A control the row draws is
+said by the board as plain values and a request to make. The queue button is the
+first; the details dialog's footer draws it too, as it does Merge and Close
+(below), from the same offer. It
+keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
+because the Cancel it swaps with is still built by the board, which finds the
+focus across that swap. The Renovate rebase request and its cancel are the
+second, one component in the action bar or the status block's fix slot. Where
+the two trade places in one slot, the element and the focus on it stay. Across
+slots the board still finds the focus, by `data-focus-slot`. Update branch is
+the third, last in the bar or in the fix slot. The request no longer writes into
+the button it came from: whoever drew that button marks it pending. Close is the
+fourth, first in the bar where the server makes it the row's one control. Its
+confirm step is still built by the board, which focuses it when the press
+swaps the two. Merge is the fifth, first in the bar where it is the row's one
+control or is locked with none. It draws its own confirm step, with Cancel and
+the countdown, and takes the focus from the press that arms it. The board still
+says when the step ends, and finds the focus again when it is cancelled. The
+details dialog's footer draws the same component from the same offer
+(`footer-buttons.ts`), in a node it places. It does the same for Close and the
+queue button. A locked Close in the footer carries a `note`, as Merge does, so
+its reason is printed beside it where a hover bubble would be clipped.
+The Dependabot control is the sixth, in the Renovate control's place: the
+rebase button, the toggle and the menu that holds recreate, and the confirm step
+that stands in for them all once recreate is armed. The board still decides
+which command can be asked for and which menu is open, and finds the focus on
+the confirm, the toggle and the menu's item by id. The details dialog's footer
+draws the same component (`footer-buttons.ts`), but lists Rebase and Recreate as
+two buttons, so each is a `single` offer with no menu to open, from the same
+decision. A locked one prints its reason, and the confirm step is the row's own.
 
 ### Forge-agnostic
 
@@ -205,6 +289,39 @@ Delete `migratePill`, `migrateCiStatus`, `migrateQuickPill` and
 bare author login under the current `author` key, which is otherwise held aside
 and saved again. This is a behaviour change
 and gets its own pull request, separate from splitting the file.
+
+`filters.ts` is split by job, one pull request per job, each moving its code
+and leaving the old tests unchanged. The title rule (`title-rule.ts`, the
+Issues page's regex guard) goes first, since it needs nothing else in the file.
+The stable-row order and diff (`data/stable-rows.ts`) go next. They sit in
+`data/` rather than the feature folder because the row holds and the rows
+feature use them too, and the layer rules keep those out of a feature.
+The row's filter fields (`data/filterable-item.ts`) and what the quick filters,
+the auto-merge and refs choices and the Blocked chip read from them
+(`data/row-matching.ts`) follow, for the same reason: the row chips and the row
+actions use them. The pill groups and their labels (`pill-groups.ts`) and the
+state's shape (`shared-filter-state.ts`) go into `features/filters`, since only
+the filter bar and the persistence still in `filters.ts` read them. The repo
+helpers (`data/repo-ref.ts`) go to `data/`, since the dashboard store and the
+rows feature read them. What a set of filters lets through (`matching.ts`) and
+the choices the bar offers (`offers.ts`) follow into `features/filters`. What
+was left in `filters.ts` was the cookie, the server copy and the picks held
+aside: they share the old-format migrations, `savedCopy` and the module state
+(the known revision, the page counter, the held picks), so they move as one unit
+(`persistence.ts`), byte for byte, migrations included. `filters.ts` re-exports
+what moved, so callers and tests keep their imports. It is now nothing but
+re-exports: task 5.1 or a follow-up decides when it goes.
+
+### Filter bar
+
+It moves into `features/filters`, one part to a pull request. The note under the
+bar for saved picks the page doesn't offer goes first (`HeldPicks.svelte`): the
+page hands it the picks still held, and it keeps a line as long as its pick is
+held, so a screen reader hears only what changed. Its Clear buttons find the
+focus again themselves: the next Clear, or the note. The Insights page draws it
+with the same component. The Auto-merge choice (`AutoMergeSegment.svelte`) is
+next. The bar's other controls follow, one part at a time; they are still the
+page's.
 
 ### Moves
 

@@ -105,6 +105,8 @@ type clientState struct {
 
 	// finishedJobs keeps the job list of each finished run (see finishedJobs).
 	finishedJobs *finishedJobs
+	// jobTimes keeps the times of finished job attempts (see addJobTimes).
+	jobTimes *jobTimes
 
 	// advisoryScanner, when set, makes ReadMainBranch fill a row's
 	// advisories from the default branch's lockfiles; advisories remembers
@@ -125,6 +127,8 @@ type clientState struct {
 	excerpts *excerptCache
 	// excerptTimeout bounds one job log read for an excerpt.
 	excerptTimeout time.Duration
+	// jobTimeBudget bounds the job time reads of one checks list.
+	jobTimeBudget time.Duration
 
 	// hookGaveUp remembers, by repo, the events a hook of ours still lacked
 	// after the dashboard replaced it, so a forge that can't hold them is not
@@ -200,8 +204,10 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 		conflicts:      newConflictTracker(),
 		upToDate:       &dashboard.UpToDateRuleCache{},
 		finishedJobs:   newFinishedJobs(maxFinishedJobs),
+		jobTimes:       newJobTimes(maxJobTimes),
 		excerpts:       newExcerptCache(maxExcerpts),
 		excerptTimeout: dashboard.ExcerptReadTimeout,
+		jobTimeBudget:  jobTimeBudget,
 		advisories:     newAdvisoryCache(),
 	}}
 }
@@ -642,7 +648,13 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 	}
 	wrapped := fmt.Errorf("forgejo: %s %s: %w", method, path, reason)
 
-	return &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus}, statusCode
+	// Read from err as the SDK returned it, which is before it became text.
+	var fault dashboard.Fault
+	if resp == nil {
+		fault = dashboard.FaultOf(err)
+	}
+
+	return &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, Fault: fault}, statusCode
 }
 
 // rateLimitFromRetryAfter turns a Retry-After header (RFC 9110 10.2.3: a
@@ -1576,12 +1588,8 @@ func (c *Client) excuseCancelled(ctx context.Context, owner, name string, runs [
 	if counts.Failed > 0 {
 		return state, counts
 	}
-	state = stateWithoutFailures(counts, statuses)
-	if state == dashboard.CISuccess || state == dashboard.CINone {
-		state = dashboard.CICancelled
-	}
 
-	return state, counts
+	return stateWithoutFailures(counts, statuses), counts
 }
 
 // settledState is state once the waits are split out. A pending state that
@@ -1694,12 +1702,15 @@ func hasJobTarget(statuses []*gitea.Status) bool {
 
 // stateWithoutFailures is the state of counts once no check has failed. A
 // warning counts as passed but still needs a look, as statusFromCombinedState
-// has it.
+// has it. A cancelled job never ran, so with nothing waiting it keeps the rest
+// from reading as a pass.
 func stateWithoutFailures(counts dashboard.CheckCounts, statuses []*gitea.Status) dashboard.CIStatus {
 	hasWarning := slices.ContainsFunc(statuses, func(s *gitea.Status) bool { return s != nil && s.State == gitea.StatusWarning })
 	switch {
 	case counts.Waiting > 0 || hasWarning:
 		return dashboard.CIPending
+	case counts.Cancelled > 0:
+		return dashboard.CICancelled
 	case counts.Passed > 0:
 		return dashboard.CISuccess
 	default:
@@ -2205,7 +2216,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 			WaitingFor: jobWaiting(j.Status, run.Status),
 			URL:        j.HTMLURL,
 			JobID:      j.ID,
-			RunAttempt: j.RunAttempt,
+			JobAttempt: j.RunAttempt,
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
@@ -2241,6 +2252,7 @@ func (c *Client) statusesAndReplaced(ctx context.Context, owner, name, sha strin
 // an Actions job reports under ("<workflow> / <job> (<event>)"), or ""
 // for a legacy status whose name already is its context.
 func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) ([]dashboard.Check, []string, error) {
+	ctx = withJobPagesMemo(ctx)
 	c = c.withContext(ctx)
 	runsPath := fmt.Sprintf("/repos/%s/%s/actions/runs", owner, name)
 	runs, runsResp, err := c.listRunsForSHA(ctx, owner, name, sha)
@@ -2264,6 +2276,9 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 	}
 
 	statuses, replaced := c.statusesAndReplaced(ctx, owner, name, sha, runs.WorkflowRuns)
+	if err := c.readRanAgain(ctx, owner, name, runs.WorkflowRuns, replaced); err != nil {
+		return nil, nil, err
+	}
 
 	// A run's jobs can take over from another's, so all are read first.
 	listed := slices.DeleteFunc(slices.Clone(runs.WorkflowRuns), replaced.dropsRun)
@@ -2290,6 +2305,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		checks = append(checks, jobChecks...)
 		probes = append(probes, jobProbes...)
 	}
+	c.addJobTimes(ctx, owner, name, checks, excerptKeys)
 	c.rememberFailedJobs(owner, name, checks, excerptKeys)
 	checks, probes = withUnjobbedStatuses(statuses, checks, probes)
 
@@ -2558,16 +2574,13 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 
-	var wrapped gitea.ActionWorkflowJobsResponse
-	if jsonErr := json.Unmarshal(body, &wrapped); jsonErr == nil {
-		return wrapped.Jobs, int(wrapped.TotalCount), nil
+	listed, total, err := decodeJobsPage(body)
+	if err != nil {
+		return nil, 0, err
 	}
-	var bare []*gitea.ActionWorkflowJob
-	if jsonErr := json.Unmarshal(body, &bare); jsonErr != nil {
-		return nil, 0, fmt.Errorf("forgejo: unmarshal action run jobs response: %w", jsonErr)
-	}
+	c.jobTimes.noteListed(owner, name, listed)
 
-	return bare, 0, nil
+	return sdkJobs(listed), total, nil
 }
 
 // rawRequest is a plain authenticated request against this instance,

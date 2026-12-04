@@ -713,9 +713,10 @@ test.describe('a check run output in the pipeline dialog', () => {
 async function openBranchFailure(
   page: Page,
   log?: (jobId: number) => Promise<void>,
+  forge: 'github' | 'forgejo' = 'github',
 ) {
   const row = (failed: number) => ({
-    forge: 'github',
+    forge,
     fullName: 'acme/auth-service',
     url: 'https://example.com/acme/auth-service',
     branch: 'main',
@@ -741,6 +742,7 @@ async function openBranchFailure(
     check: 'failure',
     seconds: 40 as number | undefined,
     attempt: undefined as number | undefined,
+    jobAttempt: undefined as number | undefined,
   };
   await page.clock.install();
   const list = () => [
@@ -754,6 +756,7 @@ async function openBranchFailure(
           ? undefined
           : new Date(Date.parse(START) + state.seconds * 1000).toISOString(),
       runAttempt: state.attempt,
+      jobAttempt: state.jobAttempt,
       jobId: state.jobId,
       excerpt: state.excerpt,
     },
@@ -777,7 +780,7 @@ async function openBranchFailure(
     await pushStream(page, { mainBranchPage: body() });
     await pushChecks(
       page,
-      { kind: 'main_branch', forge: 'github', fullName: 'acme/auth-service' },
+      { kind: 'main_branch', forge, fullName: 'acme/auth-service' },
       list(),
     );
   };
@@ -826,6 +829,13 @@ async function openBranchFailure(
       state.seconds = undefined;
       state.attempt = 2;
       state.excerpt = 'new boom';
+      await send();
+    },
+    // Forgejo reruns one job: its id, page, run and end time stay, and only
+    // the job's own attempt number moves.
+    rerunJobAttempt: async () => {
+      state.failed++;
+      state.jobAttempt = 2;
       await send();
     },
     rerun: async () => {
@@ -898,6 +908,44 @@ test.describe('a rerun gives a failed check a new job', () => {
       'new boom',
     );
     await expect(field).toHaveCount(0);
+  });
+
+  test('a Forgejo job rerun that changes only the job attempt reads the new attempt in the output panel (#5606)', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/v1/checks/log')) asked.push(r.url());
+    });
+    const { dialog, state, poll, rerunJobAttempt } = await openBranchFailure(
+      page,
+      undefined,
+      'forgejo',
+    );
+    state.jobAttempt = 1;
+    await poll();
+    const toggle = dialog.getByRole('button', {
+      name: 'Show full output: build',
+    });
+    await toggle.click();
+    await expect(dialog.getByText('log of job 9')).toBeVisible();
+    expect(asked.at(-1)).toContain('forge=forgejo');
+    expect(asked.at(-1)).toContain('attempt=1');
+
+    await rerunJobAttempt();
+
+    // An open panel keeps what it read; closing and opening it reads the new
+    // attempt.
+    await dialog.getByRole('button', { name: 'Hide output: build' }).click();
+    await dialog
+      .getByRole('button', { name: 'Show full output: build' })
+      .click();
+    await expect.poll(() => asked.at(-1)).toContain('attempt=2');
+    await expect(dialog.getByText('log of job 9')).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .include('#pipeline-dialog')
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('the person keeps their place when the field they are in goes away', async ({

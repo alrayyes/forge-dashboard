@@ -69,9 +69,9 @@ test.describe('dashboard page', () => {
     );
   });
 
-  test('renders the board and answers real data from /api/v1/dashboard', async ({
-    page,
-  }) => {
+  test('renders the board and answers real data from /api/v1/dashboard', {
+    tag: '@smoke',
+  }, async ({ page }) => {
     await landOnPullRequests(page);
     await expect(page.locator('h1')).toHaveText('Forge Board');
     await expect(page.locator('#result-count')).toHaveText(/\d/);

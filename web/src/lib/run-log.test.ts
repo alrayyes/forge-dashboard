@@ -42,6 +42,24 @@ describe('logUrl', () => {
     );
   });
 
+  test('sends the job attempt when the forge numbers jobs, over the run attempt', () => {
+    expect(
+      logUrl({ forge: 'forgejo', fullName: 'a/b' }, 31, {
+        jobAttempt: 3,
+        runAttempt: 1,
+        completedAt: '2026-11-17T10:00:00Z',
+      }),
+    ).toBe(
+      '/api/v1/checks/log?forge=forgejo&fullName=a%2Fb&jobId=31&attempt=3&finishedAt=2026-11-17T10%3A00%3A00Z',
+    );
+    expect(
+      logUrl({ forge: 'forgejo', fullName: 'a/b' }, 31, {
+        jobAttempt: 2,
+        completedAt: '2026-11-17T10:00:00Z',
+      }),
+    ).toContain('&attempt=2&');
+  });
+
   test('names nothing more for a job with no finish time, a running one', () => {
     expect(
       logUrl({ forge: 'github', fullName: 'a/b' }, 31, { runAttempt: 2 }),

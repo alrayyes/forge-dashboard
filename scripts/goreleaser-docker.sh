@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
 
-docker run --rm --user "$(id -u):$(id -g)" \
+scripts/hook-docker.sh run --rm --user "$(id -u):$(id -g)" \
   -v "$(pwd):/work" -w /work \
   -v "$git_dir:$git_dir" \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \

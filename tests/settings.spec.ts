@@ -392,6 +392,36 @@ test.describe('settings page', () => {
     await expect(
       page.locator('#github-app-installation-id-hint'),
     ).toContainText("Uses your GitHub App's own independent rate-limit pool");
+    // The page reads its settings again after the setup facts, so a handler can
+    // still be reading a response when the hint is already right.
+    await page.unrouteAll({ behavior: 'wait' });
+  });
+
+  test('the installation ID hint points at the full permission list (#5680)', async ({
+    page,
+  }) => {
+    await page.route(
+      (url) => url.pathname === '/api/v1/settings',
+      async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), githubAppConfigured: true },
+        });
+      },
+    );
+    await page.goto('/settings.html#connections');
+
+    const hint = page.locator('#github-app-installation-id-hint');
+    await expect(hint).toContainText(
+      /permissions listed on the GitHub App setup page/i,
+    );
+    await expect(hint).not.toContainText('To create webhooks');
+    await expect(hint.getByRole('link')).toHaveAttribute(
+      'href',
+      'https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md',
+    );
+    await page.unrouteAll({ behavior: 'wait' });
   });
 
   test('the GitHub fine-grained permissions are a real list, not one run-on line', async ({

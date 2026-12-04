@@ -157,6 +157,42 @@ neither the field nor the line.
 - **WHEN** a later pass answers in time
 - **THEN** the health carries no `rowsReadAt` and the line is gone
 
+### Requirement: A stale forge says how much of it is old
+
+While a forge's health carries `staleSince`, it SHALL also carry
+`staleRepoCount`, how many of its repositories still show an earlier answer,
+and `freshestReadAt`, whichever is newer of `staleSince` and the last read of a whole
+repository since. A forge without `staleSince` SHALL have neither, and so SHALL
+a forge whose last answer held no repositories: the two are both present or both
+absent. A `freshestReadAt` later than `staleSince` SHALL NOT be read as current
+data unless `staleRepoCount` is below the repository count. Neither SHALL carry
+error text.
+
+#### Scenario: Webhooks refresh some repositories while full reads fail
+
+- **WHEN** a forge's full read fails and a webhook refresh then reads one of its
+  three repositories
+- **THEN** its health carries `staleRepoCount` 2 and a `freshestReadAt` after
+  `staleSince`
+
+#### Scenario: A forge that last answered with no repositories fails
+
+- **WHEN** a forge whose last good read held no repositories fails its next read
+- **THEN** its health carries `staleSince` and neither `staleRepoCount` nor
+  `freshestReadAt`
+
+#### Scenario: A scoped read lands before a full failure
+
+- **WHEN** a webhook refresh reads one of three repositories and the next full
+  read fails
+- **THEN** `staleRepoCount` is 3 and `freshestReadAt` is not before
+  `staleSince`, and no repository is current
+
+#### Scenario: Every repository is current again
+
+- **WHEN** the last old repository is read
+- **THEN** `staleSince`, `staleRepoCount` and `freshestReadAt` are all gone
+
 ### Requirement: A person's refresh leaves a slow read running
 
 A refresh a person asked for, including the catch-up when the board is opened

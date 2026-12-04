@@ -204,7 +204,9 @@ const singleUserSpecs = [
   '**/unreachable-banner-height.spec.ts',
   '**/unreachable-once.spec.ts',
   '**/unreachable-incident.spec.ts',
+  '**/unreachable-stream-fresh.spec.ts',
   '**/upstream-error-banner.spec.ts',
+  '**/shared-failure-banner.spec.ts',
   '**/update-branch-request.spec.ts',
   '**/wait-chip.spec.ts',
   '**/armed-behind-status.spec.ts',
@@ -274,6 +276,7 @@ const singleUserSpecs = [
   '**/settings-ignore-counts.spec.ts',
   '**/settings-ignore-issues.spec.ts',
   '**/settings-ignore-regex-colour.spec.ts',
+  '**/settings-installation-previous.spec.ts',
   '**/settings.spec.ts',
   '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',
@@ -362,6 +365,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/armed-row-large-text.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
@@ -386,10 +390,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['blob']] : 'list',
   // Every test drives a real WebAuthn ceremony through Chrome's CDP virtual
   // authenticator, and each worker starts a Go binary of its own, so the suite
-  // scales with workers. CI runs one worker per shard. Locally the default
+  // scales with workers. CI runs two workers per shard (#5034). Locally the default
   // worker count stays: a failure that goes away with fewer workers was a test
   // race or a starved browser, not server contention. Use tests/run-local.sh
   // for the build.
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 2 : undefined,
   retries: process.env.CI ? 1 : 0,
 });

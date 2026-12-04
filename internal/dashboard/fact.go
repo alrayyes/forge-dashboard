@@ -3,6 +3,7 @@ package dashboard
 import (
 	"path"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -35,6 +36,11 @@ const (
 	FactComment FactKind = "comment"
 	// FactIssueChanged is a change to an issue.
 	FactIssueChanged FactKind = "issueChanged"
+	// FactIssueClosed is an issue closed. It leaves the board and stays off it
+	// until a read stops listing it, as a closed pull request does.
+	FactIssueClosed FactKind = "issueClosed"
+	// FactIssueReopened is a closed issue opened again.
+	FactIssueReopened FactKind = "issueReopened"
 	// FactRelease is a release.
 	FactRelease FactKind = "release"
 	// FactAdvisory is an advisory alert.
@@ -55,8 +61,12 @@ type Fact struct {
 	Number int `json:"number,omitempty"`
 	// Branch is the branch pushed to, or the pattern of a branch rule.
 	Branch string `json:"branch,omitempty"`
-	// Commit is the commit a check reports on.
+	// Commit is the commit a check reports on, or the one a pushed branch now
+	// points at.
 	Commit string `json:"commit,omitempty"`
+	// Previous is the commit a pushed branch pointed at before. It tells a push
+	// that arrives late from the newest one.
+	Previous string `json:"previous,omitempty"`
 }
 
 // ItemKindRow says which kind of row an Item names.
@@ -114,6 +124,8 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	reached := b.reach(f)
 	matched := len(reached) > 0
 
+	b.notePush(c, at)
+
 	var eff effects
 	switch f.Kind {
 	case FactPullRequestMerged, FactPullRequestClosed:
@@ -122,7 +134,12 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		reached = slices.DeleteFunc(reached, func(i Item) bool {
 			return i == Item{ItemPullRequest, f.Repo, f.Number}
 		})
-	case FactPullRequestReopened:
+	case FactIssueClosed:
+		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, issue: true, seq: c.seq}, at)
+		reached = slices.DeleteFunc(reached, func(i Item) bool {
+			return i == Item{ItemIssueRow, f.Repo, f.Number}
+		})
+	case FactPullRequestReopened, FactIssueReopened:
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
 	}
 
@@ -172,7 +189,7 @@ func (b *board) reach(f Fact) []Item {
 	case FactComment:
 		r.pullRequests(r.numbered)
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
-	case FactIssueChanged:
+	case FactIssueChanged, FactIssueClosed, FactIssueReopened:
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
 		if len(r.items) == 0 {
 			// Not stored, so it is to be fetched whoever links to it.
@@ -377,13 +394,25 @@ func (r forgeRead) droppedBy(h heldFact, seq uint64) bool {
 	if !r.asked || r.waiting || !r.result.Health.Reachable {
 		return false
 	}
-	if !slices.ContainsFunc(r.result.Repos, func(other Repo) bool { return other.FullName == repo }) {
+	listed, complete := r.completeFor(repo)
+	if !listed {
 		return seq > h.seq
 	}
-	complete := !slices.Contains(r.result.Unchanged, repo) &&
-		!slices.ContainsFunc(r.result.FailedRepos, func(f FailedRepo) bool {
-			return f.FullName == repo && (f.PullRequests || f.MainBranch)
-		})
 
 	return complete && unnamed(h, seq, r.result.PullRequests, r.result.MainBranches)
+}
+
+// PushFact is a push of branch in repo, from the commit before to the commit
+// after. A forge writes a branch that did not exist, or no longer does, as a
+// commit of nothing but zeros, which is no commit here.
+func PushFact(forge Forge, repo, branch, before, after string) Fact {
+	return Fact{Kind: FactPush, Forge: forge, Repo: repo, Branch: branch, Commit: realCommit(after), Previous: realCommit(before)}
+}
+
+func realCommit(sha string) string {
+	if strings.Trim(sha, "0") == "" {
+		return ""
+	}
+
+	return sha
 }

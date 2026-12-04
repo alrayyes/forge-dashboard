@@ -6,6 +6,7 @@ import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import { type HeadingProps, headingLine } from './heading-line.js';
+import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';
 import PullList, {
   type PullLine,
@@ -18,10 +19,11 @@ import { type RowLayout, rowNotes } from './place-notes.js';
 export interface BuiltNodes {
   /** The waiting chip, for its slot. */
   wait: HTMLElement | null;
-  /** The row's controls, in order, for the action bar. */
+  /** The row's controls, in order, for the action bar: those ahead of the
+   * ones the row draws itself, and those after its Renovate or Dependabot
+   * control. */
+  leading: HTMLElement[];
   actions: HTMLElement[];
-  /** The queue button, which ends the status cell. */
-  queue: HTMLElement | null;
   /** The button that clears the status block's warning (#1943). */
   fix: HTMLElement | null;
 }
@@ -78,11 +80,13 @@ export function createPullRows() {
     place.restore();
     // Whatever else has been put in the slot beside the board's chip, too.
     waitSlot.replaceChildren();
-    for (const node of [...built.actions, built.queue, built.fix, why])
+    for (const node of [...built.leading, ...built.actions, built.fix, why])
       node?.remove();
     row.classList.remove('stack-dim');
     // keepFocusAcross lends a slot to the control that stood in for another.
-    for (const lent of row.querySelectorAll<HTMLElement>('[data-focus-slot]'))
+    for (const lent of row.querySelectorAll<HTMLElement>(
+      '[data-focus-slot]:not([data-own-focus-slot])',
+    ))
       delete lent.dataset.focusSlot;
   }
 
@@ -118,9 +122,10 @@ export function createPullRows() {
     if (built.wait) waitSlot.appendChild(built.wait);
     // In a bar of its own: on a phone it is the card's last tier, after a
     // divider; on a wider screen the bar adds no box of its own.
+    if (built.leading.length > 0)
+      at('.row-action-bar').prepend(...built.leading);
     for (const action of built.actions)
       at('.row-action-bar').appendChild(action);
-    if (built.queue) statusCell.appendChild(built.queue);
     if (built.fix) at('.status-area-fix').appendChild(built.fix);
     const place = rowNotes(row);
     const filling: Filling = { place, built, waitSlot, why: null };
@@ -170,7 +175,7 @@ export function createPullRows() {
           item: { ...row.item },
           stack: row.stack && { ...row.stack },
           review: { ...row.review, item: { ...row.review.item } },
-          actions: built.actions.length > 0,
+          actions: built.leading.length + built.actions.length > 0,
           ago: (iso: string) => page.ago(iso),
         };
       }
@@ -196,25 +201,31 @@ export function createPullRows() {
       const rows = () => [...target.querySelectorAll<HTMLElement>(ROWS)];
 
       return {
-        /** Draws the list as `parts` has it, keeping the rows that stay, and
-         * puts their moving nodes where `layout` wants them. */
+        /** Draws the list as `parts` has it, keeping the rows that stay and the
+         * focus, and puts their moving nodes where `layout` wants them. */
         draw(parts: PullPart<T>[], layout: RowLayout) {
-          for (const row of rows()) empty(row);
-          list.draw(parts.map(lineFor));
-          // By key and not by place: should the update not have run, nothing
-          // built for one row goes into another.
-          const said = new Map<string, Filled<T>[]>();
-          for (const part of parts) {
-            if (part.kind === 'heading') continue;
-            for (const member of part.kind === 'row' ? [part] : part.members) {
-              const key = member.row.rowKey;
-              said.set(key, [...(said.get(key) ?? []), member]);
+          // Around all of it: putting the moved nodes back and where they
+          // go can take the focus off them too.
+          keepingFocus(target, () => {
+            for (const row of rows()) empty(row);
+            list.draw(parts.map(lineFor));
+            // By key and not by place: should the update not have run, nothing
+            // built for one row goes into another.
+            const said = new Map<string, Filled<T>[]>();
+            for (const part of parts) {
+              if (part.kind === 'heading') continue;
+              for (const member of part.kind === 'row'
+                ? [part]
+                : part.members) {
+                const key = member.row.rowKey;
+                said.set(key, [...(said.get(key) ?? []), member]);
+              }
             }
-          }
-          for (const row of rows()) {
-            const next = said.get(row.dataset.prKey ?? '')?.shift();
-            if (next !== undefined) fill(row, next, layout, listenBadges);
-          }
+            for (const row of rows()) {
+              const next = said.get(row.dataset.prKey ?? '')?.shift();
+              if (next !== undefined) fill(row, next, layout, listenBadges);
+            }
+          });
         },
         destroy: list.destroy,
       };

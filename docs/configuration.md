@@ -286,6 +286,15 @@ can't be read or saved, the sign-in still succeeds, and the next setup read
 that can list it (**Check again**) saves it. A restart forgets that, so sign in
 again then.
 
+A setup read, which both **Check again** and opening Settings or the setup page
+make, also saves an installation that appears on the list later, such as one an
+organization owner approved after you asked. It needs no webhook. The dashboard
+remembers every installation it has listed or you have removed, and only saves
+one it remembers neither way, so one you removed here stays removed until you
+sign in again, add it through the Setup URL or paste its ID. After an upgrade
+from a release that didn't remember them, the first read saves nothing: it only
+takes note of what is listed. Disconnecting GitHub forgets them all.
+
 Each installation is one row, so you never paste an ID. Reads use every enabled
 installation, each with its own installation token, and the results are merged
 into one GitHub board. If one installation fails to read, the others still
@@ -295,8 +304,9 @@ so a key that can't be read fails them all together: the dashboard then falls
 back to a saved token, and with none it reports GitHub as unreachable. A repo
 is read through one installation: if two see the same repo, the first one added
 keeps it. An action on a repo no installation has reported yet is refused with
-a 404. Right after you ask an organization owner to approve the App, `/setup`
-and Settings show it as waiting.
+a 404. Right after you ask an organization owner to approve the App, `/setup`,
+or Settings if you started there, says an installation is waiting and asks you to
+press **Check again** after they approve it. A reload drops that notice.
 
 **Keeping the list current.** Leave the App's own webhook off. Pointing it at
 the dashboard takes the dashboard's webhook URL and secret, and the dashboard
@@ -307,11 +317,12 @@ you lift the suspension on GitHub, reload **Settings, Connections** or open the
 setup page, and the dashboard reads it (signing in again works too).
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
-clear the field and save. Then restart the dashboard and reload Settings before
-you save again. Until the restart no installation is read, and saving the old
-page again removes the next one. Your saved token stays. For any other,
-[disconnect](accounts.md#disconnecting) GitHub, which clears everything saved
-for it, and sign in again. That saves the ones still installed.
+clear the field and save. The field then shows the next saved one, if any. A save
+removes an installation only when you clear its ID or type another over it, so a
+page opened before an installation was saved can't take it away. Your saved token
+stays. For any other, [disconnect](accounts.md#disconnecting) GitHub, which
+clears everything saved for it, and sign in again. That saves the ones still
+installed.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to
@@ -356,6 +367,9 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
   may find few or none.
 
 ## GitHub App support
+
+For a start-to-finish walk-through with every setting in one list, see
+[Set up a GitHub App](github-app.md). This section is the reference.
 
 A personal access token's polling shares the account's rate-limit budget with
 anything else acting as that account. A GitHub App installation token draws from

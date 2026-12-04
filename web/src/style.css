@@ -308,100 +308,6 @@ header,
   flex-wrap: wrap;
 }
 
-#forge-health {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.forge-health-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.forge-health-error {
-  font-size: 0.6875rem;
-  color: var(--critical);
-  max-width: 320px;
-}
-
-.forge-health-detail {
-  font-size: 0.6875rem;
-  color: var(--ink-3);
-  max-width: 320px;
-}
-
-.forge-health-detail summary {
-  cursor: pointer;
-  color: var(--ink-2);
-}
-
-.forge-health-detail[open] summary {
-  margin-bottom: 2px;
-}
-
-.forge-health {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 6px 10px 6px 8px;
-  border-radius: 999px;
-}
-
-.forge-health.unreachable {
-  color: var(--critical);
-  border-color: var(--critical-bg);
-}
-
-.forge-health.starting .pulse-dot {
-  background: var(--ink-2);
-  animation: none;
-  box-shadow: none;
-}
-
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--good);
-  box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.5);
-  animation: pulse 2.2s infinite;
-}
-
-.forge-health.unreachable .pulse-dot {
-  background: var(--critical);
-  animation: none;
-}
-
-.forge-health.slow .pulse-dot {
-  background: var(--warning);
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse-dot {
-    animation: none;
-  }
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.35);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(21, 115, 71, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(21, 115, 71, 0);
-  }
-}
-
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -802,8 +708,7 @@ section.board {
 
 /* The forge filter doesn't correspond to one of .row's own grid columns
    (forge shows as a badge inside the repo cell, not a column of its
-   own), so it lives here rather than fighting the filter-row's grid for
-   space. */
+   own), so it lives here rather than fighting the row's grid for space. */
 .board-head-controls {
   display: flex;
   align-items: center;
@@ -1214,14 +1119,15 @@ section.board {
          as wide as its row's buttons on one line, and where that would take
          the title under 200px the buttons wrap instead of spilling over the
          arrow. The title's floor is the list less 1008px, so on lists of
-         1191px to 1207px it is 183px to 199px. */
+         1191px to 1207px it is 183px to 199px, and 56px less in a list with a
+         stack (#5137). */
       grid-template-columns:
-        max(
-          186px,
-          min(var(--repo-free), var(--repo-cap) + var(--repo-indent, 0px)) +
+        calc(
+          max(168px, min(var(--repo-free), var(--repo-cap))) +
+          var(--repo-indent, 0px) +
           18px
         )
-        minmax(min(200px, calc(100% - 1008px)), 1fr)
+        minmax(min(200px, calc(100% - 1008px - var(--repo-indent, 0px))), 1fr)
         96px
         var(--dt)
         var(--dt)
@@ -1234,10 +1140,12 @@ section.board {
     #pr-rows > * {
       grid-column: 1 / -1;
     }
-    /* #470: room for the indent of the deepest stacked row, three steps of
-       18px, so its name fits too. */
+    /* #470, #5137: room for the indent of the deepest stacked row, three
+       steps of 18px and its 2px rule, added to the column at every width, its
+       growth included, so that row's name has what an unstacked row's has in a
+       list with no stack. The title gives that room up. */
     #pr-rows:has(.stack-member) {
-      --repo-indent: 54px;
+      --repo-indent: 56px;
     }
     /* A stacked row's indent comes out of the repo track, so its other
        columns stay in line with the rest of the list. */
@@ -1414,6 +1322,143 @@ section.board {
     .row:not(.issue-row) .attr-cluster:empty {
       display: none;
     }
+
+    /* #5126: a row with nothing in the comments column, the action column or
+       both keeps no room for them. It is a grid of its own with the tracks it
+       uses, so its title and repository take what is freed and its other
+       columns move to the arrow. Such a row no longer lines up with the rest,
+       but rows with the same filled columns do: no track takes its size from
+       the row's own content. The list measures what it needs instead
+       (own-columns-fit.ts). The repository track grows to --repo-need, the
+       longest name, up to the cap, and the CI track to --ci-need, the longest
+       CI status among these rows, as far as that and a 200px title leave
+       room, after which the pill wraps. Both are less what a stacked row is
+       indented by. A row with a wait chip, a note, an approve link or an armed
+       auto-merge keeps the shared tracks: they lay those out on lines of their
+       own that span them. Which tracks a row has is still CSS alone, with no
+       change to the DOM. */
+    #pr-rows .stack-member > .row {
+      --own-border: 2px;
+    }
+    #pr-rows
+      .row:not(.issue-row):not(
+        :has(
+          .status-cell-armed,
+          .status-cell
+            > :is(
+              .wait-slot:not(:empty),
+              .status-area,
+              .auto-merge-status,
+              .approve-link,
+              .row-lock-cue
+            )
+        )
+      ) {
+      --own-indent: calc(var(--stack-depth, 0) * 18px + var(--own-border, 0px));
+      --own-repo-floor: calc(
+        max(168px, min(var(--repo-free), var(--repo-cap))) +
+        var(--repo-indent, 0px)
+      );
+      --own-repo-full: max(
+        var(--own-repo-floor),
+        min(var(--repo-need, 0px), var(--repo-cap)) +
+        var(--repo-indent, 0px)
+      );
+      --own-repo: minmax(
+        calc(var(--own-repo-floor) - var(--own-indent)),
+        calc(var(--own-repo-full) - var(--own-indent))
+      );
+      /* What the CI track may take beyond the repository name, the title's
+         200px, the author, the dates, the arrow and six gaps. */
+      --own-ci-room: calc(
+        100% +
+        var(--own-indent) -
+        var(--own-repo-full) -
+        390px -
+        2 *
+        var(--dt)
+      );
+      --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
+      & > .go {
+        grid-column: -2 / -1;
+      }
+      /* The rows that are grids of their own, for own-columns-fit.ts. */
+      &:not(
+          :has(> .row-meta > .status-cell > .status-flags):has(
+            > .row-meta > .status-cell > .row-action-bar:not(:empty)
+          )
+        ) {
+        --own-grid: 1;
+      }
+      /* No action: the floor that keeps the action column's width goes too. */
+      &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
+        .status-cell::after {
+          display: none;
+        }
+        &:not(:has(> .row-meta > .status-cell > .status-flags)) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(
+              10.25rem,
+              max(10.25rem, min(var(--ci-need, 0px), var(--own-ci-room)))
+            )
+            22px;
+          .status-cell {
+            grid-column: 6 / 7;
+          }
+        }
+        &:has(> .row-meta > .status-cell > .status-flags) {
+          grid-template-columns:
+            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+            minmax(
+              calc(10.25rem - 4px),
+              max(
+                10.25rem -
+                4px,
+                min(var(--ci-need, 0px), var(--own-ci-room) - 7.5rem - 8px)
+              )
+            )
+            calc(7.5rem - 4px) 22px;
+          .status-cell {
+            grid-column: 6 / 8;
+          }
+        }
+      }
+      &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
+          :has(> .row-meta > .status-cell > .status-flags)
+        ) {
+        grid-template-columns:
+          var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
+          minmax(
+            calc(10.25rem - 4px),
+            max(
+              10.25rem -
+              4px,
+              min(var(--ci-need, 0px), var(--own-ci-room) - 13.5rem - 12px)
+            )
+          )
+          13.5rem 22px;
+        .status-cell {
+          grid-column: 6 / 8;
+        }
+        .status-cell > .row-action-bar {
+          grid-column: 2;
+        }
+        .status-cell::after {
+          display: none;
+        }
+      }
+    }
+    /* #5126: a title too long for what its row has left wraps to a second line
+       and is cut only there. */
+    .row:not(.issue-row) .title-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      text-overflow: clip;
+    }
   }
 }
 
@@ -1479,11 +1524,6 @@ section.board {
   background: var(--surface-sunken);
 }
 
-.filter-row {
-  padding: 10px 18px;
-  background: var(--surface-sunken);
-}
-
 .col-filter {
   width: 100%;
   font-family: inherit;
@@ -1496,8 +1536,7 @@ section.board {
   min-width: 0;
 }
 /* The edge of a field or dropdown is what identifies it, so it takes the
-   3:1 control border. The visually hidden radios and checkboxes inside
-   .forge-segmented share the class and keep the divider colour. */
+   3:1 control border. Radios and checkboxes keep the divider colour. */
 .col-filter:not([type="radio"], [type="checkbox"]) {
   border-color: var(--control-border);
 }
@@ -1982,71 +2021,6 @@ select.col-filter {
     background: GrayText;
     border: 1px solid GrayText;
   }
-}
-
-/* A segmented control, not tabs — it reshapes what's already on screen
-   rather than navigating anywhere, and stays fully visible at rest so the
-   active forge is never hidden behind a closed dropdown the way the old
-   <select> could be. Real radio inputs, visually hidden rather than
-   removed, so keyboard navigation, focus and screen-reader semantics come
-   from the browser instead of a hand-rolled role="radiogroup". */
-.forge-segmented {
-  display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  padding: 2px;
-  margin: 0;
-  gap: 2px;
-  flex: none;
-  /* A fieldset keeps its content's width as a floor; let it give way. */
-  min-width: 0;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.forge-segmented label {
-  position: relative;
-  display: inline-flex;
-}
-/* A forge nothing is on isn't offered (#1427), and with fewer than two the
-   whole group goes (#4273). */
-.forge-segmented[hidden],
-.forge-segmented label[hidden] {
-  display: none;
-}
-/* Covers the whole label rather than shrinking to 1x1px — a near-zero
-   size is its own trap for hit-testing (confirmed live: the containing
-   <fieldset> ended up as the actual click target instead of the input)
-   and for some assistive tech, which can treat a vanishingly small
-   target as not interactable at all. .filter-bar .forge-segmented,
-   not just .forge-segmented: these inputs also carry .col-filter for
-   the shared wiring loop, and .filter-bar .col-filter's own min-width
-   (two classes) otherwise outranks a single-class-plus-type selector on
-   specificity, ballooning each input past its own label and over its
-   neighbors' — confirmed live as exactly that: each input measuring
-   120px wide regardless of its label's real size. */
-.filter-bar .forge-segmented input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  min-width: 0;
-  opacity: 0;
-}
-.forge-segmented span {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.forge-segmented input:checked + span {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.forge-segmented input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .forge-badge {
@@ -2539,13 +2513,6 @@ select.col-filter {
 }
 .row-action-note-next {
   color: var(--ink-3);
-}
-/* A column-header hint. Not a control, so it needs no hit area; the text
-   carries the explanation for hover and for a screen reader. */
-.info-hint {
-  margin-left: 4px;
-  color: var(--ink-3);
-  cursor: help;
 }
 /* Close pull request: an outlined danger button with a glyph, so it can't be
    taken for the dialog's own plain Close. Outlined, not filled, so it stays
@@ -3578,198 +3545,11 @@ select.col-filter {
   }
 }
 
-/* Prominent alert banner (#361) for an exhausted GitHub API budget — the
-   same critical, unmissable-at-the-top-of-the-page weight rather than
-   .error-banner's quieter treatment, since this blocks real actions (merge, update
-   branch, Dependabot/Renovate triggers) silently until the reset window
-   passes. */
-.rate-limit-banner {
-  /* Stays in view while the list scrolls, on a phone too (#1199). */
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--critical-bg);
-  border: 1px solid var(--critical);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* An unreachable forge (#1199): the same weight as the rate-limit banner,
-   in the warning colour since nothing is wrong with the account. */
-.unreachable-banner {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--warning-bg);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 /* The pinned Activity control (44px tall on a phone, 8px from the top) is
    drawn above a stuck banner, so a stuck banner stops below it (#3720). */
 .wrap:has(> .activity-bar:not([hidden])) .rate-limit-banner,
 .wrap:has(> .activity-bar:not([hidden])) .unreachable-banner {
   top: 60px;
-}
-
-.unreachable-banner-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.unreachable-banner-text {
-  margin: 0;
-  flex: 1 1 260px;
-  font-size: 0.875rem;
-  color: var(--ink);
-  /* At 400% text one word is wider than a phone; break it rather than let
-     the banner push the page sideways (#4644). */
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Said once above the list for the rows marked Earlier data (#5127). */
-.earlier-data-notice {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.875rem;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-/* GitHub's own report sits under the sentence, on its own line (#3633). */
-.unreachable-banner-incident {
-  display: block;
-  margin-top: 4px;
-}
-
-.unreachable-banner-retry {
-  min-height: 44px;
-  padding: 0 16px;
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  cursor: pointer;
-  /* The label wraps inside the 44px-minimum control at any text size (#4644). */
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.unreachable-banner-link {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-/* On a phone the one sentence takes the width and the two controls sit under
-   it, each a full-width 44px target (#3719). */
-@media (max-width: 480px) {
-  .unreachable-banner-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  /* In a column the 260px flex-basis is a height, so the sentence would
-     keep 260px of empty space under it (#3802). */
-  .unreachable-banner-text {
-    flex: 0 0 auto;
-  }
-  .unreachable-banner-row .unreachable-banner-retry {
-    justify-content: center;
-    text-align: center;
-  }
-}
-
-.rate-limit-banner-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rate-limit-banner-label {
-  color: var(--critical);
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-.rate-limit-banner-timer {
-  color: var(--critical);
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.8125rem;
-}
-
-/* A budget that's running low but hasn't actually hit zero yet (#450) —
-   the same --warning/--warning-bg amber pair the rest of the app already
-   uses for "notable but not blocking anything yet" (.row-action.confirm,
-   .merge-pill.blocked), distinct from the banner's own default critical
-   red, which stays reserved for an actually-exhausted budget. */
-.rate-limit-banner-row.low .rate-limit-banner-label,
-.rate-limit-banner-row.low .rate-limit-banner-timer {
-  color: var(--warning);
-}
-
-/* "Why?" under a read-only row (#735): closed until asked. */
-.rate-limit-why {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.rate-limit-why summary {
-  cursor: pointer;
-  display: inline-block;
-  min-height: 24px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.rate-limit-why p {
-  margin: 4px 0;
-}
-
-.rate-limit-why a {
-  /* The banner's background is tinted red, where the accent colour falls
-     short of 4.5:1. */
-  color: var(--ink);
-  text-decoration: underline;
-}
-
-/* "What still works" under a read-only banner (#755): closed until asked. */
-.rate-limit-still-works {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.rate-limit-still-works summary {
-  cursor: pointer;
-  min-height: 24px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.rate-limit-still-works ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
 }
 
 footer {
@@ -3831,17 +3611,20 @@ footer a.mono:focus-visible {
   }
   /* An armed card's chip and its Cancel share a line, so the card is no
      taller than one with Merge (#4971). The slot's basis leaves just the
-     button's width, so both wrap under the pills together. A stopped
-     auto-merge draws no chip here, so its Cancel keeps its own tier. */
+     button's width, so both wrap under the pills together. The chip needs
+     9rem for its words: where the card can't give it that beside Cancel, as
+     at 320px with large text, it takes the line and Cancel the next one, the
+     full width (#5171). A stopped auto-merge draws no chip here, so its
+     Cancel keeps its own tier. */
   .row:not(.issue-row)
     .status-cell-armed:has(
       > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
     ) {
     > .wait-slot {
-      flex: 1 0 calc(100% - 5.5rem - 6px);
+      flex: 1 0 min(100%, max(100% - 5.5rem - 6px, 9rem));
     }
     > .row-action-bar {
-      flex: 0 0 5.5rem;
+      flex: 1 0 5.5rem;
       align-self: flex-start;
       margin-top: 7px;
       padding-top: 0;
@@ -3954,17 +3737,6 @@ footer a.mono:focus-visible {
     align-items: flex-start;
     max-width: none;
     text-align: left;
-  }
-  .row.filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .row.filter-row .col-filter {
-    flex: 1 1 130px;
-  }
-  .row.filter-row .empty-cell {
-    display: none;
   }
 }
 
@@ -5161,20 +4933,6 @@ button.pipeline-check-link:disabled {
   text-decoration: underline;
 }
 
-/* The header's budget text, e.g. "GH REST: 0/5,000 reqs, resets 14:32". */
-.forge-health-budget {
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
-/* A forge showing its last good data after a failed refresh (#933). */
-.forge-health-stale {
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
 /* ---- Stacked pull requests (#861) ----
    A stack is a plain nested list: its rows in position order, each marked
    by a thin rule and indented by its depth. The chip carries the meaning in
@@ -5403,42 +5161,6 @@ button.pipeline-check-link:disabled {
   display: none;
 }
 
-/* A saved pick the page does not offer (#1620): one quiet line under the
-   filter bar, with a button that drops it. Empty, it takes no room. */
-.held-picks:not(:empty) {
-  margin: 0 0 14px;
-}
-.held-picks:focus {
-  outline: none;
-}
-/* The text takes the width and wraps (a long value breaks anywhere); the
-   button keeps its own column and one line. */
-.held-pick {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 10px;
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-.held-pick span {
-  overflow-wrap: anywhere;
-}
-.held-pick-clear {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
-  white-space: nowrap;
-  font-family: inherit;
-  font-size: 0.8125rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
 /* The first refresh after a restart (#1672): a status line and placeholder
    rows in place of the list and its empty states. */
 .first-refresh-status {
@@ -5548,9 +5270,7 @@ footer a[aria-current="page"] {
     .segment button,
     .release-head h2 a,
     .sort-button,
-    .repo-link,
-    .ignore-scope-select,
-    .data-table td.action button
+    .repo-link
   ) {
   box-sizing: border-box;
   min-height: var(--tap-floor);
@@ -5656,7 +5376,6 @@ footer a[aria-current="page"] {
       footer a,
       .release-head h2 a,
       .repo-link,
-      .data-table td.action button,
       .forge-health-detail summary,
       .pipeline-check-copy .pipeline-check-link,
       select,

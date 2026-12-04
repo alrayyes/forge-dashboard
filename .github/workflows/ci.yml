@@ -56,7 +56,7 @@ jobs:
       # shards and the e2e job expects one blob report from each.
       - name: list the e2e shards
         id: shards
-        run: echo 'list=[1,2,3,4,5,6,7,8,9,10,11]' >> "$GITHUB_OUTPUT"
+        run: echo 'list=[1,2,3,4,5,6,7,8]' >> "$GITHUB_OUTPUT"
       - name: test the mapping
         run: scripts/test-changed-areas.sh
       - name: test that a failed diff fails the job
@@ -341,7 +341,7 @@ jobs:
   # builds and starts its own binary with its own database, since the specs
   # race on one shared server (#736) and Playwright's own answer to a slow
   # suite is sharding (https://playwright.dev/docs/test-sharding). Every shard
-  # runs one worker, as before. Shards write blob reports; the `e2e` job below
+  # runs two workers (#5034). Shards write blob reports; the `e2e` job below
   # merges them into the JUnit file the pages job publishes.
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -362,6 +362,10 @@ jobs:
     # runners run the same specs a third slower, which no split can plan for,
     # so each shard's share has to be small enough for a slow one. Hence ten,
     # then eleven once ten were planned more than 300 seconds each.
+    # Two workers per shard (#5034) cut the shard time by about a quarter and
+    # let eight shards do what eleven did, which is fewer jobs competing for
+    # the 20 runners the repo gets. The durations file is still recorded on
+    # one worker, so its seconds are a weight, not a prediction.
     # Refresh the durations file from a green run
     # (CONTRIBUTING.md), and raise the shard list (the `changes` job's
     # `e2e_shards` step is the only place) before this limit, never to hide a
@@ -386,7 +390,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.e2e_shards) }}
     steps:
-      # Read by the cancelled() step to tell the timeout from a newer push.
+      # The cancelled() step's fallback when it can't look up the job's start.
       - name: record when this shard started
         run: echo "E2E_SHARD_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -417,6 +421,9 @@ jobs:
           SHARD_TOTAL: ${{ strategy.job-total }}
           LIMIT_MINUTES: 10
           STARTED: ${{ env.E2E_SHARD_STARTED }}
+          # To read the job's started_at, which counts the container setup too.
+          JOB_ID: ${{ job.check_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/e2e-shard-cancelled.sh
       - name: upload this shard's blob report
         if: ${{ !cancelled() }}
@@ -797,6 +804,9 @@ jobs:
         run: bun run lint:specs
       - name: unit tests
         run: bun run test:unit
+      # Here for lefthook from node_modules; it needs Docker too.
+      - name: the pre-commit secret hook scans what is staged
+        run: scripts/test-gitleaks-hook.sh
       # Test files share module state, so an order that only some runs hit
       # hides a leak (#4206). bun prints the seed; rerun with --seed=<it>.
       - name: unit tests, random order

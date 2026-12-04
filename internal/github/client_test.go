@@ -530,7 +530,8 @@ func TestFetch_GraphQLErrorsArray_ReportsUnreachable(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Contains(t, result.Health.Error, "Could not resolve to a User")
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnknown), result.Health.Error)
+	assert.NotContains(t, result.Health.Error, "Could not resolve to a User")
 }
 
 func TestFetch_GraphQLErrorsArray_RateLimitReportedAsHTTP200_StillGetsShortMessageAndRateLimit(t *testing.T) {
@@ -556,7 +557,7 @@ func TestFetch_GraphQLErrorsArray_RateLimitReportedAsHTTP200_StillGetsShortMessa
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Equal(t, "github: graphql: rate limit exceeded", result.Health.Error)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorRateLimited), result.Health.Error)
 	assert.NotContains(t, result.Health.Error, "GitHub Support")
 	require.NotNil(t, result.Health.RateLimitGraphQL)
 	assert.Equal(t, 0, result.Health.RateLimitGraphQL.Remaining)
@@ -670,7 +671,7 @@ func TestFetch_GraphQL_TransportFailure_ClassifiesAsUnreachable(t *testing.T) {
 
 	require.False(t, result.Health.Reachable)
 	assert.Equal(t, dashboard.ForgeErrorUnreachable, result.Health.ErrorKind)
-	assert.Contains(t, result.Health.Error, "github: POST /graphql:")
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnreachable), result.Health.Error)
 }
 
 func TestFetch_NoToken_ClassifiesErrorKindFromStatus(t *testing.T) {
@@ -721,7 +722,7 @@ func TestFetch_NoToken_TransportFailure_ClassifiesAsUnreachable(t *testing.T) {
 	assert.Equal(t, dashboard.ForgeErrorUnreachable, result.Health.ErrorKind)
 }
 
-func TestFetch_ErrorIncludesAPIMessage(t *testing.T) {
+func TestFetch_ErrorOmitsAPIMessage(t *testing.T) {
 	t.Parallel()
 
 	mux := http.NewServeMux()
@@ -736,7 +737,8 @@ func TestFetch_ErrorIncludesAPIMessage(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Contains(t, result.Health.Error, "Repository access blocked")
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnauthorized), result.Health.Error)
+	assert.NotContains(t, result.Health.Error, "Repository access blocked")
 }
 
 // TestFetch_RateLimitMessageSanitizedEvenWithoutHeaders is #360's own
@@ -762,7 +764,7 @@ func TestFetch_RateLimitMessageSanitizedEvenWithoutHeaders(t *testing.T) {
 
 	require.False(t, result.Health.Reachable)
 	assert.Equal(t, dashboard.ForgeErrorRateLimited, result.Health.ErrorKind)
-	assert.Equal(t, "github: POST /graphql: rate limit exceeded", result.Health.Error)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorRateLimited), result.Health.Error)
 	assert.NotContains(t, result.Health.Error, "511318")
 }
 
@@ -786,7 +788,7 @@ func TestFetch_RateLimitExceeded_ShortMessage_NotGitHubsBoilerplate(t *testing.T
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Equal(t, "github: POST /graphql: rate limit exceeded", result.Health.Error)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorRateLimited), result.Health.Error)
 	assert.NotContains(t, result.Health.Error, "Terms of Service")
 	assert.NotContains(t, result.Health.Error, "GitHub Support")
 }
@@ -835,16 +837,19 @@ func TestFetch_FailureWithNoRateLimitHeaders_LeavesRateLimitNil(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Contains(t, result.Health.Error, "Bad credentials")
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnauthorized), result.Health.Error)
 	assert.Nil(t, result.Health.RateLimitGraphQL, "no rate-limit headers means nothing to report, not a fabricated zero")
 }
 
-func TestFetch_RetryAfterIncludedWhenPresent(t *testing.T) {
+func TestFetch_RetryAfterStillClassifiesAsRateLimited(t *testing.T) {
 	t.Parallel()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Retry-After", "42")
+		w.Header().Set("X-RateLimit-Limit", "5000")
+		w.Header().Set("X-RateLimit-Remaining", "7")
+		w.Header().Set("X-RateLimit-Reset", "1789400145")
 		w.WriteHeader(http.StatusTooManyRequests)
 		writeJSON(t, w, map[string]string{"message": "You have exceeded a secondary rate limit."})
 	})
@@ -855,7 +860,10 @@ func TestFetch_RetryAfterIncludedWhenPresent(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
-	assert.Contains(t, result.Health.Error, "retry after 42s")
+	assert.Equal(t, dashboard.ForgeErrorRateLimited, result.Health.ErrorKind)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorRateLimited), result.Health.Error)
+	require.NotNil(t, result.Health.RateLimitGraphQL, "the budget the response reported must survive the mapped wording")
+	assert.Equal(t, 7, result.Health.RateLimitGraphQL.Remaining)
 }
 
 func TestFetch_NoTokenNoUsername_ReportsUnreachable(t *testing.T) {

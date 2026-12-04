@@ -567,6 +567,16 @@ func (s *Service) MarkSettled(forge Forge, repo string, number int) {
 	}
 }
 
+// Report delegates to the Aggregator, see Aggregator.Report. With none running
+// there is no board to apply it to, so it names nothing to fetch.
+func (s *Service) Report(f Fact) []Item {
+	if agg := s.aggregator(); agg != nil {
+		return agg.Report(f)
+	}
+
+	return nil
+}
+
 // Unsettle delegates to the Aggregator — see Aggregator.Unsettle.
 func (s *Service) Unsettle(forge Forge, repo string, number int) {
 	if agg := s.aggregator(); agg != nil {
@@ -651,6 +661,19 @@ func (s *Service) RefreshRepoDebounced(ctx context.Context, forge Forge, owner, 
 	}
 
 	return agg.RefreshRepoDebounced(ctx, forge, owner, name, fullName, attrs...)
+}
+
+// RefreshTargetedDebounced delegates to the Aggregator, see
+// Aggregator.RefreshTargetedDebounced. Reports false if none is running or the
+// change can't be fetched by its rows, so a caller falls back to
+// RefreshRepoDebounced.
+func (s *Service) RefreshTargetedDebounced(ctx context.Context, c RepoChange, owner, name string, attrs ...any) bool {
+	agg := s.aggregator()
+	if agg == nil {
+		return false
+	}
+
+	return agg.RefreshTargetedDebounced(ctx, c, owner, name, attrs...)
 }
 
 // RefreshDebounced delegates to the Aggregator, reporting false when no

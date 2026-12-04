@@ -24,11 +24,11 @@ out.
 - [ ] 3.2 Extract each further area on the list; verify its tests pass unchanged and
       page screenshots match
 - [ ] 3.3 Remove `initDashboard`; verify the name no longer appears
-- [ ] 3.4 Delete unused classes from the global stylesheet; verify no source names them and page screenshots match
+- [x] 3.4 Delete unused classes from the global stylesheet; verify no source names them and page screenshots match
 
 ## 4. Forge-agnostic
 
-- [ ] 4.1 List on #5182 every place outside connections and setup that decides from a forge's name; verify the planned check would find each
+- [x] 4.1 List on #5182 every place outside connections and setup that decides from a forge's name; verify the planned check would find each
 - [ ] 4.2 Send each missing fact from the API, one pull request per fact; verify unknown is shown differently from no
 - [ ] 4.3 Add the CI check with its listed exceptions; verify a deliberate branch on a forge name fails it
 
@@ -36,6 +36,6 @@ out.
 
 - [ ] 5.1 Delete the old-format filter migrations and drop old keys on read; verify a saved filter in an old format, a bare author login included, loads
       defaults and is not saved back
-- [ ] 5.2 Split `filters.ts` by job; verify its tests pass unchanged
+- [x] 5.2 Split `filters.ts` by job; verify its tests pass unchanged
 - [ ] 5.3 Split the details dialog into header, description, comments and image viewer, one pull request each; verify its tests pass unchanged
 - [ ] 5.4 After #5069, split Settings into one component per section, one pull request per section; verify its tests pass unchanged

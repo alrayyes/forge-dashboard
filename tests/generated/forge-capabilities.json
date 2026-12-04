@@ -17,9 +17,11 @@
       "issueRefSyntax": "hash",
       "pullRequestPathSegment": "pulls",
       "label": "Forgejo",
+      "brandMark": "forgejo",
       "imageHosts": [],
       "avatarHosts": [],
-      "signedAttachmentPrefix": ""
+      "signedAttachmentPrefix": "",
+      "badgeTone": "orange"
     },
     "github": {
       "autoMergeHeldByApp": false,
@@ -37,6 +39,7 @@
       "issueRefSyntax": "hash_or_gh_prefix",
       "pullRequestPathSegment": "pull",
       "label": "GitHub",
+      "brandMark": "github",
       "imageHosts": [
         "github.com",
         "user-images.githubusercontent.com",
@@ -48,7 +51,8 @@
         "avatars.githubusercontent.com",
         "repository-images.githubusercontent.com"
       ],
-      "signedAttachmentPrefix": "https://github.com/user-attachments/"
+      "signedAttachmentPrefix": "https://github.com/user-attachments/",
+      "badgeTone": "slate"
     }
   }
 }

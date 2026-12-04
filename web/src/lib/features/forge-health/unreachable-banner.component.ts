@@ -1,0 +1,302 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { afterEach, expect, test } from 'vitest';
+import { setTimezoneSetting } from '../../time.svelte.js';
+import UnreachableBanner from './UnreachableBanner.svelte';
+import type { DownForge, SharedFailure } from './unreachable-banner.js';
+
+// The banner that says a forge is unreachable, as the page redraws it: it hands
+// over a new list every second. The states a reader sees are stories.
+
+const mounted: ReturnType<typeof mount>[] = [];
+
+const github: DownForge = {
+  forge: 'github',
+  label: 'GitHub',
+  statusPageUrl: 'https://www.githubstatus.com/',
+  errorKind: 'unreachable',
+  staleSince: '2026-01-01T06:28:00Z',
+};
+
+function draw(first: DownForge[], shared?: SharedFailure) {
+  const held = new SvelteMap<string, unknown>([
+    ['down', first],
+    ['earlier', false],
+  ]);
+  let age = '5m ago';
+  let retries = 0;
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(
+    mount(UnreachableBanner, {
+      target: el,
+      props: {
+        get down() {
+          return held.get('down') as DownForge[];
+        },
+        shared,
+        get earlier() {
+          return held.get('earlier') as boolean;
+        },
+        ago: () => age,
+        onretry: () => {
+          retries++;
+        },
+      },
+    }),
+  );
+  flushSync();
+  const banner = () => el.querySelector<HTMLElement>('#unreachable-banner');
+  const words = () =>
+    el
+      .querySelector('.unreachable-banner-text')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+  return {
+    el,
+    banner,
+    words,
+    retries: () => retries,
+    show(down: DownForge[], at = age) {
+      age = at;
+      held.set('down', down);
+      flushSync();
+    },
+    earlier(on: boolean) {
+      held.set('earlier', on);
+      flushSync();
+    },
+  };
+}
+
+function watch(node: Node) {
+  const observer = new MutationObserver(() => {});
+  observer.observe(node, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+    attributes: true,
+  });
+  return () => observer.takeRecords();
+}
+
+afterEach(() => {
+  for (const part of mounted.splice(0)) void unmount(part);
+  document.body.replaceChildren();
+  setTimezoneSetting('');
+});
+
+test('draws nothing while no forge is down', () => {
+  const { el } = draw([]);
+
+  expect(el.childElementCount).toBe(0);
+});
+
+test('arrives when a forge goes down and leaves when it answers', () => {
+  const { show, banner } = draw([]);
+
+  show([github]);
+  expect(banner()?.getAttribute('role')).toBe('status');
+
+  show([]);
+  expect(banner()).toBeNull();
+});
+
+test('writes nothing when a new list says the same', () => {
+  const { show, banner } = draw([github]);
+  const written = watch(banner() as HTMLElement);
+
+  show([{ ...github }]);
+
+  expect(written()).toEqual([]);
+});
+
+// The age counts (#3745). It is in a live=off span, so counting is not read out.
+test('counting the age writes inside its own span only', () => {
+  const { show, banner } = draw([github]);
+  const age = banner()?.querySelector('[aria-live="off"]') as HTMLElement;
+  const written = watch(banner() as HTMLElement);
+
+  show([{ ...github }], '6m ago');
+
+  expect(age.textContent).toBe('6m ago');
+  const records = written();
+  expect(records.length).toBeGreaterThan(0);
+  for (const record of records) expect(age.contains(record.target)).toBe(true);
+});
+
+test('keeps its element, and Retry its focus, when the words change', () => {
+  const { show, banner, words } = draw([github]);
+  const first = banner();
+  const retry = first?.querySelector('button') as HTMLButtonElement;
+  retry.focus();
+
+  show([github, { forge: 'forgejo', label: 'Forgejo' }]);
+
+  expect(words()).toMatch(/^GitHub and Forgejo are unreachable\./);
+  expect(banner()).toBe(first);
+  expect(document.activeElement).toBe(retry);
+});
+
+test('adds the line about marked rows to the sentence, and takes it out', () => {
+  const { earlier, banner, words } = draw([github]);
+  const first = banner();
+  const without = words();
+
+  earlier(true);
+  expect(words()).toBe(
+    `${without} Rows marked Earlier data may be an earlier answer, and no action can run on them while this lasts.`,
+  );
+  expect(banner()).toBe(first);
+
+  earlier(false);
+  expect(words()).toBe(without);
+});
+
+test('Retry asks the page', () => {
+  const { banner, retries } = draw([github]);
+  const retry = banner()?.querySelector('button') as HTMLButtonElement;
+
+  expect(retry.type).toBe('button');
+  retry.click();
+
+  expect(retries()).toBe(1);
+});
+
+// The time is read in the saved zone, which can arrive after the banner.
+test('a changed time zone redraws the time without a new list', () => {
+  setTimezoneSetting('UTC');
+  const { words } = draw([github]);
+  expect(words()).toContain('UTC');
+
+  setTimezoneSetting('Asia/Tokyo');
+  flushSync();
+
+  expect(words()).toContain('GMT+9');
+});
+
+// The banner's styles moved with it.
+test('is drawn as a sticky box with a 44px Retry', () => {
+  const { banner } = draw([github]);
+  const box = banner() as HTMLElement;
+  const retry = box.querySelector('button') as HTMLElement;
+  const link = box.querySelector('a') as HTMLElement;
+
+  expect(getComputedStyle(box).position).toBe('sticky');
+  expect(getComputedStyle(box).borderTopStyle).toBe('solid');
+  expect(retry.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(getComputedStyle(link).textDecorationLine).toBe('none');
+});
+
+// The details a person can open (#4977). The page redraws the banner every
+// second, so the open state and the focus must stay put.
+const failed: DownForge = {
+  ...github,
+  failure: {
+    path: 'deadline',
+    at: '2026-01-01T09:00:00Z',
+    consecutive: 3,
+    lastReadAt: '2026-01-01T06:28:00Z',
+    request: 'refresh',
+  },
+};
+
+test('has no details while the server sends no failure', () => {
+  const { banner } = draw([github]);
+
+  expect(banner()?.querySelector('details')).toBeNull();
+});
+
+test('details are closed at first and say what, when, how many and last read per forge', () => {
+  const { banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLDetailsElement;
+
+  expect(details.open).toBe(false);
+  const text = details.textContent?.replace(/\s+/g, ' ');
+  expect(text).toContain('GitHub. The last refresh got no answer in time');
+  expect(text).toMatch(/Recorded: Jan 1, /);
+  expect(text).toContain('In a row: 3 refreshes');
+  expect(text).toMatch(/Rows last read: Jan 1, /);
+});
+
+test('the summary opens and closes the details from the keyboard', async () => {
+  const { banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLDetailsElement;
+  const summary = details.querySelector('summary') as HTMLElement;
+
+  summary.focus();
+  summary.click();
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(summary);
+  expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+test('a redraw keeps the details open, the same elements and the focus on the summary', () => {
+  const { show, banner } = draw([failed]);
+  const first = banner();
+  const details = first?.querySelector('details') as HTMLDetailsElement;
+  const summary = details.querySelector('summary') as HTMLElement;
+  details.open = true;
+  summary.focus();
+
+  show([
+    {
+      ...failed,
+      failure: { ...(failed.failure as object), consecutive: 4 } as never,
+    },
+  ]);
+
+  expect(banner()).toBe(first);
+  expect(banner()?.querySelector('details')).toBe(details);
+  expect(details.open).toBe(true);
+  expect(document.activeElement).toBe(summary);
+  expect(details.textContent).toContain('4 refreshes');
+});
+
+test('a redraw that says the same writes nothing into the details', () => {
+  const { show, banner } = draw([failed]);
+  const details = banner()?.querySelector('details') as HTMLElement;
+  const written = watch(details);
+
+  show([{ ...failed }]);
+
+  expect(written()).toEqual([]);
+});
+
+test('says the problem looks local, with the signals in the details, only when the server says so', () => {
+  const two: DownForge[] = [
+    github,
+    { ...github, forge: 'forgejo', label: 'Forgejo' },
+  ];
+  const local = draw(two, { looksLocal: true, signals: ['dns', 'timeout'] });
+
+  expect(local.words()).toContain(
+    'This looks like a problem on this side, not at the forges.',
+  );
+  const details = local
+    .banner()
+    ?.querySelector('details') as HTMLDetailsElement;
+  const text = details.textContent?.replace(/\s+/g, ' ');
+  expect(text).toContain('The name did not resolve');
+  expect(text).toContain('No answer in time');
+
+  expect(local.words()).toMatch(
+    /^GitHub and Forgejo did not answer this server\./,
+  );
+  expect(local.words()).not.toContain('unreachable');
+
+  const quiet = draw(two, { looksLocal: false, signals: ['dns'] });
+  expect(quiet.words()).not.toContain('this side');
+  expect(quiet.banner()?.querySelector('details')).toBeNull();
+});
+
+test('says how many repositories show older data and the freshest read, only when sent', () => {
+  const { words } = draw([
+    { ...github, staleRepoCount: 3, freshestReadAt: '2026-01-01T07:30:00Z' },
+  ]);
+
+  expect(words()).toMatch(
+    /GitHub: 3 repositories show older data\. The freshest read was .+\./,
+  );
+  expect(draw([github]).words()).not.toContain('older data');
+});

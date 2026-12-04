@@ -3,8 +3,11 @@
 A pull request row's status cell: the CI pill, the attribute chip cluster, the
 link that approves a held run, the merge-state and comment pills, a stopped
 auto-merge's line, the status block, the wait chip's slot, the action bar and
-the cue for a locked Close. The wait slot, the bar and the status block's fix
-slot are empty here: the board still builds what goes in them. The cluster and
+the cue for a locked Close, and the queue button. Merge, Close, the Renovate and
+Dependabot controls and Update branch are drawn here, in the bar or the status
+block's fix slot;
+the wait slot and the rest of those are empty here, as the board still builds
+what goes in them. The cluster and
 the status block are drawn here, where a list too narrow for the one-line row
 keeps them, and place-notes.ts moves them. It is all drawn once, from plain
 values.
@@ -20,6 +23,16 @@ values.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
+  import CloseButton, { type CloseOffer } from "./CloseButton.svelte";
+  import MergeButton, { type MergeOffer } from "./MergeButton.svelte";
+  import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
+  import DependabotButton, {
+    type DependabotOffer,
+  } from "./DependabotButton.svelte";
+  import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
+  import UpdateBranchButton, {
+    type UpdateBranchOffer,
+  } from "./UpdateBranchButton.svelte";
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
@@ -32,8 +45,25 @@ values.
     };
     /** Auto-merge is on, so the cell is laid out around its Cancel. */
     armed: boolean;
-    /** There is at least one action to put in the bar. */
+    /** The board has at least one action to put in the bar. */
     actions: boolean;
+    /** The bar's Renovate control. */
+    renovate: RenovateOffer | null;
+    /** The bar's Merge, first in it, where the server makes it the row's one
+     * control or it is locked with none. */
+    mergeAction: MergeOffer | null;
+    /** The bar's Close, first in it, where the server makes it the row's one control. */
+    close: CloseOffer | null;
+    /** The Renovate control that clears the status block's warning. */
+    renovateFix: RenovateOffer | null;
+    /** The bar's Dependabot control, in the Renovate control's place. */
+    dependabot: DependabotOffer | null;
+    /** The Dependabot control that clears the status block's warning. */
+    dependabotFix: DependabotOffer | null;
+    /** The bar's Update branch, last in it. */
+    update: UpdateBranchOffer | null;
+    /** The Update branch that clears the status block's warning. */
+    updateFix: UpdateBranchOffer | null;
     /** Why Merge is blocked, said beside a stopped auto-merge (#4944). */
     blockedReason: string | null;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
@@ -51,6 +81,8 @@ values.
       | null;
     /** The lasting state of a Close the forge refused. */
     closeLock: { reason?: string | null } | null;
+    /** The offer to queue an action for the rate limit reset. */
+    queue: QueueOffer | null;
     ci: ComponentProps<typeof CiPill>;
     merge: MergeFacts;
     /** The comment pill; none is drawn without a comment. */
@@ -61,10 +93,19 @@ values.
     item,
     armed,
     actions,
+    mergeAction,
+    close,
+    renovate,
+    renovateFix,
+    dependabot,
+    dependabotFix,
+    update,
+    updateFix,
     blockedReason,
     chips,
     status,
     closeLock,
+    queue,
     ci,
     merge,
     review,
@@ -94,6 +135,14 @@ values.
       : null,
   );
 </script>
+
+{#snippet fixButton()}{#if renovateFix}<RenovateButton
+      offer={renovateFix}
+    />{:else if dependabotFix}<DependabotButton
+      offer={dependabotFix}
+    />{:else if updateFix}<UpdateBranchButton
+      offer={updateFix}
+    />{/if}{/snippet}
 
 <!-- No whitespace between the nodes: the board reads the cell's text, and an
      empty slot has to match :empty. Prettier would add some. A stopped row
@@ -125,16 +174,19 @@ values.
         message={status.message}
         next={status.next}
         fix={status.fix}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions}<div
+        button={renovateFix || dependabotFix || updateFix ? fixButton : undefined}
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || mergeAction || close || renovate || dependabot || update}<div
       class="row-action-bar"
-    ></div>{/if}{#if closeLock}<span
+    >{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update}<UpdateBranchButton
+          offer={update}
+        />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span
       >{#if closeLock.reason}<span class="row-action-note-next">
           {closeLock.reason}
         </span>{/if}
-    </span>{/if}
+    </span>{/if}{#if queue}<QueueButton offer={queue} />{/if}
 </div>
 
 <style>

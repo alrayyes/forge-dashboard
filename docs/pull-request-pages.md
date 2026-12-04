@@ -408,12 +408,16 @@ On a one-line list the repository column grows with the list. It's 168px on
 pull request, Releases and Bots rows and 280px on issue rows while the list is
 narrow. On pull request, Releases and Bots rows the extra width goes to that
 column once the list is wider than 1438px (a 1600px window). Issue rows start
-wider, so theirs only grows past a list of about 1550px (a 1720px window). Both
-stop at 376px (23.5rem). That fits a repository name of 34 characters, owner
-included, beside the forge badge and the logo, so a 1920px window shows it
-whole. The column is the same width on every row. A list with stacked pull
-requests lets it grow 54px further, because a stacked row's indent comes out of
-that column.
+wider, so theirs only grows past a list of about 1550px (a 1720px window).
+Both stop at 376px (23.5rem). That fits a repository name of 34 characters,
+owner included, beside the forge badge and the logo, so a 1920px window shows
+it whole. Rows with every column filled share one column width. A row that's
+missing its comment counts, its action or both can widen its repository column
+to fit the longest name in the list, up to the same cap, where there is room. A
+list with stacked pull requests makes the column 56px wider at every width, cap
+included, and takes that from the titles. A stacked row's indent comes out of
+that column, so even a row three steps deep shows as much of its repository
+name as a row in a list without stacks.
 
 A repository name that is too long for its column is cut with an ellipsis. Hover
 it and the whole `owner/name` shows as hover text, the same as a cut pull
@@ -457,7 +461,9 @@ into whichever group holds it, once, unless that group already has a pick. The
 pills are the only CI filter: the board header has no separate CI status
 dropdown, on this page, Releases, and Bots. The **Cancelled** pill shows the
 pull requests whose row reads Cancelled, the ones whose only non-passing runs
-were cancelled. The **No checks** pill shows the pull requests that have no CI
+were cancelled. A pull request doesn't read Passing while its row counts a
+cancelled job.
+The **No checks** pill shows the pull requests that have no CI
 configured. A CI status saved from when the dropdown existed becomes the
 matching CI pill when the page loads, unless a CI pill is already picked, in
 which case it is dropped, so nothing stays filtered out of sight. The **Out of

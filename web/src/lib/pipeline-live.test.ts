@@ -124,6 +124,12 @@ describe('runSignature', () => {
     );
   });
 
+  test('changes when only a job is rerun and its job attempt moves', () => {
+    expect(
+      runSignature([{ ...c('build', 'failure', 7), jobAttempt: 1 }]),
+    ).not.toBe(runSignature([{ ...c('build', 'failure', 7), jobAttempt: 2 }]));
+  });
+
   test('changes when a new run replaces the old one', () => {
     expect(runSignature([c('build', 'failure', 7)])).not.toBe(
       runSignature([c('build', 'failure', 8)]),

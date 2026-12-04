@@ -43,7 +43,11 @@
     FORGE_NAMES,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
-  import { readSetupFacts } from "#lib/setup.js";
+  import {
+    awaitsApproval,
+    listedInstallations,
+    readSetupFacts,
+  } from "#lib/setup.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
@@ -142,6 +146,9 @@
   let githubUsername = $state("");
   let githubTokenSet = $state(false);
   let githubAppInstallationId = $state("");
+  // The saved ID that field's value came from: the one installation a Save may
+  // remove. Not always savedSettings', since typing can outlast an answer.
+  let shownInstallationId = 0;
   let githubAppConfigured = $state(false);
 
   let forgejoUrl = $state("");
@@ -157,6 +164,7 @@
   let savedSettings = $state.raw<SettingsResponse | null>(null);
   let setupFacts = $state.raw<Schema<"SetupResponse"> | null>(null);
   let setupFactsFailed = $state(false);
+  let listedBefore = $state.raw<readonly number[] | null>(null);
   // What a sign-in came back with.
   let signInReturn = $state.raw<SignInReturn>({
     forge: "github",
@@ -207,7 +215,10 @@
         headers: { Accept: "application/json" },
       });
       const read = res.ok ? readSetupFacts(await res.json()) : null;
-      if (read) setupFacts = read;
+      if (read) {
+        setupFacts = read;
+        listedBefore = listedInstallations(listedBefore, read.github);
+      }
       setupFactsFailed = !read;
     } catch {
       setupFactsFailed = true;
@@ -271,6 +282,11 @@
     githubUsername = fields.githubUsername ?? githubUsername;
     githubAppInstallationId =
       fields.githubAppInstallationId ?? githubAppInstallationId;
+    if (fields.githubAppInstallationId !== undefined)
+      shownInstallationId = after.githubAppInstallationId;
+    // Typed over while this Save ran, so over what it sent.
+    else if (sent)
+      shownInstallationId = Number(sent.githubAppInstallationId) || 0;
     forgejoToken = fields.forgejoToken ?? forgejoToken;
     forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
     forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
@@ -650,6 +666,7 @@
       githubToken,
       githubUsername: githubUsername.trim(),
       githubAppInstallationId: installationIdPayload(githubAppInstallationId),
+      previousGithubAppInstallationId: shownInstallationId,
       forgejoUrl: forgejoUrl.trim(),
       forgejoToken,
       forgejoUsername: forgejoUsername.trim(),
@@ -1325,10 +1342,12 @@
         // still at its untouched "" default, so a real edit in flight
         // never gets silently clobbered by the initial load landing late.
         if (!githubUsername) githubUsername = data.githubUsername || "";
-        if (!githubAppInstallationId)
+        if (!githubAppInstallationId) {
           githubAppInstallationId = data.githubAppInstallationId
             ? String(data.githubAppInstallationId)
             : "";
+          shownInstallationId = data.githubAppInstallationId;
+        }
         if (!forgejoUrl) forgejoUrl = data.forgejoUrl || "";
         if (!forgejoUsername) forgejoUsername = data.forgejoUsername || "";
         githubTokenSet = data.githubTokenSet;
@@ -1439,13 +1458,8 @@
     .card .hint a {
       color: var(--accent);
     }
-    /* Same segmented-control visual as index.html's forge filter
-       (.forge-segmented in style.css) but self-contained rather than
-       reused: that class's hidden-input positioning rule is
-       deliberately scoped to .filter-bar .forge-segmented (see its own
-       comment there on a real specificity bug that scoping fixed), so
-       reusing it bare here would leave the radio itself visible instead
-       of hidden behind the pill. */
+    /* A segmented control: real radio inputs hidden behind the pill, so
+       keyboard use and screen readers come from the browser. */
     .theme-segmented {
       display: inline-flex;
       border: 1px solid var(--border-strong);
@@ -2150,7 +2164,13 @@
                   facts={setupFacts}
                   factsFailed={setupFactsFailed}
                   onretry={loadSetupFacts}
-                  installRequested={signInReturn.installRequested}
+                  installRequested={setupFacts
+                    ? awaitsApproval(
+                        signInReturn.installRequested,
+                        listedBefore,
+                        setupFacts.github,
+                      )
+                    : false}
                   installationsUnreadable={signInReturn.installationsUnreadable}
                   error={signInReturn.forge === "github"
                     ? signInReturn.message
@@ -2306,10 +2326,15 @@
                   Uses your GitHub App's own independent rate-limit pool instead
                   of your account's shared budget. Install the App, then paste
                   the installation ID GitHub shows you here. Your token above
-                  stays saved as a fallback but is ignored while this is set. To
-                  create webhooks the App also needs Repository permissions,
-                  Webhooks (Read and write); accept the change on the
-                  installation if you added it later.
+                  stays saved as a fallback but is ignored while this is set.
+                  The App needs the permissions listed on the
+                  <a
+                    href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub App setup page
+                  </a>; accept the change on the installation if you added any
+                  later.
                 {:else}
                   Not available — this server has no GitHub App configured.
                 {/if}

@@ -32,11 +32,20 @@
     release,
     armed,
     actions,
+    mergeAction,
     blockedReason,
     chips,
     status,
     stack,
     closeLock,
+    queue,
+    close,
+    renovate,
+    renovateFix,
+    dependabot,
+    dependabotFix,
+    update,
+    updateFix,
     ci,
     merge,
     review,
@@ -85,10 +94,19 @@
       {item}
       {armed}
       {actions}
+      {mergeAction}
       {blockedReason}
       {chips}
       {status}
       {closeLock}
+      {queue}
+      {close}
+      {renovate}
+      {renovateFix}
+      {dependabot}
+      {dependabotFix}
+      {update}
+      {updateFix}
       {ci}
       {merge}
       {review}

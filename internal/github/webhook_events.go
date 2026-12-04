@@ -6,8 +6,10 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // this dashboard creates and its App: the ones in githubWebhookEvents, and the
 // ones an App is sent whatever it subscribes to. Actions are GitHub's webhook
 // descriptions (github.com/github/rest-api-description). What a delivery does
-// is read from its body (WebhookChange); a delivery of anything not listed here
-// is fetched as an unread one and counted.
+// is read from its body (WebhookChange). A review or comment is read into a
+// fact naming its row, and the repository is still fetched: no fact is proven
+// reliable yet. A delivery of anything not listed here is fetched as an unread
+// one and counted.
 var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "pull_request",
@@ -16,41 +18,48 @@ var webhookHandlings = dashboard.EventHandlings{
 			"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
 			"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
 		},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
 	},
 	{
 		Event: "pull_request", Actions: []string{"closed"},
-		Handling: dashboard.HandlingRefetched,
+		Handling: dashboard.HandlingTranslated,
 		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestMerged, dashboard.FactPullRequestClosed},
 	},
 	{
 		Event: "pull_request", Actions: []string{"reopened"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestReopened},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestReopened},
 	},
 	{
 		Event: "pull_request_review", Actions: []string{"dismissed", "edited", "submitted"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_comment", Actions: []string{"created", "deleted", "edited"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_thread", Actions: []string{"resolved", "unresolved"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "issue_comment", Actions: []string{"created", "deleted", "edited", "pinned", "unpinned"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
 		Event: "issues",
 		Actions: []string{
-			"assigned", "closed", "deleted", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked",
-			"milestoned", "opened", "pinned", "reopened", "status_changed", "transferred", "typed", "unassigned", "unlabeled",
-			"unlocked", "unpinned", "untyped",
+			"assigned", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked", "milestoned",
+			"opened", "pinned", "status_changed", "typed", "unassigned", "unlabeled", "unlocked", "unpinned", "untyped",
 		},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
+	{
+		Event: "issues", Actions: []string{"closed", "deleted", "transferred"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueClosed},
+	},
+	{
+		Event: "issues", Actions: []string{"reopened"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueReopened},
 	},
 	{Event: "status", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck}},
 	{

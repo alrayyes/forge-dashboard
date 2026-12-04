@@ -35,6 +35,10 @@ function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
   dirs.push(dir);
   mkdirSync(path.join(dir, 'scripts'));
   copyFileSync(script, path.join(dir, 'scripts', 'lint-mechanics.sh'));
+  copyFileSync(
+    path.join(import.meta.dir, 'hook-docker.sh'),
+    path.join(dir, 'scripts', 'hook-docker.sh'),
+  );
   writeFileSync(path.join(dir, '.ltex.json'), '{}');
   for (const f of files) {
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });

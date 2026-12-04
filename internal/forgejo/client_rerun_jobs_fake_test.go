@@ -26,10 +26,15 @@ type fakeJobs struct {
 	listFail      map[int]int
 	listBody      map[int]string
 	listFailAfter int
+	// single is what the one-job route answers, by job id. A job not in it
+	// answers 404. singleFail makes the route answer that status instead.
+	single     map[int]map[string]any
+	singleFail int
 
 	mu       sync.Mutex
 	rerun    []string
 	listings int
+	reads    int
 }
 
 func job(id int, status string) map[string]any {
@@ -61,7 +66,37 @@ func (f *fakeJobs) register(t *testing.T, mux *http.ServeMux) {
 		}
 		writeJSON(t, w, map[string]any{"total_count": len(jobs), "jobs": jobs})
 	})
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/jobs/{job}", f.jobHandler(t))
 	mux.HandleFunc("POST /api/v1/repos/alrayyes/a/actions/jobs/{job}/rerun", f.rerunHandler(t))
+}
+
+// jobHandler answers one job with its steps.
+func (f *fakeJobs) jobHandler(t *testing.T) http.HandlerFunc {
+	t.Helper()
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("job"))
+		f.mu.Lock()
+		f.reads++
+		body, known := f.single[id]
+		status := f.singleFail
+		f.mu.Unlock()
+		switch {
+		case status != 0:
+			w.WriteHeader(status)
+		case !known:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			writeJSON(t, w, body)
+		}
+	}
+}
+
+func (f *fakeJobs) jobReadsSeen() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.reads
 }
 
 // rerunHandler answers one job rerun: it goes through, is refused, or is

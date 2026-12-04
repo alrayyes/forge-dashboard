@@ -75,13 +75,18 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
-  import AttrChip from "#lib/ui/AttrChip.svelte";
+  import {
+    DetailsHeader,
+    ImageViewer,
+    imageOpener,
+    STATE_WORDS,
+  } from "#lib/features/details/index.js";
   import { onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
-  import { forgeClassOf, forgeLabelOf, pullRequestUrlOf } from "#lib/forges.js";
+  import { forgeLabelOf, pullRequestUrlOf } from "#lib/forges.js";
   import { imageFallback } from "#lib/image-fallback.js";
   import { patchHtml } from "#lib/patch-html.js";
   import { imageSourceFor } from "#lib/image-source.js";
@@ -96,19 +101,10 @@
     detailsKey,
     type DetailsRef,
   } from "#lib/details-cache.js";
-  import { titleSegments } from "#lib/title-code.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
-
-  // Puts a node the row's builders made into the header. A node already in
-  // place stays put: moving it would drop keyboard focus from inside it
-  // whenever the dialog redraws for another reason (the details arriving).
-  const adopt = (content: HTMLElement) => (node: HTMLElement) => {
-    if (node.firstChild !== content || node.childNodes.length !== 1)
-      node.replaceChildren(content);
-  };
 
   // An error the server explained, as opposed to a network or chunk failure.
   class ServerReason extends Error {
@@ -272,7 +268,6 @@
   const facts = $derived(
     itemTarget && !itemTarget.status ? (details?.pullRequest ?? null) : null,
   );
-  const STATE_WORDS = { open: "Open", closed: "Closed", merged: "Merged" };
   // The status chip of a header with no row behind it: a pull request's from
   // the facts, an issue's from its details. Empty while they are on the way,
   // when the row is held at the chip's height so nothing below it moves. An
@@ -375,16 +370,38 @@
   //
   // `attributes` is left out when only the pills changed, so the label chips
   // stay the nodes they are (#4328).
-  //
-  // The swap replaces the nodes, so a pill link holding keyboard focus would
-  // drop it to the page. Focus goes back to the same link (by href) in the
-  // new set (the same one of them when a pull request is in two rows), or to
-  // the close button when that pull request is gone.
   export function setAttributes(
     attributes: HTMLElement | undefined,
     related?: RelatedBandData,
   ) {
     if (!target?.status) return;
+    const status = target.status;
+    keepingPillFocus(() => {
+      target = {
+        ...(target as DetailsTarget),
+        status: {
+          ...status,
+          attributes: attributes ?? status.attributes,
+          related,
+        },
+      };
+    });
+  }
+
+  // The Related band of a pull request read as a reference (#4477), which has
+  // no status block of its own to carry it. Cleared whenever the dialog opens.
+  let foundRelated = $state<RelatedBandData | undefined>();
+  export function setFoundRelated(related?: RelatedBandData) {
+    keepingPillFocus(() => {
+      foundRelated = related;
+    });
+  }
+
+  // A swap of pills can replace nodes, so a pill link holding keyboard focus
+  // would drop it to the page. Focus goes back to the same link (by href) in
+  // the new set (the same one of them when an item is in two rows), or to the
+  // close button when that item is gone.
+  function keepingPillFocus(swap: () => void) {
     const held = document.activeElement;
     const links = () =>
       dialogEl
@@ -406,14 +423,7 @@
         : links()
             .filter((a) => a.getAttribute("href") === href)
             .indexOf(held as HTMLAnchorElement);
-    target = {
-      ...target,
-      status: {
-        ...target.status,
-        attributes: attributes ?? target.status.attributes,
-        related,
-      },
-    };
+    swap();
     if (href === null) return;
     void tick().then(() => {
       if (!dialogEl?.open) return;
@@ -422,13 +432,6 @@
       if (back) back.focus();
       else focusClose();
     });
-  }
-
-  // The Related band of a pull request read as a reference (#4477), which has
-  // no status block of its own to carry it. Cleared whenever the dialog opens.
-  let foundRelated = $state<RelatedBandData | undefined>();
-  export function setFoundRelated(related?: RelatedBandData) {
-    foundRelated = related;
   }
 
   // The close button in the header: where focus goes when the control it was
@@ -797,8 +800,13 @@
       if (changed && liveHost && !ownAction)
         liveHost.textContent = "Details updated.";
       ownAction = false;
-      if (!foundPullRequest) showIssueState(current, loaded);
-      else if (target) showFoundState(target, loaded);
+      // Each does nothing for the other's kind. A reference this read found to
+      // be a pull request is shown as the target it became.
+      const shownAs = foundPullRequest ? target : current;
+      if (shownAs) {
+        showIssueState(shownAs, loaded);
+        showFoundState(shownAs, loaded);
+      }
       // A quiet swap leaves a list the reader has open alone; a full load
       // replaces everything, so the old content's state goes with it.
       if (!quiet) {
@@ -875,76 +883,12 @@
     shownReaction = null;
   }
 
-  // The in-dialog image viewer (#3414). An embedded image is a link to the
-  // proxied file; a plain click opens it here instead, and a modified click
-  // (new tab, new window, download) keeps the link's own behaviour.
-  let lightboxEl = $state<HTMLDialogElement>();
-  let lightbox = $state<{ src: string; alt: string } | null>(null);
-  let lightboxOpener: HTMLElement | null = null;
-
-  function imageOpener(event: MouseEvent): HTMLAnchorElement | null {
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey ||
-      !(event.target instanceof Element)
-    ) {
-      return null;
-    }
-    // The "View larger" button after a capped image acts as the image's link.
-    const expand = event.target.closest("button.md-expand");
-    const link =
-      expand?.previousElementSibling instanceof HTMLAnchorElement
-        ? expand.previousElementSibling
-        : event.target.closest("a");
-    const img = link?.firstElementChild;
-    return link &&
-      img instanceof HTMLImageElement &&
-      img.classList.contains("md-image") &&
-      link.childNodes.length === 1
-      ? link
-      : null;
-  }
-
-  function openLightbox(link: HTMLAnchorElement, from: HTMLElement = link) {
-    const img = link.firstElementChild as HTMLImageElement;
-    lightbox = { src: link.getAttribute("href") ?? img.src, alt: img.alt };
-    lightboxOpener = from;
-    lightboxEl?.showModal();
-    lightboxEl?.querySelector<HTMLElement>(".lightbox-close")?.focus();
-  }
-
-  // A modal <dialog> inerts the page, but Tab off its last control still
-  // leaves for the browser's own chrome; wrap it round instead.
-  function onLightboxKeydown(event: KeyboardEvent) {
-    if (event.key !== "Tab" || !lightboxEl) return;
-    const stops = [
-      ...lightboxEl.querySelectorAll<HTMLElement>("a[href], button"),
-    ];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (!first || !last) return;
-    const at = document.activeElement;
-    if (event.shiftKey && (at === first || at === lightboxEl)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && at === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  function onLightboxClose() {
-    lightbox = null;
-    const back = lightboxOpener;
-    lightboxOpener = null;
-    if (back?.isConnected) back.focus();
-  }
+  // The in-dialog image viewer (#3414) is its own component; this catches the
+  // plain click on an embedded image and asks it to show the image.
+  let viewer = $state<ReturnType<typeof ImageViewer>>();
 
   function onClose() {
-    lightboxEl?.close();
+    viewer?.close();
     shownReaction = null;
     // Nothing said inside the dialog is still true once it is gone.
     if (liveHost) liveHost.textContent = "";
@@ -985,7 +929,7 @@
     const opener = imageOpener(event);
     if (opener) {
       event.preventDefault();
-      openLightbox(
+      viewer?.show(
         opener,
         (event.target as Element).closest<HTMLElement>("button.md-expand") ??
           opener,
@@ -1131,154 +1075,17 @@
   onfocusin={warmReference}
 >
   {#if target}
-    <div class="details-header">
-      <div class="details-heading">
-        <p class="details-ref">
-          <span class="forge-badge {forgeClassOf(target.forge)}">
-            <span class="dot"></span>{forgeLabel}
-          </span>
-          <!-- The repository is a link to it on the forge, named by its own
-            text. A pull request's or issue's number is plain text (#3744): the dialog is already
-            this item's, and "Open on <forge>" in the footer is the way to
-            the forge. Without a repository address (an item address of an
-            unknown shape) both stay plain text. -->
-          <span class="mono">
-            {#if repoUrlOf(target.url)}
-              <a
-                class="ref-link"
-                href={repoUrlOf(target.url) ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {target.repo}<span class="visually-hidden">
-                  (opens in a new tab)
-                </span>
-              </a>
-              {#if releaseTarget}
-                <a
-                  class="ref-link"
-                  href={target.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {refText}<span class="visually-hidden">
-                    (opens in a new tab)
-                  </span>
-                </a>
-              {:else}
-                {refText}
-              {/if}
-            {:else}
-              {target.repo}
-              {refText}
-            {/if}
-          </span>
-        </p>
-        <h2 class="details-title">
-          {#each titleSegments(facts?.title ?? target.title) as seg}{#if seg.code}<code
-                class="title-code"
-              >
-                {seg.text}
-              </code>{:else}{seg.text}{/if}{/each}
-        </h2>
-        <!-- The status describes the title, so it follows it in the DOM and not
-          only on screen (#4405). The filer shares its line when there is room. -->
-        <div class="details-meta">
-          {#if target.status?.state}
-            <div
-              class="details-status"
-              {@attach adopt(target.status.state)}
-            ></div>
-          {:else if stateWord !== null}
-            <div class="details-status">
-              <div
-                class="details-state"
-                role={stateWord ? "group" : undefined}
-                aria-label={stateWord ? "Status" : undefined}
-                aria-hidden={stateWord ? undefined : true}
-              >
-                <AttrChip
-                  name={stateWord === STATE_WORDS.merged
-                    ? "merged-pill"
-                    : !stateWord
-                      ? "held"
-                      : undefined}
-                  label={stateWord || "Open"}
-                  glyph={stateWord === STATE_WORDS.merged
-                    ? mergedGlyph
-                    : undefined}
-                />
-              </div>
-            </div>
-          {/if}
-          {#if byline}
-            {#snippet filer()}
-              {@const src = avatarSrc(forgeId, byline?.avatar)}
-              {#if src && !brokenFilerAvatar}
-                <img
-                  class="filer-avatar"
-                  {src}
-                  alt=""
-                  width="20"
-                  height="20"
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                  onerror={() => {
-                    noteImageFailed(src);
-                    brokenFilerAvatar = true;
-                  }}
-                />
-              {/if}
-              <span class="filer-name">{byline?.name}</span>
-            {/snippet}
-            <p class="details-author">
-              <span>{byline.label}</span>
-              <!-- The avatar and the name are one link to the filer's page on
-                the forge, as on the row. Without an address, or for a deleted
-                account, they are plain text. -->
-              {#if profileHref(byline.url)}
-                <a
-                  class="filer-link"
-                  href={profileHref(byline.url) ?? undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {@render filer()}
-                </a>
-              {:else}
-                {@render filer()}
-              {/if}
-            </p>
-          {/if}
-        </div>
-        {#if target.status?.attributes.hasChildNodes()}
-          <div
-            class="details-attributes"
-            {@attach adopt(target.status.attributes)}
-          ></div>
-        {/if}
-      </div>
-      <button
-        type="button"
-        class="details-close"
-        aria-label="Close details"
-        onclick={() => dialogEl?.close()}
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
+    <DetailsHeader
+      {target}
+      title={facts?.title ?? target.title}
+      {refText}
+      isRelease={releaseTarget !== null}
+      {stateWord}
+      {byline}
+      bind:brokenFilerAvatar
+      {mergedGlyph}
+      onClose={() => dialogEl?.close()}
+    />
   {/if}
 
   <!-- Present from the first paint and written only when something is said. -->
@@ -1521,43 +1328,7 @@
   </div>
 </dialog>
 
-<dialog
-  bind:this={lightboxEl}
-  class="image-lightbox"
-  aria-label={lightbox?.alt || "Image"}
-  onclose={onLightboxClose}
-  onkeydown={onLightboxKeydown}
-  onclick={(event) => {
-    if (event.target === lightboxEl) lightboxEl?.close();
-  }}
->
-  {#if lightbox}
-    <h2 class="lightbox-title">{lightbox.alt || "Image"}</h2>
-    <a
-      class="lightbox-original"
-      href={lightbox.src}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Open original in new tab<span aria-hidden="true"> &#8599;</span>
-    </a>
-    <button
-      type="button"
-      class="lightbox-close"
-      onclick={() => lightboxEl?.close()}
-    >
-      Close
-    </button>
-    <div class="lightbox-stage">
-      <img
-        src={lightbox.src}
-        alt={lightbox.alt}
-        referrerpolicy="no-referrer"
-        decoding="async"
-      />
-    </div>
-  {/if}
-</dialog>
+<ImageViewer bind:this={viewer} />
 
 <style>
   .details-dialog {
@@ -1578,109 +1349,6 @@
   .details-dialog::backdrop {
     background: var(--backdrop);
   }
-  .details-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 18px 18px 14px;
-    border-bottom: 1px solid var(--border);
-    flex: none;
-  }
-  .details-heading {
-    min-width: 0;
-  }
-  .details-ref {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 0 6px;
-    font-size: 0.78125rem;
-    color: var(--ink-2);
-    overflow-wrap: anywhere;
-  }
-  .details-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .title-code {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 0.92em;
-    font-weight: 500;
-    padding: 0 0.3em;
-    border-radius: 4px;
-    background: var(--surface-sunken);
-    overflow-wrap: normal;
-    white-space: nowrap;
-  }
-  /* The status group, then the filer on the same line when it fits. */
-  .details-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 12px;
-    row-gap: 4px;
-    margin-top: 8px;
-  }
-  .details-meta:empty {
-    display: none;
-  }
-  .details-author {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 0.78125rem;
-    color: var(--ink-2);
-  }
-  .filer-name {
-    font-weight: 600;
-    color: var(--ink);
-  }
-  /* One link on the avatar and the name; 24px tall at least (WCAG 2.5.8). */
-  .filer-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 24px;
-    color: inherit;
-    text-decoration: none;
-  }
-  .filer-link:hover .filer-name {
-    text-decoration: underline;
-  }
-  .filer-link:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-  .filer-avatar {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-  .details-close {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface-sunken);
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-  .details-close:hover {
-    color: var(--ink);
-  }
-  .details-close:focus-visible,
   .details-retry:focus-visible,
   .details-open-link:focus-visible,
   .reaction-pill:focus-visible,
@@ -1732,7 +1400,6 @@
     color: var(--ink-2);
   }
   .details-note a,
-  .ref-link,
   .markdown :global(a) {
     color: var(--accent);
     overflow-wrap: anywhere;
@@ -1808,15 +1475,6 @@
   .markdown :global(.md-image-missing) {
     color: var(--ink-2);
     font-style: italic;
-  }
-  /* The header links are small text where colour alone would be the cue. */
-  .ref-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    min-width: 24px;
-    max-width: 100%;
-    text-decoration: underline;
   }
   .details-skeleton {
     display: flex;
@@ -2155,21 +1813,6 @@
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
-  /* The header follows the row's tiers (#1563): the CI slot and merge state
-     under the title, the attribute chips below them (#4405). The nodes come from
-     Dashboard.svelte's builders, so the row's global classes style them. */
-  .details-status {
-    margin: 0;
-  }
-  .details-status :global(.details-state) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .details-attributes {
-    margin-top: 8px;
-  }
   .reaction-pill {
     display: inline-flex;
     align-items: center;
@@ -2213,16 +1856,8 @@
   /* The 44px target applies under 761px, the same cut as style.css, so the
      centred dialog at 700px gets it too, not just the full-height sheet. */
   @media (width <= 760px) {
-    .details-close {
-      width: 44px;
-      height: 44px;
-    }
     .details-retry,
     .details-open-link {
-      min-height: 44px;
-      min-width: 44px;
-    }
-    .ref-link {
       min-height: 44px;
       min-width: 44px;
     }
@@ -2250,9 +1885,6 @@
     .details-body {
       min-height: 120px;
     }
-    .details-header {
-      padding: 10px 18px 8px;
-    }
     /* Top only: the phone rule below owns the bottom (safe-area inset). */
     .details-footer {
       padding-top: 8px;
@@ -2273,93 +1905,6 @@
       flex-direction: column;
       align-items: stretch;
       padding-bottom: max(12px, env(safe-area-inset-bottom));
-    }
-  }
-
-  /* The image viewer (#3414): one grid whose visual order is its DOM order
-     (title, original, Close, image), so Tab follows what the eye sees. */
-  .image-lightbox {
-    width: min(1100px, calc(100vw - 32px));
-    max-width: 100vw;
-    max-height: calc(100dvh - 32px);
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-  }
-  .image-lightbox[open] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas: "title title" "original close" "stage stage";
-  }
-  .image-lightbox::backdrop {
-    background: var(--backdrop);
-  }
-  .lightbox-title {
-    grid-area: title;
-    margin: 0;
-    padding: 12px 16px;
-    align-self: center;
-    font-size: 1rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .lightbox-close {
-    grid-area: close;
-    min-width: 48px;
-    min-height: 48px;
-    margin: 4px 12px 8px 0;
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    cursor: pointer;
-  }
-  .lightbox-close:hover {
-    background: var(--surface-2, var(--border));
-  }
-  .lightbox-close:focus-visible,
-  .lightbox-original:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .lightbox-stage {
-    grid-area: stage;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: 12px;
-    overflow: auto;
-    border-top: 1px solid var(--border);
-    background: var(--surface-2, var(--surface));
-  }
-  .lightbox-stage img {
-    display: block;
-    max-width: 100%;
-    max-height: calc(100dvh - 260px);
-    object-fit: contain;
-  }
-  .lightbox-original {
-    grid-area: original;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 0 16px;
-    color: var(--accent);
-  }
-  @media (min-width: 720px) {
-    .image-lightbox[open] {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas: "title original close" "stage stage stage";
     }
   }
 </style>

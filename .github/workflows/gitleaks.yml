@@ -30,10 +30,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Scoped to branches and tags rather than every ref, matching
+      # Scoped to HEAD, branches and tags rather than every ref, matching
       # Ryankes.eu/main's ci.yml: GitHub keeps a permanent refs/pull/<n>/head
       # per pull request, which a rewritten history would still leave
       # pointing at pre-rewrite commits.
       # The script trusts the workspace (the container's user doesn't own it)
-      # and fails a scan that read no commits.
+      # and fails a scan during which git reported an error or that read no
+      # commits. It also reads what a merge resolution adds, but not an
+      # octopus merge, for which git shows no remerge diff.
       - run: scripts/gitleaks-ci.sh

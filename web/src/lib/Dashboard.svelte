@@ -50,7 +50,7 @@
           : "pull requests",
   );
 
-  import { type ComponentProps, onMount, tick } from "svelte";
+  import { type ComponentProps, flushSync, onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -72,7 +72,9 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { fitArmedChips, watchArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { fitOwnColumns } from "#lib/own-columns-fit.js";
+  import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
@@ -91,6 +93,7 @@
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { AutoMergeSegment, HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
@@ -130,7 +133,6 @@
     forgeClassOf,
     forgeLabelOf,
     forgeIds,
-    statusPageUrlOf,
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
@@ -161,7 +163,21 @@
     setFirstRefresh,
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
-  import ForgeHealth from "#lib/ForgeHealth.svelte";
+  import {
+    computeRateLimitAlerts,
+    type DownForge,
+    downForges,
+    type SharedFailure,
+    type BannerError,
+    EarlierDataNotice,
+    ErrorBanner,
+    ForgeHealthBar,
+    type NoticeForge,
+    noticeForges,
+    RateLimitBanner,
+    type RateLimitAlert,
+    UnreachableBanner,
+  } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
@@ -181,7 +197,16 @@
     listGroups,
     ListPager,
     pageHolding,
+    type CloseOffer,
+    createFooterButtons,
+    type DependabotCommand,
+    type DependabotOffer,
+    type MergeOffer,
     type PullRow,
+    type QueueOffer,
+    type RenovateOffer,
+    retrySaidBefore,
+    type UpdateBranchOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -189,7 +214,11 @@
   import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
-  import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
+  import type {
+    FilterableItem,
+    HeldPick,
+    SharedFilterState,
+  } from "#lib/filters.js";
   import {
     type ActionCode,
     type ActionRequestError,
@@ -279,12 +308,10 @@
     budgetText,
     showsOnOverview,
     isRateLimited,
-    isRunningLow,
     msUntilReset,
     PERMISSION_REASON,
     type RateLimit,
     rateLimitReasonText,
-    rateLimitWhy,
   } from "#lib/rate-limit.js";
   import type { LockInfo } from "#lib/lock-info.js";
   import {
@@ -293,9 +320,7 @@
     UNCONFIRMED_CONFLICT_WHY,
   } from "#lib/row-claim.js";
   import {
-    EARLIER_DATA_BANNER_LINE,
     EARLIER_DATA_LABEL,
-    earlierDataNotice,
     earlierForges,
     isEarlierData,
   } from "#lib/earlier-data.js";
@@ -319,15 +344,11 @@
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
-  import { bannerCopy } from "#lib/unreachable-banner.js";
   import type { Loose, Query, Retyped, Schema } from "#lib/data/api.js";
   import type { paths } from "#lib/data/api-schema.js";
   import {
     chipClass,
     chipLabel,
-    healthSentence,
-    isOutage,
-    isStartupGap,
     isUnreachable,
     needsChip,
     staleNote,
@@ -354,7 +375,6 @@
     rerunProgressLabel,
     showRerunAll,
   } from "#lib/rerun-all.js";
-  import { remainingBand } from "#lib/rate-limit-band.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
@@ -362,9 +382,10 @@
     formatClock,
     formatTime,
     onTimezoneChange,
-    effectiveZone,
   } from "#lib/time.svelte.js";
-  import { createWebMCPTools } from "#lib/webmcp-tools.js";
+  import * as pageSubscriptions from "#lib/page-subscriptions.js";
+  import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button, whoami) —
@@ -493,6 +514,7 @@
         Schema<"Dashboard">,
         | "readIntervalSeconds"
         | "recentlyStarted"
+        | "sharedFailure"
         | "openIssueCount"
         | "firstRefreshDone"
         | "settingsHiddenIssueCount"
@@ -633,8 +655,35 @@
     issue: onePage,
   });
 
-  // What the toolbar's health chips draw; the live region is separate.
+  // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
+  // The forges the unreachable banner names, and whether rows of one of them are
+  // marked as earlier data.
+  let bannerForges = $state.raw<DownForge[]>([]);
+  let bannerShared = $state.raw<SharedFailure | undefined>(undefined);
+  let bannerEarlier = $state(false);
+  // The forges the earlier-data notice names: those the banner doesn't.
+  let noticeList = $state.raw<NoticeForge[]>([]);
+  // What the rate limit banner says.
+  let rateLimitList = $state.raw<RateLimitAlert[]>([]);
+  // What the error banner says, if anything.
+  let errorBanner = $state.raw<BannerError | null>(null);
+  // The saved picks this page does not offer, said under the filter bar.
+  let heldList = $state.raw<HeldPick[]>([]);
+  // Drops one of them: the board sets it once it has the saved state to change.
+  let clearHeldPick: (pick: HeldPick) => void = () => {};
+  // The page's own code reads and measures straight after it says something, so
+  // what Svelte has waiting is drawn now. A fault in that is reported, and does
+  // not stop the page (#5265).
+  function drawNow() {
+    try {
+      flushSync();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+  const retryRefresh = () =>
+    document.getElementById("force-refresh-button")?.click();
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
@@ -836,6 +885,8 @@
       titleHover,
       prefetch: detailsPrefetcher,
     });
+    // The row's own Merge, drawn into the details dialog's footer.
+    const footerButtons = createFooterButtons();
     const pullContainer = document.getElementById("pr-rows");
     const pullList = pullContainer
       ? rowCells.pullList<ClosingIssue>(pullContainer)
@@ -1058,6 +1109,8 @@
           conflictShown: conflictShown(item),
           liveUpdateBranch: liveUpdateBranch(item),
           rebaseRequested: rebaseRequested(item),
+          blockSaysBehind:
+            item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })
       )
         return null;
@@ -1118,37 +1171,6 @@
     function liveUpdateBranch(item: PullRequestItem): boolean {
       const update = findAction(item, "update_branch");
       return !!update && !update.blocked;
-    }
-
-    // The pull-request-closed glyph (a pull request with a cross), so the
-    // Close pull request button reads as an action on the pull request and
-    // not as a bare Close. Decorative: the button's name carries the meaning.
-    function closedPullRequestIcon(): SVGElement {
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "14");
-      svg.setAttribute("height", "14");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const shapes: [string, Record<string, string>][] = [
-        ["circle", { cx: "6", cy: "6", r: "3" }],
-        ["circle", { cx: "18", cy: "18", r: "3" }],
-        ["path", { d: "M6 9v12" }],
-        ["path", { d: "m21 3-6 6" }],
-        ["path", { d: "m21 9-6-6" }],
-        ["path", { d: "M18 11.5V15" }],
-      ];
-      for (const [tag, attrs] of shapes) {
-        const node = document.createElementNS(ns, tag);
-        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-        svg.appendChild(node);
-      }
-      return svg;
     }
 
     // Who holds a Forgejo auto-merge, in the chip's note. An unnamed holder
@@ -1340,7 +1362,9 @@
     // keeps its button.
     function waitSwapOf(pr: PullRequestItem): SwapDrawing | undefined {
       if (idScope !== "" || isSettled(pr)) return undefined;
-      const cell = updateBranchBesidePrimary(pr);
+      const cell = updateBranchBesidePrimary(pr)
+        ? updateBranchActionCell(pr)
+        : null;
       const real = swapSourceOf(cell as (HTMLElement & SourceLike) | null) as
         HTMLButtonElement | undefined;
       if (!cell || !real) return undefined;
@@ -1776,7 +1800,7 @@
         return badge ? [badge] : [];
       }
       const named: [ActionName, HTMLElement | null][] = [
-        ["merge", mergeActionCell(item)],
+        ["merge", footerMergeCell(item)],
         ["update_branch", updateBranchActionCell(item)],
         ["dependabot_rebase", dependabotRebaseCell(item)],
         [
@@ -2045,8 +2069,10 @@
           { sig: lastChromeSig, item: lastChromeItem },
           { sig, item },
         )
-      )
+      ) {
+        footerButtons.settle(false);
         return;
+      }
       lastChromeSig = sig;
       lastChromeItem = item;
 
@@ -2076,6 +2102,7 @@
           ? document.activeElement.id
           : "";
       detailsDialog.setChrome(chrome);
+      footerButtons.settle(true);
       if (optionFocusId) {
         const back = optionHost?.querySelector<HTMLElement>(
           `[id="${optionFocusId}"]`,
@@ -2104,6 +2131,7 @@
       dialogOpens++;
       endChainUnlessSwap(triggerId);
       dialogKey = prKey(item);
+      readOnlyPull = null;
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
@@ -2152,6 +2180,16 @@
       if (swappedFocus !== triggerId) swappedFocus = null;
       openedFrom = triggerId;
     }
+    // The pull request a read-only dialog shows (the Issues page's, a draft or
+    // a hidden one, a number that turned out to be one), and the updatedAt the
+    // snapshot had for it at its last read: undefined while it isn't listed,
+    // null after a read that failed.
+    type ReadOnlyPull = {
+      forge: string;
+      repo: string;
+      number: number;
+      seenUpdatedAt: string | null | undefined;
+    };
     let issueDialog: {
       forge: string;
       repo: string;
@@ -2166,7 +2204,41 @@
       // pull requests included (#4462).
       found: IncomingRows;
       shown: string;
+      // The number as a pull request, should the read say it is one: taken at
+      // the open, so a change while that read is out is still read (#4327).
+      asPull: ReadOnlyPull;
     } | null = null;
+
+    let readOnlyPull: ReadOnlyPull | null = null;
+
+    function readOnlyPullAt(at: {
+      forge: string;
+      repo: string;
+      number: number;
+    }): ReadOnlyPull {
+      return {
+        forge: at.forge,
+        repo: at.repo,
+        number: at.number,
+        seenUpdatedAt: dashboard.pulls.find((p) => sameAddress(at, p))
+          ?.updatedAt,
+      };
+    }
+
+    // It has no footer to redraw, so a change to its pull request (one that
+    // leaves the board included) only reads the details again, which patches
+    // what differs (#4327).
+    function followReadOnlyPull() {
+      const open = readOnlyPull;
+      if (!open || !detailsDialog) return;
+      const now = dashboard.pulls.find((p) => sameAddress(open, p))?.updatedAt;
+      if (now === open.seenUpdatedAt) return;
+      open.seenUpdatedAt = now;
+      void detailsDialog.reload().then((ok) => {
+        // A read that failed is tried again on the next snapshot.
+        if (!ok && readOnlyPull === open) open.seenUpdatedAt = null;
+      });
+    }
 
     const noOutgoing = (): OutgoingRows => ({
       closes: [],
@@ -2271,6 +2343,7 @@
       dialogOpens++;
       endChainUnlessSwap(triggerId);
       dialogKey = null;
+      readOnlyPull = null;
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
@@ -2295,6 +2368,7 @@
         outgoing: noOutgoing(),
         found: rowsOf({}),
         shown: attributesSignature(item, noOutgoing()),
+        asPull: readOnlyPullAt(item),
       };
       detailsDialog?.open(
         {
@@ -2360,6 +2434,7 @@
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
+      readOnlyPull = readOnlyPullAt(item);
       detailsDialog?.setChrome({
         status: null,
         feedback: null,
@@ -2731,6 +2806,7 @@
     };
 
     pullRequestFound = () => {
+      if (issueDialog) readOnlyPull = issueDialog.asPull;
       issueDialog = null;
       issueActions.dispose();
       detailsDialog?.setChrome({
@@ -2836,6 +2912,7 @@
       dialogKey = null;
       dialogClosed = null;
       issueDialog = null;
+      readOnlyPull = null;
       issueActions.dispose();
       if (confirmArm.disarm("dropped")) renderPRBoard();
       // The dialog hands focus back to its row. When that row left the board
@@ -2901,14 +2978,25 @@
       onLabelClick: (name: string) => void,
       activeLabel: string,
     ): PullRow<ClosingIssue> {
-      const mergeAction = mergeActionCell(pr);
-      const chips = attributeChips(pr, view !== "bots", true);
       // Found already merged or closed: the badge replaces Merge, and
-      // nothing else on the row has anything left to do.
+      // nothing else on the row has anything left to do. The row draws the
+      // rest of the offers itself.
       const settledRow = isSettled(pr);
+      const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
+      const chips = attributeChips(pr, view !== "bots", true);
       // What it is waiting on, in its own place above the actions (#1375).
       const status = settledRow ? null : statusModel(pr, true);
-      const fix = status?.fix ? statusFixCell(pr) : null;
+      // The row draws its own Renovate control; the others are built here.
+      const renovateFixes =
+        !!status?.fix && pr.status?.action === "renovate_rebase";
+      const dependabotFixes =
+        !!status?.fix && pr.status?.action === "dependabot_rebase";
+      const updateFixes =
+        !!status?.fix && pr.status?.action === "update_branch";
+      const fix =
+        status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
+          ? statusFixCell(pr)
+          : null;
       // A wait the pill has already seen end keeps a chip too, saying it
       // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
       // A queued action (Update branch at the rate-limit reset) keeps its
@@ -2934,7 +3022,6 @@
           : rowActionCell(pr, settledRow, mergeAction);
       const rebase =
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
-      const update = settledRow || armed ? null : updateBranchBesidePrimary(pr);
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
       const rowCancel =
@@ -2945,8 +3032,43 @@
       // of it: Enable auto-merge sits in the action column (#5064).
       const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
+      // The bar's controls in order. The row draws a Renovate one among
+      // them and Update branch after them itself, so what is built here goes
+      // in ahead of the Renovate one or after it.
+      const merge =
+        rowAction !== null &&
+        rowAction === mergeAction &&
+        !(mergeAction instanceof HTMLElement)
+          ? mergeAction
+          : null;
+      const controls = [merge ? null : rowAction, rowCancel, rowEnable, rebase];
+      const renovateAt = controls.findIndex(
+        (control) => control !== null && !(control instanceof HTMLElement),
+      );
+      const ownAt = renovateAt < 0 ? controls.length : renovateAt;
+      const isBuilt = (control: unknown): control is HTMLElement =>
+        control instanceof HTMLElement;
+      const isDependabot = (control: unknown): control is DependabotOffer =>
+        !!control && !isBuilt(control) && "kind" in (control as object);
+      const isRenovate = (control: unknown): control is RenovateOffer =>
+        !!control && !isBuilt(control) && !isDependabot(control);
+      const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
+      const close =
+        settledRow || armed || conflictWarnsAlone(pr)
+          ? null
+          : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt), [
+              updateFix,
+            ]);
+      const update =
+        settledRow || armed
+          ? null
+          : unlessRetrySaid(
+              rowUpdateBranch(pr),
+              [fix, ...controls].filter(isBuilt),
+              [merge, close, updateFix],
+            );
       // An armed row shows one action (#4971): queueing is in the pop-up.
-      const queueCell = armed ? null : queueActionCell(pr);
+      const queue = armed ? null : queueOffer(pr);
 
       return {
         row: {
@@ -2980,6 +3102,15 @@
           status,
           stack: stackLines(pr),
           closeLock,
+          queue,
+          mergeAction: merge,
+          close,
+          renovate: isRenovate(controls[ownAt]) ? controls[ownAt] : null,
+          renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
+          dependabot: isDependabot(controls[ownAt]) ? controls[ownAt] : null,
+          dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
+          update,
+          updateFix,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -2994,10 +3125,11 @@
         },
         built: {
           wait: rowWait,
-          actions: [rowAction, rowCancel, rowEnable, rebase, update].filter(
-            (cell) => cell !== null,
-          ),
-          queue: queueCell,
+          // Merge leads the bar, so what is built goes after it.
+          leading: merge ? [] : controls.slice(0, ownAt).filter(isBuilt),
+          actions: merge
+            ? controls.filter(isBuilt)
+            : controls.slice(ownAt + 1).filter(isBuilt),
           fix,
         },
         drawn: ({ row, titleCell, statusCell }) => {
@@ -3081,34 +3213,31 @@
     function rowActionCell(
       pr: PullRequestItem,
       settledRow: boolean,
-      mergeAction: HTMLElement | null,
-    ): HTMLElement | null {
+      mergeAction: HTMLElement | MergeOffer | null,
+    ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
       if (settledRow) return mergeAction;
       const primary = primaryAction(pr)?.action;
       const fix = statusFixName(pr);
       switch (primary) {
         case "merge":
           return mergeAction;
-        case "update_branch":
-          return fix === "update_branch" ? null : updateBranchActionCell(pr);
         case "dependabot_rebase":
-          return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
+          return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
         case "renovate_rebase":
-          return fix === "renovate_rebase"
-            ? null
-            : renovateRebaseActionCell(pr);
+          return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
         case "close":
-          return closeActionCell(pr);
+          // The row draws a Close that is not yet asked, or refused, itself.
+          return closeStepShown(pr) ? closeActionCell(pr) : null;
         case undefined:
           // A Renovate rebase already requested through its box offers the
           // cancel and no request. Otherwise a locked Merge reads as the
           // row's only button.
           if (findAction(pr, "cancel_renovate_rebase"))
-            return cancelRenovateRebaseCell(pr);
+            return cancelRenovateRebaseOffer(pr);
           // A Rebase locked by runs held for approval keeps its place, so the
           // row still says what it is waiting on.
           if (findAction(pr, "dependabot_rebase")?.blocked)
-            return fix === "dependabot_rebase" ? null : dependabotSplitCell(pr);
+            return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
           if (findAction(pr, "merge")?.blocked) return mergeAction;
           return null;
         default:
@@ -3116,27 +3245,55 @@
       }
     }
 
-    // A behind pull request whose row button is something else (Merge, or
-    // nothing) still draws the Update branch the server lists, so the row
-    // offers the cure instead of an Out of date chip and a gap (#3691). Not
-    // when the Behind warning or the row's own primary already holds it.
-    function updateBranchBesidePrimary(
-      pr: PullRequestItem,
-    ): HTMLElement | null {
-      if (!pr.behind || !findAction(pr, "update_branch")) return null;
-      if (conflictShown(pr)) return null;
-      if (primaryAction(pr)?.action === "update_branch") return null;
-      if (statusFixName(pr) === "update_branch") return null;
+    // The bar's Update branch. It is the row's one control where the server
+    // marks it primary. A behind pull request whose row button is something
+    // else (Merge, or nothing) still draws the one the server lists, so the
+    // row offers the cure instead of an Out of date chip and a gap (#3691).
+    // Not when the status block already holds it.
+    function rowUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
+      const primary = primaryAction(pr)?.action === "update_branch";
+      const drawn = primary
+        ? statusFixName(pr) !== "update_branch" && !conflictWarnsAlone(pr)
+        : updateBranchBesidePrimary(pr);
+      return drawn ? rowUpdateBranchOffer(pr) : null;
+    }
+
+    function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
+      if (!pr.behind || !findAction(pr, "update_branch")) return false;
+      if (conflictShown(pr)) return false;
+      if (primaryAction(pr)?.action === "update_branch") return false;
+      if (statusFixName(pr) === "update_branch") return false;
       const phase = mergeState[prKey(pr)]?.phase;
-      if (phase === "confirming" || phase === "merging") return null;
-      return updateBranchActionCell(pr);
+      return phase !== "confirming" && phase !== "merging";
+    }
+
+    // A locked Merge or Close reads Retry, and so does a locked Update branch:
+    // two with one reason are one button drawn twice (#516). The row's own
+    // one is left out here, if one before it in the cell says the same;
+    // dedupeRetryButtons takes out the built ones.
+    function unlessRetrySaid<T extends CloseOffer | UpdateBranchOffer>(
+      offer: T | null,
+      built: HTMLElement[],
+      before: (MergeOffer | CloseOffer | UpdateBranchOffer | null)[] = [],
+    ): T | null {
+      if (offer?.kind !== "locked" || !offer.retry) return offer;
+      const reason = offer.reason;
+      const said =
+        built.some(
+          (control) =>
+            control.querySelector(".row-action")?.textContent === "Retry" &&
+            control.querySelector(".row-action-reason")?.textContent === reason,
+        ) || retrySaidBefore(reason, before);
+      return said ? null : offer;
     }
 
     // A behind bot pull request the forge still calls mergeable has Merge as
     // its primary action, so the rebase would be left to the pop-up. It stays
     // in the row beside Merge, locked with its reason while one is already
     // waiting, so the row says what the pull request is waiting on.
-    function rebaseBesideMerge(pr: PullRequestItem): HTMLElement | null {
+    function rebaseBesideMerge(
+      pr: PullRequestItem,
+    ): HTMLElement | RenovateOffer | DependabotOffer | null {
       if (!pr.behind || primaryAction(pr)?.action !== "merge") return null;
       // A merged or closed row keeps its badge alone, and a Merge armed for
       // confirmation or running leaves no second button to click beside it.
@@ -3145,9 +3302,9 @@
       if (phase === "confirming" || phase === "merging" || isSettled(pr))
         return null;
       return (
-        renovateRebaseActionCell(pr) ??
-        cancelRenovateRebaseCell(pr) ??
-        (findAction(pr, "dependabot_rebase") ? dependabotSplitCell(pr) : null)
+        rowRenovateRebase(pr) ??
+        cancelRenovateRebaseOffer(pr) ??
+        (findAction(pr, "dependabot_rebase") ? dependabotOffer(pr) : null)
       );
     }
 
@@ -3197,6 +3354,19 @@
       return { reason: entry.reason ?? "", code: entry.code };
     }
 
+    // Retry only for a reason waiting can fix (a 502, an unreachable forge).
+    // A rate limit or a missing permission can't clear by clicking, so it
+    // stays a greyed-out action with its own label (#732). The refusal's code
+    // says which, not its wording (#806).
+    function retryFor(
+      code: string | undefined,
+      retry: (() => void) | undefined,
+    ): (() => void) | undefined {
+      return code === "rate_limited" || code === "permission"
+        ? undefined
+        : retry;
+    }
+
     // An aria-disabled button with a visible, wired-up reason, not a
     // native disabled attribute or a title-only tooltip — native disabled would drop it from the tab
     // order and hide the reason from keyboard and screen-reader users.
@@ -3220,14 +3390,7 @@
       // bubble the footer's edge would clip.
       if (idScope !== "" && visibleNote === undefined && !describedBy)
         visibleNote = "";
-      // Retry only for a reason waiting can fix (a 502, an unreachable
-      // forge). A rate limit or a missing permission can't clear by
-      // clicking, so it stays a greyed-out action with its own label
-      // (#732). The refusal's code says which, not its wording (#806).
-      const onRetry =
-        code === "rate_limited" || code === "permission"
-          ? undefined
-          : requestedRetry;
+      const onRetry = retryFor(code, requestedRetry);
       const wrap = el("span", "row-action-locked");
       const button = buttonEl("row-action", onRetry ? "Retry" : label);
       button.type = "button";
@@ -3507,12 +3670,16 @@
     // anything.
     function doMerge(
       item: PullRequestItem,
-      confirmButton: HTMLButtonElement,
+      // A button the pop-up built, which this marks pending; the row's marks
+      // itself.
+      confirmButton: HTMLButtonElement | null,
     ): void {
       const key = prKey(item);
       mergeState[key] = { phase: "merging" };
-      markPending(confirmButton, true);
-      confirmButton.textContent = "Merging…";
+      if (confirmButton) {
+        markPending(confirmButton, true);
+        confirmButton.textContent = "Merging…";
+      }
       const fkey = `merge:${key}`;
       feedback.start({
         actionKey: fkey,
@@ -3822,7 +3989,13 @@
       // draws the button itself (#4022).
       if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
         return null;
-      return fixCellFor(item, action) ? (action as ActionName) : null;
+      // The row draws the Dependabot control from an offer, so there is no
+      // button to look for.
+      const drawn =
+        action === "dependabot_rebase" && idScope === ""
+          ? dependabotOffer(item)
+          : fixCellFor(item, action);
+      return drawn ? (action as ActionName) : null;
     }
 
     function statusFixCell(item: PullRequestItem): HTMLElement | null {
@@ -3838,9 +4011,7 @@
         case "update_branch":
           return updateBranchActionCell(item);
         case "dependabot_rebase":
-          return idScope === ""
-            ? dependabotSplitCell(item)
-            : dependabotRebaseCell(item);
+          return dependabotRebaseCell(item);
         case "renovate_rebase":
           return renovateRebaseActionCell(item);
         default:
@@ -3854,18 +4025,36 @@
         : null;
     }
 
-    // Always rendered for an open pull request (#705): clickable when
-    // mergeNotReady has nothing to say, locked with a visible reason
-    // otherwise. First click only arms a confirm step
-    // (doMerge is never reachable from it directly); merging is a real,
-    // hard-to-reverse write to the real repo, not a filter toggle like
-    // the CI pill next to it.
+    // The badge that replaces Merge on a pull request found already merged or
+    // closed on the forge: say so, nothing to click.
     function mergeActionCell(item: PullRequestItem): HTMLElement | null {
-      // Found already merged or closed on the forge: say so, nothing to click.
       const settled = mergeState[prKey(item)]?.phase;
-      if (settled === "merged" || settled === "closed")
-        return settledBadge(settled);
+      return settled === "merged" || settled === "closed"
+        ? settledBadge(settled)
+        : null;
+    }
 
+    // Always offered for an open pull request (#705): clickable when
+    // mergeNotReady has nothing to say, locked with a visible reason
+    // otherwise. The footer draws the row's own component from the same offer.
+    function footerMergeCell(item: PullRequestItem): HTMLElement | null {
+      const offer = mergeOffer(item);
+      if (!offer) return null;
+      // The footer prints the reason, which a hover bubble at its edge would
+      // clip. The focus finds the confirm step a press arms by itself, the
+      // footer's refresh putting it back by position.
+      const footer: MergeOffer =
+        offer.kind === "locked" &&
+        offer.note === undefined &&
+        !offer.describedBy
+          ? { ...offer, note: "" }
+          : offer;
+      return footerButtons.merge(footer);
+    }
+
+    // What Merge is on a pull request that is still open, said once for the
+    // row and the pop-up's footer, which each draw it.
+    function mergeOffer(item: PullRequestItem): MergeOffer | null {
       // The server decides whether Merge applies and, when it can't be
       // taken yet, why (#805): empty, conflicting, draft, waiting on CI,
       // behind, blocked by the forge. Merge stays on the row, locked with
@@ -3918,23 +4107,22 @@
           // The dialog's auto-merge block already says it, and once is
           // enough (#4663).
           if (idScope !== "" && armedChipOf(item)?.label === words) return null;
-          return el("span", "merge-wait", words);
+          return { kind: "wait", words };
         }
         // The status block on the row already says why, and describes the
         // button; without one (it is always sent for a blocked Merge) the
         // reason is printed beside it as before.
         if (ciWaitIsStale(item))
           // Only the dialog's footer gets here: the row draws the chip.
-          return lockedActionButton(
-            "Merge",
-            "Updating from the latest CI results",
-            undefined,
+          return {
+            kind: "locked",
+            reason: "Updating from the latest CI results",
             // The forge can count a check the job list never shows, so the
             // lock can outlast a refresh (#4433): say where to look.
-            item.pendingChecks?.length
+            note: item.pendingChecks?.length
               ? `The forge is waiting on ${joinNames(item.pendingChecks)}, which the pipeline doesn't list.`
               : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
-          );
+          };
         const described =
           idScope === "" && snapshotWaitsOnCi(item) && chipSaysCiWait(item)
             ? waitChipTipId(item)
@@ -3950,23 +4138,23 @@
                 : idScope === "" && isEarlierData(item.status)
                   ? earlierWhyId(item)
                   : statusAreaId(item);
-        return lockedActionButton(
-          "Merge",
-          merge.blocked.message,
-          undefined,
-          described ? undefined : merge.blocked.next,
-          described,
-        );
+        return {
+          kind: "locked",
+          reason: merge.blocked.message,
+          note: described ? undefined : merge.blocked.next,
+          describedBy: described,
+        };
       }
 
       const key = prKey(item);
-      const scope = idScope;
       const entry = mergeState[key] || { phase: "idle" };
 
       if (entry.phase === "locked")
-        return lockedActionButton("Merge", lockOf(entry), () =>
-          retryLockedAction(item),
-        );
+        return {
+          kind: "locked",
+          reason: lockOf(entry).reason,
+          retry: retryFor(entry.code, () => retryLockedAction(item)),
+        };
 
       // Only checked from idle — once a confirm/merge is already in
       // flight, let it finish and report its own real outcome rather
@@ -3976,49 +4164,44 @@
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
-          return lockedActionButton("Merge", proactiveReason, () =>
-            retryLockedAction(item),
-          );
+          return {
+            kind: "locked",
+            reason: proactiveReason.reason,
+            retry: retryFor(proactiveReason.code, () =>
+              retryLockedAction(item),
+            ),
+          };
       }
 
-      const wrap = el("span", "row-action-group");
-
-      const confirming = entry.phase === "confirming";
-      if (confirming || entry.phase === "merging") {
-        const confirmButton = buttonEl(
-          "row-action confirm",
-          confirming ? "Confirm merge?" : "Merging…",
-        );
-        confirmButton.id = `${scope}merge-confirm-${domSafeId(key)}`;
-        markPending(confirmButton, !confirming);
-        if (confirming) {
-          confirmGroup("merge", item, wrap, confirmButton, () =>
-            doMerge(item, confirmButton),
-          );
-        } else {
-          wrap.appendChild(confirmButton);
-        }
-        return wrap;
+      const confirmId = `${idScope}merge-confirm-${domSafeId(key)}`;
+      if (entry.phase === "merging") return { kind: "merging", id: confirmId };
+      if (entry.phase === "confirming") {
+        const armKey = `merge:${key}`;
+        return {
+          kind: "confirm",
+          id: confirmId,
+          number: item.number,
+          armKey,
+          timeoutMs: CONFIRM_TIMEOUT_MS,
+          elapsedMs: confirmArm.elapsedMs(),
+          confirm: (event) => {
+            if (tooSoonClick(armKey, event)) return false;
+            confirmArm.disarm("confirmed", armKey);
+            doMerge(item, null);
+            return true;
+          },
+          cancel: (event) => cancelConfirm("merge", item, event),
+        };
       }
 
-      const mergeButton = buttonEl("row-action", "Merge");
-      mergeButton.type = "button";
-      mergeButton.id = `${scope}merge-arm-${domSafeId(key)}`;
-      mergeButton.addEventListener("click", () => {
-        armConfirm("merge", item);
-        renderPRBoard();
-        // Moves focus to the confirm button that render() just built —
-        // the browser's own scroll-into-view + focus ring is what
-        // actually makes this state change noticeable, not just
-        // relying on someone watching the exact pixels the button
-        // occupies.
-        const justConfirmed = document.getElementById(
-          `${scope}merge-confirm-${domSafeId(key)}`,
-        );
-        justConfirmed?.focus();
-      });
-      wrap.appendChild(mergeButton);
-      return wrap;
+      return {
+        kind: "open",
+        id: `${idScope}merge-arm-${domSafeId(key)}`,
+        press: () => {
+          armConfirm("merge", item);
+          renderPRBoard();
+        },
+      };
     }
 
     // ---- enable auto-merge action ----
@@ -4405,6 +4588,25 @@
       );
     }
 
+    // The second click of a double-click on the original button lands on
+    // whichever of the two now sits there, and a held or repeated Enter
+    // lands on Confirm: neither is a decision, for either button.
+    function tooSoonClick(armKey: string, e: MouseEvent): boolean {
+      return confirmArm.guardActive(armKey) && e.detail !== 1;
+    }
+
+    function cancelConfirm(
+      kind: ConfirmKind,
+      item: PullRequestItem,
+      e: MouseEvent,
+    ) {
+      if (tooSoonClick(`${kind}:${prKey(item)}`, e)) return;
+      if (!confirmArm.disarm("cancel", `${kind}:${prKey(item)}`)) {
+        delete confirmStates[kind][prKey(item)];
+        renderPRBoard();
+      }
+    }
+
     // Cancel, Confirm and the countdown line, for either action.
     function confirmGroup(
       kind: ConfirmKind,
@@ -4420,14 +4622,8 @@
       wrap.setAttribute("role", "group");
       wrap.setAttribute("aria-label", `Confirm ${kind} of #${item.number}`);
 
-      // The second click of a double-click on the original button lands on
-      // whichever of the two now sits there, and a held or repeated Enter
-      // lands on Confirm: neither is a decision, for either button.
-      const tooSoon = (e: MouseEvent) =>
-        confirmArm.guardActive(armKey) && e.detail !== 1;
-
       confirmButton.addEventListener("click", (e) => {
-        if (tooSoon(e)) return;
+        if (tooSoonClick(armKey, e)) return;
         // Pending is aria-disabled, which a press still reaches (#3279).
         // Pending is aria-disabled, which a press still reaches (#3279).
         if (isPending(confirmButton)) return;
@@ -4439,11 +4635,7 @@
       const cancelButton = buttonEl("row-action cancel", "Cancel");
       cancelButton.type = "button";
       cancelButton.addEventListener("click", (e) => {
-        if (tooSoon(e)) return;
-        if (!confirmArm.disarm("cancel", armKey)) {
-          delete confirmStates[kind][key];
-          renderPRBoard();
-        }
+        cancelConfirm(kind, item, e);
       });
       wrap.appendChild(cancelButton);
 
@@ -4551,7 +4743,7 @@
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchArmedChips(prRowsEl);
+    if (prRowsEl) watchRowFits(prRowsEl, fitOwnColumns, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
@@ -4675,41 +4867,65 @@
         });
     }
 
-    function markClose(locked: HTMLElement): HTMLElement {
-      locked.classList.add("close-group");
-      return locked;
+    // The confirm step, or the request it sent, is on the board.
+    function closeStepShown(item: PullRequestItem): boolean {
+      const phase = closeState[prKey(item)]?.phase;
+      return phase === "confirming" || phase === "closing";
     }
 
     // Offered for every open pull request, gated only on the forge itself
     // being reachable/within budget — unlike Merge, Close needs no
     // particular mergeability or CI state to make sense. It lives in the
     // details pop-up's footer, and on the row only when the server marks it
-    // primary (an empty pull request). Its confirm button is focused by id.
-    function closeActionCell(item: PullRequestItem): HTMLElement | null {
+    // primary (an empty pull request). Null while its confirm step is shown.
+    function closeOffer(item: PullRequestItem): CloseOffer | null {
       if (!findAction(item, "close")) return null;
       const key = prKey(item);
       const scope = idScope;
       const entry = closeState[key] || { phase: "idle" };
 
-      if (entry.phase === "locked") {
-        return markClose(
-          lockedActionButton("Close pull request", lockOf(entry), () =>
-            retryLockedAction(item),
-          ),
-        );
-      }
+      if (entry.phase === "locked") return lockedClose(item, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return markClose(
-            lockedActionButton("Close pull request", proactiveReason, () =>
-              retryLockedAction(item),
-            ),
-          );
+        if (proactiveReason) return lockedClose(item, proactiveReason);
       }
+      if (closeStepShown(item)) return null;
 
+      return {
+        kind: "open",
+        id: `${scope}close-arm-${domSafeId(key)}`,
+        press: () => {
+          armConfirm("close", item);
+          renderPRBoard();
+          document
+            .getElementById(`${scope}close-confirm-${domSafeId(key)}`)
+            ?.focus();
+        },
+      };
+    }
+
+    function lockedClose(item: PullRequestItem, lock: LockInfo): CloseOffer {
+      return {
+        kind: "locked",
+        reason: lock.reason,
+        retry: retryFor(lock.code, () => retryLockedAction(item)),
+      };
+    }
+
+    // The row's Close: the one the server marks primary.
+    function rowCloseOffer(item: PullRequestItem): CloseOffer | null {
+      return primaryAction(item)?.action === "close" ? closeOffer(item) : null;
+    }
+
+    // The pop-up's button, which draws the row's own from the same offer, and
+    // the confirm step on a row or in the pop-up.
+    function closeActionCell(item: PullRequestItem): HTMLElement | null {
+      if (!findAction(item, "close")) return null;
+      const key = prKey(item);
+      const scope = idScope;
+      const entry = closeState[key] || { phase: "idle" };
       const wrap = el("span", "row-action-group close-group");
 
       const confirming = entry.phase === "confirming";
@@ -4730,28 +4946,15 @@
         return wrap;
       }
 
-      // An outlined danger button with the pull-request-closed glyph (#2057):
-      // it sits in the corner where a dialog's own Close would, and closing a
-      // pull request can't be undone from the dashboard, so it must not read
-      // as a plain Close. Green read as the affirmative, so an empty pull
-      // request still doesn't get it. Merge stays visible-and-locked there (a
-      // past incident: a vanished Merge button with no explanation read as
-      // broken), and Close is the only enabled action beside it. The name
-      // says what it closes; only the confirm step carries the warning tone.
-      const closeButton = buttonEl("row-action close", "Close pull request");
-      closeButton.prepend(closedPullRequestIcon());
-      closeButton.type = "button";
-      closeButton.id = `${scope}close-arm-${domSafeId(key)}`;
-      closeButton.addEventListener("click", () => {
-        armConfirm("close", item);
-        renderPRBoard();
-        const justConfirmed = document.getElementById(
-          `${scope}close-confirm-${domSafeId(key)}`,
-        );
-        justConfirmed?.focus();
-      });
-      wrap.appendChild(closeButton);
-      return wrap;
+      const offer = closeOffer(item);
+      if (!offer) return null;
+      // The footer prints a locked Close's reason, which a hover bubble at its
+      // edge would clip. The row draws the button from the same offer.
+      return footerButtons.close(
+        offer.kind === "locked" && offer.note === undefined
+          ? { ...offer, note: "" }
+          : offer,
+      );
     }
 
     // ---- pull request update-branch action ----
@@ -4777,8 +4980,6 @@
         phase: "queued",
         queued: queuedRequestInfo(item),
       };
-      markPending(button, true);
-      button.textContent = "Queued…";
       updateBulkButtons();
       const fkey = `update-branch:${key}`;
       feedback.start({
@@ -4888,54 +5089,81 @@
       );
     }
 
-    // Only rendered when the forge reports this pull request as behind
-    // its base, so it can show alongside the merge button rather than
-    // instead of it. A conflicting pull request gets it locked, with the
-    // reason, rather than clickable.
-    function updateBranchActionCell(item: PullRequestItem): HTMLElement | null {
-      // Offered only when the server lists it (#805): behind with
-      // something to merge, and not a Dependabot or Renovate pull request,
-      // which have their own rebase. A conflicting one is listed blocked, so
-      // it shows locked with the reason rather than clickable; derived from
-      // each snapshot, so the real button comes back by itself (#701).
+    // Offered only when the server lists it (#805): behind with something to
+    // merge, and not a Dependabot or Renovate pull request, which have their
+    // own rebase. A conflicting one is listed blocked, so it shows locked with
+    // the reason rather than clickable; derived from each snapshot, so the
+    // real button comes back by itself (#701). "requested" while one is on its
+    // way.
+    function updateBranchOffer(
+      item: PullRequestItem,
+    ): UpdateBranchOffer | "requested" | null {
       const updateBranch = findAction(item, "update_branch");
       if (!updateBranch) return null;
       if (updateBranchHidden(item)) return null;
       if (updateBranch.blocked) {
         // A conflict's words are printed once, by the block or the pill that
         // already says them; this button is described by them (#4531).
-        const described = conflictReasonOf(item);
-        return lockedActionButton(
-          "Update branch",
-          updateBranch.blocked.message,
-          undefined,
-          undefined,
-          described,
-        );
+        const describedBy = conflictReasonOf(item);
+        return describedBy
+          ? { kind: "described", describedBy }
+          : { kind: "locked", reason: updateBranch.blocked.message };
       }
 
-      const key = prKey(item);
-      const entry = updateBranchState[key] || { phase: "idle" };
-
-      // A request that is on its way is the row's Updating branch chip. No
-      // greyed "Queued…" beside it (#4532). The pop-up keeps its button.
-      if (entry.phase === "queued" && idScope === "") return null;
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Update branch", lockOf(entry), () =>
-          retryLockedAction(item),
-        );
+      const entry = updateBranchState[prKey(item)] || { phase: "idle" };
+      if (entry.phase === "queued") return "requested";
+      if (entry.phase === "locked") return lockedUpdate(item, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Update branch", proactiveReason, () =>
-            retryLockedAction(item),
-          );
+        if (proactiveReason) return lockedUpdate(item, proactiveReason);
       }
 
-      const queued = entry.phase === "queued";
+      return {
+        kind: "open",
+        press: (button) => void doUpdateBranch(item, button),
+      };
+    }
+
+    function lockedUpdate(
+      item: PullRequestItem,
+      lock: LockInfo,
+    ): UpdateBranchOffer {
+      return {
+        kind: "locked",
+        reason: lock.reason,
+        retry: retryFor(lock.code, () => retryLockedAction(item)),
+      };
+    }
+
+    // A request that is on its way is the row's Updating branch chip. No
+    // greyed "Queued…" beside it (#4532). The pop-up keeps its button.
+    function rowUpdateBranchOffer(
+      item: PullRequestItem,
+    ): UpdateBranchOffer | null {
+      const offer = updateBranchOffer(item);
+      return offer === "requested" ? null : offer;
+    }
+
+    // The pop-up's button; a row draws its own from the same offer.
+    function updateBranchActionCell(item: PullRequestItem): HTMLElement | null {
+      const offer = updateBranchOffer(item);
+      if (!offer) return null;
+      if (offer !== "requested") {
+        if (offer.kind === "described")
+          return lockedActionButton(
+            "Update branch",
+            "",
+            undefined,
+            undefined,
+            offer.describedBy,
+          );
+        if (offer.kind === "locked")
+          return lockedActionButton("Update branch", offer.reason, offer.retry);
+      }
+
+      const queued = offer === "requested";
       const button = buttonEl(
         "row-action row-action-update",
         queued ? "Queued…" : "Update branch",
@@ -4943,8 +5171,10 @@
       button.type = "button";
       markPending(button, queued);
       button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doUpdateBranch(item, button);
+        if (offer === "requested" || isPending(button)) return;
+        markPending(button, true);
+        button.textContent = "Queued…";
+        offer.press(button);
       });
       return button;
     }
@@ -5102,13 +5332,16 @@
         });
     }
 
-    function dependabotActionButton(
+    // What the row and the pop-up each draw of one command. "requested" once
+    // the bot has been asked: the row's wait chip says so, and only the pop-up
+    // lists the button, locked. "confirm" while Recreate is armed.
+    function dependabotCommand(
       item: PullRequestItem,
       action: "rebase" | "recreate",
       // Print the reason of a locked entry beside it, for the menu, where a
       // hover bubble would be clipped and a touch screen has no hover.
       printReason = false,
-    ): HTMLElement | null {
+    ): DependabotCommand | "confirm" | "requested" | null {
       const decision = dependabotButtonDecision({
         prKey: prKey(item),
         action,
@@ -5124,7 +5357,7 @@
         printReason,
       });
       if (decision.kind === "hidden") return null;
-      if (decision.kind === "confirm") return recreateConfirmCell(item);
+      if (decision.kind === "confirm") return "confirm";
       if (decision.kind === "locked") {
         // The row's status block already says the same words (a stale forge
         // blocks every action with the reason it gives Merge), so the pair is
@@ -5143,78 +5376,73 @@
               ? earlierWhyId(item)
               : statusAreaId(item)
             : undefined;
-        return lockedActionButton(
-          DEPENDABOT_ACTION_LABELS[action],
-          decision.lock,
-          undefined,
-          decision.printNote && !described ? "" : undefined,
-          described,
-        );
+        return {
+          kind: "locked",
+          label: DEPENDABOT_ACTION_LABELS[action],
+          reason,
+          printed: decision.printNote && !described,
+          describedBy: described,
+        };
       }
 
-      const queued = decision.queued;
       // The row's wait chip says the request is made; a dead button beside it
       // says it twice (#4548). The pop-up lists it as locked with its reason.
-      if (queued)
-        return requestedActionCell(
-          action === "rebase",
-          `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
-        );
-      const button = buttonEl(
-        "row-action",
-        queued
-          ? queuedBotLabel(action === "rebase")
-          : DEPENDABOT_ACTION_LABELS[action],
-      );
-      markPending(button, queued);
-      button.dataset.botAction = action;
-      button.type = "button";
-      button.id = `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`;
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        if (action === "rebase") {
-          doDependabotAction(item, action, button);
-          return;
-        }
-        botMenuOpen = null;
-        armConfirm("recreate", item);
-        renderPRBoard();
-        document
-          .getElementById(
-            `${idScope}recreate-confirm-${domSafeId(prKey(item))}`,
-          )
-          ?.focus();
-      });
-      return button;
+      if (decision.queued) return "requested";
+      return {
+        kind: "open",
+        action,
+        id: `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
+        label: DEPENDABOT_ACTION_LABELS[action],
+        pressedLabel: action === "rebase" ? queuedBotLabel(true) : undefined,
+        press: (button) => {
+          if (action === "rebase") {
+            doDependabotAction(item, action, button);
+            return;
+          }
+          botMenuOpen = null;
+          armConfirm("recreate", item);
+          renderPRBoard();
+          document
+            .getElementById(
+              `${idScope}recreate-confirm-${domSafeId(prKey(item))}`,
+            )
+            ?.focus();
+        },
+      };
     }
 
-    // Recreate's second click. It says what it does, since this is the one
-    // Dependabot command that throws work away.
-    function recreateConfirmCell(item: PullRequestItem): HTMLElement {
-      const key = prKey(item);
-      const scope = idScope;
-      const wrap = el("span", "row-action-group");
-      const confirmButton = buttonEl("row-action confirm", "Confirm recreate?");
-      confirmButton.id = `${scope}recreate-confirm-${domSafeId(key)}`;
-      const noteId = `${scope}recreate-note-${domSafeId(key)}`;
-      confirmButton.setAttribute("aria-describedby", noteId);
-      // Runs before confirmGroup's own click handler redraws the confirm away.
-      let onConfirmButton = false;
-      confirmButton.addEventListener("click", () => {
-        onConfirmButton = document.activeElement === confirmButton;
+    // The pop-up's button for one command, which the footer draws from the
+    // row's own component. It lists Rebase and Recreate as two buttons, so
+    // each is an offer on its own, and a locked one prints its reason, which a
+    // hover bubble at the footer's edge would clip.
+    function dependabotActionButton(
+      item: PullRequestItem,
+      action: "rebase" | "recreate",
+    ): HTMLElement | null {
+      const command = dependabotCommand(item, action);
+      if (command === null) return null;
+      if (command === "confirm")
+        return footerButtons.dependabot(recreateConfirmOffer(item));
+      if (command === "requested")
+        return idScope === ""
+          ? null
+          : footerButtons.dependabot({
+              kind: "single",
+              main: {
+                kind: "locked",
+                label: queuedBotLabel(action === "rebase"),
+                reason: "The bot has your request. No need to ask again.",
+                id: `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
+                printed: true,
+              },
+            });
+      return footerButtons.dependabot({
+        kind: "single",
+        main:
+          command.kind === "locked"
+            ? { ...command, printed: !command.describedBy }
+            : command,
       });
-      confirmGroup("recreate", item, wrap, confirmButton, () => {
-        delete recreateState[key];
-        doDependabotAction(item, "recreate", confirmButton, onConfirmButton);
-      });
-      const note = el(
-        "span",
-        "confirm-hint",
-        "Recreate discards any edits made to this pull request.",
-      );
-      note.id = noteId;
-      wrap.insertBefore(note, wrap.querySelector(".confirm-hint"));
-      return wrap;
     }
 
     // ---- the row's split button ----
@@ -5246,79 +5474,82 @@
       closeBotMenu(true);
     });
 
-    function dependabotSplitCell(item: PullRequestItem): HTMLElement | null {
-      const main = dependabotRebaseCell(item);
-      if (!main) return null;
-      const recreate = dependabotActionButton(item, "recreate", true);
-      if (!recreate) return main;
-      // Armed: the confirm step stands in for the whole split button.
-      if (recreate.classList.contains("confirm-group")) return recreate;
-
+    // The row's Dependabot control, as plain values: the row draws it
+    // (DependabotButton.svelte). The pop-up's footer draws the same component
+    // from an offer of its own, one command at a time.
+    function dependabotOffer(item: PullRequestItem): DependabotOffer | null {
+      const main = dependabotCommand(item, "rebase");
+      if (main === null || main === "requested" || main === "confirm")
+        return null;
+      const recreate = dependabotCommand(item, "recreate", true);
       const key = prKey(item);
+      // Armed: the confirm step stands in for the whole split button.
+      if (recreate === "confirm") return recreateConfirmOffer(item);
       const safe = domSafeId(key);
       const open = botMenuOpen === key;
+      const toggleId = `recreate-arm-${safe}`;
       const menuId = `dependabot-menu-${safe}`;
-
-      const wrap = el("span", "row-action-group split-button");
-      const bar = el("span", "split-button-bar");
-      bar.appendChild(main);
-      const toggle = buttonEl("row-action split-button-toggle");
-      toggle.type = "button";
-      toggle.id = `recreate-arm-${safe}`;
-      toggle.setAttribute("aria-label", "More Dependabot actions");
-      toggle.setAttribute("aria-haspopup", "menu");
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-controls", menuId);
-      toggle.appendChild(chevronIcon());
-      toggle.addEventListener("click", () => {
-        botMenuOpen = open ? null : key;
-        renderPRBoard();
-        const again = document.getElementById(toggle.id);
-        if (botMenuOpen === null) again?.focus();
-        else
-          document
-            .getElementById(menuId)
-            ?.querySelector<HTMLElement>("button")
-            ?.focus();
-      });
-      bar.appendChild(toggle);
-      wrap.appendChild(bar);
-
-      if (open) {
-        const menu = el("div", "split-button-menu");
-        menu.id = menuId;
-        menu.setAttribute("role", "menu");
-        menu.setAttribute("aria-label", "More Dependabot actions");
-        const itemButton = recreate.matches("button")
-          ? recreate
-          : recreate.querySelector("button");
-        itemButton?.setAttribute("role", "menuitem");
-        if (itemButton) itemButton.id = `recreate-item-${safe}`;
-        menu.appendChild(recreate);
-        wrap.appendChild(menu);
-      }
-      return wrap;
+      return {
+        kind: "split",
+        main,
+        recreate:
+          recreate === null || recreate === "requested"
+            ? null
+            : { ...recreate, id: `recreate-item-${safe}` },
+        toggleId,
+        menuId,
+        open,
+        toggle: () => {
+          botMenuOpen = open ? null : key;
+          renderPRBoard();
+          const again = document.getElementById(toggleId);
+          if (botMenuOpen === null) again?.focus();
+          else
+            document
+              .getElementById(menuId)
+              ?.querySelector<HTMLElement>("button")
+              ?.focus();
+        },
+      };
     }
 
-    function chevronIcon(): SVGElement {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 12 12");
-      svg.setAttribute("width", "10");
-      svg.setAttribute("height", "10");
-      svg.setAttribute("aria-hidden", "true");
-      svg.setAttribute("focusable", "false");
-      const path = document.createElementNS(
-        "http://www.w3.org/2000/svg",
-        "path",
-      );
-      path.setAttribute("d", "M2 4.5 6 8.5 10 4.5");
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "currentColor");
-      path.setAttribute("stroke-width", "1.75");
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      svg.appendChild(path);
-      return svg;
+    // The Recreate confirm step, for the row and the pop-up's footer, which
+    // each draw it.
+    function recreateConfirmOffer(item: PullRequestItem): DependabotOffer {
+      const key = prKey(item);
+      const scope = idScope;
+      const armKey = `recreate:${key}`;
+      // The second click of a double-click on the original button lands on
+      // whichever of the two now sits there, and a held or repeated Enter
+      // lands on Confirm: neither is a decision, for either button.
+      const tooSoon = (e: MouseEvent) =>
+        confirmArm.guardActive(armKey) && e.detail !== 1;
+      return {
+        kind: "confirm",
+        id: `${scope}recreate-confirm-${domSafeId(key)}`,
+        noteId: `${scope}recreate-note-${domSafeId(key)}`,
+        armKey,
+        groupLabel: `Confirm recreate of #${item.number}`,
+        durationMs: CONFIRM_TIMEOUT_MS,
+        elapsedMs: confirmArm.elapsedMs(),
+        confirm: (event, button) => {
+          // Before the redraw takes the confirm away.
+          const onConfirmButton = document.activeElement === button;
+          if (tooSoon(event)) return;
+          // Pending is aria-disabled, which a press still reaches (#3279).
+          if (isPending(button)) return;
+          confirmArm.disarm("confirmed", armKey);
+          delete recreateState[key];
+          doDependabotAction(item, "recreate", button, onConfirmButton);
+        },
+        cancel: (event) => {
+          if (tooSoon(event)) return;
+          if (!confirmArm.disarm("cancel", armKey)) {
+            delete recreateState[key];
+            renderPRBoard();
+          }
+        },
+      };
     }
 
     // ---- Renovate rebase action ----
@@ -5389,8 +5620,7 @@
           sharedState.shared,
           sharedState.issue,
         ),
-      draw: () =>
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true)),
+      draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
       announce: (diff) => announceListUpdate(diff),
@@ -6061,18 +6291,20 @@
       return issueRows.reconcile();
     }
 
-    // Redraws rows without dropping the button the user is on: a request's
-    // record arriving changes the row's data (#982) but not what the
-    // focused button says, so a keyboard user keeps their place.
-    function keepFocusAcross(draw: () => void) {
+    // Draws without the reader's place on the page moving.
+    function keepPlace(draw: () => void) {
       const anchor = captureScrollAnchor();
+      draw();
+      restoreScrollAnchor(anchor);
+    }
+
+    // The lists keep the focus on what stays in them, and find an id or a link
+    // again in a row drawn anew. Most of a pull request row's controls are built
+    // here, new on every draw, so focus on one of them is found again here, and
+    // so is focus on a button or link that went, the row's own queue button
+    // among them (#3279, #982).
+    function keepFocusAcross(draw: () => void) {
       const active = document.activeElement;
-      // A row's open button has a stable id, so focus on it survives a row
-      // being drawn again, even when its title (and so its text) changed.
-      const activeId =
-        active instanceof HTMLElement && active.closest("#pr-rows, #issue-rows")
-          ? active.id
-          : "";
       // A wait chip holds focus too: it takes it from a button it hides while
       // that button's request runs (#3279).
       // The row's Cancel auto-merge gives way to that chip too while its
@@ -6081,29 +6313,21 @@
         active instanceof HTMLElement &&
         (!!active.closest(".wait-chip") ||
           active.dataset.focusSlot === "cancel-auto-merge");
-      // A row's links have no id either, so one is found by where it goes.
-      const href =
-        active instanceof HTMLAnchorElement
-          ? active.getAttribute("href")
-          : null;
       const key =
-        active instanceof HTMLButtonElement || inChip || href !== null
-          ? active?.closest<HTMLElement>("#pr-rows .row")?.dataset.prKey
+        active instanceof HTMLButtonElement ||
+        active instanceof HTMLAnchorElement ||
+        inChip
+          ? active.closest<HTMLElement>("#pr-rows .row")?.dataset.prKey
           : undefined;
       const label = active?.textContent;
       const className = active?.className;
       const slot =
         active instanceof HTMLElement ? active.dataset.focusSlot : "";
-      draw();
-      restoreScrollAnchor(anchor);
-      if (activeId) {
-        const same = document.getElementById(activeId);
-        if (same) {
-          same.focus({ preventScroll: true });
-          return;
-        }
-      }
+      keepPlace(draw);
       if (!key) return;
+      // Nothing to find while something shown has the focus.
+      const now = document.activeElement;
+      if (now && now !== document.body && !now.closest("[hidden]")) return;
       const row = Array.from(
         document.querySelectorAll<HTMLElement>("#pr-rows .row"),
       ).find((r) => r.dataset.prKey === key);
@@ -6117,17 +6341,7 @@
       // fills, and the one now in that slot takes the focus. Failing that, the
       // chip that stands in for it, and last the row's title button, so focus
       // never drops to the page (#3279).
-      const sameLink =
-        href === null
-          ? undefined
-          : Array.from(row?.querySelectorAll("a") ?? []).find(
-              (a) =>
-                a.className === className &&
-                a.getAttribute("href") === href &&
-                !a.closest("[hidden]"),
-            );
       const target =
-        sameLink ??
         buttons.find(
           (b) => b.className === className && b.textContent === label,
         ) ??
@@ -6265,7 +6479,8 @@
 
     function doRenovateRebase(
       item: PullRequestItem,
-      button: HTMLButtonElement,
+      // The focus was on the button that asked, which the row then drops.
+      hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
       rebaseAllRun?.sent.add(key);
@@ -6273,9 +6488,6 @@
         phase: "queued",
         queued: queuedRequestInfo(item),
       };
-      const hadFocus = document.activeElement === button;
-      markPending(button, true);
-      button.textContent = queuedBotLabel(true);
       updateBulkButtons();
       const fkey = `renovate:${key}`;
       feedback.start({
@@ -6287,7 +6499,7 @@
         inline: "Renovate rebase requested",
         message: "Renovate rebase requested.",
         bot: botLineInfo("Renovate"),
-        retry: () => doRenovateRebase(item, buttonEl("row-action")),
+        retry: () => doRenovateRebase(item),
       });
 
       // Stays "queued" until the next snapshot, same as Dependabot.
@@ -6585,7 +6797,7 @@
           const asked =
             bot === "dependabot"
               ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-              : doRenovateRebase(item, buttonEl("row-action"));
+              : doRenovateRebase(item);
           // The row and its dialog say it is being asked for.
           keepFocusAcross(renderPRBoard);
           if (!(await asked)) failed++;
@@ -7041,48 +7253,69 @@
         void runRerunAll();
       });
 
-    // A button that stands in for another when the request turns into its
-    // cancel names the place it holds, so focus can follow the swap.
-    function inFocusSlot(
-      button: HTMLElement | null,
-      slot: string,
-    ): HTMLElement | null {
-      if (button) button.dataset.focusSlot = slot;
-
-      return button;
+    // ---- the Renovate control ----
+    // The request and its cancel, as plain values: the row draws its own
+    // (RenovateButton.svelte) and the pop-up's footer builds one here.
+    function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
+      return { label, lock: lock.reason };
     }
 
-    function renovateRebaseActionCell(item: PullRequestItem) {
-      return inFocusSlot(renovateRebaseButton(item), "renovate-rebase");
-    }
+    // "requested" once the bot has been asked: the wait chip says so, and
+    // only the pop-up lists the control, locked.
+    function renovateRebaseOffer(
+      item: PullRequestItem,
+    ): RenovateOffer | "requested" | null {
+      if (!findAction(item, "renovate_rebase")) return null;
+      const label = "Renovate: Rebase";
+      const entry = renovateRebaseState[prKey(item)] || { phase: "idle" };
 
-    function renovateRebaseButton(item: PullRequestItem): HTMLElement | null {
-      const offered = findAction(item, "renovate_rebase");
-      if (!offered) return null;
-
-      const key = prKey(item);
-      const entry = renovateRebaseState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Renovate: Rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Renovate: Rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
-      const queued = entry.phase === "queued" || entry.phase === "rebasing";
+      if (entry.phase === "queued" || entry.phase === "rebasing")
+        return "requested";
+      return {
+        label,
+        pending: false,
+        pressedLabel: queuedBotLabel(true),
+        press: (button) =>
+          void doRenovateRebase(item, document.activeElement === button),
+      };
+    }
 
-      if (queued) return requestedActionCell(true);
-      const button = buttonEl("row-action", "Renovate: Rebase");
-      markPending(button, queued);
+    function rowRenovateRebase(item: PullRequestItem): RenovateOffer | null {
+      const offer = renovateRebaseOffer(item);
+      return offer === "requested" ? null : offer;
+    }
+
+    // The pop-up's button for either offer.
+    function renovateCell(offer: RenovateOffer): HTMLElement {
+      if ("lock" in offer) return lockedActionButton(offer.label, offer.lock);
+      const button = buttonEl("row-action", offer.label);
+      button.type = "button";
+      // aria-disabled keeps the button focusable, so a keyboard user holds
+      // their place while a request posts.
+      markPending(button, offer.pending);
       button.addEventListener("click", () => {
         if (isPending(button)) return;
-        doRenovateRebase(item, button);
+        if (offer.pressedLabel) {
+          markPending(button, true);
+          button.textContent = offer.pressedLabel;
+        }
+        offer.press(button);
       });
       return button;
+    }
+
+    function renovateRebaseActionCell(item: PullRequestItem) {
+      const offer = renovateRebaseOffer(item);
+      if (offer === "requested") return requestedActionCell(true);
+      return offer && renovateCell(offer);
     }
 
     // ---- cancel a requested Renovate rebase ----
@@ -7180,15 +7413,11 @@
         });
     }
 
-    function cancelRenovateRebaseCell(item: PullRequestItem) {
-      return inFocusSlot(cancelRenovateRebaseButton(item), "renovate-rebase");
-    }
-
-    function cancelRenovateRebaseButton(
+    function cancelRenovateRebaseOffer(
       item: PullRequestItem,
-    ): HTMLElement | null {
+    ): RenovateOffer | null {
       if (!findAction(item, "cancel_renovate_rebase")) return null;
-
+      const label = "Cancel Renovate rebase";
       const entry = cancelRenovateRebaseState[prKey(item)] || { phase: "idle" };
 
       // The forge took the cancel and the snapshot has not caught up.
@@ -7196,32 +7425,27 @@
 
       // A refused cancel stays a lock with its reason, not a button that
       // fails the same way again.
-      if (entry.phase === "locked")
-        return lockedActionButton("Cancel Renovate rebase", lockOf(entry));
+      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       // Clearing the box is a write to the forge, so a spent REST budget makes
       // the row read-only here as it does for the request.
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item.forge);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Cancel Renovate rebase", proactiveReason);
+        if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
 
       const requesting = entry.phase === "requesting";
-      const button = buttonEl(
-        "row-action",
-        requesting ? "Cancelling…" : "Cancel Renovate rebase",
-      );
-      button.type = "button";
-      // aria-disabled keeps the button focusable, so a keyboard user holds
-      // their place while the cancel posts.
-      markPending(button, requesting);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doCancelRenovateRebase(item);
-      });
-      return button;
+      return {
+        label: requesting ? "Cancelling…" : label,
+        pending: requesting,
+        press: () => doCancelRenovateRebase(item),
+      };
+    }
+
+    function cancelRenovateRebaseCell(item: PullRequestItem) {
+      const offer = cancelRenovateRebaseOffer(item);
+      return offer && renovateCell(offer);
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
@@ -7322,7 +7546,9 @@
       return minutes === 0 ? "Resetting now" : `Resets in ${minutes}m`;
     }
 
-    function queueActionCell(item: PullRequestItem): HTMLElement | null {
+    // The offer to queue what can be done at the reset; null where there is
+    // none to make.
+    function queueOffer(item: PullRequestItem): QueueOffer | null {
       if (item.queued) return null;
       // Only while the forge's REST budget is spent: with budget left the
       // direct button is there, and there is nothing to wait for.
@@ -7334,28 +7560,25 @@
       const action = queueableAction(item);
       if (!action) return null;
       const resets = lock.resetsAt ?? "";
-      const button = buttonEl(
-        "row-action",
-        `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
-      );
-      button.type = "button";
-      // The queue button gives way to the wait chip's Cancel; the slot is how
-      // focus follows the swap (#3312).
-      button.dataset.focusSlot = "queued-action";
-      button.addEventListener("click", () =>
-        queueForReset(item, action, button),
-      );
-      return button;
+      return {
+        label: `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
+        send: () => queueForReset(item, action),
+      };
     }
 
+    // The pop-up's queue button; a row draws its own from the same offer.
+    function queueActionCell(item: PullRequestItem): HTMLElement | null {
+      const offer = queueOffer(item);
+      if (!offer) return null;
+      return footerButtons.queue(offer);
+    }
+
+    // Resolves to whether the server queued it; a failure has been said.
     function queueForReset(
       item: PullRequestItem,
       action: QueuedActionItem["action"],
-      button: HTMLButtonElement,
-    ) {
-      if (isPending(button)) return;
-      markPending(button, true);
-      fetch("/api/v1/queued-actions", {
+    ): Promise<boolean> {
+      return fetch("/api/v1/queued-actions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -7384,11 +7607,12 @@
             throw err;
           });
         })
+        .then(() => true)
         .catch((err: Error) => {
-          markPending(button, false);
           showError(
             `Couldn't queue the ${QUEUE_VERBS[action]} for ${item.repo}#${item.number}: ${err.message}`,
           );
+          return false;
         });
     }
 
@@ -7555,7 +7779,7 @@
         return;
       rowFoldsDirty = false;
       if (view === "issues") {
-        keepFocusAcross(() => issueBoard.setItems(issueShown.items, true));
+        keepPlace(() => issueBoard.setItems(issueShown.items, true));
       } else {
         keepFocusAcross(renderPRBoard);
       }
@@ -8483,7 +8707,10 @@
         // Before anything reads the new rows' places: keepFocusAcross puts
         // the reader back as soon as this returns, and a wrap found a frame
         // later would move the rows under them (#4971).
-        if (isPR) fitArmedChips(container);
+        if (isPR) {
+          fitOwnColumns(container);
+          fitArmedChips(container);
+        }
 
         if (unlockWatch) announceIfUnlocked(container, unlockWatch);
         if (isPR) renderEarlierData();
@@ -8894,24 +9121,10 @@
     const titleSearch = document.querySelector<HTMLInputElement>(
       '.filter-bar .col-filter[data-col="title"]',
     );
-    function onSlashShortcut(e: KeyboardEvent) {
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
-        return;
-      const t = e.target;
-      if (
-        t instanceof HTMLElement &&
-        (t.isContentEditable ||
-          t instanceof HTMLInputElement ||
-          t instanceof HTMLTextAreaElement ||
-          t instanceof HTMLSelectElement)
-      )
-        return;
-      // A hidden box can't take focus, so the key is left to the page (#3823).
-      if (!titleSearch || titleSearch.getClientRects().length === 0) return;
-      e.preventDefault();
-      titleSearch.focus();
-    }
-    document.addEventListener("keydown", onSlashShortcut);
+    const stopSlashShortcut = titleSearchShortcut.focusTitleSearchOnSlash(
+      document,
+      titleSearch,
+    );
 
     // Clear button and Escape empty the title box and nothing else (#4077).
     // The box's own input handler then resets just that filter. Whether the
@@ -9253,14 +9466,14 @@
 
     // A saved pick this page does not offer is kept for the page that does;
     // say so, with a way to drop it (#1620).
-    const heldPicksEl = document.getElementById("held-picks");
     function renderHeldNote() {
-      if (!heldPicksEl) return;
-      Filters.renderHeldPicks(heldPicksEl, (pick) => {
-        releaseHeldPick(sharedState, pick);
-        updateClearFiltersButton();
-      });
+      heldList = Filters.heldPicks();
+      drawNow();
     }
+    clearHeldPick = (pick) => {
+      heldList = releaseHeldPick(sharedState, pick);
+      updateClearFiltersButton();
+    };
 
     function renderFilterChrome() {
       renderHeldNote();
@@ -9456,145 +9669,14 @@
       if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
     });
 
-    // ---- forge health ----
-    // What the health live region says: each forge's reachability, and
-    // whether a budget is spent or running low. The counts and times in the
-    // visible pill change on every poll and are left out, so an unchanged
-    // state yields the same string.
-    function healthAnnouncement(forges: Forge[]): string {
-      return forges
-        .map((f) => {
-          const name = forgeLabelOf(f.forge);
-          const limited =
-            isRateLimited(f.rateLimitREST) || isRateLimited(f.rateLimitGraphQL);
-          // A spent budget outranks a low one, so the text changes at low
-          // and again at spent, never on the count in between.
-          // The band is spoken with it, so a drain from under 5% to under 1%
-          // is told as it happens and the count inside a band is not.
-          const lows = [f.rateLimitREST, f.rateLimitGraphQL].filter(
-            (l): l is RateLimit => !!l && isRunningLow(l),
-          );
-          const band = lows
-            .map((l) => remainingBand(l))
-            .filter((b): b is string => b !== null)
-            .sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)))[0];
-          return (
-            healthSentence(name, f) +
-            (limited
-              ? ", rate limited"
-              : lows.length > 0
-                ? `, rate limit low${band ? `, ${band} left` : ""}`
-                : "")
-          );
-        })
-        .join(". ");
-    }
-
-    let lastHealthAnnouncement = "";
-    function announceForgeHealth(forges: Forge[]) {
-      const live = document.getElementById("forge-health-live");
-      if (!live) return;
-      const next = healthAnnouncement(forges);
-      if (next === lastHealthAnnouncement) return;
-      lastHealthAnnouncement = next;
-      live.textContent = next;
-    }
-
-    function renderForgeHealth(forges: Forge[]) {
-      announceForgeHealth(forges);
-      healthForges = forges;
-    }
-
     // ---- rate-limit-exceeded banner (#361) ----
-    // An exhausted REST or GraphQL budget silently locks every proactive
-    // action it drives (merge, update branch, Dependabot/Renovate
-    // triggers) until the forge's own reset window passes — that's
-    // already surfaced per-row via proactiveActionLockReason, but easy to
-    // miss buried in a board below the fold. This mirrors it at the top
-    // of the page, with the same critical prominence as the nav's red failed
-    // count, so it's visible at a glance.
-    // One row per forge that went read-only (#755), and one per budget that is
-    // merely running low.
-    type RateLimitAlert =
-      | {
-          kind: "readonly";
-          forge: string;
-          label: string;
-          // Which budgets are spent, and when the last one comes back.
-          rest: boolean;
-          graphql: boolean;
-          resetsAt: string;
-        }
-      | {
-          kind: "low";
-          label: string;
-          resetsAt: string;
-          remaining: number;
-          limit: number;
-          // The share left in words, steady within a band.
-          band: string | null;
-        };
+    // features/forge-health draws it. The alerts are the page's too: the
+    // unreachable banner leaves out a forge that is read-only for its limit.
     let rateLimitAlerts: RateLimitAlert[] = [];
 
-    function computeRateLimitAlerts(forges: Forge[]): RateLimitAlert[] {
-      const out: RateLimitAlert[] = [];
-      for (const f of forges) {
-        const name = forgeLabelOf(f.forge);
-        const rest = isRateLimited(f.rateLimitREST) ? f.rateLimitREST : null;
-        const graphql = isRateLimited(f.rateLimitGraphQL)
-          ? f.rateLimitGraphQL
-          : null;
-        if (rest || graphql) {
-          const resets = [rest, graphql]
-            .filter((l): l is RateLimit => l !== null)
-            .map((l) => l.resetsAt)
-            .sort((a, b) => Date.parse(b) - Date.parse(a));
-          out.push({
-            kind: "readonly",
-            forge: f.forge,
-            label: name,
-            rest: rest !== null,
-            // A forge that reports no GraphQL budget (Forgejo) has nothing
-            // there to keep working.
-            graphql: graphql !== null || !f.rateLimitGraphQL,
-            resetsAt: resets[0],
-          });
-        }
-        for (const [kind, rl] of [
-          ["GraphQL", f.rateLimitGraphQL],
-          ["REST", f.rateLimitREST],
-        ] as const) {
-          // Exceeded is the read-only row above; a warning is the gauge's
-          // amber stage and nothing here acts on it.
-          if (!rl || !isRunningLow(rl)) continue;
-          out.push({
-            kind: "low",
-            label: `${name} ${kind}`,
-            resetsAt: rl.resetsAt,
-            remaining: rl.remaining,
-            limit: rl.limit,
-            band: remainingBand(rl),
-          });
-        }
-      }
-      return out;
-    }
-
     // ---- unreachable-forge banner (#1199, #3719) ----
-    // One banner for every forge that can't be reached: which forge, how old
-    // the rows on screen are and that the page retries on its own, once, with
-    // one Retry that forces a refresh. The toolbar draws no chip for the
-    // forge. A forge held back by its rate limit has that banner instead.
-    // Keeps the banner's relative age counting between redraws (#3745).
-    function tickUnreachableBannerAge() {
-      for (const age of document.querySelectorAll<HTMLElement>(
-        ".unreachable-banner-age",
-      )) {
-        if (!age.dataset.since) continue;
-        const next = relativeTime(age.dataset.since);
-        if (age.textContent !== next) age.textContent = next;
-      }
-    }
+    // features/forge-health draws it. The toolbar draws no chip for a forge it
+    // names. A forge held back by its rate limit has that banner instead.
 
     // Says once, above the list, what the marked rows are (#5127). The
     // unreachable banner already names a forge that is down, so it takes one
@@ -9606,306 +9688,38 @@
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
       const kinds = earlierForges(prShown.items, dashboard.forges);
-      const banner = document.getElementById("unreachable-banner");
-      const inBanner = banner?.dataset.forges?.split(" ") ?? [];
-      const covered = kinds.some((kind) => inBanner.includes(kind));
-      const others = kinds.filter((kind) => !inBanner.includes(kind));
-
-      const line = banner?.querySelector(".unreachable-banner-earlier");
-      if (!covered) line?.remove();
-      else if (!line)
-        banner
-          ?.querySelector(".unreachable-banner-text")
-          ?.append(
-            " ",
-            el("span", "unreachable-banner-earlier", EARLIER_DATA_BANNER_LINE),
-          );
-
-      const existing = document.getElementById("earlier-data-notice");
-      if (others.length === 0) {
-        existing?.remove();
-        return;
-      }
-      const forges = others.map((kind) => ({
-        label: forgeLabelOf(kind),
-        staleSince: dashboard.forges
-          .filter((f) => f.forge === kind)
-          .flatMap((f) => (f.staleSince ? [f.staleSince] : []))
-          .sort((a, b) => Date.parse(a) - Date.parse(b))[0],
-      }));
-      // Redrawn only when it would say something else, so a screen reader
-      // hears it once.
-      const signature = JSON.stringify([forges, covered]);
-      if (existing?.dataset.signature === signature) return;
-      const notice = el("div", "earlier-data-notice");
-      notice.id = "earlier-data-notice";
-      notice.dataset.signature = signature;
-      notice.setAttribute("role", "status");
-      const copy = earlierDataNotice(forges, relativeTime, covered);
-      notice.append(copy.before);
-      if (copy.age) {
-        const age = el("span", "unreachable-banner-age", copy.age.text);
-        age.setAttribute("aria-live", "off");
-        age.dataset.since = copy.age.since;
-        notice.append(age);
-      }
-      notice.append(copy.after);
-      if (existing) existing.replaceWith(notice);
-      else document.querySelector(".filter-bar")?.before(notice);
+      const inBanner = bannerForges.map((f) => f.forge);
+      bannerEarlier = kinds.some((kind) => inBanner.includes(kind));
+      // A new list each time, so the notice's age counts.
+      noticeList = noticeForges(
+        kinds.filter((kind) => !inBanner.includes(kind)),
+        dashboard.forges,
+      );
+      drawNow();
     }
 
     function renderUnreachableBanner() {
-      const existing = document.getElementById("unreachable-banner");
-      const readOnlyByLimit = new Set(
-        rateLimitAlerts
-          .filter((a) => a.kind === "readonly")
-          .map((a) => a.label),
-      );
-      const down = dashboard.forges.filter(
-        (f) => isOutage(f) && !readOnlyByLimit.has(forgeLabelOf(f.forge)),
-      );
-      if (down.length === 0) {
-        existing?.remove();
-        return;
-      }
-      // The zone is part of it: a changed zone redraws the times.
-      const signature = [
-        effectiveZone(),
-        ...down.map(
-          (f) =>
-            `${f.forge}|${f.errorKind}|${f.staleSince}|${isStartupGap(f, dashboard.recentlyStarted)}|${JSON.stringify(f.providerStatus ?? null)}`,
+      // A new list each time, so the banner's age counts.
+      bannerShared = dashboard.sharedFailure;
+      bannerForges = downForges(dashboard.forges, {
+        recentlyStarted: dashboard.recentlyStarted,
+        readOnly: new Set(
+          rateLimitAlerts
+            .filter((a) => a.kind === "readonly")
+            .map((a) => a.label),
         ),
-      ].join(";");
-      if (existing && existing.dataset.signature === signature) return;
-      existing?.remove();
-      const banner = el("div", "unreachable-banner");
-      banner.id = "unreachable-banner";
-      banner.dataset.signature = signature;
-      banner.dataset.forges = down.map((f) => f.forge).join(" ");
-      banner.setAttribute("role", "status");
-      const copy = bannerCopy(
-        down.map((f) => ({
-          forge: f.forge,
-          label: forgeLabelOf(f.forge),
-          statusPageUrl: statusPageUrlOf(f.forge),
-          errorKind: f.errorKind,
-          staleSince: f.staleSince,
-          startupGap: isStartupGap(f, dashboard.recentlyStarted),
-          providerStatus: f.providerStatus,
-          // A forge that answered with a 5xx is not unreachable, so it says
-          // what it answered (#3527).
-          upstreamError:
-            f.errorKind === "upstream_error" && f.upstreamStatus
-              ? f.error
-              : undefined,
-        })),
-        { time: (iso) => formatTime(iso), ago: relativeTime },
-      );
-      const row = el("div", "unreachable-banner-row");
-      const text = el("p", "unreachable-banner-text");
-      text.appendChild(el("strong", "", copy.headline));
-      if (copy.age) {
-        // The age ticks (#3745). It sits in its own live=off span, so a
-        // screen reader hears the banner only when its signature changes.
-        const age = el("span", "unreachable-banner-age", copy.age.text);
-        age.setAttribute("aria-live", "off");
-        age.dataset.since = copy.age.since;
-        text.appendChild(document.createTextNode(` ${copy.age.before}`));
-        text.appendChild(age);
-        text.appendChild(document.createTextNode(copy.age.after));
-      } else {
-        text.appendChild(document.createTextNode(` ${copy.detail}`));
-      }
-      // The forge's own report, a second line of the same banner (#3633).
-      if (copy.incident) {
-        text.appendChild(document.createTextNode(" "));
-        text.appendChild(
-          el("span", "unreachable-banner-incident", copy.incident),
-        );
-      }
-      row.appendChild(text);
-      // A forge's own status page says whether the fault is theirs. A
-      // self-hosted instance has none to link (#1301).
-      if (copy.statusLink) {
-        const status = el(
-          "a",
-          "unreachable-banner-retry unreachable-banner-link",
-          copy.statusLink.label,
-        ) as HTMLAnchorElement;
-        status.href = copy.statusLink.url;
-        status.target = "_blank";
-        status.rel = "noopener noreferrer";
-        status.setAttribute(
-          "aria-label",
-          `${copy.statusLink.label} (opens in a new tab)`,
-        );
-        row.appendChild(status);
-      }
-      const retry = buttonEl("unreachable-banner-retry", "Retry");
-      retry.type = "button";
-      retry.addEventListener("click", () => forceRefreshButton?.click());
-      row.appendChild(retry);
-      banner.appendChild(row);
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      // A notice for another forge reads after the banner.
-      (
-        document.getElementById("earlier-data-notice") ??
-        document.querySelector(".filter-bar")
-      )?.before(banner);
+      });
+      drawNow();
     }
 
-    // Same rounding/format as Insights' own countdown (#361) — kept as a
-    // separate copy rather than a shared import, since this page's own
-    // architecture is a near-literal imperative-TS translation of the
-    // pre-migration dashboard, not reactive Svelte state like Insights.
-    function countdownLabel(resetsAt: string): string {
-      const msLeft = new Date(resetsAt).getTime() - Date.now();
-      if (msLeft <= 0) return "resets any moment";
-      const totalSeconds = Math.floor(msLeft / 1000);
-      const minutes = Math.floor(totalSeconds / 60);
-      const seconds = totalSeconds % 60;
-      return minutes > 0
-        ? `resets in ${minutes}m ${seconds}s`
-        : `resets in ${seconds}s`;
-    }
-
-    // Rebuilt only when what it says changes. The ticking countdown and a
-    // low row's remaining count are updated in place and hidden from
-    // assistive tech (WCAG 4.1.3): replacing the banner every second or every
-    // poll would have a screen reader read it out each time. The reset time in the label is the
-    // static, spoken version of the same fact (#732).
     function renderRateLimitBanner() {
       renderUnreachableBanner();
       // After it, whatever it did: a held board draws no rows, and a forge
       // that answers again must stop being named all the same.
       renderEarlierData();
-      const existing = document.getElementById("rate-limit-banner");
-      if (rateLimitAlerts.length === 0) {
-        existing?.remove();
-        return;
-      }
-      // The zone is part of it: a changed zone redraws the reset times.
-      const signature = [
-        effectiveZone(),
-        ...rateLimitAlerts.map((a) =>
-          a.kind === "readonly"
-            ? `${a.label}|readonly|${a.rest}|${a.graphql}|${a.resetsAt}`
-            : `${a.label}|low|${a.resetsAt}|${a.band}`,
-        ),
-      ].join(";");
-      if (existing && existing.dataset.signature === signature) {
-        existing
-          .querySelectorAll<HTMLElement>(".rate-limit-banner-timer")
-          .forEach((timer, i) => {
-            timer.textContent = bannerTimerText(rateLimitAlerts[i]);
-          });
-        return;
-      }
-      existing?.remove();
-      const banner = el("div", "rate-limit-banner");
-      banner.id = "rate-limit-banner";
-      banner.dataset.signature = signature;
-      // A budget running low is news, not an emergency, and its count
-      // moves on every poll; only a spent one is assertive (#1791). The
-      // health live region says "rate limit low" once, so a banner that
-      // appears as a status is a second, polite mention of the same event.
-      banner.setAttribute(
-        "role",
-        rateLimitAlerts.some((a) => a.kind === "readonly") ? "alert" : "status",
-      );
-      for (const alert of rateLimitAlerts) {
-        const readonly = alert.kind === "readonly";
-        const row = el("div", `rate-limit-banner-row${readonly ? "" : " low"}`);
-        row.appendChild(
-          el("span", "rate-limit-banner-label", bannerLabel(alert)),
-        );
-        const timer = el(
-          "span",
-          "rate-limit-banner-timer",
-          bannerTimerText(alert),
-        );
-        timer.setAttribute("aria-hidden", "true");
-        row.appendChild(timer);
-        banner.appendChild(row);
-        if (alert.kind === "readonly") banner.appendChild(whyDisclosure(alert));
-      }
-      if (rateLimitAlerts.some((a) => a.kind === "readonly"))
-        banner.appendChild(stillWorksDisclosure());
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      document
-        .querySelector(".filter-bar")
-        ?.parentElement?.insertBefore(
-          banner,
-          document.querySelector(".filter-bar"),
-        );
-    }
-
-    // Say what is off, not just that something is. Which actions need which
-    // budget follows proactiveActionLockReason: Merge, Update branch, Close
-    // and the bot commands are REST calls, auto-merge is GraphQL.
-    function bannerLabel(alert: RateLimitAlert): string {
-      const until = formatTime(alert.resetsAt);
-      if (alert.kind === "low")
-        return `Rate limit running low — ${alert.label}, ${alert.band ? `${alert.band} left, ` : ""}resets at ${until}`;
-      if (alert.rest && alert.graphql)
-        return `${alert.label} is rate limited. Read-only until ${until}.`;
-      if (alert.rest)
-        return `${alert.label}'s REST budget is spent. Merge, Update branch, rebase and Close are unavailable until ${until}. Enable auto-merge still works.`;
-      return `${alert.label}'s GraphQL budget is spent. Enable auto-merge is unavailable until ${until}; everything else works.`;
-    }
-
-    function bannerTimerText(alert: RateLimitAlert): string {
-      return alert.kind === "low"
-        ? `${alert.remaining.toLocaleString()} of ${alert.limit.toLocaleString()} requests left — ${countdownLabel(alert.resetsAt)}`
-        : countdownLabel(alert.resetsAt);
-    }
-
-    // "Why?" under a read-only row (#735): what the limit is, so it isn't
-    // taken for a fault in the dashboard. The wording follows the forge's
-    // rateLimitModel (rateLimitWhy).
-    function whyDisclosure(alert: {
-      forge: string;
-      label: string;
-    }): HTMLElement {
-      const details = el("details", "rate-limit-why");
-      const summary = el("summary", "", "Why?");
-      summary.setAttribute(
-        "aria-label",
-        `Why? About ${alert.label}'s rate limit`,
-      );
-      details.appendChild(summary);
-      const why = rateLimitWhy(alert.forge, alert.label);
-      details.appendChild(el("p", "", why.text));
-      if (why.docsUrl) {
-        const link = el(
-          "a",
-          "",
-          `${alert.label}'s rate limit rules (opens in a new tab)`,
-        ) as HTMLAnchorElement;
-        link.href = why.docsUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        details.appendChild(link);
-      }
-      return details;
-    }
-
-    // A closed disclosure under the banner: the reader sees the read-only
-    // state first and opens this only if they wonder what is left.
-    function stillWorksDisclosure(): HTMLElement {
-      const details = el("details", "rate-limit-still-works");
-      details.appendChild(el("summary", "", "What still works"));
-      const list = el("ul", "");
-      for (const text of [
-        "View pipeline: the CI pill on a row opens its checks.",
-        "Open a pull request on the forge: the title links straight to it.",
-        "Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.",
-      ])
-        list.appendChild(el("li", "", text));
-      details.appendChild(list);
-      return details;
+      // A new list each time, so the countdown counts.
+      rateLimitList = [...rateLimitAlerts];
+      drawNow();
     }
 
     // ---- automatic re-enable at the reset time (#732) ----
@@ -9960,40 +9774,19 @@
       // Cheap to call unconditionally — it removes and, only if there's
       // still something exhausted, redraws a handful of rows.
       renderRateLimitBanner();
-      tickUnreachableBannerAge();
     }, 1000);
 
+    // A new object each time, so the banner is drawn anew and said again.
     function showError(message: string, onRetry?: () => void) {
       if (destroyed) return;
-      document.getElementById("error-banner")?.remove();
-      const banner = el("div", "error-banner");
-      banner.id = "error-banner";
-      banner.append(el("span", "error-banner-text", message));
-      if (onRetry) {
-        // A failed read recovers by itself on the next poll; Retry is for
-        // someone who does not want to wait (#3211).
-        const retry = el("button", "error-banner-retry", "Retry");
-        retry.setAttribute("type", "button");
-        retry.addEventListener("click", onRetry);
-        banner.append(retry);
-      }
-      // role="alert" carries an implicit aria-live="assertive" — this
-      // was never actually wired up to announce to a screen reader
-      // before, despite being the one place a failed write to a forge
-      // surfaces.
-      banner.setAttribute("role", "alert");
-      // Above the filter bar, the first thing on the page after the
-      // connection line (#1325: the stat tiles used to be the anchor).
-      document
-        .querySelector(".filter-bar")
-        ?.parentElement?.insertBefore(
-          banner,
-          document.querySelector(".filter-bar"),
-        );
+      errorBanner = { message, onretry: onRetry };
+      drawNow();
     }
 
     function clearError() {
-      document.getElementById("error-banner")?.remove();
+      if (errorBanner === null) return;
+      errorBanner = null;
+      drawNow();
     }
 
     // ---- queued actions (#680, #714) ----
@@ -10012,18 +9805,12 @@
     // A bot request that is already made. The row draws nothing: its wait chip
     // is the one place that says so, and a disabled button would be a dead tab
     // stop. The pop-up's footer lists it locked, with the reason printed.
-    function requestedActionCell(
-      rebase: boolean,
-      id?: string,
-    ): HTMLElement | null {
+    function requestedActionCell(rebase: boolean): HTMLElement | null {
       if (idScope === "") return null;
-      const cell = lockedActionButton(
+      return lockedActionButton(
         queuedBotLabel(rebase),
         "The bot has your request. No need to ask again.",
       );
-      // The id focus returns to once the confirm or the click is gone.
-      if (id) cell.querySelector("button")?.setAttribute("id", id);
-      return cell;
     }
 
     function queuedRequestInfo(item: PullRequestItem) {
@@ -10133,7 +9920,7 @@
             (request.request as ServerBotRequest).action === "rebase"
               ? botLineInfo("Renovate")
               : undefined,
-          retry: () => doRenovateRebase(pr, buttonEl("row-action")),
+          retry: () => doRenovateRebase(pr),
         }),
       },
       {
@@ -10417,7 +10204,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        renderForgeHealth(data.forges || []);
+        healthForges = data.forges || [];
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
@@ -10516,6 +10303,7 @@
         if (view === "issues") issueRows.ingest(issues, userAsked);
         else issueBoard.setItems(issues);
         followIssueDialog(issues);
+        followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
       },
@@ -10547,33 +10335,25 @@
     // tool. Calling it also syncs the visible UI (applySnapshot), so an
     // agent and the person watching the page never see it disagree —
     // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    if (document.modelContext) {
-      const { modelContext } = document;
-      const tools = createWebMCPTools({
+    registerWebMCPTools(
+      {
         getDashboard: () => feed.read(),
         onSessionExpired() {
           window.location.href = "/login.html";
         },
-      });
-      for (const { operationId: _operationId, ...tool } of tools) {
-        modelContext.registerTool(tool);
-      }
-    }
+      },
+      document.modelContext,
+    );
 
-    // A saved choice that arrives after the first fetch (the server's copy
-    // beating a stale cookie) needs the data and the stream redone.
-    syncDraftsPreference = () => {
-      syncDraftsToggle();
-      feed.draftsChanged();
-    };
-
-    // The saved time zone arrives after the first render, and Settings can
-    // change it: redraw everything that shows a reset time (#996).
-    const stopTimezone = onTimezoneChange(() => {
-      if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderForgeHealth(dashboard.forges);
-      renderRateLimitBanner();
-      renderPRBoard();
+    syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
+      syncToggle: syncDraftsToggle,
+      draftsChanged: () => feed.draftsChanged(),
+    });
+    const stopTimezone = pageSubscriptions.redrawOnTimezoneChange({
+      subscribe: onTimezoneChange,
+      generatedAt: () => dashboard.generatedAt,
+      renderBanner: renderRateLimitBanner,
+      renderBoard: renderPRBoard,
     });
 
     return () => {
@@ -10581,10 +10361,11 @@
       Filters.leavePage(page);
       titleHover.destroy();
       rowCells.destroy();
+      footerButtons.destroy();
       headerParts.destroy();
       picks.destroy();
       stopTimezone();
-      document.removeEventListener("keydown", onSlashShortcut);
+      stopSlashShortcut();
       for (const stop of stopListening) stop();
       clearTimeout(touchTimer);
       feed.stop();
@@ -10775,21 +10556,22 @@
     </div>
   </div>
   <div class="dashboard-toolbar">
-    <div id="forge-health">
-      <ForgeHealth forges={healthForges} ago={relativeTime} />
-    </div>
-    <!-- The one polite live region for forge health. #forge-health is
-         redrawn on every snapshot, so it can't be live itself: this text
-         changes only when the state it states does (WCAG 4.1.3). It exists
-         from first paint so the first announcement is spoken. -->
-    <span
-      id="forge-health-live"
-      class="sr-only"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-    ></span>
+    <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
+  <UnreachableBanner
+    down={bannerForges}
+    shared={bannerShared}
+    earlier={bannerEarlier}
+    ago={relativeTime}
+    onretry={retryRefresh}
+  />
+  <EarlierDataNotice
+    forges={noticeList}
+    besideBanner={bannerEarlier}
+    ago={relativeTime}
+  />
+  <RateLimitBanner alerts={rateLimitList} />
+  <ErrorBanner error={errorBanner} />
   <div
     class="filter-bar"
     hidden
@@ -10798,26 +10580,7 @@
   >
     {@render pillGroups(false)}
     {#if pullsView}
-      <div class="segment am-group" role="group" aria-label="Auto-merge">
-        <span class="am-label" aria-hidden="true">Auto-merge</span>
-        <button type="button" data-am="any" aria-pressed="true">Any</button>
-        <button
-          type="button"
-          data-am="on"
-          aria-label="Auto-merge on"
-          aria-pressed="false"
-        >
-          On
-        </button>
-        <button
-          type="button"
-          data-am="off"
-          aria-label="Auto-merge off"
-          aria-pressed="false"
-        >
-          Off
-        </button>
-      </div>
+      <AutoMergeSegment />
     {/if}
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
@@ -10866,30 +10629,7 @@
     <div class="filter-controls" id="filter-controls">
       {@render pillGroups(true)}
       {#if pullsView}
-        <div
-          class="segment am-group sheet-only"
-          role="group"
-          aria-label="Auto-merge"
-        >
-          <span class="am-label" aria-hidden="true">Auto-merge</span>
-          <button type="button" data-am="any" aria-pressed="true">Any</button>
-          <button
-            type="button"
-            data-am="on"
-            aria-label="Auto-merge on"
-            aria-pressed="false"
-          >
-            On
-          </button>
-          <button
-            type="button"
-            data-am="off"
-            aria-label="Auto-merge off"
-            aria-pressed="false"
-          >
-            Off
-          </button>
-        </div>
+        <AutoMergeSegment sheet />
         <button
           type="button"
           class="drafts-toggle"
@@ -11007,7 +10747,7 @@
 
   <!-- Saved picks this page does not offer (#1620). Always in the page, so a
        screen reader hears a line appear in it. -->
-  <div class="held-picks" id="held-picks" role="status" tabindex="-1"></div>
+  <HeldPicks picks={heldList} onclear={(pick) => clearHeldPick(pick)} />
 
   <!-- The Filters sheet (#828), phones only: the controls move in here
        while it's open and back when it closes, so every id and handler

@@ -1,12 +1,14 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import {
+  awaitsApproval,
   continueState,
   forgejoAppsUrl,
   forgejoView,
   githubView,
   installRows,
   isLinked,
+  listedInstallations,
   parseSetupQuery,
   readSetupFacts,
   type SetupFacts,
@@ -161,6 +163,62 @@ describe('GitHub steps', () => {
       }),
     );
     expect(v.current).toBe(2);
+  });
+});
+
+describe('an install request an owner has yet to approve (#4585)', () => {
+  const own = {
+    id: 1,
+    accountLogin: 'octo-demo',
+    saved: true,
+    suspended: false,
+  };
+  const org = {
+    id: 2,
+    accountLogin: 'octo-org',
+    saved: true,
+    suspended: false,
+  };
+  const github = (
+    installations: (typeof own)[],
+    installationsUnavailable = false,
+  ) => ({ ...empty.github, installations, installationsUnavailable });
+
+  test('waits beside an installation that was already there', () => {
+    const now = github([own]);
+    const before = listedInstallations(null, now);
+    expect(awaitsApproval(true, before, now)).toBe(true);
+    expect(installRows(now, true).map((r) => r.state)).toContain('waiting');
+  });
+
+  test('is over once the board can read one that was not listed', () => {
+    const before = listedInstallations(null, github([own]));
+    expect(awaitsApproval(true, before, github([own, org]))).toBe(false);
+  });
+
+  test('goes on while the new one is unsaved or suspended', () => {
+    const before = listedInstallations(null, github([]));
+    for (const added of [
+      { ...org, saved: false },
+      { ...org, suspended: true },
+    ])
+      expect(awaitsApproval(true, before, github([added]))).toBe(true);
+  });
+
+  test('the first listing is the one kept', () => {
+    const first = listedInstallations(null, github([own]));
+    expect(listedInstallations(first, github([own, org]))).toEqual([1]);
+  });
+
+  test('a read that could not ask GitHub lists nothing and approves nothing', () => {
+    const unasked = github([org], true);
+    expect(listedInstallations(null, unasked)).toBeNull();
+    expect(awaitsApproval(true, null, unasked)).toBe(true);
+    expect(awaitsApproval(true, [], unasked)).toBe(true);
+  });
+
+  test('nothing waits without a request', () => {
+    expect(awaitsApproval(false, null, github([]))).toBe(false);
   });
 });
 

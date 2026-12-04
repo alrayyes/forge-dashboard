@@ -8,6 +8,13 @@ import { test } from './server-fixture';
 // is here: the app layout's gate, the real page around the cards, and the way
 // back through /setup after a GitHub App install.
 
+// Most tests here read the real response in a route handler, and a test can
+// end while one is still reading. Wait for the handlers before the page closes,
+// or the read fails with "Response has been disposed" (#5616).
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 const notAuthorized = {
   ...linkedSetupFacts,
   github: {
@@ -127,11 +134,28 @@ test('an app install started on Settings comes back to Settings from /setup', as
   await page.goto('/settings.html#connections');
   await page.getByRole('link', { name: 'Install the app' }).click();
 
-  await expect(
-    page.getByText('Waiting for an organization owner to approve the install.'),
-  ).toBeVisible();
+  const notice = page.getByText(
+    'Waiting for an organization owner to approve the install. After they approve it, press Check again.',
+  );
+  await expect(notice).toBeVisible();
   await expect(page).toHaveURL(/\/settings\.html#connections$/);
   await expectNoViolations(page);
+
+  // The owner approves, and Check again finds the installation (#4585).
+  await answerSetup(page, {
+    ...notInstalled,
+    github: {
+      ...notInstalled.github,
+      installations: [
+        { id: 101, accountLogin: 'octo-org', saved: true, suspended: false },
+      ],
+    },
+  });
+  await card(page, 'GitHub')
+    .getByRole('button', { name: 'Check again' })
+    .click();
+  await expect(card(page, 'GitHub').getByText('octo-org')).toBeVisible();
+  await expect(notice).toBeHidden();
 
   // The note is spent: /setup now shows itself.
   await page.goto('/setup');
@@ -1409,34 +1433,53 @@ for (const when of [
     const saving = when === 'through the setup gate after a disconnect' ? 2 : 1;
     let armed = false;
     let reads = 0;
+    // Requests the routes are answering, and what the disconnect set going:
+    // the setup read it asks for, then the settings read that follows it.
+    let pending = 0;
+    const seen = { aborted: false, setup: 0, settings: 0 };
+    // The gate's read is held until the test has seen it arrive.
+    let gateArrived = false;
+    let letGateAnswer = () => {};
+    const gate = new Promise<void>((done) => {
+      letGateAnswer = done;
+    });
     let installationId = 0;
     let forgejo = true;
     await page.route(
       (url) => url.pathname === '/api/v1/setup',
       async (route) => {
-        if (armed && ++reads >= saving) installationId = 100;
-        // The gate's read is the slow one, so reading the settings before it
-        // answers would miss what it saved.
-        if (reads === 2) await new Promise((done) => setTimeout(done, 500));
-        await route.fulfill({
-          json: {
-            ...notInstalled,
-            github: {
-              ...notInstalled.github,
-              installations: installationId
-                ? [
-                    {
-                      id: 100,
-                      accountLogin: 'octo-demo',
-                      saved: true,
-                      suspended: false,
-                    },
-                  ]
-                : [],
-              installationsUnavailable: !installationId,
+        pending++;
+        try {
+          seen.setup += Number(seen.aborted);
+          if (armed && ++reads >= saving) installationId = 100;
+          // The gate's read is the slow one, so reading the settings before it
+          // answers would miss what it saved.
+          if (reads === 2) {
+            gateArrived = true;
+            await gate;
+          }
+          await route.fulfill({
+            json: {
+              ...notInstalled,
+              github: {
+                ...notInstalled.github,
+                installations: installationId
+                  ? [
+                      {
+                        id: 100,
+                        accountLogin: 'octo-demo',
+                        saved: true,
+                        suspended: false,
+                      },
+                    ]
+                  : [],
+                installationsUnavailable: !installationId,
+              },
             },
-          },
-        });
+          });
+        } finally {
+          pending--;
+        }
       },
     );
     let answered: Record<string, unknown> = {};
@@ -1448,24 +1491,31 @@ for (const when of [
           sent = route.request().postDataJSON();
           return route.fulfill({ json: answered });
         }
-        const response = await route.fetch();
-        answered = {
-          ...(await response.json()),
-          githubOAuthConfigured: true,
-          githubOAuthConnected: true,
-          githubLogin: 'octo-demo',
-          githubAppConfigured: true,
-          githubAppInstallationId: installationId,
-          forgejoUrl: forgejo ? 'https://git.example.com' : '',
-          forgejoUsername: forgejo ? 'octo-demo' : '',
-          forgejoTokenSet: forgejo,
-        };
-        await route.fulfill({ json: answered });
+        pending++;
+        try {
+          seen.settings += Math.min(seen.setup, 1);
+          const response = await route.fetch();
+          answered = {
+            ...(await response.json()),
+            githubOAuthConfigured: true,
+            githubOAuthConnected: true,
+            githubLogin: 'octo-demo',
+            githubAppConfigured: true,
+            githubAppInstallationId: installationId,
+            forgejoUrl: forgejo ? 'https://git.example.com' : '',
+            forgejoUsername: forgejo ? 'octo-demo' : '',
+            forgejoTokenSet: forgejo,
+          };
+          await route.fulfill({ json: answered });
+        } finally {
+          pending--;
+        }
       },
     );
     await page.route(
       (url) => url.pathname === '/api/v1/connections/forgejo',
       (route) => {
+        seen.aborted = true;
         if (lost) {
           armed = !atSave;
           return route.abort();
@@ -1483,7 +1533,10 @@ for (const when of [
     await disconnect(page, 'Forgejo');
     if (atSave) {
       await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
-      await page.waitForLoadState('networkidle');
+      // The failed disconnect asks for the setup, then reads the settings. The
+      // server only gets to the disconnect once that read has been answered,
+      // or it would be the one that finds the change, not the Save.
+      await expect.poll(() => seen.settings > 0 && pending === 0).toBe(true);
       // The server gets to the disconnect after all.
       forgejo = false;
       armed = true;
@@ -1492,11 +1545,20 @@ for (const when of [
         'changed on the server',
       );
     }
+    // Both the setup read after the disconnect and the Save's own wait here.
+    const answerGate = async () => {
+      await expect.poll(() => gateArrived).toBe(true);
+      letGateAnswer();
+    };
+    if (atSave || when !== 'after a disconnect that failed') await answerGate();
 
     await expect(
       page.locator('input[name="githubAppInstallationId"]'),
     ).toHaveValue('100');
     await save.click();
+    // The Save's own setup read is the one held, here.
+    if (!atSave && when === 'after a disconnect that failed')
+      await answerGate();
 
     await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
   });

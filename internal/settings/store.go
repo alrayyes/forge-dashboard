@@ -173,7 +173,7 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + installationsSchema + hookLedgerSchema + choiceInstancesSchema
+	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
@@ -205,6 +205,9 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 	if err := s.writeCredentials(ctx, tx, c); err != nil {
 		return err
 	}
+	if err := syncSavedInstallation(ctx, tx, c.GitHubAppInstallationID); err != nil {
+		return err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("settings: save credentials: %w", err)
@@ -213,7 +216,8 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 	return nil
 }
 
-// writeCredentials is Set inside the caller's transaction.
+// writeCredentials writes the settings row inside the caller's transaction. It
+// leaves the installations table to the caller.
 func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) error {
 	encGitHubToken, err := s.cipher.Encrypt(c.GitHubToken)
 	if err != nil {
@@ -253,11 +257,7 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 		return fmt.Errorf("settings: save credentials: %w", err)
 	}
 
-	if err := moveForgejoChoices(ctx, q, c.ForgejoURL); err != nil {
-		return err
-	}
-
-	return syncSavedInstallation(ctx, q, c.GitHubAppInstallationID)
+	return moveForgejoChoices(ctx, q, c.ForgejoURL)
 }
 
 // Get returns ErrNotFound when no credentials were ever saved.

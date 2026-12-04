@@ -1,8 +1,10 @@
 // The one entry to the rows feature: the dashboard's pull request and issue
 // rows (#5182). Each row is one component, element included, and so are a group's
 // heading and a stack's list, and each list is one keyed list. The board still
-// builds a pull request row's actions, wait chip, queue button and the status
-// block's fix button by hand, and hands them over to be put into the row.
+// builds a pull request row's wait chip, and its actions and status block fix
+// button other than Merge, Close, the Renovate and Dependabot controls and
+// Update branch, and Close's confirm step, by hand, and hands them over to be
+// put into the row.
 import type { ComponentProps } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
@@ -11,6 +13,12 @@ import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export type { CloseOffer } from './CloseButton.svelte';
+export type {
+  DependabotCommand,
+  DependabotOffer,
+} from './DependabotButton.svelte';
+export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
 export {
@@ -19,12 +27,17 @@ export {
   listGroups,
   pageHolding,
 } from './list-layout.js';
+export type { MergeOffer } from './MergeButton.svelte';
 export type {
   BuiltNodes,
   DrawnRow,
   PullPart,
   PullRow,
 } from './pull-list.svelte.js';
+export type { QueueOffer } from './QueueButton.svelte';
+export type { RenovateOffer } from './RenovateButton.svelte';
+export { retrySaidBefore } from './retry-said.js';
+export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;

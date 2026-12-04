@@ -498,7 +498,9 @@ for (const width of [1280, 1503, 1920]) {
       page,
     }) => {
       await open(page, width, [
-        pr(1, { title: 'Merge', ...shape.extra }),
+        // Comments and a button fill both columns, so this row keeps the
+        // list's tracks, as the armed rows do (#5126).
+        pr(1, { title: 'Merge', ...COMMENTS, ...shape.extra }),
         ...DETAILS.map((v, i) =>
           pr(i + 2, { title: v.label, ...v.pr, ...shape.extra }),
         ),

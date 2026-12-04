@@ -207,10 +207,16 @@ type Check struct {
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 	// RunAttempt is which attempt of its workflow run the job belongs to,
-	// 0 and omitted when the forge doesn't number them. Both forges keep the
-	// run's id when it reruns, and Forgejo keeps a job's id and page too, so
-	// the attempt is what tells the rerun's log from the first run's.
+	// 0 and omitted when the forge doesn't number run attempts. GitHub does,
+	// and keeps the run's id when it reruns. Runs are grouped and superseded
+	// by it.
 	RunAttempt int64 `json:"runAttempt,omitempty"`
+	// JobAttempt is which attempt of this job alone it is, on a forge that
+	// numbers them per job, 0 and omitted otherwise. Forgejo does: a rerun
+	// bumps the job asked for and those that need it, and keeps their ids and
+	// pages, so this is what tells the rerun's log from the first one's. It
+	// says nothing about the run, so no sibling job is superseded by it.
+	JobAttempt int64 `json:"jobAttempt,omitempty"`
 	// Run is what the forge reported about the workflow run attempt the job
 	// belongs to. It is nil where the forge gave none: a check with no run, a
 	// run the forge's lists omit. The stream sends it once on the run's event,
@@ -228,6 +234,12 @@ type Check struct {
 	// step is never set, and the excerpt costs one log read per failed job.
 	FailedStep string `json:"failedStep,omitempty"`
 	Excerpt    string `json:"excerpt,omitempty"`
+	// LogAvailable says whether the job's log can be read now, and ExcerptURL
+	// where a failed job's excerpt is read from when the list doesn't carry it.
+	// WithLog sets both on the way out, so the page needs no forge name or
+	// capability to choose. "unknown" is the server not knowing, never "no".
+	LogAvailable LogAvailability `json:"logAvailable,omitempty"`
+	ExcerptURL   string          `json:"excerptUrl,omitempty"`
 	// NotReported marks a required check the base branch names that no job or
 	// status on the head commit has reported (#3305). It is not a job: it has
 	// no page and no log, its status is queued, and it is in no count. The page
@@ -436,6 +448,11 @@ type PullRequest struct {
 	// merge. Set only while AutoMergeEnabled is true, and empty (omitted)
 	// when the holder isn't known, so a client must not guess it.
 	AutoMergeHeldBy AutoMergeHolder `json:"autoMergeHeldBy,omitempty"`
+	// AutoMergeManager says who manages auto-merge on this pull request, armed
+	// or not: this app (it stores the intent and merges) or the forge (its own
+	// auto-merge). Empty (omitted) for a forge this build has no answer for, so
+	// a client must not guess it or read it as "unavailable".
+	AutoMergeManager AutoMergeHolder `json:"autoMergeManager,omitempty"`
 	// BaseRequiresUpToDate is whether the base branch's protection requires a
 	// pull request to be up to date before it merges (GitHub branch protection
 	// "strict", Forgejo "block_on_outdated_branch", #3428). It is a fact about
@@ -535,9 +552,9 @@ var forgeErrorDetails = map[ForgeErrorKind]string{
 // HumanizeForgeError returns forgeErrorDetails' sentence for kind, or a
 // generic fallback for ForgeErrorUnknown and any kind this map hasn't
 // been taught yet — never the underlying error's own text. The real
-// error is still logged server-side (see GenericSource.Fetch's own
-// slog.Warn call) for whoever operates this instance; it just never
-// reaches a client.
+// error is still logged server-side by each source (GenericSource.Fetch,
+// and the GitHub client's unreachableResult and fetchPublicViaREST) for
+// whoever operates this instance; it just never reaches a client.
 func HumanizeForgeError(kind ForgeErrorKind) string {
 	if msg, ok := forgeErrorDetails[kind]; ok {
 		return msg
@@ -559,6 +576,37 @@ const (
 	// (#5059), or a missed pass whose last good rows are held.
 	ForgeCauseSlow ForgeCause = "slow"
 )
+
+// FetchPath matches components.schemas.ForgeFailure.path.
+type FetchPath string
+
+const (
+	// FetchPathError is a read that ended in a failure.
+	FetchPathError FetchPath = "error"
+	// FetchPathDeadline is a read given up on at the scheduled deadline.
+	FetchPathDeadline FetchPath = "deadline"
+	// FetchPathSkipped is a pass that did not ask, because an earlier read was
+	// still running past that deadline.
+	FetchPathSkipped FetchPath = "skipped"
+)
+
+// ForgeFailure matches components.schemas.ForgeFailure: the facts about a
+// forge's last failed or missed refresh (#4977).
+type ForgeFailure struct {
+	Path FetchPath `json:"path"`
+	// At is when the failure or miss was recorded.
+	At time.Time `json:"at"`
+	// Consecutive is how many refreshes in a row have failed or missed.
+	Consecutive int `json:"consecutive"`
+	// LastReadAt is about when the forge's rows were last read (lastGood, as
+	// for StaleSince), nil for a forge never read.
+	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+	// Request is what was being asked.
+	Request FailedRequest `json:"request"`
+	// Fault is how a request that got no response came to none, omitted when
+	// there was a response or none of the words fits. Never error text.
+	Fault Fault `json:"fault,omitempty"`
+}
 
 // ForgeHealth matches components.schemas.ForgeHealth.
 type ForgeHealth struct {
@@ -591,6 +639,19 @@ type ForgeHealth struct {
 	// at this time (#922). Absent when the data is current, and for a forge
 	// that has never fetched successfully, which has nothing to show.
 	StaleSince *time.Time `json:"staleSince,omitempty"`
+	// StaleRepoCount is how many of the forge's repos still show an earlier
+	// answer, and FreshestReadAt when anything of it last read fine: the newer
+	// of StaleSince and the last scoped read of a whole repo. Both are set only
+	// while StaleSince is and at least one repo is old (#4977), so a forge that
+	// last answered with no repos has neither. FreshestReadAt later than
+	// StaleSince does not make any repo current unless StaleRepoCount is below
+	// the repo count. Worked out from the repos by freshness.
+	StaleRepoCount int        `json:"staleRepoCount,omitempty"`
+	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
+	// Failure is how the last refresh that asked or missed this forge failed,
+	// held rows included. Only a full read that answers removes it, so a forge
+	// made current by webhooks keeps it.
+	Failure *ForgeFailure `json:"failure,omitempty"`
 	// RateLimitGraphQL and RateLimitREST are two independent budgets
 	// (#361) — GitHub tracks REST and GraphQL as separate 5000/hour
 	// allowances, so a client spending both (this codebase's GitHub
@@ -602,6 +663,10 @@ type ForgeHealth struct {
 	// (no webhook path configured).
 	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
 	RateLimitREST    *RateLimit `json:"rateLimitREST,omitempty"`
+	// RateLimits is the same two budgets as a named list. It is never set by
+	// hand: MarshalJSON fills it from the two fields above, so it is only
+	// here to put it in the tool schemas.
+	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
 	// DependabotCommandsBlocked, when non-empty, is why a "@dependabot"
 	// comment sent through this forge's credential would be refused
 	// (#666): Dependabot ignores GitHub Apps. The frontend locks the
@@ -693,6 +758,9 @@ type ClientError struct {
 	// the forge gave no clear answer, so the refusal doesn't tell the person to
 	// try again as though nothing had started.
 	MayHaveRestarted bool
+	// Fault is how a request that got no response came to none, read from the
+	// transport error before it was turned into text (#4977).
+	Fault Fault
 }
 
 // ForgeFailed reports whether the forge answered with a 5xx: its own failure,

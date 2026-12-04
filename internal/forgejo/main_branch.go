@@ -64,6 +64,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 
 	jobs, cut := c.runJobs(ctx, repo, runs)
 	runs = shownBranchRuns(runs, jobs, cut)
+	c.fillSettledStops(ctx, repo, runs)
 	row.Status = mainBranchStatus(runs)
 	checks := branchChecks(runs, jobs)
 	row.Checks = countChecks(checks)
@@ -72,6 +73,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 		row.Status = dashboard.MainBranchUnknown
 	}
 	row.Runs = dashboard.MainBranchRuns(checks)
+	dashboard.WithLogInRuns(dashboard.LogSource{Forge: dashboard.ForgeForgejo, FullName: repo.FullName}, row.Runs)
 	for i := range row.Runs {
 		row.Runs[i].JobsTruncated = cut[row.Runs[i].RunID]
 	}
@@ -132,8 +134,11 @@ func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string
 	// first and keeps one commit's runs, so runs[0] is the commit the row reports.
 	jobs, cut := c.runJobs(ctx, ref, runs)
 	runs = shownBranchRuns(runs, jobs, cut)
+	c.fillSettledStops(ctx, ref, runs)
 	checks := branchChecks(runs, jobs)
-	c.rememberFailedJobs(owner, name, checks, jobExcerptKeys(ref, jobs))
+	keys := jobExcerptKeys(ref, jobs)
+	c.addJobTimes(ctx, owner, name, checks, keys)
+	c.rememberFailedJobs(owner, name, checks, keys)
 
 	return checks, nil
 }
@@ -158,6 +163,7 @@ type branchRun struct {
 	Trigger    *struct {
 		Login string `json:"login"`
 	} `json:"trigger_user"`
+	settled bool // read as finished from its jobs, though listed as running
 }
 
 // branchRuns is every Actions run on the newest commit that has one on repo's
@@ -249,7 +255,8 @@ func mainBranchStatus(runs []*branchRun) dashboard.MainBranchStatus {
 // state its jobs give it: failed if any failed, else cancelled if any was, else
 // passed. A run with no readable jobs, or a job still going, is left as listed.
 // The settled run takes its stop time from the latest job to complete, so the
-// row keeps a finish time and duration. A run in cut is one whose job list the
+// row keeps a finish time and duration; where jobs name none, as on Forgejo,
+// fillSettledStops reads the run for it. A run in cut is one whose job list the
 // forge says is cut short, and a run can't be called over from a part of its
 // jobs, so it is left as listed, however few jobs were read.
 func settledRuns(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob, cut map[int64]bool) []*branchRun {
@@ -267,6 +274,7 @@ func settledRuns(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob, c
 		settled := *r
 		settled.StoppedAt = stopped
 		settled.Status = status
+		settled.settled = true
 		out[i] = &settled
 	}
 
@@ -370,7 +378,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 					WaitingFor: jobWaiting(j.Status, r.Status),
 					URL:        j.HTMLURL,
 					JobID:      j.ID,
-					RunAttempt: j.RunAttempt,
+					JobAttempt: j.RunAttempt,
 
 					ReportedConclusion: reportedConclusion(j.Status),
 					ReportedStatus:     dashboard.UnknownWord(branchJobState(r, j), j.Status),

@@ -1,0 +1,120 @@
+// What a row's CI, merge and link fields say to the quick filters, the
+// auto-merge and refs choices and the Blocked chip. Lives in data/ because the
+// row chips and the row actions read it as well as the filter bar (#5182).
+
+import type { FilterableItem } from './filterable-item.js';
+
+// Whether a row shows the Blocked chip. Not while CI is pending (#418: the
+// forge reports blocked until checks finish) and not while it is failing
+// (#1561: the failing CI pill already says why). It stays for success and no
+// CI, where a review or branch protection is what blocks. Display only: the
+// quick filters read the server's own answers and are unaffected.
+export function showBlockedChip(
+  mergeStatus: string | undefined,
+  ci: string | undefined,
+): boolean {
+  return mergeStatus === 'blocked' && ci !== 'pending' && ci !== 'failure';
+}
+
+// What Failing means to the filters: the server's own answer where it gives
+// one, else the raw CI state of a server that predates it (#1946).
+export function isFailing(
+  item: Pick<FilterableItem, 'ci' | 'failingCi'>,
+): boolean {
+  return item.failingCi ?? item.ci === 'failure';
+}
+
+// The CI state a count should file a pull request under: the raw state, except
+// that one failing only for a workflow held for approval waits on a person and
+// counts as running, not failing (#1946).
+export function ciBucket(item: FilterableItem): string | undefined {
+  return item.ci === 'failure' && !isFailing(item) ? 'pending' : item.ci;
+}
+
+export function matchesQuickFilter(
+  item: FilterableItem,
+  quick: string | undefined,
+): boolean {
+  switch (quick) {
+    case 'failing':
+      return isFailing(item);
+    case 'running':
+      return item.ci === 'pending';
+    case 'passing':
+      return item.ci === 'success';
+    case 'cancelled':
+      // The server's own word for a run that was only cancelled, the one the
+      // row's Cancelled pill reads (#4331).
+      return item.ci === 'cancelled';
+    case 'no-checks':
+      return item.ci === 'none';
+    case 'ready':
+      return item.readyToMerge === true;
+    case 'needs-review':
+      return item.needsReview === true;
+    case 'review-requested':
+      return item.reviewRequestedFromMe === true;
+    case 'conflicting':
+      // The field the row's own Conflicting pill reads, so the page holds no
+      // rule of its own. A draft that conflicts still needs the conflict
+      // fixed, so it is listed too (#1215).
+      return item.mergeStatus === 'conflicting';
+    case 'out-of-date':
+      // The server's own answer, the one the row's Out of date badge reads, so
+      // the page holds no copy of the rule (#4993).
+      return item.outOfDate === true;
+    case 'behind-base':
+      // The server's own answer, the one navCounts.bots.behind counts, so the
+      // chip's number is the Bots menu pill's and the page holds no copy of the
+      // rule (#4990). Out of date is wider, any CI. The chip only appears where
+      // offerPills finds a match, so a page with none draws no chip.
+      return item.greenBehindBase === true;
+    default:
+      return true;
+  }
+}
+
+// The auto-merge choice (#1455): On keeps what the forge says is scheduled,
+// Off what it says is not. A pull request it didn't say anything about is in
+// neither.
+export function matchesAutoMerge(
+  item: FilterableItem,
+  autoMerge: string | undefined,
+): boolean {
+  if (autoMerge === 'on') return item.autoMergeEnabled === true;
+  if (autoMerge === 'off') return item.autoMergeEnabled === false;
+  return true;
+}
+
+// The refs choice: 'yes' keeps a pull request that references or closes an
+// issue, or an issue a pull request references or closes; 'no' keeps the
+// rest. A close is the strong form of a ref, so there is no separate closing
+// filter (#3655). Nothing sent counts as no link.
+export function matchesRefs(
+  item: FilterableItem,
+  isPR: boolean,
+  value: string | undefined,
+): boolean {
+  if (value !== 'yes' && value !== 'no') return true;
+  const linked = isPR
+    ? (item.closesIssues?.length ?? 0) + (item.refsIssues?.length ?? 0)
+    : (item.linkedPullRequests?.length ?? 0) +
+      (item.referencedByPullRequests?.length ?? 0);
+  return value === 'yes' ? linked > 0 : linked === 0;
+}
+
+// How each refs choice reads, on its button and in the active-filter chip.
+export function refsChoiceLabel(isPR: boolean, value: 'yes' | 'no'): string {
+  if (isPR)
+    return value === 'yes' ? 'References an issue' : 'References no issue';
+  return value === 'yes'
+    ? 'Has a referencing pull request'
+    : 'No referencing pull request';
+}
+
+// The short text on a refs button, so Any and both choices share one row on a
+// phone. The full text from refsChoiceLabel is the accessible name.
+export function refsChoiceShort(isPR: boolean, value: 'yes' | 'no'): string {
+  if (isPR) return value === 'yes' ? 'Has issue' : 'No issue';
+  return value === 'yes' ? 'Has PR' : 'No PR';
+}

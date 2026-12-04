@@ -515,10 +515,24 @@ paths:
         Replaces every field except a blank token, which means "keep
         whatever's already saved" rather than "clear it" — the only
         sensible behavior for a field the browser is never shown the
-        current value of. Saving triggers that user's dashboard to start
-        refreshing from the new configuration. The response holds what is
-        saved afterwards, as a following `GET /api/v1/settings` reports it,
-        so `githubAppInstallationId` can differ from the one sent.
+        current value of. The GitHub App installations are the other
+        exception: they change only when `githubAppInstallationId` differs
+        from `previousGithubAppInstallationId`. Saving triggers that user's
+        dashboard to start refreshing from the new configuration. The
+        response holds what is saved afterwards, as a following
+        `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+        differ from the one sent.
+
+        Saving a `forgejoUrl` that names another instance than the one the
+        Forgejo choices were made on deletes those choices: the repositories
+        ignored or set to auto-update, the armed auto-merges, the queued
+        actions, and the hidden pull requests and webhook deliveries kept per
+        repository. They are keyed by `owner/repo`, so they would otherwise
+        act on a same-named repository of the new instance. The delete and
+        the save are one transaction: a save that fails changes neither. The
+        same address in another spelling (case, a default port, a trailing
+        slash) keeps them, and so does a token refresh. GitHub's choices are
+        never touched.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -951,8 +965,8 @@ paths:
         GitHub no longer lists as suspended is enabled again. When the
         installations can't be listed or saved, the account stays linked and
         the browser goes there with `installations_unavailable`; the next `GET
-        /api/v1/setup` that can list them saves them, unless the server has
-        restarted since.
+        /api/v1/setup` that can list them saves them. After a server restart
+        that read saves only installations no earlier listing had.
 
         Where the browser goes was fixed when the sign-in started
         (`returnTo`), held by the server with `state`; nothing in this request
@@ -1039,9 +1053,18 @@ paths:
         be asked, `installationsUnavailable` is true and the list holds only
         the installations this server has saved, as it last stored them. It is
         empty without a linked account.
-        It stores nothing, with one exception: after a sign-in that ended in
-        `installations_unavailable`, the first read that lists them saves them
-        before answering.
+        Such a read can store installations before answering:
+
+        - A listed installation that no earlier listing had, and that was
+          never removed here, is saved as listed, a suspended one as
+          suspended, and the dashboard's sources are rebuilt. This is how one
+          an organization owner approved after the sign-in gets here. One
+          removed here stays removed, and the first listing a database ever
+          records saves nothing, since it can't tell a new installation from
+          one removed earlier.
+        - After a sign-in that ended in `installations_unavailable`, the first
+          read that lists them saves them all, as the sign-in would have.
+        - A saved installation takes the suspension GitHub lists for it.
         Repository counts come from the last refresh of the board, and
         `refreshed` says whether one has finished since this process started,
         so zero before that means "not known yet", not "none". It is also
@@ -3442,6 +3465,27 @@ paths:
         one, which is what turns that into a live update instead of
         something only the next scheduled refresh picks up.
 
+        The whole snapshot is the first message on every connection, so a
+        client that connects or reconnects starts from the full board. After
+        each snapshot, the stream sends what changed as named events, in the
+        shape GET /api/v1/dashboard lists the same things in:
+
+        - A `subject` event for each pull request, issue or main branch that
+          is new, changed, or no longer listed (`removed`). One event changes
+          one subject, so a change to several sends several. A subject that
+          stops matching this connection's `includeDrafts` or
+          `includeHidden` is sent as removed, and one that starts matching
+          is sent as changed.
+        - A `board` event when something that belongs to no single subject
+          changed: forge health, counts, repositories, rate limits, queued
+          actions, auto-merged pull requests.
+
+        Each connection is told what differs from what it was last sent, not
+        from the previous snapshot. A client that reads slowly may miss whole
+        snapshots, but never a change: the next events carry every difference.
+        The default message stays, so a client that listens only for it keeps
+        working; it can stop doing so once a client follows the named events.
+
         The frontend's own 30-second poll against GET /api/v1/dashboard
         keeps running unconditionally, connected or not — a browser or
         proxy that can't hold an SSE connection open just never
@@ -3479,13 +3523,16 @@ paths:
           description: |
             An SSE stream. Each event's `data` field is a JSON-encoded
             snapshot, identical in shape to GET /api/v1/dashboard's
-            response body. A named `run` event carries a `RunEvent`
-            instead.
+            response body. A named `subject` event carries a
+            `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
+            `RunEvent` instead.
           content:
             text/event-stream:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: "#/components/schemas/Dashboard"
+                  - $ref: "#/components/schemas/SubjectEvent"
+                  - $ref: "#/components/schemas/BoardFacts"
                   - $ref: "#/components/schemas/RunEvent"
         "401":
           description: No valid session cookie was presented.
@@ -3807,9 +3854,10 @@ paths:
             type: integer
             minimum: 0
           description: |
-            Matching a Check.runAttempt, 0 or left out where the forge doesn't
-            number attempts. With `finishedAt` it names the run the kept output
-            belongs to, so a rerun reads afresh.
+            Matching the check's Check.jobAttempt where the forge numbers
+            attempts per job, and its Check.runAttempt otherwise, 0 or left out
+            where it numbers neither. With `finishedAt` it names the run the
+            kept output belongs to, so a rerun reads afresh.
         - name: excerpt
           in: query
           required: false
@@ -4173,19 +4221,28 @@ paths:
       description: |
         The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
         to rerun the failed jobs of the Actions workflow runs on the commit
-        the branch's job list shows, and nothing that passed. It
+        the branch's job list shows, and no run without a failed job. It
         answers once the forge has queued them, not when they finish, so a
         client shows a queued state and lets the next refresh carry the result.
+        On Forgejo the jobs that need a rerun job restart with it, and a run
+        that a newer run of its workflow replaced on the row is left alone.
 
-        A Main branches row offers it when its `status` is `failed`. A failed
-        check that isn't an Actions job (a third-party check, a legacy status,
-        an external CI) can't be rerun here and is skipped. Refusals are an
-        `ActionError`; a 409 means the branch has no failed job to rerun, or
-        that the forge is a Forgejo older than version 17, which has no rerun
-        route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-        Forgejo the version is checked before the runs are looked up, as for a
-        pull request, and a refusal that comes after some jobs restarted ends
-        with which jobs restarted and which did not.
+        The Main branches page offers it when a job of the row has failed. On
+        Forgejo that can be a job in a run still running or waiting (blocked and
+        unknown count as waiting), and this call restarts it, while the row's
+        `status` reads `running` unless another run on the commit has already
+        failed. When the job list of such a run, or of a cancelled one, can't be
+        read or is cut short, the call fails and nothing restarts. A row with a
+        `jobsTruncated` run is drawn from its `status`, so the page can show it
+        running and still offer this call, which fails if it has to read the cut
+        list. A failed check that isn't an Actions job (a third-party check, a
+        legacy status, an external CI) can't be rerun here and is skipped.
+        Refusals are an `ActionError`; a 409 means the branch has no failed job
+        to rerun, or that the forge is a Forgejo older than version 17, which
+        has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+        beforehand). On Forgejo the version is checked before the runs are
+        looked up, as for a pull request, and a refusal that comes after some
+        jobs restarted ends with which jobs restarted and which did not.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -5023,11 +5080,17 @@ components:
         A blank `githubToken` or `forgejoToken` keeps whatever token is
         already saved for that forge rather than clearing it — this is
         the only way to update the username fields without having to
-        resubmit a token you don't want to re-paste. githubAppInstallationId
-        is different: not coalesced. 0 or omitted removes the installation
-        that SettingsResponse reports and no other, so with another enabled
-        one saved the response reports that next one. A new ID is rejected
-        (400) if the server has no GitHub App configured (see
+        resubmit a token you don't want to re-paste. A user can have several
+        GitHub App installations saved, and a client may not have read the
+        latest list, so a save says what it changes:
+        previousGithubAppInstallationId is the ID the client last saw saved,
+        and githubAppInstallationId the one it wants in its place. When the
+        two are equal, an omitted one counting as 0, no installation changes.
+        When they differ, the previous one is removed, if it is still saved,
+        and no other. Then the new one, unless it is 0 or already saved,
+        enabled or suspended, is added as the first. Sending the same save
+        again changes nothing more. Adding an installation is rejected (400)
+        if the server has no GitHub App configured (see
         SettingsResponse.githubAppConfigured). Theme isn't settable
         here at all — see PUT /api/v1/settings/theme.
       properties:
@@ -5043,9 +5106,23 @@ components:
           minimum: 0
           maximum: 9007199254740991
           description: |
-            0 removes the reported installation. A negative or non-integer
-            value is a 400 naming this field, as is a value other than 0 or the
-            saved one on a server with no GitHub App configured.
+            The installation wanted in place of
+            previousGithubAppInstallationId, 0 or omitted for none. On its own
+            0 removes nothing. A negative or non-integer value is a 400 naming
+            this field, as is one that would add an installation on a server
+            with no GitHub App configured.
+        previousGithubAppInstallationId:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            The installation ID the client last saw saved, as
+            SettingsResponse.githubAppInstallationId reported it when the
+            client's value was set, 0 or omitted for none. It is the only
+            installation this save can remove, and only when
+            githubAppInstallationId differs from it. A negative or
+            non-integer value is a 400 naming this field.
         forgejoUrl:
           type: string
           maxLength: 2048
@@ -5722,9 +5799,11 @@ components:
         cancelled reads as cancelled in that fold. GitHub says `cancelled`
         here too when cancelled runs are the only reason its rollup reads
         failed (no failed check, no held run, nothing running). Forgejo's does
-        when every failure status is a cancelled Actions job and nothing waits. `cancelled` is not failing (the failing filter and
-        the failed counts leave it out) and not a pass (merge rules that want a
-        pass still wait).
+        when every failure status is a cancelled Actions job and nothing
+        waits, and never says `success` while it counts a cancelled job.
+        `cancelled` is not failing (the failing filter and the failed counts
+        leave it out) and not a pass (merge rules that want a pass still
+        wait).
 
     CheckCounts:
       type: object
@@ -5843,6 +5922,17 @@ components:
             the counts still add up. Only Forgejo pull requests set it. Absent
             when none are. A newer field, so a client treats a missing one as
             0.
+
+    CheckLogAvailability:
+      type: string
+      enum: ["yes", "no", "unknown"]
+      description: |
+        Whether a check's log can be read now. "yes" is a log the forge serves
+        for it. "no" is one it doesn't: the check has no job to read (a legacy
+        commit status, a workflow held for approval), hasn't started, was
+        skipped, or runs on a forge that serves a log only once the job
+        finishes. "unknown" is the server not knowing, and must never be shown
+        as "no". A newer field, so a client treats a missing one as "unknown".
 
     CheckStatus:
       type: string
@@ -5977,12 +6067,24 @@ components:
           type: integer
           minimum: 1
           description: |
-            Which attempt of its workflow run the job belongs to. Both
-            forges keep a run's id when it is retried, and Forgejo keeps the
-            job's id and page too, so this is what tells a retry's output
-            from the first attempt's. On GitHub it is absent for a check that
-            isn't an Actions job, and when neither the job's page address nor
-            the lookup of the commit's runs gives one.
+            Which attempt of its workflow run the job belongs to, on a forge
+            that numbers attempts per run. GitHub does, and keeps a run's id
+            when it is retried, so this is what tells a retry's output from
+            the first attempt's. Jobs are grouped into runs by it, and a later
+            attempt replaces an earlier one. Absent on Forgejo (see
+            jobAttempt), and on GitHub for a check that isn't an Actions job
+            and when neither the job's page address nor the lookup of the
+            commit's runs gives one.
+        jobAttempt:
+          type: integer
+          minimum: 1
+          description: |
+            Which attempt of this job alone it is, on a forge that numbers
+            attempts per job. Forgejo does: a rerun bumps only the job asked
+            for and those that need it, and keeps their ids and pages, so this
+            is what tells a rerun's output from the first attempt's. It says
+            nothing about the run: jobs of one run can differ, and none
+            replaces another. Absent on other forges.
         failedStep:
           type: string
           description: |
@@ -6002,6 +6104,18 @@ components:
             while the list is built: ask for it through
             GET /api/v1/checks/log with `excerpt=true`. The whole output is read
             through GET /api/v1/checks/log.
+        logAvailable:
+          $ref: "#/components/schemas/CheckLogAvailability"
+        excerptUrl:
+          type: string
+          description: |
+            Where to read a failed job's excerpt from, as a path on this API
+            (GET /api/v1/checks/log with `excerpt=true`, its parameters already
+            filled in). Present only for a failed or timed-out job whose list
+            doesn't carry the `excerpt` itself, so a client asks for it without
+            choosing by forge. Absent otherwise, which means there is nothing
+            to ask for, not that the excerpt is missing. A newer field, so a
+            client treats a missing one as absent.
         notReported:
           type: boolean
           description: |
@@ -6516,6 +6630,15 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/Person"
           description: Who opened it. Null for a deleted account.
+        url:
+          type: string
+          maxLength: 2048
+          description: |
+            The pull request's own web address on the forge, built here so the
+            page needs no forge's path segment. Absent when the server can't
+            tell where the forge's web UI lives (the board holds no item of
+            that forge yet): unknown, never a guess. A client then keeps the
+            address it already has.
 
     CheckSubject:
       type: object
@@ -6536,6 +6659,109 @@ components:
           type: integer
           maximum: 2147483647
           description: The pull request number. Required for `pull_request`.
+
+    SubjectEvent:
+      type: object
+      description: |
+        The `data` of a `subject` event on the dashboard stream: one pull
+        request, issue or main branch as GET /api/v1/dashboard lists it, or
+        the news that it is no longer listed. A later event for the same
+        subject replaces the earlier one. A subject is named by `kind`,
+        `forge`, `repo` and `number` (a main branch by `branch` instead).
+      required: [kind, forge, repo, removed]
+      properties:
+        kind:
+          type: string
+          enum: [pullRequest, issue, mainBranch]
+        forge:
+          type: string
+        repo:
+          type: string
+          description: The repository, as `owner/repo`.
+        number:
+          type: integer
+          description: The pull request or issue number. Absent for a main branch.
+        branch:
+          type: string
+          description: The branch name. Present for a main branch only.
+        removed:
+          type: boolean
+          description: |
+            True when the subject is no longer in the list this connection
+            would get from GET /api/v1/dashboard, because it was closed,
+            merged or deleted, or because it stopped matching `includeDrafts`
+            or `includeHidden` or the user's settings. The data fields are
+            then absent.
+        pullRequest:
+          $ref: "#/components/schemas/PullRequest"
+        issue:
+          $ref: "#/components/schemas/Issue"
+        mainBranch:
+          $ref: "#/components/schemas/MainBranch"
+
+    BoardFacts:
+      type: object
+      description: |
+        The `data` of a `board` event on the dashboard stream: every field of
+        GET /api/v1/dashboard that belongs to no single pull request, issue
+        or main branch. It carries the whole set each time, and a client
+        replaces what it holds.
+      required:
+        [
+          generatedAt,
+          forges,
+          firstRefreshDone,
+          openIssueCount,
+          settingsHiddenIssueCount,
+          hideDependencyDashboard,
+          ignoredTitlesSet,
+          navCounts,
+          repos,
+          hiddenDrafts,
+          hiddenDraftsByPage,
+          hiddenPullRequests,
+          autoMerged,
+          queuedActions,
+          readIntervalSeconds,
+          recentlyStarted,
+        ]
+      properties:
+        generatedAt:
+          $ref: "#/components/schemas/Dashboard/properties/generatedAt"
+        forges:
+          $ref: "#/components/schemas/Dashboard/properties/forges"
+        sharedFailure:
+          $ref: "#/components/schemas/Dashboard/properties/sharedFailure"
+        firstRefreshDone:
+          $ref: "#/components/schemas/Dashboard/properties/firstRefreshDone"
+        openIssueCount:
+          $ref: "#/components/schemas/Dashboard/properties/openIssueCount"
+        settingsHiddenIssueCount:
+          $ref: "#/components/schemas/Dashboard/properties/settingsHiddenIssueCount"
+        hideDependencyDashboard:
+          $ref: "#/components/schemas/Dashboard/properties/hideDependencyDashboard"
+        ignoredTitlesSet:
+          $ref: "#/components/schemas/Dashboard/properties/ignoredTitlesSet"
+        navCounts:
+          $ref: "#/components/schemas/Dashboard/properties/navCounts"
+        repos:
+          $ref: "#/components/schemas/Dashboard/properties/repos"
+        webhookOriginProblem:
+          $ref: "#/components/schemas/Dashboard/properties/webhookOriginProblem"
+        hiddenDrafts:
+          $ref: "#/components/schemas/Dashboard/properties/hiddenDrafts"
+        hiddenDraftsByPage:
+          $ref: "#/components/schemas/Dashboard/properties/hiddenDraftsByPage"
+        hiddenPullRequests:
+          $ref: "#/components/schemas/Dashboard/properties/hiddenPullRequests"
+        autoMerged:
+          $ref: "#/components/schemas/Dashboard/properties/autoMerged"
+        queuedActions:
+          $ref: "#/components/schemas/Dashboard/properties/queuedActions"
+        readIntervalSeconds:
+          $ref: "#/components/schemas/Dashboard/properties/readIntervalSeconds"
+        recentlyStarted:
+          $ref: "#/components/schemas/Dashboard/properties/recentlyStarted"
 
     StreamWatchRequest:
       type: object
@@ -6782,6 +7008,30 @@ components:
             runs on up to that limit, and the forge is not asked again
             meanwhile. A client can say "unreachable, showing
             data from 3 minutes ago".
+        staleRepoCount:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the forge's repositories still show an earlier answer
+            (those whose own `staleSince` is set), while `staleSince` is set.
+            The rest were read since, by a webhook refresh. Omitted with
+            `staleSince`, and omitted when the forge last answered with no
+            repositories (nothing is old), so it never reads 0.
+        freshestReadAt:
+          type: string
+          format: date-time
+          description: |
+            When anything of the forge last read fine: the newest of
+            `staleSince` and the last read of a single repository since, by a
+            webhook refresh. It is `staleSince` itself when no repository has
+            been read since. Set with `staleRepoCount`, and omitted with it.
+            It can be later than `staleSince` while every repository is
+            still old, when a webhook refresh read one before a full read
+            failed, so it shows that some data is current only when
+            `staleRepoCount` is below the number of repositories.
+            With both a client can say "3 of 40 repositories are from 11:00,
+            the rest are current". Worked out from a repository's read, never
+            from an error.
         error:
           type: string
           description: >-
@@ -6799,23 +7049,46 @@ components:
             is upstream_error. The forge is not shown as down until
             three fetches in a row have failed, whatever the cause, with the
             latest a 5xx; one failure among healthy ones changes nothing.
+        failure:
+          allOf:
+            - $ref: "#/components/schemas/ForgeFailure"
+          description: >-
+            How the last refresh that asked or missed this forge failed.
+            Present from the first such failure, including while the rows are
+            still held and `reachable` is true. The next full read that answers
+            removes it. A webhook refresh doesn't, since it says nothing about
+            the full refresh, so it can be present on a forge that reads as
+            reachable again. A refresh a person asked for that is still waiting,
+            and a pass that doesn't ask the forge to save its rate limit, leave
+            it as it was. Omitted otherwise.
         repoCount:
           type: integer
           minimum: 0
           description: Repositories with write access this forge reported.
+        rateLimits:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateLimitBudget"
+          description: >-
+            The request budgets this forge reported on the last refresh, each
+            named, so the page shows one entry per budget without knowing which
+            forge has which. Omitted when none was reported. Replaces
+            `rateLimitGraphQL` and `rateLimitREST`, which stay for now.
         rateLimitGraphQL:
+          deprecated: true
           allOf:
             - $ref: "#/components/schemas/RateLimit"
           description: >-
-            GitHub's GraphQL budget — a completely separate
+            Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate
             5000/hour allowance from rateLimitREST, populated from the
             rateLimit block GitHub embeds in every GraphQL response.
             Never set for a forge with no GraphQL API (Forgejo).
         rateLimitREST:
+          deprecated: true
           allOf:
             - $ref: "#/components/schemas/RateLimit"
           description: >-
-            The forge's REST budget, from real X-RateLimit-* response
+            Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response
             headers. For GitHub, this is checkWebhooks and every write
             action (merge, update branch, comment, label) — a different
             5000/hour allowance from rateLimitGraphQL, not a duplicate of
@@ -6874,6 +7147,90 @@ components:
         capabilities:
           $ref: "#/components/schemas/ForgeCapabilities"
 
+    ForgeFailure:
+      type: object
+      description: >-
+        The facts about a forge's last failed or missed refresh. What kind of
+        error it was is ForgeHealth.errorKind, once the forge is shown as down.
+      required: [path, at, consecutive, request]
+      properties:
+        path:
+          type: string
+          enum: [error, deadline, skipped]
+          description: |
+            "error": the read ended in a failure. "deadline": the forge had
+            not answered within the scheduled deadline of three minutes and the
+            read was given up. "skipped": an earlier read was still running past
+            that deadline, so the forge was not asked.
+        at:
+          type: string
+          format: date-time
+          description: When that failure or miss was recorded.
+        consecutive:
+          type: integer
+          minimum: 1
+          description: >-
+            How many refreshes in a row have failed or missed, this one
+            included. It starts again after a full read that answers. A restart
+            or a change of settings rebuilds the aggregator, which clears both
+            the count and `failure` until the next failed refresh.
+        lastReadAt:
+          type: string
+          format: date-time
+          description: >-
+            About when the forge's rows were last read before this failure,
+            worked out as `staleSince` is, with the same limits. Omitted for a
+            forge never read.
+        request:
+          type: string
+          enum: [listing, querying, refresh]
+          description: |
+            What was being asked. "listing": which repositories the forge has.
+            "querying": the repositories themselves. "refresh": the whole
+            refresh, when no single request is known, which is always so for
+            a "deadline" or a "skipped" pass.
+        fault:
+          type: string
+          enum: [timeout, dns, refused, reset, tls, resources]
+          description: |
+            For a request that got no response, how it came to none: "timeout"
+            (no answer in time), "dns" (the name did not resolve), "refused"
+            (nothing listening), "reset" (the connection was dropped), "tls"
+            (the secure handshake failed) or "resources" (this host ran out of
+            file handles, memory, buffers or local ports). Omitted when the
+            forge answered, when the failure is a "deadline" or a "skipped"
+            pass, and when none of these can be told. It is a class read from
+            the transport error, never the error's text, so it carries no
+            address or URL.
+
+    SharedFailure:
+      type: object
+      description: >-
+        What every forge failing together says about where the fault is
+        (Dashboard.sharedFailure). Facts only, read from each forge's
+        `failure` and never from error text.
+      required: [looksLocal, signals]
+      properties:
+        looksLocal:
+          type: boolean
+          description: >-
+            True only when every forge's failure carries a signal, so the cause
+            looks like this server's side. It says "looks", not "is": a shared
+            timeout can still be a network path outside the host.
+        signals:
+          type: array
+          description: >-
+            The distinct signals across the forges, in the order listed in the
+            items. Empty when no forge's failure carries one.
+          items:
+            type: string
+            enum: [deadline, timeout, dns, resources]
+            description: |
+              "deadline": a `failure.path` of `deadline` or `skipped`, so the
+              forge did not answer in the scheduled time or was not asked
+              because an earlier read was still running. "timeout", "dns" and
+              "resources": the forge's `failure.fault`.
+
     FailedInstallation:
       type: object
       description: One GitHub App installation that did not answer a refresh.
@@ -6913,9 +7270,11 @@ components:
         - issueRefSyntax
         - pullRequestPathSegment
         - label
+        - brandMark
         - imageHosts
         - avatarHosts
         - signedAttachmentPrefix
+        - badgeTone
       properties:
         autoMergeHeldByApp:
           type: boolean
@@ -6995,6 +7354,15 @@ components:
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
+        brandMark:
+          type: [string, "null"]
+          description: >-
+            Which logo the forge has, as a stable slug. Open-ended, so a new
+            mark is not a breaking change; today `github` and `forgejo`. A
+            client draws the mark it has for the slug and shows none for a
+            slug it doesn't know. Null when the forge has no known mark. It is
+            a different fact from the forge's name, so a client keys its logo
+            by this value, not by the forge's id or `label`.
         imageHosts:
           type: array
           items:
@@ -7019,6 +7387,19 @@ components:
             `https://github.com/user-attachments/`. Empty when the forge has no
             such links. Passing `fullName` with the item then lets the server
             find the signed link.
+        badgeTone:
+          type: string
+          enum: [slate, orange, none, unknown]
+          description: >-
+            The tone the forge's badge takes, from a short fixed set. `slate`
+            and `orange` are two tones that pass the 4.5:1 contrast floor in
+            light and dark, each with its own text and background colour in
+            the client's palette. `none` says the forge takes no tone, so its
+            badge is neutral and still names the forge. `unknown` says the
+            server has no answer for this forge, which is not the same as
+            `none`; a client treats it like `none` and does not guess from the
+            forge's identifier. A later release may add a tone, and a client
+            that doesn't know one shows the neutral badge.
 
     ProviderStatus:
       type: object
@@ -7125,6 +7506,36 @@ components:
           allOf:
             - $ref: "#/components/schemas/RateLimit"
           description: The forge's REST budget as last reported; absent when not reported.
+
+    RateLimitBudget:
+      type: object
+      required: [name, limit, remaining, resetsAt]
+      description: >-
+        One named request budget of a forge. The name is an identifier the
+        page words, not display text.
+      properties:
+        name:
+          type: string
+          enum: [graphql, rest]
+          description: Which budget this is.
+        limit:
+          type: integer
+          minimum: 0
+          description: Requests allowed per window.
+        remaining:
+          type: integer
+          minimum: 0
+          description: Requests left in the current window.
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the window resets and remaining goes back to limit.
+        helpUrl:
+          type: string
+          format: uri
+          description: >-
+            The forge's published rules for this budget. Omitted when the
+            forge has none.
 
     RateLimit:
       type: object
@@ -7589,6 +8000,19 @@ components:
             Cancel clears both. Omitted means unknown: a client must not
             guess it from other fields, and should treat a value it doesn't
             know like an omitted one.
+        autoMergeManager:
+          type: string
+          x-extensible-enum: [dashboard, forge]
+          description: |
+            Who manages auto-merge on this pull request, whether or not it
+            is armed, so a client words the control without knowing the
+            forge. `dashboard` means this app stores the intent and performs
+            the merge itself (Forgejo). `forge` means the forge's own
+            auto-merge does it (GitHub). Omitted means unknown: a client
+            must not guess it from the forge's name, must not say auto-merge
+            is unavailable, and should treat a value it doesn't know like an
+            omitted one. Unlike `autoMergeHeldBy`, it is not limited to an
+            armed pull request.
         baseRequiresUpToDate:
           type: boolean
           description: |
@@ -8508,6 +8932,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ForgeHealth"
+        sharedFailure:
+          allOf:
+            - $ref: "#/components/schemas/SharedFailure"
+          description: >-
+            Present only while every configured forge carries a `failure`, and
+            those failures were recorded within three minutes of each other. It
+            says whether that looks like this server's own fault (its network,
+            DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works.
+            The page words it; the server only reports the facts.
         pullRequests:
           type: array
           items:

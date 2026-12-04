@@ -124,6 +124,15 @@ function draw(
     armed: false,
     blockedReason: null,
     closeLock: null,
+    queue: null,
+    mergeAction: null,
+    close: null,
+    renovate: null,
+    renovateFix: null,
+    dependabot: null,
+    dependabotFix: null,
+    update: null,
+    updateFix: null,
     ci: {
       model: failed(),
       id: 'pipeline-trigger-x',
@@ -148,7 +157,7 @@ function draw(
       {
         kind: 'row',
         row: said,
-        built: { wait: null, actions: [], queue: null, fix: null, ...built },
+        built: { wait: null, leading: [], actions: [], fix: null, ...built },
         drawn: (drawn) => handed.push(drawn),
       },
     ],
@@ -243,7 +252,6 @@ test('puts what the board built into the row as it draws it', () => {
     {
       wait: node('built-wait'),
       actions: [primary, update],
-      queue: node('built-queue'),
       fix: node('built-fix'),
     },
   );
@@ -257,7 +265,6 @@ test('puts what the board built into the row as it draws it', () => {
     'status-area',
     'wait-slot',
     'row-action-bar',
-    'built-queue',
   ]);
 });
 

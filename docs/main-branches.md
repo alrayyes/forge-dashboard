@@ -94,19 +94,28 @@ and the 12 pixels around it count toward the tap, 44 in all. In forced-colours
 mode a pressed pill gets a thick border. The status pills (All, Failing,
 Passing, Running, Cancelled, Waiting for approval, Unknown, No pipeline) keep
 their filter names, like the quick pills on the pull request board, and carry a
-count the page works out from the rows it lists.
-The Branches item in the navigation draws the same counts, the unknown ones with
-the question-mark glyph and an "unknown" in its spoken name. A pill, and
-each forge in its group, is offered only when a row would show under it, given
-the search and the other pill, so none leads to an empty list; the one that is
-active always stays, so it can be cleared. The forge group and a search box
-narrow the list further; search matches the repo, branch, commit, author, and
-failing job names. Once the box holds text, a **Clear search** button appears
-inside it, and Escape with focus inside the box does the same: both empty the
-search alone, leave the other filters as they are, and keep focus inside the box.
-On a phone the button is a 44px target. The filter is saved with the other
-pages' filters, in the shared filter cookie and in the copy on the server, so it
-is still set after a reload and in another browser.
+count the page works out from its rows.
+
+A pill's count is the number of rows choosing it would show. So the status
+pills count what the forge, the advisories choice, the search and **Polling
+only** keep, "All" included, and the forge and advisories pills do the same
+with the others. A group's own choice never narrows its own counts, so you can
+still see what switching would show. The line about branches left out of both
+advisories choices counts the same way.
+
+The Branches item in the navigation draws the status counts over every branch,
+whatever the filter, the unknown ones with the question-mark glyph and an
+"unknown" in its spoken name. A pill, and each forge in its group, is offered
+only when a row would show under it, given the search and the other pills, so
+none leads to an empty list; the one that is active always stays, so it can be
+cleared. The forge group and a search box narrow the list further; search
+matches the repo, branch, commit, author, and failing job names. Once the box
+holds text, a **Clear search** button appears inside it, and Escape with focus
+inside the box does the same: both empty the search alone, leave the other
+filters as they are, and keep focus inside the box. On a phone the button is a
+44px target. The filter is saved with the other pages' filters, in the shared
+filter cookie and in the copy on the server, so it is still set after a reload
+and in another browser.
 
 An advisories group (Any, Has advisories, No advisories) has its own row under
 the forge group once some row has an answer, and follows the same rule: a choice
@@ -411,19 +420,21 @@ cheaply:
   a long list of repositories no longer ends in a gateway timeout.
   A username with no token has no rows, because its hourly budget is too small
   to spend on this.
-- **Forgejo**: the refresh lists the Actions runs of each repo's default
-  branch (one call per repo, plus one for the commit, plus one for the jobs of
-  each run). The pill counts those jobs, not the runs, so three runs holding
-  eleven jobs read as eleven checks. The pipeline dialog lists the same jobs
-  from the same reading, so the pill and the dialog can't count different
-  ones; a run whose jobs can't be read is one check in both, named after its
-  workflow. Commit statuses are not read: a default branch with only those
-  shows no checks, as its pill does. Forgejo sends no
-  ETag, so a finished run's jobs are kept in memory instead and read once; only
-  runs still going, or whose list still had a job going, are read again on each
-  poll (a failed or cancelled run's list is final five minutes after it ends).
-  Forgejo has no rate limit by default. Its latest
-  release would be one more read per repo, so a Forgejo row has none for now.
+- **Forgejo**: the refresh lists the Actions runs of each repo's default branch
+  (one call per repo, plus one for the commit, plus one for the jobs of each
+  run). The pill counts those jobs, not the runs, so three runs holding eleven
+  jobs read as eleven checks. The pipeline dialog lists the same jobs from the
+  same reading, so the pill and the dialog can't count different ones; a run
+  whose jobs can't be read is one check in both, named after its workflow.
+  Commit statuses are not read: a default branch with only those shows no
+  checks, as its pill does. Forgejo sends no ETag, so a finished run's jobs are
+  kept in memory instead and read once; only runs still going, or whose list
+  still had a job going, are read again on each poll (a failed or cancelled
+  run's list is final five minutes after it ends). A run listed as running
+  whose jobs have all finished reads as finished, and costs one read of that
+  run for when it stopped, at most five a row, since Forgejo's jobs name no
+  time. Forgejo has no rate limit by default. Its latest release would be one
+  more read per repo, so a Forgejo row has none for now.
   The jobs it counted also ride on the row as `runs`, one entry for each run
   attempt with its status and its jobs, so a client can work out the pill from
   the same facts. That costs no request, and a GitHub row carries them too.
@@ -477,32 +488,44 @@ them, so their pills fold from the live jobs without opening a dialog. The
 stream takes eight watched rows at once, and the pipeline panel keeps the
 eighth. The rows are chosen from the pills of the last refresh, so a row
 whose live pill leaves the status filter stays watched instead of flapping.
-A filter change watches the rows that came in and stops watching the ones
-that left. A row past the seventh keeps the pill its `runs` fold to (or the
-pill from the refresh, for a row with none) until a filter brings it into
-the first seven.
+A filter change, **Polling only** included, watches the rows that came in and
+stops watching the ones that left. A row past the seventh keeps the pill its
+`runs` fold to (or the pill from the refresh, for a row with none) until a
+filter brings it into the first seven.
 
-`POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns the
-failed workflow runs on that same commit, only their failed jobs (on Forgejo,
-the jobs that need a failed job restart with it). On Forgejo, a run that a
-newer run of its workflow replaced on the row is left alone. The call
-answers 204 when the forge has queued them. The pipeline panel of a failed
-row offers it as `Rerun failed checks`. It has the same permission needs and the
-same reasons on a refusal as the pull request button (see
+`POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns only
+the failed jobs of the workflow runs on that same commit. On Forgejo the jobs
+that need a failed job restart with it, one still going after Forgejo cancels
+it, with the effect on the run's artifacts that
+[Pull request actions](pull-request-actions.md) describes. Forgejo reads a run
+with a failed job beside a running or waiting one as running or waiting, and
+one with a failed and a cancelled job as cancelled, so the jobs of those runs
+are read and the failed ones restart too. A blocked or unknown run is handled
+like a waiting one. A run with no failed job isn't touched, nor is one that a
+newer run of its workflow replaced on the row. When one of those job lists
+can't be read, or is cut short, nothing restarts. The call answers 204 when the
+forge has queued the jobs. The pipeline panel offers it as
+`Rerun failed checks` when a job it lists has failed. That includes a job in a
+Forgejo run still going. The row's pill reads Failed there, from its `runs`,
+while the `status` the API sends reads `running` until the run ends, unless
+another run on the commit has already failed. A row holding a run marked
+`jobsTruncated` draws that `status` instead, so its pill can read Running while
+the panel offers the button. The click answers with an error when the cut list
+belongs to a run whose jobs the rerun has to read. It has the same permission
+needs and the same reasons on a refusal as the pull request button (see
 [Pull request actions](pull-request-actions.md)). The button reads "Rerun
 queued" until the row's CI changes or ten minutes pass. When the row's forge
-can't be reached, or its REST rate limit is spent, the panel draws no button and
-says why in the pull request board's words. The button returns when the rate
-limit lifts, or on the first refresh that shows the forge healthy again. A queued
-note stays, with the reason after it on the same line. A failure line from an
-outage or a spent rate limit is dropped when the lock comes, since it is stale
-once the forge is back; a refusal (a missing permission, say) is kept, and
-still shows after the button returns. A Forgejo older than
-version 17 has no rerun route either, so its panel draws no button and says
-so. With several hosts of one forge kind, the button is held back only when
-every one of them would refuse it, because a row names its forge kind and not
-its host.
-The response carries each forge's health in `forges`, the same entries the
+can't be reached, or its REST rate limit is spent, the panel draws no button
+and says why in the pull request board's words. The button returns when the
+rate limit lifts, or on the first refresh that shows the forge healthy again. A
+queued note stays, with the reason after it on the same line. A failure line
+from an outage or a spent rate limit is dropped when the lock comes, since it
+is stale once the forge is back; a refusal (a missing permission, say) is kept,
+and still shows after the button returns. A Forgejo older than version 17 has
+no rerun route either, so its panel draws no button and says so. With several
+hosts of one forge kind, the button is held back only when every one of them
+would refuse it, because a row names its forge kind and not its host. The
+response carries each forge's health in `forges`, the same entries the
 dashboard serves. A branch with nothing left to rerun answers "no failed job to
 rerun on this branch" with a 409.
 
