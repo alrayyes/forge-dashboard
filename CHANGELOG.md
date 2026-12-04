@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.165.0](https://github.com/alrayyes/forge-dashboard/compare/v9.164.0...v9.165.0) (2026-12-04)
+
+
+### Features
+
+* **web:** apply per-subject stream events to the held snapshot ([#5746](https://github.com/alrayyes/forge-dashboard/issues/5746)) ([9f44676](https://github.com/alrayyes/forge-dashboard/commit/9f4467608058b436919bcbd64f818f61b09ab5c5))
+
+
+### Bug Fixes
+
+* **api:** ref BoardFacts schemas directly, not through a ref property ([#5745](https://github.com/alrayyes/forge-dashboard/issues/5745)) ([b40cabe](https://github.com/alrayyes/forge-dashboard/commit/b40cabeca83764f1a0861176e3ff8a5b2c5b529e))
+
 ## [9.164.0](https://github.com/alrayyes/forge-dashboard/compare/v9.163.0...v9.164.0) (2026-12-04)
 
 
