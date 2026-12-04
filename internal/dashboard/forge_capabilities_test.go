@@ -217,3 +217,29 @@ func TestCapabilitiesOf_ForgejoImagesComeFromItsOwnInstance(t *testing.T) {
 	assert.Empty(t, got.AvatarHosts)
 	assert.Empty(t, got.SignedAttachmentPrefix)
 }
+
+// Two flags for one fact would drift, so the deprecated flag is the manager
+// read as a bool, for every known forge.
+func TestCapabilitiesOf_DeprecatedFlagFollowsTheManager(t *testing.T) {
+	t.Parallel()
+
+	for _, forge := range dashboard.Forges() {
+		caps, ok := dashboard.CapabilitiesOf(forge)
+		require.True(t, ok)
+		assert.Equal(t, caps.AutoMergeManager == dashboard.AutoMergeManagerApp, caps.AutoMergeHeldByApp, forge)
+	}
+}
+
+// An unlisted forge says "unknown" on the wire, not an empty string or "forge".
+func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{{Forge: dashboard.Forge("gitea")}})
+	raw, err := json.Marshal(out[0].Capabilities)
+	require.NoError(t, err)
+
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(raw, &fields))
+	assert.Equal(t, "unknown", fields["autoMergeManager"])
+	assert.Equal(t, false, fields["autoMergeHeldByApp"])
+}
