@@ -39,12 +39,6 @@ type ForgeCapabilities struct {
 	// worth saying only if the server names a reason. Without one it usually
 	// means a repository with nothing to check, so a client stays quiet.
 	AdvisoryUnknownNeedsReason bool `json:"advisoryUnknownNeedsReason"`
-	// ReportsRepoPermissions is true when the forge sends the signed-in user's
-	// permissions with each repo it lists, so a repo that arrives without them
-	// is the forge's omission and says nothing about the user's role. False
-	// when the dashboard finds out by trying the endpoint instead. Deprecated
-	// in the API: still sent while the page seeds a flag from it.
-	ReportsRepoPermissions bool `json:"reportsRepoPermissions"`
 	// StatusPageURL is the forge's public status page, or empty when it has none.
 	StatusPageURL string `json:"statusPageUrl"`
 	// RateLimitModel names how the forge budgets requests.
@@ -139,7 +133,6 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AdvisorySource:             AdvisorySourceDependabot,
 		AdvisorySourceLabel:        "Dependabot",
 		AdvisoryUnknownNeedsReason: false,
-		ReportsRepoPermissions:     false,
 		StatusPageURL:              "https://www.githubstatus.com/",
 		RateLimitModel:             RateLimitGraphQLAndREST,
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
@@ -183,7 +176,6 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AdvisorySource:             AdvisorySourceOSV,
 		AdvisorySourceLabel:        "OSV",
 		AdvisoryUnknownNeedsReason: true,
-		ReportsRepoPermissions:     true,
 		StatusPageURL:              "",
 		RateLimitModel:             RateLimitRESTOnly,
 		RateLimitDocsURL:           "",
