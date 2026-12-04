@@ -177,6 +177,36 @@ to every App with an active webhook, so there is nothing to subscribe to.
   [Webhooks](webhooks.md).
 - **The App's own webhook.** The same applies if you turn it on.
 
+## Which app is used
+
+One app is in effect at a time:
+
+1. An app saved in the board, with its client secret, private key and webhook
+   secret stored encrypted with `ENCRYPTION_KEY`. They are write-only: no
+   response, log line or error returns them.
+2. Otherwise the app the server's `GITHUB_APP_*` variables describe.
+3. Otherwise none. No app is built in.
+
+`GET /api/v1/connections/github/app` reports which one applies (`saved` or
+`server`) and, for a saved app, the server's app it would fall back to.
+`DELETE` on the same path removes the saved app, so the server's applies
+again. Both need a browser session; a personal API token is refused. The board
+reads the app when it starts, so a change takes effect after a restart. Until
+then the status says `active: false` for a saved app, so `source` alone doesn't
+mean it is in use.
+
+Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
+Without one, saving fails and the message says what to set.
+
+### If the saved app can't be opened
+
+A saved app is sealed with the `ENCRYPTION_KEY` it was saved under. If that key
+is later changed or lost, the board can't open it. It doesn't refuse to start:
+it logs an error, ignores the saved app, and uses the server's variables or
+none. The status then reads `savedUnreadable: true`. To recover, either set the
+key the app was saved with back, or remove the saved app with `DELETE` on the
+same path and save it again.
+
 ## Which credential wins
 
 - An installation wins over a saved personal access token for reading and for
@@ -197,9 +227,9 @@ grant for your account, then removes everything the dashboard saved for GitHub:
 the token pair, every installation, a personal access token and the username.
 See [Disconnecting](accounts.md#disconnecting).
 
-It doesn't change the App's identity, which lives in the server variables, and it
-leaves the App installed on GitHub. To start over, disconnect, then connect and
-install again.
+It doesn't change the App's identity, which lives in the server variables or
+a saved app, and it leaves the App installed on GitHub. To start over,
+disconnect, then connect and install again.
 
 ## Rotate secrets
 
