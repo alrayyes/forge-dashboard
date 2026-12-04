@@ -142,30 +142,43 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 }
 
 // ForgetGitHubAppGrants removes what the saved App's owner granted it: the
-// linked GitHub account's token pair and every installation. None of it works
-// with another App. A pasted token, the username and the rest of the settings
-// stay. One transaction, so a failure leaves it all in place.
+// linked GitHub account's token pair, the client id it was granted to and every
+// installation. None of it works with another App. A pasted token, the
+// username and the rest of the settings stay. One transaction, so a failure
+// leaves it all in place.
 func (s *Store) ForgetGitHubAppGrants(ctx context.Context) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("settings: forget github app grants: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inWriteTx(ctx, "forget github app grants", func(tx *sql.Tx) error {
+		return forgetGitHubAppGrants(ctx, tx)
+	})
+}
 
-	for _, statement := range []string{
-		`DELETE FROM oauth_tokens WHERE forge = 'github'`,
-		`UPDATE settings SET github_app_installation_id = 0`,
-		`DELETE FROM github_app_installations`,
-		`DELETE FROM github_app_known_installations`,
-		`DELETE FROM github_app_listing`,
-	} {
-		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("settings: forget github app grants: %w", err)
+// DeleteGitHubAppAndGrants forgets the saved App and what it granted in one
+// transaction. Revoke the sign-in at GitHub first: this drops the token.
+func (s *Store) DeleteGitHubAppAndGrants(ctx context.Context) error {
+	return s.inWriteTx(ctx, "delete github app and its grants", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`); err != nil {
+			return err //nolint:wrapcheck // inWriteTx names the step
 		}
-	}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("settings: forget github app grants: %w", err)
+		return forgetGitHubAppGrants(ctx, tx)
+	})
+}
+
+func forgetGitHubAppGrants(ctx context.Context, tx *sql.Tx) error {
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM oauth_tokens WHERE forge = 'github'`, nil},
+		{`DELETE FROM oauth_clients WHERE forge = 'github'`, nil},
+		{`UPDATE settings SET github_app_installation_id = 0, updated_at = ?`, []any{time.Now().UTC()}},
+		{`DELETE FROM github_app_installations`, nil},
+		{`DELETE FROM github_app_known_installations`, nil},
+		{`DELETE FROM github_app_listing`, nil},
+	} {
+		if _, err := tx.ExecContext(ctx, statement.sql, statement.args...); err != nil {
+			return err //nolint:wrapcheck // inWriteTx names the step
+		}
 	}
 
 	return nil
