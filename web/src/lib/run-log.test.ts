@@ -12,6 +12,7 @@ import {
   type LogResult,
   lineCopyText,
   loadRunLog,
+  logAvailabilityOf,
   logSource,
   logToCopy,
   logUrl,
@@ -687,8 +688,29 @@ describe('checkControl on a running job', () => {
     }
   });
 
+  test('a token the page does not recognise reads as unknown, never as no', () => {
+    for (const logAvailable of ['false', 'off', '', 'No', 7, null]) {
+      expect(
+        checkControl({ ...running, logAvailable } as never, repo),
+        String(logAvailable),
+      ).toBe('output');
+    }
+  });
+
   test('no repository names no log, so the job is a plain link', () => {
     expect(checkControl(running, undefined)).toBe('link');
+  });
+});
+
+describe('logAvailabilityOf', () => {
+  test('passes the two known answers and calls anything else unknown', () => {
+    expect(logAvailabilityOf({ logAvailable: 'yes' })).toBe('yes');
+    expect(logAvailabilityOf({ logAvailable: 'no' })).toBe('no');
+    expect(logAvailabilityOf({ logAvailable: 'unknown' })).toBe('unknown');
+    expect(logAvailabilityOf({})).toBe('unknown');
+    expect(logAvailabilityOf({ logAvailable: 'maybe' as never })).toBe(
+      'unknown',
+    );
   });
 });
 

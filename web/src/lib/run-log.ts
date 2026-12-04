@@ -257,13 +257,26 @@ export function outputToggleName(
     : outputToggleLabel(shown, excerptVisible);
 }
 
+// Whether a check's log can be read now, from what the server sent. The one
+// place that reads the token: a token this page doesn't recognise, or none, is
+// unknown, which is never worded as "no log" (#5236, #5762).
+export function logAvailabilityOf(
+  check: Pick<Check, 'logAvailable'>,
+): 'yes' | 'no' | 'unknown' {
+  const token: unknown = check.logAvailable;
+  if (token === 'yes') return 'yes';
+  if (token === 'no') return 'no';
+
+  return 'unknown';
+}
+
 // Whether a running job's output can't be read yet: only when the server says
-// so. A log it doesn't know about reads like an available one (#5236).
+// so. A log it doesn't know about reads like an available one.
 function runningWithoutLog(
   state: string,
   check: Pick<Check, 'logAvailable'>,
 ): boolean {
-  return state === 'running' && check.logAvailable === 'no';
+  return state === 'running' && logAvailabilityOf(check) === 'no';
 }
 
 export function checkControl(
