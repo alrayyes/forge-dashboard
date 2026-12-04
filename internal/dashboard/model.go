@@ -663,6 +663,10 @@ type ForgeHealth struct {
 	// (no webhook path configured).
 	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
 	RateLimitREST    *RateLimit `json:"rateLimitREST,omitempty"`
+	// RateLimits is the same two budgets as a named list. It is never set by
+	// hand: MarshalJSON fills it from the two fields above, so it is only
+	// here to put it in the tool schemas.
+	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
 	// DependabotCommandsBlocked, when non-empty, is why a "@dependabot"
 	// comment sent through this forge's credential would be refused
 	// (#666): Dependabot ignores GitHub Apps. The frontend locks the
