@@ -383,7 +383,7 @@
     formatTime,
     onTimezoneChange,
   } from "#lib/time.svelte.js";
-  import { createWebMCPTools } from "#lib/webmcp-tools.js";
+  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button, whoami) —
@@ -10332,18 +10332,15 @@
     // tool. Calling it also syncs the visible UI (applySnapshot), so an
     // agent and the person watching the page never see it disagree —
     // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    if (document.modelContext) {
-      const { modelContext } = document;
-      const tools = createWebMCPTools({
+    registerWebMCPTools(
+      {
         getDashboard: () => feed.read(),
         onSessionExpired() {
           window.location.href = "/login.html";
         },
-      });
-      for (const { operationId: _operationId, ...tool } of tools) {
-        modelContext.registerTool(tool);
-      }
-    }
+      },
+      document.modelContext,
+    );
 
     // A saved choice that arrives after the first fetch (the server's copy
     // beating a stale cookie) needs the data and the stream redone.
