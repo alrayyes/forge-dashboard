@@ -78,6 +78,7 @@ const prLink = {
   ci: 'success',
   checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 };
 
 async function open(

@@ -102,7 +102,7 @@ test('keeps every part in its place, with the board appending last', () => {
   const { cell, waitSlot, bar } = draw({
     item: {
       ...item,
-      awaitingWorkflowApproval: true,
+      runAwaitingApproval: 'waiting',
       autoMerge: { state: 'stopped', message: 'the forge gave up.' },
     },
     armed: true,
@@ -140,7 +140,7 @@ test('links out to the checks page while a run waits for approval', () => {
     item: {
       forge: 'github',
       url: 'https://example.com/pull/7//',
-      awaitingWorkflowApproval: true,
+      runAwaitingApproval: 'waiting',
     },
   });
 
@@ -163,11 +163,11 @@ test('links out to the checks page while a run waits for approval', () => {
   expect(link.textContent).toBe('Approve on GitHub');
 });
 
-test.each([null, undefined, false])(
-  'draws no approve link when awaiting approval is %s',
+test.each([null, undefined, 'not_waiting', 'unknown', 'yes'] as const)(
+  'draws no approve link when the run answer is %s',
   (waiting) => {
     const { cell } = draw({
-      item: { ...item, awaitingWorkflowApproval: waiting },
+      item: { ...item, runAwaitingApproval: waiting },
     });
 
     expect(cell.querySelector('a')).toBeNull();
@@ -283,7 +283,7 @@ test('the comment pill alone makes the slot', () => {
 test('brings its own look', async () => {
   await page.viewport(1280, 800);
   const { cell, waitSlot, bar } = draw({
-    item: { ...item, awaitingWorkflowApproval: true },
+    item: { ...item, runAwaitingApproval: 'waiting' },
     actions: true,
     merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
   });

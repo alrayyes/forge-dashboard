@@ -197,6 +197,7 @@ test.describe('on a phone (#4756)', () => {
       ci: 'pending',
       checks: { passed: 3, running: 2, waiting: 0, failed: 1 },
       awaitingWorkflowApproval: false,
+      runAwaitingApproval: 'not_waiting',
     };
     await serve(page, {
       issues: [

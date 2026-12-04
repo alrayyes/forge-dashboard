@@ -35,6 +35,7 @@ const linked = (number: number, over: Record<string, unknown> = {}) => ({
   ci: 'none',
   checks: none,
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
   ...over,
 });
 

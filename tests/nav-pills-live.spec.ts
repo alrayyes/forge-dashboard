@@ -147,6 +147,7 @@ test.describe('menu pills follow live CI (#5123)', () => {
               ci: 'success',
               checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
               awaitingWorkflowApproval: false,
+              runAwaitingApproval: 'not_waiting',
             },
           ],
         },

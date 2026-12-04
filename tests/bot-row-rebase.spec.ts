@@ -111,6 +111,7 @@ test('a behind bot pull request waiting for workflow approval has its rebase and
       author: 'dependabot[bot]',
       ci: 'failure',
       awaitingWorkflowApproval: true,
+      runAwaitingApproval: 'waiting',
       // What the server answers for this state (pinned in its Go tests).
       allowedActions: [
         { action: 'merge', blocked: approval },

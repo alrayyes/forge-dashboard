@@ -45,6 +45,7 @@ const linked = (number: number) => ({
   ci: 'pending',
   checks: { passed: 1, running: 1, waiting: 0, failed: 0 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 });
 
 const issue = (number: number, prNumber: number) => ({

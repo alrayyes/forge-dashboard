@@ -32,6 +32,7 @@ const mentioning = (number: number) => ({
   ci: 'success',
   checks: { ...none, passed: 3 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 });
 
 const pullRequest = (number: number, mentionsIssues: unknown[]) => ({

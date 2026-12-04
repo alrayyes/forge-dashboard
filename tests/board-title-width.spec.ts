@@ -21,6 +21,7 @@ const linked = {
   ci: 'success',
   checks: { passed: 24, running: 0, waiting: 0, failed: 0 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 };
 
 const ISSUES = [
