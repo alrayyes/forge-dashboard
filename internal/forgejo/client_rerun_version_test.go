@@ -169,6 +169,8 @@ func TestRerunFailedChecks_OnForgejo16_SaysSoAndPostsNothing(t *testing.T) {
 	require.True(t, ok, "want a ClientError, got %v", err)
 	assert.Equal(t, dashboard.ForgeErrorConflict, clientErr.Kind)
 	assert.Equal(t, noRerunReason, dashboard.ForgeMessage(err))
+	_, unsupported := errors.AsType[*dashboard.RerunUnsupportedError](err)
+	assert.True(t, unsupported, "the refusal is marked, so it answers rerun_unsupported")
 	assert.Empty(t, s.rerunsSeen())
 }
 

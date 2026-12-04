@@ -16,7 +16,13 @@ const now = new Date().toISOString();
 const ROWS = [
   { name: 'failed-job', ...factsOf('failure'), url: run, jobId: 1 },
   { name: 'passed-job', ...factsOf('success'), url: run, jobId: 2 },
-  { name: 'running-job', ...factsOf('running'), url: run, jobId: 3 },
+  {
+    name: 'running-job',
+    ...factsOf('running'),
+    url: run,
+    jobId: 3,
+    logAvailable: 'no',
+  },
   { name: 'queued-job', ...factsOf('queued'), url: run, jobId: 4 },
   { name: 'external-check', ...factsOf('success'), url: `${run}/x` },
   { name: 'held-job', ...factsOf('awaiting_approval'), url: run },

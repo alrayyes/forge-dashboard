@@ -55,7 +55,8 @@ type imports are erased. A change to `api/` runs the web checks.
   "/" key for the title search (`title-search-shortcut.ts`), then the document
   click and Escape handlers that close the Recreate menu and an armed confirm
   step (`dismiss-handlers.ts`), then the pause on an armed step's countdown
-  while the pointer or focus is on it (`confirm-pause.ts`). The name is gone
+  while the pointer or focus is on it (`confirm-pause.ts`), then the loop the
+  header's bulk actions share (`bulk-run.ts`). The name is gone
   when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,

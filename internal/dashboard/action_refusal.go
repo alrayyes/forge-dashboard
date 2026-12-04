@@ -54,7 +54,13 @@ const (
 	// ActionNotReopenable: the forge won't reopen a closed pull request,
 	// usually because its head branch was deleted or rewritten since.
 	ActionNotReopenable ActionCode = "not_reopenable"
-	ActionUnknown       ActionCode = "unknown"
+	// ActionDependabotUnavailable: the forge's credential can't send
+	// Dependabot commands (a GitHub App with no personal token saved).
+	ActionDependabotUnavailable ActionCode = "dependabot_unavailable"
+	// ActionRerunUnsupported: the forge has no route to rerun checks (a
+	// Forgejo older than version 17).
+	ActionRerunUnsupported ActionCode = "rerun_unsupported"
+	ActionUnknown          ActionCode = "unknown"
 )
 
 // ActionRefusal is the classified outcome of a refused action. Message is
@@ -201,7 +207,17 @@ func endSentence(msg string) string {
 	return msg + "."
 }
 
+// RerunUnsupportedError marks a rerun refused because the forge has no way to
+// do it, so the refusal answers ActionRerunUnsupported, the code the board
+// lists the action blocked with. Reason is the sentence a person reads.
+type RerunUnsupportedError struct{ Reason string }
+
+func (e *RerunUnsupportedError) Error() string { return e.Reason }
+
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
+	if unsupported, ok := errors.AsType[*RerunUnsupportedError](actionErr); ok {
+		return ActionRefusal{Code: ActionRerunUnsupported, Message: unsupported.Reason}
+	}
 	// A rate limit comes first: it needs no re-read, and a re-read under it
 	// would be limited too.
 	if r, ok := refusalFromKind(actionErr); ok && r.Code == ActionRateLimited {

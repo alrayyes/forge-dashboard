@@ -70,7 +70,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
   only that list, not `rateLimitModel` or the capability's docs link.
   `rateLimitGraphQL` and `rateLimitREST` stay in the API, deprecated, until a
-  later change removes them.
+  later change removes them. The GraphQL budget also carries `pollCost`:
+  `known` with the points the last call was charged, or `unknown` when no cost
+  was read, never zero points. The forge-API stats `budgets` list the same
+  `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
@@ -222,7 +225,10 @@ One Go binary serves all of it. `web/` builds to static files that
   from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
-  never reaches the browser.
+  never reaches the browser. The GitHub App in effect is the one saved in the
+  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
+  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
+  start-up and `GET /api/v1/connections/github/app` reports which.
 
 ## Where logic lives
 
@@ -547,6 +553,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   while the pointer is over the group or keyboard focus is in it
   (`watchConfirmPause`). It takes the document and the page's functions, and
   returns `read`, which the page calls after the rows are redrawn.
+  `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
+  (rebase all, update all and rerun all): `runBulk` asks for one row at
+  a time, skips a row asked for since the run began, and counts the rest, and
+  `createBulkRun` is the progress each button reads. The page passes the send
+  and the redraw. The buttons and their confirm steps are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 
