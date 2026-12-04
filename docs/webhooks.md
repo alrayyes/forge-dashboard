@@ -162,7 +162,9 @@ answer the dashboard had cached for it, so the refresh reads it again.
 
 A repository that's renamed, transferred, deleted, or moved in or out of the
 archive refreshes everything instead of the one repository, because only a
-refresh of the whole list takes the old row off the board. It waits as other
+refresh of the whole list takes the old row off the board. GitHub's delivery
+also becomes a repository fact, which reaches every row of that repository and
+shows nothing yet. It waits as other
 deliveries do, then runs as the scheduled refresh does: it may skip repositories
 that haven't changed, and it leaves a forge at its
 [reserve](rate-limits.md#a-reserve-for-your-own-actions) alone. It isn't queued
@@ -304,7 +306,17 @@ refresh, the CI-status poll, the refresh button and anything you do on a pull
 request run at once. A delivery that arrives while a refresh of the same repo
 is running is not lost; it causes exactly one more refresh when the running one
 finishes. A delivery with no repository (the "ping") falls back to a full
-refresh straight away. If the dashboard shuts down during the wait, or your account's
+refresh straight away.
+
+A delivery that names one pull request, or the default branch, fetches only that:
+the pull request through the same batched request the CI-status poll uses, and the
+branch's own row. The issues a pull request links need nothing, since their rows
+hold none of its data. A delivery the dashboard can't tie to a row it already
+holds (an issue, a comment on one, a repository change, a pull request not on
+the board yet or reopened, any delivery on Forgejo that concerns a pull request)
+refreshes the whole repository, as before. A targeted fetch that fails
+removes nothing and has the whole repository refreshed in its place, after the
+same wait. If the dashboard shuts down during the wait, or your account's
 connection is replaced (you save new credentials) or removed, the pending
 refresh is dropped, and the next scheduled refresh picks the change up.
 
@@ -320,15 +332,16 @@ repository. The exception is the full refresh for a
 archive](#deliveries-that-fetch-nothing): it isn't retried at the reserve.
 
 A `pull_request` delivery whose action is `closed` also takes that pull
-request off the board before the refresh runs (merged or not). GitHub can go
-on listing a pull request it just merged as open for a few seconds, and a
-refresh that fails lists nothing, so the delivery itself is trusted. The
-pull request stays off until a refresh that started after the delivery and read
-its repository no longer lists it, or two minutes pass, and a `reopened`
-delivery puts it back at once. A slow refresh left running counts as such a
-refresh when it started after the delivery. While one is still running, no other
-refresh ends the hold early. A slow refresh left running since before the
-delivery doesn't put the pull request back either, even if it answers after the
+request off the board before the refresh runs (merged or not). So does a
+delivery that closes, deletes or transfers an issue, for the issue. GitHub
+can go on listing a pull request it just merged as open for a few seconds, and
+a refresh that fails lists nothing, so the delivery itself is
+trusted. The pull request or issue stays off until a refresh that started after
+the delivery and read its repository no longer lists it, or two minutes pass,
+and a `reopened` delivery puts it back at once. A slow refresh left running
+counts as such a refresh when it started after the delivery. While one is still
+running, no other refresh ends the hold early. A slow refresh left running since
+before the delivery doesn't put it back either, even if it answers after the
 two minutes.
 
 ## What the dashboard checks on its own

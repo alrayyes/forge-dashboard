@@ -1,5 +1,26 @@
 # Changelog
 
+## [9.158.0](https://github.com/alrayyes/forge-dashboard/compare/v9.157.0...v9.158.0) (2026-12-04)
+
+
+### Features
+
+* **github:** report a repository delivery as a fact ([#5701](https://github.com/alrayyes/forge-dashboard/issues/5701)) ([d185256](https://github.com/alrayyes/forge-dashboard/commit/d185256782fe93b007e37a7b86517f1458c9fa26))
+
+## [9.157.0](https://github.com/alrayyes/forge-dashboard/compare/v9.156.0...v9.157.0) (2026-12-04)
+
+
+### Features
+
+* fetch only the items a webhook delivery names ([#5688](https://github.com/alrayyes/forge-dashboard/issues/5688)) ([aba16f1](https://github.com/alrayyes/forge-dashboard/commit/aba16f14bffa16883537df56153fc08a7a1fd8d5))
+
+## [9.156.0](https://github.com/alrayyes/forge-dashboard/compare/v9.155.3...v9.156.0) (2026-12-04)
+
+
+### Features
+
+* update pull request and issue rows from their delivery ([#5686](https://github.com/alrayyes/forge-dashboard/issues/5686)) ([3669b8b](https://github.com/alrayyes/forge-dashboard/commit/3669b8b8b29bfe364ee452266fccc990bf2959b5))
+
 ## [9.155.3](https://github.com/alrayyes/forge-dashboard/compare/v9.155.2...v9.155.3) (2026-12-04)
 
 

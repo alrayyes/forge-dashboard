@@ -23,7 +23,7 @@ func TestWebhookChange(t *testing.T) {
 	draft.UnlistedTag = "v2"
 	fork := change(fact(dashboard.FactCheck, "", sha))
 	fork.Unfiltered = true
-	relisted := change()
+	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
 	run := func(status, conclusion, head string) string {
 		return `{"action":"x","workflow_run":{"status":"` + status + `","conclusion":"` + conclusion + `","head_sha":"` + sha +
@@ -75,10 +75,16 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 	t.Parallel()
 
 	for _, body := range []string{
-		`{"action":"synchronize","pull_request":{"number":1},"before":"1","after":"2","repository":{"full_name":"o/r"}}`,
+		`{"action":"submitted","pull_request":{"number":1},"review":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"resolved","pull_request":{"number":1},"thread":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"pinned","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"opened","pull_request":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"somethingnew","pull_request":{"number":1},"repository":{"full_name":"o/r"}}`,
+		`{"action":"somethingnew","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"created","check_run":{"head_sha":"aaaaaaa"},"repository":{"full_name":"o/r"}}`,
 		`{"action":"edited","repository":{"full_name":"o/r"}}`,
-		`{"action":"transferred","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
 		// Other subjects share a repository delivery's action names.
@@ -93,5 +99,54 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 		_, ok := github.WebhookChange([]byte(body))
 
 		assert.False(t, ok, body)
+	}
+}
+
+// A pull request or an issue change names its number, and what it did to the
+// row. The delivery says nothing else the board may take as fact.
+func TestWebhookChange_PullRequestsAndIssues(t *testing.T) {
+	t.Parallel()
+
+	const repo = `"repository":{"full_name":"o/r","default_branch":"main"}`
+	pull := func(action, merged string) string {
+		return `{"action":"` + action + `","pull_request":{"number":4` + merged + `},` + repo + `}`
+	}
+	issue := func(action string) string {
+		return `{"action":"` + action + `","issue":{"number":3},` + repo + `}`
+	}
+	want := func(kind dashboard.FactKind, number int) dashboard.RepoChange {
+		return dashboard.RepoChange{
+			Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
+			Facts: []dashboard.Fact{{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number}},
+		}
+	}
+
+	cases := map[string]struct {
+		body string
+		want dashboard.RepoChange
+	}{
+		"pull request opened":      {pull("opened", ""), want(dashboard.FactPullRequestChanged, 4)},
+		"pull request pushed to":   {pull("synchronize", ""), want(dashboard.FactPullRequestChanged, 4)},
+		"pull request labeled":     {pull("labeled", ""), want(dashboard.FactPullRequestChanged, 4)},
+		"pull request merged":      {pull("closed", `,"merged":true`), want(dashboard.FactPullRequestMerged, 4)},
+		"pull request not merged":  {pull("closed", `,"merged":false`), want(dashboard.FactPullRequestClosed, 4)},
+		"closed, merge not stated": {pull("closed", ""), want(dashboard.FactPullRequestMerged, 4)},
+		"pull request reopened":    {pull("reopened", ""), want(dashboard.FactPullRequestReopened, 4)},
+		"issue opened":             {issue("opened"), want(dashboard.FactIssueChanged, 3)},
+		"issue labeled":            {issue("labeled"), want(dashboard.FactIssueChanged, 3)},
+		"issue edited":             {issue("edited"), want(dashboard.FactIssueChanged, 3)},
+		"issue closed":             {issue("closed"), want(dashboard.FactIssueClosed, 3)},
+		"issue deleted":            {issue("deleted"), want(dashboard.FactIssueClosed, 3)},
+		"issue transferred":        {issue("transferred"), want(dashboard.FactIssueClosed, 3)},
+		"issue reopened":           {issue("reopened"), want(dashboard.FactIssueReopened, 3)},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := github.WebhookChange([]byte(tc.body))
+
+			assert.True(t, ok)
+			assert.Equal(t, tc.want, got)
+		})
 	}
 }
