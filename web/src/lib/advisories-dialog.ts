@@ -1,10 +1,18 @@
 import type { Query, Schema } from './data/api.js';
-import { advisoryFactsOf, forgeLabelOf, ownOf } from './forges';
 import {
-  ADVISORY_WORDS_BY_SOURCE,
+  advisoryFactsOf,
+  advisorySourceLabelOf,
+  forgeLabelOf,
+  ownOf,
+} from './forges';
+import {
   type Advisories,
+  type AdvisoryWords,
   advisoryPill,
+  advisoryWordsFor,
   ago,
+  NEUTRAL_ADVISORY_WORDS,
+  sourceNameOr,
 } from './main-branches';
 
 // Pure helpers for the advisories dialog: the shapes the endpoint returns,
@@ -152,27 +160,28 @@ export async function readAdvisoryList(
 
 // The words that differ by where a list's advisories come from: Dependabot
 // alerts, OSV matches against lock files, or a source this page has no words
-// for. Keyed by the advisory source, never by the forge's name.
-const WORDS_BY_SOURCE: Record<string, ReturnType<typeof neutralWords>> = {
-  osv: {
-    linkName: 'OSV',
+// for. Keyed by the advisory source, never by the forge's name. The source's own
+// name is the one the server sent, so it is passed in, not written here.
+type SourceWords = ReturnType<typeof neutralWords>;
+const WORDS_BY_SOURCE: Record<string, (sourceLabel: string) => SourceWords> = {
+  osv: (sourceLabel) => ({
+    linkName: sourceLabel || 'the advisory',
     foundIn: 'Found in',
     fileLabel: 'Lock file',
     dateWord: 'Published',
     // OSV lists a fix per branch, so these are the versions that fix it
     // somewhere, not only on the installed version's branch.
     patchedLabel: 'Fixed in',
-    empty:
-      'No known advisories. OSV lists none for the packages in this repository’s lock files.',
-  },
-  dependabot: {
+    empty: `No known advisories. ${sourceNameOr(sourceLabel)} lists none for the packages in this repository’s lock files.`,
+  }),
+  dependabot: () => ({
     linkName: 'GitHub',
     foundIn: 'Detected in',
     fileLabel: 'Detected in',
     dateWord: 'Opened',
     patchedLabel: 'Patched in',
     empty: 'No open advisories. Dependabot reports none for this repository.',
-  },
+  }),
 };
 
 function neutralWords() {
@@ -188,40 +197,51 @@ function neutralWords() {
 
 export function forgeWords(forge: string) {
   const source = advisoryFactsOf(forge)?.source ?? '';
-  return ownOf(WORDS_BY_SOURCE, source) ?? neutralWords();
+  const words = ownOf(WORDS_BY_SOURCE, source);
+  return words ? words(advisorySourceLabelOf(forge)) : neutralWords();
 }
 
-const OSV_UNREADABLE: Record<string, string> = {
-  not_enabled:
-    'Advisories are switched off for Forgejo repositories. Set OSV_ADVISORIES=on to check lock files against OSV; the package names and versions in them are sent to api.osv.dev.',
-  failed:
-    'OSV could not be reached, the forge did not answer, or a lock file could not be read or is over 8 megabytes. Try again in a moment.',
-  too_many:
-    'A lock file lists more packages, or the repository matches more advisories, than the dashboard reads in one go.',
+// Why a list could not be read, in the words of the source it came from. A
+// reason the source has no sentence for gets its `otherwise`.
+const UNREADABLE_BY_SOURCE: Record<
+  string,
+  {
+    reasons: Record<string, (sourceLabel: string) => string>;
+    otherwise: string;
+  }
+> = {
+  osv: {
+    otherwise:
+      'The dashboard found no lock file it reads on the default branch, so nothing was checked.',
+    reasons: {
+      not_enabled: () =>
+        'Advisories are switched off for Forgejo repositories. Set OSV_ADVISORIES=on to check lock files against OSV; the package names and versions in them are sent to api.osv.dev.',
+      failed: (s) =>
+        `${sourceNameOr(s)} could not be reached, the forge did not answer, or a lock file could not be read or is over 8 megabytes. Try again in a moment.`,
+      too_many: () =>
+        'A lock file lists more packages, or the repository matches more advisories, than the dashboard reads in one go.',
+    },
+  },
 };
 
-// Why a list could not be read, in the words of the source it came from.
 export function unreadableText(
   forge: string,
   reason: string | undefined,
 ): string {
   const source = advisoryFactsOf(forge)?.source;
-  if (source === 'osv') {
-    return (
-      (reason && ownOf(OSV_UNREADABLE, reason)) ||
-      'The dashboard found no lock file it reads on the default branch, so nothing was checked.'
-    );
+  const sourceLabel = advisorySourceLabelOf(forge);
+  const own = source ? ownOf(UNREADABLE_BY_SOURCE, source) : undefined;
+  if (own) {
+    const text = reason ? ownOf(own.reasons, reason) : undefined;
+    return text ? text(sourceLabel) : own.otherwise;
   }
-  if (source === 'dependabot') {
-    const label = forgeLabelOf(forge);
-    const known = ADVISORY_WORDS_BY_SOURCE.dependabot.reasons as Record<
-      string,
-      (label: string) => string
-    >;
-    const words = reason ? ownOf(known, reason) : undefined;
-    return words ? words(label) : `${label} did not answer the read.`;
-  }
-  return 'The forge did not answer the read.';
+  const words = advisoryWordsFor(forge);
+  const known = words.reasons as Record<string, AdvisoryWords>;
+  const said = reason ? ownOf(known, reason) : undefined;
+  if (said) return said(forgeLabelOf(forge), sourceLabel);
+  return words === NEUTRAL_ADVISORY_WORDS
+    ? 'The forge did not answer the read.'
+    : `${forgeLabelOf(forge)} did not answer the read.`;
 }
 
 // Whether two reads say the same thing. The read time and the failed flag are

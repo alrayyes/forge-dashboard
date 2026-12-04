@@ -56,7 +56,9 @@ One Go binary serves all of it. `web/` builds to static files that
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it, and the mark the same way. `Forge.Valid()` and
+  from it, and the mark the same way. The advisory pages name the source
+  with `advisorySourceLabel` and compare it with no literal; an empty label
+  shows no name and is never read as no advisories. `Forge.Valid()` and
   `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means

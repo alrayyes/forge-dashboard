@@ -9,6 +9,7 @@ import type { Retyped, Schema } from './data/api.js';
 import type { ForgeHealthEntry } from './forge-lock';
 import {
   advisoryFactsOf,
+  advisorySourceLabelOf,
   forgeIds,
   forgeLabelOf,
   isKnownForge,
@@ -643,14 +644,27 @@ export type AdvisoryNoticeReason = Exclude<AdvisoryReason, 'not_enabled'>;
 // capabilities name (advisorySource), never by the forge's own name. A forge
 // whose source has no entry gets NEUTRAL_ADVISORY_WORDS, so it never reads like
 // GitHub.
+export type AdvisoryWords = (
+  forgeLabel: string,
+  sourceLabel?: string,
+) => string;
+
+// How a sentence names the source when the server did not say which it is.
+export const sourceNameOr = (sourceLabel?: string) =>
+  sourceLabel || 'The advisory source';
+
 export type AdvisorySourceWords = {
   // The notice's data-testid.
   testId: string;
   // What the notice says for a cause. Whether the owner has anything to do
   // differs by cause: a rate limit clears by itself, a refusal needs a token.
-  reasons: Partial<Record<AdvisoryNoticeReason, (label: string) => string>>;
+  // Each takes the forge's name, then the source's name as the server sent it.
+  reasons: Partial<Record<AdvisoryNoticeReason, AdvisoryWords>>;
   // Said when the rows share no cause, or the cause has no sentence above.
-  fallback: (label: string) => string;
+  fallback: AdvisoryWords;
+  // The hover hint on an unreadable row's cue, by cause. A cause without one
+  // keeps the plain label.
+  rowHints: Partial<Record<AdvisoryNoticeReason, string>>;
   // Says how a permission is granted, for the causes a grant fixes.
   grantNote: string | null;
   // The page that explains the notice, or null for none.
@@ -666,6 +680,7 @@ export const NEUTRAL_ADVISORY_WORDS: AdvisorySourceWords = {
   testId: 'other-advisories-notice',
   reasons: {},
   fallback: () => 'The forge did not answer the read.',
+  rowHints: {},
   grantNote: null,
   help: null,
   dialogNeedsUrl: true,
@@ -695,19 +710,24 @@ export const ADVISORY_WORDS_BY_SOURCE: Record<string, AdvisorySourceWords> = {
       href: `${MAIN_BRANCHES_DOC}#when-advisories-cant-be-read`,
       text: () => 'How to grant it',
     },
+    rowHints: {},
     dialogNeedsUrl: true,
   },
   // OSV over the lock files: no permission to grant.
   osv: {
     testId: 'forgejo-advisories-notice',
     reasons: {
-      failed: () =>
-        'OSV could not be reached, or a lock file could not be read or is over 8 megabytes. The dashboard tries again shortly.',
+      failed: (_forge, source) =>
+        `${sourceNameOr(source)} could not be reached, or a lock file could not be read or is over 8 megabytes. The dashboard tries again shortly.`,
       too_many: () =>
         'A lock file lists more packages, or a repository matches more advisories, than the dashboard reads in one go, so it shows no count rather than a short one.',
     },
-    fallback: () =>
-      'OSV may be unreachable, or a lock file could not be read, was over 8 megabytes or lists too many packages.',
+    fallback: (_forge, source) =>
+      `${sourceNameOr(source)} may be unreachable, or a lock file could not be read, was over 8 megabytes or lists too many packages.`,
+    rowHints: {
+      failed: 'Advisories unknown: the read failed',
+      too_many: 'Advisories unknown: too much to read',
+    },
     grantNote: null,
     help: {
       href: `${MAIN_BRANCHES_DOC}#forgejo-advisories`,
@@ -734,13 +754,10 @@ export function advisoryReasonText(
   reason: string,
 ): string | undefined {
   const words = ownOf(
-    advisoryWordsFor(forge).reasons as Record<
-      string,
-      (label: string) => string
-    >,
+    advisoryWordsFor(forge).reasons as Record<string, AdvisoryWords>,
     reason,
   );
-  return words?.(forgeLabelOf(forge));
+  return words?.(forgeLabelOf(forge), advisorySourceLabelOf(forge));
 }
 
 // Whether the row's pill opens the advisories dialog on this page.
@@ -754,12 +771,9 @@ export function advisoryPillOpensDialog(
 
 // The hover hint on one unreadable row's cue. GitHub rows keep the plain label.
 export function advisoryRowHint(b: MainBranch): string {
-  if (advisoryFactsOf(b.forge)?.source === 'osv') {
-    const r = b.advisories?.reason;
-    if (r === 'failed') return 'Advisories unknown: the read failed';
-    if (r === 'too_many') return 'Advisories unknown: too much to read';
-  }
-  return 'Advisories unknown';
+  const hints = advisoryWordsFor(b.forge).rowHints as Record<string, string>;
+  const r = b.advisories?.reason;
+  return (r && ownOf(hints, r)) || 'Advisories unknown';
 }
 
 // Only a refusal or switched-off alerts are fixed with the permission steps.

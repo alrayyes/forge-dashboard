@@ -26,6 +26,7 @@ const unlabelled = (forge: string, over: Record<string, unknown> = {}) =>
       label: '',
       badgeTone: 'unknown',
       advisorySource: 'dependabot',
+      advisorySourceLabel: 'Dependabot',
     },
     ...over,
   });
