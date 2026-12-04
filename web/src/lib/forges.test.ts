@@ -60,10 +60,12 @@ describe('advisoryFactsOf', () => {
   test('the shipped forges answer before any read', () => {
     expect(advisoryFactsOf('github')).toEqual({
       source: 'dependabot',
+      label: 'Dependabot',
       unknownNeedsReason: false,
     });
     expect(advisoryFactsOf('forgejo')).toEqual({
       source: 'osv',
+      label: 'OSV',
       unknownNeedsReason: true,
     });
   });
@@ -75,6 +77,7 @@ describe('advisoryFactsOf', () => {
         capabilities: {
           label: 'Gitea',
           advisorySource: 'osv',
+          advisorySourceLabel: 'Open Source Vulnerabilities',
           advisoryUnknownNeedsReason: true,
         },
       },
@@ -82,8 +85,20 @@ describe('advisoryFactsOf', () => {
 
     expect(advisoryFactsOf('gitea')).toEqual({
       source: 'osv',
+      label: 'Open Source Vulnerabilities',
       unknownNeedsReason: true,
     });
+  });
+
+  test('a source the server sent no name for has an empty label, never a guessed one', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: { label: 'Gitea', advisorySource: 'osv' },
+      },
+    ]);
+
+    expect(advisoryFactsOf('gitea')?.label).toBe('');
   });
 
   test('a forge nobody described has no facts, so no default is guessed', () => {
@@ -122,6 +137,7 @@ describe('forgeCan', () => {
       );
       expect(advisoryFactsOf(forge)).toEqual({
         source: caps.advisorySource as string,
+        label: caps.advisorySourceLabel as string,
         unknownNeedsReason: caps.advisoryUnknownNeedsReason as boolean,
       });
       const prefix = caps.signedAttachmentPrefix as string;

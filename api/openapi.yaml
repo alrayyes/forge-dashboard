@@ -7264,11 +7264,9 @@ components:
         values here, so a client that reads these needs no change for it.
       required:
         - autoMergeHeldByApp
-        - checksViaWebhook
         - servesRunningLog
         - serverLogExcerpts
         - approvalGatedRuns
-        - dependabotCommands
         - advisorySource
         - advisorySourceLabel
         - advisoryUnknownNeedsReason
@@ -7291,12 +7289,6 @@ components:
             True when this app holds an armed auto-merge and merges the pull
             request itself once its checks pass. False when the forge holds it
             and merges on its own.
-        checksViaWebhook:
-          type: boolean
-          description: >-
-            True when the forge reports check results by webhook, so a pending
-            run is polled only when no event arrived. False when results are
-            found by polling.
         servesRunningLog:
           type: boolean
           description: True when a job's log can be read while the job runs.
@@ -7308,9 +7300,6 @@ components:
         approvalGatedRuns:
           type: boolean
           description: True when a run can be held until a person approves it.
-        dependabotCommands:
-          type: boolean
-          description: True when a `@dependabot` comment does anything on this forge.
         advisorySource:
           type: string
           description: >-
@@ -7336,8 +7325,10 @@ components:
             read.
         reportsRepoPermissions:
           type: boolean
+          deprecated: true
           description: >-
-            True when the forge sends the signed-in user's permissions with
+            Deprecated: no client should read it, and a later release removes
+            it. True when the forge sends the signed-in user's permissions with
             each repo it lists, so a repo that arrives without them is the
             forge's omission and says nothing about the user's role. False
             when the dashboard finds out by trying the endpoint instead.
@@ -9200,15 +9191,16 @@ components:
 
     ApprovalWait:
       type: string
-      enum: [yes, no, unknown]
+      enum: [waiting, not_waiting, unknown]
       description: |
         Whether a workflow run on a pull request's head commit waits for
-        someone to approve it. "yes" and "no" are answers; "unknown" is no
-        answer (the forge's rollup was of an earlier commit, or was not
-        read), and a client must show it as neither waiting nor approved.
-        Always present. Forgejo has no such state and says "no". The server
-        sends no text: the client words it. `awaitingWorkflowApproval` is the
-        older boolean and reads false for "unknown".
+        someone to approve it. "waiting" and "not_waiting" are answers;
+        "unknown" is no answer (the forge's rollup was of an earlier commit,
+        or was not read), and a client must show it as neither waiting nor
+        approved. Always present. Forgejo has no such state and says
+        "not_waiting". The server sends no text: the client words it.
+        `awaitingWorkflowApproval` is the older boolean and reads false for
+        "unknown".
 
     AdvisoryState:
       type: string
