@@ -244,7 +244,13 @@ test.describe('pipeline check states (#1473)', () => {
     );
     await serveChecks(page, () => [
       { name: 'check-queued', ...factsOf('queued'), url, jobId: 1 },
-      { name: 'check-running', ...factsOf('running'), url, jobId: 2 },
+      {
+        name: 'check-running',
+        ...factsOf('running'),
+        url,
+        jobId: 2,
+        logAvailable: 'no',
+      },
     ]);
     await page.goto('/pull-requests.html');
     await page

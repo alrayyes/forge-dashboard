@@ -1,20 +1,13 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { describe, expect, test } from 'bun:test';
 import type { Check } from './pipeline-checks';
 import {
   EXCERPT_RETRY_DELAY_MS,
-  excerptUrl,
   fillExcerpts,
   MAX_EXCERPT_READS,
   newExcerptReads,
   pickExcerptJobs,
 } from './pipeline-excerpts';
-
-afterEach(resetForgeCapabilities);
-
-const FORGEJO = { forge: 'forgejo', fullName: 'a/b' };
-const GITHUB = { forge: 'github', fullName: 'a/b' };
 
 const failed = (jobId: number, extra: Partial<Check> = {}): Check => ({
   name: `job ${jobId}`,
@@ -23,35 +16,8 @@ const failed = (jobId: number, extra: Partial<Check> = {}): Check => ({
   url: `https://x/${jobId}`,
   jobId,
   runAttempt: 1,
+  excerptUrl: `/api/v1/checks/log?excerpt=true&jobId=${jobId}`,
   ...extra,
-});
-
-describe('excerptUrl by capability', () => {
-  test('a forge that sets serverLogExcerpts is asked for one (#3974)', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { serverLogExcerpts: true } },
-    ]);
-
-    expect(excerptUrl({ forge: 'gitea', fullName: 'a/b' }, 7)).toBe(
-      '/api/v1/checks/log?forge=gitea&fullName=a%2Fb&jobId=7&excerpt=true',
-    );
-  });
-});
-
-describe('excerptUrl', () => {
-  test('asks the log endpoint for the excerpt of a Forgejo job', () => {
-    expect(excerptUrl(FORGEJO, 7)).toBe(
-      '/api/v1/checks/log?forge=forgejo&fullName=a%2Fb&jobId=7&excerpt=true',
-    );
-  });
-
-  test('is null on GitHub, which fills the excerpt in the list', () => {
-    expect(excerptUrl(GITHUB, 7)).toBeNull();
-  });
-
-  test('is null when no repository is named', () => {
-    expect(excerptUrl(undefined, 7)).toBeNull();
-  });
 });
 
 describe('pickExcerptJobs', () => {
@@ -75,6 +41,15 @@ describe('pickExcerptJobs', () => {
     expect(
       pickExcerptJobs(checks, newExcerptReads()).map((c) => c.jobId),
     ).toEqual([1]);
+  });
+
+  test('leaves out a check the server sent no excerpt address for (#5236)', () => {
+    expect(
+      pickExcerptJobs(
+        [failed(1, { excerptUrl: undefined })],
+        newExcerptReads(),
+      ),
+    ).toEqual([]);
   });
 
   test('leaves out a check that carries its excerpt already', () => {
@@ -159,7 +134,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(2), failed(1)],
-      FORGEJO,
       (check, text) => got.push([check.jobId, text]),
       fetchImpl,
     );
@@ -178,11 +152,10 @@ describe('fillExcerpts', () => {
       urls.push(url);
       return new Response(JSON.stringify({ text: 'boom', truncated: false }));
     }) as unknown as typeof fetch;
-    const noAddress = { ...failed(9), jobId: undefined };
+    const noAddress = { ...failed(9), excerptUrl: undefined };
 
     await fillExcerpts(
       [failed(2), noAddress, failed(1)],
-      FORGEJO,
       (check, text) => got.push([check.jobId, text]),
       fetchImpl,
     );
@@ -192,7 +165,10 @@ describe('fillExcerpts', () => {
       [1, 'boom'],
     ]);
     expect(urls).toHaveLength(2);
-    expect(urls.some((u) => u.includes('undefined'))).toBe(false);
+    expect(urls).toEqual([
+      failed(2).excerptUrl as string,
+      failed(1).excerptUrl as string,
+    ]);
   });
 
   test('a skipped job costs no retry read', async () => {
@@ -205,8 +181,7 @@ describe('fillExcerpts', () => {
     reads.left = 1;
 
     await fillExcerpts(
-      [{ ...failed(9), jobId: undefined }, failed(1)],
-      FORGEJO,
+      [{ ...failed(9), excerptUrl: undefined }, failed(1)],
       () => {},
       fetchImpl,
       () => false,
@@ -234,7 +209,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1), failed(2)],
-      FORGEJO,
       () => {
         // The dialog takes over while the retry round is still going.
         handedOff = true;
@@ -254,7 +228,6 @@ describe('fillExcerpts', () => {
     const got: string[] = [];
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       (_c, t) => got.push(t),
       answer(404),
       () => false,
@@ -262,7 +235,6 @@ describe('fillExcerpts', () => {
     );
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       (_c, t) => got.push(t),
       answer(200, { text: '', truncated: false }),
       () => false,
@@ -282,7 +254,6 @@ describe('fillExcerpts', () => {
 
       await fillExcerpts(
         [failed(1), failed(2), failed(3)],
-        FORGEJO,
         () => {},
         fetchImpl,
       );
@@ -302,7 +273,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1), failed(2)],
-      FORGEJO,
       (_c, t) => got.push(t),
       fetchImpl,
       () => false,
@@ -322,7 +292,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1), failed(2)],
-      FORGEJO,
       () => {},
       fetchImpl,
       () => calls >= 1,
@@ -344,7 +313,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       (_c, t) => got.push(t),
       fetchImpl,
       () => false,
@@ -367,7 +335,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       () => {},
       fetchImpl,
       () => false,
@@ -390,7 +357,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1), failed(2), failed(3)],
-      FORGEJO,
       (c, t) => got.push([c.jobId, t]),
       fetchImpl,
       () => false,
@@ -417,7 +383,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       picks,
-      FORGEJO,
       () => {},
       fetchImpl,
       () => false,
@@ -442,7 +407,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       picks,
-      FORGEJO,
       () => {},
       fetchImpl,
       () => false,
@@ -463,7 +427,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       () => {},
       fetchImpl,
       () => false,
@@ -484,7 +447,6 @@ describe('fillExcerpts', () => {
     const run = (list: Check[]) =>
       fillExcerpts(
         pickExcerptJobs(list, reads),
-        FORGEJO,
         () => {},
         fetchImpl,
         () => false,
@@ -511,7 +473,6 @@ describe('fillExcerpts', () => {
 
       await fillExcerpts(
         [failed(1)],
-        FORGEJO,
         () => {},
         fetchImpl,
         () => false,
@@ -535,7 +496,6 @@ describe('fillExcerpts', () => {
 
     await fillExcerpts(
       [failed(1)],
-      FORGEJO,
       () => {},
       fetchImpl,
       () => moved,
@@ -545,17 +505,5 @@ describe('fillExcerpts', () => {
     );
 
     expect(calls).toBe(1);
-  });
-
-  test('asks GitHub for nothing', async () => {
-    let calls = 0;
-    const fetchImpl = (async () => {
-      calls++;
-      return new Response('{}');
-    }) as unknown as typeof fetch;
-
-    await fillExcerpts([failed(1)], GITHUB, () => {}, fetchImpl);
-
-    expect(calls).toBe(0);
   });
 });

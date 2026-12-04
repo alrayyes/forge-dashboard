@@ -4,9 +4,7 @@
 // DOM here.
 
 import type { Unchecked } from './data/api.js';
-import { forgeCan } from './forges';
 import { type Check, checkRunKey, checkState } from './pipeline-checks';
-import { logUrl, type RepoRef } from './run-log';
 
 // How many failed checks of one list are asked for an excerpt, the newest
 // first: each is a log read on the forge.
@@ -32,26 +30,14 @@ export function newExcerptReads(): ExcerptReads {
   return { asked: new Set(), left: MAX_EXCERPT_READS };
 }
 
-// The log endpoint's excerpt for one job, or null where the list already
-// carries the excerpt (a forge without serverLogExcerpts) or no repository is named.
-export function excerptUrl(
-  repo: RepoRef | undefined,
-  jobId: number,
-): string | null {
-  const url = forgeCan(repo?.forge, 'serverLogExcerpts')
-    ? logUrl(repo, jobId)
-    : null;
-
-  return url ? `${url}&excerpt=true` : null;
-}
-
 // What names one run of a check's job, so a rerun is asked for afresh.
 export function excerptKey(check: Check): string {
   return `${check.jobId}|${checkRunKey(check)}`;
 }
 
 // The failed or timed-out checks to ask for an excerpt: the newest ones that
-// have a job and no excerpt yet and were not asked for already (by key), as many
+// carry the address to read it from (excerptUrl, which the server sends only
+// where the list has no excerpt) and were not asked for already (by key), as many
 // as the reads of one open have left. Each pick spends a read at once, so a
 // second call before the first has fetched cannot overspend, and a newer
 // failure that appears later cannot push the open past five. A rerun is a new
@@ -63,6 +49,7 @@ export function pickExcerptJobs(checks: Check[], reads: ExcerptReads): Check[] {
         (checkState(c) === 'failure' || checkState(c) === 'timed_out') &&
         !!c.jobId &&
         !c.excerpt &&
+        !!c.excerptUrl &&
         !reads.asked.has(excerptKey(c)),
     )
     .sort((a, b) => (b.jobId ?? 0) - (a.jobId ?? 0))
@@ -85,7 +72,6 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 // the dialog moved on.
 export async function fillExcerpts(
   picks: Check[],
-  repo: RepoRef | undefined,
   fill: (check: Check, text: string) => void,
   fetchImpl: typeof fetch = fetch,
   stopped: () => boolean = () => false,
@@ -100,9 +86,10 @@ export async function fillExcerpts(
     }
     const empty: Check[] = [];
     for (const check of pending) {
-      // A job with no log address shows without an excerpt and costs no read;
-      // the others are still asked for theirs.
-      const url = check.jobId ? excerptUrl(repo, check.jobId) : null;
+      // A job with no excerpt address shows without an excerpt and costs no
+      // read; the others are still asked for theirs. The address is read as
+      // the server sent it.
+      const url = check.excerptUrl;
       if (!url) continue;
       // Check `stopped` before spending: after the hand-off the budget is the
       // dialog's, and a read taken here would never be made.

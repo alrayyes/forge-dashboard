@@ -289,11 +289,7 @@
       const row = rowOfKey(key);
       if (!row) return undefined;
       const repo = { forge: row.forge, fullName: row.fullName };
-      const warm = warmChecks(
-        { kind: "main_branch", ...repo },
-        repo,
-        checkFeed,
-      );
+      const warm = warmChecks({ kind: "main_branch", ...repo }, checkFeed);
       warmed.set(key, warm);
       return () => {
         warmed.delete(key);

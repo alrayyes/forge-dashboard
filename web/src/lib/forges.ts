@@ -9,29 +9,18 @@ import type { Schema } from './data/api.js';
 // (components.schemas.ForgeCapabilities, which describes each field).
 export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 
-export type ForgeFlag =
-  | 'servesRunningLog'
-  | 'serverLogExcerpts'
-  | 'autoMergeHeldByApp';
+export type ForgeFlag = 'autoMergeHeldByApp';
 
-const FLAGS: ForgeFlag[] = [
-  'servesRunningLog',
-  'serverLogExcerpts',
-  'autoMergeHeldByApp',
-];
+const FLAGS: ForgeFlag[] = ['autoMergeHeldByApp'];
 
 // The flags of the two shipped forges, so a page that asks before the first
 // read behaves as it will after it. tests/generated/forge-capabilities.json
 // is the Go table; forges.test.ts keeps the two equal.
 const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
   github: {
-    servesRunningLog: false,
-    serverLogExcerpts: false,
     autoMergeHeldByApp: false,
   },
   forgejo: {
-    servesRunningLog: true,
-    serverLogExcerpts: true,
     autoMergeHeldByApp: true,
   },
 };

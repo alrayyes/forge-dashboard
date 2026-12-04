@@ -558,6 +558,8 @@ test.describe('pull request pipeline checks panel', () => {
           conclusion: 'failure',
           url: 'https://example.com/7',
           jobId: 7,
+          excerptUrl:
+            '/api/v1/checks/log?excerpt=true&forge=forgejo&fullName=alrayyes%2Fdotfiles&jobId=7',
           runAttempt: 1,
         },
         { name: 'build', status: 'completed', conclusion: 'success', url: '' },
@@ -630,6 +632,8 @@ test.describe('pull request pipeline checks panel', () => {
           conclusion: 'failure',
           url: 'https://example.com/7',
           jobId: 7,
+          excerptUrl:
+            '/api/v1/checks/log?excerpt=true&forge=forgejo&fullName=alrayyes%2Fdotfiles&jobId=7',
           runAttempt: 1,
         },
       ],

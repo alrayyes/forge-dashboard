@@ -31,8 +31,8 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
   });
 
   test('has no flags', () => {
-    expect(forgeCan(forge, 'servesRunningLog')).toBe(false);
-    expect(forgeFlag(forge, 'servesRunningLog')).toBeUndefined();
+    expect(forgeCan(forge, 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeFlag(forge, 'autoMergeHeldByApp')).toBeUndefined();
   });
 
   test('is labelled by its own name', () => {
@@ -89,7 +89,7 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
           label: 'Odd',
           statusPageUrl: 'https://status.example/',
           advisorySource: 'osv',
-          servesRunningLog: true,
+          autoMergeHeldByApp: true,
         },
       },
     ]);
@@ -98,7 +98,7 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
-    expect(forgeCan(forge, 'servesRunningLog')).toBe(true);
+    expect(forgeCan(forge, 'autoMergeHeldByApp')).toBe(true);
     expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
   });
 
