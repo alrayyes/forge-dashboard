@@ -41,7 +41,7 @@ func resolveMainBranchChecksFor(ctx context.Context, deps Deps, forge, fullName 
 
 	// Only the newest run of each workflow, as the row counts them; an older
 	// run stays reachable by its link.
-	return dashboard.WithFacts(dashboard.NewestRuns(checks)), nil
+	return dashboard.WithLog(dashboard.LogSource{Forge: dashboard.Forge(forge), FullName: fullName}, dashboard.WithFacts(dashboard.NewestRuns(checks))), nil
 }
 
 // trackedMainBranch finds fullName's row among the ones the user's Main

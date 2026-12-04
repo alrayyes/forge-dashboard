@@ -22,7 +22,8 @@
           "runId": 2,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 2
+          "jobAttempt": 2,
+          "logAvailable": "yes"
         },
         {
           "name": "deploy",
@@ -33,7 +34,8 @@
           "runId": 2,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 2
+          "jobAttempt": 2,
+          "logAvailable": "no"
         }
       ]
     },
@@ -53,7 +55,8 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 1
+          "jobAttempt": 1,
+          "logAvailable": "yes"
         },
         {
           "name": "unit",
@@ -64,7 +67,9 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 1
+          "jobAttempt": 1,
+          "logAvailable": "yes",
+          "excerptUrl": "/api/v1/checks/log?excerpt=true&forge=forgejo&fullName=alrayyes%2Fa&jobId=12"
         },
         {
           "name": "docs",
@@ -75,7 +80,8 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 1
+          "jobAttempt": 1,
+          "logAvailable": "no"
         }
       ]
     }

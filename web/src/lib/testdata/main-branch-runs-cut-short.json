@@ -26,7 +26,8 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 1
+          "jobAttempt": 1,
+          "logAvailable": "yes"
         },
         {
           "name": "unit",
@@ -37,7 +38,8 @@
           "runId": 1,
           "runName": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
-          "jobAttempt": 1
+          "jobAttempt": 1,
+          "logAvailable": "yes"
         }
       ]
     }

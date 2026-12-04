@@ -234,6 +234,12 @@ type Check struct {
 	// step is never set, and the excerpt costs one log read per failed job.
 	FailedStep string `json:"failedStep,omitempty"`
 	Excerpt    string `json:"excerpt,omitempty"`
+	// LogAvailable says whether the job's log can be read now, and ExcerptURL
+	// where a failed job's excerpt is read from when the list doesn't carry it.
+	// WithLog sets both on the way out, so the page needs no forge name or
+	// capability to choose. "unknown" is the server not knowing, never "no".
+	LogAvailable LogAvailability `json:"logAvailable,omitempty"`
+	ExcerptURL   string          `json:"excerptUrl,omitempty"`
 	// NotReported marks a required check the base branch names that no job or
 	// status on the head commit has reported (#3305). It is not a job: it has
 	// no page and no log, its status is queued, and it is in no count. The page

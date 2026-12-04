@@ -73,6 +73,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 		row.Status = dashboard.MainBranchUnknown
 	}
 	row.Runs = dashboard.MainBranchRuns(checks)
+	dashboard.WithLogInRuns(dashboard.LogSource{Forge: dashboard.ForgeForgejo, FullName: repo.FullName}, row.Runs)
 	for i := range row.Runs {
 		row.Runs[i].JobsTruncated = cut[row.Runs[i].RunID]
 	}

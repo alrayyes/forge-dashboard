@@ -249,6 +249,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 	}
 	checks := rollup.Contexts.Nodes
 	row.Runs = branchRuns(rollup)
+	dashboard.WithLogInRuns(dashboard.LogSource{Forge: dashboard.ForgeGitHub, FullName: fullName}, row.Runs)
 	if row.Status == dashboard.MainBranchFailed {
 		row.FailingJobs = failingBranchChecks(checks)
 		if len(row.FailingJobs) == 0 && hasCancelledCheck(checks) {
