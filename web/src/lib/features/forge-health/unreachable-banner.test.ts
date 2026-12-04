@@ -401,6 +401,15 @@ describe('bannerCopy', () => {
       );
     });
 
+    test('does not say every forge is unreachable when the fault looks shared and local', () => {
+      expect(
+        bannerCopy([gh, fj], fmt, shared(true, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo did not answer this server.');
+      expect(
+        bannerCopy([gh, fj], fmt, shared(false, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo are unreachable.');
+    });
+
     test('puts the signals in plain words in the details, in the order sent', () => {
       expect(
         bannerCopy(
