@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.159.0](https://github.com/alrayyes/forge-dashboard/compare/v9.158.0...v9.159.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's badge tone in its capabilities ([#5708](https://github.com/alrayyes/forge-dashboard/issues/5708)) ([8f01860](https://github.com/alrayyes/forge-dashboard/commit/8f01860195bbc794394ff972ce02769420c840bd))
+
+## [9.158.0](https://github.com/alrayyes/forge-dashboard/compare/v9.157.0...v9.158.0) (2026-12-04)
+
+
+### Features
+
+* **github:** report a repository delivery as a fact ([#5701](https://github.com/alrayyes/forge-dashboard/issues/5701)) ([d185256](https://github.com/alrayyes/forge-dashboard/commit/d185256782fe93b007e37a7b86517f1458c9fa26))
+
 ## [9.157.0](https://github.com/alrayyes/forge-dashboard/compare/v9.156.0...v9.157.0) (2026-12-04)
 
 

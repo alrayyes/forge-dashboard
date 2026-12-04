@@ -41,8 +41,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
   advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, and (server-side only, not in the API) how its
-  bot logins are spelled and which bot profile pages exist, so
+  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
+  set, `none` when it has no tone, `unknown` when the server has no answer),
+  and (server-side only, not in the API) how its bot logins are spelled and
+  which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
@@ -61,7 +63,10 @@ One Go binary serves all of it. `web/` builds to static files that
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
   closed. The GitHub and Forgejo adapters send a fact for each pull request and
-  issue delivery, which closes or restores a row and shows nothing else yet.
+  issue delivery, which closes or restores a row and shows nothing else yet. GitHub
+  also sends one for a release, an advisory alert, a branch rule, a ruleset and
+  a repository change: each names the rows it reaches and shows nothing, and the
+  refetch still happens.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
