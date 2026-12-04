@@ -19,6 +19,11 @@ import (
 type Aggregator struct {
 	sources []Source
 
+	// retired is set once the Service has replaced this Aggregator. What a
+	// refresh still running reads then was read with the old sources' credentials
+	// (an earlier GitHub App), so it is neither saved, published nor acted on.
+	retired atomic.Bool
+
 	// comparisons is what reads said of the facts set against them.
 	comparisons comparisonLog
 
@@ -715,6 +720,10 @@ type queuedWrite struct {
 // a budget of its own. Only the newest waiting snapshot is kept, since it holds
 // everything an older one did.
 func (a *Aggregator) runWrites(ctx context.Context, snap Snapshot) {
+	if a.retired.Load() {
+		return
+	}
+
 	a.writeMu.Lock()
 	if a.writing {
 		n := 1
@@ -1410,8 +1419,16 @@ func rowsRead(results []sourceResult) readRows {
 	return onlyRead(read)
 }
 
+// retire marks the Aggregator as replaced: a refresh that finishes after this
+// saves and publishes nothing.
+func (a *Aggregator) retire() { a.retired.Store(true) }
+
 // publish tells the subscribers about snap and saves it for the next start.
 func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {
+	if a.retired.Load() {
+		return
+	}
+
 	a.notify(snap)
 	a.saveSnapshot(ctx, snap)
 }
