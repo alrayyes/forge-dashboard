@@ -157,6 +157,27 @@ func TestFetch_RequiredCheckMissingBecauseRunsAwaitApproval_IsAwaitingApproval(t
 		"four held runs are why the required checks never reported")
 	assert.True(t, result.PullRequests[0].FailingOnlyForApproval,
 		"held runs are the only failure, which the menu's Failed count relies on")
+	assert.Equal(t, dashboard.ApprovalWaitWaiting, result.PullRequests[0].RunAwaitingApproval)
+}
+
+// A failed workflow-runs read says nothing about held runs, which the rollup
+// cannot see, so the answer is unknown, not no.
+func TestFetch_RequiredCheckMissingAndRunsUnreadable_RunAwaitingApprovalIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	var lookups atomic.Int32
+	mux := checksMux(t, "BLOCKED", []string{"check", "ci"},
+		[]map[string]any{completedRun("check")}, &lookups)
+	mux.HandleFunc("/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.PullRequests, 1)
+	assert.Equal(t, dashboard.ApprovalWaitUnknown, result.PullRequests[0].RunAwaitingApproval)
 }
 
 func TestFetch_RequiredCheckMissingBecauseRunsAwaitApproval_IsNotPending(t *testing.T) {

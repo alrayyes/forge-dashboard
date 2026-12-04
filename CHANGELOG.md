@@ -1,5 +1,86 @@
 # Changelog
 
+## [10.1.0](https://github.com/alrayyes/forge-dashboard/compare/v10.0.0...v10.1.0) (2026-12-04)
+
+
+### Features
+
+* **web:** name the advisory source from the label the server sends ([#5773](https://github.com/alrayyes/forge-dashboard/issues/5773)) ([1a07de5](https://github.com/alrayyes/forge-dashboard/commit/1a07de57d6adad33f295e55e60e0537bdeff2c95))
+
+## [10.0.0](https://github.com/alrayyes/forge-dashboard/compare/v9.167.1...v10.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending checksViaWebhook and dependabotCommands ([#5766](https://github.com/alrayyes/forge-dashboard/issues/5766))
+
+### Features
+
+* **api:** stop sending checksViaWebhook and dependabotCommands ([#5766](https://github.com/alrayyes/forge-dashboard/issues/5766)) ([4c65f51](https://github.com/alrayyes/forge-dashboard/commit/4c65f51c9e58be89fc2b60645c8459e2fd40df4e))
+
+
+### Bug Fixes
+
+* **api:** name the approval wait tokens waiting, not_waiting, unknown ([#5770](https://github.com/alrayyes/forge-dashboard/issues/5770)) ([fe8ba12](https://github.com/alrayyes/forge-dashboard/commit/fe8ba126bbcbb56c6cb3fb8ba57977e9d1f6894d)), closes [#5756](https://github.com/alrayyes/forge-dashboard/issues/5756)
+
+## [9.167.1](https://github.com/alrayyes/forge-dashboard/compare/v9.167.0...v9.167.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** say a stacked pull request's dependency once and set stacks apart ([#5749](https://github.com/alrayyes/forge-dashboard/issues/5749)) ([756b248](https://github.com/alrayyes/forge-dashboard/commit/756b248e1008d027da656c976f435a82d6ea4a3e))
+
+## [9.167.0](https://github.com/alrayyes/forge-dashboard/compare/v9.166.0...v9.167.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's advisory source name in its capabilities ([#5724](https://github.com/alrayyes/forge-dashboard/issues/5724)) ([065fd50](https://github.com/alrayyes/forge-dashboard/commit/065fd50812655e5d259949a7e60e580f4a206472))
+
+## [9.166.0](https://github.com/alrayyes/forge-dashboard/compare/v9.165.0...v9.166.0) (2026-12-04)
+
+
+### Features
+
+* **web:** read a forge's brand mark from its capabilities ([#5750](https://github.com/alrayyes/forge-dashboard/issues/5750)) ([b9aea83](https://github.com/alrayyes/forge-dashboard/commit/b9aea8375c6f382d1e86f8ac95d9dbc8ca63125c))
+
+## [9.165.0](https://github.com/alrayyes/forge-dashboard/compare/v9.164.0...v9.165.0) (2026-12-04)
+
+
+### Features
+
+* **web:** apply per-subject stream events to the held snapshot ([#5746](https://github.com/alrayyes/forge-dashboard/issues/5746)) ([9f44676](https://github.com/alrayyes/forge-dashboard/commit/9f4467608058b436919bcbd64f818f61b09ab5c5))
+
+
+### Bug Fixes
+
+* **api:** ref BoardFacts schemas directly, not through a ref property ([#5745](https://github.com/alrayyes/forge-dashboard/issues/5745)) ([b40cabe](https://github.com/alrayyes/forge-dashboard/commit/b40cabeca83764f1a0861176e3ff8a5b2c5b529e))
+
+## [9.164.0](https://github.com/alrayyes/forge-dashboard/compare/v9.163.0...v9.164.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send whether a pull request's run waits for approval ([#5731](https://github.com/alrayyes/forge-dashboard/issues/5731)) ([93ac2af](https://github.com/alrayyes/forge-dashboard/commit/93ac2afadfb6896a8b60529e8d3912306da52e3d))
+
+## [9.163.0](https://github.com/alrayyes/forge-dashboard/compare/v9.162.0...v9.163.0) (2026-12-04)
+
+
+### Features
+
+* translate GitHub check events and compare them with later reads without showing them ([#5685](https://github.com/alrayyes/forge-dashboard/issues/5685)) ([3f56d89](https://github.com/alrayyes/forge-dashboard/commit/3f56d89e3eb3d602d52221617cbdf70cd83c090b))
+
+## [9.162.0](https://github.com/alrayyes/forge-dashboard/compare/v9.161.2...v9.162.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send a brand mark slug with each forge's capabilities ([#5723](https://github.com/alrayyes/forge-dashboard/issues/5723)) ([f3fb702](https://github.com/alrayyes/forge-dashboard/commit/f3fb70242a7ac62cb39bafe8ba4437d01515f83f)), closes [#5698](https://github.com/alrayyes/forge-dashboard/issues/5698)
+* **api:** send a pull request's web address with its details ([#5726](https://github.com/alrayyes/forge-dashboard/issues/5726)) ([c4383f4](https://github.com/alrayyes/forge-dashboard/commit/c4383f4ac2293c90c5d39554939f5e50dee7a530))
+* **api:** send request budgets as a list of named budgets ([#5733](https://github.com/alrayyes/forge-dashboard/issues/5733)) ([a1d362a](https://github.com/alrayyes/forge-dashboard/commit/a1d362ac5bf10492152bfc2e2beccd6733e83729))
+* **api:** send who manages auto-merge with each pull request ([#5722](https://github.com/alrayyes/forge-dashboard/issues/5722)) ([799ffc7](https://github.com/alrayyes/forge-dashboard/commit/799ffc7ddab8609a00e0ff81edc97b370da6cd62))
+* **dashboard:** compare a push's tip with the next read ([#5732](https://github.com/alrayyes/forge-dashboard/issues/5732)) ([61fac9e](https://github.com/alrayyes/forge-dashboard/commit/61fac9e9ea6930c0ea335dbeb3727498c60dbcab))
+
 ## [9.161.2](https://github.com/alrayyes/forge-dashboard/compare/v9.161.1...v9.161.2) (2026-12-04)
 
 

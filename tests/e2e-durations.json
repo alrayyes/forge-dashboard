@@ -330,6 +330,7 @@
   "stopped-auto-merge-chip.spec.ts": 5.296,
   "stopped-blocked-reason.spec.ts": 2.187,
   "stream-after-first-poll.spec.ts": 3.558,
+  "stream-subject-events.spec.ts": 3,
   "timezone-select-phone.spec.ts": 1.982,
   "timezone.spec.ts": 3.276,
   "title-filter-clear.spec.ts": 14.961,

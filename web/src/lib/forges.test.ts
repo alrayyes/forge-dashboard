@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import {
   advisoryFactsOf,
   FORGE_LABELS,
+  forgeBrandMarkOf,
   forgeCan,
-  forgeClassOf,
   forgeIds,
   forgeLabelOf,
   forgeListText,
+  forgeToneClassOf,
   imagePolicyOf,
   isKnownForge,
-  pullRequestUrlOf,
   rateLimitDocsUrlOf,
   rateLimitModelOf,
   registerForgeCapabilities,
@@ -59,10 +59,12 @@ describe('advisoryFactsOf', () => {
   test('the shipped forges answer before any read', () => {
     expect(advisoryFactsOf('github')).toEqual({
       source: 'dependabot',
+      label: 'Dependabot',
       unknownNeedsReason: false,
     });
     expect(advisoryFactsOf('forgejo')).toEqual({
       source: 'osv',
+      label: 'OSV',
       unknownNeedsReason: true,
     });
   });
@@ -74,6 +76,7 @@ describe('advisoryFactsOf', () => {
         capabilities: {
           label: 'Gitea',
           advisorySource: 'osv',
+          advisorySourceLabel: 'Open Source Vulnerabilities',
           advisoryUnknownNeedsReason: true,
         },
       },
@@ -81,8 +84,20 @@ describe('advisoryFactsOf', () => {
 
     expect(advisoryFactsOf('gitea')).toEqual({
       source: 'osv',
+      label: 'Open Source Vulnerabilities',
       unknownNeedsReason: true,
     });
+  });
+
+  test('a source the server sent no name for has an empty label, never a guessed one', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: { label: 'Gitea', advisorySource: 'osv' },
+      },
+    ]);
+
+    expect(advisoryFactsOf('gitea')?.label).toBe('');
   });
 
   test('a forge nobody described has no facts, so no default is guessed', () => {
@@ -107,19 +122,17 @@ describe('forgeCan', () => {
         'serverLogExcerpts',
         'approvalGatedRuns',
         'autoMergeHeldByApp',
-        'reportsRepoPermissions',
       ] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
+      expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
       expect(rateLimitModelOf(forge)).toBe(caps.rateLimitModel as string);
       expect(statusPageUrlOf(forge)).toBe(caps.statusPageUrl as string);
       expect(rateLimitDocsUrlOf(forge)).toBe(caps.rateLimitDocsUrl as string);
-      expect(pullRequestUrlOf(forge, 'https://x.example/o/r/issues/7')).toBe(
-        `https://x.example/o/r/${caps.pullRequestPathSegment as string}/7`,
-      );
       expect(advisoryFactsOf(forge)).toEqual({
         source: caps.advisorySource as string,
+        label: caps.advisorySourceLabel as string,
         unknownNeedsReason: caps.advisoryUnknownNeedsReason as boolean,
       });
       const prefix = caps.signedAttachmentPrefix as string;
@@ -174,15 +187,15 @@ describe('forgeCan', () => {
     expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
   });
 
-  test('a registered third forge says whether it reports repo permissions', () => {
+  test('a registered third forge says whether it serves a running log', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { reportsRepoPermissions: true } },
-      { forge: 'other', capabilities: { reportsRepoPermissions: false } },
+      { forge: 'gitea', capabilities: { servesRunningLog: true } },
+      { forge: 'other', capabilities: { servesRunningLog: false } },
     ]);
 
-    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(true);
-    expect(forgeCan('other', 'reportsRepoPermissions')).toBe(false);
-    expect(forgeCan('never-heard-of', 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
+    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
   });
 
   test('a read teaches the flags a forge sent', () => {
@@ -221,51 +234,6 @@ describe('rateLimitDocsUrlOf', () => {
     resetForgeCapabilities();
 
     expect(rateLimitDocsUrlOf('github')).toContain('docs.github.com');
-  });
-});
-
-describe('pullRequestUrlOf', () => {
-  const issue = 'https://git.example/o/r/issues/12';
-
-  test('GitHub and Forgejo put a different segment before the number', () => {
-    expect(pullRequestUrlOf('github', issue)).toBe(
-      'https://git.example/o/r/pull/12',
-    );
-    expect(pullRequestUrlOf('forgejo', issue)).toBe(
-      'https://git.example/o/r/pulls/12',
-    );
-  });
-
-  test('a forge learns its segment from the capabilities the API sent', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { pullRequestPathSegment: 'merge' } },
-    ]);
-
-    expect(pullRequestUrlOf('gitea', issue)).toBe(
-      'https://git.example/o/r/merge/12',
-    );
-  });
-
-  test('a forge nobody described leaves the address as it was', () => {
-    expect(pullRequestUrlOf('nowhere', issue)).toBe(issue);
-    expect(pullRequestUrlOf(undefined, issue)).toBe(issue);
-  });
-
-  test('an address that is not an issue address is left alone', () => {
-    const other = 'https://git.example/o/r/pull/12';
-
-    expect(pullRequestUrlOf('github', other)).toBe(other);
-  });
-
-  test('reset puts the seeded segments back', () => {
-    registerForgeCapabilities([
-      { forge: 'github', capabilities: { pullRequestPathSegment: 'x' } },
-    ]);
-    resetForgeCapabilities();
-
-    expect(pullRequestUrlOf('github', issue)).toBe(
-      'https://git.example/o/r/pull/12',
-    );
   });
 });
 
@@ -409,26 +377,86 @@ const INHERITED_KEYS = [
   'hasOwnProperty',
 ];
 
-describe('forgeLabelOf and forgeClassOf', () => {
+describe('forgeLabelOf and forgeToneClassOf', () => {
   test.each(INHERITED_KEYS)(
     'a forge named %s reads as nobody described it',
     (id) => {
       expect(forgeLabelOf(id)).toBe(id);
-      expect(forgeClassOf(id)).toBe('');
+      expect(forgeToneClassOf(id)).toBe('');
     },
   );
 
-  test('github, forgejo and a registered gitea read as before', () => {
+  test('a badge takes the tone the server sent, and no forge id colours it', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { label: 'Gitea' } },
+      {
+        forge: 'github',
+        capabilities: { label: 'GitHub', badgeTone: 'slate' },
+      },
+      { forge: 'forgejo', capabilities: { badgeTone: 'orange' } },
+      { forge: 'gitea', capabilities: { label: 'Gitea', badgeTone: 'none' } },
     ]);
 
-    expect(forgeLabelOf('github')).toBe('GitHub');
-    expect(forgeClassOf('github')).toBe('gh');
-    expect(forgeLabelOf('forgejo')).toBe('Forgejo');
-    expect(forgeClassOf('forgejo')).toBe('fj');
+    expect(forgeToneClassOf('github')).toBe('tone-slate');
+    expect(forgeToneClassOf('forgejo')).toBe('tone-orange');
     expect(forgeLabelOf('gitea')).toBe('Gitea');
-    expect(forgeClassOf('gitea')).toBe('');
+    expect(forgeToneClassOf('gitea')).toBe('');
+  });
+
+  test('a forge sent the same tone under another id takes it', () => {
+    registerForgeCapabilities([
+      { forge: 'selfhosted', capabilities: { badgeTone: 'orange' } },
+    ]);
+
+    expect(forgeToneClassOf('selfhosted')).toBe('tone-orange');
+  });
+
+  test.each(['none', 'unknown', 'teal', undefined])(
+    'tone %s and a forge never heard of show the neutral badge',
+    (tone) => {
+      registerForgeCapabilities([
+        {
+          forge: 'gitea',
+          capabilities: { badgeTone: tone as never },
+        },
+      ]);
+
+      expect(forgeToneClassOf('gitea')).toBe('');
+      expect(forgeToneClassOf('never-heard-of')).toBe('');
+    },
+  );
+
+  test('before any read, no forge has a tone, the shipped ones included', () => {
+    expect(forgeToneClassOf('github')).toBe('');
+    expect(forgeToneClassOf('forgejo')).toBe('');
+  });
+
+  test('github sent as orange is orange, so its id decides nothing', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { badgeTone: 'orange' } },
+      { forge: 'forgejo', capabilities: { badgeTone: 'slate' } },
+    ]);
+
+    expect(forgeToneClassOf('github')).toBe('tone-orange');
+    expect(forgeToneClassOf('forgejo')).toBe('tone-slate');
+  });
+
+  test('github sent as none is neutral', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { badgeTone: 'none' } },
+    ]);
+
+    expect(forgeToneClassOf('github')).toBe('');
+  });
+
+  test('a later read replaces the tone', () => {
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { badgeTone: 'slate' } },
+    ]);
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { badgeTone: 'unknown' } },
+    ]);
+
+    expect(forgeToneClassOf('gitea')).toBe('');
   });
 });
 
@@ -452,5 +480,41 @@ describe('registering a forge named like an inherited key', () => {
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
       Object.prototype,
     );
+  });
+});
+
+describe('forgeBrandMarkOf', () => {
+  test.each(INHERITED_KEYS)('a forge named %s has no mark', (id) => {
+    expect(forgeBrandMarkOf(id)).toBeNull();
+  });
+
+  test('a forge the API describes is keyed by the slug it sends, not its id or label', () => {
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { label: 'Gitea', brandMark: 'gitea' } },
+      {
+        forge: 'work',
+        capabilities: { label: 'GitHub', brandMark: 'forgejo' },
+      },
+    ]);
+
+    expect(forgeBrandMarkOf('gitea')).toBe('gitea');
+    expect(forgeBrandMarkOf('work')).toBe('forgejo');
+  });
+
+  test('a null mark clears what was known, and a forge never described has none', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { brandMark: null } },
+    ]);
+
+    expect(forgeBrandMarkOf('github')).toBeNull();
+    expect(forgeBrandMarkOf('nowhere')).toBeNull();
+  });
+
+  test('a read without the field keeps what the page knew', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+    ]);
+
+    expect(forgeBrandMarkOf('github')).toBe('github');
   });
 });

@@ -17,7 +17,7 @@
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
   import { dependabotBlockedReason } from "./forge-lock.js";
-  import { forgeClassOf, forgeLabelOf } from "./forges.js";
+  import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
   import {
@@ -917,7 +917,7 @@
             <!-- svelte-ignore a11y_no_redundant_roles -->
             <tr role="row">
               <td role="cell" data-label="Forge">
-                <span class={`forge-badge ${forgeClassOf(repo.forge)}`}>
+                <span class={`forge-badge ${forgeToneClassOf(repo.forge)}`}>
                   <span class="dot"></span>
                   {forgeLabelOf(repo.forge)}
                 </span>

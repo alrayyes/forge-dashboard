@@ -19,12 +19,14 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 	}{
 		{dashboard.ForgeGitHub, dashboard.ForgeCapabilities{
 			AutoMergeHeldByApp:         false,
+			AutoMergeManager:           "forge",
 			ChecksViaWebhook:           true,
 			ServesRunningLog:           false,
 			ServerLogExcerpts:          false,
 			ApprovalGatedRuns:          true,
 			DependabotCommands:         true,
 			AdvisorySource:             "dependabot",
+			AdvisorySourceLabel:        "Dependabot",
 			AdvisoryUnknownNeedsReason: false,
 			StatusPageURL:              "https://www.githubstatus.com/",
 			RateLimitModel:             "graphql_and_rest",
@@ -49,12 +51,14 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 		}},
 		{dashboard.ForgeForgejo, dashboard.ForgeCapabilities{
 			AutoMergeHeldByApp:         true,
+			AutoMergeManager:           "app",
 			ChecksViaWebhook:           false,
 			ServesRunningLog:           true,
 			ServerLogExcerpts:          true,
 			ApprovalGatedRuns:          false,
 			DependabotCommands:         false,
 			AdvisorySource:             "osv",
+			AdvisorySourceLabel:        "OSV",
 			AdvisoryUnknownNeedsReason: true,
 			StatusPageURL:              "",
 			RateLimitModel:             "rest",
@@ -160,6 +164,33 @@ func TestWithCapabilities_BadgeToneIsKnownPerForgeAndUnknownOtherwise(t *testing
 	assert.Equal(t, dashboard.BadgeToneUnknown, out[2].Capabilities.BadgeTone)
 }
 
+// Who manages auto-merge is a fact per forge, so the page words its callout and
+// cards from it. A forge the table has no entry for is "unknown", never "forge".
+func TestWithCapabilities_AutoMergeManagerIsKnownPerForgeAndUnknownOtherwise(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{
+		{Forge: dashboard.ForgeGitHub},
+		{Forge: dashboard.ForgeForgejo},
+		{Forge: dashboard.Forge("gitea")},
+	})
+
+	assert.Equal(t, dashboard.AutoMergeManagerForge, out[0].Capabilities.AutoMergeManager)
+	assert.Equal(t, dashboard.AutoMergeManagerApp, out[1].Capabilities.AutoMergeManager)
+	assert.Equal(t, dashboard.AutoMergeManagerUnknown, out[2].Capabilities.AutoMergeManager)
+}
+
+// A forge the table has no entry for sends no advisory source name, so a page
+// names no source for it and never reads it as having no advisories.
+func TestWithCapabilities_AdvisorySourceLabelIsEmptyForAnUnknownForge(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{{Forge: dashboard.Forge("gitea")}})
+
+	assert.Empty(t, out[0].Capabilities.AdvisorySourceLabel)
+	assert.Empty(t, out[0].Capabilities.AdvisorySource)
+}
+
 func TestForgeValid_IsTrueOnlyForAForgeWithCapabilities(t *testing.T) {
 	t.Parallel()
 
@@ -185,4 +216,30 @@ func TestCapabilitiesOf_ForgejoImagesComeFromItsOwnInstance(t *testing.T) {
 	assert.Empty(t, got.ImageHosts)
 	assert.Empty(t, got.AvatarHosts)
 	assert.Empty(t, got.SignedAttachmentPrefix)
+}
+
+// Two flags for one fact would drift, so the deprecated flag is the manager
+// read as a bool, for every known forge.
+func TestCapabilitiesOf_DeprecatedFlagFollowsTheManager(t *testing.T) {
+	t.Parallel()
+
+	for _, forge := range dashboard.Forges() {
+		caps, ok := dashboard.CapabilitiesOf(forge)
+		require.True(t, ok)
+		assert.Equal(t, caps.AutoMergeManager == dashboard.AutoMergeManagerApp, caps.AutoMergeHeldByApp, forge)
+	}
+}
+
+// An unlisted forge says "unknown" on the wire, not an empty string or "forge".
+func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{{Forge: dashboard.Forge("gitea")}})
+	raw, err := json.Marshal(out[0].Capabilities)
+	require.NoError(t, err)
+
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(raw, &fields))
+	assert.Equal(t, "unknown", fields["autoMergeManager"])
+	assert.Equal(t, false, fields["autoMergeHeldByApp"])
 }

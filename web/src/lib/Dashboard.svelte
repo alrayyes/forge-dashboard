@@ -93,7 +93,11 @@
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
-  import { AutoMergeSegment, HeldPicks } from "#lib/features/filters/index.js";
+  import {
+    AutoMergeSegment,
+    HeldPicks,
+    TitleSearch,
+  } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
@@ -130,16 +134,13 @@
   } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
-    forgeClassOf,
+    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import {
-    appHoldsAutoMerge,
-    forgeHoldsArmed,
-  } from "#lib/auto-merge-adapter.js";
+  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -385,6 +386,8 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import { watchConfirmPause } from "#lib/confirm-pause.js";
+  import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
@@ -454,6 +457,7 @@
         // Omitted means the server doesn't know, and the page doesn't guess
         // (#1596).
         autoMergeHeldBy?: "dashboard" | "forge";
+        autoMergeManager?: "dashboard" | "forge";
         checks?: CheckCounts;
         closesIssues?: ClosingIssue[];
         refsIssues?: ClosingIssue[];
@@ -1190,7 +1194,7 @@
       if (pr.autoMergeEnabled !== true) return null;
       // On Forgejo this app does the merging, not the forge, and the chip
       // says so in words (it has no GitHub-style setting to point at).
-      if (appHoldsAutoMerge(pr.forge))
+      if (pr.autoMergeManager === "dashboard")
         return {
           ...claimedChip("auto-merge", "Auto-merge on", pr),
           note: holderNote(pr),
@@ -1320,6 +1324,7 @@
             draft: pr.draft,
             forge: pr.forge,
             heldBy: pr.autoMergeHeldBy,
+            manager: pr.autoMergeManager,
             holds: {
               review: reviewDecisionOf(pr.review?.decision),
               pendingChecks: pr.pendingChecks,
@@ -4673,70 +4678,23 @@
       target instanceof Node && armedGroups().some((g) => g.contains(target));
 
     // The countdown waits while the pointer is over the group or keyboard
-    // focus is in it. Focus from the arming mouse click doesn't count
-    // (:focus-visible), or walking away from a clicked Merge would never
-    // time out. The CSS line pauses on the same two conditions.
-    let confirmHover = false;
-    let confirmFocus = false;
-    function applyConfirmPause() {
-      if (confirmHover || confirmFocus) confirmArm.pause();
-      else confirmArm.resume();
-    }
-    function readConfirmPause() {
-      const group = armedGroup();
-      confirmHover = Boolean(group?.matches(":hover"));
-      confirmFocus = Boolean(group?.querySelector(":focus-visible"));
-      applyConfirmPause();
-    }
-    document.addEventListener("pointerover", (e) => {
-      if (!inArmedGroup(e.target)) return;
-      confirmHover = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("pointerout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmHover = false;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusin", (e) => {
-      const target = e.target as Element;
-      if (!inArmedGroup(target) || !target.matches(":focus-visible")) return;
-      confirmFocus = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmFocus = false;
-      applyConfirmPause();
+    // focus is in it (confirm-pause.ts).
+    const confirmPause = watchConfirmPause(document, {
+      inArmedGroup,
+      armedGroup,
+      pause: () => confirmArm.pause(),
+      resume: () => confirmArm.resume(),
     });
 
-    // A click anywhere but the armed group disarms it. Watched in the
-    // capture phase, so a handler that stops propagation can't hide it, and
-    // acted on after the click has been dispatched: redrawing the row
-    // before the target's own handler ran would swallow that click.
-    document.addEventListener(
-      "click",
-      (e) => {
-        const armKey = confirmArm.armedKey();
-        if (!armKey || inArmedGroup(e.target)) return;
-        // The second click of a double-click on Merge or Close lands where
-        // the row has just shifted to: the CI pill, say. It isn't a decision
-        // to leave, so it neither disarms nor reaches what it landed on
-        // (#1286).
-        if (confirmArm.guardActive(armKey) && e.detail !== 1) {
-          e.stopPropagation();
-          e.preventDefault();
-          return;
-        }
-        setTimeout(() => confirmArm.disarm("outside", armKey), 0);
+    dismissHandlers.dismissArmedConfirm(document, {
+      armedKey: () => confirmArm.armedKey(),
+      guardActive: (key) => confirmArm.guardActive(key),
+      disarm: (reason, key) => confirmArm.disarm(reason, key),
+      inArmedGroup,
+      modalDialogOpen,
+      defer: (fn) => {
+        setTimeout(fn, 0);
       },
-      true,
-    );
-
-    // Escape on an armed Close ends the confirm.
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || modalDialogOpen()) return;
-      if (confirmArm.disarm("escape")) e.stopImmediatePropagation();
     });
 
     // A row's controls are built anew on every render, so the group is
@@ -4768,7 +4726,7 @@
           renderPRBoard();
           return;
         }
-        readConfirmPause();
+        confirmPause.read();
       }).observe(prRowsEl, { childList: true, subtree: true });
 
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
@@ -5462,16 +5420,9 @@
         document.getElementById(`recreate-arm-${domSafeId(key)}`)?.focus();
     }
 
-    document.addEventListener("click", (e) => {
-      if (botMenuOpen === null) return;
-      if (e.target instanceof Element && e.target.closest(".split-button"))
-        return;
-      closeBotMenu(false);
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || botMenuOpen === null) return;
-      e.stopImmediatePropagation();
-      closeBotMenu(true);
+    dismissHandlers.dismissBotMenu(document, {
+      isOpen: () => botMenuOpen !== null,
+      close: closeBotMenu,
     });
 
     // The row's Dependabot control, as plain values: the row draws it
@@ -6733,7 +6684,7 @@
       const list = document.getElementById("rebase-all-list");
       const rebaseAllItem = (item: PullRequestItem, why?: string) => {
         const li = el("li", "rebase-all-item");
-        const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+        const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
         badge.appendChild(el("span", "dot"));
         badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
         li.appendChild(badge);
@@ -6897,7 +6848,10 @@
           const label = el("label", "update-all-label");
           label.appendChild(box);
           const text = el("span", "update-all-text");
-          const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+          const badge = el(
+            "span",
+            `forge-badge ${forgeToneClassOf(item.forge)}`,
+          );
           badge.appendChild(el("span", "dot"));
           badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
           text.appendChild(badge);
@@ -7087,7 +7041,7 @@
 
     const rerunItem = (item: PullRequestItem, why?: string) => {
       const li = el("li", "rebase-all-item");
-      const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+      const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
       badge.appendChild(el("span", "dot"));
       badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
       li.appendChild(badge);
@@ -8073,17 +8027,6 @@
       });
     }
     reportDroppedPicks();
-    // A bare author login that expanded past the cap is said once too.
-    function reportAuthorOverflow() {
-      const left = Filters.takeAuthorOverflow();
-      if (left === 0) return;
-      const message = Filters.authorOverflowText(left);
-      feedback.notify({
-        title: "Filters trimmed",
-        message,
-        announce: message,
-      });
-    }
     // The cookie has every pick, including ones an earlier page held back.
     Filters.releaseAllHeld();
     let sharedControlsRestored = false;
@@ -8113,9 +8056,6 @@
       // values; save the merged state so the server keeps the copy's other
       // fields too (#1713).
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
-      // A CI status saved before its dropdown went has become a pill; save it
-      // once so the old key leaves the cookie and the server copy.
-      else if (Filters.takeMigratedStatus()) Filters.saveState(sharedState);
       syncDraftsPreference();
       // Only when the server's copy actually differs from what the cookie
       // already gave the page: a re-render for nothing replaces every row
@@ -8129,12 +8069,6 @@
         syncSharedControlsToState();
         renderBoth();
       }
-      // An author saved as a bare login has been read as its forge-qualified
-      // choices; save it once so the old form leaves the cookie and the
-      // server copy.
-      if (sharedControlsRestored) reportAuthorOverflow();
-      if (sharedControlsRestored && Filters.takeMigratedAuthor())
-        Filters.saveState(sharedState);
     });
 
     // What the choices come from: the list on screen, not the newest snapshot,
@@ -8323,9 +8257,6 @@
         !holdPicks &&
         (stalePicks || staleCreated || staleUpdated || staleForge);
       if (cleared) Filters.saveState(sharedState);
-      else if (serverCopyLoaded && Filters.takeMigratedAuthor())
-        Filters.saveState(sharedState);
-      reportAuthorOverflow();
       // A quick pill is offered only if clicking it would show something
       // (#1427); the one active stays. Worked out after the stale picks are
       // cleared, since the pools are built from what is left.
@@ -10585,39 +10516,7 @@
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
     <div class="filter-bar-top">
-      <span class="search-wrap">
-        <input
-          id="title-filter"
-          class="col-filter"
-          data-col="title"
-          type="text"
-          maxlength={Filters.MAX_TITLE}
-          placeholder="Title or #number"
-          aria-label="Filter by title"
-          aria-keyshortcuts="/"
-          list="shared-title-options"
-          autocomplete="off"
-        />
-        <kbd class="search-hint" aria-hidden="true">/</kbd>
-        <button
-          type="button"
-          class="search-clear"
-          id="title-filter-clear"
-          aria-label="Clear title filter"
-          aria-controls="title-filter"
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </span>
-      <datalist id="shared-title-options"></datalist>
+      <TitleSearch />
     </div>
     <div
       class="active-filters"

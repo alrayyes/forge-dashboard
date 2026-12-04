@@ -19,7 +19,7 @@ async function open(page: Page, baseURL: string | undefined) {
     shared: {
       label: names('label'),
       repo: names('repo'),
-      author: names('who'),
+      author: names('github:who'),
     },
     rev: 1,
   });

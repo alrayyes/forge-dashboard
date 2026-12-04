@@ -1,7 +1,7 @@
 // The one place the forge names map to what a page shows: the label, and the
-// .forge-badge modifier that colours the pill. A module of its own so a page
-// that needs just these (webhooks, Main branches) doesn't pull in the filter
-// module with them (#1366).
+// .forge-badge tone class that colours the pill, both taught by the API. A
+// module of its own so a page that needs just these (webhooks, Main branches)
+// doesn't pull in the filter module with them (#1366).
 
 import type { Schema } from './data/api.js';
 
@@ -13,15 +13,13 @@ export type ForgeFlag =
   | 'servesRunningLog'
   | 'serverLogExcerpts'
   | 'approvalGatedRuns'
-  | 'autoMergeHeldByApp'
-  | 'reportsRepoPermissions';
+  | 'autoMergeHeldByApp';
 
 const FLAGS: ForgeFlag[] = [
   'servesRunningLog',
   'serverLogExcerpts',
   'approvalGatedRuns',
   'autoMergeHeldByApp',
-  'reportsRepoPermissions',
 ];
 
 // The flags of the two shipped forges, so a page that asks before the first
@@ -33,14 +31,12 @@ const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
     serverLogExcerpts: false,
     approvalGatedRuns: true,
     autoMergeHeldByApp: false,
-    reportsRepoPermissions: false,
   },
   forgejo: {
     servesRunningLog: true,
     serverLogExcerpts: true,
     approvalGatedRuns: false,
     autoMergeHeldByApp: true,
-    reportsRepoPermissions: true,
   },
 };
 
@@ -73,6 +69,23 @@ export function forgeCan(forge: string | undefined, flag: ForgeFlag): boolean {
   return !!forge && ownOf(FORGE_FLAGS, forge)?.[flag] === true;
 }
 
+// Which logo each forge has, as the slug the API sends in `brandMark`. Seeded
+// for the two shipped forges and overridden by a read. Keyed by the forge's id
+// only to find the slug: the logo itself is chosen by the slug, never by the
+// forge's name or label (#5698).
+const SEED_BRAND_MARKS: Record<string, string | null> = {
+  github: 'github',
+  forgejo: 'forgejo',
+};
+
+let BRAND_MARKS: Record<string, string | null> = { ...SEED_BRAND_MARKS };
+
+// The logo slug a forge says it has, or null when it has none or nobody
+// described it: the page then shows no logo.
+export function forgeBrandMarkOf(forge: string | undefined): string | null {
+  return (forge && ownOf(BRAND_MARKS, forge)) || null;
+}
+
 const SEED_RATE_LIMIT_MODELS: Record<string, string> = {
   github: 'graphql_and_rest',
   forgejo: 'rest',
@@ -102,31 +115,6 @@ export function rateLimitDocsUrlOf(forge: string | undefined): string {
   return (forge && ownOf(RATE_LIMIT_DOCS, forge)) || '';
 }
 
-// Each forge's path segment before a pull request's number, seeded and
-// overridden like the docs links. A forge nobody described has no entry.
-const SEED_PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  github: 'pull',
-  forgejo: 'pulls',
-};
-
-let PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  ...SEED_PULL_REQUEST_SEGMENTS,
-};
-
-// The pull request's address for an issue's, which differ only by the segment
-// before the number. Unchanged for a forge nobody described, or an address
-// that is not an issue's.
-export function pullRequestUrlOf(
-  forge: string | undefined,
-  issueUrl: string,
-): string {
-  const segment = forge && ownOf(PULL_REQUEST_SEGMENTS, forge);
-
-  return segment
-    ? issueUrl.replace(/\/issues\/(\d+)$/, `/${segment}/$1`)
-    : issueUrl;
-}
-
 // The forges, in display order, that can do what flag names.
 export function forgesWhere(flag: ForgeFlag): string[] {
   return FORGE_IDS.filter((f) => forgeCan(f, flag));
@@ -142,19 +130,34 @@ export function forgeFlag(
 }
 
 // What a forge's advisories are, as a page needs it: where they come from, and
-// whether an unknown answer is worth saying only when the row names a reason.
-export type AdvisoryFacts = { source: string; unknownNeedsReason: boolean };
+// what the source is called, and whether an unknown answer is worth saying only
+// when the row names a reason. The label is empty when the server did not say:
+// that names no source, and says nothing about the forge's advisories.
+export type AdvisoryFacts = {
+  source: string;
+  label: string;
+  unknownNeedsReason: boolean;
+};
 
 // Seeded like the labels, and overridden by what the API sends. A forge in
 // neither has no entry, so a page says nothing about its advisories rather than
 // guessing they read like GitHub's.
 const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
-  github: { source: 'dependabot', unknownNeedsReason: false },
-  forgejo: { source: 'osv', unknownNeedsReason: true },
+  github: {
+    source: 'dependabot',
+    label: 'Dependabot',
+    unknownNeedsReason: false,
+  },
+  forgejo: { source: 'osv', label: 'OSV', unknownNeedsReason: true },
 };
 
 const ADVISORY_FACTS: Record<string, AdvisoryFacts> =
   structuredClone(SEED_ADVISORY_FACTS);
+
+// The advisory source's name as the server sent it, or '' when it didn't.
+export function advisorySourceLabelOf(forge: string): string {
+  return advisoryFactsOf(forge)?.label ?? '';
+}
 
 export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
   return ownOf(ADVISORY_FACTS, forge);
@@ -221,9 +224,12 @@ export function forgeLabelOf(forge: string): string {
   return ownOf(FORGE_LABELS, forge) || forge;
 }
 
-// The CSS class for a forge's badge, or '' for one without a colour.
-export function forgeClassOf(forge: string): string {
-  return ownOf(FORGE_CLASSES, forge) ?? '';
+// The CSS class for a forge's badge, from the tone the server sent for it, or
+// '' for the neutral badge: a forge with no tone, an unknown one, a tone this
+// page has never heard of, or a forge no read has named yet.
+export function forgeToneClassOf(forge: string): string {
+  const tone = ownOf(BADGE_TONES, forge);
+  return tone && TONE_CLASSES.includes(tone) ? `tone-${tone}` : '';
 }
 
 export function forgeIds(): string[] {
@@ -252,6 +258,14 @@ const SEED_STATUS_PAGES: Record<string, string> = {
 
 const STATUS_PAGES: Record<string, string> = { ...SEED_STATUS_PAGES };
 
+// The tones the stylesheet draws. The server may add one; this page shows the
+// neutral badge until it has a colour for it.
+const TONE_CLASSES: string[] = ['slate', 'orange'];
+
+// Each forge's badge tone, as the server last sent it. Nothing is seeded: a
+// badge is drawn from a read, and one drawn before it is neutral.
+const BADGE_TONES: Record<string, string> = {};
+
 // Where to link a forge's own status report, or '' when it has none.
 export function statusPageUrlOf(forge: string): string {
   return ownOf(STATUS_PAGES, forge) ?? '';
@@ -269,6 +283,8 @@ export function registerForgeCapabilities(
     if (f.forge && !FORGE_IDS.includes(f.forge)) FORGE_IDS.push(f.forge);
     const label = f.capabilities?.label;
     if (label) setOwn(FORGE_LABELS, f.forge, label);
+    const tone = f.capabilities?.badgeTone;
+    if (typeof tone === 'string') setOwn(BADGE_TONES, f.forge, tone);
     const statusPage = f.capabilities?.statusPageUrl;
     if (typeof statusPage === 'string')
       setOwn(STATUS_PAGES, f.forge, statusPage);
@@ -278,12 +294,12 @@ export function registerForgeCapabilities(
       if (typeof v === 'boolean') flags[flag] = v;
     }
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
+    const mark = f.capabilities?.brandMark;
+    if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
     const model = f.capabilities?.rateLimitModel;
     if (model) setOwn(RATE_LIMIT_MODELS, f.forge, model);
     const docs = f.capabilities?.rateLimitDocsUrl;
     if (typeof docs === 'string') setOwn(RATE_LIMIT_DOCS, f.forge, docs);
-    const segment = f.capabilities?.pullRequestPathSegment;
-    if (segment) setOwn(PULL_REQUEST_SEGMENTS, f.forge, segment);
     const hosts = f.capabilities?.imageHosts;
     if (Array.isArray(hosts)) {
       const prefix = f.capabilities?.signedAttachmentPrefix;
@@ -296,16 +312,12 @@ export function registerForgeCapabilities(
     if (source) {
       setOwn(ADVISORY_FACTS, f.forge, {
         source,
+        label: f.capabilities?.advisorySourceLabel ?? '',
         unknownNeedsReason: f.capabilities?.advisoryUnknownNeedsReason ?? false,
       });
     }
   }
 }
-
-export const FORGE_CLASSES: Record<string, string> = {
-  github: 'gh',
-  forgejo: 'fj',
-};
 
 // Forgets what reads taught and restores the seeded forges. For tests: the
 // registries are module state, and one test's forge must not leak into the
@@ -313,15 +325,16 @@ export const FORGE_CLASSES: Record<string, string> = {
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
+  BRAND_MARKS = { ...SEED_BRAND_MARKS };
   RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
   RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
-  PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];
   Object.assign(FORGE_LABELS, SEED_LABELS);
   for (const k of Object.keys(IMAGE_POLICIES)) delete IMAGE_POLICIES[k];
   Object.assign(IMAGE_POLICIES, structuredClone(SEED_IMAGE_POLICIES));
+  for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
   Object.assign(STATUS_PAGES, SEED_STATUS_PAGES);
 }

@@ -1934,6 +1934,23 @@ func awaitingApprovalOf(commits []prCommitNode) bool {
 	return commits[0].Commit.StatusCheckRollup.awaitingApproval()
 }
 
+// runAwaitingApprovalOf is the row's waiting, not_waiting or unknown. Only a rollup read for
+// the head commit answers: no commit came back, the commit's id is missing
+// while the head's is known, or the rollup is of another commit, and the
+// answer is unknown, never no.
+func runAwaitingApprovalOf(commits []prCommitNode, headOid string, awaiting bool) dashboard.ApprovalWait {
+	switch {
+	case len(commits) == 0,
+		commits[0].Commit.Oid == "" && headOid != "",
+		rollupIsOfAnotherCommit(commits, headOid):
+		return dashboard.ApprovalWaitUnknown
+	case awaiting:
+		return dashboard.ApprovalWaitWaiting
+	default:
+		return dashboard.ApprovalWaitNotWaiting
+	}
+}
+
 // rollupIsOfAnotherCommit reports whether the last commit, whose rollup is read,
 // is known not to be the head. GitHub updates a pull request's commit list in a
 // background job after a push, so one response can carry the new head, and a
@@ -3721,6 +3738,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 	ci := ciFromRollup(p.Commits.Nodes)
 	awaitingApproval := awaitingApprovalOf(p.Commits.Nodes)
 	failingOnlyForApproval := failingOnlyForApprovalOf(p.Commits.Nodes)
+	runAwaiting := runAwaitingApprovalOf(p.Commits.Nodes, p.HeadRefOid, awaitingApproval)
 	checks := checkCountsOf(p.Commits.Nodes)
 	if rollupIsOfAnotherCommit(p.Commits.Nodes, p.HeadRefOid) {
 		slog.Debug("github rollup is of an earlier commit, reading pending", "forge", dashboard.ForgeGitHub, "repo", fullName,
@@ -3749,6 +3767,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Checks:                   checks,
 		MergeStatus:              mergeStatusFromGraphQL(p.MergeStateStatus),
 		AwaitingWorkflowApproval: awaitingApproval,
+		RunAwaitingApproval:      runAwaiting,
 		FailingOnlyForApproval:   failingOnlyForApproval,
 		Behind:                   p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,
