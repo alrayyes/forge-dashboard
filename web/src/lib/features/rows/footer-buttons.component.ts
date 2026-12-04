@@ -559,3 +559,17 @@ test('a Dependabot build the footer replaced, or did not use, is let go of', asy
   expect(unmounted(before)).toBe(2);
   buttons.destroy();
 });
+
+test('destroy lets go of a Dependabot build, settled or not', async () => {
+  const buttons = createFooterButtons();
+  const shown = buttons.dependabot(rebasing());
+  footerOf(shown);
+  buttons.settle(true);
+  const built = buttons.dependabot(rebasing());
+  footerOf(built);
+  const before = mark();
+
+  buttons.destroy();
+
+  expect(unmounted(before)).toBe(2);
+});

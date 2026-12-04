@@ -155,7 +155,7 @@ component, a command to a button, from a single offer, with no menu to open.
       style:animation-delay={`-${offer.elapsedMs}ms`}
     ></span
   ></span
-  >{:else if offer.kind === "single"}{@render command(offer.main, "main", false)}{:else if offer.recreate}<span class="row-action-group split-button"
+  >{:else if offer.kind === "split" && offer.recreate}<span class="row-action-group split-button"
     ><span class="split-button-bar"
       >{@render command(offer.main, "main", false)}<button
         type="button"
