@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -246,7 +247,7 @@ func TestCheckLedger_TrustsAForgeOnlyOnAgreementAndNoSameAttemptDifference(t *te
 	began := t0.Add(time.Minute)
 	agree := func(l *checkLedger, n int) {
 		for i := range n {
-			f := checkFact(func(f *CheckFact) { f.Commit = "c" + string(rune('a'+i)); f.Status = CheckStatusInProgress })
+			f := checkFact(func(f *CheckFact) { f.Commit = fmt.Sprintf("c%d", i); f.Status = CheckStatusInProgress })
 			l.record(f, t0)
 			l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
 		}

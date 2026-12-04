@@ -107,7 +107,7 @@ One Go binary serves all of it. `web/` builds to static files that
   of that pull request's checks. It records each disagreement, and counts the
   reads that agreed. A forge's check facts are trusted once twenty reads have
   agreed and none of the same attempt has differed, since the process started.
-  Until then they show nothing. Once trusted, a fact that names a stored pull
+  Until then, they show nothing. Once trusted, a fact that names a stored pull
   request's head commit sets its `rechecking` flag and has that pull request
   fetched (`check_fact_rechecking.go`); the counts, CI and merge state are
   never set from it, as a row holds counts and not the checks behind them.

@@ -209,25 +209,19 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 		if !ok {
 			continue
 		}
-		same := f.Attempt == 0 || c.RunAttempt == 0 || f.Attempt == c.RunAttempt
-		add := func(field, fact, got string) {
+		field, factSaid, readSaid := differs(f, c)
+		switch {
+		case field != "":
+			same := f.Attempt == 0 || c.RunAttempt == 0 || f.Attempt == c.RunAttempt
 			found = append(found, CheckDisagreement{
 				Kind: FactCheck, Forge: forge, Repo: repo, Commit: commit, Name: c.Name,
-				Field: field, Fact: fact, Read: got, SameVersion: same, At: at,
+				Field: field, Fact: factSaid, Read: readSaid, SameVersion: same, At: at,
 			})
-		}
-		before := len(found)
-		switch {
-		case f.Status.rank() > c.Status.rank():
-			add("status", string(f.Status), string(c.Status))
-		case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 &&
-			f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
-			add("conclusion", string(f.Conclusion), string(c.Conclusion))
+			if same {
+				l.count(&l.differed, forge)
+			}
 		case f.Status.rank() == c.Status.rank():
 			l.count(&l.agreed, forge)
-		}
-		if len(found) > before && same {
-			l.count(&l.differed, forge)
 		}
 	}
 	for _, d := range found {
@@ -240,6 +234,21 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	}
 
 	return found
+}
+
+// differs names the field on which read c says otherwise than fact f, and what
+// each said, or "" when it doesn't. A fact behind the read has only moved
+// forward.
+func differs(f CheckFact, c Check) (field, fact, read string) {
+	switch {
+	case f.Status.rank() > c.Status.rank():
+		return "status", string(f.Status), string(c.Status)
+	case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 &&
+		f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
+		return "conclusion", string(f.Conclusion), string(c.Conclusion)
+	default:
+		return "", "", ""
+	}
 }
 
 // count adds one to forge's tally in m. The caller holds l.mu.
