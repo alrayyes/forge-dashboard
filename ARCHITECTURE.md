@@ -92,6 +92,10 @@ One Go binary serves all of it. `web/` builds to static files that
   shows now and which wait until nothing is being disturbed. `stable-rows.ts`
   orders the rows (last activity, created, repo) and diffs what is shown
   against what the server last sent; `filters.ts` still re-exports it.
+  `filterable-item.ts` names the fields a row is filtered by, and
+  `row-matching.ts` is what the quick filters, the auto-merge and refs choices
+  and the Blocked chip read from them. The row chips and actions use both, and
+  `filters.ts` re-exports them too.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
