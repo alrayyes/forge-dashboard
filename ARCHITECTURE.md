@@ -55,6 +55,12 @@ One Go binary serves all of it. `web/` builds to static files that
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
+  The request budgets are also answered per forge: each forge's health carries
+  `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
+  remaining, reset time and the forge's help link, worked out by
+  `dashboard.RateLimitBudgets` when the health is marshalled, so a client
+  needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
+  deprecated, until the page stops reading them.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
