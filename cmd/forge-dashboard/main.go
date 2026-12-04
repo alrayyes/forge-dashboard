@@ -388,6 +388,15 @@ func run() error {
 		return err
 	}
 
+	// An app saved in the UI takes over from the server's variables.
+	githubApp, err := loadGitHubApp(ctx, settingsStore, githubAppIdentity{
+		ID: githubAppID, PrivateKeyPEM: githubAppPrivateKey, Slug: githubAppSlug,
+		ClientID: os.Getenv("GITHUB_APP_CLIENT_ID"), ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
+	})
+	if err != nil {
+		return err
+	}
+
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
 	defer service.Stop()
@@ -423,6 +432,8 @@ func run() error {
 		PublicOrigin:        envOr("RP_ORIGIN", "http://localhost:8080"),
 		GitHubAppConfigured: githubAppID != 0,
 		GitHubAppSlug:       githubAppSlug,
+		GitHubAppID:         githubAppID,
+		GitHubAppClientID:   os.Getenv("GITHUB_APP_CLIENT_ID"),
 	}
 	// Forgejo links with a public client the owner names on the setup page.
 	// A server-wide client from the environment still works and wins when the
@@ -434,9 +445,9 @@ func run() error {
 	// The GitHub App's own OAuth client, for linking a GitHub account. Without
 	// both values the connection is simply not offered.
 	deps.GitHubOAuth = oauth.NewGitHub(ctx,
-		os.Getenv("GITHUB_APP_CLIENT_ID"), os.Getenv("GITHUB_APP_CLIENT_SECRET"),
+		githubApp.ClientID, githubApp.ClientSecret,
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
-	deps.BuildSources = buildSources(authStore, requestLogWriter, githubAppID, githubAppPrivateKey, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
+	deps.BuildSources = buildSources(authStore, requestLogWriter, githubApp.ID, githubApp.PrivateKeyPEM, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)

@@ -213,7 +213,10 @@ One Go binary serves all of it. `web/` builds to static files that
   from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
-  never reaches the browser.
+  never reaches the browser. The GitHub App in effect is the one saved in the
+  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
+  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
+  start-up and `GET /api/v1/connections/github/app` reports which.
 
 ## Where logic lives
 
