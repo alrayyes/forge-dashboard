@@ -94,9 +94,12 @@ One Go binary serves all of it. `web/` builds to static files that
   is the shape of the saved picks. `matching.ts` is what a set of filters lets
   through and which of them exclude a row; `offers.ts` is the choices each
   control lists and which controls are worth drawing over the rows in view.
-  `filters.ts` is being split by job into this folder and still re-exports it:
-  it keeps the cookie, the server copy and the picks held aside. The rest of the
-  bar's controls are still the page's.
+  `persistence.ts` is what the filters remember: the cookie, the copy saved on
+  the server, the picks held aside because the page doesn't offer them, and the
+  keys the user touched since the page loaded. They share their state, so it is
+  one module with one instance. `filters.ts` is now only the compatibility entry
+  that re-exports all of this, so callers and tests keep their imports. The rest
+  of the bar's controls are still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
