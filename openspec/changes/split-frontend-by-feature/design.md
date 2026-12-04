@@ -278,10 +278,13 @@ state's shape (`shared-filter-state.ts`) go into `features/filters`, since only
 the filter bar and the persistence still in `filters.ts` read them. The repo
 helpers (`data/repo-ref.ts`) go to `data/`, since the dashboard store and the
 rows feature read them. What a set of filters lets through (`matching.ts`) and
-the choices the bar offers (`offers.ts`) follow into `features/filters`. What is
-left in `filters.ts` is the cookie, the server copy and the picks held aside:
-they share the old-format migrations and `savedCopy`, so they move as one unit.
-`filters.ts` re-exports what moved, so callers and tests keep their imports.
+the choices the bar offers (`offers.ts`) follow into `features/filters`. What
+was left in `filters.ts` was the cookie, the server copy and the picks held
+aside: they share the old-format migrations, `savedCopy` and the module state
+(the known revision, the page counter, the held picks), so they move as one unit
+(`persistence.ts`), byte for byte, migrations included. `filters.ts` re-exports
+what moved, so callers and tests keep their imports. It is now nothing but
+re-exports: task 5.1 or a follow-up decides when it goes.
 
 ### Filter bar
 
