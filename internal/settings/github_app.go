@@ -140,3 +140,33 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 
 	return nil
 }
+
+// ForgetGitHubAppGrants removes what the saved App's owner granted it: the
+// linked GitHub account's token pair and every installation. None of it works
+// with another App. A pasted token, the username and the rest of the settings
+// stay. One transaction, so a failure leaves it all in place.
+func (s *Store) ForgetGitHubAppGrants(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: forget github app grants: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, statement := range []string{
+		`DELETE FROM oauth_tokens WHERE forge = 'github'`,
+		`UPDATE settings SET github_app_installation_id = 0`,
+		`DELETE FROM github_app_installations`,
+		`DELETE FROM github_app_known_installations`,
+		`DELETE FROM github_app_listing`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("settings: forget github app grants: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: forget github app grants: %w", err)
+	}
+
+	return nil
+}
