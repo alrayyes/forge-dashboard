@@ -41,7 +41,7 @@ func TestRateLimitBudgets_OneBudgetForAForgeWithOne(t *testing.T) {
 func TestRateLimitBudgets_NoneWhenNoneReported(t *testing.T) {
 	t.Parallel()
 
-	assert.Empty(t, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
+	assert.Equal(t, []dashboard.RateLimitBudget{}, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
 }
 
 func TestForgeHealth_SendsTheBudgetListAndKeepsTheOldFields(t *testing.T) {
