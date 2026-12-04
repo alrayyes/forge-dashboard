@@ -205,7 +205,7 @@ describe('pillColours on a synthetic stylesheet', () => {
 .nav-failed { color: var(--critical); }
 .nav-running { color: var(--warning); }
 .nav-passed { color: var(--good); }
-.nav-behind { color: var(--warning); }
+.nav-behind { color: var(--good); }
 .nav-cancelled { color: var(--ink-2); }
 .nav-awaiting { color: var(--warning); }`;
 

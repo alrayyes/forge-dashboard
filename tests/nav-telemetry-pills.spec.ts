@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
@@ -351,10 +352,50 @@ test.describe('the Bots pill counts the pull requests behind their base (#4282)'
     await expect(pill).toHaveAttribute('aria-hidden', 'true');
     await expect(pill.locator('.nav-behind')).toHaveText('3');
     await expect(pill.locator('.nav-behind svg')).toBeAttached();
-    await expect(pill.locator('.nav-count')).toHaveText(['2', '7', '3']);
+    // 7 passed, 3 of them behind: the check mark counts the other 4 (#5792).
+    await expect(pill.locator('.nav-count')).toHaveText(['2', '4', '3']);
     await expect(link).toHaveAccessibleName(
-      '12 2 7 3, Bots, 12 total, 2 failing, 7 passing, 3 behind the base branch',
+      '12 2 4 3, Bots, 12 total, 2 failing, 4 passing, 3 behind the base branch',
     );
+  });
+
+  // Two green bot pull requests, both behind: one up arrow in the passing
+  // colour, no check mark, so the pill doesn't read as four.
+  // https://github.com/alrayyes/forge-dashboard/issues/5792
+  test('counts a behind green pull request once, as the up arrow (#5792)', async ({
+    page,
+  }) => {
+    await open(page, {
+      bots: { total: 2, running: 0, failed: 0, passed: 2, behind: 2 },
+    });
+    const link = header(page, BOTS);
+    const pill = link.locator('.nav-pills');
+
+    await expect(pill.locator('.nav-behind')).toHaveText('2');
+    await expect(pill.locator('.nav-passed')).toHaveCount(0);
+    await expect(pill.locator('.nav-total')).toHaveCount(0);
+    await expect(pill.locator('.nav-behind')).toHaveCSS(
+      'color',
+      await pill.evaluate((el) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--good)';
+        el.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+
+        return colour;
+      }),
+    );
+    await expect(link).toHaveAccessibleName(
+      '2, Bots, 2 behind the base branch',
+    );
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
   });
 
   test('draws nothing for none behind', async ({ page }) => {
