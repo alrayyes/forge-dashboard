@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.155.3](https://github.com/alrayyes/forge-dashboard/compare/v9.155.2...v9.155.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** say a shared local failure did not answer this server ([#5668](https://github.com/alrayyes/forge-dashboard/issues/5668)) ([ba77109](https://github.com/alrayyes/forge-dashboard/commit/ba77109c337f0f8ee93bed1e1c021e0bb377615b))
+
 ## [9.155.2](https://github.com/alrayyes/forge-dashboard/compare/v9.155.1...v9.155.2) (2026-12-04)
 
 
