@@ -7256,6 +7256,7 @@ components:
         values here, so a client that reads these needs no change for it.
       required:
         - autoMergeHeldByApp
+        - autoMergeManager
         - checksViaWebhook
         - servesRunningLog
         - serverLogExcerpts
@@ -7279,10 +7280,25 @@ components:
       properties:
         autoMergeHeldByApp:
           type: boolean
+          deprecated: true
           description: >-
             True when this app holds an armed auto-merge and merges the pull
             request itself once its checks pass. False when the forge holds it
-            and merges on its own.
+            and merges on its own. Deprecated: read `autoMergeManager`, which
+            can also say it doesn't know, where this flag can only say no.
+        autoMergeManager:
+          type: string
+          x-extensible-enum: ["app", "forge", "unknown"]
+          description: >-
+            Who manages auto-merge on this forge, for wording that has no pull
+            request at hand (the group callout, the Settings cards). `app`
+            means this app stores the intent and merges the pull request
+            itself. `forge` means the forge's own auto-merge does it. `unknown`
+            says the server has no answer for this forge, which is not the
+            same as `forge`: a client keeps cautious wording, never says
+            auto-merge is unavailable, and doesn't guess from the forge's
+            identifier. A client treats a value it doesn't know like
+            `unknown`. For one pull request, read its `autoMergeManager`.
         checksViaWebhook:
           type: boolean
           description: >-

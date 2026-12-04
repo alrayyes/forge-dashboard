@@ -19,6 +19,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 	}{
 		{dashboard.ForgeGitHub, dashboard.ForgeCapabilities{
 			AutoMergeHeldByApp:         false,
+			AutoMergeManager:           "forge",
 			ChecksViaWebhook:           true,
 			ServesRunningLog:           false,
 			ServerLogExcerpts:          false,
@@ -50,6 +51,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 		}},
 		{dashboard.ForgeForgejo, dashboard.ForgeCapabilities{
 			AutoMergeHeldByApp:         true,
+			AutoMergeManager:           "app",
 			ChecksViaWebhook:           false,
 			ServesRunningLog:           true,
 			ServerLogExcerpts:          true,
@@ -160,6 +162,22 @@ func TestWithCapabilities_BadgeToneIsKnownPerForgeAndUnknownOtherwise(t *testing
 	assert.Equal(t, dashboard.BadgeToneSlate, out[0].Capabilities.BadgeTone)
 	assert.Equal(t, dashboard.BadgeToneOrange, out[1].Capabilities.BadgeTone)
 	assert.Equal(t, dashboard.BadgeToneUnknown, out[2].Capabilities.BadgeTone)
+}
+
+// Who manages auto-merge is a fact per forge, so the page words its callout and
+// cards from it. A forge the table has no entry for is "unknown", never "forge".
+func TestWithCapabilities_AutoMergeManagerIsKnownPerForgeAndUnknownOtherwise(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{
+		{Forge: dashboard.ForgeGitHub},
+		{Forge: dashboard.ForgeForgejo},
+		{Forge: dashboard.Forge("gitea")},
+	})
+
+	assert.Equal(t, dashboard.AutoMergeManagerForge, out[0].Capabilities.AutoMergeManager)
+	assert.Equal(t, dashboard.AutoMergeManagerApp, out[1].Capabilities.AutoMergeManager)
+	assert.Equal(t, dashboard.AutoMergeManagerUnknown, out[2].Capabilities.AutoMergeManager)
 }
 
 // A forge the table has no entry for sends no advisory source name, so a page

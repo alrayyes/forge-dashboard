@@ -7,7 +7,13 @@ package dashboard
 type ForgeCapabilities struct {
 	// AutoMergeHeldByApp is true when this app, not the forge, holds an armed
 	// auto-merge and performs the merge once checks pass.
+	//
+	// Deprecated: clients read AutoMergeManager, which can also say unknown.
 	AutoMergeHeldByApp bool `json:"autoMergeHeldByApp"`
+	// AutoMergeManager says who manages auto-merge on this forge: one of the
+	// AutoMergeManager constants. "unknown" is sent for a forge this build has
+	// no entry for, and is never a "no". Never empty in a response.
+	AutoMergeManager string `json:"autoMergeManager"`
 	// ChecksViaWebhook is true when the forge's check events arrive by webhook,
 	// so a pending run is polled only when no event came. False means a run's
 	// result must be polled for.
@@ -101,6 +107,14 @@ const (
 	IssueRefHashOrGHPref = "hash_or_gh_prefix"
 )
 
+// Values of ForgeCapabilities.AutoMergeManager. An open list in the API; a
+// client that meets a value it doesn't know treats it as unknown.
+const (
+	AutoMergeManagerApp     = "app"
+	AutoMergeManagerForge   = "forge"
+	AutoMergeManagerUnknown = "unknown"
+)
+
 // Values of ForgeCapabilities.BadgeTone. A closed list in the API; a new tone
 // is an additive change that a client without it shows as neutral.
 const (
@@ -114,6 +128,7 @@ const (
 var capabilitiesByForge = map[Forge]ForgeCapabilities{
 	ForgeGitHub: {
 		AutoMergeHeldByApp:         false,
+		AutoMergeManager:           AutoMergeManagerForge,
 		ChecksViaWebhook:           true,
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
@@ -158,6 +173,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 	},
 	ForgeForgejo: {
 		AutoMergeHeldByApp:         true,
+		AutoMergeManager:           AutoMergeManagerApp,
 		ChecksViaWebhook:           false,
 		ServesRunningLog:           true,
 		ServerLogExcerpts:          true,
@@ -208,7 +224,8 @@ func CapabilitiesOf(forge Forge) (ForgeCapabilities, bool) {
 
 // WithCapabilities returns a copy of forges with each entry's capabilities
 // filled in, for a response. The input is left as it was. A forge the table
-// doesn't know gets the zero value (an empty label) and a "unknown" badge tone, and the web falls back
+// doesn't know gets the zero value (an empty label), an "unknown" badge tone and
+// an "unknown" auto-merge manager, and the web falls back
 // to the forge's id.
 func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 	out := make([]ForgeHealth, len(forges))
@@ -216,6 +233,7 @@ func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 		caps, ok := CapabilitiesOf(f.Forge)
 		if !ok {
 			caps.BadgeTone = BadgeToneUnknown
+			caps.AutoMergeManager = AutoMergeManagerUnknown
 		}
 
 		f.Capabilities = caps

@@ -3,6 +3,7 @@
   "forges": {
     "forgejo": {
       "autoMergeHeldByApp": true,
+      "autoMergeManager": "app",
       "checksViaWebhook": false,
       "servesRunningLog": true,
       "serverLogExcerpts": true,
@@ -26,6 +27,7 @@
     },
     "github": {
       "autoMergeHeldByApp": false,
+      "autoMergeManager": "forge",
       "checksViaWebhook": true,
       "servesRunningLog": false,
       "serverLogExcerpts": false,

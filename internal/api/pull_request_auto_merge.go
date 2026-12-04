@@ -10,7 +10,7 @@ import (
 )
 
 // autoMergeAdapter is how one kind of forge arms and cancels auto-merge. Which
-// one a forge gets is its capability (AutoMergeHeldByApp), never its name.
+// one a forge gets is its capability (AutoMergeManager), never its name.
 type autoMergeAdapter interface {
 	arm(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget)
 	cancel(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget)
@@ -20,7 +20,7 @@ type autoMergeAdapter interface {
 // capabilities for gets the forge-held adapter; the handlers refuse it before
 // they ask.
 func autoMergeAdapterFor(forge string) autoMergeAdapter {
-	if c, known := dashboard.CapabilitiesOf(dashboard.Forge(forge)); known && c.AutoMergeHeldByApp {
+	if c, known := dashboard.CapabilitiesOf(dashboard.Forge(forge)); known && c.AutoMergeManager == dashboard.AutoMergeManagerApp {
 		return appHeldAutoMerge{}
 	}
 

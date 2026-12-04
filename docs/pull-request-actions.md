@@ -881,6 +881,11 @@ own auto-merge does it (GitHub). It is absent for a forge this build doesn't
 know, and absent means unknown: don't guess it, and don't say auto-merge is
 unavailable.
 
+Where there is no pull request at hand, each forge's capabilities carry the same
+fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
+forge this build doesn't know, and isn't a no. The older `autoMergeHeldByApp`
+flag is deprecated.
+
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
 auto-merge" card in Settings, which explains it in plain words.
