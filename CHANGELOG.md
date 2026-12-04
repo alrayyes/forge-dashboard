@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.167.0](https://github.com/alrayyes/forge-dashboard/compare/v9.166.0...v9.167.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's advisory source name in its capabilities ([#5724](https://github.com/alrayyes/forge-dashboard/issues/5724)) ([065fd50](https://github.com/alrayyes/forge-dashboard/commit/065fd50812655e5d259949a7e60e580f4a206472))
+
 ## [9.166.0](https://github.com/alrayyes/forge-dashboard/compare/v9.165.0...v9.166.0) (2026-12-04)
 
 
