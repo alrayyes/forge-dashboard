@@ -302,7 +302,7 @@ matches the job's `timeout-minutes`.
 Three journeys carry the `@smoke` tag: the redirect to the login page, logging
 out and back in with the passkey, and the board answering real data. They are
 the quick check of a build, so run them alone with
-`bunx playwright test --grep @smoke`. `scripts/smoke-tags.test.ts` pins the
+`./tests/run-local.sh --grep @smoke`. `scripts/smoke-tags.test.ts` pins the
 set at those three; widening it means changing that list in the same commit.
 
 A run takes about two minutes on 16 cores. Locally it uses the default worker
