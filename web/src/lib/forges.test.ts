@@ -122,7 +122,6 @@ describe('forgeCan', () => {
         'serverLogExcerpts',
         'approvalGatedRuns',
         'autoMergeHeldByApp',
-        'reportsRepoPermissions',
       ] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
@@ -188,15 +187,15 @@ describe('forgeCan', () => {
     expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
   });
 
-  test('a registered third forge says whether it reports repo permissions', () => {
+  test('a registered third forge says whether it serves a running log', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { reportsRepoPermissions: true } },
-      { forge: 'other', capabilities: { reportsRepoPermissions: false } },
+      { forge: 'gitea', capabilities: { servesRunningLog: true } },
+      { forge: 'other', capabilities: { servesRunningLog: false } },
     ]);
 
-    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(true);
-    expect(forgeCan('other', 'reportsRepoPermissions')).toBe(false);
-    expect(forgeCan('never-heard-of', 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
+    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
   });
 
   test('a read teaches the flags a forge sent', () => {
