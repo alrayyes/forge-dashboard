@@ -28,7 +28,7 @@ out.
 
 ## 4. Forge-agnostic
 
-- [ ] 4.1 List on #5182 every place outside connections and setup that decides from a forge's name; verify the planned check would find each
+- [x] 4.1 List on #5182 every place outside connections and setup that decides from a forge's name; verify the planned check would find each
 - [ ] 4.2 Send each missing fact from the API, one pull request per fact; verify unknown is shown differently from no
 - [ ] 4.3 Add the CI check with its listed exceptions; verify a deliberate branch on a forge name fails it
 
