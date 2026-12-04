@@ -53,7 +53,8 @@ One Go binary serves all of it. `web/` builds to static files that
   filling in this value and the order list, besides its adapter.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
-  forge. A webhook from a forge refreshes one repo early.
+  forge. A webhook from a forge refreshes one repo early, or just the rows its
+  facts reach (`targeted_fetch.go`) when all can be named.
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to
