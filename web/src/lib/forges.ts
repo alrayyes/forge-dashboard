@@ -73,6 +73,23 @@ export function forgeCan(forge: string | undefined, flag: ForgeFlag): boolean {
   return !!forge && ownOf(FORGE_FLAGS, forge)?.[flag] === true;
 }
 
+// Which logo each forge has, as the slug the API sends in `brandMark`. Seeded
+// for the two shipped forges and overridden by a read. Keyed by the forge's id
+// only to find the slug: the logo itself is chosen by the slug, never by the
+// forge's name or label (#5698).
+const SEED_BRAND_MARKS: Record<string, string | null> = {
+  github: 'github',
+  forgejo: 'forgejo',
+};
+
+let BRAND_MARKS: Record<string, string | null> = { ...SEED_BRAND_MARKS };
+
+// The logo slug a forge says it has, or null when it has none or nobody
+// described it: the page then shows no logo.
+export function forgeBrandMarkOf(forge: string | undefined): string | null {
+  return (forge && ownOf(BRAND_MARKS, forge)) || null;
+}
+
 const SEED_RATE_LIMIT_MODELS: Record<string, string> = {
   github: 'graphql_and_rest',
   forgejo: 'rest',
@@ -278,6 +295,8 @@ export function registerForgeCapabilities(
       if (typeof v === 'boolean') flags[flag] = v;
     }
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
+    const mark = f.capabilities?.brandMark;
+    if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
     const model = f.capabilities?.rateLimitModel;
     if (model) setOwn(RATE_LIMIT_MODELS, f.forge, model);
     const docs = f.capabilities?.rateLimitDocsUrl;
@@ -313,6 +332,7 @@ export const FORGE_CLASSES: Record<string, string> = {
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
+  BRAND_MARKS = { ...SEED_BRAND_MARKS };
   RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
   RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
   PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
