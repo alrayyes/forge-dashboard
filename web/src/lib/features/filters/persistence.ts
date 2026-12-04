@@ -2,8 +2,7 @@
 // copy saved on the server, the picks held back because the page doesn't offer
 // them, and which keys the user touched since the page loaded (#5182). These
 // share state (the known revision, the page counter, the held picks), so they
-// are one module and the state has one instance. The migrations for the old
-// saved formats stay here until they are deleted.
+// are one module and the state has one instance.
 
 import type { paths } from '../../data/api-schema.js';
 import {
@@ -222,8 +221,7 @@ export function readCookieState(): SharedFilterState {
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropNonStringTitleRule(state);
-  migrateCiStatus(state);
-  migrateQuickPill(state);
+  dropRetiredKeys(state);
   trimPicks(state);
   return state;
 }
@@ -252,56 +250,13 @@ function dropUnknownClosing(state: SharedFilterState): void {
   }
 }
 
-// The pull request board used to have a CI status pulldown; the CI pills do
-// the same job. A status saved from then becomes the pill it matches, so it
-// still filters and can be seen and cleared. A CI pill already picked stays,
-// and the old status is dropped rather than left as a filter nothing on the
-// page shows (#2084).
-const CI_STATUS_PILLS: Record<string, string> = {
-  success: 'passing',
-  failure: 'failing',
-  pending: 'running',
-  none: 'no-checks',
-};
-
-// Set when a saved key of an older shape was read, so the page saves the
-// migrated state once and the old key leaves the cookie and the server copy.
-let statusMigrated = false;
-
-export function takeMigratedStatus(): boolean {
-  const was = statusMigrated;
-  statusMigrated = false;
-  return was;
-}
-
-// A pill picked for a group, unless something already holds the group: a value
-// there, or an edit made since the page loaded.
-function migratePill(state: SharedFilterState, pill: string | undefined): void {
-  if (!pill || !(QUICK_FILTERS as readonly string[]).includes(pill)) return;
-  const group = pillGroupOf(pill);
-  if (activePill(state, group) !== 'all' || isTouched('pr', group)) return;
-  state.pr[group] = pill;
-}
-
-function migrateCiStatus(state: SharedFilterState): void {
-  const status = state.pr.status;
-  if (status === undefined) return;
+// Two keys of the pull request filters are retired: the CI status pulldown
+// (#2084) and the single quick pill (#3734). Neither is converted into the pill
+// it stood for any more (#5182): a copy that still carries one reads as the
+// defaults, and the key is not saved back.
+function dropRetiredKeys(state: SharedFilterState): void {
   delete state.pr.status;
-  statusMigrated = true;
-  migratePill(state, CI_STATUS_PILLS[status]);
-}
-
-// The one quick pill (pr.quick) is now four groups, each under its own key
-// (#3734). A saved pick moves to the key of the group it belongs to; one that
-// no longer exists is dropped.
-function migrateQuickPill(state: SharedFilterState): void {
-  const quick = state.pr.quick;
-  if (quick === undefined) return;
   delete state.pr.quick;
-  // An emptied pick had nothing to move, and leaves nothing to save.
-  if (quick === '') return;
-  statusMigrated = true;
-  migratePill(state, quick);
 }
 
 // A saved title pattern is a string; anything else is a stale or hand-edited
@@ -331,11 +286,23 @@ function trimPicks(state: SharedFilterState): void {
     if (pick === undefined) continue;
     if (typeof pick !== 'string') delete state.shared[key];
     else {
-      const { kept, dropped } = splitLabels(pick);
+      const { kept, dropped } = splitLabels(
+        key === 'author' ? withoutBareLogins(pick) : pick,
+      );
       state.shared[key] = joinLabels(kept);
       if (dropped.length > 0) droppedPicks.push({ key, names: dropped });
     }
   }
+}
+
+// An Author pick is forge-qualified ("github:ann"), because one login on two
+// forges is two people. A bare login is what an old release saved; it is no
+// longer rewritten into the qualified choices (#5182), so it is dropped rather
+// than held aside and saved again.
+function withoutBareLogins(pick: string): string {
+  return parsePick(pick)
+    .filter((value) => value.includes(':'))
+    .join('\n');
 }
 
 // Picks cut because they no longer fit, noted as the saved filters are read so
@@ -404,18 +371,6 @@ export function reconcilePick(
   offered: string[],
   hold: boolean,
 ): boolean {
-  if (key === 'author') {
-    const migrated = migrateBareAuthors(state.shared.author, offered);
-    if (migrated !== undefined) state.shared.author = migrated;
-    const heldMigrated = migrateBareAuthors(
-      heldValue('shared', 'author'),
-      offered,
-    );
-    if (heldMigrated !== undefined) {
-      releaseHeld('shared', 'author');
-      held.push({ group: 'shared', key: 'author', value: heldMigrated });
-    }
-  }
   const { kept, dropped } = narrowLabels(parsePick(state.shared[key]), offered);
   if (dropped.length === 0) return false;
   const before = heldValue('shared', key) ?? '';
@@ -430,65 +385,6 @@ export function reconcilePick(
   return true;
 }
 
-// An Author pick was saved as the bare login until it became forge-qualified
-// ("github:ann"), because one login on two forges is two people. A bare login
-// reads as the choices that have exactly that login (any case), on every
-// forge. Returns the rewritten pick, or undefined when nothing in it changed:
-// a login no choice here has stays bare, so the page sets it aside and says
-// it has no forge.
-function migrateBareAuthors(
-  saved: string | undefined,
-  offered: string[],
-): string | undefined {
-  const picked = parsePick(saved);
-  let changed = false;
-  const next: string[] = [];
-  for (const value of picked) {
-    if (value.includes(':')) {
-      next.push(value);
-      continue;
-    }
-    const matches = offered.filter((o) => repoName(o) === value);
-    if (matches.length === 0) next.push(value);
-    else {
-      next.push(...matches);
-      changed = true;
-    }
-  }
-  if (!changed) return undefined;
-  authorMigrated = true;
-  // The expansion can pass the cap; cut it here so the count is known.
-  const { kept, dropped } = splitLabels(next.join('\n'));
-  authorOverflow += dropped.length;
-  return joinLabels(kept);
-}
-
-// How many choices a bare login's expansion left out for the cap, so the page
-// can say so once.
-let authorOverflow = 0;
-
-export function takeAuthorOverflow(): number {
-  const n = authorOverflow;
-  authorOverflow = 0;
-  return n;
-}
-
-export function authorOverflowText(count: number): string {
-  return `Your author filter expanded to more choices than fit, so ${count} ${
-    count === 1 ? 'was' : 'were'
-  } left out.`;
-}
-
-// Set when a bare author login was rewritten, so the page saves the pick once
-// and the old form leaves the cookie and the server copy.
-let authorMigrated = false;
-
-export function takeMigratedAuthor(): boolean {
-  const was = authorMigrated;
-  authorMigrated = false;
-  return was;
-}
-
 // The user chose something else for this control (or cleared it): the held
 // value is no longer wanted.
 export function releaseHeld(group: StateGroup, key: string): void {
@@ -501,8 +397,6 @@ export function releaseAllHeld(): void {
 }
 
 export type HeldPick = {
-  // An author saved without a forge, which no choice here has.
-  noForge?: boolean;
   group: StateGroup;
   key: string;
   // What the control is called ("author", "repo").
@@ -522,14 +416,11 @@ export function heldPicks(): HeldPick[] {
       h.key === 'created' || h.key === 'updated' ? AGE_RANGES : [];
     text = choices.find((c) => c.value === h.value)?.label ?? text;
     if (h.key === 'label') text = parsePick(h.value).join(', ');
-    const noForge =
-      h.key === 'author' && parsePick(h.value).every((v) => !v.includes(':'));
     return {
       group: h.group,
       key: h.key,
       name: h.key,
       text,
-      ...(noForge ? { noForge } : {}),
     };
   });
 }
@@ -554,8 +445,6 @@ function heldPickPhrase(pick: HeldPick): string {
 }
 
 export function heldPickNote(pick: HeldPick): string {
-  if (pick.noForge)
-    return `Saved ${heldPickPhrase(pick)} has no forge and is not on this page.`;
   return `Saved ${heldPickPhrase(pick)} is not on this page.`;
 }
 
@@ -893,16 +782,13 @@ export function resetTouched(): void {
 }
 
 // Puts everything this module keeps between calls back to its first value:
-// the revisions, the migration notes, the cut picks, the save in flight and
+// the revisions, the cut picks, the save in flight and
 // the one queued behind it, the debounce timer and the page counter. For the
 // unit tests, which share one module between files (#4215). A request already
 // sent is not recalled; it settles on its own and finds the flags clear.
 export function resetModuleState(): void {
   knownRev = 0;
   loadedCookieRev = null;
-  statusMigrated = false;
-  authorMigrated = false;
-  authorOverflow = 0;
   droppedPicks.length = 0;
   putInFlight = false;
   queuedState = null;
@@ -962,8 +848,7 @@ export function applyServerState(
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropNonStringTitleRule(state);
-  migrateCiStatus(state);
-  migrateQuickPill(state);
+  dropRetiredKeys(state);
   trimPicks(state);
 }
 
