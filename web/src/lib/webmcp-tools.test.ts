@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { CheckFeedMessage, Subject } from './check-feed';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { createWebMCPTools } from './webmcp-tools';
+import { createWebMCPTools, registerWebMCPTools } from './webmcp-tools';
 
 // The WebMCP read tools, with no browser: each one calls the endpoint the
 // page itself uses and hands back its JSON.
@@ -784,5 +784,29 @@ describe('the forge a tool accepts', () => {
       t.execute({ forge: 'gitlab', fullName: 'acme/api' }),
     ).rejects.toThrow('forge must be "github", "forgejo" or "gitea"');
     await t.execute({ forge: 'gitea', fullName: 'acme/api' });
+  });
+});
+
+// The page hands its tools to the browser once, in list order, without the
+// operation id the browser has no field for. Where the browser has no
+// WebMCP, nothing happens.
+describe('registerWebMCPTools', () => {
+  test('registers every tool in order, without operationId', () => {
+    const seen: Record<string, unknown>[] = [];
+    registerWebMCPTools({ getDashboard: async () => ({}) }, {
+      registerTool: (t: Record<string, unknown>) => seen.push(t),
+    } as never);
+    const names = createWebMCPTools({ getDashboard: async () => ({}) }).map(
+      (t) => t.name,
+    );
+    expect(seen.map((t) => t.name)).toEqual(names);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const t of seen) expect('operationId' in t).toBe(false);
+  });
+
+  test('does nothing without a modelContext', () => {
+    expect(() =>
+      registerWebMCPTools({ getDashboard: async () => ({}) }, undefined),
+    ).not.toThrow();
   });
 });

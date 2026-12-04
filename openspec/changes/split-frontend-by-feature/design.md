@@ -49,6 +49,9 @@ type imports are erased. A change to `api/` runs the web checks.
   paused or the pointer rests on the list. That stays.
 - The store covers what `initDashboard` loads. Branches, Insights and the
   navigation counts keep their own feeds.
+- `initDashboard` goes by pieces, each a module that has no page in it.
+  WebMCP registration is the first (`registerWebMCPTools`); the name is gone
+  when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
