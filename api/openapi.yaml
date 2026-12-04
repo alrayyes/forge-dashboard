@@ -7250,6 +7250,7 @@ components:
         - issueRefSyntax
         - pullRequestPathSegment
         - label
+        - brandMark
         - imageHosts
         - avatarHosts
         - signedAttachmentPrefix
@@ -7333,6 +7334,15 @@ components:
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
+        brandMark:
+          type: [string, "null"]
+          description: >-
+            Which logo the forge has, as a stable slug. Open-ended, so a new
+            mark is not a breaking change; today `github` and `forgejo`. A
+            client draws the mark it has for the slug and shows none for a
+            slug it doesn't know. Null when the forge has no known mark. It is
+            a different fact from the forge's name, so a client keys its logo
+            by this value, not by the forge's id or `label`.
         imageHosts:
           type: array
           items:

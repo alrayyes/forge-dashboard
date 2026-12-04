@@ -1,6 +1,7 @@
 package dashboard_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -32,6 +33,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			ReportsRepoPermissions:     false,
 			PullRequestPathSegment:     "pull",
 			Label:                      "GitHub",
+			BrandMark:                  new("github"),
 			ImageHosts: []string{
 				"github.com",
 				"user-images.githubusercontent.com",
@@ -62,6 +64,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			PullRequestPathSegment:     "pulls",
 			Label:                      "Forgejo",
 			BadgeTone:                  "orange",
+			BrandMark:                  new("forgejo"),
 			ImageHosts:                 []string{},
 			AvatarHosts:                []string{},
 		}},
@@ -86,6 +89,40 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A forge with no known mark sends null, not an empty slug, and the rest of
+// its capabilities are unchanged. An unknown forge in a response gets the zero
+// value, which must read as no mark too.
+func TestForgeCapabilities_NoKnownBrandMarkIsNull(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{{Forge: dashboard.Forge("gitlab")}})
+	assert.Nil(t, out[0].Capabilities.BrandMark)
+
+	raw, err := json.Marshal(out[0].Capabilities)
+	require.NoError(t, err)
+
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(raw, &fields))
+	assert.Contains(t, fields, "brandMark")
+	assert.Nil(t, fields["brandMark"])
+}
+
+func TestForgeCapabilities_BrandMarkIsASlugInTheJSON(t *testing.T) {
+	t.Parallel()
+
+	for forge, want := range map[dashboard.Forge]string{dashboard.ForgeGitHub: "github", dashboard.ForgeForgejo: "forgejo"} {
+		caps, ok := dashboard.CapabilitiesOf(forge)
+		require.True(t, ok)
+
+		raw, err := json.Marshal(caps)
+		require.NoError(t, err)
+
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(raw, &fields))
+		assert.Equal(t, want, fields["brandMark"], forge)
 	}
 }
 
