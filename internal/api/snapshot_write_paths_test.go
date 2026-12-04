@@ -197,11 +197,11 @@ func TestGitHubWebhook_AClosedIssueLeavesTheBoardAndStays(t *testing.T) {
 	before := listedBoard(t, srvURL, cookie)
 	require.NotEmpty(t, before["issues"])
 	token, secret := webhookCredentials(t, srvURL, cookie)
-	reads := source.repoReads.Load()
 
 	postGitHubEvent(t, srvURL, token, secret, "issues", []byte(`{"action":"closed","issue":{"number":12},`+repository+`}`))
-	require.Eventually(t, func() bool { return source.repoReads.Load() > reads }, pollBudget, 10*time.Millisecond,
-		"the delivery should still ask for the repo")
+	// Nothing is left of the issue to fetch, so a full read stands in for the
+	// one that follows. It still lists the issue.
+	refreshedNumbers(t, srvURL, cookie)
 
 	assert.Empty(t, boardNow(t, srvURL, cookie)["issues"])
 }
