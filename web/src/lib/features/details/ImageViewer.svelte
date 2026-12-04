@@ -5,17 +5,24 @@
   // link. The viewer owns its own <dialog>, the image it shows and where focus
   // goes back to when it closes. The dialog closes it with `close()` when it
   // closes itself.
+  import { tick } from "svelte";
+
   let dialogEl = $state<HTMLDialogElement>();
   let image = $state<{ src: string; alt: string } | null>(null);
   let opener: HTMLElement | null = null;
 
   // Show the image the link holds. Focus goes back to `from` on close: the
   // link, or the "View larger" button that stood for it.
-  export function show(link: HTMLAnchorElement, from: HTMLElement = link) {
+  export async function show(
+    link: HTMLAnchorElement,
+    from: HTMLElement = link,
+  ) {
     const img = link.firstElementChild as HTMLImageElement;
     image = { src: link.getAttribute("href") ?? img.src, alt: img.alt };
     opener = from;
     dialogEl?.showModal();
+    // Close isn't in the DOM until Svelte has drawn the `{#if image}` block.
+    await tick();
     dialogEl?.querySelector<HTMLElement>(".lightbox-close")?.focus();
   }
 
