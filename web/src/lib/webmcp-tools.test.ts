@@ -804,6 +804,26 @@ describe('registerWebMCPTools', () => {
     for (const t of seen) expect('operationId' in t).toBe(false);
   });
 
+  test('hands the page deps to the tools it registers', async () => {
+    const tools: Record<string, unknown>[] = [];
+    let reads = 0;
+    registerWebMCPTools(
+      {
+        getDashboard: async () => {
+          reads++;
+
+          return { pullRequests: [] };
+        },
+      },
+      { registerTool: (t: Record<string, unknown>) => tools.push(t) } as never,
+    );
+    const tool = tools.find((t) => t.name === 'get_dashboard') as {
+      execute(input: Record<string, unknown>): Promise<unknown>;
+    };
+    await tool.execute({});
+    expect(reads).toBe(1);
+  });
+
   test('does nothing without a modelContext', () => {
     expect(() =>
       registerWebMCPTools({ getDashboard: async () => ({}) }, undefined),
