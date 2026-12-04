@@ -51,7 +51,15 @@ func NewFlow(cfg oauth2.Config, ttl time.Duration, now func() time.Time) *Flow {
 // Begin starts an attempt and returns the forge URL to send the browser to.
 // to is the page the sign-in goes back to.
 func (f *Flow) Begin(to ReturnTo) string {
-	return f.BeginWith(f.cfg.Endpoint, "", to)
+	return f.BeginWith(f.base().Endpoint, "", to)
+}
+
+// base is the configuration a Begin starts from.
+func (f *Flow) base() oauth2.Config {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.cfg
 }
 
 // BeginWith is Begin against a forge whose endpoints are known only now, such
@@ -62,7 +70,7 @@ func (f *Flow) BeginWith(endpoint oauth2.Endpoint, instance string, to ReturnTo)
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
-	cfg := f.cfg
+	cfg := f.base()
 	cfg.Endpoint = endpoint
 
 	f.mu.Lock()
@@ -118,7 +126,7 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
-	cfg := f.cfg
+	cfg := f.base()
 	cfg.Endpoint, cfg.ClientID, cfg.ClientSecret, cfg.Scopes = endpoint, clientID, "", scopes
 
 	f.mu.Lock()
@@ -128,6 +136,14 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
+}
+
+// SetClient changes the client every later Begin starts with.
+func (f *Flow) SetClient(clientID, clientSecret string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.cfg.ClientID, f.cfg.ClientSecret = clientID, clientSecret
 }
 
 // DropAll forgets every pending attempt, so none started before now can be
