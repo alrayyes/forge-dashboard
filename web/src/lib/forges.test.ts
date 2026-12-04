@@ -2,15 +2,18 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   advisoryFactsOf,
+  autoMergeManagerOf,
   FORGE_LABELS,
   forgeBrandMarkOf,
   forgeCan,
   forgeIds,
   forgeLabelOf,
   forgeListText,
+  forgesManagedBy,
   forgeToneClassOf,
   imagePolicyOf,
   isKnownForge,
+  parseAutoMergeManager,
   rateLimitDocsUrlOf,
   rateLimitModelOf,
   registerForgeCapabilities,
@@ -121,10 +124,10 @@ describe('forgeCan', () => {
         'servesRunningLog',
         'serverLogExcerpts',
         'approvalGatedRuns',
-        'autoMergeHeldByApp',
       ] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
+      expect(autoMergeManagerOf(forge)).toBe(caps.autoMergeManager as string);
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
       expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
       expect(rateLimitModelOf(forge)).toBe(caps.rateLimitModel as string);
@@ -516,5 +519,51 @@ describe('forgeBrandMarkOf', () => {
     ]);
 
     expect(forgeBrandMarkOf('github')).toBe('github');
+  });
+});
+
+describe('autoMergeManagerOf', () => {
+  test('a forge nobody described is unknown, not the forge', () => {
+    expect(autoMergeManagerOf('nowhere')).toBe('unknown');
+    expect(autoMergeManagerOf(undefined)).toBe('unknown');
+  });
+
+  test('a read teaches app, forge and unknown', () => {
+    registerForgeCapabilities([
+      { forge: 'a', capabilities: { autoMergeManager: 'app' } },
+      { forge: 'b', capabilities: { autoMergeManager: 'forge' } },
+      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(autoMergeManagerOf('a')).toBe('app');
+    expect(autoMergeManagerOf('b')).toBe('forge');
+    expect(autoMergeManagerOf('c')).toBe('unknown');
+  });
+
+  test('a token this page has never heard of reads unknown', () => {
+    expect(parseAutoMergeManager('someone-else')).toBe('unknown');
+    expect(parseAutoMergeManager(undefined)).toBe('unknown');
+    expect(parseAutoMergeManager(42)).toBe('unknown');
+    registerForgeCapabilities([
+      {
+        forge: 'd',
+        capabilities: { autoMergeManager: 'robot' as 'app' },
+      },
+    ]);
+    expect(autoMergeManagerOf('d')).toBe('unknown');
+  });
+
+  test('a later read replaces the answer, even with unknown', () => {
+    registerForgeCapabilities([
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(autoMergeManagerOf('forgejo')).toBe('unknown');
+  });
+
+  test('forgesManagedBy lists only the forges that said so', () => {
+    registerForgeCapabilities([
+      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(forgesManagedBy('app')).toEqual(['forgejo']);
+    expect(forgesManagedBy('forge')).toEqual(['github']);
   });
 });

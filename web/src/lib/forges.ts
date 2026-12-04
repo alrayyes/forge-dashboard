@@ -12,15 +12,34 @@ export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 export type ForgeFlag =
   | 'servesRunningLog'
   | 'serverLogExcerpts'
-  | 'approvalGatedRuns'
-  | 'autoMergeHeldByApp';
+  | 'approvalGatedRuns';
 
 const FLAGS: ForgeFlag[] = [
   'servesRunningLog',
   'serverLogExcerpts',
   'approvalGatedRuns',
-  'autoMergeHeldByApp',
 ];
+
+// Who manages auto-merge on a forge, for wording with no pull request at hand.
+// `unknown` is a real answer, not a no: it never reads as the forge, and the
+// page says nothing that assumes either. The server's list is open, so every
+// other token reads unknown too.
+export type AutoMergeManager = 'app' | 'forge' | 'unknown';
+
+// The one place a server token becomes a manager. A new token changes only
+// this function.
+export function parseAutoMergeManager(value: unknown): AutoMergeManager {
+  return value === 'app' || value === 'forge' ? value : 'unknown';
+}
+
+const SEED_AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {
+  github: 'forge',
+  forgejo: 'app',
+};
+
+let AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {
+  ...SEED_AUTO_MERGE_MANAGERS,
+};
 
 // The flags of the two shipped forges, so a page that asks before the first
 // read behaves as it will after it. tests/generated/forge-capabilities.json
@@ -30,13 +49,11 @@ const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
     servesRunningLog: false,
     serverLogExcerpts: false,
     approvalGatedRuns: true,
-    autoMergeHeldByApp: false,
   },
   forgejo: {
     servesRunningLog: true,
     serverLogExcerpts: true,
     approvalGatedRuns: false,
-    autoMergeHeldByApp: true,
   },
 };
 
@@ -118,6 +135,18 @@ export function rateLimitDocsUrlOf(forge: string | undefined): string {
 // The forges, in display order, that can do what flag names.
 export function forgesWhere(flag: ForgeFlag): string[] {
   return FORGE_IDS.filter((f) => forgeCan(f, flag));
+}
+
+// Who manages auto-merge on forge: unknown for one nobody described.
+export function autoMergeManagerOf(
+  forge: string | undefined,
+): AutoMergeManager {
+  return (forge && ownOf(AUTO_MERGE_MANAGERS, forge)) || 'unknown';
+}
+
+// The forges, in display order, whose auto-merge manager is manager.
+export function forgesManagedBy(manager: AutoMergeManager): string[] {
+  return FORGE_IDS.filter((f) => autoMergeManagerOf(f) === manager);
 }
 
 // What a forge said about a flag: undefined when it never did, so a caller can
@@ -294,6 +323,12 @@ export function registerForgeCapabilities(
       if (typeof v === 'boolean') flags[flag] = v;
     }
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
+    if (f.capabilities && 'autoMergeManager' in f.capabilities)
+      setOwn(
+        AUTO_MERGE_MANAGERS,
+        f.forge,
+        parseAutoMergeManager(f.capabilities.autoMergeManager),
+      );
     const mark = f.capabilities?.brandMark;
     if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
     const model = f.capabilities?.rateLimitModel;
@@ -325,6 +360,7 @@ export function registerForgeCapabilities(
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
+  AUTO_MERGE_MANAGERS = { ...SEED_AUTO_MERGE_MANAGERS };
   BRAND_MARKS = { ...SEED_BRAND_MARKS };
   RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
   RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
