@@ -1,11 +1,20 @@
-import { tick } from 'svelte';
-import { afterEach, expect, test } from 'vitest';
+import { tick, unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
 import { createFooterButtons } from './footer-buttons.js';
-import type { MergeOffer } from './index.js';
+import type { CloseOffer, MergeOffer } from './index.js';
+
+// Close has no state of its own to answer a press with, and a press of a
+// released build is still heard while any other build is live, so its release
+// is seen in the unmount itself.
+vi.mock('svelte', async (original) => {
+  const svelte = await original<typeof import('svelte')>();
+  return { ...svelte, unmount: vi.fn(svelte.unmount) };
+});
 
 // The details dialog's footer is built by hand around the controls the row
-// draws. Merge is the row's component, put in a node the footer places. Each
-// build is kept or let go of once the footer knows whether it was used.
+// draws. Merge, Close and the queue button are the row's components, each put
+// in a node the footer places. Each build is kept or let go of once the footer
+// knows whether it was used.
 
 function open() {
   const pressed = { count: 0 };
@@ -212,4 +221,219 @@ test('destroy lets go of a build not yet settled', async () => {
   buttons.destroy();
 
   expect(await answers(cell)).toBe(false);
+});
+
+// Close and the queue button are drawn the same way, from the row's offer.
+
+function closing() {
+  const pressed: HTMLButtonElement[] = [];
+  return {
+    kind: 'open' as const,
+    id: 'dlg-close-arm-x',
+    pressed,
+    press: (button: HTMLButtonElement) => void pressed.push(button),
+  };
+}
+
+function queueing(label = 'Queue update for 10:00') {
+  const sent: ((took: boolean) => void)[] = [];
+  return {
+    label,
+    sent,
+    send: () => new Promise<boolean>((answer) => sent.push(answer)),
+  };
+}
+
+test('draws a Close button as the row does, in a node of its own', () => {
+  const buttons = createFooterButtons();
+
+  const cell = buttons.close(closing());
+
+  expect(cell.className).toBe('row-action-group close-group');
+  const button = cell.firstElementChild as HTMLButtonElement;
+  expect(button.id).toBe('dlg-close-arm-x');
+  expect(button.type).toBe('button');
+  expect(button.className).toBe('row-action close');
+  expect(button.textContent).toBe('Close pull request');
+  expect(button.querySelectorAll('svg circle,svg path')).toHaveLength(6);
+  buttons.destroy();
+});
+
+test('a press of Close hands the board its button', () => {
+  const buttons = createFooterButtons();
+  const said = closing();
+  const cell = buttons.close(said);
+  footerOf(cell);
+
+  (cell.firstElementChild as HTMLButtonElement).click();
+
+  expect(said.pressed).toEqual([cell.firstElementChild]);
+  buttons.destroy();
+});
+
+test('a locked Close prints its reason beside it, and Retry reaches the board', () => {
+  const buttons = createFooterButtons();
+  let retried = 0;
+  const offer: CloseOffer = {
+    kind: 'locked',
+    reason: 'Slow down.',
+    note: '',
+    retry: () => void retried++,
+  };
+
+  const cell = buttons.close(offer);
+  footerOf(cell);
+
+  expect(cell.className).toBe(
+    'row-action-locked row-action-locked-visible close-group',
+  );
+  const button = cell.firstElementChild as HTMLButtonElement;
+  expect(button.textContent).toBe('Retry');
+  expect(cell.querySelector('.row-action-note-reason')?.textContent).toBe(
+    'Slow down.',
+  );
+  expect(cell.querySelector('.row-action-note-next')).toBeNull();
+  expect(button.getAttribute('aria-describedby')).toBe(
+    cell.querySelector('.row-action-note')?.id,
+  );
+  button.click();
+  expect(retried).toBe(1);
+  buttons.destroy();
+});
+
+test('a locked Close with no note keeps its tip', () => {
+  const buttons = createFooterButtons();
+
+  const cell = buttons.close({ kind: 'locked', reason: 'Not now.' });
+
+  expect(cell.className).toBe('row-action-locked close-group');
+  expect(cell.querySelector('[role="tooltip"]')?.textContent).toBe('Not now.');
+  expect(cell.firstElementChild?.getAttribute('aria-disabled')).toBe('true');
+  buttons.destroy();
+});
+
+test('draws the queue button as the row does, in its focus slot', () => {
+  const buttons = createFooterButtons();
+
+  const button = buttons.queue(queueing());
+
+  expect(button.tagName).toBe('BUTTON');
+  expect(button.type).toBe('button');
+  expect(button.className).toBe('row-action');
+  expect(button.textContent?.trim()).toBe('Queue update for 10:00');
+  expect(button.dataset.focusSlot).toBe('queued-action');
+  expect(button.getAttribute('aria-disabled')).toBeNull();
+  buttons.destroy();
+});
+
+test('a queue press asks once, and a refusal frees the button', async () => {
+  const buttons = createFooterButtons();
+  const asked = queueing();
+  const button = buttons.queue(asked);
+  footerOf(button);
+
+  button.click();
+  await tick();
+  button.click();
+  await tick();
+
+  expect(asked.sent).toHaveLength(1);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  asked.sent[0](false);
+  await Promise.resolve();
+  await tick();
+  expect(button.getAttribute('aria-disabled')).toBeNull();
+  buttons.destroy();
+});
+
+test('an accepted queue press holds the button until the footer is drawn again', async () => {
+  const buttons = createFooterButtons();
+  const asked = queueing();
+  const button = buttons.queue(asked);
+  footerOf(button);
+
+  button.click();
+  await tick();
+  asked.sent[0](true);
+  await Promise.resolve();
+  await tick();
+
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  buttons.destroy();
+});
+
+/** Presses the queue button of a build and says whether it answered. */
+async function asks(button: HTMLButtonElement) {
+  button.click();
+  await tick();
+  return button.getAttribute('aria-disabled') === 'true';
+}
+
+/** How many builds have been unmounted since `since` was taken. */
+const unmounted = (since: number) =>
+  vi.mocked(unmount).mock.calls.length - since;
+const mark = () => vi.mocked(unmount).mock.calls.length;
+
+test('a live Close and queue button react, and are not unmounted', async () => {
+  const buttons = createFooterButtons();
+  const said = closing();
+  const cell = buttons.close(said);
+  const queue = buttons.queue(queueing());
+  footerOf(cell, queue);
+  const before = mark();
+  buttons.settle(true);
+
+  (cell.firstElementChild as HTMLButtonElement).click();
+  expect(said.pressed).toHaveLength(1);
+  expect(await asks(queue)).toBe(true);
+  expect(unmounted(before)).toBe(0);
+  buttons.destroy();
+});
+
+test('a Close and queue button the footer replaced no longer react', async () => {
+  const buttons = createFooterButtons();
+  const cell = buttons.close(closing());
+  const queue = buttons.queue(queueing());
+  footerOf(cell, queue);
+  buttons.settle(true);
+  const before = mark();
+
+  buttons.close(closing());
+  buttons.queue(queueing());
+  buttons.settle(true);
+
+  expect(unmounted(before)).toBe(2);
+  expect(await asks(queue)).toBe(false);
+  buttons.destroy();
+});
+
+test('a Close and queue button that were not used no longer react', async () => {
+  const buttons = createFooterButtons();
+  const cell = buttons.close(closing());
+  const queue = buttons.queue(queueing());
+  footerOf(cell, queue);
+  const before = mark();
+
+  buttons.settle(false);
+
+  expect(unmounted(before)).toBe(2);
+  expect(await asks(queue)).toBe(false);
+});
+
+test('destroy lets go of a Close and queue button, settled or not', async () => {
+  const buttons = createFooterButtons();
+  const shown = buttons.close(closing());
+  const shownQueue = buttons.queue(queueing());
+  footerOf(shown, shownQueue);
+  buttons.settle(true);
+  const built = buttons.close(closing());
+  const builtQueue = buttons.queue(queueing());
+  footerOf(built, builtQueue);
+  const before = mark();
+
+  buttons.destroy();
+
+  expect(unmounted(before)).toBe(4);
+  expect(await asks(shownQueue)).toBe(false);
+  expect(await asks(builtQueue)).toBe(false);
 });

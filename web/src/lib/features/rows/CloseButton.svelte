@@ -4,8 +4,8 @@ The Close of a row, where the server marks it the row's primary action (an
 empty pull request). The board says whether it can be asked for, and what a
 press does: arm the confirm step, which the board still builds. A locked one
 says why, and is a Retry where trying again can help. The button stays
-focusable throughout. The details dialog's footer, and the confirm step, are
-still built by the board.
+focusable throughout. The confirm step is still built by the board. The details
+dialog's footer draws the button too, in a node of its own, from the same offer.
 -->
 <script lang="ts" module>
   export type CloseOffer =
@@ -21,6 +21,9 @@ still built by the board.
         reason: string;
         /** Where trying again can help. */
         retry?: () => void;
+        /** What happens next: printed, with the reason, beside the button.
+         * Empty prints the reason alone; none puts it in a tip. */
+        note?: string;
       };
 </script>
 
@@ -55,6 +58,20 @@ still built by the board.
         aria-hidden="true"
         ><circle cx="6" cy="6" r="3" /><circle cx="18" cy="18" r="3" /><path d="M6 9v12" /><path d="m21 3-6 6" /><path d="m21 9-6-6" /><path d="M18 11.5V15" /></svg
       >{label}</button
+    ></span
+  >{:else if offer.note !== undefined}<span
+    class="row-action-locked row-action-locked-visible close-group"
+    ><button
+      type="button"
+      class="row-action"
+      aria-describedby={reasonId}
+      aria-disabled={offer.retry ? undefined : "true"}
+      onclick={offer.retry}
+      >{offer.retry ? "Retry" : label}</button
+    ><span class="row-action-note" id={reasonId}
+      ><span class="row-action-note-reason">{offer.reason}</span
+      >{#if offer.note}<span class="row-action-note-next">{offer.note}</span
+        >{/if}</span
     ></span
   >{:else}<span class="row-action-locked close-group"
     ><button

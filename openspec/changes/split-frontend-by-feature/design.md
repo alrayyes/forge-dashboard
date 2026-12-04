@@ -215,8 +215,8 @@ element whole.
 
 Row actions follow, one control per pull request. A control the row draws is
 said by the board as plain values and a request to make. The queue button is the
-first; the details dialog's footer builds its own until the dialog moves (Merge
-is the exception, below). It
+first; the details dialog's footer draws it too, as it does Merge and Close
+(below), from the same offer. It
 keeps `data-focus-slot`, marked as its own so a draw doesn't take it off,
 because the Cancel it swaps with is still built by the board, which finds the
 focus across that swap. The Renovate rebase request and its cancel are the
@@ -232,7 +232,9 @@ control or is locked with none. It draws its own confirm step, with Cancel and
 the countdown, and takes the focus from the press that arms it. The board still
 says when the step ends, and finds the focus again when it is cancelled. The
 details dialog's footer draws the same component from the same offer
-(`footer-buttons.ts`), in a node it places.
+(`footer-buttons.ts`), in a node it places. It does the same for Close and the
+queue button. A locked Close in the footer carries a `note`, as Merge does, so
+its reason is printed beside it where a hover bubble would be clipped.
 The Dependabot control is the sixth, in the Renovate control's place: the
 rebase button, the toggle and the menu that holds recreate, and the confirm step
 that stands in for them all once recreate is armed. The board still decides

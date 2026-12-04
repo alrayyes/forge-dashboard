@@ -4,7 +4,7 @@ The offer to queue a row's action for the rate limit reset (#756). The board
 says what it reads and makes the request. A click is ignored while the request
 is out, and after one that was accepted until the row is drawn again, which
 says what is offered then. The button stays focusable throughout (#3289). The
-details dialog's footer still builds its own.
+details dialog's footer draws it too, from the same offer.
 -->
 <script lang="ts" module>
   export interface QueueOffer {
