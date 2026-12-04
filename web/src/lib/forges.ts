@@ -90,31 +90,6 @@ export function forgeBrandMarkOf(forge: string | undefined): string | null {
   return (forge && ownOf(BRAND_MARKS, forge)) || null;
 }
 
-// Each forge's path segment before a pull request's number, seeded and
-// overridden like the docs links. A forge nobody described has no entry.
-const SEED_PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  github: 'pull',
-  forgejo: 'pulls',
-};
-
-let PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  ...SEED_PULL_REQUEST_SEGMENTS,
-};
-
-// The pull request's address for an issue's, which differ only by the segment
-// before the number. Unchanged for a forge nobody described, or an address
-// that is not an issue's.
-export function pullRequestUrlOf(
-  forge: string | undefined,
-  issueUrl: string,
-): string {
-  const segment = forge && ownOf(PULL_REQUEST_SEGMENTS, forge);
-
-  return segment
-    ? issueUrl.replace(/\/issues\/(\d+)$/, `/${segment}/$1`)
-    : issueUrl;
-}
-
 // The forges, in display order, that can do what flag names.
 export function forgesWhere(flag: ForgeFlag): string[] {
   return FORGE_IDS.filter((f) => forgeCan(f, flag));
@@ -281,8 +256,6 @@ export function registerForgeCapabilities(
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
     const mark = f.capabilities?.brandMark;
     if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
-    const segment = f.capabilities?.pullRequestPathSegment;
-    if (segment) setOwn(PULL_REQUEST_SEGMENTS, f.forge, segment);
     const hosts = f.capabilities?.imageHosts;
     if (Array.isArray(hosts)) {
       const prefix = f.capabilities?.signedAttachmentPrefix;
@@ -308,7 +281,6 @@ export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
   BRAND_MARKS = { ...SEED_BRAND_MARKS };
-  PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];

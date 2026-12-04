@@ -8,7 +8,6 @@ import {
   forgeLabelOf,
   forgeToneClassOf,
   imagePolicyOf,
-  pullRequestUrlOf,
   registerForgeCapabilities,
   registerImagePolicy,
   resetForgeCapabilities,
@@ -29,9 +28,6 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
   test('has no advisory facts or status page', () => {
     expect(advisoryFactsOf(forge)).toBeUndefined();
     expect(statusPageUrlOf(forge)).toBe('');
-    expect(pullRequestUrlOf(forge, 'https://x.example/o/r/issues/1')).toBe(
-      'https://x.example/o/r/issues/1',
-    );
   });
 
   test('has no flags', () => {
@@ -92,7 +88,6 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
         capabilities: {
           label: 'Odd',
           statusPageUrl: 'https://status.example/',
-          pullRequestPathSegment: 'merge',
           advisorySource: 'osv',
           reportsRepoPermissions: true,
         },
@@ -102,9 +97,6 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
 
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
-    expect(pullRequestUrlOf(forge, 'https://x.example/o/r/issues/1')).toBe(
-      'https://x.example/o/r/merge/1',
-    );
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
     expect(forgeCan(forge, 'reportsRepoPermissions')).toBe(true);
     expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
