@@ -1938,7 +1938,9 @@ func (a *Aggregator) currentSeq() uint64 {
 // earlier answer, StaleSince set (#4977): how many of its repos are still old,
 // by the same test as clearMarkWhenFresh, and when anything of it last read
 // fine: the later of StaleSince and freshest, the last scoped read of a whole
-// repo. A forge without StaleSince has neither, so a stale one's are cleared.
+// repo. A forge without StaleSince has neither, so a stale one's are cleared,
+// and neither has one with no old repo to count (it last answered with none):
+// the two are both set or both absent.
 // forges is never edited in place; a reader may hold it.
 func withFreshness(forges []ForgeHealth, repos []Repo, freshest map[Forge]time.Time) []ForgeHealth {
 	var out []ForgeHealth
@@ -1946,6 +1948,8 @@ func withFreshness(forges []ForgeHealth, repos []Repo, freshest map[Forge]time.T
 		count, readAt := 0, (*time.Time)(nil)
 		if h.StaleSince != nil {
 			count = countOldRepos(repos, h.Forge)
+		}
+		if count > 0 {
 			latest := *h.StaleSince
 			if at := freshest[h.Forge]; at.After(latest) {
 				latest = at

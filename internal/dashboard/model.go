@@ -631,7 +631,10 @@ type ForgeHealth struct {
 	// StaleRepoCount is how many of the forge's repos still show an earlier
 	// answer, and FreshestReadAt when anything of it last read fine: the newer
 	// of StaleSince and the last scoped read of a whole repo. Both are set only
-	// while StaleSince is (#4977), worked out from the repos by freshness.
+	// while StaleSince is and at least one repo is old (#4977), so a forge that
+	// last answered with no repos has neither. FreshestReadAt later than
+	// StaleSince does not make any repo current unless StaleRepoCount is below
+	// the repo count. Worked out from the repos by freshness.
 	StaleRepoCount int        `json:"staleRepoCount,omitempty"`
 	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
 	// Failure is how the last refresh that asked or missed this forge failed,
