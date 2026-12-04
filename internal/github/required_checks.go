@@ -241,6 +241,11 @@ func (c *Client) settleUnreported(ctx context.Context, prs []dashboard.PullReque
 	default:
 		prs[cand.prIndex].CI = dashboard.CIPending
 		prs[cand.prIndex].PendingChecks = missing
+		if runs.unknown {
+			// Held runs create no check run, so the rollup's "no" said nothing
+			// about them, and the read that could tell failed.
+			prs[cand.prIndex].RunAwaitingApproval = dashboard.ApprovalWaitUnknown
+		}
 	}
 }
 
