@@ -239,8 +239,10 @@ The Dependabot control is the sixth, in the Renovate control's place: the
 rebase button, the toggle and the menu that holds recreate, and the confirm step
 that stands in for them all once recreate is armed. The board still decides
 which command can be asked for and which menu is open, and finds the focus on
-the confirm, the toggle and the menu's item by id. The pop-up's footer builds the
-same buttons from the same decision.
+the confirm, the toggle and the menu's item by id. The details dialog's footer
+draws the same component (`footer-buttons.ts`), but lists Rebase and Recreate as
+two buttons, so each is a `single` offer with no menu to open, from the same
+decision. A locked one prints its reason, and the confirm step is the row's own.
 
 ### Forge-agnostic
 
