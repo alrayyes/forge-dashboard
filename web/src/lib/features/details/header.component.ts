@@ -53,6 +53,7 @@ test('words the forge, a repository link, the number and the title', () => {
   const repo = el.querySelector<HTMLAnchorElement>('a.ref-link');
   expect(repo?.getAttribute('href')).toBe('https://github.com/acme/widgets');
   expect(repo?.target).toBe('_blank');
+  expect(repo?.rel).toBe('noopener noreferrer');
   expect(repo?.textContent).toContain('acme/widgets');
   expect(repo?.textContent).toContain('(opens in a new tab)');
   expect(el.querySelector('.details-ref .mono')?.textContent).toContain('#7');
@@ -82,6 +83,10 @@ test('a release links its tag as well as the repository', () => {
   expect(links[1]?.getAttribute('href')).toBe(
     'https://github.com/acme/widgets/pull/7',
   );
+  for (const a of links) {
+    expect(a.target).toBe('_blank');
+    expect(a.rel).toBe('noopener noreferrer');
+  }
 });
 
 test('an address with no repository leaves the repository and number as text', () => {
@@ -138,6 +143,9 @@ test('while the state is on its way the chip is held, hidden from readers', () =
   expect(held?.getAttribute('role')).toBeNull();
   expect(held?.getAttribute('aria-hidden')).toBe('true');
   expect(held?.textContent).toContain('Open');
+  expect(held?.querySelector('.attr-chip')?.classList.contains('held')).toBe(
+    true,
+  );
 });
 
 test('names the filer, linked to their page when there is an address', () => {
@@ -154,6 +162,8 @@ test('names the filer, linked to their page when there is an address', () => {
   const link = author?.querySelector<HTMLAnchorElement>('a.filer-link');
   expect(link?.getAttribute('href')).toBe('https://github.com/octocat');
   expect(link?.querySelector('.filer-name')?.textContent).toBe('octocat');
+  expect(link?.target).toBe('_blank');
+  expect(link?.rel).toBe('noopener noreferrer');
 });
 
 test('a filer with no address is plain text', () => {
