@@ -104,6 +104,8 @@ describe('every ActionError.code the spec lists', () => {
     label_missing: 'locked',
     not_reopenable: 'locked',
     stacked: 'locked',
+    dependabot_unavailable: 'locked',
+    rerun_unsupported: 'locked',
     not_open: 'failed',
     permission: 'locked',
     rate_limited: 'locked',

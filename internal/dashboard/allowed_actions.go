@@ -77,6 +77,53 @@ func AllowedActionsOn(pr PullRequest, renovateAuthors []string, h ForgeHealth) [
 	return out
 }
 
+// BlockByForgeKind lists the actions a forge would only refuse blocked, with
+// the code that says why: the Dependabot commands where its credential can't
+// send them, and a rerun where it has no route. A row names its forge kind,
+// not its host, so an action is blocked only when every host of the kind
+// refuses it; the first host's text stands for them all. An action that is
+// already blocked keeps its own reason, and a kind with no health entry says
+// nothing against its rows.
+func BlockByForgeKind(actions []ActionAvailability, forges []ForgeHealth, forge Forge) []ActionAvailability {
+	var hosts []ForgeHealth
+	for _, h := range forges {
+		if h.Forge == forge {
+			hosts = append(hosts, h)
+		}
+	}
+	if len(hosts) == 0 {
+		return actions
+	}
+	dependabot := reasonOfEveryHost(hosts, func(h ForgeHealth) string { return h.DependabotCommandsBlocked })
+	rerun := reasonOfEveryHost(hosts, func(h ForgeHealth) string { return h.RerunChecksBlocked })
+	for i := range actions {
+		if actions[i].Blocked != nil {
+			continue
+		}
+		switch {
+		case dependabot != "" && (actions[i].Action == ActionDependabotRebase || actions[i].Action == ActionDependabotRecreate):
+			actions[i].Primary = false
+			actions[i].Blocked = &Blocked{Code: ActionDependabotUnavailable, Message: dependabot}
+		case rerun != "" && actions[i].Action == ActionRerunChecks:
+			actions[i].Primary = false
+			actions[i].Blocked = &Blocked{Code: ActionRerunUnsupported, Message: rerun}
+		}
+	}
+
+	return actions
+}
+
+// reasonOfEveryHost is the first host's reason when every host has one, else "".
+func reasonOfEveryHost(hosts []ForgeHealth, reason func(ForgeHealth) string) string {
+	for _, h := range hosts {
+		if reason(h) == "" {
+			return ""
+		}
+	}
+
+	return reason(hosts[0])
+}
+
 func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailability {
 	out := []ActionAvailability{}
 	// An empty pull request can't become mergeable by waiting, so it offers no

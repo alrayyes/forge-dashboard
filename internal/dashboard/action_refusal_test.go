@@ -470,3 +470,18 @@ func TestClassifyActionRefusal_NeverAnswersForgeUnreachable(t *testing.T) {
 		}
 	}
 }
+
+// A forge that has no rerun route is refused with its own code, so the 409 says
+// what the board's blocked action says.
+func TestClassifyActionRefusalFor_RerunUnsupported_HasItsOwnCode(t *testing.T) {
+	t.Parallel()
+
+	reason := &dashboard.RerunUnsupportedError{Reason: "This Forgejo is older than version 17 and has no way to rerun checks."}
+	err := &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: reason}
+
+	for _, action := range []dashboard.PullRequestAction{dashboard.PullRequestActionRerunChecks, dashboard.PullRequestActionRerunBranchChecks} {
+		r := dashboard.ClassifyActionRefusalFor(action, err, nil)
+		assert.Equal(t, dashboard.ActionRerunUnsupported, r.Code, action)
+		assert.Equal(t, reason.Reason, r.Message, action)
+	}
+}

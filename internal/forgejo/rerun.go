@@ -41,7 +41,7 @@ const firstForgejoMajor = 7
 
 // errNoRerunRoute is why a rerun on a Forgejo older than firstRerunMajor never
 // reaches the forge. Shown to a person, so it reads as a sentence.
-var errNoRerunRoute = errors.New("This Forgejo is older than version 17 and has no way to rerun checks. Rerun them on the forge.") //nolint:staticcheck,revive // shown to a person
+var errNoRerunRoute error = &dashboard.RerunUnsupportedError{Reason: "This Forgejo is older than version 17 and has no way to rerun checks. Rerun them on the forge."}
 
 // RerunChecksBlockedReason implements dashboard.RerunChecksBlocker: why this
 // instance can't rerun checks, or "" when it can or its version isn't known.

@@ -1648,10 +1648,20 @@ Did not restart test." A refusal of the first job says nothing of the kind,
 because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
-Forgejo. The block shows in the forge's health as `rerunChecksBlocked`, and a
-click answers 409 with the same sentence. The block is per forge kind: with a
+Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
+its `message`. The forge's health still carries the sentence as
+`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
+
+The same holds for the Dependabot commands. On a GitHub App with no saved
+personal token, `dependabot_rebase` and `dependabot_recreate` are listed
+blocked with the code `dependabot_unavailable` and the reason as `message`,
+where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
+too. A click on a blocked host answers 409 with the same code. Like the
+rerun block, the board's block holds only when every host of the kind is
+blocked.
 
 While a pull request has a check running or waiting, even beside one that
 already failed, the same panel offers `Cancel run: <workflow>` for each workflow

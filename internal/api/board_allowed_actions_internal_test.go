@@ -64,3 +64,29 @@ func TestBoardAllowedActions_ForgeThatCantBeAsked(t *testing.T) {
 		}
 	}
 }
+
+// The board feeds forge health through boardSettings.allowedActions, so a kind
+// whose every host refuses a command lists it blocked with its own code.
+func TestBoardAllowedActions_KindBlocksFromForgeHealth(t *testing.T) {
+	t.Parallel()
+
+	pr := dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1, Author: "dependabot[bot]", Behind: true,
+		CI: dashboard.CISuccess, MergeStatus: dashboard.MergeMergeable,
+	}
+	board := boardSettings{forges: []dashboard.ForgeHealth{{
+		Forge: dashboard.ForgeGitHub, Reachable: true, DependabotCommandsBlocked: "Dependabot ignores GitHub Apps.",
+	}}}
+
+	var found bool
+	for _, a := range board.allowedActions(pr) {
+		if a.Action != dashboard.ActionDependabotRecreate {
+			continue
+		}
+		found = true
+		require.NotNil(t, a.Blocked)
+		assert.Equal(t, dashboard.ActionDependabotUnavailable, a.Blocked.Code)
+		assert.Equal(t, "Dependabot ignores GitHub Apps.", a.Blocked.Message)
+	}
+	assert.True(t, found, "the Dependabot recreate action is listed")
+}

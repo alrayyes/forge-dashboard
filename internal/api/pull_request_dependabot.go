@@ -106,7 +106,7 @@ func handlePullRequestDependabotAction(deps Deps) http.HandlerFunc {
 			return
 		}
 		if reason := dashboard.DependabotCommandsBlockedReason(src); reason != "" {
-			writeJSON(w, http.StatusConflict, actionErrorBody{Error: reason, Code: string(dashboard.ActionPermission), Message: reason})
+			writeJSON(w, http.StatusConflict, actionErrorBody{Error: reason, Code: string(dashboard.ActionDependabotUnavailable), Message: reason})
 
 			return
 		}
