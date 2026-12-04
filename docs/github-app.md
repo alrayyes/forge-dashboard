@@ -1,0 +1,235 @@
+# Set up a GitHub App
+
+A GitHub App lets the dashboard read GitHub with its own rate-limit budget,
+sign you in with GitHub and keep its installations current. This page takes you
+from nothing to a connected board, then lists every setting, so you can also use
+it to check an App you already made.
+
+You make the App on GitHub and give its identity to the server in environment
+variables. The dashboard doesn't create the App for you and has no screen for
+pasting its ID or key, so every step below that touches the App happens on
+GitHub or in the server's environment.
+
+## Before you start
+
+You need:
+
+- The dashboard running over HTTPS at its real address, with `RP_ORIGIN` set to
+  that address and `RP_ID` to its domain. See [Configuration](configuration.md).
+- A passkey registered on the dashboard. See [Accounts](accounts.md).
+- A GitHub account that owns the repositories you want to see, or is an owner of
+  their organization.
+- A way to set environment variables and restart the dashboard.
+
+Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
+`https://dash.example.com`, with no trailing slash.
+
+## Create the App on GitHub
+
+1. Open [GitHub's new App page](https://github.com/settings/apps/new). For an
+   organization, use **Settings, Developer settings, GitHub Apps** on the
+   organization instead.
+2. Enter any **GitHub App name**. GitHub shows its URL name (the slug) after you
+   save. You need it later.
+3. Set **Homepage URL** to `<origin>`. GitHub requires one.
+4. Under **Identifying and authorizing users**, set **Callback URL** to
+   `<origin>/api/v1/connections/github/callback`. The match is exact: a
+   different scheme, host or port is refused.
+5. Leave **Expire user authorization tokens** on. The dashboard renews the
+   tokens itself.
+6. Turn **Request user authorization (OAuth) during installation** off. On, it
+   also switches off the Setup URL.
+7. Leave **Enable Device Flow** off.
+8. Under **Post installation**, set **Setup URL** to
+   `<origin>/api/v1/connections/github/installed` and turn **Redirect on update**
+   on. This sends you back to the dashboard after you install the App, so you
+   never copy an installation ID.
+9. Under **Webhook**, clear **Active**. See [Webhooks](#webhooks) for why.
+10. Set the permissions in the [next section](#permissions).
+11. Under **Where can this GitHub App be installed?**, keep **Only on this
+    account**. Choose **Any account** only to install the App on another account
+    or organization. A private App installs only on its owner.
+12. Choose **Create GitHub App**.
+
+You should now see the App's settings page with its **App ID** and **Client
+ID** near the top.
+
+## Permissions
+
+Set these under **Permissions** on the App's settings page. Everything not
+listed stays at **No access**, and the App needs no OAuth scope: its user token
+takes its permissions from the App.
+
+| Permission                    | Level          | What the dashboard uses it for                                                         |
+| ----------------------------- | -------------- | -------------------------------------------------------------------------------------- |
+| Repository, Contents          | Read and write | Commits, branches, releases, merging, deleting merged branches.                        |
+| Repository, Pull requests     | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads.           |
+| Repository, Issues            | Read and write | Listing, closing, commenting, adding labels, comment reactions.                        |
+| Repository, Webhooks          | Read and write | Adding the instant-update webhook to each repository.                                  |
+| Repository, Actions           | Read and write | Runs, jobs, logs, rerunning and cancelling.                                            |
+| Repository, Workflows         | Read and write | Optional. Updating a branch of a pull request that changes `.github/workflows/` files. |
+| Repository, Checks            | Read-only      | Check runs.                                                                            |
+| Repository, Commit statuses   | Read-only      | Commit status.                                                                         |
+| Repository, Administration    | Read-only      | Branch protection and required checks.                                                 |
+| Repository, Dependabot alerts | Read-only      | Optional. Security alerts on the Branches page.                                        |
+| Repository, Metadata          | Read-only      | The repository list. GitHub adds it for you.                                           |
+| Organization permissions      | No access      | Nothing needed.                                                                        |
+| Account permissions           | No access      | Sign-in only reads your user and your installations.                                   |
+
+Use the **Repository permissions** list for the Webhooks row. GitHub also has an
+organization Webhooks permission, and that is not the one.
+
+If you change a permission on an App that is already installed, GitHub holds the
+change until the owner accepts it on the installation's page. Until then the App
+has the old permissions, and a refused action says "Resource not accessible by
+integration".
+
+## Generate the secrets
+
+On the App's settings page:
+
+1. Under **Client secrets**, choose **Generate a new client secret** and copy the
+   value. GitHub shows it once.
+2. Under **Private keys**, choose **Generate a private key**. GitHub downloads a
+   `.pem` file.
+3. Encode the key in one line of base64:
+
+   ```sh
+   base64 -w0 your-key.pem
+   ```
+
+## Set the server variables
+
+Set these on the dashboard and restart it:
+
+| Variable                        | Value                                                          |
+| ------------------------------- | -------------------------------------------------------------- |
+| `GITHUB_APP_ID`                 | The numeric **App ID** from the settings page.                 |
+| `GITHUB_APP_PRIVATE_KEY_BASE64` | The base64 output from the last step.                          |
+| `GITHUB_APP_CLIENT_ID`          | The **Client ID**, which is not the App ID.                    |
+| `GITHUB_APP_CLIENT_SECRET`      | The client secret you generated.                               |
+| `GITHUB_APP_SLUG`               | The App's URL name, the last part of `github.com/apps/<slug>`. |
+
+The first two turn the App on. The client ID and secret turn on **Connect
+GitHub**, and you need both. The slug adds a link for installing the App to
+the setup page. Without it, you install from the App's own settings page. The
+full list is in [Configuration](configuration.md).
+
+The dashboard checks the private key at startup, so a bad key stops the start
+instead of failing on your first save. See [Errors](#errors).
+
+## Connect and install
+
+1. Open the dashboard and sign in with your passkey.
+2. Authorize the App. On the first-login setup page, choose **Authorize with
+   GitHub**. Under **Settings, Connections**, choose **Connect GitHub**. GitHub
+   asks you to authorize the App. Approve it.
+3. Install the App. On the setup page, choose **Install on GitHub (opens in a
+   new tab)**. Under **Settings, Connections**, choose **Install the app**. Pick
+   the account and repositories. GitHub sends your browser back to the
+   dashboard, which saves the installation.
+
+You should now see the installation as a row, then your repositories. If the App
+was already installed on your account before you signed in, signing in saves the
+installation, and the card offers **Add or change repositories on GitHub**
+instead.
+
+An organization may need an owner to approve the installation. The page then
+says the installation is waiting. Press **Check again** after the owner approves.
+
+## Enter an installation by hand
+
+You can skip sign-in and paste an installation ID instead.
+
+1. Choose **Install App** on the App's own settings page and install it.
+2. Copy the number at the end of the address of the installation's settings page
+   on GitHub.
+3. Paste it into **GitHub App installation ID** under **Settings, Connections**
+   and save.
+
+This way holds one installation: saving another ID replaces it. For a second
+account or organization, use sign-in. The field is greyed out when
+`GITHUB_APP_ID` is unset.
+
+## Webhooks
+
+Leave the App's own webhook off. The dashboard adds a webhook to each repository
+itself, subscribed to the events it needs, so don't subscribe the App to them or
+each change arrives twice. It shows you neither a URL nor a secret for the
+App's webhook, so you can't point one at the dashboard by hand. The cost is that
+the dashboard isn't told when someone removes or suspends an installation on
+GitHub. See [Keeping the list current](configuration.md#github-account-sign-in)
+for what that looks like and how to clear it.
+
+An App webhook that already reaches the dashboard with the matching secret keeps
+working. GitHub sends the `installation` and `installation_repositories` events
+to every App with an active webhook, so there is nothing to subscribe to.
+
+## What needs a public address
+
+- **Callback URL and Setup URL.** Your browser follows these, not GitHub's
+  servers. They only need to open from the machine you sign in on. GitHub checks
+  the Callback URL against `RP_ORIGIN` exactly. The dashboard doesn't check the
+  Setup URL, so a typo there shows up as a missing installation.
+- **Repository webhooks.** GitHub's servers deliver these, so the address must be
+  public HTTPS. With `RP_ORIGIN` on localhost, a private address or plain HTTP,
+  the dashboard adds no hooks and falls back to polling. See
+  [Webhooks](webhooks.md).
+- **The App's own webhook.** The same applies if you turn it on.
+
+## Which credential wins
+
+- An installation wins over a saved personal access token for reading and for
+  every action. The token stays saved.
+- If the installation's client can't be built, for example because the private
+  key is unreadable, the dashboard falls back to the linked account, then to the
+  saved token. See [Installations](configuration.md#github-account-sign-in).
+- With no installation, the linked GitHub account's user token wins over a saved
+  personal access token.
+- Comments are the one exception. With a token saved, every comment goes out as
+  the token's user, because Dependabot refuses commands from an App. With no
+  token saved, comments go out as the App.
+
+## Reset
+
+**Disconnect** on **Settings, Connections** asks GitHub to revoke the App's
+grant for your account, then removes everything the dashboard saved for GitHub:
+the token pair, every installation, a personal access token and the username.
+See [Disconnecting](accounts.md#disconnecting).
+
+It doesn't change the App's identity, which lives in the server variables, and it
+leaves the App installed on GitHub. To start over, disconnect, then connect and
+install again.
+
+## Rotate secrets
+
+Rotate one secret at a time and check the board after each.
+
+- **Private key.** Generate a second key on GitHub, replace
+  `GITHUB_APP_PRIVATE_KEY_BASE64`, restart, check the board loads, then delete
+  the old key on GitHub. All installations share the one key.
+- **Client secret.** Generate a second secret on GitHub, replace
+  `GITHUB_APP_CLIENT_SECRET`, restart, then delete the old secret on GitHub.
+
+## Errors
+
+| You see                                                                                                                 | What to do                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The dashboard won't start: `GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`                        | Set the key, or unset `GITHUB_APP_ID`.                                                                          |
+| The dashboard won't start: `invalid GITHUB_APP_ID`                                                                      | Use the numeric App ID, not the client ID or the slug.                                                          |
+| The dashboard won't start: `decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`                                         | Encode the whole `.pem` file again with `base64 -w0`, from the key of this App.                                 |
+| The dashboard won't start: `GITHUB_APP_SLUG must be the App's URL name`                                                 | Use letters, digits and hyphens only, and don't start with a hyphen.                                            |
+| **Connect GitHub** is missing in Settings                                                                               | Set both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.                                   |
+| GitHub's own page refuses the sign-in over the redirect address                                                         | Make **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.                                      |
+| "Authorization was cancelled or denied, so nothing was saved."                                                          | Start again when you're ready.                                                                                  |
+| "That sign-in link had expired or was not started here, so nothing was saved."                                          | Start again. A link lasts ten minutes and works once.                                                           |
+| "The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again." | Check `GITHUB_APP_CLIENT_ID`, the client secret and the Callback URL.                                           |
+| "The sign-in worked but the account could not be read, so nothing was saved."                                           | Try again.                                                                                                      |
+| "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
+| "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
+| "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
+| "Waiting for owner approval"                                                                                            | An organization owner has to approve the installation. Press **Check again** after.                             |
+| "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
+| "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
+| "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
+| An installation stays in the list but fails to read                                                                     | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in). |
