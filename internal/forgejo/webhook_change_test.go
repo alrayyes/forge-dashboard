@@ -6,6 +6,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // A Forgejo row shows no release, so a release delivery moves nothing.
@@ -81,9 +82,9 @@ func TestWebhookChange_PullRequestsAndIssues_OtherDeliveries(t *testing.T) {
 	t.Parallel()
 
 	for _, body := range []string{
-		`{"action":"reviewed","pull_request":{"number":1},"review":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"created","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"created","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"reviewed","review":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"reviewed","pull_request":{},"review":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","comment":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","pull_request":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"opened","pull_request":{},"repository":{"full_name":"o/r"}}`,
@@ -91,5 +92,31 @@ func TestWebhookChange_PullRequestsAndIssues_OtherDeliveries(t *testing.T) {
 		_, ok := forgejo.WebhookChange([]byte(body))
 
 		assert.False(t, ok, body)
+	}
+}
+
+func TestWebhookChange_ReviewsAndComments(t *testing.T) {
+	t.Parallel()
+
+	const repo = `"repository":{"full_name":"o/r","default_branch":"main"}`
+	tests := map[string]struct {
+		body string
+		kind dashboard.FactKind
+		num  int
+	}{
+		"review":                          {`{"action":"reviewed","pull_request":{"number":4},"review":{},` + repo + `}`, dashboard.FactReview, 4},
+		"comment on a pull request":       {`{"action":"created","pull_request":{"number":5},"comment":{},` + repo + `}`, dashboard.FactComment, 5},
+		"comment on an issue":             {`{"action":"created","issue":{"number":6},"comment":{},` + repo + `}`, dashboard.FactComment, 6},
+		"comment, issue and pull request": {`{"action":"created","issue":{"number":7},"pull_request":{"number":7},"comment":{},` + repo + `}`, dashboard.FactComment, 7},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, ok := forgejo.WebhookChange([]byte(tt.body))
+
+			require.True(t, ok)
+			assert.Equal(t, []dashboard.Fact{{Kind: tt.kind, Forge: dashboard.ForgeForgejo, Repo: "o/r", Number: tt.num}}, got.Facts)
+		})
 	}
 }

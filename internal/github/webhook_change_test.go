@@ -6,6 +6,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWebhookChange(t *testing.T) {
@@ -75,18 +76,14 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 	t.Parallel()
 
 	for _, body := range []string{
-		`{"action":"submitted","pull_request":{"number":1},"review":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"resolved","pull_request":{"number":1},"thread":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"created","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"created","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"pinned","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"submitted","review":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","comment":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","pull_request":{},"comment":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"opened","pull_request":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","pull_request":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"created","check_run":{"head_sha":"aaaaaaa"},"repository":{"full_name":"o/r"}}`,
 		`{"action":"edited","repository":{"full_name":"o/r"}}`,
-		`{"action":"deleted","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"deleted","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
 		// Other subjects share a repository delivery's action names.
 		`{"action":"deleted","starred_at":null,"sender":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","label":{},"repository":{"full_name":"o/r"}}`,
@@ -147,6 +144,33 @@ func TestWebhookChange_PullRequestsAndIssues(t *testing.T) {
 
 			assert.True(t, ok)
 			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestWebhookChange_ReviewsAndComments(t *testing.T) {
+	t.Parallel()
+
+	const repo = `"repository":{"full_name":"o/r"}`
+	tests := map[string]struct {
+		body string
+		kind dashboard.FactKind
+		num  int
+	}{
+		"review":                    {`{"action":"submitted","pull_request":{"number":4},"review":{},` + repo + `}`, dashboard.FactReview, 4},
+		"review comment":            {`{"action":"created","pull_request":{"number":4},"comment":{},` + repo + `}`, dashboard.FactReview, 4},
+		"review thread":             {`{"action":"resolved","pull_request":{"number":4},"thread":{},` + repo + `}`, dashboard.FactReview, 4},
+		"comment on an issue":       {`{"action":"created","issue":{"number":6},"comment":{},` + repo + `}`, dashboard.FactComment, 6},
+		"comment on a pull request": {`{"action":"edited","issue":{"number":7,"pull_request":{}},"comment":{},` + repo + `}`, dashboard.FactComment, 7},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, ok := github.WebhookChange([]byte(tt.body))
+
+			require.True(t, ok)
+			assert.Equal(t, []dashboard.Fact{{Kind: tt.kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: tt.num}}, got.Facts)
 		})
 	}
 }

@@ -165,13 +165,14 @@ var issueActions = []string{
 
 // addItem records a change to a pull request or an issue, and reports whether
 // the delivery was one. A delivery about a comment, a review or a thread names
-// the same subject but is not a change to it: those are left to be fetched. A
+// the same subject but is not a change to it: it is a review or a comment on it
+// (addConversation). A
 // closed pull request is reported merged unless the body says it was not, since
 // a merge moves more rows than a close. A deleted or transferred issue leaves
 // the repository as a closed one does.
 func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
-		return false
+		return p.addConversation(c)
 	}
 	var kind dashboard.FactKind
 	var number int
@@ -185,6 +186,23 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 		return false
 	}
 	addNumbered(c, kind, number)
+
+	return true
+}
+
+// addConversation records a review, a review thread or a comment on a pull
+// request as a review, and a comment on an issue, or on a pull request through
+// its issue, as a comment. It reports false for one that names no number: that
+// is fetched as before.
+func (p *webhookBody) addConversation(c *dashboard.RepoChange) bool {
+	switch {
+	case p.PullRequest != nil && p.PullRequest.Number > 0:
+		addNumbered(c, dashboard.FactReview, p.PullRequest.Number)
+	case p.Issue != nil && p.Issue.Number > 0 && p.Comment != nil:
+		addNumbered(c, dashboard.FactComment, p.Issue.Number)
+	default:
+		return false
+	}
 
 	return true
 }
