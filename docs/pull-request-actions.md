@@ -208,15 +208,16 @@ ends with "Blocked, CI is failing", so the card draws no status block, and
 neither does a stopped row with a queued action, whose line beside the queued
 chip says it. The pop-up keeps its own.
 
-A pull request stacked on another open one shows a chip with its place and what
-it waits for: `Stack 2 of 3` beside `waits for #840` (the number is the pull
-request it is stacked on), or `Stack 1 of 3` beside `merges first` for the bottom.
-The members sit together in position order, at the slot of the
-first one in the list, as a plain nested list with a thin rule beside each row.
+A pull request stacked on another open one shows a chip with only its place, such
+as `Stack 2 of 3`. The dependency is said once, in the note on the child, which
+names the pull request it is stacked on. Two stacks listed one after the other
+are set apart by a gap and a rule, and each list is named by its size and its
+bottom pull request. The members sit together in position order, at the slot of
+the first one in the list, as a plain nested list with a thin rule beside each row.
 A filter that matches any member keeps the whole stack and dims the rest. A
 child says it targets its parent's branch, not main, so auto-merge isn't
 offered, and its Merge shows the server's reason. Tapping the chip lists the
-stack. Above a phone the chip, what it waits for, the note and the reason a
+stack. Above a phone the chip, the note and the reason a
 stacked pull request can't merge sit in one band under the row: the chip and
 note on the left, the reason beside them, each at least 28 characters wide, so
 the row grows by about one chip line and two lines of text. When the band is
