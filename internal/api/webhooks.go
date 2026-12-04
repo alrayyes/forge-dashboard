@@ -223,6 +223,7 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 		recordDelivery(service, forge, d)
 	}
 	settleFromDelivery(service, d)
+	service.RecordCheckFacts(d.CheckFacts)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {
 		if change.Relisted && service.RefreshDebounced(appCtx) {
