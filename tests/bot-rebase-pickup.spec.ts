@@ -211,7 +211,9 @@ for (const b of bots) {
       page,
     }) => {
       await page.goto('/bots.html');
-      await expect(row(page).getByText('Out of date')).toBeVisible();
+      // The block says it, so there is no Out of date chip (#4655).
+      await expect(row(page).getByText('Behind the base branch')).toBeVisible();
+      await expect(row(page).getByText('Out of date')).toHaveCount(0);
       await request(page);
 
       await expect(label(page)).toHaveText('Rebase requested');

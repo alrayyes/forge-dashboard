@@ -319,9 +319,10 @@ in a cluster under the title, with the labels, never inside the CI slot.
 behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button, a
-confirmed conflict's warning, or a requested bot rebase (the waiting chip says
-the fix is under way). The pop-up keeps the chip, except beside a confirmed
-conflict, where the pill and the status block already say it, and an Update
+confirmed conflict's warning, the "Behind the base branch" block, or a
+requested bot rebase (the waiting chip says the fix is under way). The pop-up
+drops the chip whenever it draws that block, and beside a confirmed
+conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing
 its reason again. The Out of date quick filter and the badge read one answer the
 server sends on each pull request, `outOfDate`, so the page holds no copy of the

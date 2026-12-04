@@ -1108,6 +1108,8 @@
           conflictShown: conflictShown(item),
           liveUpdateBranch: liveUpdateBranch(item),
           rebaseRequested: rebaseRequested(item),
+          blockSaysBehind:
+            item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })
       )
         return null;

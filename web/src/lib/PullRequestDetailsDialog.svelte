@@ -75,6 +75,7 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
+  import { ImageViewer, imageOpener } from "#lib/features/details/index.js";
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import { onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
@@ -892,76 +893,12 @@
     shownReaction = null;
   }
 
-  // The in-dialog image viewer (#3414). An embedded image is a link to the
-  // proxied file; a plain click opens it here instead, and a modified click
-  // (new tab, new window, download) keeps the link's own behaviour.
-  let lightboxEl = $state<HTMLDialogElement>();
-  let lightbox = $state<{ src: string; alt: string } | null>(null);
-  let lightboxOpener: HTMLElement | null = null;
-
-  function imageOpener(event: MouseEvent): HTMLAnchorElement | null {
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey ||
-      !(event.target instanceof Element)
-    ) {
-      return null;
-    }
-    // The "View larger" button after a capped image acts as the image's link.
-    const expand = event.target.closest("button.md-expand");
-    const link =
-      expand?.previousElementSibling instanceof HTMLAnchorElement
-        ? expand.previousElementSibling
-        : event.target.closest("a");
-    const img = link?.firstElementChild;
-    return link &&
-      img instanceof HTMLImageElement &&
-      img.classList.contains("md-image") &&
-      link.childNodes.length === 1
-      ? link
-      : null;
-  }
-
-  function openLightbox(link: HTMLAnchorElement, from: HTMLElement = link) {
-    const img = link.firstElementChild as HTMLImageElement;
-    lightbox = { src: link.getAttribute("href") ?? img.src, alt: img.alt };
-    lightboxOpener = from;
-    lightboxEl?.showModal();
-    lightboxEl?.querySelector<HTMLElement>(".lightbox-close")?.focus();
-  }
-
-  // A modal <dialog> inerts the page, but Tab off its last control still
-  // leaves for the browser's own chrome; wrap it round instead.
-  function onLightboxKeydown(event: KeyboardEvent) {
-    if (event.key !== "Tab" || !lightboxEl) return;
-    const stops = [
-      ...lightboxEl.querySelectorAll<HTMLElement>("a[href], button"),
-    ];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-    if (!first || !last) return;
-    const at = document.activeElement;
-    if (event.shiftKey && (at === first || at === lightboxEl)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && at === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  function onLightboxClose() {
-    lightbox = null;
-    const back = lightboxOpener;
-    lightboxOpener = null;
-    if (back?.isConnected) back.focus();
-  }
+  // The in-dialog image viewer (#3414) is its own component; this catches the
+  // plain click on an embedded image and asks it to show the image.
+  let viewer = $state<ReturnType<typeof ImageViewer>>();
 
   function onClose() {
-    lightboxEl?.close();
+    viewer?.close();
     shownReaction = null;
     // Nothing said inside the dialog is still true once it is gone.
     if (liveHost) liveHost.textContent = "";
@@ -1002,7 +939,7 @@
     const opener = imageOpener(event);
     if (opener) {
       event.preventDefault();
-      openLightbox(
+      viewer?.show(
         opener,
         (event.target as Element).closest<HTMLElement>("button.md-expand") ??
           opener,
@@ -1538,43 +1475,7 @@
   </div>
 </dialog>
 
-<dialog
-  bind:this={lightboxEl}
-  class="image-lightbox"
-  aria-label={lightbox?.alt || "Image"}
-  onclose={onLightboxClose}
-  onkeydown={onLightboxKeydown}
-  onclick={(event) => {
-    if (event.target === lightboxEl) lightboxEl?.close();
-  }}
->
-  {#if lightbox}
-    <h2 class="lightbox-title">{lightbox.alt || "Image"}</h2>
-    <a
-      class="lightbox-original"
-      href={lightbox.src}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Open original in new tab<span aria-hidden="true"> &#8599;</span>
-    </a>
-    <button
-      type="button"
-      class="lightbox-close"
-      onclick={() => lightboxEl?.close()}
-    >
-      Close
-    </button>
-    <div class="lightbox-stage">
-      <img
-        src={lightbox.src}
-        alt={lightbox.alt}
-        referrerpolicy="no-referrer"
-        decoding="async"
-      />
-    </div>
-  {/if}
-</dialog>
+<ImageViewer bind:this={viewer} />
 
 <style>
   .details-dialog {
@@ -2290,93 +2191,6 @@
       flex-direction: column;
       align-items: stretch;
       padding-bottom: max(12px, env(safe-area-inset-bottom));
-    }
-  }
-
-  /* The image viewer (#3414): one grid whose visual order is its DOM order
-     (title, original, Close, image), so Tab follows what the eye sees. */
-  .image-lightbox {
-    width: min(1100px, calc(100vw - 32px));
-    max-width: 100vw;
-    max-height: calc(100dvh - 32px);
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-  }
-  .image-lightbox[open] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas: "title title" "original close" "stage stage";
-  }
-  .image-lightbox::backdrop {
-    background: var(--backdrop);
-  }
-  .lightbox-title {
-    grid-area: title;
-    margin: 0;
-    padding: 12px 16px;
-    align-self: center;
-    font-size: 1rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .lightbox-close {
-    grid-area: close;
-    min-width: 48px;
-    min-height: 48px;
-    margin: 4px 12px 8px 0;
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    cursor: pointer;
-  }
-  .lightbox-close:hover {
-    background: var(--surface-2, var(--border));
-  }
-  .lightbox-close:focus-visible,
-  .lightbox-original:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .lightbox-stage {
-    grid-area: stage;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: 12px;
-    overflow: auto;
-    border-top: 1px solid var(--border);
-    background: var(--surface-2, var(--surface));
-  }
-  .lightbox-stage img {
-    display: block;
-    max-width: 100%;
-    max-height: calc(100dvh - 260px);
-    object-fit: contain;
-  }
-  .lightbox-original {
-    grid-area: original;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 0 16px;
-    color: var(--accent);
-  }
-  @media (min-width: 720px) {
-    .image-lightbox[open] {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas: "title original close" "stage stage stage";
     }
   }
 </style>
