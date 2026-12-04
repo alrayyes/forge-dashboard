@@ -166,8 +166,8 @@ describe('forgeCan', () => {
   });
 
   test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'reportsRepoPermissions')).toBe(false);
-    expect(forgeCan(undefined, 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan('unknown', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan(undefined, 'autoMergeHeldByApp')).toBe(false);
   });
 
   test('a registered third forge says whether it reports repo permissions', () => {
@@ -183,11 +183,11 @@ describe('forgeCan', () => {
 
   test('a read teaches the flags a forge sent', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { reportsRepoPermissions: true } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
     ]);
 
-    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(true);
-    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(false);
   });
 });
 
@@ -284,7 +284,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          reportsRepoPermissions: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'osv',
         },
       },
@@ -292,7 +292,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          reportsRepoPermissions: false,
+          autoMergeHeldByApp: false,
           advisorySource: 'other',
         },
       },
@@ -300,10 +300,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'reportsRepoPermissions')).toBe(true);
+    expect(forgeCan('forgejo', 'autoMergeHeldByApp')).toBe(true);
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -450,14 +450,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          reportsRepoPermissions: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'reportsRepoPermissions')).toBe(true);
+    expect(forgeCan(id, 'autoMergeHeldByApp')).toBe(true);
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
