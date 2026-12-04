@@ -323,14 +323,22 @@ test("a Forgejo with no rerun route goes under Can't rerun with its reason, unas
   const { probed } = await open(
     page,
     '/pull-requests.html',
-    [pr(1), pr(2, { forge: 'forgejo', repo: 'home/app' })],
+    [
+      pr(1),
+      pr(2, {
+        forge: 'forgejo',
+        repo: 'home/app',
+        // The server sends the block on the action itself (#5241).
+        allowedActions: [
+          {
+            action: 'rerun_checks',
+            blocked: { code: 'rerun_unsupported', message: reason },
+          },
+        ],
+      }),
+    ],
     {},
-    {
-      forges: [
-        forgeHealth('github'),
-        forgeHealth('forgejo', { rerunChecksBlocked: reason }),
-      ],
-    },
+    { forges: [forgeHealth('github'), forgeHealth('forgejo')] },
   );
   await page.getByRole('button', { name: 'Rerun failed checks (1)' }).click();
   await expect(page.locator('#rerun-all-left-out-list > li')).toContainText(

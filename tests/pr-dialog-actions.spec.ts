@@ -366,11 +366,16 @@ test.describe('a locked action', () => {
         makePR({
           forge: 'forgejo',
           ci: 'failure',
-          allowedActions: [{ action: 'rerun_checks' }],
+          allowedActions: [
+            {
+              action: 'rerun_checks',
+              blocked: { code: 'rerun_unsupported', message: why },
+            },
+          ],
         }),
       ],
       {},
-      [forgeHealth('forgejo', { rerunChecksBlocked: why })],
+      [forgeHealth('forgejo')],
     );
     const dialog = await openActionsDialog(row(page));
     const rerun = footer(dialog).getByRole('button', {

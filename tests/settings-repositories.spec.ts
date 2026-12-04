@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dependabotBlockedPR } from './dependabot-blocked-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -359,12 +360,10 @@ test.describe('settings, repositories', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
-            }),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            dependabotBlockedPR('github', 'Dependabot ignores GitHub Apps'),
           ],
-          pullRequests: [],
           issues: [],
           repos: [repo('a')],
         }),
