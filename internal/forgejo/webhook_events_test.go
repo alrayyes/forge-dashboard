@@ -84,11 +84,13 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 
 	const (
 		push     = "translated push"
-		changed  = "refetched pullRequestChanged"
-		closed   = "refetched pullRequestClosed,pullRequestMerged"
-		reopened = "refetched pullRequestReopened"
+		changed  = "translated pullRequestChanged"
+		closed   = "translated pullRequestClosed,pullRequestMerged"
+		reopened = "translated pullRequestReopened"
 		review   = "refetched review"
-		issue    = "refetched issueChanged"
+		issue    = "translated issueChanged"
+		issueEnd = "translated issueClosed"
+		issueNew = "translated issueReopened"
 		comment  = "refetched comment"
 		check    = "refetched check"
 		ignored  = "ignored"
@@ -111,10 +113,10 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request_review_approved.reviewed":              review,
 		"pull_request_review_rejected.reviewed":              review,
 		"pull_request_review_comment.reviewed":               review,
-		"issues.closed":                                      issue,
+		"issues.closed":                                      issueEnd,
 		"issues.edited":                                      issue,
 		"issues.opened":                                      issue,
-		"issues.reopened":                                    issue,
+		"issues.reopened":                                    issueNew,
 		"issue_assign.assigned":                              issue,
 		"issue_assign.unassigned":                            issue,
 		"issue_label.label_cleared":                          issue,
@@ -157,8 +159,8 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 				t.Parallel()
 
 				subject := `"` + h.Event + `":{}`
-				if h.Event == "push" {
-					subject = `"ref":"refs/heads/main","before":"a","after":"b"`
+				if h.Handling == dashboard.HandlingTranslated {
+					subject = translatedSubject(h)
 				}
 				d := read("", h.Event, `{"action":"`+action+`",`+subject+`,`+repoKey+`}`)
 
@@ -171,11 +173,11 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 				}
 				if h.Handling == dashboard.HandlingTranslated {
 					require.NotNil(t, d.Change)
-					assert.NotEmpty(t, d.Change.Facts)
+					require.Len(t, d.Change.Facts, 1)
+					assert.Contains(t, h.Reaches, d.Change.Facts[0].Kind)
 
 					return
 				}
-				assert.Equal(t, dashboard.HandlingRefetched, h.Handling)
 				assert.Nil(t, d.Change)
 			})
 		}
@@ -210,4 +212,17 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 		require.NotNil(t, d.Unknown)
 		assert.Nil(t, d.Change)
 	})
+}
+
+// translatedSubject is what a push, a pull request or an issue delivery names
+// its subject by.
+func translatedSubject(h dashboard.EventHandling) string {
+	if h.Event == "push" {
+		return `"ref":"refs/heads/main","before":"a","after":"b"`
+	}
+	if slices.ContainsFunc(h.Reaches, func(k dashboard.FactKind) bool { return strings.HasPrefix(string(k), "issue") }) {
+		return `"issue":{"number":1}`
+	}
+
+	return `"pull_request":{"number":1,"merged":false}`
 }

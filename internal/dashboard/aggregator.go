@@ -113,6 +113,8 @@ type Aggregator struct {
 	debounceOwner context.Context
 	// webhookMinInterval is the least time between two webhook refreshes of a repo.
 	webhookMinInterval time.Duration
+	// targets is what webhook deliveries asked to be fetched, until it is.
+	targets targetQueue
 
 	// firstRefreshed flips once, when the first refreshOnce finishes —
 	// every source answered or reported itself unreachable — or when Run is
@@ -352,11 +354,12 @@ func (a *Aggregator) Unsettle(forge Forge, repo string, number int) {
 	a.board, _ = apply(a.board, reopening{forge: forge, repo: repo, number: number}, time.Now())
 }
 
-// settledRemoval is a pull request MarkSettled is holding back, and since when:
-// seq as removal has it, at for the settle window.
+// settledRemoval is a pull request MarkSettled is holding back, or an issue
+// that closed, and since when: seq as removal has it, at for the settle window.
 type settledRemoval struct {
 	forge Forge
 	repo  string
+	issue bool
 	seq   uint64
 	at    time.Time
 }

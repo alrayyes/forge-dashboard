@@ -145,9 +145,9 @@ func TestPullRequestReopen_ASucceededReopenLiftsTheHoldACloseLeft(t *testing.T) 
 	assert.ElementsMatch(t, []float64{1, 2}, refreshedNumbers(t, srvURL, cookie))
 }
 
-// Only a pull_request closed or reopened delivery changes a row's content by
-// itself. Anything else a payload says waits for the read that follows it. The
-// delivery does show that the repository's hook works.
+// Only a delivery that ends or restores a pull request or an issue changes a
+// row by itself. Anything else a payload says waits for the read that follows
+// it. The delivery does show that the repository's hook works.
 func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 
@@ -155,7 +155,7 @@ func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) 
 
 	for name, delivery := range map[string]struct{ event, body string }{
 		"an edited pull request": {"pull_request", `{"action":"edited","number":1,"pull_request":{"number":1,"title":"new title"},` + repository + `}`},
-		"a closed issue":         {"issues", `{"action":"closed","issue":{"number":12,"state":"closed"},` + repository + `}`},
+		"an edited issue":        {"issues", `{"action":"edited","issue":{"number":12,"title":"new title"},` + repository + `}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -177,4 +177,25 @@ func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) 
 			assertSameRows(t, before, boardNow(t, srvURL, cookie))
 		})
 	}
+}
+
+// A delivery that closes an issue takes it off the board and holds it off, so
+// the read that follows, which may still list it, doesn't bring it back.
+func TestGitHubWebhook_AClosedIssueLeavesTheBoardAndStays(t *testing.T) {
+	t.Parallel()
+
+	const repository = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","owner":{"login":"alrayyes"}}`
+
+	source := &boardSource{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	before := listedBoard(t, srvURL, cookie)
+	require.NotEmpty(t, before["issues"])
+	token, secret := webhookCredentials(t, srvURL, cookie)
+	reads := source.repoReads.Load()
+
+	postGitHubEvent(t, srvURL, token, secret, "issues", []byte(`{"action":"closed","issue":{"number":12},`+repository+`}`))
+	require.Eventually(t, func() bool { return source.repoReads.Load() > reads }, pollBudget, 10*time.Millisecond,
+		"the delivery should still ask for the repo")
+
+	assert.Empty(t, boardNow(t, srvURL, cookie)["issues"])
 }

@@ -53,19 +53,23 @@ One Go binary serves all of it. `web/` builds to static files that
   filling in this value and the order list, besides its adapter.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
-  forge. A webhook from a forge refreshes one repo early.
+  forge. A webhook from a forge refreshes one repo early, or just the rows its
+  facts reach (`targeted_fetch.go`) when all can be named.
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
-  closed. Both adapters translate a push into a fact that names the commit the
-  branch now points at. It sets no row: the tip is remembered, and compared with
-  the next complete read that began after it, with every agreement and
-  difference counted (`internal/dashboard/fact_compare.go`). Nothing shows a
-  push's tip until that record has proven it, and the fetch a push causes
-  happens as before. The domain package may not import a forge
-  adapter or an HTTP package, and the linter fails the build if it does.
+  closed. The GitHub and Forgejo adapters send a fact for each pull request and
+  issue delivery, which closes or restores a row and shows nothing else yet.
+  Both also translate a push into a fact that names the commit the branch now
+  points at. It sets no row: the tip is remembered, and compared with the next
+  complete read that began after it, with every agreement and difference
+  counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
+  until that record has proven it, and the fetch a push causes happens as
+  before.
+  The domain package may not import a forge adapter or an HTTP package, and the
+  linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -89,9 +93,15 @@ One Go binary serves all of it. `web/` builds to static files that
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
   their labels, and reading and setting a group's pick; `shared-filter-state.ts`
-  is the shape of the saved picks. `filters.ts` is being split by job into this
-  folder and still re-exports it. The rest of the bar's controls are still the
-  page's.
+  is the shape of the saved picks. `matching.ts` is what a set of filters lets
+  through and which of them exclude a row; `offers.ts` is the choices each
+  control lists and which controls are worth drawing over the rows in view.
+  `persistence.ts` is what the filters remember: the cookie, the copy saved on
+  the server, the picks held aside because the page doesn't offer them, and the
+  keys the user touched since the page loaded. They share their state, so it is
+  one module with one instance. `filters.ts` is now only the compatibility entry
+  that re-exports all of this, so callers and tests keep their imports. The rest
+  of the bar's controls are still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -103,7 +113,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `filterable-item.ts` names the fields a row is filtered by, and
   `row-matching.ts` is what the quick filters, the auto-merge and refs choices
   and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too.
+  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
+  (`repoKey`) and what a repo group header reads of it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
