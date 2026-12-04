@@ -40,5 +40,5 @@ func resolvePullRequestChecksFor(ctx context.Context, deps Deps, forge, fullName
 		return nil, &statusError{status: clientErrorStatus(err), message: err.Error()}
 	}
 
-	return dashboard.WithFacts(checks), nil
+	return dashboard.WithLog(dashboard.LogSource{Forge: dashboard.Forge(forge), FullName: fullName}, dashboard.WithFacts(checks)), nil
 }
