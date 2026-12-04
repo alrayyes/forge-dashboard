@@ -159,19 +159,34 @@ export function forgeFlag(
 }
 
 // What a forge's advisories are, as a page needs it: where they come from, and
-// whether an unknown answer is worth saying only when the row names a reason.
-export type AdvisoryFacts = { source: string; unknownNeedsReason: boolean };
+// what the source is called, and whether an unknown answer is worth saying only
+// when the row names a reason. The label is empty when the server did not say:
+// that names no source, and says nothing about the forge's advisories.
+export type AdvisoryFacts = {
+  source: string;
+  label: string;
+  unknownNeedsReason: boolean;
+};
 
 // Seeded like the labels, and overridden by what the API sends. A forge in
 // neither has no entry, so a page says nothing about its advisories rather than
 // guessing they read like GitHub's.
 const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
-  github: { source: 'dependabot', unknownNeedsReason: false },
-  forgejo: { source: 'osv', unknownNeedsReason: true },
+  github: {
+    source: 'dependabot',
+    label: 'Dependabot',
+    unknownNeedsReason: false,
+  },
+  forgejo: { source: 'osv', label: 'OSV', unknownNeedsReason: true },
 };
 
 const ADVISORY_FACTS: Record<string, AdvisoryFacts> =
   structuredClone(SEED_ADVISORY_FACTS);
+
+// The advisory source's name as the server sent it, or '' when it didn't.
+export function advisorySourceLabelOf(forge: string): string {
+  return advisoryFactsOf(forge)?.label ?? '';
+}
 
 export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
   return ownOf(ADVISORY_FACTS, forge);
@@ -328,6 +343,7 @@ export function registerForgeCapabilities(
     if (source) {
       setOwn(ADVISORY_FACTS, f.forge, {
         source,
+        label: f.capabilities?.advisorySourceLabel ?? '',
         unknownNeedsReason: f.capabilities?.advisoryUnknownNeedsReason ?? false,
       });
     }
