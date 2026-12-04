@@ -133,6 +133,11 @@ type Deps struct {
 	// on a server with no App configured.
 	GitHubAppConfigured bool
 
+	// GitHubAppID and GitHubAppClientID are the server's own app
+	// (GITHUB_APP_ID, GITHUB_APP_CLIENT_ID), which applies when none is saved.
+	GitHubAppID       int64
+	GitHubAppClientID string
+
 	// GitHubAppSlug is the App's URL name (GITHUB_APP_SLUG), which the setup
 	// page needs to link to its install page. Empty means the page has no
 	// install link to offer.
@@ -202,6 +207,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
