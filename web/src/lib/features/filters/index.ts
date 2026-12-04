@@ -1,8 +1,9 @@
 // The one entry to the filters feature. It exports the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
 // quick filter pills with their groups, labels and setPill, the
-// SharedFilterState type, what a set of filters lets through, and the choices
-// the bar offers (#5182).
+// SharedFilterState type, what a set of filters lets through, the choices the
+// bar offers, and what the filters remember: the cookie, the saved copy, the
+// held picks and the touched keys (#5182).
 
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
@@ -45,6 +46,41 @@ export {
   sortOffered,
   staleForgePick,
 } from './offers.js';
+export {
+  applyServerState,
+  authorOverflowText,
+  COOKIE_LIMIT,
+  currentPage,
+  droppedPicksText,
+  filtersAreDefault,
+  fitToCookie,
+  flushPendingSave,
+  type HeldPick,
+  hasTouched,
+  heldPickClearLabel,
+  heldPickNote,
+  heldPicks,
+  holdStale,
+  leavePage,
+  loadState,
+  loadStateFromServer,
+  MAX_TITLE,
+  readCookieState,
+  reconcilePick,
+  releaseAllHeld,
+  releaseHeld,
+  resetModuleState,
+  resetTouched,
+  saveState,
+  setCookieTrimmedHandler,
+  setSaveRefusedHandler,
+  takeAuthorOverflow,
+  takeDroppedPicks,
+  takeMigratedAuthor,
+  takeMigratedStatus,
+  touchAll,
+  touchKey,
+} from './persistence.js';
 export {
   activePill,
   effectiveForge,

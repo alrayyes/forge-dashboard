@@ -308,7 +308,17 @@ refresh, the CI-status poll, the refresh button and anything you do on a pull
 request run at once. A delivery that arrives while a refresh of the same repo
 is running is not lost; it causes exactly one more refresh when the running one
 finishes. A delivery with no repository (the "ping") falls back to a full
-refresh straight away. If the dashboard shuts down during the wait, or your account's
+refresh straight away.
+
+A delivery that names one pull request, or the default branch, fetches only that:
+the pull request through the same batched request the CI-status poll uses, and the
+branch's own row. The issues a pull request links need nothing, since their rows
+hold none of its data. A delivery the dashboard can't tie to a row it already
+holds (an issue, a comment on one, a repository change, a pull request not on
+the board yet or reopened, any delivery on Forgejo that concerns a pull request)
+refreshes the whole repository, as before. A targeted fetch that fails
+removes nothing and has the whole repository refreshed in its place, after the
+same wait. If the dashboard shuts down during the wait, or your account's
 connection is replaced (you save new credentials) or removed, the pending
 refresh is dropped, and the next scheduled refresh picks the change up.
 
