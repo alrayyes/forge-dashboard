@@ -14,9 +14,11 @@ const factSHA = "AAAAAAA000000000000000000000000000000000"
 func checkRunBody(t *testing.T, run map[string]any) string {
 	t.Helper()
 
-	base := map[string]any{"id": 77, "name": "test", "status": "completed", "conclusion": "failure", "head_sha": factSHA,
+	base := map[string]any{
+		"id": 77, "name": "test", "status": "completed", "conclusion": "failure", "head_sha": factSHA,
 		"html_url": "https://github.com/o/r/actions/runs/900/job/77",
-		"app":      map[string]any{"id": 15368, "slug": "github-actions"}}
+		"app":      map[string]any{"id": 15368, "slug": "github-actions"},
+	}
 	for k, v := range run {
 		if v == nil {
 			delete(base, k)

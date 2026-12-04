@@ -43,7 +43,7 @@ func TestCheckLedger_StoresEqualAnInOrderDeliveryWhateverArrives(t *testing.T) {
 	for seed := range uint64(50) {
 		shuffled := slices.Clone(inOrder)
 		shuffled = append(shuffled, inOrder...) // duplicates
-		r := rand.New(rand.NewPCG(seed, 1))
+		r := rand.New(rand.NewPCG(seed, 1))     //nolint:gosec // a seeded shuffle for a test, not a secret
 		r.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
 
 		assert.Equal(t, want, (&checkLedger{}).fill(shuffled, t0), "seed %d", seed)
