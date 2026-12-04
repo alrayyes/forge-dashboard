@@ -370,13 +370,12 @@
     return `${labels.slice(0, -1).join(", ")} ${word} ${labels[labels.length - 1]}`;
   }
 
-  function askForExcerpts(list: Check[], repo: RepoRef) {
+  function askForExcerpts(list: Check[]) {
     const picks = pickExcerptJobs(list, reads);
     if (!picks.length) return;
     const mine = excerptRun;
     void fillExcerpts(
       picks,
-      repo,
       (check, text) => {
         excerpts[excerptKey(check)] = text;
         speak(`Log excerpt loaded for ${check.name}.`);
@@ -506,7 +505,7 @@
       staleNote = "";
       phase = "ready";
       if (said) speak(said);
-      askForExcerpts(checks, row.repo);
+      askForExcerpts(checks);
       return;
     }
     // Each check changes where it stands; nothing moves or redraws when no
@@ -529,7 +528,7 @@
       ?.contains(document.activeElement);
     checks = ordered;
     const said = reconcileRuns(ordered);
-    askForExcerpts(ordered, row.repo);
+    askForExcerpts(ordered);
     // One message per list: the announcer holds one at a time.
     const both = [said, line].filter(Boolean).join(" ");
     if (both) speak(both);
@@ -679,7 +678,7 @@
       {@const copyable = copyableLog(check)}
       {@const forge = target ? forgeLabel(target) : "the forge"}
       {@const control = checkControl(check, target?.repo)}
-      {@const hint = checkHint(check, target?.repo)}
+      {@const hint = checkHint(check)}
       {@const secs = checkDurationSeconds(check)}
       {@const state = checkState(check)}
       {@const word = checkUnknownWord(check)}
