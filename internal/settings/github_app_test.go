@@ -78,6 +78,82 @@ func TestStore_GitHubApp_SecretsAreCiphertextInTheDatabase(t *testing.T) {
 		assert.NotEmpty(t, stored, name)
 		assert.NotContains(t, stored, "VALUE", name)
 	}
+
+	for _, plain := range []string{sampleApp().ClientSecret, sampleApp().PrivateKeyPEM, sampleApp().WebhookSecret} {
+		for _, stored := range []string{secret, key, hook} {
+			assert.NotEqual(t, plain, stored)
+			assert.NotContains(t, stored, plain)
+		}
+	}
+}
+
+func TestStore_GitHubApp_AColumnCopiedIntoAnotherIsRefused(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+	_, err := db.ExecContext(t.Context(), `UPDATE github_app SET client_secret = webhook_secret, webhook_secret = client_secret`)
+	require.NoError(t, err)
+
+	_, _, err = store.GitHubApp(t.Context())
+
+	require.ErrorIs(t, err, settings.ErrGitHubAppUnreadable)
+	assert.NotContains(t, err.Error(), "secret-VALUE")
+}
+
+func TestStore_GitHubApp_AnotherKeyCannotReadItAndLeaksNothing(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+
+	other, err := settings.NewCipher(randomKey(t))
+	require.NoError(t, err)
+
+	_, found, err := settings.NewStore(db, other).GitHubApp(t.Context())
+
+	require.ErrorIs(t, err, settings.ErrGitHubAppUnreadable)
+	assert.False(t, found)
+
+	for _, plain := range []string{"VALUE", "client-secret", "webhook-secret", "RSA PRIVATE KEY"} {
+		assert.NotContains(t, err.Error(), plain)
+	}
+}
+
+func TestStore_GitHubApp_ASavedAppWithNoKeyIsUnreadableButRemovable(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+	keyless := settings.NewStore(db, nil)
+
+	_, _, err := keyless.GitHubApp(t.Context())
+	require.ErrorIs(t, err, settings.ErrGitHubAppUnreadable)
+	require.ErrorIs(t, err, settings.ErrEncryptionKeyMissing)
+
+	require.NoError(t, keyless.DeleteGitHubApp(t.Context()))
+
+	_, found, err := keyless.GitHubApp(t.Context())
+	require.NoError(t, err)
+	assert.False(t, found)
+}
+
+func TestStore_GitHubApp_SavingTheSameSecretTwiceSealsItDifferently(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	read := func() string {
+		var sealed string
+		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT client_secret FROM github_app`).Scan(&sealed))
+
+		return sealed
+	}
+
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+	first := read()
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+
+	assert.NotEqual(t, first, read())
 }
 
 func TestStore_GitHubApp_WithoutAnEncryptionKey_RefusesToSaveAndSaysWhatToSet(t *testing.T) {

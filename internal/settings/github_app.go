@@ -12,6 +12,11 @@ import (
 // cipher. The message says what to set; it holds no secret.
 var ErrEncryptionKeyMissing = errors.New("settings: set ENCRYPTION_KEY (a base64-encoded 32-byte key, for example from `openssl rand -base64 32`) before saving a GitHub App")
 
+// ErrGitHubAppUnreadable is what reading the saved App answers when it is
+// there but can't be opened: no ENCRYPTION_KEY, or not the key that sealed it.
+// The cause is wrapped; it holds no secret. Removing the saved App recovers.
+var ErrGitHubAppUnreadable = errors.New("settings: the saved GitHub App can't be read with this ENCRYPTION_KEY")
+
 // githubAppSchema holds the one GitHub App saved from the UI. The client
 // secret, private key and webhook secret are ciphertext; everything else is
 // public by design.
@@ -107,7 +112,7 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 	}
 
 	if s.cipher == nil {
-		return GitHubApp{}, false, ErrEncryptionKeyMissing
+		return GitHubApp{}, false, fmt.Errorf("%w: %w", ErrGitHubAppUnreadable, ErrEncryptionKeyMissing)
 	}
 
 	for _, f := range []struct {
@@ -120,7 +125,7 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 		{"webhook_secret", hook, &app.WebhookSecret},
 	} {
 		if *f.into, err = s.cipher.DecryptBound(f.sealed, githubAppAAD(f.column)); err != nil {
-			return GitHubApp{}, false, fmt.Errorf("settings: open github app %s: %w", f.column, err)
+			return GitHubApp{}, false, fmt.Errorf("%w: column %s: %w", ErrGitHubAppUnreadable, f.column, err)
 		}
 	}
 
