@@ -61,6 +61,12 @@ One Go binary serves all of it. `web/` builds to static files that
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
   no excerpt, `excerptUrl` on each check.
+  Likewise a pull request found by its bare number carries its own `url` in
+  the issue details (`dashboard.PullRequestURL`, from the forge's path
+  segment), so a client builds no address; it is left out when the board holds
+  nothing to say where the forge's web UI lives. Image hosts and the signed
+  attachment prefix are not moved yet: the page still reads them, and the
+  server's image checks stay as they are.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its

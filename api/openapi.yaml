@@ -6630,6 +6630,15 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/Person"
           description: Who opened it. Null for a deleted account.
+        url:
+          type: string
+          maxLength: 2048
+          description: |
+            The pull request's own web address on the forge, built here so the
+            page needs no forge's path segment. Absent when the server can't
+            tell where the forge's web UI lives (the board holds no item of
+            that forge yet): unknown, never a guess. A client then keeps the
+            address it already has.
 
     CheckSubject:
       type: object
