@@ -261,6 +261,11 @@ func triggerRefresh(ctx context.Context, service *dashboard.Service, forge dashb
 		if d.PullRequest != 0 {
 			attrs = append(attrs, "pull_request", d.PullRequest)
 		}
+		if d.Change != nil && service.RefreshTargetedDebounced(ctx, *d.Change, d.Owner, d.Name, attrs...) {
+			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", d.FullName, "scoped", true, "targeted", true)
+
+			return
+		}
 		if service.RefreshRepoDebounced(ctx, forge, d.Owner, d.Name, d.FullName, attrs...) {
 			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", d.FullName, "scoped", true)
 
