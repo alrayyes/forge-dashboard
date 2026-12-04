@@ -607,6 +607,12 @@ list's reads. A finished attempt's answer is kept, up to 5,000 of them, so it
 costs one read until the instance restarts or the entry is pushed out; a run
 with more than 20 finished jobs is filled over the next lists. A job read to see
 whether it was run again fills the same memory. The poll reads none of this.
+Forgejo before 17 has no route that reads one job, and answers every read 404.
+A 404 is told from a missing job only by the next read, so after one the list
+reads a single job, and goes on with the rest if that one answers. Each list
+after that reads one job until an answer comes, so a Forgejo without the route
+costs one request a list, and rows show without times. A Forgejo that gains the
+route is read again from the next answer, or at once after a restart.
 
 A default-branch run Forgejo lists as running, whose jobs have all finished, is
 read on its own for the time it stopped, since the job list names none. That is

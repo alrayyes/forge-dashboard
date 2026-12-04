@@ -245,7 +245,9 @@ refused token, a rate limit or no answer ends the list's reads. Running out of
 the five seconds ends them too, and isn't counted as the forge failing a
 request. A check that couldn't be read is listed without times. What a finished
 attempt answered is kept, so it is read once. A running job has no start time,
-and the rows the poll reads pay for none of this.
+and the rows the poll reads pay for none of this. A Forgejo without the route
+(before 17) answers 404, after which a list reads one job to see whether that
+holds, and the rest only once an answer comes.
 
 A partly cancelled run reads as cancelled, so it replaces no run, but what its
 jobs did report still counts against the same-named job of an older run. An
