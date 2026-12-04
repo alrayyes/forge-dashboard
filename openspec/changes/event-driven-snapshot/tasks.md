@@ -81,5 +81,5 @@ each; their specs are written when the ticket starts.
 - [x] 9.1 Send them without losing a change for a slow subscriber, with old
       clients and filters still working: the server side. The page still redraws
       from the whole snapshot.
-- [ ] 9.2 Make the page update only what a message names. Waits for
-      `split-frontend-by-feature`.
+- [x] 9.2 Make the page update only what a message names: the feed applies
+      `subject` and `board` events to its snapshot (`data/subject-events.ts`).

@@ -168,8 +168,15 @@ pull request that a filter now leaves out arrives as removed, and one it now
 lets in arrives as changed. The server compares each snapshot with what that
 connection was last sent, so a slow reader that misses a snapshot still gets
 every difference in the next events. The default message stays, so a client
-that only listens for it keeps working. The page itself still redraws from the
-whole snapshot; it moves to the per-subject events separately.
+that only listens for it keeps working.
+
+The page applies these events to the snapshot it holds: a `subject` event
+replaces, adds or drops that one pull request, issue or main branch, and a
+`board` event replaces the facts that belong to no subject. Rows the event
+doesn't name stay as they are. Once a connection has sent its first named
+event, the page stops drawing from that connection's whole snapshots. The poll
+still reads the whole snapshot on its schedule and puts right anything an event
+missed.
 
 ## When nobody is looking
 
