@@ -355,7 +355,12 @@ describe('autoMergeChip wording', () => {
 
   test('a GitHub auto-merge ignores the holder', () => {
     const chip = autoMergeChip(
-      waiting({ code: '', forge: 'github', heldBy: 'forge' }),
+      waiting({
+        code: '',
+        forge: 'github',
+        heldBy: 'forge',
+        manager: 'forge',
+      }),
     );
     expect(chip?.detail).toBe('GitHub merges it as soon as it can');
   });
@@ -365,6 +370,7 @@ describe('autoMergeChip wording', () => {
       waiting({
         code: undefined,
         forge: 'github',
+        manager: 'forge',
         message: 'Checks passed.',
       }),
     );
@@ -394,7 +400,9 @@ describe('autoMergeChip wording', () => {
     registerForgeCapabilities([
       { forge: 'github', capabilities: { label: 'Octo' } },
     ]);
-    const chip = autoMergeChip(waiting({ code: '', forge: 'github' }));
+    const chip = autoMergeChip(
+      waiting({ code: '', forge: 'github', manager: 'forge' }),
+    );
     expect(chip?.detail).toBe('Octo merges it as soon as it can');
   });
 
@@ -499,23 +507,26 @@ describe('autoMergeChip by capability (#3973)', () => {
 
   afterEach(() => resetForgeCapabilities());
 
-  test('a forge that does not hold the merge itself says it merges as soon as it can', () => {
+  test('a pull request the forge manages says the forge merges it as soon as it can', () => {
     registerForgeCapabilities([
-      {
-        forge: 'selfmerge',
-        capabilities: { label: 'Selfmerge', autoMergeHeldByApp: false },
-      },
+      { forge: 'selfmerge', capabilities: { label: 'Selfmerge' } },
     ]);
-    expect(autoMergeChip(base('selfmerge'))?.detail).toBe(
-      'Selfmerge merges it as soon as it can',
-    );
+    expect(
+      autoMergeChip({ ...base('selfmerge'), manager: 'forge' })?.detail,
+    ).toBe('Selfmerge merges it as soon as it can');
   });
 
-  test('a forge whose merge the app holds keeps the next-refresh wording', () => {
+  test('a pull request the app manages keeps the next-refresh wording', () => {
+    expect(
+      autoMergeChip({ ...base('held'), manager: 'dashboard' })?.label,
+    ).toBe('Merging next');
+  });
+
+  test('the capability flag no longer words the chip', () => {
     registerForgeCapabilities([
-      { forge: 'held', capabilities: { autoMergeHeldByApp: true } },
+      { forge: 'flagged', capabilities: { autoMergeHeldByApp: false } },
     ]);
-    expect(autoMergeChip(base('held'))?.label).toBe('Merging next');
+    expect(autoMergeChip(base('flagged'))?.label).toBe('Merging next');
   });
 
   test('a forge never described keeps the safe wording', () => {
@@ -538,12 +549,9 @@ describe('autoMergeChip forge names', () => {
     expect(
       autoMergeChip({ ...(base as object), heldBy: 'forge' } as never)?.detail,
     ).toBe(`${forge} merges it when checks pass`);
-    registerForgeCapabilities([
-      { forge, capabilities: { autoMergeHeldByApp: false } },
-    ]);
-    expect(autoMergeChip(base)?.detail).toBe(
-      `${forge} merges it as soon as it can`,
-    );
+    expect(
+      autoMergeChip({ ...(base as object), manager: 'forge' } as never)?.detail,
+    ).toBe(`${forge} merges it as soon as it can`);
   });
 });
 

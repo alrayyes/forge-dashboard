@@ -6,7 +6,7 @@
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
-  import { forgeClassOf, forgeLabelOf } from "#lib/forges.js";
+  import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
   import { titleSegments } from "#lib/title-code.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { adopt, STATE_WORDS, type Byline } from "./header.js";
@@ -47,7 +47,7 @@
 <div class="details-header">
   <div class="details-heading">
     <p class="details-ref">
-      <span class="forge-badge {forgeClassOf(target.forge)}">
+      <span class="forge-badge {forgeToneClassOf(target.forge)}">
         <span class="dot"></span>{forgeLabel}
       </span>
       <!-- The repository is a link to it on the forge, named by its own

@@ -4,13 +4,10 @@ import { approveLinkCopy } from './forge-copy';
 import {
   advisoryFactsOf,
   forgeCan,
-  forgeClassOf,
   forgeFlag,
   forgeLabelOf,
+  forgeToneClassOf,
   imagePolicyOf,
-  pullRequestUrlOf,
-  rateLimitDocsUrlOf,
-  rateLimitModelOf,
   registerForgeCapabilities,
   registerImagePolicy,
   resetForgeCapabilities,
@@ -28,19 +25,14 @@ const PROTOTYPE_KEYS = [
 ];
 
 describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
-  test('has no advisory facts, rate limit model or status page', () => {
+  test('has no advisory facts or status page', () => {
     expect(advisoryFactsOf(forge)).toBeUndefined();
-    expect(rateLimitModelOf(forge)).toBe('');
     expect(statusPageUrlOf(forge)).toBe('');
-    expect(rateLimitDocsUrlOf(forge)).toBe('');
-    expect(pullRequestUrlOf(forge, 'https://x.example/o/r/issues/1')).toBe(
-      'https://x.example/o/r/issues/1',
-    );
   });
 
   test('has no flags', () => {
-    expect(forgeCan(forge, 'reportsRepoPermissions')).toBe(false);
-    expect(forgeFlag(forge, 'reportsRepoPermissions')).toBeUndefined();
+    expect(forgeCan(forge, 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeFlag(forge, 'autoMergeHeldByApp')).toBeUndefined();
   });
 
   test('is labelled by its own name', () => {
@@ -49,7 +41,7 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
   });
 
   test('has no badge class', () => {
-    expect(forgeClassOf(forge)).toBe('');
+    expect(forgeToneClassOf(forge)).toBe('');
   });
 
   test('gets neutral advisory words', () => {
@@ -96,11 +88,8 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
         capabilities: {
           label: 'Odd',
           statusPageUrl: 'https://status.example/',
-          rateLimitModel: 'budget',
-          rateLimitDocsUrl: 'https://docs.example/',
-          pullRequestPathSegment: 'merge',
           advisorySource: 'osv',
-          reportsRepoPermissions: true,
+          autoMergeHeldByApp: true,
         },
       },
     ]);
@@ -108,13 +97,8 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
 
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
-    expect(rateLimitModelOf(forge)).toBe('budget');
-    expect(rateLimitDocsUrlOf(forge)).toBe('https://docs.example/');
-    expect(pullRequestUrlOf(forge, 'https://x.example/o/r/issues/1')).toBe(
-      'https://x.example/o/r/merge/1',
-    );
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
-    expect(forgeCan(forge, 'reportsRepoPermissions')).toBe(true);
+    expect(forgeCan(forge, 'autoMergeHeldByApp')).toBe(true);
     expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
   });
 

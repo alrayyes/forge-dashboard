@@ -1,11 +1,15 @@
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   type ClosingIssue,
   closingPillId,
   closingRow,
 } from '#lib/closing-issues.js';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
 import {
   type LinkedPullRequest,
   linkedRow,
@@ -91,6 +95,14 @@ const drawPills = <T>(
   onopen: (item: T, triggerId: string) => void,
 ) => part(mount(ItemPills<T>, { target: el, props: { row, onopen } }));
 
+// The server sends each forge's badge tone; the badge reads it from there.
+beforeEach(() => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { badgeTone: 'slate' } },
+  ]);
+});
+afterEach(resetForgeCapabilities);
+
 afterEach(async () => {
   await Promise.all(mounted.splice(0).map((each) => unmount(each)));
   parts.destroy();
@@ -134,7 +146,9 @@ test('the forge badge carries only its own classes', () => {
   const el = host();
   drawRepo(el, repo, logoUrl);
 
-  expect(el.querySelector('.forge-badge')?.className).toBe('forge-badge gh');
+  expect(el.querySelector('.forge-badge')?.className).toBe(
+    'forge-badge tone-slate',
+  );
   expect(el.querySelector('.forge-badge > span')?.className).toBe('dot');
 });
 
@@ -336,19 +350,18 @@ const members = [
   { number: 840, title: 'Top' },
 ];
 
-test('draws the stack chip, summary, note and hidden members, text touching', () => {
+test('draws the stack chip, note and hidden members, text touching', () => {
   const el = host();
   drawStack(el, { item: stacked, listId: 'stack-members-x', members });
 
   expect([...el.children].map((c) => c.tagName)).toEqual([
     'BUTTON',
-    'SPAN',
     'DIV',
     'UL',
   ]);
   // No text between the parts, as in the hand-built block.
   expect(el.textContent).toBe(
-    "Stack 2 of 3waits for #838Depends on #838. Targets #838's branch, not main. Auto-merge is unavailable until it is retargeted to main.#838 Bottom#839 Middle (this one)#840 Top",
+    "Stack 2 of 3Depends on #838. Targets #838's branch, not main. Auto-merge is unavailable until it is retargeted to main.#838 Bottom#839 Middle (this one)#840 Top",
   );
   const items = [...el.querySelectorAll('li')];
   expect(items.map((li) => li.classList.contains('this'))).toEqual([
@@ -385,7 +398,7 @@ test('draws every member, one listed twice included', () => {
   ).toEqual(['#838', '#839', '#840', '#838']);
 });
 
-test('the bottom of a stack merges first and has no note', () => {
+test('the chip says only its place: no "waits for", no "merges first"', () => {
   const el = host();
   drawStack(el, {
     item: {
@@ -397,8 +410,13 @@ test('the bottom of a stack merges first and has no note', () => {
     members: [],
   });
 
-  expect(el.querySelector('.stack-wait')?.textContent).toBe('merges first');
+  expect(el.textContent?.trim()).toBe('Stack 1 of 2');
+  expect(el.querySelector('.stack-wait')).toBeNull();
   expect(el.querySelector('.stack-note')).toBeNull();
+  const child = host();
+  drawStack(child, { item: stacked, listId: 'l', members });
+  expect(child.textContent).not.toContain('waits for');
+  expect(child.querySelector('.stack-wait')).toBeNull();
 });
 
 test('the chip opens the list of members, and closes it again', async () => {

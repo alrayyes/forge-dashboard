@@ -52,7 +52,11 @@ type imports are erased. A change to `api/` runs the web checks.
 - `initDashboard` goes by pieces, each a module that has no page in it.
   WebMCP registration is the first (`registerWebMCPTools`); the late drafts
   choice and the time zone redraw are next (`page-subscriptions.ts`), then the
-  "/" key for the title search (`title-search-shortcut.ts`). The name is gone
+  "/" key for the title search (`title-search-shortcut.ts`), then the document
+  click and Escape handlers that close the Recreate menu and an armed confirm
+  step (`dismiss-handlers.ts`), then the pause on an armed step's countdown
+  while the pointer or focus is on it (`confirm-pause.ts`), then the loop the
+  header's bulk actions share (`bulk-run.ts`). The name is gone
   when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
@@ -140,6 +144,14 @@ on every open. The merge glyph stays a snippet in the dialog, which hands it
 over, as a test ties that markup to `MERGE_GLYPH`. The description and the
 comments share the loaded details, the rendered HTML, the reaction pills and
 the focus landing, so they come after.
+
+The description and the comments go last, in one pull request, as the pills and
+the markdown styles are theirs both. `DetailsSection` holds the heading and the
+spacing, `DetailsMarkdown` the rendered text with its styles, and
+`DetailsReactions` the pills. The dialog still owns the rendered HTML, the
+reaction list on show (Escape dismisses it before closing) and the failed
+avatars, and hands them down; the focus landing stays in the dialog, which only
+passes the landed comment's id.
 
 ### Banners and forge health
 
@@ -308,8 +320,11 @@ the choices the bar offers (`offers.ts`) follow into `features/filters`. What
 was left in `filters.ts` was the cookie, the server copy and the picks held
 aside: they share the old-format migrations, `savedCopy` and the module state
 (the known revision, the page counter, the held picks), so they move as one unit
-(`persistence.ts`), byte for byte, migrations included. `filters.ts` re-exports
-what moved, so callers and tests keep their imports. It is now nothing but
+(`persistence.ts`), byte for byte, migrations included. Task 5.1 then deleted
+the migrations. `dropRetiredKeys` drops the old `pr.status` and `pr.quick` on
+read, and `withoutBareLogins` drops a bare author login, so none is saved back.
+The held-pick note for an author with no forge went with them. `filters.ts`
+re-exports what moved, so callers and tests keep their imports. It is now nothing but
 re-exports: task 5.1 or a follow-up decides when it goes.
 
 ### Filter bar
@@ -320,8 +335,10 @@ page hands it the picks still held, and it keeps a line as long as its pick is
 held, so a screen reader hears only what changed. Its Clear buttons find the
 focus again themselves: the next Clear, or the note. The Insights page draws it
 with the same component. The Auto-merge choice (`AutoMergeSegment.svelte`) is
-next. The bar's other controls follow, one part at a time; they are still the
-page's.
+next, then the title search (`TitleSearch.svelte`): the box, its slash hint, its
+clear button and its list of titles, drawn as markup only while the page still
+fills and wires them. The bar's other controls follow, one part at a time;
+they are still the page's.
 
 ### Moves
 

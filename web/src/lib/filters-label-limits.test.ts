@@ -61,7 +61,10 @@ afterEach(() => {
 });
 
 function seedCookie(label: string) {
-  const value = JSON.stringify({ shared: { label, author: 'ryan' }, rev: 1 });
+  const value = JSON.stringify({
+    shared: { label, author: 'github:ryan' },
+    rev: 1,
+  });
   Object.assign(globalThis, {
     document: { cookie: `forge-board-filters=${encodeURIComponent(value)}` },
   });
@@ -83,7 +86,7 @@ describe('a saved label pick over the limits', () => {
     );
     const state = loadState();
     expect([...(state.shared.label ?? '')].length).toBeLessThanOrEqual(1000);
-    expect(state.shared.author).toBe('ryan');
+    expect(state.shared.author).toBe('github:ryan');
   });
 
   test('is trimmed when the server copy brings it', () => {

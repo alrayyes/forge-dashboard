@@ -276,6 +276,7 @@ const linked = (number: number, checks: Counts) => ({
   ci: 'success',
   checks,
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 });
 
 const ISSUES = [

@@ -181,7 +181,10 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       page,
       [
         github({
-          capabilities: { label: 'Octo' },
+          capabilities: {
+            label: 'Octo',
+            rateLimitDocsUrl: 'https://docs.example/limits',
+          },
           rateLimitREST: spent(),
           rateLimitGraphQL: spent(),
         }),
@@ -212,8 +215,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(banner.getByRole('link')).toHaveCount(0);
   });
 
-  // #4169: the link comes from the forge's own data. A third forge that counts
-  // requests the way GitHub does must not send readers to docs.github.com.
+  // #4169: the link comes from the budget the server sent. A third forge that
+  // counts requests the way GitHub does must not send readers to
+  // docs.github.com.
   const gitea = (capabilities: Record<string, unknown>) =>
     forgeHealth('github', {
       forge: 'gitea',
@@ -221,22 +225,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       rateLimitGraphQL: spent(),
       capabilities: {
         label: 'Gitea',
-        rateLimitModel: 'graphql_and_rest',
         ...capabilities,
       },
     });
-
-  test('a third forge with GitHub’s model and no docs shows no link', async ({
-    page,
-  }) => {
-    await mockDashboard(page, [gitea({ rateLimitDocsUrl: '' })], []);
-    await page.goto('/pull-requests.html');
-
-    const banner = page.locator('#rate-limit-banner');
-    await banner.getByText('Why?', { exact: true }).click();
-    await expect(banner).toContainText('Gitea gives each token');
-    await expect(banner.getByRole('link')).toHaveCount(0);
-  });
 
   test('a third forge links to its own rate limit docs, never GitHub’s', async ({
     page,

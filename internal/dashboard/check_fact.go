@@ -1,0 +1,343 @@
+package dashboard
+
+import (
+	"cmp"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// A check fact is what a check delivery says about one check of a commit, in no
+// forge's words. It is compared with what later reads of the same checks say
+// and recorded when they disagree. It is never shown: no row, count or stream
+// message is written from it, so what people see is as before.
+
+// Bounds on what is kept. A fact is held at most heldFactLife, like any other
+// fact that reaches no row.
+const (
+	maxCheckFacts         = 2000
+	maxCheckDisagreements = 200
+)
+
+// CheckFact is a check or workflow run reported for a commit. A field the
+// delivery did not say is its zero value, and is never filled in from a guess.
+type CheckFact struct {
+	Forge  Forge  `json:"forge"`
+	Repo   string `json:"repo"`
+	Commit string `json:"commit"`
+	// Source is who reports it, as an opaque word: "workflow" for a run of the
+	// forge's own Actions, "app:<name>" for another app.
+	Source string `json:"source"`
+	Name   string `json:"name"`
+	// Event is what started the run. Empty where the delivery doesn't say.
+	Event string `json:"event,omitempty"`
+	// RunID and Attempt are the workflow run and its attempt. 0 where the
+	// delivery doesn't say, which counts as no attempt.
+	RunID   int64 `json:"runId,omitempty"`
+	Attempt int64 `json:"attempt,omitempty"`
+	// CheckID is the forge's own id for this one check. A rerun of a check that
+	// has no run, such as another app's, is a new check with a greater id.
+	CheckID int64 `json:"checkId,omitempty"`
+
+	Status     CheckStatus     `json:"status"`
+	Conclusion CheckConclusion `json:"conclusion,omitempty"`
+}
+
+type checkFactKey struct {
+	forge                                Forge
+	repo, commit, source, name, starting string
+	run                                  int64
+}
+
+func (f CheckFact) key() checkFactKey {
+	return checkFactKey{f.Forge, f.Repo, strings.ToLower(f.Commit), f.Source, f.Name, f.Event, f.RunID}
+}
+
+// known reports whether s is one of the four words a check's state moves
+// through. A read the server could not grade (unknown) or that has no status
+// says nothing to compare.
+func (s CheckStatus) known() bool {
+	switch s {
+	case CheckStatusQueued, CheckStatusWaiting, CheckStatusInProgress, CheckStatusCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// rank is how far along a status is.
+func (s CheckStatus) rank() int {
+	switch s {
+	case CheckStatusCompleted:
+		return 2
+	case CheckStatusInProgress:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// newer orders two facts of one run: a later attempt wins, then a later check
+// (a rerun of one with no run), then a state further along, then, so that arrival order never matters, the greater word.
+func (f CheckFact) newer(than CheckFact) bool {
+	return cmp.Or(
+		cmp.Compare(f.Attempt, than.Attempt),
+		cmp.Compare(f.CheckID, than.CheckID),
+		cmp.Compare(f.Status.rank(), than.Status.rank()),
+		cmp.Compare(f.Conclusion, than.Conclusion),
+		cmp.Compare(f.Status, than.Status),
+	) > 0
+}
+
+type storedCheckFact struct {
+	CheckFact
+	at time.Time
+	// agreed is set once a read has been counted as agreeing with this fact, so
+	// that a fact a read meets again, as every later read of the commit does,
+	// is one piece of evidence and not many. A fact that moves on is stored
+	// anew and can be counted again.
+	agreed bool
+}
+
+// CheckDisagreement is a check a read described differently from the fact held
+// for it. SameVersion is false when they are about different attempts of the
+// run, which is counted apart.
+type CheckDisagreement struct {
+	Kind        FactKind
+	Forge       Forge
+	Repo        string
+	Commit      string
+	Name        string
+	Field       string
+	Fact, Read  string
+	SameVersion bool
+	At          time.Time
+}
+
+// checkLedger holds check facts and the disagreements found. The zero value is
+// ready.
+type checkLedger struct {
+	mu    sync.Mutex
+	held  map[checkFactKey]storedCheckFact
+	found []CheckDisagreement
+	// agreed and differed count, per forge since the process started, the
+	// reads that said what a fact said and the ones that described the same
+	// attempt differently. They are what trust rests on.
+	agreed, differed map[Forge]int
+}
+
+// trustedAgreements is how many agreeing comparisons a forge's check facts
+// need, with no same-attempt difference, before they are shown.
+const trustedAgreements = 20
+
+// trusted says whether the record so far proves forge's check facts reliable.
+func (l *checkLedger) trusted(forge Forge) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.agreed[forge] >= trustedAgreements && l.differed[forge] == 0
+}
+
+// record keeps f, unless a fact of its key that is further along is held.
+// Duplicates change nothing.
+func (l *checkLedger) record(f CheckFact, at time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.expire(at)
+	if l.held == nil {
+		l.held = map[checkFactKey]storedCheckFact{}
+	}
+	old, ok := l.held[f.key()]
+	switch {
+	case !ok || f.newer(old.CheckFact):
+		l.held[f.key()] = storedCheckFact{CheckFact: f, at: at}
+	case f == old.CheckFact && at.Before(old.at):
+		old.at = at
+		l.held[f.key()] = old
+	}
+	for len(l.held) > maxCheckFacts {
+		var oldest checkFactKey
+		var oldestAt time.Time
+		for k, v := range l.held {
+			if oldestAt.IsZero() || v.at.Before(oldestAt) {
+				oldest, oldestAt = k, v.at
+			}
+		}
+		delete(l.held, oldest)
+	}
+}
+
+// expire drops what is a day old. The caller holds l.mu.
+func (l *checkLedger) expire(at time.Time) {
+	for k, v := range l.held {
+		if at.Sub(v.at) >= heldFactLife {
+			delete(l.held, k)
+		}
+	}
+}
+
+// facts is what is held, in a fixed order.
+func (l *checkLedger) facts() []CheckFact {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	out := make([]CheckFact, 0, len(l.held))
+	for _, v := range l.held {
+		out = append(out, v.CheckFact)
+	}
+	slices.SortFunc(out, func(a, b CheckFact) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.RunID, b.RunID), cmp.Compare(a.Source, b.Source),
+			cmp.Compare(a.Event, b.Event), cmp.Compare(a.Commit, b.Commit))
+	})
+
+	return out
+}
+
+// compare sets the checks a read listed for commit against the facts held. The
+// read began at began and was applied at at. Only a fact that arrived before the
+// read began is compared: a later one may be newer than what the read saw. A
+// fact that is behind the read has only moved forward, and is not a
+// disagreement. It returns what it recorded.
+func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, began, at time.Time) []CheckDisagreement {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.expire(at)
+	var found []CheckDisagreement
+	for _, c := range read {
+		if !c.Status.known() {
+			continue
+		}
+		key, f, ok := l.matching(forge, repo, commit, c, began)
+		if !ok {
+			continue
+		}
+		field, factSaid, readSaid := differs(f, c)
+		switch {
+		case field != "":
+			same := f.Attempt == 0 || c.RunAttempt == 0 || f.Attempt == c.RunAttempt
+			found = append(found, CheckDisagreement{
+				Kind: FactCheck, Forge: forge, Repo: repo, Commit: commit, Name: c.Name,
+				Field: field, Fact: factSaid, Read: readSaid, SameVersion: same, At: at,
+			})
+			if same {
+				l.count(&l.differed, forge)
+			}
+		case says(f, c):
+			l.agree(key, forge)
+		}
+	}
+	for _, d := range found {
+		slog.Info("check fact disagrees with a read", "forge", d.Forge, "repo", d.Repo, "check", d.Name,
+			"field", d.Field, "fact", d.Fact, "read", d.Read, "same_version", d.SameVersion)
+	}
+	l.found = append(l.found, found...)
+	if over := len(l.found) - maxCheckDisagreements; over > 0 {
+		l.found = slices.Clone(l.found[over:])
+	}
+
+	return found
+}
+
+// differs names the field on which read c says otherwise than fact f, and what
+// each said, or "" when it doesn't. A fact behind the read has only moved
+// forward.
+func differs(f CheckFact, c Check) (field, fact, read string) {
+	switch {
+	case f.Status.rank() > c.Status.rank():
+		return "status", string(f.Status), string(c.Status)
+	case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 &&
+		f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
+		return "conclusion", string(f.Conclusion), string(c.Conclusion)
+	default:
+		return "", "", ""
+	}
+}
+
+// says reports whether read c said what fact f said: the same status word, and
+// for a finished check the same conclusion, which both must have given. A read
+// that leaves a field out proves nothing about it.
+func says(f CheckFact, c Check) bool {
+	if f.Status != c.Status {
+		return false
+	}
+
+	return f.Status != CheckStatusCompleted || f.Conclusion != "" && f.Conclusion == c.Conclusion
+}
+
+// agree counts a read as agreeing with the fact held under key, once. The
+// caller holds l.mu.
+func (l *checkLedger) agree(key checkFactKey, forge Forge) {
+	stored := l.held[key]
+	if stored.agreed {
+		return
+	}
+	stored.agreed = true
+	l.held[key] = stored
+	l.count(&l.agreed, forge)
+}
+
+// count adds one to forge's tally in m. The caller holds l.mu.
+func (l *checkLedger) count(m *map[Forge]int, forge Forge) {
+	if *m == nil {
+		*m = map[Forge]int{}
+	}
+	(*m)[forge]++
+}
+
+// matching is the fact held for the check c names that arrived before began:
+// the newest by attempt and state if several do.
+func (l *checkLedger) matching(forge Forge, repo, commit string, c Check, began time.Time) (checkFactKey, CheckFact, bool) {
+	var best CheckFact
+	var bestKey checkFactKey
+	var ok bool
+	for k, v := range l.held {
+		f := v.CheckFact
+		if f.Forge != forge || f.Repo != repo || !sameCommit(f.Commit, commit) || f.Name != c.Name ||
+			f.RunID != c.RunID || !v.at.Before(began) {
+			continue
+		}
+		if !ok || f.newer(best) {
+			best, bestKey, ok = f, k, true
+		}
+	}
+
+	return bestKey, best, ok
+}
+
+// disagreements is what was recorded and is not a day old at at.
+func (l *checkLedger) disagreements(at time.Time) []CheckDisagreement {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return slices.DeleteFunc(slices.Clone(l.found), func(d CheckDisagreement) bool { return at.Sub(d.At) >= heldFactLife })
+}
+
+// RecordCheckFacts keeps what check deliveries said, to compare with later reads.
+func (a *Aggregator) RecordCheckFacts(facts []CheckFact) {
+	for _, f := range facts {
+		a.checkFacts.record(f, a.now())
+	}
+}
+
+// CompareChecks sets a read of a pull request's checks against the check facts
+// held for its head commit. began is when the read started. It changes nothing
+// shown, and does nothing when no stored pull request has that number.
+func (a *Aggregator) CompareChecks(forge Forge, repo string, number int, read []Check, began time.Time) {
+	for _, pr := range a.Get().PullRequests {
+		if pr.Forge == forge && pr.Repo == repo && pr.Number == number {
+			a.checkFacts.compare(forge, repo, pr.HeadSHA, read, began, a.now())
+
+			return
+		}
+	}
+}
+
+// CheckDisagreements is what comparing check facts with reads found, newest
+// last, capped by age and count.
+func (a *Aggregator) CheckDisagreements() []CheckDisagreement {
+	return a.checkFacts.disagreements(a.now())
+}

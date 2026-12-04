@@ -383,7 +383,7 @@ describe('Forgejo cue wording', () => {
   test('has notice text only for the causes an OSV source can report', () => {
     const osv = advisoryWordsFor('forgejo').reasons;
 
-    expect(osv.failed?.('Forgejo')).toContain('OSV');
+    expect(osv.failed?.('Forgejo', 'OSV')).toContain('OSV');
     expect(osv.too_many?.('Forgejo')).toContain('more packages');
     expect(osv.refused).toBeUndefined();
   });
@@ -407,6 +407,26 @@ describe('advisory wording by source', () => {
     );
     expect(advisoryWordsFor('forgejo')).toBe(ADVISORY_WORDS_BY_SOURCE.osv);
     expect(advisoryWordsFor('gitea')).toBe(ADVISORY_WORDS_BY_SOURCE.osv);
+  });
+
+  test('the source name in a notice is the one the server sent', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: {
+          label: 'Gitea',
+          advisorySource: 'osv',
+          advisorySourceLabel: 'Vulndb',
+          advisoryUnknownNeedsReason: true,
+        },
+      },
+    ]);
+
+    expect(advisoryReasonText('gitea', 'failed')).toContain('Vulndb');
+    expect(advisoryReasonText('gitea', 'failed')).not.toContain('OSV');
+    expect(advisoryWordsFor('gitea').fallback('Gitea', 'Vulndb')).toContain(
+      'Vulndb',
+    );
   });
 
   test('a forge with no source, or one nobody wrote, is neutral, never GitHub', () => {
@@ -584,7 +604,7 @@ describe('advisoryReasonText', () => {
 
   test('a reason the source wrote words for reads as them', () => {
     expect(advisoryReasonText('forgejo', 'failed')).toBe(
-      advisoryWordsFor('forgejo').reasons.failed?.('Forgejo'),
+      advisoryWordsFor('forgejo').reasons.failed?.('Forgejo', 'OSV'),
     );
   });
 });

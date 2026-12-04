@@ -58,7 +58,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 		}
 	}
 	for _, f := range c.Facts {
-		if comparedOnly(f.Kind) {
+		if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
 			a.Report(f)
 		}
 	}
@@ -128,6 +128,9 @@ type Delivery struct {
 	Installation *InstallationEvent
 	// Unknown is set for an event or action the adapter declares nothing about.
 	Unknown *UnknownEvent
+	// CheckFacts is what a check delivery says about its check, for comparing
+	// with later reads. It decides nothing a refresh does and shows nowhere.
+	CheckFacts []CheckFact
 }
 
 // InstallationKind is what happened to an app installation.

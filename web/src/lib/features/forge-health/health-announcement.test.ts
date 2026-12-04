@@ -28,7 +28,7 @@ describe('what the forge health live region says', () => {
   test('each forge in turn, with no count or time', () => {
     expect(
       healthAnnouncement([
-        { ...github, rateLimitREST: budget(4800) },
+        { ...github, rateLimits: [{ name: 'rest', ...budget(4800) }] },
         { forge: 'forgejo', reachable: false },
       ]),
     ).toBe('GitHub reachable. Forgejo unreachable');
@@ -37,7 +37,13 @@ describe('what the forge health live region says', () => {
   test('a spent budget outranks a low one', () => {
     expect(
       healthAnnouncement([
-        { ...github, rateLimitREST: budget(0), rateLimitGraphQL: budget(100) },
+        {
+          ...github,
+          rateLimits: [
+            { name: 'rest', ...budget(0) },
+            { name: 'graphql', ...budget(100) },
+          ],
+        },
       ]),
     ).toBe('GitHub reachable, rate limited');
   });
@@ -45,14 +51,22 @@ describe('what the forge health live region says', () => {
   test('the tighter of two low budgets gives the band', () => {
     expect(
       healthAnnouncement([
-        { ...github, rateLimitREST: budget(200), rateLimitGraphQL: budget(60) },
+        {
+          ...github,
+          rateLimits: [
+            { name: 'rest', ...budget(200) },
+            { name: 'graphql', ...budget(60) },
+          ],
+        },
       ]),
     ).toBe('GitHub reachable, rate limit low, under 2% left');
   });
 
   test('a spent budget past its reset is neither', () => {
     expect(
-      healthAnnouncement([{ ...github, rateLimitREST: budget(0, anHourAgo) }]),
+      healthAnnouncement([
+        { ...github, rateLimits: [{ name: 'rest', ...budget(0, anHourAgo) }] },
+      ]),
     ).toBe('GitHub reachable');
   });
 });

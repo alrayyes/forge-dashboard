@@ -41,12 +41,22 @@ each; their specs are written when the ticket starts.
 
 ## 3. Check events, compared only (#5244)
 
-- [ ] 3.1 Translate check events and compare them with later reads without
-      showing them.
+- [x] 3.1a Translate GitHub `check_run` deliveries and compare them with later
+      reads without showing them. The starting event stays empty: a
+      `check_run` does not carry it.
+- [ ] 3.1b Do the same for Forgejo, and fill in the starting event for GitHub
+      from `status` and `workflow_run` deliveries, once real deliveries confirm
+      what they carry.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
-- [ ] 4.1 Show the check facts that prove reliable.
+- [x] 4.1a Mark what a proven check fact makes doubtful. GitHub check facts are
+      trusted at twenty agreeing comparisons (one per fact) and no
+      same-attempt difference; a trusted one marks the pull requests of its
+      commit as rechecking and fetches them. Counts, CI and merge state are
+      never set from a fact, as a row holds counts, not the checks behind them.
+- [ ] 4.1b Show the mark in the web client (#5772), and the counts only if a row
+      can hold per-check state. Main branch rows and Forgejo wait for 3.1b.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 
@@ -81,5 +91,5 @@ each; their specs are written when the ticket starts.
 - [x] 9.1 Send them without losing a change for a slow subscriber, with old
       clients and filters still working: the server side. The page still redraws
       from the whole snapshot.
-- [ ] 9.2 Make the page update only what a message names. Waits for
-      `split-frontend-by-feature`.
+- [x] 9.2 Make the page update only what a message names: the feed applies
+      `subject` and `board` events to its snapshot (`data/subject-events.ts`).

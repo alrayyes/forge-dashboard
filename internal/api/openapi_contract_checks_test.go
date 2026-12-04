@@ -130,3 +130,40 @@ func TestContract_MainBranchesCarryLatestRelease(t *testing.T) {
 		assert.Equal(t, 1, named, "one fixture row names a release, the rest say null")
 	})
 }
+
+// Every pull request says whether a run waits for approval, as one of three
+// words, so a client never works it out from the forge's name.
+func TestContract_PullRequestsCarryRunAwaitingApproval(t *testing.T) {
+	t.Parallel()
+
+	t.Run("the spec requires it as yes, no or unknown", func(t *testing.T) {
+		t.Parallel()
+
+		doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+		require.NoError(t, err)
+		pr := doc.Components.Schemas["PullRequest"].Value
+		require.Contains(t, pr.Required, "runAwaitingApproval")
+		var words []string
+		for _, w := range doc.Components.Schemas["ApprovalWait"].Value.Enum {
+			words = append(words, w.(string))
+		}
+		assert.ElementsMatch(t, []string{"waiting", "not_waiting", "unknown"}, words)
+	})
+	t.Run("every pull request in the response has it", func(t *testing.T) {
+		t.Parallel()
+
+		srv, cookie := populatedBoard(t)
+		req, got := record(t, http.MethodGet, srv.URL+"/api/v1/dashboard?includeDrafts=true", cookie)
+		require.Equal(t, http.StatusOK, got.status, string(got.body))
+		validateAgainstSpec(t, req, got)
+
+		var body struct {
+			PullRequests []map[string]any `json:"pullRequests"`
+		}
+		require.NoError(t, json.Unmarshal(got.body, &body))
+		require.NotEmpty(t, body.PullRequests)
+		for _, p := range body.PullRequests {
+			assert.Contains(t, []any{"waiting", "not_waiting", "unknown"}, p["runAwaitingApproval"], "pull request %v", p["number"])
+		}
+	})
+}

@@ -112,6 +112,20 @@ missing there. A Forgejo run held back with no jobs yet arrives with nothing
 but its status. A held GitHub run has no run event of its own, so it carries no
 run facts.
 
+A GitHub check delivery is also kept, in memory and for a day at most, as a
+forge-neutral fact about that check, and set against the next read of the same
+pull request's checks (the panel's, or the MCP tool's). Where the read describes
+the same run attempt differently, the server records which field differed
+(`status` or `conclusion`) and logs it. A fact that is only behind the read is
+not a disagreement. A read that says the same as a fact is counted, once per
+fact. Until twenty reads have agreed and none of the same attempt has differed
+since the server started, nothing is shown from these facts: the panel, the rows
+and the stream read as they did without them. After that, a delivery that names
+a pull request's head commit sets that row's `rechecking` flag and has the pull
+request read again. The counts, CI state and merge state stay as read until it
+arrives, and the flag ends with it or five minutes after the first delivery. A
+restart starts the count again. Forgejo deliveries are not read this way yet.
+
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
 ready and waits for a runner (`waiting`). The row says "Waiting on earlier
@@ -168,8 +182,15 @@ pull request that a filter now leaves out arrives as removed, and one it now
 lets in arrives as changed. The server compares each snapshot with what that
 connection was last sent, so a slow reader that misses a snapshot still gets
 every difference in the next events. The default message stays, so a client
-that only listens for it keeps working. The page itself still redraws from the
-whole snapshot; it moves to the per-subject events separately.
+that only listens for it keeps working.
+
+The page applies these events to the snapshot it holds: a `subject` event
+replaces, adds or drops that one pull request, issue or main branch, and a
+`board` event replaces the facts that belong to no subject. Rows the event
+doesn't name stay as they are. Once a connection has sent its first named
+event, the page stops drawing from that connection's whole snapshots. The poll
+still reads the whole snapshot on its schedule and puts right anything an event
+missed.
 
 ## When nobody is looking
 
@@ -681,14 +702,9 @@ it and leaves the saved choice alone, so it is still set when you go back to
 the page that does. The page says so under the filter bar (`Saved author
 "x" is not on this page.`) with a Clear button, and Clear filters is on and
 ends the saved choice too. Changing that control on the page ends it as well.
-An author saved by an earlier release as a bare login (`ann`, with no forge) is
-read as that whole login (in any case) on every forge that has it, and saved
-again in the forge-qualified form (`github:ann`) the first time the page
-reconciles its picks. A bare login no author on the page has is set aside like
-any other, and the note says it has no forge (`Saved author "ann" has no forge
-and is not on this page.`); Clear removes it. A pick holds at most 20 values, so
-a bare login that expands past that leaves the extra choices out, and a
-"Filters trimmed" notice says how many.
+An author saved by an old release as a bare login (`ann`, with no forge) is
+no longer converted: it is ignored, so the filter shows no author, and the next
+save leaves it out. Forge-qualified authors (`github:ann`) saved beside it stay.
 Text typed in the title search or the hide-titles pattern is sent to the
 server half a second after the last key, and at once when you leave the page
 or switch tab, so a value typed just before leaving is kept. The title search

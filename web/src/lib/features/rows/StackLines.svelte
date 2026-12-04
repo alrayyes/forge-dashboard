@@ -1,8 +1,8 @@
 <!--
 @component
-A stacked row's lines (#861): its place in the stack as a chip, what it waits
-for, and the members on demand, so nothing hides behind hover. They are drawn
-inside the row's .stack-info block, which moves whole between the title cell and
+A stacked row's lines (#861): its place in the stack as a chip, the dependency
+once in the note, and the members on demand, so nothing hides behind hover. They
+are drawn inside the row's .stack-info block, which moves whole between the title cell and
 the band under the row.
 -->
 <script lang="ts">
@@ -27,13 +27,6 @@ the band under the row.
   });
 
   const parent = $derived(item.stackedOn?.number);
-  const waits = $derived(
-    parent !== undefined
-      ? `waits for #${parent}`
-      : (item.stackChildren?.length ?? 0) > 0
-        ? "merges first"
-        : "",
-  );
   // Said here, not in the markup, where a formatter would wrap it into the
   // page's text.
   const note = $derived(
@@ -68,9 +61,7 @@ the band under the row.
   </svg><span class="stack-pos">
     Stack {item.stack.position} of {item.stack.size}
   </span>
-</button>{#if waits}<span class="stack-wait">
-    {waits}
-  </span>{/if}{#if parent !== undefined}<div class="stack-note">
+</button>{#if parent !== undefined}<div class="stack-note">
     {note}
   </div>{/if}{#if listId}<ul class="stack-members" id={listId} hidden={!open}>
     {#each members as member}<li

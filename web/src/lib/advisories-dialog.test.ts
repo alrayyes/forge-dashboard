@@ -245,6 +245,7 @@ describe('wording follows the advisory source, not the forge name', () => {
         capabilities: {
           label: 'Gitea',
           advisorySource: 'osv',
+          advisorySourceLabel: 'OSV',
           advisoryUnknownNeedsReason: true,
         },
       },
@@ -252,6 +253,41 @@ describe('wording follows the advisory source, not the forge name', () => {
 
     expect(forgeWords('gitea').linkName).toBe('OSV');
     expect(unreadableText('gitea', 'failed')).toContain('OSV could not');
+  });
+
+  test('the source name in the words is the one the server sent', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: {
+          label: 'Gitea',
+          advisorySource: 'osv',
+          advisorySourceLabel: 'Vulndb',
+          advisoryUnknownNeedsReason: true,
+        },
+      },
+    ]);
+
+    expect(forgeWords('gitea').linkName).toBe('Vulndb');
+    expect(forgeWords('gitea').empty).toContain('Vulndb lists none');
+    expect(unreadableText('gitea', 'failed')).toContain('Vulndb could not');
+    expect(unreadableText('gitea', 'failed')).not.toContain('OSV');
+  });
+
+  test('a source the server did not name is said neutrally, not by a guess', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: {
+          label: 'Gitea',
+          advisorySource: 'osv',
+          advisoryUnknownNeedsReason: true,
+        },
+      },
+    ]);
+
+    expect(forgeWords('gitea').linkName).toBe('the advisory');
+    expect(unreadableText('gitea', 'failed')).not.toContain('OSV');
   });
 
   test('an undescribed forge gets neither GitHub nor OSV words', () => {

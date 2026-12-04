@@ -21,7 +21,10 @@ func TestDashboard_ForgesCarryCapabilities(t *testing.T) {
 	require.NotNil(t, caps, "the forge entry has no capabilities")
 	assert.Equal(t, "GitHub", caps["label"])
 	assert.Equal(t, false, caps["autoMergeHeldByApp"])
-	assert.Equal(t, true, caps["dependabotCommands"])
+	// Facts only the server acts on, or that no client reads, are not sent.
+	assert.NotContains(t, caps, "checksViaWebhook")
+	assert.NotContains(t, caps, "dependabotCommands")
+	assert.NotContains(t, caps, "reportsRepoPermissions")
 
 	page, _ := body["mainBranchPage"].(map[string]any)
 	pageForges, _ := page["forges"].([]any)

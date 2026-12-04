@@ -40,19 +40,26 @@ One Go binary serves all of it. `web/` builds to static files that
   review thread and comment deliveries are read into facts naming their row;
   the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
-  (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
-  whether check results arrive by webhook, which logs the forge serves, where
-  advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
-  set, `none` when it has no tone, `unknown` when the server has no answer),
-  its brand mark (`brandMark`: a logo slug, null when it has none),
-  and (server-side only, not in the API) how its bot logins are spelled and
-  which bot profile pages exist, so
+  (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
+  (`autoMergeManager`: `app`, `forge` or
+  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  results arrive by webhook, which logs the forge serves, where
+  advisories come from and what that source is called
+  (`advisorySourceLabel`), its status page, its rate-limit model, how it
+  spells an issue reference, its label, which badge tone it takes
+  (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
+  server has no answer), its brand mark (`brandMark`: a logo slug, null when
+  it has none), and (server-side only, not in the
+  API) whether its check results arrive by webhook, whether a `@dependabot`
+  comment does anything, how its bot logins are spelled and which bot profile
+  pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it, and the mark the same way. `Forge.Valid()` and
+  from it, and the mark the same way. The advisory pages name the source
+  with `advisorySourceLabel` and compare it with no literal; an empty label
+  shows no name and is never read as no advisories. `Forge.Valid()` and
   `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
@@ -60,9 +67,13 @@ One Go binary serves all of it. `web/` builds to static files that
   The request budgets are also answered per forge: each forge's health carries
   `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
   remaining, reset time and the forge's help link, worked out by
-  `dashboard.RateLimitBudgets` when the health is marshalled, so a client
-  needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
-  deprecated, until the page stops reading them.
+  `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
+  only that list, not `rateLimitModel` or the capability's docs link.
+  `rateLimitGraphQL` and `rateLimitREST` stay in the API, deprecated, until a
+  later change removes them. The GraphQL budget also carries `pollCost`:
+  `known` with the points the last call was charged, or `unknown` when no cost
+  was read, never zero points. The forge-API stats `budgets` list the same
+  `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
@@ -73,6 +84,13 @@ One Go binary serves all of it. `web/` builds to static files that
   nothing to say where the forge's web UI lives. Image hosts and the signed
   attachment prefix are not moved yet: the page still reads them, and the
   server's image checks stay as they are.
+- **A pull request says whether a run waits for approval** as
+  `runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`,
+  `dashboard.ApprovalWait`), read from the forge's rollup for the head commit.
+  `unknown` is sent when the rollup was of an earlier commit or was not read,
+  and is never `not_waiting`; Forgejo, which has no held runs, says
+  `not_waiting`. The page reads it through one tolerant parser, not a
+  capability flag.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -95,6 +113,17 @@ One Go binary serves all of it. `web/` builds to static files that
   before.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
+  A GitHub `check_run` delivery also gives a `CheckFact`
+  (`internal/dashboard/check_fact.go`): the commit, who reports it, the check's
+  name, the run and attempt and how far it got. The aggregator only keeps these
+  for a day, the newest state per check, and sets them against the next read of
+  that pull request's checks. It records each disagreement, and counts the reads
+  that agreed, once per fact. A forge's check facts are trusted once twenty
+  reads have agreed and none of the same attempt has differed, since the process
+  started. Until then, they show nothing. Once trusted, a fact that names a
+  stored pull request's head commit sets its `rechecking` flag and has that pull
+  request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
+  are never set from it, as a row holds counts and not the checks behind them.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -114,6 +143,8 @@ One Go binary serves all of it. `web/` builds to static files that
   dashboard and Insights alike: it keeps a line while its pick is held, and
   finds the focus again itself after a Clear. `AutoMergeSegment.svelte` is the
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
+  `TitleSearch.svelte` is the title box with its slash hint, clear button and
+  list of titles; the page fills the list and wires the button and the slash key.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
@@ -124,9 +155,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `persistence.ts` is what the filters remember: the cookie, the copy saved on
   the server, the picks held aside because the page doesn't offer them, and the
   keys the user touched since the page loaded. They share their state, so it is
-  one module with one instance. `filters.ts` is now only the compatibility entry
-  that re-exports all of this, so callers and tests keep their imports. The rest
-  of the bar's controls are still the page's.
+  one module with one instance. A saved filter in an old format (the CI status,
+  the single quick pill, an author as a bare login) is not converted: it reads
+  as the defaults and is not saved back. `filters.ts` is now only the
+  compatibility entry that re-exports all of this, so callers and tests keep
+  their imports. The rest of the bar's controls are still the page's.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:
@@ -138,11 +171,20 @@ One Go binary serves all of it. `web/` builds to static files that
   number, title, status and filer from what the dialog hands it, adopts the
   row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
   Close button. The dialog still decides the state word and the byline.
+  The description and the comments are the last two: `DetailsDescription.svelte`
+  draws the description, or a release's notes, and `DetailsComments.svelte` the
+  conversation. Both take the loaded details and the rendered HTML from the
+  dialog, which owns the one reaction list on show (so Escape can dismiss it
+  first) and the avatars that failed to load. They share `DetailsSection`
+  (heading and spacing), `DetailsMarkdown` (the rendered text and its styles)
+  and `DetailsReactions` (the thumbs pills).
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
   `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
-  the page draws from. `row-holds.ts` decides which of those rows the board
+  the page draws from. The stream's `subject` and `board` events are folded into
+  the snapshot in hand by `subject-events.ts`, so one change reaches the store
+  as one changed row. `row-holds.ts` decides which of those rows the board
   shows now and which wait until nothing is being disturbed. `stable-rows.ts`
   orders the rows (last activity, created, repo) and diffs what is shown
   against what the server last sent; `filters.ts` still re-exports it.
@@ -183,7 +225,10 @@ One Go binary serves all of it. `web/` builds to static files that
   from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
-  never reaches the browser.
+  never reaches the browser. The GitHub App in effect is the one saved in the
+  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
+  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
+  start-up and `GET /api/v1/connections/github/app` reports which.
 
 ## Where logic lives
 
@@ -499,6 +544,20 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
+  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  does something else: the Recreate menu (`dismissBotMenu`) and an armed
+  confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
+  take the document and the page's functions, and return what removes the
+  listeners.
+  `web/src/lib/confirm-pause.ts` holds the pause on an armed step's countdown
+  while the pointer is over the group or keyboard focus is in it
+  (`watchConfirmPause`). It takes the document and the page's functions, and
+  returns `read`, which the page calls after the rows are redrawn.
+  `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
+  (rebase all, update all and rerun all): `runBulk` asks for one row at
+  a time, skips a row asked for since the run began, and counts the rest, and
+  `createBulkRun` is the progress each button reads. The page passes the send
+  and the redraw. The buttons and their confirm steps are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 

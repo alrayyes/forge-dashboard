@@ -393,6 +393,7 @@
             completedAt: undefined,
             url: `${RUN}2`,
             jobId: 8,
+            logAvailable: "no",
           }),
           check({ name: "done-job", url: `${RUN}3`, jobId: 9 }),
         ],
