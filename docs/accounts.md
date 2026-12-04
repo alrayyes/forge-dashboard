@@ -391,6 +391,7 @@ and puts focus on that input. The page holds no copy of those rules.
   a GitHub App configured, a field next to the token lets you connect
   an installation instead — its own independent rate-limit budget
   rather than your account's shared one. Setup is in
+  [Set up a GitHub App](github-app.md), the reference is
   [GitHub App support](configuration.md#github-app-support), and
   [Rate limits](rate-limits.md) explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
