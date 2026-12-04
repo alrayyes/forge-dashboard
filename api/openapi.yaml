@@ -1937,9 +1937,10 @@ paths:
         older instance answers 409 with a plain sentence and sends no rerun
         request to the forge (the version is checked before the pull request
         or its runs are looked up), and says so up front in
-        `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-        `allowedActions` for such a Forgejo: a caller learns of the block
-        from that health entry or from the 409. The block is per forge kind,
+        `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+        appears in `allowedActions` for such a Forgejo, listed blocked with
+        `rerun_unsupported`: a caller learns of the block from that entry
+        or from the 409. The block is per forge kind,
         so with an old and a new Forgejo side by side the 409 answers a
         click on the old one.
 
@@ -2388,8 +2389,9 @@ paths:
             request's current state, or Dependabot would refuse it:
             the connected GitHub credential is an App with no personal
             access token saved, and Dependabot ignores App accounts. The
-            error text is ForgeHealth.dependabotCommandsBlocked in the
-            second case. A third case: the pull request is on the
+            error text is the `message` of the `dependabot_unavailable` block
+            on the action in the second case, and that case answers with
+            `code` `dependabot_unavailable`. A third case: the pull request is on the
             signed-in user's board and its `allowedActions` has no
             `dependabot_rebase` or `dependabot_recreate` entry (it isn't a
             Dependabot pull request on GitHub), so this server refuses with
@@ -4239,8 +4241,8 @@ paths:
         legacy status, an external CI) can't be rerun here and is skipped.
         Refusals are an `ActionError`; a 409 means the branch has no failed job
         to rerun, or that the forge is a Forgejo older than version 17, which
-        has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-        beforehand). On Forgejo the version is checked before the runs are
+        has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+        says so beforehand). On Forgejo the version is checked before the runs are
         looked up, as for a pull request, and a refusal that comes after some
         jobs restarted ends with which jobs restarted and which did not.
       tags: [dashboard]
@@ -4648,6 +4650,8 @@ components:
             - label_missing
             - stacked
             - already_requested
+            - dependabot_unavailable
+            - rerun_unsupported
             - unknown
           description: |
             One of the values above today, and the server may learn more.
@@ -7098,8 +7102,11 @@ components:
             report — GenericSource makes exclusively REST-style calls.
         dependabotCommandsBlocked:
           type: string
+          deprecated: true
           description: >-
-            Why a "@dependabot" comment sent through this forge's credential
+            Deprecated: read the `dependabot_unavailable` block on a pull
+            request's `dependabot_rebase` and `dependabot_recreate` in
+            `allowedActions`. Why a "@dependabot" comment sent through this forge's credential
             would be refused. Dependabot only honours commands from a
             user with push access and ignores GitHub App accounts whatever
             permissions the App holds. Set only for GitHub when the
@@ -7110,8 +7117,10 @@ components:
             commands work.
         rerunChecksBlocked:
           type: string
+          deprecated: true
           description: >-
-            Why this forge can't rerun checks. Set only for a Forgejo whose
+            Deprecated: read the `rerun_unsupported` block on a pull
+            request's `rerun_checks` in `allowedActions`. Why this forge can't rerun checks. Set only for a Forgejo whose
             version is 7 to 16, which has no API route for it. A version
             below 7 is left to the forge, because a Gitea numbers itself that
             way. The version is read in the background, read again after an
@@ -8477,6 +8486,19 @@ components:
                 The same codes as `ActionError.code`. The server may learn
                 more, so a client should show `message` for a code it doesn't
                 know. Declared with `x-extensible-enum`.
+
+                Two codes say the forge itself would refuse the action, whatever
+                the pull request's state. `dependabot_unavailable` is on
+                `dependabot_rebase` and `dependabot_recreate` when the forge's
+                credential can't send Dependabot commands (a GitHub App with no
+                personal access token saved), and `rerun_unsupported` is on
+                `rerun_checks` when the forge has no rerun route (a Forgejo
+                older than version 17). `message` is the reason to show. A row
+                names its forge kind, not its host, so either is set only when
+                every configured host of the kind refuses. A host whose answer
+                isn't known yet (its version unread) sets neither: the action
+                stays open and the forge's own refusal answers a click. An action
+                already blocked for its own reason keeps that reason.
               x-extensible-enum:
                 - already_up_to_date
                 - conflict
@@ -8487,6 +8509,8 @@ components:
                 - blocked_by_protection
                 - stacked
                 - already_requested
+                - dependabot_unavailable
+                - rerun_unsupported
                 - forge_unreachable
                 - status_unknown
             message:
@@ -8528,6 +8552,8 @@ components:
             - blocked_by_protection
             - stacked
             - already_requested
+            - dependabot_unavailable
+            - rerun_unsupported
             - forge_unreachable
             - status_unknown
         message:

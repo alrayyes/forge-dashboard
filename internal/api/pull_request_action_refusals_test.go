@@ -367,7 +367,7 @@ func TestPullRequestRenovateRebase_MissingLabelOnAnOpenPR_AnswersLabelMissing(t 
 	assert.Contains(t, body.Message, "rebase")
 }
 
-func TestPullRequestDependabotAction_BlockedAppAnswersPermissionWithTheReason(t *testing.T) {
+func TestPullRequestDependabotAction_BlockedAppAnswersDependabotUnavailableWithTheReason(t *testing.T) {
 	t.Parallel()
 
 	source := &refusalSource{forge: dashboard.ForgeGitHub, blocked: "Dependabot ignores GitHub Apps"}
@@ -376,7 +376,7 @@ func TestPullRequestDependabotAction_BlockedAppAnswersPermissionWithTheReason(t 
 	status, body := postAction(t, srvURL, cookie, endpointFor("dependabot-action"), "github")
 
 	assert.Equal(t, http.StatusConflict, status)
-	assert.Equal(t, "permission", body.Code)
+	assert.Equal(t, "dependabot_unavailable", body.Code)
 	assert.Equal(t, "Dependabot ignores GitHub Apps", body.Message)
 	assert.Equal(t, "Dependabot ignores GitHub Apps", body.Error)
 }
