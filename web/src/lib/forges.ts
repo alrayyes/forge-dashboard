@@ -10,15 +10,11 @@ import type { Schema } from './data/api.js';
 export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 
 export type ForgeFlag =
-  | 'servesRunningLog'
-  | 'serverLogExcerpts'
   | 'approvalGatedRuns'
   | 'autoMergeHeldByApp'
   | 'reportsRepoPermissions';
 
 const FLAGS: ForgeFlag[] = [
-  'servesRunningLog',
-  'serverLogExcerpts',
   'approvalGatedRuns',
   'autoMergeHeldByApp',
   'reportsRepoPermissions',
@@ -29,15 +25,11 @@ const FLAGS: ForgeFlag[] = [
 // is the Go table; forges.test.ts keeps the two equal.
 const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
   github: {
-    servesRunningLog: false,
-    serverLogExcerpts: false,
     approvalGatedRuns: true,
     autoMergeHeldByApp: false,
     reportsRepoPermissions: false,
   },
   forgejo: {
-    servesRunningLog: true,
-    serverLogExcerpts: true,
     approvalGatedRuns: false,
     autoMergeHeldByApp: true,
     reportsRepoPermissions: true,

@@ -1,7 +1,6 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { createCheckFeed, STREAM_SUBJECT_CAP } from './check-feed';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import {
   advisoriesReadInFlight,
   warmAdvisories,
@@ -10,8 +9,6 @@ import {
 import type { Check } from './pipeline-checks';
 import { pickExcerptJobs } from './pipeline-excerpts';
 import { createWarmer } from './prefetch';
-
-afterEach(resetForgeCapabilities);
 
 const json = (body: object) => new Response(JSON.stringify(body));
 const asFetch = (fn: (url: string) => Promise<Response>) =>
@@ -79,6 +76,7 @@ const failed = (jobId: number): Check => ({
   url: `https://x/${jobId}`,
   jobId,
   runAttempt: 1,
+  excerptUrl: `/api/v1/checks/log?excerpt=true&jobId=${jobId}`,
 });
 
 function feed() {
@@ -101,18 +99,12 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe('warmChecks', () => {
   const repo = { forge: 'forgejo', fullName: 'a/b' };
   const subject = { kind: 'main_branch' as const, ...repo };
-  const withExcerpts = () =>
-    registerForgeCapabilities([
-      { forge: 'forgejo', capabilities: { serverLogExcerpts: true } },
-    ]);
 
   test('watches the row and reads the excerpts of its failed jobs', async () => {
-    withExcerpts();
     const f = feed();
     const urls: string[] = [];
     const warm = warmChecks(
       subject,
-      repo,
       f,
       asFetch(async (url) => {
         urls.push(String(url));
@@ -130,12 +122,10 @@ describe('warmChecks', () => {
   });
 
   test('a later list on the same watch asks for nothing twice', async () => {
-    withExcerpts();
     const f = feed();
     let calls = 0;
     warmChecks(
       subject,
-      repo,
       f,
       asFetch(async () => {
         calls++;
@@ -149,13 +139,11 @@ describe('warmChecks', () => {
   });
 
   test('the retries of an empty log stop once the hold is let go', async () => {
-    withExcerpts();
     const f = feed();
     let calls = 0;
     let wake!: () => void;
     const warm = warmChecks(
       subject,
-      repo,
       f,
       asFetch(async () => {
         calls++;
@@ -173,13 +161,11 @@ describe('warmChecks', () => {
   });
 
   test('the retries stop when the dialog opens, and it takes over what was read and spent', async () => {
-    withExcerpts();
     const f = feed();
     const urls: string[] = [];
     let wake!: () => void;
     const warm = warmChecks(
       subject,
-      repo,
       f,
       asFetch(async (url) => {
         urls.push(String(url));
@@ -211,9 +197,6 @@ describe('warmChecks', () => {
 
 describe('warmChecks handoff of reads still out', () => {
   test('a job read while the dialog opens can be picked again, within five reads', async () => {
-    registerForgeCapabilities([
-      { forge: 'forgejo', capabilities: { serverLogExcerpts: true } },
-    ]);
     const repo = { forge: 'forgejo', fullName: 'a/b' };
     const f = feed();
     let finish!: () => void;
@@ -221,7 +204,6 @@ describe('warmChecks handoff of reads still out', () => {
     let urls = 0;
     const warm = warmChecks(
       { kind: 'main_branch', ...repo },
-      repo,
       f,
       asFetch(async () => {
         urls++;
@@ -275,7 +257,7 @@ describe('the stream cap', () => {
     const { checkFeed, sizes } = stream();
     await flush();
     const before = sizes.length;
-    const warm = warmChecks(subjectOf(3), subjectOf(3), checkFeed);
+    const warm = warmChecks(subjectOf(3), checkFeed);
     await flush();
     warm.release();
     await flush();
@@ -289,7 +271,7 @@ describe('the stream cap', () => {
       exclusive: true,
       start: (key) => {
         const n = Number(key);
-        const warm = warmChecks(subjectOf(n), subjectOf(n), checkFeed);
+        const warm = warmChecks(subjectOf(n), checkFeed);
         holds.set(key, warm);
         return () => {
           holds.delete(key);

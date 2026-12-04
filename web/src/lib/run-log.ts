@@ -2,7 +2,6 @@
 // the dialog says how to select text and which fetch to use.
 
 import type { Query, Unchecked } from './data/api.js';
-import { forgeCan } from './forges';
 import { type Check, checkState } from './pipeline-checks';
 
 // The kilobytes the server keeps of a long log. GET /api/v1/checks/log cuts
@@ -258,24 +257,26 @@ export function outputToggleName(
     : outputToggleLabel(shown, excerptVisible);
 }
 
-// Whether a running job's output can't be read yet: a forge that sets
-// servesRunningLog serves it, and GitHub answers 404 until the job finishes. A
-// forge with no capabilities counts as not serving it.
-function runningWithoutLog(state: string, repo: RepoRef | undefined): boolean {
-  return (
-    state === 'running' && !!repo && !forgeCan(repo.forge, 'servesRunningLog')
-  );
+// Whether a running job's output can't be read yet: only when the server says
+// so. A log it doesn't know about reads like an available one (#5236).
+function runningWithoutLog(
+  state: string,
+  check: Pick<Check, 'logAvailable'>,
+): boolean {
+  return state === 'running' && check.logAvailable === 'no';
 }
 
 export function checkControl(
-  check: Pick<Check, 'status' | 'conclusion' | 'jobId'> & { url?: string },
+  check: Pick<Check, 'status' | 'conclusion' | 'jobId' | 'logAvailable'> & {
+    url?: string;
+  },
   repo: RepoRef | undefined,
 ): CheckControl {
   if (!check.url) return 'none';
   const state = checkState(check);
   if (state === 'queued') return 'open-on-forge';
   if (state === 'skipped') return 'none';
-  if (runningWithoutLog(state, repo)) return 'open-on-forge';
+  if (runningWithoutLog(state, check)) return 'open-on-forge';
   if (state !== 'awaiting_approval' && check.jobId && repo) {
     return 'output';
   }
@@ -289,12 +290,16 @@ export function checkControl(
 export function checkHint(
   check: Pick<
     Check,
-    'status' | 'conclusion' | 'jobId' | 'notReported' | 'waitingFor'
+    | 'status'
+    | 'conclusion'
+    | 'jobId'
+    | 'notReported'
+    | 'waitingFor'
+    | 'logAvailable'
   > & {
     url?: string;
     name?: string;
   },
-  repo: RepoRef | undefined,
 ): string | null {
   const state = checkState(check);
   if (state === 'not_reported') {
@@ -311,7 +316,7 @@ export function checkHint(
     return 'Not started yet.';
   }
   if (!check.url) return 'No page for this check.';
-  if (runningWithoutLog(state, repo)) {
+  if (runningWithoutLog(state, check)) {
     return 'Output is available when it finishes.';
   }
 

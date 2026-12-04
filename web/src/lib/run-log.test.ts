@@ -673,31 +673,22 @@ describe('checkControl on a running job', () => {
     jobId: 5,
     url: 'https://x/5',
   };
+  const repo = { forge: 'github', fullName: 'a/b' };
 
-  test('GitHub serves no running log, so it opens on the forge', () => {
-    expect(checkControl(running, { forge: 'github', fullName: 'a/b' })).toBe(
+  test('a log the server says is not available opens on the forge', () => {
+    expect(checkControl({ ...running, logAvailable: 'no' }, repo)).toBe(
       'open-on-forge',
     );
   });
 
-  test('Forgejo serves it, so the output opens', () => {
-    expect(checkControl(running, { forge: 'forgejo', fullName: 'a/b' })).toBe(
-      'output',
-    );
+  test('a log that is available, or unknown, or not stated, opens the output', () => {
+    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+      expect(checkControl({ ...running, logAvailable }, repo)).toBe('output');
+    }
   });
 
   test('no repository names no log, so the job is a plain link', () => {
     expect(checkControl(running, undefined)).toBe('link');
-  });
-
-  test('a forge that sets servesRunningLog is readable (#3974)', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-    ]);
-
-    expect(checkControl(running, { forge: 'gitea', fullName: 'a/b' })).toBe(
-      'output',
-    );
   });
 });
 

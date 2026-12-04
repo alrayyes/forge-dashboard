@@ -103,8 +103,6 @@ describe('forgeCan', () => {
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
       for (const flag of [
-        'servesRunningLog',
-        'serverLogExcerpts',
         'approvalGatedRuns',
         'autoMergeHeldByApp',
         'reportsRepoPermissions',
@@ -168,8 +166,8 @@ describe('forgeCan', () => {
   });
 
   test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'servesRunningLog')).toBe(false);
-    expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
+    expect(forgeCan('unknown', 'reportsRepoPermissions')).toBe(false);
+    expect(forgeCan(undefined, 'reportsRepoPermissions')).toBe(false);
   });
 
   test('a registered third forge says whether it reports repo permissions', () => {
@@ -185,11 +183,11 @@ describe('forgeCan', () => {
 
   test('a read teaches the flags a forge sent', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
+      { forge: 'gitea', capabilities: { reportsRepoPermissions: true } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('gitea', 'serverLogExcerpts')).toBe(false);
+    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(true);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
   });
 });
 
@@ -286,7 +284,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          servesRunningLog: true,
+          reportsRepoPermissions: true,
           advisorySource: 'osv',
         },
       },
@@ -294,7 +292,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          servesRunningLog: false,
+          reportsRepoPermissions: false,
           advisorySource: 'other',
         },
       },
@@ -302,10 +300,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'reportsRepoPermissions')).toBe(false);
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'servesRunningLog')).toBe(true);
+    expect(forgeCan('forgejo', 'reportsRepoPermissions')).toBe(true);
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -452,14 +450,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          servesRunningLog: true,
+          reportsRepoPermissions: true,
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'servesRunningLog')).toBe(true);
+    expect(forgeCan(id, 'reportsRepoPermissions')).toBe(true);
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
