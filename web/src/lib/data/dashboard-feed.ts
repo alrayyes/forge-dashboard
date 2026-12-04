@@ -6,6 +6,12 @@
 import { BackendStatusError } from '../dashboard-read-error';
 import { BACKGROUND_READ_HEADER } from '../presence-browser';
 import { adviseReadIntervalMs } from '../read-interval';
+import {
+  applyBoardFacts,
+  applySubjectEvent,
+  type StreamSnapshot,
+  type SubjectEvent,
+} from './subject-events';
 
 const DASHBOARD = '/api/v1/dashboard';
 const REFRESH = '/api/v1/dashboard/refresh';
@@ -61,6 +67,12 @@ export function createDashboardFeed<S>(
   env: FeedEnv = browser,
 ) {
   let stopped = false;
+  // The newest snapshot handed to the page, which a stream event is applied to.
+  let current: S | undefined;
+  const deliver = (data: S, userAsked?: boolean, startedSeq?: number) => {
+    current = data;
+    page.apply(data, userAsked, startedSeq);
+  };
   // How long to wait between reads of the snapshot. The server says so in
   // every snapshot (readIntervalSeconds, #809), so the page keeps no interval
   // of its own; this is only the wait before the first answer has arrived,
@@ -115,7 +127,7 @@ export function createDashboardFeed<S>(
     };
     readSnapshot(abort?.signal, fromPoll)
       .then((data) => {
-        page.apply(data, userAsked, seq);
+        deliver(data, userAsked, seq);
         streamFailures = 0;
         ensureStream();
         armFirstPoll();
@@ -177,7 +189,7 @@ export function createDashboardFeed<S>(
     const seq = ++requestSeq;
     return forcedSnapshot()
       .then((data) => {
-        if (data) around(() => page.apply(data, true, seq));
+        if (data) around(() => deliver(data, true, seq));
       })
       .catch(() => {});
   }
@@ -196,7 +208,7 @@ export function createDashboardFeed<S>(
       if (!res.ok) throw new Error(`backend answered ${res.status}`);
       const wait = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
       return res.json().then((data: S) => {
-        around(() => page.apply(data, true, seq));
+        around(() => deliver(data, true, seq));
         return wait >= 1 ? wait : undefined;
       });
     });
@@ -206,7 +218,7 @@ export function createDashboardFeed<S>(
   async function read(): Promise<S> {
     const seq = ++requestSeq;
     const data = await readSnapshot();
-    page.apply(data, false, seq);
+    deliver(data, false, seq);
     return data;
   }
 
@@ -264,13 +276,48 @@ export function createDashboardFeed<S>(
       }, streamRetryMs);
       streamRetryMs = Math.min(streamRetryMs * 2, STREAM_RETRY_MAX_MS);
     };
+    // Until this connection has sent a named event, its whole snapshots are
+    // applied as before, so a server that sends none keeps working. From the
+    // first event on, the page follows the events and leaves the whole
+    // snapshots alone; the poll still reads one as a check.
+    let named = false;
     source.onmessage = (event) => {
+      if (named) return;
       try {
-        page.apply(JSON.parse(event.data));
+        deliver(JSON.parse(event.data));
       } catch {
         /* a malformed event here isn't worth surfacing over the working poll */
       }
     };
+    // One event changes one subject, or the facts that belong to none. What
+    // can't be read or applied is left for the next poll to put right.
+    const follow =
+      (change: (snapshot: StreamSnapshot, data: never) => StreamSnapshot) =>
+      (event: MessageEvent) => {
+        named = true;
+        if (current === undefined) return;
+        try {
+          const data = JSON.parse(event.data);
+          if (data === null || typeof data !== 'object') return;
+          const base = current as unknown as StreamSnapshot;
+          const next = change(base, data as never);
+          if (next !== base) deliver(next as unknown as S);
+        } catch {
+          /* as above */
+        }
+      };
+    source.addEventListener(
+      'subject',
+      follow((snapshot, data: SubjectEvent) =>
+        applySubjectEvent(snapshot, data),
+      ),
+    );
+    source.addEventListener(
+      'board',
+      follow((snapshot, data: Parameters<typeof applyBoardFacts>[1]) =>
+        applyBoardFacts(snapshot, data),
+      ),
+    );
   }
 
   // A saved choice that arrives after the first fetch (the server's copy
