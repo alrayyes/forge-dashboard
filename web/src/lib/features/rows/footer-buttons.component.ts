@@ -1,7 +1,7 @@
 import { tick, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createFooterButtons } from './footer-buttons.js';
-import type { CloseOffer, MergeOffer } from './index.js';
+import type { CloseOffer, DependabotOffer, MergeOffer } from './index.js';
 
 // Close has no state of its own to answer a press with, and a press of a
 // released build is still heard while any other build is live, so its release
@@ -436,4 +436,126 @@ test('destroy lets go of a Close and queue button, settled or not', async () => 
   expect(unmounted(before)).toBe(4);
   expect(await asks(shownQueue)).toBe(false);
   expect(await asks(builtQueue)).toBe(false);
+});
+
+// The Dependabot commands are drawn the same way, one offer to a command: the
+// footer lists Rebase and Recreate as two buttons, not a split button.
+
+function rebasing() {
+  const pressed: HTMLButtonElement[] = [];
+  return {
+    kind: 'single' as const,
+    main: {
+      kind: 'open' as const,
+      action: 'rebase' as const,
+      id: 'dlg-dependabot-rebase-x',
+      label: 'Dependabot: Rebase',
+      pressedLabel: 'Rebase requested',
+      press: (button: HTMLButtonElement) => void pressed.push(button),
+    },
+    pressed,
+  };
+}
+
+function recreating() {
+  const done = { confirmed: 0, cancelled: 0 };
+  const offer: DependabotOffer = {
+    kind: 'confirm',
+    id: 'dlg-recreate-confirm-x',
+    noteId: 'dlg-recreate-note-x',
+    armKey: 'recreate:github:demo#1',
+    groupLabel: 'Confirm recreate of #1',
+    durationMs: 8000,
+    elapsedMs: 0,
+    confirm: () => void done.confirmed++,
+    cancel: () => void done.cancelled++,
+  };
+  return { offer, done };
+}
+
+test('draws a Dependabot command as the row does, with no split button', () => {
+  const buttons = createFooterButtons();
+
+  const button = buttons.dependabot(rebasing());
+
+  expect(button.tagName).toBe('BUTTON');
+  expect(button.id).toBe('dlg-dependabot-rebase-x');
+  expect(button.className).toBe('row-action');
+  expect(button.dataset.botAction).toBe('rebase');
+  expect(button.textContent).toBe('Dependabot: Rebase');
+  buttons.destroy();
+});
+
+test('a Dependabot press hands the board its button, and holds it', async () => {
+  const buttons = createFooterButtons();
+  const said = rebasing();
+  const button = buttons.dependabot(said);
+  footerOf(button);
+
+  button.click();
+  await tick();
+  button.click();
+  await tick();
+
+  expect(said.pressed).toEqual([button]);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(button.textContent).toBe('Rebase requested');
+  buttons.destroy();
+});
+
+test('a locked Dependabot command prints its reason beside it', () => {
+  const buttons = createFooterButtons();
+
+  const cell = buttons.dependabot({
+    kind: 'single',
+    main: {
+      kind: 'locked',
+      label: 'Dependabot: Recreate',
+      reason: 'The token may not write here.',
+      printed: true,
+    },
+  });
+
+  expect(cell.className).toBe('row-action-locked row-action-locked-visible');
+  expect(cell.querySelector('.row-action-note-reason')?.textContent).toBe(
+    'The token may not write here.',
+  );
+  buttons.destroy();
+});
+
+test('draws the Recreate confirm step, whose Confirm and Cancel reach the board', () => {
+  const buttons = createFooterButtons();
+  const step = recreating();
+  const cell = buttons.dependabot(step.offer);
+  footerOf(cell);
+
+  expect(cell.className).toBe('row-action-group confirm-group');
+  const [confirm, cancel] = [...cell.children] as HTMLButtonElement[];
+  confirm.click();
+  cancel.click();
+
+  expect(step.done).toEqual({ confirmed: 1, cancelled: 1 });
+  buttons.destroy();
+});
+
+test('a Dependabot build the footer replaced, or did not use, is let go of', async () => {
+  const buttons = createFooterButtons();
+  const said = rebasing();
+  const first = buttons.dependabot(said);
+  footerOf(first);
+  buttons.settle(true);
+  const before = mark();
+
+  buttons.dependabot(rebasing());
+  buttons.settle(true);
+  expect(unmounted(before)).toBe(1);
+  first.click();
+  await tick();
+  expect(said.pressed).toHaveLength(1);
+  expect(first.getAttribute('aria-disabled')).toBeNull();
+
+  buttons.dependabot(rebasing());
+  buttons.settle(false);
+  expect(unmounted(before)).toBe(2);
+  buttons.destroy();
 });
