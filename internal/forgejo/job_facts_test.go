@@ -562,3 +562,70 @@ func TestJobExcerpt_AForgejoJobThatFinishedLongAgoIsReadOnce(t *testing.T) {
 	defer f.mu.Unlock()
 	assert.Equal(t, 1, f.logReads, "a settled log never changes")
 }
+
+// A Forgejo before 17 has no one-job route, so every read answers 404. Once one
+// has, a listing reads one job to see whether that still holds.
+func TestListChecks_AForgejoWithoutTheOneJobRouteIsAskedOneJobAListing(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(50, "success")
+	f.singleStatus = http.StatusNotFound
+	client := f.client(t)
+	list := func() []dashboard.Check {
+		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+		require.NoError(t, err)
+
+		return checks
+	}
+
+	checks := list()
+	assert.Len(t, checks, 50, "the rows still show")
+	assert.Zero(t, timed(checks))
+	first := len(f.readsSeen())
+	assert.LessOrEqual(t, first, 2, "the first 404 teaches the route is missing")
+
+	require.Len(t, list(), 50)
+	assert.Len(t, f.readsSeen(), first+1, "each later listing asks one job")
+	require.Len(t, list(), 50)
+	assert.Len(t, f.readsSeen(), first+2)
+}
+
+func TestListChecks_AForgejoThatGainsTheOneJobRouteIsReadAgain(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(5, "success")
+	f.singleStatus = http.StatusNotFound
+	old := f.client(t)
+	_, err := old.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+
+	f.mu.Lock()
+	f.singleStatus = 0
+	f.mu.Unlock()
+	restarted := f.client(t)
+	checks, err := restarted.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+
+	assert.Equal(t, 5, timed(checks))
+}
+
+func TestListChecks_ARouteThatAnswersAgainIsReadForEveryJob(t *testing.T) {
+	t.Parallel()
+
+	f := finishedForgejoJobs(6, "success")
+	f.singleStatus = http.StatusNotFound
+	client := f.client(t)
+	now := time.Now()
+	forgejo.SetJobTimeClock(client, func() time.Time { return now })
+	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+
+	f.mu.Lock()
+	f.singleStatus = 0
+	f.mu.Unlock()
+	now = now.Add(2 * time.Minute)
+	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+
+	assert.Equal(t, 6, timed(checks), "one answer shows the route is there, so the rest are read")
+}
