@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -35,8 +36,7 @@ type GitHubAppURLs struct {
 // client secret, private key and webhook secret have no field here.
 type GitHubApp struct {
 	Source string `json:"source"`
-	// Active is whether the running board reads with this app. A saved app
-	// applies at the next start, so it is false until then.
+	// Active is whether the running board reads with this app.
 	Active      bool   `json:"active"`
 	AppID       int64  `json:"appId"`
 	ClientID    string `json:"clientId"`
@@ -103,10 +103,12 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		return GitHubAppStatus{}, fmt.Errorf("read the saved GitHub App: %w", err)
 	}
 
+	inUse := deps.githubAppInUse()
+
 	var server *GitHubApp
-	if s := deps.GitHubServerApp; s.ID != 0 {
+	if s := inUse.Server; s.ID != 0 {
 		server = &GitHubApp{
-			Source: appSourceServer, Active: deps.GitHubAppSource == appSourceServer,
+			Source: appSourceServer, Active: inUse.Source == appSourceServer,
 			AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug,
 			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
 		}
@@ -115,7 +117,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	switch {
 	case found:
 		app := savedApp(saved)
-		app.Active = deps.GitHubAppSource == appSourceSaved && deps.GitHubAppID == saved.ID
+		app.Active = inUse.Source == appSourceSaved && inUse.ID == saved.ID
 		if server != nil {
 			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}
 		}
@@ -192,6 +194,14 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		applied, err := ApplyGitHubApp(context.WithoutCancel(r.Context()), deps)
+		if err != nil {
+			slog.Error("github app: removed, but could not apply the change", "error", err)
+			writeJSON(w, http.StatusInternalServerError, errorBody("removed the saved GitHub App, but could not apply the change; restart the board to use the server's app"))
+
+			return
+		}
+
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
 			slog.Error("github app: could not read the saved app")
@@ -200,6 +210,6 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status})
+		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status, SignInRemoved: applied.SignInRemoved, Revoked: applied.Revoked})
 	}
 }
