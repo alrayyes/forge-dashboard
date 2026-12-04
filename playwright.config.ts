@@ -366,6 +366,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/settings-github-app.spec.ts',
   '**/armed-row-large-text.spec.ts',
 ];
 

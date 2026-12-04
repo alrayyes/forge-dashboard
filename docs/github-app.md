@@ -195,6 +195,13 @@ reads the app when it starts, so a change takes effect after a restart. Until
 then the status says `active: false` for a saved app, so `source` alone doesn't
 mean it is in use.
 
+**Settings, Connections** names the app in effect at the top of the GitHub card,
+says whether it was saved there or comes from the server's configuration, and
+links to its page on GitHub. For a saved app, **Reset to default** (or **Remove
+saved app**, when the server has no app of its own) asks first, then calls
+`DELETE`. It forgets the app and its secrets and leaves the app installed on
+GitHub. The card says a saved app starts being used at the next restart.
+
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.
 
@@ -205,7 +212,7 @@ is later changed or lost, the board can't open it. It doesn't refuse to start:
 it logs an error, ignores the saved app, and uses the server's variables or
 none. The status then reads `savedUnreadable: true`. To recover, either set the
 key the app was saved with back, or remove the saved app with `DELETE` on the
-same path and save it again.
+same path (**Remove saved app** in the GitHub card) and save it again.
 
 ## Which credential wins
 

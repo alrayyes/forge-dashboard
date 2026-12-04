@@ -4,6 +4,7 @@ export { type Disconnected, follow, recheck } from './disconnect.js';
 export { default as ForgejoAppGuide } from './ForgejoAppGuide.svelte';
 export { default as ForgejoConnection } from './ForgejoConnection.svelte';
 export { default as ForgejoSignIn } from './ForgejoSignIn.svelte';
+export { default as GitHubAppCard } from './GitHubAppCard.svelte';
 export { default as GitHubConnection } from './GitHubConnection.svelte';
 export { default as GitHubSignIn } from './GitHubSignIn.svelte';
 export { default as RevokeWarning } from './RevokeWarning.svelte';

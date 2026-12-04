@@ -228,7 +228,9 @@ One Go binary serves all of it. `web/` builds to static files that
   never reaches the browser. The GitHub App in effect is the one saved in the
   `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
   server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
-  start-up and `GET /api/v1/connections/github/app` reports which.
+  start-up and `GET /api/v1/connections/github/app` reports which. Settings
+  shows it in `GitHubAppCard.svelte` (`web/src/lib/features/connections/`), which
+  reads that status itself and removes a saved app with `DELETE`.
 
 ## Where logic lives
 
