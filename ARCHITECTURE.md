@@ -113,7 +113,8 @@ One Go binary serves all of it. `web/` builds to static files that
   offers, through `footer-buttons.ts`, Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
-  confirm step for recreate in place of both) and Update branch
+  confirm step for recreate in place of both, which the footer draws too, one
+  command to a button) and Update branch
   (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
   Renovate and Dependabot controls and Update branch, the status block's fix
   slot, from the words and requests the page offers, and keeps them through a
