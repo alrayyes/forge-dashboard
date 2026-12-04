@@ -117,6 +117,22 @@ type checkLedger struct {
 	mu    sync.Mutex
 	held  map[checkFactKey]storedCheckFact
 	found []CheckDisagreement
+	// agreed and differed count, per forge since the process started, the
+	// reads that said what a fact said and the ones that described the same
+	// attempt differently. They are what trust rests on.
+	agreed, differed map[Forge]int
+}
+
+// trustedAgreements is how many agreeing comparisons a forge's check facts
+// need, with no same-attempt difference, before they are shown.
+const trustedAgreements = 20
+
+// trusted says whether the record so far proves forge's check facts reliable.
+func (l *checkLedger) trusted(forge Forge) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.agreed[forge] >= trustedAgreements && l.differed[forge] == 0
 }
 
 // record keeps f, unless a fact of its key that is further along is held.
@@ -200,12 +216,18 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 				Field: field, Fact: fact, Read: got, SameVersion: same, At: at,
 			})
 		}
+		before := len(found)
 		switch {
 		case f.Status.rank() > c.Status.rank():
 			add("status", string(f.Status), string(c.Status))
 		case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 &&
 			f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
 			add("conclusion", string(f.Conclusion), string(c.Conclusion))
+		case f.Status.rank() == c.Status.rank():
+			l.count(&l.agreed, forge)
+		}
+		if len(found) > before && same {
+			l.count(&l.differed, forge)
 		}
 	}
 	for _, d := range found {
@@ -218,6 +240,14 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	}
 
 	return found
+}
+
+// count adds one to forge's tally in m. The caller holds l.mu.
+func (l *checkLedger) count(m *map[Forge]int, forge Forge) {
+	if *m == nil {
+		*m = map[Forge]int{}
+	}
+	(*m)[forge]++
 }
 
 // matching is the fact held for the check c names that arrived before began:

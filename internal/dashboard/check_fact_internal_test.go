@@ -240,3 +240,57 @@ func (l *checkLedger) fill(facts []CheckFact, at time.Time) []CheckFact {
 
 	return l.facts()
 }
+
+func TestCheckLedger_TrustsAForgeOnlyOnAgreementAndNoSameAttemptDifference(t *testing.T) {
+	t.Parallel()
+	began := t0.Add(time.Minute)
+	agree := func(l *checkLedger, n int) {
+		for i := range n {
+			f := checkFact(func(f *CheckFact) { f.Commit = "c" + string(rune('a'+i)); f.Status = CheckStatusInProgress })
+			l.record(f, t0)
+			l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
+		}
+	}
+
+	var few checkLedger
+	agree(&few, trustedAgreements-1)
+	assert.False(t, few.trusted(ForgeGitHub))
+
+	var enough checkLedger
+	agree(&enough, trustedAgreements)
+	assert.True(t, enough.trusted(ForgeGitHub))
+	assert.False(t, enough.trusted(ForgeForgejo), "evidence is per forge")
+
+	// A fact behind the read only moved forward: it is no agreement either.
+	var behind checkLedger
+	for range trustedAgreements {
+		behind.record(checkFact(nil), t0)
+		behind.compare(ForgeGitHub, "o/r", "abc1234", []Check{read(nil)}, began, began)
+	}
+	assert.False(t, behind.trusted(ForgeGitHub))
+
+	// Another attempt differing is counted apart and does not untrust.
+	other := enough.compareOne(checkFact(func(f *CheckFact) {
+		f.Commit = "zz"
+		f.Status, f.Conclusion = CheckStatusCompleted, "failure"
+	}), read(func(c *Check) { c.RunAttempt = 2 }), began)
+	assert.NotEmpty(t, other)
+	assert.True(t, enough.trusted(ForgeGitHub))
+
+	// One difference of the same attempt untrusts it for good.
+	same := enough.compareOne(checkFact(func(f *CheckFact) {
+		f.Commit = "yy"
+		f.Status, f.Conclusion = CheckStatusCompleted, "failure"
+	}), read(nil), began)
+	assert.NotEmpty(t, same)
+	assert.False(t, enough.trusted(ForgeGitHub))
+	agree(&enough, trustedAgreements)
+	assert.False(t, enough.trusted(ForgeGitHub))
+}
+
+// compareOne records f and compares r against it.
+func (l *checkLedger) compareOne(f CheckFact, r Check, began time.Time) []CheckDisagreement {
+	l.record(f, t0)
+
+	return l.compare(f.Forge, f.Repo, f.Commit, []Check{r}, began, began)
+}
