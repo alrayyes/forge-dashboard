@@ -70,4 +70,21 @@ describe('drawBulkButton', () => {
     expect(hidden.focused()).toBe(0);
     expect(elsewhere.focused()).toBe(0);
   });
+
+  test('keeps focus where it is while the block stays shown', () => {
+    const t = setup({ focusInside: true });
+    t.draw({ show: true, label: 'x', pending: false, busy: false });
+    expect(t.focused()).toBe(0);
+    expect(t.block.hidden).toBe(false);
+  });
+
+  test('follows busy with data-busy and pending with aria-disabled, separately', () => {
+    const t = setup();
+    t.draw({ show: true, label: 'x', pending: true, busy: false });
+    expect(t.attrs.get('aria-disabled')).toBe('true');
+    expect(t.attrs.has('data-busy')).toBe(false);
+    t.draw({ show: true, label: 'x', pending: false, busy: true });
+    expect(t.attrs.has('aria-disabled')).toBe(false);
+    expect(t.attrs.has('data-busy')).toBe(true);
+  });
 });
