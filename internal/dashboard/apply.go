@@ -629,19 +629,8 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 		return open.pulls && c.branchOK && h.fact.Forge == c.forge && h.fact.Repo == c.fullName &&
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
-	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
-		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !open.pulls || !c.branchOK {
-			return pushAnswer{}, false
-		}
-		answer := pushAnswer{listed: true, complete: true, prs: c.pullRequests}
-		if c.branch != nil {
-			answer.mains = []MainBranch{*c.branch}
-		}
 
-		return answer, true
-	})
-
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: compared}
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.comparePushesWith(c, open.pulls, at)}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless

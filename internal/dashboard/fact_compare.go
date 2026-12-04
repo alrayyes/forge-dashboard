@@ -60,7 +60,24 @@ func (b *board) notePush(c factArrived, at time.Time) {
 	if len(pushes) >= maxPendingPushes {
 		pushes = pushes[len(pushes)-maxPendingPushes+1:]
 	}
-	b.pushes = append(pushes, pendingPush{fact: f, seq: c.seq, at: at})
+	b.pushes = slices.Concat(pushes, []pendingPush{{fact: f, seq: c.seq, at: at}})
+}
+
+// comparePushesWith compares the pushes to the repository c read with what c
+// says of it. A scoped read answers only when it read the repository's pull
+// requests and its main branch.
+func (b *board) comparePushesWith(c repoRead, pulls bool, at time.Time) []Comparison {
+	return b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !pulls || !c.branchOK {
+			return pushAnswer{}, false
+		}
+		answer := pushAnswer{listed: true, complete: true, prs: c.pullRequests}
+		if c.branch != nil {
+			answer.mains = []MainBranch{*c.branch}
+		}
+
+		return answer, true
+	})
 }
 
 // pushAnswer is what a read says of one pending push's repository.
