@@ -14,7 +14,7 @@ const KEY = 'github:acme/app#1';
 
 describe('live menu numbers end where the server counts', () => {
   for (const to of table.cases) {
-    const fold = foldPullRequest('github', to.jobs);
+    const fold = foldPullRequest('waiting', to.jobs);
     // No jobs to fold: the row keeps the server's pill, so nothing moves.
     if (!fold) continue;
 

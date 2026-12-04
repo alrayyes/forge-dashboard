@@ -3,9 +3,12 @@
 
 import { forgeLabelOf } from '../../forges';
 import {
+  budgetLabel,
+  budgetNamed,
   isRateLimited,
   isRunningLow,
   type RateLimit,
+  type RateLimitBudget,
   rateLimitWhy,
 } from '../../rate-limit';
 import { remainingBand } from '../../rate-limit-band';
@@ -19,6 +22,8 @@ export type RateLimitAlert =
       rest: boolean;
       graphql: boolean;
       resetsAt: string;
+      // The forge's own page about the budget, when it has one.
+      helpUrl?: string;
     }
   | {
       kind: 'low';
@@ -30,24 +35,35 @@ export type RateLimitAlert =
       band: string | null;
     };
 
+// A budget that is spent with its reset still ahead, or null.
+function spentOf(
+  budget: RateLimitBudget | undefined,
+  now: number,
+): RateLimitBudget | null {
+  return isRateLimited(budget, now) ? budget : null;
+}
+
+// GraphQL before REST, as the page has always listed them.
+const byLabel = (a: RateLimitBudget, b: RateLimitBudget) =>
+  budgetLabel(a.name).localeCompare(budgetLabel(b.name));
+
 export function computeRateLimitAlerts(
   forges: readonly {
     forge: string;
-    rateLimitREST?: RateLimit;
-    rateLimitGraphQL?: RateLimit;
+    rateLimits?: readonly RateLimitBudget[];
   }[],
   now: number = Date.now(),
 ): RateLimitAlert[] {
   const out: RateLimitAlert[] = [];
   for (const f of forges) {
     const name = forgeLabelOf(f.forge);
-    const rest = isRateLimited(f.rateLimitREST, now) ? f.rateLimitREST : null;
-    const graphql = isRateLimited(f.rateLimitGraphQL, now)
-      ? f.rateLimitGraphQL
-      : null;
+    const budgets = f.rateLimits ?? [];
+    const rest = spentOf(budgetNamed(f, 'rest'), now);
+    const graphql = spentOf(budgetNamed(f, 'graphql'), now);
     if (rest || graphql) {
-      const resets = [rest, graphql]
-        .filter((l): l is RateLimit => l !== null)
+      const spent = budgets.filter((b) => isRateLimited(b, now));
+      const helpUrl = spent.find((b) => b.helpUrl)?.helpUrl;
+      const resets = spent
         .map((l) => l.resetsAt)
         .sort((a, b) => Date.parse(b) - Date.parse(a));
       out.push({
@@ -57,20 +73,18 @@ export function computeRateLimitAlerts(
         rest: rest !== null,
         // A forge that reports no GraphQL budget (Forgejo) has nothing there
         // to keep working.
-        graphql: graphql !== null || !f.rateLimitGraphQL,
+        graphql: graphql !== null || !budgetNamed(f, 'graphql'),
         resetsAt: resets[0],
+        ...(helpUrl ? { helpUrl } : {}),
       });
     }
-    for (const [kind, rl] of [
-      ['GraphQL', f.rateLimitGraphQL],
-      ['REST', f.rateLimitREST],
-    ] as const) {
+    for (const rl of [...budgets].sort(byLabel)) {
       // Exceeded is the read-only row above; a warning is the gauge's amber
       // stage and nothing here acts on it.
-      if (!rl || !isRunningLow(rl, now)) continue;
+      if (!isRunningLow(rl, now)) continue;
       out.push({
         kind: 'low',
-        label: `${name} ${kind}`,
+        label: `${name} ${budgetLabel(rl.name)}`,
         resetsAt: rl.resetsAt,
         remaining: rl.remaining,
         limit: rl.limit,
@@ -130,8 +144,8 @@ function label(alert: RateLimitAlert, until: string): string {
   return `${alert.label}'s GraphQL budget is spent. Enable auto-merge is unavailable until ${until}; everything else works.`;
 }
 
-function why(forge: string, name: string): RateLimitRow['why'] {
-  const { text, docsUrl } = rateLimitWhy(forge, name);
+function why(name: string, helpUrl: string | undefined): RateLimitRow['why'] {
+  const { text, docsUrl } = rateLimitWhy(name, helpUrl);
   return {
     summaryLabel: `Why? About ${name}'s rate limit`,
     text,
@@ -157,7 +171,7 @@ export function rateLimitRows(
         a.kind === 'low'
           ? `${a.remaining.toLocaleString()} of ${a.limit.toLocaleString()} requests left — ${left}`
           : left,
-      why: a.kind === 'readonly' ? why(a.forge, a.label) : null,
+      why: a.kind === 'readonly' ? why(a.label, a.helpUrl) : null,
     };
   });
 }

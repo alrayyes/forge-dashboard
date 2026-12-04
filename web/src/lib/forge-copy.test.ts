@@ -14,7 +14,6 @@ import {
 import {
   FORGE_LABELS,
   forgesManagedBy,
-  forgesWhere,
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges';
@@ -159,27 +158,27 @@ describe('settings copy with fewer forges', () => {
   });
 });
 
-describe('forgesWhere', () => {
-  test('is empty when no forge has the flag', () => {
+describe('forgesManagedBy', () => {
+  test('is empty when no forge is managed that way', () => {
     registerForgeCapabilities([
-      { forge: 'github', capabilities: { approvalGatedRuns: false } },
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'forge' } },
     ]);
-    expect(forgesWhere('approvalGatedRuns')).toEqual([]);
+    expect(forgesManagedBy('app')).toEqual([]);
   });
 
   test('lists several forges in registered order', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { approvalGatedRuns: true } },
+      { forge: 'gitea', capabilities: { autoMergeManager: 'app' } },
     ]);
-    expect(forgesWhere('approvalGatedRuns')).toEqual(['github', 'gitea']);
+    expect(forgesManagedBy('app')).toEqual(['forgejo', 'gitea']);
   });
 
-  test('an unknown forge never has a flag', () => {
-    expect(forgesWhere('approvalGatedRuns')).not.toContain('mystery');
+  test('an unknown forge is never managed by the app', () => {
+    expect(forgesManagedBy('app')).not.toContain('mystery');
   });
 
-  test('lists the forges that hold a flag', () => {
-    expect(forgesWhere('approvalGatedRuns')).toEqual(['github']);
+  test('lists the forges whose app holds auto-merge', () => {
+    expect(forgesManagedBy('app')).toEqual(['forgejo']);
   });
 });
 
