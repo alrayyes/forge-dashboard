@@ -1,11 +1,14 @@
 import { healthSentence, type StartingHealth } from '../../forge-starting.js';
 import { forgeLabelOf } from '../../forges.js';
-import { isRateLimited, isRunningLow, type RateLimit } from '../../rate-limit';
+import {
+  isRateLimited,
+  isRunningLow,
+  type RateLimitBudget,
+} from '../../rate-limit';
 import { remainingBand } from '../../rate-limit-band';
 
 export type AnnouncedForge = StartingHealth & {
-  rateLimitREST?: RateLimit;
-  rateLimitGraphQL?: RateLimit;
+  rateLimits?: readonly RateLimitBudget[];
 };
 
 // What the health live region says: each forge's reachability, and whether a
@@ -16,15 +19,13 @@ export function healthAnnouncement(forges: AnnouncedForge[]): string {
   return forges
     .map((f) => {
       const name = forgeLabelOf(f.forge);
-      const limited =
-        isRateLimited(f.rateLimitREST) || isRateLimited(f.rateLimitGraphQL);
+      const budgets = f.rateLimits ?? [];
+      const limited = budgets.some((b) => isRateLimited(b));
       // A spent budget outranks a low one, so the text changes at low and
       // again at spent, never on the count in between. The band is spoken
       // with it, so a drain from under 5% to under 1% is told as it happens
       // and the count inside a band is not.
-      const lows = [f.rateLimitREST, f.rateLimitGraphQL].filter(
-        (l): l is RateLimit => !!l && isRunningLow(l),
-      );
+      const lows = budgets.filter((b) => isRunningLow(b));
       const band = lows
         .map((l) => remainingBand(l))
         .filter((b): b is string => b !== null)

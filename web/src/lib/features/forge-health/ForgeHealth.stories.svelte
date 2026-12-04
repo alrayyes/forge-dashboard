@@ -31,7 +31,7 @@
       {
         forge: "github",
         reachable: true,
-        rateLimitREST: limit(5000, 4900),
+        rateLimits: [{ name: "rest", ...limit(5000, 4900) }],
       },
     ],
   }}
@@ -50,8 +50,10 @@
       {
         forge: "github",
         reachable: true,
-        rateLimitGraphQL: limit(5000, 0, 12),
-        rateLimitREST: limit(5000, 4800),
+        rateLimits: [
+          { name: "graphql", ...limit(5000, 0, 12) },
+          { name: "rest", ...limit(5000, 4800) },
+        ],
       },
     ],
   }}
@@ -71,7 +73,11 @@
   name="One budget names itself"
   args={{
     forges: [
-      { forge: "github", reachable: true, rateLimitREST: limit(5000, 800) },
+      {
+        forge: "github",
+        reachable: true,
+        rateLimits: [{ name: "rest", ...limit(5000, 800) }],
+      },
     ],
   }}
   play={async ({ canvasElement }) => {
@@ -86,7 +92,11 @@
   name="Forgejo budget uses its own short name"
   args={{
     forges: [
-      { forge: "forgejo", reachable: true, rateLimitREST: limit(1000, 150) },
+      {
+        forge: "forgejo",
+        reachable: true,
+        rateLimits: [{ name: "rest", ...limit(1000, 150) }],
+      },
     ],
   }}
   play={async ({ canvasElement }) => {
@@ -104,11 +114,16 @@
       {
         forge: "github",
         reachable: true,
-        rateLimitREST: {
-          limit: 1000,
-          remaining: 9992,
-          resetsAt: inMinutes(40),
-        },
+        rateLimits: [
+          {
+            name: "rest",
+            ...{
+              limit: 1000,
+              remaining: 9992,
+              resetsAt: inMinutes(40),
+            },
+          },
+        ],
       },
     ],
   }}
@@ -212,7 +227,7 @@
         errorKind: "unreachable",
         error: "dial tcp: i/o timeout",
         staleSince: "2026-01-01T00:00:00Z",
-        rateLimitREST: limit(5000, 0),
+        rateLimits: [{ name: "rest", ...limit(5000, 0) }],
       },
     ],
   }}
@@ -244,7 +259,7 @@
         reachable: false,
         errorKind: "rate_limited",
         error: "403",
-        rateLimitREST: limit(5000, 0),
+        rateLimits: [{ name: "rest", ...limit(5000, 0) }],
       },
     ],
   }}

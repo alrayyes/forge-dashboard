@@ -62,14 +62,14 @@ const starting = (forge: Forge) =>
     starting: true,
     staleSince: new Date(Date.now() - 10 * 60_000).toISOString(),
   });
-const limited = (forge: Forge) => ({
-  ...up(forge),
-  rateLimitREST: rateLimit(
-    5000,
-    0,
-    new Date(Date.now() + 20 * 60_000).toISOString(),
-  ),
-});
+const limited = (forge: Forge) =>
+  forgeHealth(forge, {
+    rateLimitREST: rateLimit(
+      5000,
+      0,
+      new Date(Date.now() + 20 * 60_000).toISOString(),
+    ),
+  });
 
 async function openWith(
   page: Page,

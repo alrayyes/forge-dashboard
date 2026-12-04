@@ -10,7 +10,12 @@ import { ForgeHealthBar } from './index.js';
 type Forge = {
   forge: string;
   reachable: boolean;
-  rateLimitREST?: { limit: number; remaining: number; resetsAt: string };
+  rateLimits?: {
+    name: 'rest' | 'graphql';
+    limit: number;
+    remaining: number;
+    resetsAt: string;
+  }[];
 };
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -55,11 +60,14 @@ afterEach(() => {
 const github = (remaining: number): Forge => ({
   forge: 'github',
   reachable: true,
-  rateLimitREST: {
-    limit: 5000,
-    remaining,
-    resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
-  },
+  rateLimits: [
+    {
+      name: 'rest',
+      limit: 5000,
+      remaining,
+      resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+    },
+  ],
 });
 
 test('draws the chips and, after them, an empty polite region', () => {

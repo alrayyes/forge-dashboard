@@ -5,12 +5,33 @@
 // that touches elements.
 
 import type { Schema } from './data/api.js';
-import { rateLimitDocsUrlOf, rateLimitModelOf } from './forges';
 import { formatTime } from './time.svelte';
 
 // The budget as the server reports it: the numbers only. How worried to be
 // about them is graded by rateLimitSeverity below (#2929).
 export type RateLimit = Schema<'RateLimit'>;
+
+// One of a forge's named budgets, as the server lists them in `rateLimits`.
+export type RateLimitBudget = Schema<'RateLimitBudget'>;
+
+// A forge's budget of that name, if it reported one. The list holds only what
+// the forge reported, so a missing one is undefined, never an empty budget.
+export function budgetNamed(
+  forge: { rateLimits?: readonly RateLimitBudget[] },
+  name: RateLimitBudget['name'],
+): RateLimitBudget | undefined {
+  return forge.rateLimits?.find((b) => b.name === name);
+}
+
+const BUDGET_LABELS: Record<RateLimitBudget['name'], string> = {
+  graphql: 'GraphQL',
+  rest: 'REST',
+};
+
+// How the page words a budget's identifier.
+export function budgetLabel(name: RateLimitBudget['name']): string {
+  return BUDGET_LABELS[name];
+}
 
 export type RateLimitSeverity = 'ok' | 'warning' | 'low' | 'exceeded';
 
@@ -131,18 +152,18 @@ export function msUntilReset(
   return at - now + 250;
 }
 
-// What the "Why?" under a read-only banner says (#735). A forge that counts
-// requests itself (two allowances, per the server's rateLimitModel) says so
-// and links to the rules the forge publishes (rateLimitDocsUrl), if any; any
-// other limit comes from a proxy in front of the forge, with nothing to link to.
+// What the "Why?" under a read-only banner says (#735). A budget with a help
+// link is one the forge counts itself, so the text says so and links to the
+// forge's rules; one without comes from a proxy in front of the forge, with
+// nothing to link to. Both come from the server's budget, not the forge's name.
 export function rateLimitWhy(
-  forge: string,
   label: string,
+  helpUrl: string | undefined,
 ): { text: string; docsUrl: string | null } {
-  if (rateLimitModelOf(forge) === 'graphql_and_rest') {
+  if (helpUrl) {
     return {
       text: `${label} gives each token a request budget for every hour, and everything using that token spends it, this dashboard included. When it runs out ${label} refuses requests until the reset time, so this is the forge's limit and not a fault in the dashboard. The dashboard stops asking until then so it doesn't use up what comes back.`,
-      docsUrl: rateLimitDocsUrlOf(forge) || null,
+      docsUrl: helpUrl,
     };
   }
   return {

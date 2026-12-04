@@ -15,6 +15,7 @@
     type StartingHealth,
   } from "#lib/forge-starting.js";
   import {
+    budgetLabel,
     budgetText,
     isRateLimited,
     showsOnOverview,
@@ -22,12 +23,7 @@
   import type { Schema } from "#lib/data/api.js";
 
   type Forge = StartingHealth &
-    Partial<
-      Pick<
-        Schema<"ForgeHealth">,
-        "error" | "rateLimitREST" | "rateLimitGraphQL"
-      >
-    >;
+    Partial<Pick<Schema<"ForgeHealth">, "error" | "rateLimits">>;
 
   let {
     forges,
@@ -58,17 +54,16 @@
     (f.errorKind && ERROR_HEADLINES[f.errorKind]) ||
     `Something went wrong talking to ${name(f)}.`;
   const limited = (f: Forge) =>
-    isRateLimited(f.rateLimitREST) || isRateLimited(f.rateLimitGraphQL);
+    (f.rateLimits ?? []).some((b) => isRateLimited(b));
   const budgets = (f: Forge) =>
-    (
-      [
-        ["GraphQL", f.rateLimitGraphQL],
-        ["REST", f.rateLimitREST],
-      ] as const
-    )
-      .filter(([, b]) => b && showsOnOverview(b))
-      .map(([kind, b]) =>
-        budgetText(`${ownOf(SHORT_LABELS, f.forge) || f.forge} ${kind}`, b!),
+    [...(f.rateLimits ?? [])]
+      .sort((a, b) => budgetLabel(a.name).localeCompare(budgetLabel(b.name)))
+      .filter((b) => showsOnOverview(b))
+      .map((b) =>
+        budgetText(
+          `${ownOf(SHORT_LABELS, f.forge) || f.forge} ${budgetLabel(b.name)}`,
+          b,
+        ),
       );
   // An unreachable forge is the banner's: no chip, no age line, no cause line.
   // One that is rate limited as well has no unreachable banner, so it keeps all

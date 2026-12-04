@@ -12,10 +12,12 @@ const now = Date.parse('2030-01-01T12:00:00Z');
 const soon = '2030-01-01T12:10:00Z';
 const later = '2030-01-01T12:30:00Z';
 const past = '2030-01-01T11:50:00Z';
+const helpUrl = 'https://docs.example/rate-limits';
 const budget = (remaining: number, resetsAt = soon) => ({
   limit: 5000,
   remaining,
   resetsAt,
+  helpUrl,
 });
 const fmt = { time: (iso: string) => `T(${iso})`, now };
 
@@ -28,7 +30,7 @@ describe('computeRateLimitAlerts', () => {
   test('a forge with budget to spare has none', () => {
     expect(
       computeRateLimitAlerts(
-        [{ forge: 'github', rateLimitREST: budget(4000) }],
+        [{ forge: 'github', rateLimits: [{ name: 'rest', ...budget(4000) }] }],
         now,
       ),
     ).toEqual([]);
@@ -40,8 +42,10 @@ describe('computeRateLimitAlerts', () => {
         [
           {
             forge: 'github',
-            rateLimitREST: budget(0, later),
-            rateLimitGraphQL: budget(0),
+            rateLimits: [
+              { name: 'rest', ...budget(0, later) },
+              { name: 'graphql', ...budget(0) },
+            ],
           },
         ],
         now,
@@ -54,6 +58,7 @@ describe('computeRateLimitAlerts', () => {
         rest: true,
         graphql: true,
         resetsAt: later,
+        helpUrl,
       },
     ]);
   });
@@ -61,7 +66,7 @@ describe('computeRateLimitAlerts', () => {
   test('a forge with no GraphQL budget has nothing there to keep working', () => {
     expect(
       computeRateLimitAlerts(
-        [{ forge: 'forgejo', rateLimitREST: budget(0) }],
+        [{ forge: 'forgejo', rateLimits: [{ name: 'rest', ...budget(0) }] }],
         now,
       ),
     ).toMatchObject([{ kind: 'readonly', rest: true, graphql: true }]);
@@ -70,7 +75,12 @@ describe('computeRateLimitAlerts', () => {
   test('a spent budget past its reset is no alert', () => {
     expect(
       computeRateLimitAlerts(
-        [{ forge: 'github', rateLimitREST: budget(0, past) }],
+        [
+          {
+            forge: 'github',
+            rateLimits: [{ name: 'rest', ...budget(0, past) }],
+          },
+        ],
         now,
       ),
     ).toEqual([]);
@@ -82,8 +92,10 @@ describe('computeRateLimitAlerts', () => {
         [
           {
             forge: 'github',
-            rateLimitREST: budget(0),
-            rateLimitGraphQL: budget(200),
+            rateLimits: [
+              { name: 'rest', ...budget(0) },
+              { name: 'graphql', ...budget(200) },
+            ],
           },
         ],
         now,
@@ -105,8 +117,10 @@ describe('rateLimitRows', () => {
   test('both budgets spent', () => {
     const [row] = rows({
       forge: 'github',
-      rateLimitREST: budget(0),
-      rateLimitGraphQL: budget(0),
+      rateLimits: [
+        { name: 'rest', ...budget(0) },
+        { name: 'graphql', ...budget(0) },
+      ],
     });
     expect(row.low).toBe(false);
     expect(row.label).toBe(
@@ -115,6 +129,7 @@ describe('rateLimitRows', () => {
     expect(row.timer).toBe('resets in 10m 0s');
     expect(row.why?.summaryLabel).toBe("Why? About GitHub's rate limit");
     expect(row.why?.text).toStartWith('GitHub gives each token');
+    expect(row.why?.docs?.url).toBe(helpUrl);
     expect(row.why?.docs?.text).toBe(
       "GitHub's rate limit rules (opens in a new tab)",
     );
@@ -123,8 +138,10 @@ describe('rateLimitRows', () => {
   test('only REST spent', () => {
     const [row] = rows({
       forge: 'github',
-      rateLimitREST: budget(0),
-      rateLimitGraphQL: budget(4000),
+      rateLimits: [
+        { name: 'rest', ...budget(0) },
+        { name: 'graphql', ...budget(4000) },
+      ],
     });
     expect(row.label).toBe(
       `GitHub's REST budget is spent. Merge, Update branch, rebase and Close are unavailable until T(${soon}). Enable auto-merge still works.`,
@@ -134,8 +151,10 @@ describe('rateLimitRows', () => {
   test('only GraphQL spent', () => {
     const [row] = rows({
       forge: 'github',
-      rateLimitREST: budget(4000),
-      rateLimitGraphQL: budget(0),
+      rateLimits: [
+        { name: 'rest', ...budget(4000) },
+        { name: 'graphql', ...budget(0) },
+      ],
     });
     expect(row.label).toBe(
       `GitHub's GraphQL budget is spent. Enable auto-merge is unavailable until T(${soon}); everything else works.`,
@@ -143,7 +162,10 @@ describe('rateLimitRows', () => {
   });
 
   test('running low says the band, counts what is left and offers no Why?', () => {
-    const [row] = rows({ forge: 'github', rateLimitREST: budget(200) });
+    const [row] = rows({
+      forge: 'github',
+      rateLimits: [{ name: 'rest', ...budget(200) }],
+    });
     expect(row.low).toBe(true);
     expect(row.label).toBe(
       `Rate limit running low — GitHub REST, under 5% left, resets at T(${soon})`,
@@ -156,7 +178,7 @@ describe('rateLimitRows', () => {
 
   test('the countdown drops the minutes, and then gives up counting', () => {
     const alerts = computeRateLimitAlerts(
-      [{ forge: 'github', rateLimitREST: budget(0) }],
+      [{ forge: 'github', rateLimits: [{ name: 'rest', ...budget(0) }] }],
       now,
     );
     const at = (when: number) =>
@@ -165,9 +187,12 @@ describe('rateLimitRows', () => {
     expect(at(Date.parse(soon))).toBe('resets any moment');
   });
 
-  test('a forge that counts no requests itself links no rules', () => {
+  test('a budget with no help link links no rules', () => {
     registerForgeCapabilities([{ forge: 'gitea' }]);
-    const [row] = rows({ forge: 'gitea', rateLimitREST: budget(0) });
+    const [row] = rows({
+      forge: 'gitea',
+      rateLimits: [{ name: 'rest', ...budget(0), helpUrl: undefined }],
+    });
     expect(row.why?.text).toContain('a proxy in front of it does');
     expect(row.why?.docs).toBeNull();
   });
@@ -177,7 +202,12 @@ describe('rateLimitNews', () => {
   const news = (remaining: number) =>
     rateLimitNews(
       computeRateLimitAlerts(
-        [{ forge: 'github', rateLimitREST: budget(remaining) }],
+        [
+          {
+            forge: 'github',
+            rateLimits: [{ name: 'rest', ...budget(remaining) }],
+          },
+        ],
         now,
       ),
     );

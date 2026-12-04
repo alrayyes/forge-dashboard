@@ -1,7 +1,8 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 const {
+  budgetNamed,
   isRateLimited,
   isRunningLow,
   rateLimitResetText,
@@ -9,9 +10,6 @@ const {
   rateLimitWhy,
   showsOnOverview,
 } = await import('./rate-limit');
-const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-  './forges'
-);
 
 const now = Date.parse('2030-01-01T12:00:00Z');
 const future = '2030-01-01T12:10:00Z';
@@ -122,79 +120,43 @@ describe('showsOnOverview', () => {
 });
 
 describe('rateLimitWhy', () => {
-  afterEach(resetForgeCapabilities);
+  test('a budget with a help link says the forge counts requests and links to it', () => {
+    const why = rateLimitWhy('GitHub', 'https://docs.github.example/limits');
 
-  test('a forge with its own request budget says so and links to its rules', () => {
-    const why = rateLimitWhy('github', 'GitHub');
-
-    expect(why.text).toContain('gives each token a request budget');
-    expect(why.docsUrl).toContain('docs.github.com');
+    expect(why.text).toContain('GitHub gives each token a request budget');
+    expect(why.text).toContain('refuses requests until the reset time');
+    expect(why.text).not.toContain('proxy');
+    expect(why.docsUrl).toBe('https://docs.github.example/limits');
   });
 
-  test('a forge behind a proxy blames the proxy and links nowhere', () => {
-    const why = rateLimitWhy('forgejo', 'Forgejo');
+  test('a budget with no help link blames the proxy and links nowhere', () => {
+    const why = rateLimitWhy('Forgejo', undefined);
 
+    expect(why.text).toContain('Forgejo itself');
     expect(why.text).toContain('a proxy in front of it does');
     expect(why.docsUrl).toBeNull();
   });
+});
 
-  test('a third forge follows its rate limit model, not its name', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'graphql_and_rest' } },
-      { forge: 'plain', capabilities: { rateLimitModel: 'rest' } },
-    ]);
+describe('budgetNamed', () => {
+  const rest = {
+    name: 'rest' as const,
+    limit: 10,
+    remaining: 1,
+    resetsAt: future,
+  };
+  const graphql = { ...rest, name: 'graphql' as const };
 
-    expect(rateLimitWhy('gitea', 'Gitea').text).toContain(
-      'gives each token a request budget',
-    );
-    expect(rateLimitWhy('plain', 'Plain').docsUrl).toBeNull();
-  });
-
-  test('a forge with the same model takes its docs link from its own data', () => {
-    registerForgeCapabilities([
-      {
-        forge: 'gitea',
-        capabilities: {
-          rateLimitModel: 'graphql_and_rest',
-          rateLimitDocsUrl: 'https://docs.gitea.example/rate-limits',
-        },
-      },
-    ]);
-
-    expect(rateLimitWhy('gitea', 'Gitea').docsUrl).toBe(
-      'https://docs.gitea.example/rate-limits',
+  test('finds a budget by name, in whatever order the list is', () => {
+    expect(budgetNamed({ rateLimits: [graphql, rest] }, 'rest')).toBe(rest);
+    expect(budgetNamed({ rateLimits: [graphql, rest] }, 'graphql')).toBe(
+      graphql,
     );
   });
 
-  test('a forge with the same model and no docs shows no link, not GitHub’s', () => {
-    registerForgeCapabilities([
-      {
-        forge: 'gitea',
-        capabilities: {
-          rateLimitModel: 'graphql_and_rest',
-          rateLimitDocsUrl: '',
-        },
-      },
-    ]);
-
-    expect(rateLimitWhy('gitea', 'Gitea').docsUrl).toBeNull();
-  });
-
-  test('the wording names the forge by the label it is given', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'graphql_and_rest' } },
-    ]);
-
-    const text = rateLimitWhy('gitea', 'Gitea').text;
-
-    expect(text).toContain('Gitea gives each token a request budget');
-    expect(text).toContain('refuses requests until the reset time');
-    expect(text).not.toContain('GitHub');
-    expect(rateLimitWhy('plain', 'Plain').text).toContain('Plain itself');
-  });
-
-  test('a forge nobody described gets the proxy wording', () => {
-    expect(rateLimitWhy('nowhere', 'Nowhere').docsUrl).toBeNull();
+  test('is undefined when the forge reported no such budget, or none', () => {
+    expect(budgetNamed({ rateLimits: [rest] }, 'graphql')).toBeUndefined();
+    expect(budgetNamed({}, 'rest')).toBeUndefined();
   });
 });
 
