@@ -117,6 +117,16 @@ loses. Before a rule moves, check that no later rule of its specificity matches
 the same element and sets the same property. The Repository cell's rules had
 none.
 
+### The details dialog
+
+It splits into `features/details`: header, description, comments and image
+viewer, one part to a pull request. The image viewer goes first, as it shares no
+state with the rest. The dialog catches a plain click on an embedded image and
+hands the link to the viewer, which owns its own `<dialog>`, the image it shows
+and the focus it gives back on close; the dialog calls its `close` when it
+closes itself, as the viewer must not outlive it. A modified click keeps the
+link's own behaviour. The styles move with the markup.
+
 ### Banners and forge health
 
 They move into `features/forge-health`, one part to a pull request. The

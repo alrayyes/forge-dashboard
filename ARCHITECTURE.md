@@ -84,6 +84,12 @@ One Go binary serves all of it. `web/` builds to static files that
   bounds a pattern's cost and matches a title against it. `filters.ts` is being
   split by job into this folder and still re-exports it. The rest of the bar's
   controls are still the page's.
+- **The dialog that shows an item's details** is `web/src/lib/PullRequestDetailsDialog.svelte`,
+  moving piece by piece into `web/src/lib/features/details/`. The image viewer
+  is the first out: `ImageViewer.svelte` owns its own `<dialog>`, the image it
+  shows and where focus goes back to. The dialog catches a plain click on an
+  embedded image (`imageOpener` in `image-viewer.ts` says which link counts) and
+  calls its `show`, and calls its `close` when it closes itself.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
