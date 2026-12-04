@@ -49,8 +49,7 @@ One Go binary serves all of it. `web/` builds to static files that
   spells an issue reference, its label, which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
-  it has none), and `reportsRepoPermissions`, still sent but deprecated; the
-  page no longer reads it, and (server-side only, not in the
+  it has none), and (server-side only, not in the
   API) whether its check results arrive by webhook, whether a `@dependabot`
   comment does anything, how its bot logins are spelled and which bot profile
   pages exist, so
@@ -68,9 +67,10 @@ One Go binary serves all of it. `web/` builds to static files that
   The request budgets are also answered per forge: each forge's health carries
   `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
   remaining, reset time and the forge's help link, worked out by
-  `dashboard.RateLimitBudgets` when the health is marshalled, so a client
-  needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
-  deprecated, until the page stops reading them.
+  `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
+  only that list, not `rateLimitModel` or the capability's docs link.
+  `rateLimitGraphQL` and `rateLimitREST` stay in the API, deprecated, until a
+  later change removes them.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
@@ -83,10 +83,11 @@ One Go binary serves all of it. `web/` builds to static files that
   server's image checks stay as they are.
 - **A pull request says whether a run waits for approval** as
   `runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`,
-  `dashboard.ApprovalWait`), read from the forge's rollup for the head
-  commit. `unknown` is sent when the rollup was of an earlier commit or was
-  not read, and is never `not_waiting`; Forgejo, which has no held runs, says
-  `not_waiting`. The page reads it, not a capability flag.
+  `dashboard.ApprovalWait`), read from the forge's rollup for the head commit.
+  `unknown` is sent when the rollup was of an earlier commit or was not read,
+  and is never `not_waiting`; Forgejo, which has no held runs, says
+  `not_waiting`. The page reads it through one tolerant parser, not a
+  capability flag.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its

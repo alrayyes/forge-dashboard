@@ -117,7 +117,9 @@ dashboard asks the repository's Actions runs for the head commit once, and a
 held run sets it too, with `ci` failing instead of pending. It can be true
 while `ci` is pending or failing for another reason. A third-party check that
 concludes `action_required` counts too. Forgejo and the unauthenticated fallback
-always report false.
+always report false. The page reads `runAwaitingApproval` (`waiting`,
+`not_waiting` or `unknown`) instead, which says `unknown` where this field can
+only say false; `awaitingWorkflowApproval` stays on the API for now.
 
 The **Conflicting** pill keeps the pull requests with a merge conflict, so
 they can be fixed in one pass. It reads the `mergeStatus` of each pull request,
