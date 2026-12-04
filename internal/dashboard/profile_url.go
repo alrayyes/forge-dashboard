@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -55,4 +56,17 @@ func profileURLFor(c ForgeCapabilities, base, login string) string {
 	}
 
 	return base + "/" + url.PathEscape(login)
+}
+
+// PullRequestURL is a pull request's web address on base (a WebBase): the
+// forge's own path segment between the repository and the number. Empty when
+// it can't be told (no base, no number, or a forge this build has no entry
+// for), which a caller sends as unknown, never as a guess.
+func PullRequestURL(forge Forge, base, fullName string, number int) string {
+	c, known := CapabilitiesOf(forge)
+	if !known || base == "" || fullName == "" || number <= 0 || c.PullRequestPathSegment == "" {
+		return ""
+	}
+
+	return base + "/" + fullName + "/" + c.PullRequestPathSegment + "/" + strconv.Itoa(number)
 }

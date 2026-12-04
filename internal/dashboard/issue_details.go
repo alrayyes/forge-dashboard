@@ -49,6 +49,9 @@ type IssuePullRequest struct {
 	State ReferencedState `json:"state"`
 	// Author is nil for a deleted account.
 	Author *Person `json:"author"`
+	// URL is the pull request's web address, set by the API layer. Empty when
+	// the forge's web base is unknown, and then left out of the response.
+	URL string `json:"url,omitempty"`
 }
 
 // ReferenceDirection says which way a reference points, seen from the item

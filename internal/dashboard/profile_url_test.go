@@ -76,3 +76,30 @@ func TestProfileURL(t *testing.T) {
 		})
 	}
 }
+
+func TestPullRequestURL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		forge    dashboard.Forge
+		base     string
+		fullName string
+		number   int
+		want     string
+	}{
+		{"github", dashboard.ForgeGitHub, "https://github.com", "alrayyes/app", 7, "https://github.com/alrayyes/app/pull/7"},
+		{"forgejo", dashboard.ForgeForgejo, "https://git.example.org", "team/app", 12, "https://git.example.org/team/app/pulls/12"},
+		{"a forgejo under a path prefix", dashboard.ForgeForgejo, "https://host.example.org/forgejo", "team/app", 3, "https://host.example.org/forgejo/team/app/pulls/3"},
+		{"no base is unknown", dashboard.ForgeGitHub, "", "alrayyes/app", 7, ""},
+		{"a forge with no entry is unknown", dashboard.Forge("nope"), "https://x.example", "a/b", 1, ""},
+		{"no number is unknown", dashboard.ForgeGitHub, "https://github.com", "alrayyes/app", 0, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tc.want, dashboard.PullRequestURL(tc.forge, tc.base, tc.fullName, tc.number))
+		})
+	}
+}

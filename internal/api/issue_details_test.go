@@ -361,6 +361,57 @@ func TestIssueDetails_APullRequestAuthorCarriesTheirProfileURL(t *testing.T) {
 	assert.Equal(t, "https://git.example.org/demo-a", body.PullRequest.Author["url"])
 }
 
+// A pull request found through a reference carries its own web address, so
+// the page needs no forge's path segment. Where the board holds no item of the
+// forge the address is unknown and left out, never guessed.
+func TestIssueDetails_APullRequestCarriesItsWebURL(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		issues []dashboard.Issue
+		want   any
+	}{
+		{"the board knows the forge's web address", []dashboard.Issue{{
+			Forge: dashboard.ForgeForgejo, Repo: "team/app", Number: 9,
+			URL: "https://git.example.org/team/app/issues/9",
+		}}, "https://git.example.org/team/app/pulls/5"},
+		{"the board knows nothing, so it is unknown", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			details := sampleIssueDetails()
+			details.Kind = dashboard.ItemKindPullRequest
+			details.PullRequest = &dashboard.IssuePullRequest{Title: "Add structured logging", State: dashboard.ReferencedStateOpen}
+			source := &fakeIssueDetailerSource{forge: dashboard.ForgeForgejo, issues: tc.issues, details: details}
+			srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+			if len(tc.issues) > 0 {
+				require.Eventually(t, func() bool {
+					issues, _ := fetchDashboard(t, srvURL, sessionCookie)["issues"].([]any)
+
+					return len(issues) == 1
+				}, pollBudget, 10*time.Millisecond)
+			}
+
+			resp := getIssueDetails(t, srvURL, sessionCookie, "forgejo", "team/app", 5)
+			defer func() { _ = resp.Body.Close() }()
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body struct {
+				PullRequest map[string]any `json:"pullRequest"`
+			}
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+			if tc.want == nil {
+				assert.NotContains(t, body.PullRequest, "url")
+
+				return
+			}
+			assert.Equal(t, tc.want, body.PullRequest["url"])
+		})
+	}
+}
+
 // The page picks its dialog from kind, so a response without one is a broken
 // contract: the spec must keep it required, with exactly these two values.
 func TestContract_IssueDetailsKindIsRequired(t *testing.T) {
