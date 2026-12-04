@@ -3,6 +3,7 @@ package forgejo
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -23,6 +24,9 @@ var issueActions = []string{
 // webhookBody holds the keys that tell one kind of delivery from another.
 type webhookBody struct {
 	Action      string    `json:"action"`
+	Ref         string    `json:"ref"`
+	Before      string    `json:"before"`
+	After       string    `json:"after"`
 	Release     *struct{} `json:"release"`
 	PullRequest *struct {
 		Number int   `json:"number"`
@@ -56,9 +60,10 @@ func (p *webhookBody) issueNumber() int {
 	return p.Issue.Number
 }
 
-// WebhookChange reads what a release, pull request, issue, review or comment
-// delivery moved, and reports false for every other delivery. A Forgejo row
-// shows no release, so that one moved nothing. The kind comes from the body's
+// WebhookChange reads what a release, push, pull request, issue, review or
+// comment delivery moved, and reports false for every other delivery. A Forgejo
+// row shows no release, so that one moved nothing; a push names the branch that
+// moved and where it points. The kind comes from the body's
 // own keys: the signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
@@ -70,6 +75,12 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var number int
 	switch {
 	case p.Release != nil:
+		return c, true
+	case p.Ref != "" && p.Before != "" && p.After != "":
+		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
+			c.Facts = append(c.Facts, dashboard.PushFact(dashboard.ForgeForgejo, c.Repo, branch, p.Before, p.After))
+		}
+
 		return c, true
 	case p.Review != nil:
 		kind, number = dashboard.FactReview, p.pullRequestNumber()

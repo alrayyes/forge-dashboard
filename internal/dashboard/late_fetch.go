@@ -190,6 +190,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.applyBotRequests(eff.asRead, f.seq, eff.covers)
 	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
 	a.board = next
+	a.recordComparisons(eff.compared)
 
 	return previous, next.snap, true
 }

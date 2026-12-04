@@ -83,7 +83,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
-		push     = "refetched push"
+		push     = "translated push"
 		changed  = "translated pullRequestChanged"
 		closed   = "translated pullRequestClosed,pullRequestMerged"
 		reopened = "translated pullRequestReopened"
@@ -214,11 +214,13 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 	})
 }
 
-// translatedSubject is the keys a pull request, issue, review or comment
-// delivery names its subject by.
+// translatedSubject is the keys a push, pull request, issue, review or
+// comment delivery names its subject by.
 func translatedSubject(h dashboard.EventHandling) string {
 	has := func(kind dashboard.FactKind) bool { return slices.Contains(h.Reaches, kind) }
 	switch {
+	case has(dashboard.FactPush):
+		return `"ref":"refs/heads/main","before":"a","after":"b"`
 	case has(dashboard.FactReview):
 		return `"review":{},"pull_request":{"number":1}`
 	case has(dashboard.FactComment):
