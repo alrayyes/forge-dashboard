@@ -81,6 +81,12 @@ One Go binary serves all of it. `web/` builds to static files that
   also sends one for a release, an advisory alert, a branch rule, a ruleset and
   a repository change: each names the rows it reaches and shows nothing, and the
   refetch still happens.
+  Both also translate a push into a fact that names the commit the branch now
+  points at. It sets no row: the tip is remembered, and compared with the next
+  complete read that began after it, with every agreement and difference
+  counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
+  until that record has proven it, and the fetch a push causes happens as
+  before.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
