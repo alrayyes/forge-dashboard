@@ -6743,7 +6743,7 @@ components:
         ignoredTitlesSet:
           $ref: "#/components/schemas/Dashboard/properties/ignoredTitlesSet"
         navCounts:
-          $ref: "#/components/schemas/Dashboard/properties/navCounts"
+          $ref: "#/components/schemas/NavCounts"
         repos:
           $ref: "#/components/schemas/Dashboard/properties/repos"
         webhookOriginProblem:
@@ -6751,7 +6751,7 @@ components:
         hiddenDrafts:
           $ref: "#/components/schemas/Dashboard/properties/hiddenDrafts"
         hiddenDraftsByPage:
-          $ref: "#/components/schemas/Dashboard/properties/hiddenDraftsByPage"
+          $ref: "#/components/schemas/HiddenDraftCounts"
         hiddenPullRequests:
           $ref: "#/components/schemas/Dashboard/properties/hiddenPullRequests"
         autoMerged:
