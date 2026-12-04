@@ -16,9 +16,6 @@ import {
   refsChoiceShort,
   showBlockedChip,
 } from './data/row-matching.js';
-// The Issues page's "Hide titles matching (regex)" rule lives in the filters
-// feature (#5182). Re-exported so callers of this file are unchanged.
-import { titleRuleHides } from './features/filters/index.js';
 
 export {
   compileTitleRule,
@@ -38,145 +35,47 @@ export {
   showBlockedChip,
 };
 
-export interface SharedFilterState {
-  shared: Record<string, string>;
-  pr: Record<string, string>;
-  issue: Record<string, string>;
-  // How the pull request list is shown rather than what it's filtered
-  // by (#710): sort ('' = last activity, the server's own order) and
-  // paused ('1' = hold live updates). Kept apart from shared/pr/issue so
-  // "Clear filters" never resets them.
-  view: Record<string, string>;
-  // The Branches page's status, forge, advisories and search (#1620). Optional so a
-  // state built without it, or a saved copy from before it existed, still
-  // reads as "nothing set".
-  branches?: Record<string, string>;
-}
+// The Issues page's "Hide titles matching (regex)" rule, the state's shape and
+// the quick filter pills with their groups live in the filters feature (#5182).
+// Re-exported so callers of this file are unchanged.
+import {
+  activePill,
+  effectiveForge,
+  effectivePill,
+  PILL_GROUP_LABELS,
+  PILL_GROUP_NAMES,
+  PILL_GROUPS,
+  PILL_LABELS,
+  type PillGroup,
+  pillGroupOf,
+  pillLabel,
+  QUICK_FILTERS,
+  type QuickFilter,
+  type SharedFilterState,
+  setPill,
+  titleRuleHides,
+} from './features/filters/index.js';
 
-// The pull-request-only quick filter pills (#678). Each belongs to one of the
-// PILL_GROUPS below and is stored under that group's key (#3734).
-export const QUICK_FILTERS = [
-  'failing',
-  'running',
-  'passing',
-  'cancelled',
-  'no-checks',
-  'ready',
-  'needs-review',
-  'review-requested',
-  'conflicting',
-  'out-of-date',
-  'behind-base',
-] as const;
-export type QuickFilter = (typeof QUICK_FILTERS)[number];
-
-// The pill groups (#3734): independent single-choice groups, each with an
-// "All", combined with AND. Forge lives in shared.forge, the others under
-// their own pr key. Review is apart from Merge because Ready and the review
-// states overlap with merge state, so one group would bring back the choice of
-// only one.
-export const PILL_GROUPS = {
-  // The forges the server reports (forges.ts), read when asked: a forge added
-  // server-side is a pill without a change here (#3978).
-  get forge(): readonly string[] {
-    return forgeIds();
-  },
-  ci: ['failing', 'running', 'passing', 'cancelled', 'no-checks'],
-  merge: ['conflicting', 'out-of-date', 'behind-base'],
-  review: ['ready', 'needs-review', 'review-requested'],
-} as const;
-export type PillGroup = keyof typeof PILL_GROUPS;
-export const PILL_GROUP_NAMES = Object.keys(PILL_GROUPS) as PillGroup[];
-export const PILL_GROUP_LABELS: Record<PillGroup, string> = {
-  forge: 'Forge',
-  ci: 'CI',
-  merge: 'Merge',
-  review: 'Review',
+export {
+  activePill,
+  effectiveForge,
+  effectivePill,
+  PILL_GROUP_LABELS,
+  PILL_GROUP_NAMES,
+  PILL_GROUPS,
+  PILL_LABELS,
+  type PillGroup,
+  pillGroupOf,
+  pillLabel,
+  QUICK_FILTERS,
+  type QuickFilter,
+  type SharedFilterState,
+  setPill,
 };
-// The text on a fixed pill. A forge pill's text is the forge's own label.
-export const PILL_LABELS: Record<string, string> = {
-  failing: 'Failing',
-  running: 'Running',
-  passing: 'Passing',
-  cancelled: 'Cancelled',
-  'no-checks': 'No checks',
-  conflicting: 'Conflicting',
-  'out-of-date': 'Out of date',
-  'behind-base': 'behind the base branch',
-  ready: 'Ready',
-  'needs-review': 'Needs review',
-  'review-requested': 'Review requested',
-};
-
-// The text on a pill, and after the group name in its active-filter chip: a
-// forge's label from forges.ts, else the fixed pill's, else the name itself.
-export function pillLabel(pill: string): string {
-  return ownOf(FORGE_LABELS, pill) ?? ownOf(PILL_LABELS, pill) ?? pill;
-}
-
-// The group a pill is in; 'all' and unknown names have none, read as forge
-// for a lookup that must return something.
-export function pillGroupOf(pill: string): PillGroup {
-  for (const group of PILL_GROUP_NAMES)
-    if ((PILL_GROUPS[group] as readonly string[]).includes(pill)) return group;
-  return 'forge';
-}
-
-// The pick of one group, or '' for none. Forge is shared with the other pages;
-// the rest are this board's own.
-function pillStore(state: SharedFilterState, group: PillGroup) {
-  return group === 'forge' ? state.shared : state.pr;
-}
-
-// The pill that's active in a group, else "all". A value saved for a pill that
-// is gone (Bot PRs, #1192) or that belongs to another group matches nothing,
-// so it doesn't count as active either.
-export function activePill(state: SharedFilterState, group: PillGroup): string {
-  const value = pillStore(state, group)[group];
-  if (value && (PILL_GROUPS[group] as readonly string[]).includes(value))
-    return value;
-  return 'all';
-}
-
-// The forge pick in effect: a saved pick no forge pill offers reads as All,
-// the way activePill reads it, so every reader of the pick agrees (#4167,
-// #4171).
-export function effectiveForge(pick: string | undefined): string {
-  return pick && (PILL_GROUPS.forge as readonly string[]).includes(pick)
-    ? pick
-    : '';
-}
-
-// The pill in effect on a page. The issues page ignores the pull-request-only
-// groups (#827), so only the forge group is in effect there.
-export function effectivePill(
-  state: SharedFilterState,
-  group: PillGroup,
-  isIssues: boolean,
-): string {
-  if (isIssues && group !== 'forge') return 'all';
-  return activePill(state, group);
-}
-
-// Activates one pill in its group, or 'all' to clear the group; the other
-// groups are left as they are. Mutated, not replaced: board closures hold
-// these exact objects. Set to '' rather than deleted, so a merge of the
-// server's copy over a stale cookie still clears the old pick.
-export function setPill(
-  state: SharedFilterState,
-  group: PillGroup,
-  pill: string,
-): void {
-  pillStore(state, group)[group] = (
-    PILL_GROUPS[group] as readonly string[]
-  ).includes(pill)
-    ? pill
-    : '';
-}
 
 import type { Retyped, Schema } from './data/api.js';
 import type { paths } from './data/api-schema.js';
-import { FORGE_LABELS, forgeIds, forgeLabelOf, ownOf } from './forges';
+import { FORGE_LABELS, forgeLabelOf } from './forges';
 import {
   carriesAny,
   joinLabels,
