@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.164.0](https://github.com/alrayyes/forge-dashboard/compare/v9.163.0...v9.164.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send whether a pull request's run waits for approval ([#5731](https://github.com/alrayyes/forge-dashboard/issues/5731)) ([93ac2af](https://github.com/alrayyes/forge-dashboard/commit/93ac2afadfb6896a8b60529e8d3912306da52e3d))
+
 ## [9.163.0](https://github.com/alrayyes/forge-dashboard/compare/v9.162.0...v9.163.0) (2026-12-04)
 
 
