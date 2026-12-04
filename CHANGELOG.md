@@ -1,12 +1,5 @@
 # Changelog
 
-## [9.167.1](https://github.com/alrayyes/forge-dashboard/compare/v9.167.0...v9.167.1) (2026-12-04)
-
-
-### Bug Fixes
-
-* **web:** say a stacked pull request's dependency once and set stacks apart ([#5749](https://github.com/alrayyes/forge-dashboard/issues/5749)) ([756b248](https://github.com/alrayyes/forge-dashboard/commit/756b248e1008d027da656c976f435a82d6ea4a3e))
-
 ## [9.167.0](https://github.com/alrayyes/forge-dashboard/compare/v9.166.0...v9.167.0) (2026-12-04)
 
 

@@ -54,7 +54,13 @@ const (
 	// ActionNotReopenable: the forge won't reopen a closed pull request,
 	// usually because its head branch was deleted or rewritten since.
 	ActionNotReopenable ActionCode = "not_reopenable"
-	ActionUnknown       ActionCode = "unknown"
+	// ActionDependabotUnavailable: the forge's credential can't send
+	// Dependabot commands (a GitHub App with no personal token saved).
+	ActionDependabotUnavailable ActionCode = "dependabot_unavailable"
+	// ActionRerunUnsupported: the forge has no route to rerun checks (a
+	// Forgejo older than version 17).
+	ActionRerunUnsupported ActionCode = "rerun_unsupported"
+	ActionUnknown          ActionCode = "unknown"
 )
 
 // ActionRefusal is the classified outcome of a refused action. Message is

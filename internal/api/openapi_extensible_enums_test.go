@@ -26,7 +26,7 @@ var (
 	knownBlockedCodes = []string{
 		"already_up_to_date", "conflict", "not_mergeable", "checks_pending",
 		"checks_failing", "behind", "blocked_by_protection", "stacked", "already_requested",
-		"forge_unreachable", "status_unknown",
+		"forge_unreachable", "status_unknown", "dependabot_unavailable", "rerun_unsupported",
 	}
 )
 
@@ -38,7 +38,7 @@ var knownActionErrorCodes = []string{
 	"auto_merge_not_allowed", "ready_to_merge", "permission", "rate_limited",
 	"forge_error", "forge_unreachable", "status_unknown", "not_rate_limited",
 	"not_open", "not_reopenable", "label_missing", "stacked", "already_requested",
-	"unknown",
+	"unknown", "dependabot_unavailable", "rerun_unsupported",
 }
 
 // actionCodeConstants returns the value of every ActionCode constant declared
