@@ -1010,7 +1010,14 @@
     // same. Nothing for a pull request with no checks, which keeps the plain
     // pill.
     function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      const item = pr as unknown as PullRequestItem;
+      // A linked pull request carries only the older boolean, so it is mapped
+      // onto the answer the row reads.
+      const item = {
+        ...pr,
+        runAwaitingApproval: pr.awaitingWorkflowApproval
+          ? "waiting"
+          : "not_waiting",
+      } as unknown as PullRequestItem;
       const { awaiting, model } = ciModel(item);
       if (model.segments.length === 0 && !awaiting) return null;
       return {
