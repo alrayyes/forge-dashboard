@@ -440,6 +440,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   every `operationId` in `api/openapi.yaml` and fails unless it has a tool, a
   written exclusion (the same `x-mcp-excluded` reason the server MCP uses, so
   one list serves both) or a place on the test's list of tools still to come.
+  The same file's `registerWebMCPTools` hands them to the browser, in list
+  order, and does nothing where the browser has no WebMCP; the page calls it
+  once, after the feed starts.
 
 ### Which hosts a log download may reach
 
