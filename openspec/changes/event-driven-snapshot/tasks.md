@@ -41,9 +41,12 @@ each; their specs are written when the ticket starts.
 
 ## 3. Check events, compared only (#5244)
 
-- [x] 3.1 Translate check events and compare them with later reads without
-      showing them. GitHub `check_run` only; Forgejo's run events carry a run,
-      not a check, and stay refetched until real deliveries are confirmed.
+- [x] 3.1a Translate GitHub `check_run` deliveries and compare them with later
+      reads without showing them. The starting event stays empty: a
+      `check_run` does not carry it.
+- [ ] 3.1b Do the same for Forgejo, and fill in the starting event for GitHub
+      from `status` and `workflow_run` deliveries, once real deliveries confirm
+      what they carry.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 

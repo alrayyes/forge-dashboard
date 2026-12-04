@@ -15,6 +15,12 @@ The fact SHALL carry the attempt and how far the check got, and SHALL NOT carry
 a payload shape or an event name. A field the delivery does not say SHALL stay
 empty. A body that cannot carry a whole fact SHALL give none.
 
+For now only GitHub `check_run` deliveries are translated, and the starting
+event of every GitHub fact is empty, because that delivery does not carry it.
+A check that belongs to no run, such as another app's, is told apart from its
+rerun by the forge's id for the check, and a rerun with a greater id replaces
+the earlier one.
+
 #### Scenario: Workflow job
 
 - **WHEN** a signed delivery reports a job of a workflow run
@@ -41,7 +47,7 @@ count.
 
 ### Requirement: Facts are compared with later reads and not shown
 
-A read of the checks of a pull request SHALL be compared with the facts held for
+Facts a day old SHALL NOT be compared. A read of the checks of a pull request SHALL be compared with the facts held for
 its head commit that arrived before the read began. A disagreement SHALL be
 recorded with the field and the kind of fact. Only a difference in the same run
 attempt SHALL count as a disagreement of the same version; others SHALL be told
