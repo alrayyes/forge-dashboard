@@ -1,7 +1,7 @@
 // The one place the forge names map to what a page shows: the label, and the
-// .forge-badge tone class that colours the pill, both taught by the API. A module of its own so a page
-// that needs just these (webhooks, Main branches) doesn't pull in the filter
-// module with them (#1366).
+// .forge-badge tone class that colours the pill, both taught by the API. A
+// module of its own so a page that needs just these (webhooks, Main branches)
+// doesn't pull in the filter module with them (#1366).
 
 import type { Schema } from './data/api.js';
 
