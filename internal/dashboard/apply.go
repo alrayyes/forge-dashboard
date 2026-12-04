@@ -164,6 +164,17 @@ type repoRead struct {
 	open     map[Forge]uint64
 }
 
+// branchRead is a read of one repo's default branch alone: the row is replaced
+// and nothing else of the repo moves.
+type branchRead struct {
+	forge    Forge
+	seq      uint64
+	fullName string
+	branch   MainBranch
+	behind   map[Forge]uint64
+	open     map[Forge]uint64
+}
+
 // pollRead is a CI poll: each answered pull request replaces its old row and
 // each closed one leaves, while the repo's other pull requests, its issues and
 // its main branch stay as they were.
@@ -224,6 +235,18 @@ func (c repoRead) whileBehind(behind map[Forge]uint64) change {
 	return c
 }
 
+func (c branchRead) whileOpen(open map[Forge]uint64) change {
+	c.open = open
+
+	return c
+}
+
+func (c branchRead) whileBehind(behind map[Forge]uint64) change {
+	c.behind = behind
+
+	return c
+}
+
 func (c pollRead) whileOpen(open map[Forge]uint64) change {
 	c.open = open
 
@@ -276,6 +299,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyRepo(c, at)
 	case pollRead:
 		eff = next.applyPoll(c, at)
+	case branchRead:
+		eff = next.applyBranch(c, at)
 	case removal:
 		eff = next.applyRemoval(c, at)
 	case reopening:
@@ -591,6 +616,24 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	})
 
 	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}}
+}
+
+// applyBranch replaces the repo's default branch row with the one c read, unless
+// a full read of its forge that began later listed it already, or a newer read
+// of the row has been written.
+func (b *board) applyBranch(c branchRead, at time.Time) effects {
+	if !b.openParts(c.forge, c.fullName, c.seq).branch {
+		return effects{overtaken: []string{c.fullName}}
+	}
+	key := repoKey{c.forge, c.fullName}
+	if b.branchSeq[key] > c.seq {
+		return effects{}
+	}
+	b.snap.MainBranches = withMainBranch(b.snap.MainBranches, c.forge, c.fullName, &c.branch)
+	b.snap.GeneratedAt = at.UTC()
+	b.branchSeq[key] = c.seq
+
+	return effects{wrote: true}
 }
 
 // mainBranchesOf is forge's rows of rows.
