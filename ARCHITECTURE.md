@@ -154,7 +154,9 @@ One Go binary serves all of it. `web/` builds to static files that
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
   `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
-  the page draws from. `row-holds.ts` decides which of those rows the board
+  the page draws from. The stream's `subject` and `board` events are folded into
+  the snapshot in hand by `subject-events.ts`, so one change reaches the store
+  as one changed row. `row-holds.ts` decides which of those rows the board
   shows now and which wait until nothing is being disturbed. `stable-rows.ts`
   orders the rows (last activity, created, repo) and diffs what is shown
   against what the server last sent; `filters.ts` still re-exports it.
