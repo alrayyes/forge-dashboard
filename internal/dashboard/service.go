@@ -708,6 +708,33 @@ func (s *Service) RecordCheckDelivery(forge Forge, fullName, sha string) {
 	}
 }
 
+// RecordCheckFacts delegates to the Aggregator — see
+// Aggregator.RecordCheckFacts. A no-op if none is running.
+func (s *Service) RecordCheckFacts(facts []CheckFact) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordCheckFacts(facts)
+	}
+}
+
+// CompareChecks delegates to the Aggregator — see Aggregator.CompareChecks. A
+// no-op if none is running.
+func (s *Service) CompareChecks(forge Forge, repo string, number int, read []Check, began time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.CompareChecks(forge, repo, number, read, began)
+	}
+}
+
+// CheckDisagreements delegates to the Aggregator — see
+// Aggregator.CheckDisagreements. Nil if none is running.
+func (s *Service) CheckDisagreements() []CheckDisagreement {
+	agg := s.aggregator()
+	if agg == nil {
+		return nil
+	}
+
+	return agg.CheckDisagreements()
+}
+
 // LastCheckDelivery delegates to the Aggregator — see
 // Aggregator.LastCheckDelivery. Reports false if none is running.
 func (s *Service) LastCheckDelivery(forge Forge, fullName, sha string) (time.Time, bool) {
