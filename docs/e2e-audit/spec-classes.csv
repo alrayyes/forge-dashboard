@@ -299,6 +299,7 @@ settings-control-border.spec.ts,1.061,2,2,A,,0.0
 settings-counts-after-save.spec.ts,9.331,6,2,C,,6.2
 settings-field-buttons-inside.spec.ts,70.579,1,1,A,,0.0
 settings-field-errors.spec.ts,1.48,4,1,B,,1.1
+settings-github-app.spec.ts,4.5,2,2,A,,0.0
 settings-groups.spec.ts,35.654,22,10,C,web/src/lib/settings-groups.test.ts,19.4
 settings-hint-size.spec.ts,1.804,1,1,A,,0.0
 settings-ignore-counts.spec.ts,3.635,8,2,C,,2.7
