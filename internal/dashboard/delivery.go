@@ -58,7 +58,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 		}
 	}
 	for _, f := range c.Facts {
-		if comparedOnly(f.Kind) {
+		if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
 			a.Report(f)
 		}
 	}

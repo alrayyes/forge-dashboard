@@ -95,7 +95,8 @@ type Item struct {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq()}, time.Now())
+	trusted := f.Kind == FactCheck && a.checkFacts.trusted(f.Forge)
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: trusted}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -114,6 +115,9 @@ func (a *Aggregator) Report(f Fact) []Item {
 type factArrived struct {
 	fact Fact
 	seq  uint64
+	// trusted says the record proves facts of this kind and forge reliable
+	// enough to show.
+	trusted bool
 }
 
 func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
@@ -141,6 +145,10 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		})
 	case FactPullRequestReopened, FactIssueReopened:
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
+	}
+
+	if f.Kind == FactCheck && c.trusted && b.markRechecking(c, reached, at) {
+		eff.wrote = true
 	}
 
 	if !matched {
