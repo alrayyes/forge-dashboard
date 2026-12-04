@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.2.0](https://github.com/alrayyes/forge-dashboard/compare/v10.1.0...v10.2.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send who manages auto-merge per forge in its capabilities ([#5771](https://github.com/alrayyes/forge-dashboard/issues/5771)) ([72d74fc](https://github.com/alrayyes/forge-dashboard/commit/72d74fc5d8db32a5292ea33a5afde1333496f2d8))
+
 ## [10.1.0](https://github.com/alrayyes/forge-dashboard/compare/v10.0.0...v10.1.0) (2026-12-04)
 
 
