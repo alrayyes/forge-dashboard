@@ -465,7 +465,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
   that arrives late (`syncDraftsPreference`) and the redraw on a time zone
   change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments.
+  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  focuses the title search (`focusTitleSearchOnSlash`); it takes the document
+  and the box, and returns what removes the listener.
 
 ### Which hosts a log download may reach
 
