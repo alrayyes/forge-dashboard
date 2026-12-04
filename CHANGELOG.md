@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.0.0](https://github.com/alrayyes/forge-dashboard/compare/v10.3.0...v11.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785))
+
+### Features
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785)) ([4de7e18](https://github.com/alrayyes/forge-dashboard/commit/4de7e1897626c16ea7cc26926a15f95c80b362d2))
+
 ## [10.3.0](https://github.com/alrayyes/forge-dashboard/compare/v10.2.0...v10.3.0) (2026-12-04)
 
 

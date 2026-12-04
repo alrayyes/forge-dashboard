@@ -17,6 +17,7 @@
     rest: true,
     graphql: true,
     resetsAt,
+    helpUrl: "https://docs.example/rate-limits",
   };
   const low = {
     kind: "low" as const,
