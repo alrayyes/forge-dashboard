@@ -36,13 +36,17 @@ One Go binary serves all of it. `web/` builds to static files that
   or payload names of either forge. Each adapter also declares how it handles
   every event it is sent (`webhook_events.go`), with the kinds of fact that name
   the rows it reaches. A test fails when a subscribed event has no declaration,
-  and an undeclared delivery is fetched as an unread one and counted.
+  and an undeclared delivery is fetched as an unread one and counted. Review,
+  review thread and comment deliveries are read into facts naming their row;
+  the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
   advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, and (server-side only, not in the API) how its
-  bot logins are spelled and which bot profile pages exist, so
+  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
+  set, `none` when it has no tone, `unknown` when the server has no answer),
+  and (server-side only, not in the API) how its bot logins are spelled and
+  which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
@@ -51,16 +55,26 @@ One Go binary serves all of it. `web/` builds to static files that
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
+  The two log abilities are also answered per check, so a client needn't read
+  them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
+  `no` for an answer the server lacks) and, for a failed job whose list carries
+  no excerpt, `excerptUrl` on each check.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
-  forge. A webhook from a forge refreshes one repo early.
+  forge. A webhook from a forge refreshes one repo early, or just the rows its
+  facts reach (`targeted_fetch.go`) when all can be named.
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
-  closed. No adapter sends facts yet. The domain package may not import a forge
-  adapter or an HTTP package, and the linter fails the build if it does.
+  closed. The GitHub and Forgejo adapters send a fact for each pull request and
+  issue delivery, which closes or restores a row and shows nothing else yet. GitHub
+  also sends one for a release, an advisory alert, a branch rule, a ruleset and
+  a repository change: each names the rows it reaches and shows nothing, and the
+  refetch still happens.
+  The domain package may not import a forge adapter or an HTTP package, and the
+  linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -84,9 +98,15 @@ One Go binary serves all of it. `web/` builds to static files that
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
   their labels, and reading and setting a group's pick; `shared-filter-state.ts`
-  is the shape of the saved picks. `filters.ts` is being split by job into this
-  folder and still re-exports it. The rest of the bar's controls are still the
-  page's.
+  is the shape of the saved picks. `matching.ts` is what a set of filters lets
+  through and which of them exclude a row; `offers.ts` is the choices each
+  control lists and which controls are worth drawing over the rows in view.
+  `persistence.ts` is what the filters remember: the cookie, the copy saved on
+  the server, the picks held aside because the page doesn't offer them, and the
+  keys the user touched since the page loaded. They share their state, so it is
+  one module with one instance. `filters.ts` is now only the compatibility entry
+  that re-exports all of this, so callers and tests keep their imports. The rest
+  of the bar's controls are still the page's.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:
@@ -105,7 +125,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `filterable-item.ts` names the fields a row is filtered by, and
   `row-matching.ts` is what the quick filters, the auto-merge and refs choices
   and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too.
+  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
+  (`repoKey`) and what a repo group header reads of it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -118,7 +139,8 @@ One Go binary serves all of it. `web/` builds to static files that
   offers, through `footer-buttons.ts`, Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
-  confirm step for recreate in place of both) and Update branch
+  confirm step for recreate in place of both, which the footer draws too, one
+  command to a button) and Update branch
   (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
   Renovate and Dependabot controls and Update branch, the status block's fix
   slot, from the words and requests the page offers, and keeps them through a
@@ -444,6 +466,13 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   every `operationId` in `api/openapi.yaml` and fails unless it has a tool, a
   written exclusion (the same `x-mcp-excluded` reason the server MCP uses, so
   one list serves both) or a place on the test's list of tools still to come.
+  The same file's `registerWebMCPTools` hands them to the browser, in list
+  order, and does nothing where the browser has no WebMCP; the page calls it
+  once, after the feed starts.
+  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
+  change (`redrawOnTimezoneChange`). Each takes the page's functions as
+  arguments.
 
 ### Which hosts a log download may reach
 

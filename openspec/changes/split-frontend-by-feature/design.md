@@ -49,6 +49,10 @@ type imports are erased. A change to `api/` runs the web checks.
   paused or the pointer rests on the list. That stays.
 - The store covers what `initDashboard` loads. Branches, Insights and the
   navigation counts keep their own feeds.
+- `initDashboard` goes by pieces, each a module that has no page in it.
+  WebMCP registration is the first (`registerWebMCPTools`); the late drafts
+  choice and the time zone redraw are next (`page-subscriptions.ts`). The name
+  is gone when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
@@ -249,8 +253,10 @@ The Dependabot control is the sixth, in the Renovate control's place: the
 rebase button, the toggle and the menu that holds recreate, and the confirm step
 that stands in for them all once recreate is armed. The board still decides
 which command can be asked for and which menu is open, and finds the focus on
-the confirm, the toggle and the menu's item by id. The pop-up's footer builds the
-same buttons from the same decision.
+the confirm, the toggle and the menu's item by id. The details dialog's footer
+draws the same component (`footer-buttons.ts`), but lists Rebase and Recreate as
+two buttons, so each is a `single` offer with no menu to open, from the same
+decision. A locked one prints its reason, and the confirm step is the row's own.
 
 ### Forge-agnostic
 
@@ -285,8 +291,16 @@ the auto-merge and refs choices and the Blocked chip read from them
 (`data/row-matching.ts`) follow, for the same reason: the row chips and the row
 actions use them. The pill groups and their labels (`pill-groups.ts`) and the
 state's shape (`shared-filter-state.ts`) go into `features/filters`, since only
-the filter bar and the persistence still in `filters.ts` read them.
-`filters.ts` re-exports what moved, so callers and tests keep their imports.
+the filter bar and the persistence still in `filters.ts` read them. The repo
+helpers (`data/repo-ref.ts`) go to `data/`, since the dashboard store and the
+rows feature read them. What a set of filters lets through (`matching.ts`) and
+the choices the bar offers (`offers.ts`) follow into `features/filters`. What
+was left in `filters.ts` was the cookie, the server copy and the picks held
+aside: they share the old-format migrations, `savedCopy` and the module state
+(the known revision, the page counter, the held picks), so they move as one unit
+(`persistence.ts`), byte for byte, migrations included. `filters.ts` re-exports
+what moved, so callers and tests keep their imports. It is now nothing but
+re-exports: task 5.1 or a follow-up decides when it goes.
 
 ### Filter bar
 

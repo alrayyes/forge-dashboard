@@ -452,3 +452,20 @@ export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
     },
   ];
 }
+
+/**
+ * Hands the tools to the browser's WebMCP, if it has one: it only exists in
+ * Chrome 149+ and Edge 150+ behind an Origin Trial, so elsewhere this does
+ * nothing. The browser has no field for `operationId`, so it is left off.
+ */
+export function registerWebMCPTools(
+  deps: WebMCPToolDeps,
+  modelContext: Document['modelContext'],
+): void {
+  if (!modelContext) return;
+  for (const { operationId: _operationId, ...tool } of createWebMCPTools(
+    deps,
+  )) {
+    modelContext.registerTool(tool);
+  }
+}

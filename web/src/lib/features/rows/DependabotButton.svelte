@@ -6,8 +6,8 @@ stands in for both once Recreate is armed. The board says what it reads, which
 menu is open, and what a press does; it still decides whether either can be
 asked for. A locked command says why. A Rebase that says other words once
 pressed says them, and ignores more presses, until the row is drawn again. The
-buttons stay focusable throughout. The details dialog's footer still builds its
-own.
+buttons stay focusable throughout. The details dialog's footer draws the same
+component, a command to a button, from a single offer, with no menu to open.
 -->
 <script lang="ts" module>
   export type DependabotCommand =
@@ -35,6 +35,11 @@ own.
       };
 
   export type DependabotOffer =
+    | {
+        /** One command on its own, as the details dialog's footer lists them. */
+        kind: "single";
+        main: DependabotCommand;
+      }
     | {
         kind: "split";
         main: DependabotCommand;
@@ -150,7 +155,7 @@ own.
       style:animation-delay={`-${offer.elapsedMs}ms`}
     ></span
   ></span
-  >{:else if offer.recreate}<span class="row-action-group split-button"
+  >{:else if offer.kind === "split" && offer.recreate}<span class="row-action-group split-button"
     ><span class="split-button-bar"
       >{@render command(offer.main, "main", false)}<button
         type="button"
