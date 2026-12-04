@@ -140,10 +140,7 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import {
-    appHoldsAutoMerge,
-    forgeHoldsArmed,
-  } from "#lib/auto-merge-adapter.js";
+  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -458,6 +455,7 @@
         // Omitted means the server doesn't know, and the page doesn't guess
         // (#1596).
         autoMergeHeldBy?: "dashboard" | "forge";
+        autoMergeManager?: "dashboard" | "forge";
         checks?: CheckCounts;
         closesIssues?: ClosingIssue[];
         refsIssues?: ClosingIssue[];
@@ -1194,7 +1192,7 @@
       if (pr.autoMergeEnabled !== true) return null;
       // On Forgejo this app does the merging, not the forge, and the chip
       // says so in words (it has no GitHub-style setting to point at).
-      if (appHoldsAutoMerge(pr.forge))
+      if (pr.autoMergeManager === "dashboard")
         return {
           ...claimedChip("auto-merge", "Auto-merge on", pr),
           note: holderNote(pr),
@@ -1324,6 +1322,7 @@
             draft: pr.draft,
             forge: pr.forge,
             heldBy: pr.autoMergeHeldBy,
+            manager: pr.autoMergeManager,
             holds: {
               review: reviewDecisionOf(pr.review?.decision),
               pendingChecks: pr.pendingChecks,

@@ -58,6 +58,7 @@ const BLOCKED = (code: string) => ({
 const ARMED = {
   ...RUNNING,
   autoMergeEnabled: true,
+  autoMergeManager: 'forge',
   autoMerge: WAITING,
   allowedActions: [
     BLOCKED('checks_pending'),

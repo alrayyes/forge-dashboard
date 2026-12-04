@@ -25,6 +25,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			ApprovalGatedRuns:          true,
 			DependabotCommands:         true,
 			AdvisorySource:             "dependabot",
+			AdvisorySourceLabel:        "Dependabot",
 			AdvisoryUnknownNeedsReason: false,
 			StatusPageURL:              "https://www.githubstatus.com/",
 			RateLimitModel:             "graphql_and_rest",
@@ -55,6 +56,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			ApprovalGatedRuns:          false,
 			DependabotCommands:         false,
 			AdvisorySource:             "osv",
+			AdvisorySourceLabel:        "OSV",
 			AdvisoryUnknownNeedsReason: true,
 			StatusPageURL:              "",
 			RateLimitModel:             "rest",
@@ -158,6 +160,17 @@ func TestWithCapabilities_BadgeToneIsKnownPerForgeAndUnknownOtherwise(t *testing
 	assert.Equal(t, dashboard.BadgeToneSlate, out[0].Capabilities.BadgeTone)
 	assert.Equal(t, dashboard.BadgeToneOrange, out[1].Capabilities.BadgeTone)
 	assert.Equal(t, dashboard.BadgeToneUnknown, out[2].Capabilities.BadgeTone)
+}
+
+// A forge the table has no entry for sends no advisory source name, so a page
+// names no source for it and never reads it as having no advisories.
+func TestWithCapabilities_AdvisorySourceLabelIsEmptyForAnUnknownForge(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{{Forge: dashboard.Forge("gitea")}})
+
+	assert.Empty(t, out[0].Capabilities.AdvisorySourceLabel)
+	assert.Empty(t, out[0].Capabilities.AdvisorySource)
 }
 
 func TestForgeValid_IsTrueOnlyForAForgeWithCapabilities(t *testing.T) {

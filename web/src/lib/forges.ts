@@ -73,6 +73,23 @@ export function forgeCan(forge: string | undefined, flag: ForgeFlag): boolean {
   return !!forge && ownOf(FORGE_FLAGS, forge)?.[flag] === true;
 }
 
+// Which logo each forge has, as the slug the API sends in `brandMark`. Seeded
+// for the two shipped forges and overridden by a read. Keyed by the forge's id
+// only to find the slug: the logo itself is chosen by the slug, never by the
+// forge's name or label (#5698).
+const SEED_BRAND_MARKS: Record<string, string | null> = {
+  github: 'github',
+  forgejo: 'forgejo',
+};
+
+let BRAND_MARKS: Record<string, string | null> = { ...SEED_BRAND_MARKS };
+
+// The logo slug a forge says it has, or null when it has none or nobody
+// described it: the page then shows no logo.
+export function forgeBrandMarkOf(forge: string | undefined): string | null {
+  return (forge && ownOf(BRAND_MARKS, forge)) || null;
+}
+
 // Each forge's path segment before a pull request's number, seeded and
 // overridden like the docs links. A forge nobody described has no entry.
 const SEED_PULL_REQUEST_SEGMENTS: Record<string, string> = {
@@ -262,6 +279,8 @@ export function registerForgeCapabilities(
       if (typeof v === 'boolean') flags[flag] = v;
     }
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
+    const mark = f.capabilities?.brandMark;
+    if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
     const segment = f.capabilities?.pullRequestPathSegment;
     if (segment) setOwn(PULL_REQUEST_SEGMENTS, f.forge, segment);
     const hosts = f.capabilities?.imageHosts;
@@ -288,6 +307,7 @@ export function registerForgeCapabilities(
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
+  BRAND_MARKS = { ...SEED_BRAND_MARKS };
   PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
