@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
-	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -577,18 +576,16 @@ func TestSetup_ADisconnectWhileAReadListsInstallationsStoresNone(t *testing.T) {
 func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) {
 	t.Parallel()
 
-	// The read's rebuild stops in the build, which is after the save is done, so
-	// the reader can leave at that point and no other.
-	rebuilding := newHold(t)
+	// The read stops after its save and before its rebuild reads anything, and
+	// goes on once the server has seen the reader leave.
+	saved := newHold(t)
 	var armed atomic.Bool
 	c := newGHConnFixture(t, true, func(d *api.Deps) {
-		build := d.BuildSources
-		d.BuildSources = func(creds settingspkg.Credentials) []dashboard.Source {
+		d.BeforeSetupRebuild = func(ctx context.Context) {
 			if armed.Load() {
-				rebuilding.wait()
+				saved.wait()
+				<-ctx.Done()
 			}
-
-			return build(creds)
 		}
 	})
 	c.gh.lists(http.StatusBadGateway)
@@ -600,11 +597,11 @@ func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) 
 	ctx, leave := context.WithCancel(t.Context())
 	defer leave()
 	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie).WithContext(ctx))
-	<-rebuilding.entered
+	<-saved.entered
 	require.Len(t, c.savedInstallations(t), 1)
 	leave()
+	saved.letGo()
 	<-read
-	rebuilding.letGo()
 
 	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 5*time.Second, 10*time.Millisecond)
 }
