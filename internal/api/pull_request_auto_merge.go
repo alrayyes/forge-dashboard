@@ -16,15 +16,32 @@ type autoMergeAdapter interface {
 	cancel(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget)
 }
 
-// autoMergeAdapterFor picks the adapter for forge. A forge this build has no
-// capabilities for gets the forge-held adapter; the handlers refuse it before
-// they ask.
-func autoMergeAdapterFor(forge string) autoMergeAdapter {
-	if c, known := dashboard.CapabilitiesOf(dashboard.Forge(forge)); known && c.AutoMergeManager == dashboard.AutoMergeManagerApp {
-		return appHeldAutoMerge{}
-	}
+// autoMergeAdapterFor picks the adapter for forge from who manages its
+// auto-merge. False when the build has no answer for it.
+func autoMergeAdapterFor(forge string) (autoMergeAdapter, bool) {
+	c, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
 
-	return newForgeHeldAutoMerge()
+	return autoMergeAdapterForManager(c.AutoMergeManager)
+}
+
+// autoMergeAdapterForManager maps a manager to its adapter. Unknown, empty and
+// any value this build doesn't know get none: guessing the forge's would arm
+// or cancel against a forge that may not hold it.
+func autoMergeAdapterForManager(manager string) (autoMergeAdapter, bool) {
+	switch manager {
+	case dashboard.AutoMergeManagerApp:
+		return appHeldAutoMerge{}, true
+	case dashboard.AutoMergeManagerForge:
+		return newForgeHeldAutoMerge(), true
+	default:
+		return nil, false
+	}
+}
+
+// refuseUnknownAutoMergeManager answers 400 when nobody is known to manage
+// auto-merge for the forge.
+func refuseUnknownAutoMergeManager(w http.ResponseWriter) {
+	writeJSON(w, http.StatusBadRequest, fieldErrorBody("forge", "this build doesn't know who manages auto-merge for this forge"))
 }
 
 // handlePullRequestAutoMerge arms auto-merge on the named pull request. Where
@@ -42,7 +59,12 @@ func handlePullRequestAutoMerge(deps Deps) http.HandlerFunc {
 		if refuseUnknownForge(w, t.req.Forge) {
 			return
 		}
-		adapter := autoMergeAdapterFor(t.req.Forge)
+		adapter, known := autoMergeAdapterFor(t.req.Forge)
+		if !known {
+			refuseUnknownAutoMergeManager(w)
+
+			return
+		}
 		adapter.arm(w, r, deps, t)
 	}
 }
@@ -141,7 +163,12 @@ func handlePullRequestAutoMergeCancel(deps Deps) http.HandlerFunc {
 		if refuseUnknownForge(w, t.req.Forge) {
 			return
 		}
-		adapter := autoMergeAdapterFor(t.req.Forge)
+		adapter, known := autoMergeAdapterFor(t.req.Forge)
+		if !known {
+			refuseUnknownAutoMergeManager(w)
+
+			return
+		}
 		adapter.cancel(w, r, deps, t)
 	}
 }
