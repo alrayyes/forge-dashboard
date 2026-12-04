@@ -228,7 +228,11 @@ One Go binary serves all of it. `web/` builds to static files that
   never reaches the browser. The GitHub App in effect is the one saved in the
   `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
   server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
-  start-up and `GET /api/v1/connections/github/app` reports which.
+  start-up and `GET /api/v1/connections/github/app` reports which. The sign-in
+  and installations belong to one App ID, recorded in `github_app_binding`.
+  When another ID takes effect they are forgotten (`ForgetGitHubSignIn`),
+  after the old grant is revoked with the old secret where that is still held,
+  and the token, choices and webhook token and secret stay.
 
 ## Where logic lives
 

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -185,14 +187,22 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		if err := deps.SettingsStore.DeleteGitHubApp(r.Context()); err != nil {
+		change := GitHubAppChange{}
+
+		forgets, err := removalChangesApp(r.Context(), deps)
+		if err == nil {
+			change.SignInRemoved = forgets
+			err = removeSavedApp(r.Context(), deps, forgets, &change)
+		}
+
+		if err != nil {
 			slog.Error("github app: could not remove the saved app")
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not remove the saved GitHub App"))
 
 			return
 		}
 
-		status, err := githubAppStatus(r, deps)
+		change.Status, err = githubAppStatus(r, deps)
 		if err != nil {
 			slog.Error("github app: could not read the saved app")
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the saved GitHub App"))
@@ -200,6 +210,64 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status})
+		writeJSON(w, http.StatusOK, change)
 	}
+}
+
+// removalChangesApp says whether removing the saved app changes which App ID the
+// board runs as, so what belonged to the old one has to go. It does when the
+// board runs as the saved app and the one that applies next, the server's or
+// none, has another ID. With no saved app left there is nothing to change.
+func removalChangesApp(ctx context.Context, deps Deps) (bool, error) {
+	_, found, err := deps.SettingsStore.GitHubApp(ctx)
+	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
+		found, err = true, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("read the saved GitHub App: %w", err)
+	}
+
+	return found && deps.GitHubAppSource == appSourceSaved && deps.GitHubAppID != deps.GitHubServerApp.ID, nil
+}
+
+// removeSavedApp removes the saved app. With forget it first asks GitHub to
+// revoke the linked grant, with the running app's own client secret since the
+// secret goes with the app, then removes the sign-in, every installation and
+// the app in one step and records on change whether the grant was revoked. A
+// grant GitHub does not confirm is not an error: the change still happens.
+func removeSavedApp(ctx context.Context, deps Deps, forget bool, change *GitHubAppChange) error {
+	if !forget {
+		if err := deps.SettingsStore.DeleteGitHubApp(ctx); err != nil {
+			return fmt.Errorf("remove the saved GitHub App: %w", err)
+		}
+
+		return nil
+	}
+
+	linked, err := deps.SettingsStore.HasOAuthToken(ctx, githubForge)
+	if err != nil {
+		return fmt.Errorf("read the sign-in: %w", err)
+	}
+
+	end := endLink(removeOnly)
+	if deps.GitHubOAuth != nil {
+		end = deps.GitHubOAuth.DisconnectWith
+	}
+
+	err = unlink(ctx, deps, end, deps.SettingsStore.RemoveGitHubAppForgettingSignIn)
+
+	switch {
+	case errors.Is(err, oauth.ErrNotRevoked):
+		change.Revoked = new(false)
+	case err != nil:
+		return err
+	case linked && deps.GitHubOAuth != nil:
+		change.Revoked = new(true)
+	case linked:
+		// No client to ask GitHub with, so the grant was not revoked.
+		change.Revoked = new(false)
+	}
+
+	return nil
 }

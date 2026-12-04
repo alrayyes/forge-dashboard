@@ -195,6 +195,33 @@ reads the app when it starts, so a change takes effect after a restart. Until
 then the status says `active: false` for a saved app, so `source` alone doesn't
 mean it is in use.
 
+### When the app changes
+
+A sign-in and the installations belong to the App that granted them, and
+another App can't use them. So when a different App ID takes effect, the board
+forgets what belonged to the old one: the linked GitHub sign-in, every saved
+installation, and any sign-in still under way. This happens when you remove a
+saved app so the server's variables (or no app) apply, and at start-up when
+`GITHUB_APP_ID` changed while a sign-in for another App is stored.
+
+What stays: your personal access token and its username, the per-repository
+choices, the dashboard's own webhook token and secret, and your passkeys.
+Nothing is deleted or uninstalled on GitHub, so the old App stays installed
+where it was.
+
+The old grant is revoked first, with the old App's own client secret, because
+that secret goes with the App. When you remove a saved app, the answer says
+whether GitHub confirmed it (`revoked`). If it says `false`, the change still
+happened, and you revoke the grant under GitHub's **Settings, Applications,
+Authorized GitHub Apps**. At start-up the old secret is already gone, so the
+grant can't be revoked then and the log says to do it by hand. Saving the same
+App ID again keeps the sign-in and installations, and so does removing a saved
+app when the server's variables describe the same App ID. A saved app that
+can't be opened with the current `ENCRYPTION_KEY` changes nothing at start-up,
+so a key that is missing for now doesn't cost the sign-in. A database from
+before the board recorded which App a sign-in belongs to keeps it at the first
+start, since the board can't tell.
+
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.
 

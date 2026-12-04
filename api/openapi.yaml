@@ -1111,10 +1111,24 @@ paths:
         app if there are none. With no saved app it changes nothing and
         answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 
-        The answer is `GitHubAppChange`. `signInRemoved` and `revoked` stay
-        `false` and `null` here: the linked sign-in and the installations are
-        not touched by this call yet. The running board keeps reading with the
-        app it started with until it restarts.
+        The answer is `GitHubAppChange`. When the app that applies next has a
+        different App ID than the one the board is running with (or there is
+        none), what belonged to the old app goes with it: the linked sign-in,
+        every stored installation and the known-installation record, and every
+        sign-in still under way is cancelled. `signInRemoved` is `true` then.
+        The old grant is revoked first, with the old app's own client secret,
+        and `revoked` says whether GitHub confirmed it. When it is `false` the
+        change still happened and the grant must be revoked by hand under
+        GitHub's Settings, Applications, Authorized GitHub Apps. `revoked` is
+        `null` when no sign-in was linked, and `signInRemoved` stays `false`
+        when the App ID doesn't change, since the sign-in and installations
+        still belong to that app.
+
+        Kept either way: the personal access token and its username, the
+        per-repository choices, the dashboard's own webhook token and secret,
+        and passkeys. Nothing is deleted or uninstalled on GitHub. The
+        running board keeps reading with the app it started with until it
+        restarts.
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -5451,10 +5465,19 @@ components:
           $ref: "#/components/schemas/GitHubAppStatus"
         signInRemoved:
           type: boolean
-          description: The app ID changed, so the linked sign-in and installations were removed.
+          description: |
+            The App ID changed, so the linked sign-in and every stored
+            installation were removed and the sign-ins under way cancelled.
+            The personal access token, its username, the per-repository
+            choices and the dashboard's own webhook token and secret are kept.
         revoked:
           type: [boolean, "null"]
-          description: Whether the old grant was revoked; null when there was nothing to revoke.
+          description: |
+            Whether GitHub confirmed revoking the old grant, asked with the old
+            app's client secret before anything was removed. `false` means it
+            may still be live there: the change happened anyway, and the owner
+            revokes it by hand. `null` when there was no linked sign-in to
+            revoke. Never read `null` as a failure.
     VerifyForgejoInstanceRequest:
       type: object
       required: [instanceUrl]

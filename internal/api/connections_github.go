@@ -152,11 +152,20 @@ func removeOnly(ctx context.Context, remove func(context.Context) error) error {
 }
 
 // disconnect removes everything saved for forge and rebuilds the sources
-// without it. A client leaving cancels neither: the grant may be revoked
-// already, and the running sources still hold what was removed. end has no
-// deadline here, since the revocation bounds its own calls. The removal's time
-// starts when the revocation is over, so a slow one can't use it up.
+// without it. See unlink.
 func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error {
+	return unlink(ctx, deps, end, func(ctx context.Context) error {
+		return deps.SettingsStore.DisconnectForge(ctx, forge)
+	})
+}
+
+// unlink ends a link with end and removes what is saved with remove, then
+// rebuilds the sources without it. A client leaving cancels neither: the grant
+// may be revoked already, and the running sources still hold what was removed.
+// end has no deadline here, since the revocation bounds its own calls. The
+// removal's time starts when the revocation is over, so a slow one can't use it
+// up.
+func unlink(ctx context.Context, deps Deps, end endLink, remove func(context.Context) error) error {
 	ctx = context.WithoutCancel(ctx)
 	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
 
@@ -164,7 +173,7 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
 
-		return deps.SettingsStore.DisconnectForge(ctx, forge)
+		return remove(ctx)
 	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
