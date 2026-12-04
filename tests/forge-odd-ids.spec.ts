@@ -65,7 +65,7 @@ async function mockDashboard(page: Page, body: Record<string, unknown>) {
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         forges: IDS.map((id) =>
-          unlabelled(id, { rateLimitREST: rateLimit(5000, 10, inMinutes(30)) }),
+          unlabelled(id, { restBudget: rateLimit(5000, 10, inMinutes(30)) }),
         ),
         pullRequests: [],
         issues: [],

@@ -369,7 +369,7 @@ test.describe('main branches rerun failed checks', () => {
       checks: failedCheck,
       forges: [
         forgeHealth('github', {
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 0,
             resetsAt,
@@ -414,7 +414,7 @@ test.describe('main branches rerun failed checks', () => {
       checks: failedCheck,
       forges: [
         forgeHealth('github', {
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 0,
             resetsAt,
@@ -489,15 +489,15 @@ test.describe('main branches rerun failed checks', () => {
     [
       'the later reset comes first',
       () => [
-        forgeHealth('github', { rateLimitREST: spentUntil(10) }),
-        forgeHealth('github', { rateLimitREST: spentUntil(5) }),
+        forgeHealth('github', { restBudget: spentUntil(10) }),
+        forgeHealth('github', { restBudget: spentUntil(5) }),
       ],
     ],
     [
       'the first host is unreachable',
       () => [
         forgeHealth('github', { reachable: false }),
-        forgeHealth('github', { rateLimitREST: spentUntil(5) }),
+        forgeHealth('github', { restBudget: spentUntil(5) }),
       ],
     ],
   ] as const) {
@@ -749,9 +749,7 @@ test.describe('main branches rerun failed checks', () => {
     await page.clock.install();
     const dialog = await openPanel(page, 'failed', {
       checks: failedCheck,
-      forges: [
-        forgeHealth('github', { rateLimitREST: spentUntil(60 * 24 * 40) }),
-      ],
+      forges: [forgeHealth('github', { restBudget: spentUntil(60 * 24 * 40) })],
     });
     await expect(dialog.getByRole('button', { name: /rerun/i })).toHaveCount(0);
 

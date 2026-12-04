@@ -45,8 +45,8 @@ test.describe('the budget text on the overview (#1433)', () => {
     page,
   }) => {
     await open(page, {
-      rateLimitGraphQL: rateLimit(5000, 0, inMinutes(12)),
-      rateLimitREST: rateLimit(5000, 4800, inMinutes(40)),
+      graphqlBudget: rateLimit(5000, 0, inMinutes(12)),
+      restBudget: rateLimit(5000, 4800, inMinutes(40)),
     });
 
     await expect(budgets(page)).toHaveCount(1);
@@ -64,7 +64,7 @@ test.describe('the budget text on the overview (#1433)', () => {
     page,
   }) => {
     await open(page, {
-      rateLimitREST: {
+      restBudget: {
         limit: 1000,
         remaining: 9992,
         resetsAt: inMinutes(40),
@@ -81,8 +81,8 @@ test.describe('the budget text on the overview (#1433)', () => {
     page,
   }) => {
     await open(page, {
-      rateLimitGraphQL: rateLimit(5000, 0, inMinutes(12)),
-      rateLimitREST: rateLimit(5000, 4800, inMinutes(40)),
+      graphqlBudget: rateLimit(5000, 0, inMinutes(12)),
+      restBudget: rateLimit(5000, 4800, inMinutes(40)),
     });
     await expect(budgets(page)).toHaveCount(1);
 
@@ -99,8 +99,8 @@ test.describe('the budget text on the overview (#1433)', () => {
     page,
   }) => {
     await open(page, {
-      rateLimitGraphQL: rateLimit(5000, 4900, inMinutes(12)),
-      rateLimitREST: rateLimit(5000, 1000, inMinutes(40)),
+      graphqlBudget: rateLimit(5000, 4900, inMinutes(12)),
+      restBudget: rateLimit(5000, 1000, inMinutes(40)),
     });
     await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
     await expect(budgets(page)).toHaveCount(0);
@@ -116,7 +116,7 @@ test.describe('the budget text on the overview (#1433)', () => {
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, {
-        rateLimitREST: rateLimit(5000, 4900, inMinutes(40)),
+        restBudget: rateLimit(5000, 4900, inMinutes(40)),
       });
       await expect(budgets(page)).toHaveCount(0);
       const results = await new AxeBuilder({ page })

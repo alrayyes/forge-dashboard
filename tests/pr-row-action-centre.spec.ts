@@ -752,7 +752,7 @@ test('a rate limited armed row offers no queue button, the dialog does', async (
     new Date(Date.now() + 20 * 60_000).toISOString(),
   );
   await open(page, 1280, [pr(7, BEHIND_ARMED)], '/pull-requests.html', [
-    forgeHealth('github', { rateLimitREST: spent, rateLimitGraphQL: spent }),
+    forgeHealth('github', { restBudget: spent, graphqlBudget: spent }),
   ]);
   const row = page.locator('#pr-rows > .row');
   await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);

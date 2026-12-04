@@ -36,7 +36,7 @@ async function open(
 
 test.describe('rate limits are graded by the page (#2929)', () => {
   test('a spent budget shows the rate-limited banner', async ({ page }) => {
-    await open(page, { rateLimitREST: rateLimit(5000, 0, FUTURE()) });
+    await open(page, { restBudget: rateLimit(5000, 0, FUTURE()) });
     await expect(page.locator('#rate-limit-banner')).toContainText(
       'GitHub is rate limited',
     );
@@ -45,7 +45,7 @@ test.describe('rate limits are graded by the page (#2929)', () => {
   test('a nearly spent budget shows the running-low banner', async ({
     page,
   }) => {
-    await open(page, { rateLimitGraphQL: rateLimit(5000, 100, FUTURE()) });
+    await open(page, { graphqlBudget: rateLimit(5000, 100, FUTURE()) });
     await expect(page.locator('#rate-limit-banner')).toContainText(
       'Rate limit running low',
     );
@@ -114,7 +114,7 @@ test.describe('a low rate limit banner stays put while the count moves (#1791)',
           generatedAt: new Date().toISOString(),
           forges: [
             forgeHealth('github', {
-              rateLimitREST: rateLimit(
+              restBudget: rateLimit(
                 5000,
                 state.exhausted ? 0 : state.remaining,
                 resetsAt,

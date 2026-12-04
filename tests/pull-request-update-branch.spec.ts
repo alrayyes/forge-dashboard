@@ -550,7 +550,7 @@ test.describe('pull request update-branch button', () => {
         page,
         [
           forgeHealth('github', {
-            rateLimitREST: rateLimit(5000, 0, resetsAt),
+            restBudget: rateLimit(5000, 0, resetsAt),
           }),
         ],
         [makePR()],
