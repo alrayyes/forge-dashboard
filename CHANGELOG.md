@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.3.1](https://github.com/alrayyes/forge-dashboard/compare/v11.3.0...v11.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** count each bot pull request once in the Bots menu pill ([#5801](https://github.com/alrayyes/forge-dashboard/issues/5801)) ([ebc2097](https://github.com/alrayyes/forge-dashboard/commit/ebc20972a8e2e4315258545c014772ee6832473a))
+
 ## [11.3.0](https://github.com/alrayyes/forge-dashboard/compare/v11.2.0...v11.3.0) (2026-12-04)
 
 
