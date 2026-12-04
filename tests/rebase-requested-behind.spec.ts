@@ -206,11 +206,12 @@ for (const width of [360, 1280]) {
       await expect(merge).toHaveAccessibleDescription(/Behind the base branch/);
     });
 
-    test('a timed out request brings the chip and message back', async ({
+    test('a timed out request brings the message back, with no chip beside it', async ({
       page,
     }) => {
       const r = row(page, 'Timed out rebase');
-      await expect(r.locator('.attr-chip.behind')).toHaveText(/Out of date/);
+      // The block says it, so no chip repeats it (#4655).
+      await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
       await expect(r.locator('.status-area')).toContainText(
         'Behind the base branch',
       );
@@ -218,7 +219,8 @@ for (const width of [360, 1280]) {
 
     test('with no request the row is as it was', async ({ page }) => {
       const r = row(page, 'No rebase asked');
-      await expect(r.locator('.attr-chip.behind')).toHaveText(/Out of date/);
+      // The block says it, so no chip repeats it (#4655).
+      await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
       await expect(r.locator('.status-area')).toContainText(
         'Behind the base branch',
       );

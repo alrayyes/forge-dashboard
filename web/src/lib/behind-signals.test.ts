@@ -13,9 +13,19 @@ const behindRow = {
   conflictShown: false,
   liveUpdateBranch: false,
   rebaseRequested: false,
+  blockSaysBehind: false,
 };
 
 describe('showsBehindPill', () => {
+  test('the Behind the base branch block drops the pill, on a row and in the pop-up (#4655)', () => {
+    expect(showsBehindPill({ ...behindRow, blockSaysBehind: true })).toBe(
+      false,
+    );
+    expect(
+      showsBehindPill({ ...behindRow, onRow: false, blockSaysBehind: true }),
+    ).toBe(false);
+  });
+
   test('a behind row with nothing else saying it draws the pill', () => {
     expect(showsBehindPill(behindRow)).toBe(true);
   });
