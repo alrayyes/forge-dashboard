@@ -28,3 +28,12 @@ test('pillName carries the count, the label and the people', () => {
   );
   expect(pillName(reaction(4, []), 'thumbs down')).toBe('4 thumbs down');
 });
+
+test('who says "and 1 more" for one person past the named ten, and nothing at ten', () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `u${i}`);
+
+  expect(who(reaction(11, ten))).toBe(`from ${ten.join(', ')} and 1 more`);
+  expect(who(reaction(10, ten))).toBe(
+    `from ${ten.slice(0, -1).join(', ')} and u9`,
+  );
+});
