@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -62,15 +61,4 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	}
 
 	return pickGitHubApp(server, saved, found), nil
-}
-
-// applyGitHubApp feeds the app the board picked, and the server's own, into
-// deps: what the setup page and the settings read the App from.
-func applyGitHubApp(d *api.Deps, picked, server githubAppIdentity) {
-	d.GitHubAppConfigured = picked.ID != 0
-	d.GitHubAppSlug = picked.Slug
-	d.GitHubAppID = picked.ID
-	d.GitHubAppClientID = picked.ClientID
-	d.GitHubAppSource = picked.Source
-	d.GitHubServerApp = api.ServerGitHubApp{ID: server.ID, ClientID: server.ClientID, Slug: server.Slug}
 }

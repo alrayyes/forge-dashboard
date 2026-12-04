@@ -191,9 +191,17 @@ One app is in effect at a time:
 `server`) and, for a saved app, the server's app it would fall back to.
 `DELETE` on the same path removes the saved app, so the server's applies
 again. Both need a browser session; a personal API token is refused. The board
-reads the app when it starts, so a change takes effect after a restart. Until
-then the status says `active: false` for a saved app, so `source` alone doesn't
-mean it is in use.
+applies a saved or removed app at once, with no restart: the next read,
+installation token and sign-in uses it, and nothing cached for the old app is
+used again. A refresh that was running when the app changed is dropped, so it
+can't write the old app's data back.
+
+If the new app has a different ID than the one in use, the linked GitHub
+sign-in and the installations belonged to the old app and are removed. The
+board asks GitHub to revoke the sign-in's grant first and says whether GitHub
+confirmed it. Changing only the secrets or the private key of the same app
+keeps the sign-in and the installations. Environment variables are still read
+only when the board starts.
 
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.

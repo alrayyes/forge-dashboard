@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -84,43 +83,4 @@ func TestLoadGitHubApp_AnyOtherReadFailureStopsStart(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "database is locked")
-}
-
-func TestApplyGitHubApp_SavedAppFeedsTheSetupPageAndWinsOverServer(t *testing.T) {
-	t.Parallel()
-
-	picked := pickGitHubApp(serverIdentity, settings.GitHubApp{ID: 2, Slug: "saved", ClientID: "c2"}, true)
-
-	var deps api.Deps
-	applyGitHubApp(&deps, picked, serverIdentity)
-
-	assert.True(t, deps.GitHubAppConfigured)
-	assert.Equal(t, "saved", deps.GitHubAppSlug)
-	assert.Equal(t, int64(2), deps.GitHubAppID)
-	assert.Equal(t, "c2", deps.GitHubAppClientID)
-	assert.Equal(t, "saved", deps.GitHubAppSource)
-	assert.Equal(t, api.ServerGitHubApp{ID: 1, ClientID: "c1", Slug: "server"}, deps.GitHubServerApp)
-}
-
-func TestApplyGitHubApp_SavedAppWithNoServerAppIsConfigured(t *testing.T) {
-	t.Parallel()
-
-	picked := pickGitHubApp(githubAppIdentity{}, settings.GitHubApp{ID: 2, Slug: "saved"}, true)
-
-	var deps api.Deps
-	applyGitHubApp(&deps, picked, githubAppIdentity{})
-
-	assert.True(t, deps.GitHubAppConfigured)
-	assert.Equal(t, "saved", deps.GitHubAppSlug)
-	assert.Zero(t, deps.GitHubServerApp.ID)
-}
-
-func TestApplyGitHubApp_NoAppIsNotConfigured(t *testing.T) {
-	t.Parallel()
-
-	var deps api.Deps
-	applyGitHubApp(&deps, pickGitHubApp(githubAppIdentity{}, settings.GitHubApp{}, false), githubAppIdentity{})
-
-	assert.False(t, deps.GitHubAppConfigured)
-	assert.Empty(t, deps.GitHubAppSource)
 }
