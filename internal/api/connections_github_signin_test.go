@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -576,39 +577,36 @@ func TestSetup_ADisconnectWhileAReadListsInstallationsStoresNone(t *testing.T) {
 func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) {
 	t.Parallel()
 
-	var service *dashboard.Service
-	c := newGHConnFixture(t, true, func(d *api.Deps) { service = d.Service })
+	// The read's rebuild stops in the build, which is after the save is done, so
+	// the reader can leave at that point and no other.
+	rebuilding := newHold(t)
+	var armed atomic.Bool
+	c := newGHConnFixture(t, true, func(d *api.Deps) {
+		build := d.BuildSources
+		d.BuildSources = func(creds settingspkg.Credentials) []dashboard.Source {
+			if armed.Load() {
+				rebuilding.wait()
+			}
+
+			return build(creds)
+		}
+	})
 	c.gh.lists(http.StatusBadGateway)
 	c.signIn(t, "setup")
 	c.gh.lists(0, ghInstallation(100, "octocat"))
 	before := c.builds.Load()
+	armed.Store(true)
 
-	listing := newHold(t)
-	c.gh.holdInstallations.Store(listing)
 	ctx, leave := context.WithCancel(t.Context())
 	defer leave()
 	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie).WithContext(ctx))
-	entered(t, listing, read)
-
-	// Another rebuild starts, so the read's own has to wait for it. The read
-	// is past its own look at the service by now.
-	busy := newHold(t)
-	go service.EnsureFrom(context.Background(), func() ([]dashboard.Source, bool) {
-		busy.wait()
-
-		return nil, false
-	})
-	<-busy.entered
-	listing.letGo()
-
-	require.Eventually(t, func() bool { return len(c.savedInstallations(t)) == 1 }, 5*time.Second, 10*time.Millisecond)
+	<-rebuilding.entered
+	require.Len(t, c.savedInstallations(t), 1)
 	leave()
 	<-read
-	// Long enough for the server to notice the connection closed.
-	time.Sleep(200 * time.Millisecond)
-	busy.letGo()
+	rebuilding.letGo()
 
-	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 2*time.Second, 10*time.Millisecond)
+	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 5*time.Second, 10*time.Millisecond)
 }
 
 // clearFirstInstallation signs in to an account with two installations, clears
