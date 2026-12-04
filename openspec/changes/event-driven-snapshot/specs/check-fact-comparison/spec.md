@@ -53,8 +53,11 @@ recorded with the field and the kind of fact. Only a difference in the same run
 attempt SHALL count as a disagreement of the same version; others SHALL be told
 apart. A fact that is behind the read SHALL NOT count. What a read returns, and
 every row and message, SHALL be unchanged by the facts, except as the
-requirement on trusted facts below allows. A read that agrees with the fact it
-is compared with SHALL be counted as an agreement, per forge and kind.
+requirement on trusted facts below allows. A read that says the same status word
+as the fact it is compared with, and for a finished check the same conclusion,
+both given, SHALL be counted as an agreement, per forge and kind. A fact SHALL
+be counted at most once however many reads meet it; a fact that moves on is a
+new one.
 
 #### Scenario: Fact ahead of the read
 
@@ -92,7 +95,8 @@ row SHALL say it is being rechecked, and the checks, CI state and merge state it
 shows SHALL stay as read and SHALL NOT be guessed from the fact. The pull
 request SHALL be fetched, by itself and not with its repository. The mark SHALL
 end when a read that began after the fact arrived replaces the row, and after
-five minutes at the latest. An older read landing later SHALL NOT end it. An
+five minutes after the first fact at the latest, however many further facts
+arrive. A further fact SHALL renew which read answers it. An older read landing later SHALL NOT end it. An
 untrusted fact, an unknown event and a fact that reaches no row SHALL behave as
 they did before this requirement.
 

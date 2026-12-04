@@ -117,14 +117,14 @@ forge-neutral fact about that check, and set against the next read of the same
 pull request's checks (the panel's, or the MCP tool's). Where the read describes
 the same run attempt differently, the server records which field differed
 (`status` or `conclusion`) and logs it. A fact that is only behind the read is
-not a disagreement. A read that agrees is counted. Until twenty reads have
-agreed and none of the same attempt has differed since the server started,
-nothing is shown from these facts: the panel, the rows and the stream read as
-they did without them. After that, a delivery that names a pull request's head
-commit sets that row's `rechecking` flag and has the pull request read again.
-The counts, CI state and merge state stay as read until it arrives, and the flag
-ends with it or after five minutes. A restart starts the count again. Forgejo
-deliveries are not read this way yet.
+not a disagreement. A read that says the same as a fact is counted, once per
+fact. Until twenty reads have agreed and none of the same attempt has differed
+since the server started, nothing is shown from these facts: the panel, the rows
+and the stream read as they did without them. After that, a delivery that names
+a pull request's head commit sets that row's `rechecking` flag and has the pull
+request read again. The counts, CI state and merge state stay as read until it
+arrives, and the flag ends with it or five minutes after the first delivery. A
+restart starts the count again. Forgejo deliveries are not read this way yet.
 
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
