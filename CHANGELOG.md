@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.155.2](https://github.com/alrayyes/forge-dashboard/compare/v9.155.1...v9.155.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dashboard:** keep staleRepoCount and freshestReadAt a pair ([#5663](https://github.com/alrayyes/forge-dashboard/issues/5663)) ([817416c](https://github.com/alrayyes/forge-dashboard/commit/817416c9f42b284ea5607042834507aadd6ba3e5)), closes [#5648](https://github.com/alrayyes/forge-dashboard/issues/5648)
+* **forgejo:** stop reading every job's times on a Forgejo without the one-job route ([#5662](https://github.com/alrayyes/forge-dashboard/issues/5662)) ([d07cd4f](https://github.com/alrayyes/forge-dashboard/commit/d07cd4fc3c2e42e9f833fd649bf681f77e72985a)), closes [#5613](https://github.com/alrayyes/forge-dashboard/issues/5613)
+
 ## [9.155.1](https://github.com/alrayyes/forge-dashboard/compare/v9.155.0...v9.155.1) (2026-12-03)
 
 
