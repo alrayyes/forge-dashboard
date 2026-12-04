@@ -96,7 +96,6 @@ export {
   ageChoices,
   applyServerState,
   authorChoices,
-  authorOverflowText,
   type Choice,
   COOKIE_LIMIT,
   currentPage,
@@ -154,10 +153,7 @@ export {
   sortChoices,
   sortOffered,
   staleForgePick,
-  takeAuthorOverflow,
   takeDroppedPicks,
-  takeMigratedAuthor,
-  takeMigratedStatus,
   touchAll,
   touchKey,
 } from './features/filters/index.js';

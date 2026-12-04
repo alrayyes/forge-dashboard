@@ -8067,17 +8067,6 @@
       });
     }
     reportDroppedPicks();
-    // A bare author login that expanded past the cap is said once too.
-    function reportAuthorOverflow() {
-      const left = Filters.takeAuthorOverflow();
-      if (left === 0) return;
-      const message = Filters.authorOverflowText(left);
-      feedback.notify({
-        title: "Filters trimmed",
-        message,
-        announce: message,
-      });
-    }
     // The cookie has every pick, including ones an earlier page held back.
     Filters.releaseAllHeld();
     let sharedControlsRestored = false;
@@ -8107,9 +8096,6 @@
       // values; save the merged state so the server keeps the copy's other
       // fields too (#1713).
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
-      // A CI status saved before its dropdown went has become a pill; save it
-      // once so the old key leaves the cookie and the server copy.
-      else if (Filters.takeMigratedStatus()) Filters.saveState(sharedState);
       syncDraftsPreference();
       // Only when the server's copy actually differs from what the cookie
       // already gave the page: a re-render for nothing replaces every row
@@ -8123,12 +8109,6 @@
         syncSharedControlsToState();
         renderBoth();
       }
-      // An author saved as a bare login has been read as its forge-qualified
-      // choices; save it once so the old form leaves the cookie and the
-      // server copy.
-      if (sharedControlsRestored) reportAuthorOverflow();
-      if (sharedControlsRestored && Filters.takeMigratedAuthor())
-        Filters.saveState(sharedState);
     });
 
     // What the choices come from: the list on screen, not the newest snapshot,
@@ -8317,9 +8297,6 @@
         !holdPicks &&
         (stalePicks || staleCreated || staleUpdated || staleForge);
       if (cleared) Filters.saveState(sharedState);
-      else if (serverCopyLoaded && Filters.takeMigratedAuthor())
-        Filters.saveState(sharedState);
-      reportAuthorOverflow();
       // A quick pill is offered only if clicking it would show something
       // (#1427); the one active stays. Worked out after the stale picks are
       // cleared, since the pools are built from what is left.

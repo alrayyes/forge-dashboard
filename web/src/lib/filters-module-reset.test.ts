@@ -9,10 +9,7 @@ import {
   reconcilePick,
   type SharedFilterState,
   saveState,
-  takeAuthorOverflow,
   takeDroppedPicks,
-  takeMigratedAuthor,
-  takeMigratedStatus,
 } from './filters';
 
 // The filters module keeps more than the touched keys and held picks (#4215).
@@ -78,32 +75,6 @@ describe('the filters module state, reset between tests', () => {
     expect(await loadStateFromServer()).toMatchObject({
       pr: { title: 'copy' },
     });
-  });
-
-  test('a migrated status is no longer waiting to be reported', () => {
-    cookieOf({ pr: { quick: 'failed' } });
-    loadState();
-    resetFilterState();
-    expect(takeMigratedStatus()).toBe(false);
-  });
-
-  test('a migrated author and its overflow are no longer waiting', () => {
-    const others = Array.from({ length: 19 }, (_, i) => `github:u${i}`);
-    const s: SharedFilterState = {
-      shared: { author: `${others.join('\n')}\nryan` },
-      pr: {},
-      issue: {},
-      view: {},
-    };
-    reconcilePick(
-      s,
-      'author',
-      [...others, 'forgejo:ryan', 'github:ryan'],
-      true,
-    );
-    resetFilterState();
-    expect(takeMigratedAuthor()).toBe(false);
-    expect(takeAuthorOverflow()).toBe(0);
   });
 
   test('picks cut for size are no longer waiting to be reported', () => {

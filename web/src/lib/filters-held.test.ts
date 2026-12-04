@@ -39,27 +39,27 @@ function stateWith(author: string): SharedFilterState {
 
 describe('holdStale', () => {
   test('clears the pick in state but saves it', () => {
-    const state = stateWith('ryan');
+    const state = stateWith('github:ryan');
     holdStale(state, 'shared', 'author');
     expect(state.shared.author).toBe('');
 
     saveState(state);
-    expect(puts.at(-1)?.shared.author).toBe('ryan');
-    expect(loadState().shared.author).toBe('ryan');
+    expect(puts.at(-1)?.shared.author).toBe('github:ryan');
+    expect(loadState().shared.author).toBe('github:ryan');
   });
 
   test('a pick the user changed afterwards is saved as it is', () => {
-    const state = stateWith('ryan');
+    const state = stateWith('github:ryan');
     holdStale(state, 'shared', 'author');
     releaseHeld('shared', 'author');
-    state.shared.author = 'claude';
+    state.shared.author = 'github:claude';
 
     saveState(state);
-    expect(puts.at(-1)?.shared.author).toBe('claude');
+    expect(puts.at(-1)?.shared.author).toBe('github:claude');
   });
 
   test('choosing nothing ends the hold instead of bringing the pick back', () => {
-    const state = stateWith('ryan');
+    const state = stateWith('github:ryan');
     holdStale(state, 'shared', 'author');
     releaseHeld('shared', 'author');
 
@@ -78,21 +78,21 @@ describe('holdStale', () => {
 
 describe('applyServerState with a held pick', () => {
   test('the server copy that agrees with the held pick leaves it cleared', () => {
-    const state = stateWith('ryan');
+    const state = stateWith('github:ryan');
     holdStale(state, 'shared', 'author');
 
-    applyServerState(state, stateWith('ryan'));
+    applyServerState(state, stateWith('github:ryan'));
     expect(state.shared.author).toBe('');
   });
 
   test('another device with a different pick wins and ends the hold', () => {
-    const state = stateWith('ryan');
+    const state = stateWith('github:ryan');
     holdStale(state, 'shared', 'author');
 
-    applyServerState(state, stateWith('sam'));
-    expect(state.shared.author).toBe('sam');
+    applyServerState(state, stateWith('github:sam'));
+    expect(state.shared.author).toBe('github:sam');
     saveState(state);
-    expect(puts.at(-1)?.shared.author).toBe('sam');
+    expect(puts.at(-1)?.shared.author).toBe('github:sam');
   });
 
   test('still merges key by key, keeping what the server did not mention', () => {
@@ -102,8 +102,8 @@ describe('applyServerState with a held pick', () => {
       issue: { hideDependencyDashboard: '1' },
       view: {},
     };
-    applyServerState(state, { shared: { author: 'sam' } });
-    expect(state.shared).toEqual({ repo: 'github:a/b', author: 'sam' });
+    applyServerState(state, { shared: { author: 'github:sam' } });
+    expect(state.shared).toEqual({ repo: 'github:a/b', author: 'github:sam' });
     expect(state.issue.hideDependencyDashboard).toBe('1');
   });
 });

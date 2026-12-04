@@ -14,7 +14,6 @@
     key: "author",
     name: "author",
     text: "ryan",
-    noForge: true,
   };
   const label = {
     group: "shared" as const,
@@ -41,11 +40,11 @@
 />
 
 <Story
-  name="A pick with no forge"
+  name="Two picks"
   args={{ picks: [author, label] }}
   play={async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
-      'Saved author "ryan" has no forge and is not on this page.',
+      'Saved author "ryan" is not on this page.',
     );
     await expect(within(canvasElement).getAllByRole("button")).toHaveLength(2);
   }}

@@ -2,19 +2,17 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import './forge-labels-fixture';
 import {
+  applyServerState,
   authorChoices,
-  authorOverflowText,
   type FilterableItem,
-  heldPickNote,
   heldPicks,
+  loadState,
   matchesFilters,
   reconcilePick,
   releaseAllHeld,
   repoChoices,
   type SharedFilterState,
   saveState,
-  takeAuthorOverflow,
-  takeMigratedAuthor,
 } from './filters';
 import { initialOf, pickSummary, REPO_CONFIG } from './label-filter';
 
@@ -41,8 +39,6 @@ const run = (shared: Record<string, string>, i: FilterableItem) =>
 
 afterEach(() => {
   releaseAllHeld();
-  takeMigratedAuthor();
-  takeAuthorOverflow();
 });
 
 describe('matching any of the picked repos', () => {
@@ -223,74 +219,54 @@ describe('a hand-edited partial login', () => {
   });
 });
 
+// An author saved as the bare login, from before logins were qualified by
+// forge, is no longer rewritten (#5182): it is ignored, not held aside and not
+// saved back. The forge-qualified picks beside it stay.
 describe('an author saved as a bare login by an earlier release', () => {
-  const state = (author: string): SharedFilterState => ({
-    shared: { author },
+  const fresh = (): SharedFilterState => ({
+    shared: {},
     pr: {},
     issue: {},
     view: {},
   });
-  test('reads as every forge-qualified choice with that whole login', () => {
-    const s = state('ryan');
-    const offered = ['forgejo:ryan', 'github:ann', 'github:ryan'];
-    expect(reconcilePick(s, 'author', offered, true)).toBe(false);
-    expect(s.shared.author).toBe('forgejo:ryan\ngithub:ryan');
-    expect(heldPicks()).toEqual([]);
-    expect(takeMigratedAuthor()).toBe(true);
-    expect(takeMigratedAuthor()).toBe(false);
+  const offered = ['forgejo:ryan', 'github:ann', 'github:ryan'];
+  const realDocument = globalThis.document;
+  afterEach(() => {
+    Object.assign(globalThis, { document: realDocument });
   });
-  test('matches the login in any case and keeps the other picks', () => {
-    const s = state('Ryan\ngithub:ann');
-    reconcilePick(s, 'author', ['github:ann', 'github:ryan'], false);
-    expect(s.shared.author).toBe('github:ryan\ngithub:ann');
-  });
-  test('is not matched by part of a login', () => {
-    const s = state('ry');
-    expect(reconcilePick(s, 'author', ['github:ryan'], true)).toBe(true);
-    expect(s.shared.author).toBe('');
-    expect(takeMigratedAuthor()).toBe(false);
-  });
-  test('on no forge here is set aside and named without a forge', () => {
-    const s = state('ghost');
-    expect(reconcilePick(s, 'author', ['github:ryan'], true)).toBe(true);
-    expect(s.shared.author).toBe('');
-    const [pick] = heldPicks();
-    expect(heldPickNote(pick)).toBe(
-      'Saved author "ghost" has no forge and is not on this page.',
-    );
-  });
-  test('a held bare login is rewritten in the saved copy too', () => {
-    const s = state('ghost');
-    reconcilePick(s, 'author', ['github:x'], true);
-    reconcilePick(s, 'author', ['github:ghost', 'forgejo:ghost'], true);
-    expect(heldPicks().map((h) => h.text)).toEqual(['ghost, ghost']);
-  });
-});
 
-describe('a bare login that expands past the 20-value cap', () => {
-  const others = Array.from({ length: 19 }, (_, i) => `github:u${i}`);
-  const offered = [...others, 'forgejo:ryan', 'github:ryan'];
-  const state = (author: string): SharedFilterState => ({
-    shared: { author },
-    pr: {},
-    issue: {},
-    view: {},
+  test('from the server copy reads as no author', () => {
+    const s = fresh();
+    applyServerState(s, { shared: { author: 'ryan' } });
+    expect(s.shared.author).toBe('');
+    expect(reconcilePick(s, 'author', offered, true)).toBe(false);
+    expect(heldPicks()).toEqual([]);
   });
-  test('keeps 20, counts what was left out and says how many', () => {
-    const s = state(`${others.join('\n')}\nryan`);
-    reconcilePick(s, 'author', offered, true);
-    expect(s.shared.author.split('\n')).toHaveLength(20);
-    const left = takeAuthorOverflow();
-    expect(left).toBe(1);
-    expect(authorOverflowText(left)).toBe(
-      'Your author filter expanded to more choices than fit, so 1 was left out.',
-    );
-    expect(takeAuthorOverflow()).toBe(0);
+
+  test('from the cookie reads as no author', () => {
+    const saved = { shared: { author: 'Ryan' }, pr: {}, issue: {}, view: {} };
+    Object.assign(globalThis, {
+      document: {
+        cookie: `forge-board-filters=${encodeURIComponent(JSON.stringify(saved))}`,
+      },
+    });
+    const s = loadState();
+    expect(s.shared.author).toBe('');
+    expect(reconcilePick(s, 'author', offered, true)).toBe(false);
+    expect(heldPicks()).toEqual([]);
   });
-  test('within the cap says nothing', () => {
-    const s = state('ryan');
-    reconcilePick(s, 'author', offered, true);
-    expect(takeAuthorOverflow()).toBe(0);
+
+  test('keeps the forge-qualified picks beside it', () => {
+    const s = fresh();
+    applyServerState(s, { shared: { author: 'ryan\ngithub:ann\nghost' } });
+    expect(s.shared.author).toBe('github:ann');
+  });
+
+  test('a forge-qualified login nothing offers is still set aside', () => {
+    const s = fresh();
+    applyServerState(s, { shared: { author: 'github:ghost' } });
+    expect(reconcilePick(s, 'author', offered, true)).toBe(true);
+    expect(heldPicks().map((h) => h.text)).toEqual(['ghost']);
   });
 });
 

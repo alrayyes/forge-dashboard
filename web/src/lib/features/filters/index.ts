@@ -48,7 +48,6 @@ export {
 } from './offers.js';
 export {
   applyServerState,
-  authorOverflowText,
   COOKIE_LIMIT,
   currentPage,
   droppedPicksText,
@@ -74,10 +73,7 @@ export {
   saveState,
   setCookieTrimmedHandler,
   setSaveRefusedHandler,
-  takeAuthorOverflow,
   takeDroppedPicks,
-  takeMigratedAuthor,
-  takeMigratedStatus,
   touchAll,
   touchKey,
 } from './persistence.js';

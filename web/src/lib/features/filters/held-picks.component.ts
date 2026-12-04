@@ -15,7 +15,6 @@ const author: HeldPick = {
   key: 'author',
   name: 'author',
   text: 'ryan',
-  noForge: true,
 };
 const label: HeldPick = {
   group: 'shared',
@@ -90,7 +89,7 @@ test('says each held pick, with a Clear that names what it removes', () => {
   expect(
     lines().map((line) => line.querySelector('span')?.textContent),
   ).toEqual([
-    'Saved author "ryan" has no forge and is not on this page.',
+    'Saved author "ryan" is not on this page.',
     'Saved label "bug" is not on this page.',
   ]);
   const button = lines()[0].querySelector('button') as HTMLButtonElement;

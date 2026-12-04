@@ -115,25 +115,17 @@ test.describe('the CI status pulldown is gone (2084)', () => {
     await expect(rows(page)).toHaveCount(3);
   });
 
-  test('a saved CI status becomes the matching pill, not an invisible filter', async ({
+  test('a saved CI status is ignored, not turned into a pill', async ({
     page,
   }) => {
     await seed(page, {}, { status: 'failure' });
     await open(page, '/pull-requests.html');
 
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('Pull request 2');
-    await expect(pill(page, 'Failing')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(3);
+    await expect(pill(page, 'Failing')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await expect(page.locator('#held-picks .held-pick-clear')).toHaveCount(0);
-
-    // The page saves the migrated state once, so the old key leaves the copy.
-    await expect
-      .poll(async () => {
-        const got = await (
-          await page.request.get('/api/v1/settings/filter-state')
-        ).json();
-        return JSON.stringify([got?.pr?.status ?? null, got?.pr?.ci]);
-      })
-      .toBe(JSON.stringify([null, 'failing']));
   });
 });

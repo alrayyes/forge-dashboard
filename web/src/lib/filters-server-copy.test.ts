@@ -11,7 +11,6 @@ import {
   releaseAllHeld,
   resetTouched,
   type SharedFilterState,
-  takeMigratedStatus,
   touchAll,
   touchKey,
 } from './filters';
@@ -173,12 +172,12 @@ describe('applyServerState with keys the user touched', () => {
   });
 });
 
-// The CI status pulldown is gone (2084): a status saved from before becomes the
-// pill it matches, so it neither disappears nor filters out of sight. A pill or
-// a forge already picked wins, and the old key never stays in the state.
-describe('a saved CI status after the pulldown went', () => {
+// The CI status pulldown (#2084) and the single quick pill (#3734) are long
+// gone, and a copy saved from then is no longer converted into the pill it
+// matched (#5182). The old keys read as nothing, leave the state, and so are
+// not saved back; every current choice beside them stays.
+describe('a saved filter in an old format', () => {
   afterEach(clearTouched);
-  // Keys touched by an earlier test would keep the user's value.
   beforeEach(() => {
     Object.assign(globalThis, { document: { cookie: '' } });
     loadState();
@@ -192,143 +191,38 @@ describe('a saved CI status after the pulldown went', () => {
   });
 
   test.each([
-    ['success', 'passing'],
-    ['failure', 'failing'],
-    ['pending', 'running'],
-    ['none', 'no-checks'],
-  ])('%s from the server copy becomes the %s pill', (status, pill) => {
+    ['status', 'failure'],
+    ['status', 'none'],
+    ['quick', 'failing'],
+    ['quick', 'ready'],
+    ['quick', 'bots'],
+  ])('a saved pr.%s of %s is ignored, not turned into a pill', (key, value) => {
     const state = fresh();
-    applyServerState(state, { pr: { status } });
-    expect(state.pr.ci).toBe(pill);
-    expect(state.pr.status).toBeUndefined();
+    applyServerState(state, { pr: { [key]: value } });
+    expect(state.pr).toEqual({});
   });
 
-  test('a CI pill already picked stays and the status is dropped', () => {
-    const state = fresh();
-    state.pr.ci = 'running';
-    applyServerState(state, { pr: { status: 'failure' } });
-    expect(state.pr.ci).toBe('running');
-    expect(state.pr.status).toBeUndefined();
-  });
-
-  test('a forge already picked no longer blocks it, the groups combine', () => {
+  test('the current picks beside an old key stay', () => {
     const state = fresh();
     state.shared.forge = 'github';
-    applyServerState(state, { pr: { status: 'failure' } });
-    expect(state.pr.ci).toBe('failing');
-    expect(state.shared.forge).toBe('github');
-  });
-
-  test('a status that is not a known one is dropped', () => {
-    const state = fresh();
-    applyServerState(state, { pr: { status: 'bogus' } });
-    expect(state.pr.ci ?? '').toBe('');
-    expect(state.pr.status).toBeUndefined();
-  });
-
-  test('a pill the user picked meanwhile wins over the copy', () => {
-    const state = fresh();
-    state.pr.ci = '';
-    touchKey('pr', 'ci');
-    applyServerState(state, { pr: { status: 'failure' } });
-    expect(state.pr.ci).toBe('');
-    expect(state.pr.status).toBeUndefined();
-  });
-
-  test('says a saved status was read, once', () => {
-    takeMigratedStatus();
-    applyServerState(fresh(), { pr: { status: 'success' } });
-    expect(takeMigratedStatus()).toBe(true);
-    expect(takeMigratedStatus()).toBe(false);
-    applyServerState(fresh(), { pr: { autoMerge: 'on' } });
-    expect(takeMigratedStatus()).toBe(false);
-  });
-});
-
-// The single quick pill became four groups (#3734). A saved pr.quick moves to
-// the key of the group its value belongs to, once.
-describe('the saved quick pill becomes a per-group pick', () => {
-  afterEach(clearTouched);
-  const fresh = (): SharedFilterState => ({
-    shared: {},
-    pr: {},
-    issue: {},
-    view: {},
-  });
-
-  test.each([
-    ['failing', 'ci'],
-    ['no-checks', 'ci'],
-    ['cancelled', 'ci'],
-    ['conflicting', 'merge'],
-    ['out-of-date', 'merge'],
-    ['ready', 'review'],
-    ['needs-review', 'review'],
-    ['review-requested', 'review'],
-  ])('a saved %s lands in pr.%s', (pill, key) => {
-    const state = fresh();
-    applyServerState(state, { pr: { quick: pill } });
-    expect(state.pr[key]).toBe(pill);
-    expect('quick' in state.pr).toBe(false);
-  });
-
-  test('a saved failing lands as pr.ci failing and the old key is gone', () => {
-    const state = fresh();
-    applyServerState(state, { pr: { quick: 'failing' } });
-    expect(state.pr.ci).toBe('failing');
-    expect('quick' in state.pr).toBe(false);
-  });
-
-  describe('from the cookie alone', () => {
-    const realDocument = globalThis.document;
-    afterEach(() => {
-      Object.assign(globalThis, { document: realDocument });
+    applyServerState(state, {
+      shared: { repo: 'github:acme/app' },
+      pr: { status: 'failure', quick: 'failing', ci: 'running' },
     });
-
-    test('loadState moves a saved pr.quick to its group', () => {
-      const saved = {
-        shared: {},
-        pr: { quick: 'failing' },
-        issue: {},
-        view: {},
-      };
-      Object.assign(globalThis, {
-        document: {
-          cookie: `forge-board-filters=${encodeURIComponent(JSON.stringify(saved))}`,
-        },
-      });
-      const state = loadState();
-      expect(state.pr.ci).toBe('failing');
-      expect('quick' in state.pr).toBe(false);
+    expect(state.pr).toEqual({ ci: 'running' });
+    expect(state.shared).toEqual({
+      forge: 'github',
+      repo: 'github:acme/app',
     });
   });
 
-  test('a pill that no longer exists is dropped', () => {
-    const state = fresh();
-    applyServerState(state, { pr: { quick: 'bots' } });
-    expect(state.pr.quick).toBeUndefined();
-    expect(state.pr.ci ?? '').toBe('');
-  });
-
-  test('a group already picked keeps its value', () => {
-    const state = fresh();
-    state.pr.ci = 'running';
-    applyServerState(state, { pr: { quick: 'failing' } });
-    expect(state.pr.ci).toBe('running');
-  });
-
-  test('a group the user touched meanwhile wins over the copy', () => {
-    const state = fresh();
-    state.pr.ci = '';
-    touchKey('pr', 'ci');
-    applyServerState(state, { pr: { quick: 'failing' } });
-    expect(state.pr.ci).toBe('');
-  });
-
-  test('says a saved quick pill was read, once, so the page saves the new shape', () => {
-    takeMigratedStatus();
-    applyServerState(fresh(), { pr: { quick: 'ready' } });
-    expect(takeMigratedStatus()).toBe(true);
-    expect(takeMigratedStatus()).toBe(false);
+  test('the cookie is read the same way', () => {
+    const saved = { shared: {}, pr: { quick: 'failing', status: 'failure' } };
+    Object.assign(globalThis, {
+      document: {
+        cookie: `forge-board-filters=${encodeURIComponent(JSON.stringify(saved))}`,
+      },
+    });
+    expect(loadState().pr).toEqual({});
   });
 });

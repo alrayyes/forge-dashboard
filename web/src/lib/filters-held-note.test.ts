@@ -20,7 +20,11 @@ afterEach(() => releaseAllHeld());
 
 function state(): SharedFilterState {
   return {
-    shared: { author: 'ryan', repo: 'github:acme/docs', created: '10080' },
+    shared: {
+      author: 'github:ryan',
+      repo: 'github:acme/docs',
+      created: '10080',
+    },
     pr: {},
     issue: {},
     view: {},
@@ -60,22 +64,11 @@ describe('heldPicks', () => {
 });
 
 describe('wording', () => {
-  test('a forge-qualified author is simply not on this page', () => {
-    const s = state();
-    s.shared.author = 'github:ryan';
-    holdStale(s, 'shared', 'author');
-    expect(heldPickNote(heldPicks()[0])).toBe(
-      'Saved author "ryan" is not on this page.',
-    );
-  });
-
   test('names the control for a text kind', () => {
     const s = state();
     holdStale(s, 'shared', 'author');
     const [pick] = heldPicks();
-    expect(heldPickNote(pick)).toBe(
-      'Saved author "ryan" has no forge and is not on this page.',
-    );
+    expect(heldPickNote(pick)).toBe('Saved author "ryan" is not on this page.');
     expect(heldPickClearLabel(pick)).toBe('Clear saved author "ryan"');
   });
 

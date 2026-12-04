@@ -136,9 +136,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `persistence.ts` is what the filters remember: the cookie, the copy saved on
   the server, the picks held aside because the page doesn't offer them, and the
   keys the user touched since the page loaded. They share their state, so it is
-  one module with one instance. `filters.ts` is now only the compatibility entry
-  that re-exports all of this, so callers and tests keep their imports. The rest
-  of the bar's controls are still the page's.
+  one module with one instance. A saved filter in an old format (the CI status,
+  the single quick pill, an author as a bare login) is not converted: it reads
+  as the defaults and is not saved back. `filters.ts` is now only the
+  compatibility entry that re-exports all of this, so callers and tests keep
+  their imports. The rest of the bar's controls are still the page's.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:

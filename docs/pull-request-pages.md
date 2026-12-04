@@ -456,22 +456,20 @@ above the Repository, Author and Label dropdowns, each with its name written
 above it, and the footer button reads **Show N results**. A chip
 removes one value, and **Clear filters** resets every group. A pill is offered
 only when it would show something and not when it matches every pull request. A
-single pill saved before the groups existed (`pr.quick`) moves, by its name,
-into whichever group holds it, once, unless that group already has a pick. The
-pills are the only CI filter: the board header has no separate CI status
-dropdown, on this page, Releases, and Bots. The **Cancelled** pill shows the
-pull requests whose row reads Cancelled, the ones whose only non-passing runs
-were cancelled. A pull request doesn't read Passing while its row counts a
-cancelled job.
+single pill saved before the groups existed (`pr.quick`) is ignored, and the
+next save leaves it out. The pills are the only CI filter: the board header has
+no separate CI status dropdown, on this page, Releases, and Bots. The
+**Cancelled** pill shows the pull requests whose row reads Cancelled, the ones
+whose only non-passing runs were cancelled. A pull request doesn't read Passing
+while its row counts a cancelled job.
 The **No checks** pill shows the pull requests that have no CI
-configured. A CI status saved from when the dropdown existed becomes the
-matching CI pill when the page loads, unless a CI pill is already picked, in
-which case it is dropped, so nothing stays filtered out of sight. The **Out of
-date** pill, on this page and on Bots, keeps the pull requests whose base branch
-has moved on, the same `outOfDate` answer the server sends for the row's Out of
-date badge, though a row with a live Update branch button or a confirmed
-conflict leaves the badge out. An empty pull request is left out. The choice is
-saved like the other pills. Next to them an **Auto-merge** control has Any, On,
+configured. A CI status saved from when the dropdown existed is ignored, and the
+next save leaves it out. The **Out of date** pill, on this page and on Bots,
+keeps the pull requests whose base branch has moved on, the same `outOfDate`
+answer the server sends for the row's Out of date badge, though a row with a
+live Update branch button or a confirmed conflict leaves the badge out. An empty
+pull request is left out. The choice is saved like the other pills. Next to
+them an **Auto-merge** control has Any, On,
 and Off. On shows only pull requests that have auto-merge armed, Off only those
 without. It combines with the pill groups, so Failing with Auto-merge On finds
 armed pull requests whose checks have since failed. In the phone Filters sheet
