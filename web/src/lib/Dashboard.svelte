@@ -148,7 +148,11 @@
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
-  import { foldPullRequest, type PullRequestFold } from "#lib/pr-fold.js";
+  import {
+    foldPullRequest,
+    type PullRequestFold,
+    parseRunAwaitingApproval,
+  } from "#lib/pr-fold.js";
   import {
     linkedPullRequestsToWatch,
     pullRequestKey,
@@ -431,7 +435,7 @@
         | "authorUrl"
         | "conflictConfirmed"
         | "conflictFiles"
-        | "awaitingWorkflowApproval"
+        | "runAwaitingApproval"
         | "checksIncomplete"
         | "pendingChecks"
         | "status"
@@ -935,7 +939,7 @@
       const status = live ? live.ci : item.ci;
       const awaiting = live
         ? live.awaiting
-        : item.awaitingWorkflowApproval === true;
+        : parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting";
       const model = ciPillModel({
         cls: status,
         glyph: awaiting ? "awaiting_approval" : (CI_SLOT_GLYPHS[status] ?? ""),
@@ -7713,7 +7717,14 @@
       keyOf: pullRequestKey,
       onChecks(key, checks, runs) {
         const forge = watchedForge.get(key) ?? prItemFor(key)?.forge;
-        const fold = forge ? foldPullRequest(forge, checks, runs) : null;
+        // A pull request that is not on the board has no answer to read.
+        const fold = forge
+          ? foldPullRequest(
+              parseRunAwaitingApproval(prItemFor(key)?.runAwaitingApproval),
+              checks,
+              runs,
+            )
+          : null;
         if (!fold) {
           rowFolds.delete(key);
         } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {
@@ -7986,7 +7997,11 @@
       checks: Check[],
       runs: RunFacts[],
     ) {
-      const fold = foldPullRequest(item.forge, checks, runs);
+      const fold = foldPullRequest(
+        parseRunAwaitingApproval(item.runAwaitingApproval),
+        checks,
+        runs,
+      );
       const next = fold ? { key: prKey(item), fold } : null;
       if (JSON.stringify(next) === JSON.stringify(pipelineLive)) return;
       pipelineLive = next;

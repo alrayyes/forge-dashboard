@@ -106,7 +106,6 @@ describe('forgeCan', () => {
       for (const flag of [
         'servesRunningLog',
         'serverLogExcerpts',
-        'approvalGatedRuns',
         'autoMergeHeldByApp',
         'reportsRepoPermissions',
       ] as const) {

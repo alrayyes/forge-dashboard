@@ -234,12 +234,14 @@ name says the list isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
 
-On GitHub, a pull request whose workflow runs are held until someone approves
-them (`awaitingWorkflowApproval`) doesn't read "Failed". The CI pill says
-"Waiting for workflow approval" and still opens the pipeline panel. An "Approve
+A pull request whose workflow runs are held until someone approves them (the
+server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
+says "Waiting for workflow approval" and still opens the pipeline panel. An "Approve
 on GitHub" link beside it opens the pull request's checks page in a new tab,
 where GitHub's own button approves the runs. The dashboard doesn't approve
 anything itself. The locked Merge button says the runs are waiting for approval.
+Where the server can't tell (`unknown`), the row says neither that the runs wait
+nor that they were approved. The page reads the answer, never the forge's name.
 The pipeline panel lists each held workflow as "Waiting for approval", with an
 "Approve on {forge}" link (the forge's name) to that run's page, once per
 workflow even when a rerun left several held runs. Where a required check
