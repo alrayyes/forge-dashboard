@@ -534,6 +534,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the
   listeners.
+  `web/src/lib/confirm-pause.ts` holds the pause on an armed step's countdown
+  while the pointer is over the group or keyboard focus is in it
+  (`watchConfirmPause`). It takes the document and the page's functions, and
+  returns `read`, which the page calls after the rows are redrawn.
 
 ### Which hosts a log download may reach
 
