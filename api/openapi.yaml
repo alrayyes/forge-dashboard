@@ -1039,6 +1039,112 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/connections/github/app:
+    get:
+      operationId: getGitHubApp
+      x-mcp-excluded: "Session only: it is the owner's own GitHub App setup, with the addresses to register it under."
+      summary: The GitHub App in effect
+      description: |
+        Facts about the one GitHub App the board uses, never a verdict. An app
+        saved in the board comes first, then the server's `GITHUB_APP_*`
+        variables, then none (`app: null`). Nothing hardcodes an app.
+
+        No secret is ever returned: not the client secret, the private key or
+        the webhook secret, whichever way the app came. `app.source` says which
+        one is in effect. For a saved app, `app.fallback` is what removing it
+        leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
+        server has no app either.
+
+        `app.active` is whether the running board reads with that app. An app
+        saved after the board started applies at the next start, so it reads
+        `false` until then; `source` alone doesn't say it is in use.
+
+        A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+        or another one than the key it was saved with) is not an error here:
+        `savedUnreadable` is `true` and `app` is the server's app or `null`.
+        The board starts without the saved app. `DELETE` removes it, which
+        recovers; so does setting the key it was saved with.
+
+        `app.name` and `app.owner` are `""` when unknown: the server's own
+        variables carry no name, and GitHub's answer for them is not read. A
+        client decides the wording and never reads an unknown as a no.
+        `missingPermissions` is `null` because permissions are not checked
+        yet, and `webhook` is `unmanaged` for the same reason: the board has
+        not been asked to set one.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The app in effect, with what the board needs to register one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppStatus"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The saved app could not be read for a reason other than its key (the database).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: removeGitHubApp
+      x-mcp-excluded: "Destroys the saved app and its secrets; the owner's own action in a browser session."
+      summary: Remove the app saved in the board
+      description: |
+        Forgets the saved app with its client secret, private key and webhook
+        secret, so the server's `GITHUB_APP_*` variables apply again, or no
+        app if there are none. With no saved app it changes nothing and
+        answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
+
+        The answer is `GitHubAppChange`. `signInRemoved` and `revoked` stay
+        `false` and `null` here: the linked sign-in and the installations are
+        not touched by this call yet. The running board keeps reading with the
+        app it started with until it restarts.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: Removed, or there was nothing to remove.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppChange"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The saved app could not be removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/setup:
     get:
       operationId: getSetup
@@ -5222,6 +5328,133 @@ components:
         authorizeUrl:
           type: string
           format: uri
+    GitHubAppStatus:
+      type: object
+      required: [app, canSave, publicAddress, urls, savedUnreadable]
+      properties:
+        app:
+          description: The app in effect, or null when there is none.
+          oneOf:
+            - $ref: "#/components/schemas/GitHubApp"
+            - type: "null"
+        canSave:
+          type: boolean
+          description: False when the server has no `ENCRYPTION_KEY`, so no secret can be saved.
+        savedUnreadable:
+          type: boolean
+          description: True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` then shows the server's app, if any.
+        publicAddress:
+          type: boolean
+          description: Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses.
+        urls:
+          type: object
+          required: [homepage, callback, setup]
+          properties:
+            homepage:
+              type: string
+              description: The board's origin, for the app's homepage URL.
+            callback:
+              type: string
+              description: The app's user authorization callback URL.
+            setup:
+              type: string
+              description: The app's setup URL, with "Redirect on update" on.
+    GitHubApp:
+      type: object
+      required:
+        [
+          source,
+          active,
+          appId,
+          clientId,
+          slug,
+          name,
+          owner,
+          settingsUrl,
+          fallback,
+          missingPermissions,
+          webhook,
+        ]
+      properties:
+        source:
+          type: string
+          enum: [saved, server]
+        active:
+          type: boolean
+          description: Whether the running board reads with this app. A saved app applies at the next start, so it is false until then.
+        appId:
+          type: integer
+          format: int64
+          description: GitHub's numeric App ID. Always set; an app with no ID is not an app.
+        clientId:
+          type: string
+          description: Public by design. The client secret is never returned.
+        slug:
+          type: string
+          description: The app's URL name; empty when unknown.
+        name:
+          type: string
+          description: Empty when unknown.
+        owner:
+          type: string
+          description: The owning login; empty when unknown.
+        settingsUrl:
+          type: string
+          description: The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown.
+        fallback:
+          description: What removing a saved app leaves. Null for a server app, or when the server has none.
+          oneOf:
+            - $ref: "#/components/schemas/GitHubAppFallback"
+            - type: "null"
+        missingPermissions:
+          description: Null means they could not be checked.
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/GitHubAppPermission"
+        webhook:
+          type: string
+          enum: [unmanaged, set, not_set]
+          description: "`unmanaged`: the board was not asked to set it."
+    GitHubAppFallback:
+      type: object
+      required: [source, appId, name]
+      properties:
+        source:
+          type: string
+          enum: [server]
+        appId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: Empty when unknown.
+    GitHubAppPermission:
+      type: object
+      required: [name, required, granted, optional]
+      properties:
+        name:
+          type: string
+          description: GitHub's own name, such as `pull_requests`.
+        required:
+          type: string
+          enum: [read, write]
+        granted:
+          type: string
+          enum: [none, read]
+        optional:
+          type: boolean
+    GitHubAppChange:
+      type: object
+      required: [status, signInRemoved, revoked]
+      properties:
+        status:
+          $ref: "#/components/schemas/GitHubAppStatus"
+        signInRemoved:
+          type: boolean
+          description: The app ID changed, so the linked sign-in and installations were removed.
+        revoked:
+          type: [boolean, "null"]
+          description: Whether the old grant was revoked; null when there was nothing to revoke.
     VerifyForgejoInstanceRequest:
       type: object
       required: [instanceUrl]
