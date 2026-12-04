@@ -74,8 +74,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		changed      = "translated pullRequestChanged"
 		closed       = "translated pullRequestClosed,pullRequestMerged"
 		reopened     = "translated pullRequestReopened"
-		review       = "refetched review"
-		comment      = "refetched comment"
+		review       = "translated review"
+		comment      = "translated comment"
 		issue        = "translated issueChanged"
 		issueClosed  = "translated issueClosed"
 		issueOpened  = "translated issueReopened"
@@ -205,17 +205,22 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 func sampleBody(event, action string) string {
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 	subject := map[string]string{
-		"pull_request":           `"pull_request":{"number":1,"merged":false}`,
-		"issues":                 `"issue":{"number":1}`,
-		"push":                   `"ref":"refs/heads/main","before":"a","after":"b"`,
-		"release":                `"release":{"tag_name":"v1"}`,
-		"dependabot_alert":       `"alert":{"security_advisory":{}}`,
-		"branch_protection_rule": `"rule":{"name":"main"}`,
-		"repository_ruleset":     `"repository_ruleset":{"target":"branch"}`,
-		"workflow_run":           `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
-		"repository":             `"sender":{}`,
-		"installation":           `"installation":{"id":1}`,
-		"installation_target":    `"account":{}`,
+		"pull_request":  `"pull_request":{"number":1,"merged":false}`,
+		"issues":        `"issue":{"number":1}`,
+		"issue_comment": `"issue":{"number":1},"comment":{}`,
+
+		"pull_request_review":         `"pull_request":{"number":1},"review":{}`,
+		"pull_request_review_comment": `"pull_request":{"number":1},"comment":{}`,
+		"pull_request_review_thread":  `"pull_request":{"number":1},"thread":{}`,
+		"push":                        `"ref":"refs/heads/main","before":"a","after":"b"`,
+		"release":                     `"release":{"tag_name":"v1"}`,
+		"dependabot_alert":            `"alert":{"security_advisory":{}}`,
+		"branch_protection_rule":      `"rule":{"name":"main"}`,
+		"repository_ruleset":          `"repository_ruleset":{"target":"branch"}`,
+		"workflow_run":                `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
+		"repository":                  `"sender":{}`,
+		"installation":                `"installation":{"id":1}`,
+		"installation_target":         `"account":{}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`

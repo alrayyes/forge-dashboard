@@ -6,8 +6,10 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // this dashboard creates and its App: the ones in githubWebhookEvents, and the
 // ones an App is sent whatever it subscribes to. Actions are GitHub's webhook
 // descriptions (github.com/github/rest-api-description). What a delivery does
-// is read from its body (WebhookChange); a delivery of anything not listed here
-// is fetched as an unread one and counted.
+// is read from its body (WebhookChange). A review or comment is read into a
+// fact naming its row, and the repository is still fetched: no fact is proven
+// reliable yet. A delivery of anything not listed here is fetched as an unread
+// one and counted.
 var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "pull_request",
@@ -29,19 +31,19 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "pull_request_review", Actions: []string{"dismissed", "edited", "submitted"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_comment", Actions: []string{"created", "deleted", "edited"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_thread", Actions: []string{"resolved", "unresolved"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "issue_comment", Actions: []string{"created", "deleted", "edited", "pinned", "unpinned"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
 		Event: "issues",
