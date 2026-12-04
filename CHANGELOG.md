@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.1.0](https://github.com/alrayyes/forge-dashboard/compare/v10.0.0...v10.1.0) (2026-12-04)
+
+
+### Features
+
+* **web:** name the advisory source from the label the server sends ([#5773](https://github.com/alrayyes/forge-dashboard/issues/5773)) ([1a07de5](https://github.com/alrayyes/forge-dashboard/commit/1a07de57d6adad33f295e55e60e0537bdeff2c95))
+
 ## [10.0.0](https://github.com/alrayyes/forge-dashboard/compare/v9.167.1...v10.0.0) (2026-12-04)
 
 
