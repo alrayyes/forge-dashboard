@@ -70,11 +70,14 @@ func (f *Flow) BeginWith(endpoint oauth2.Endpoint, instance string, to ReturnTo)
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
-	cfg := f.base()
-	cfg.Endpoint = endpoint
-
+	// The client is read and the attempt stored under one lock, so a
+	// reconfigure lands wholly before or after: no attempt made with the old
+	// client outlives it.
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	cfg := f.cfg
+	cfg.Endpoint = endpoint
 
 	f.dropExpired()
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
@@ -126,11 +129,11 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
-	cfg := f.base()
-	cfg.Endpoint, cfg.ClientID, cfg.ClientSecret, cfg.Scopes = endpoint, clientID, "", scopes
-
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	cfg := f.cfg
+	cfg.Endpoint, cfg.ClientID, cfg.ClientSecret, cfg.Scopes = endpoint, clientID, "", scopes
 
 	f.dropExpired()
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
@@ -138,12 +141,16 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
 }
 
-// SetClient changes the client every later Begin starts with.
-func (f *Flow) SetClient(clientID, clientSecret string) {
+// Reconfigure changes the client and drops every pending attempt in one step:
+// an attempt begun with the old client can't be completed, and none begins with
+// it afterwards. It counts as a disconnect for Epoch.
+func (f *Flow) Reconfigure(clientID, clientSecret string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.cfg.ClientID, f.cfg.ClientSecret = clientID, clientSecret
+	f.epoch++
+	f.pending = map[string]attempt{}
 }
 
 // DropAll forgets every pending attempt, so none started before now can be

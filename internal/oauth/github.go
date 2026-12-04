@@ -99,13 +99,11 @@ func (g *GitHub) Configured() bool {
 // to another App the pair is not valid for it, so the caller ends the link
 // first (DisconnectWith). A blank id or secret leaves the connection off.
 func (g *GitHub) Reconfigure(clientID, clientSecret string) {
-	g.flow.DropAll()
-
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
 	g.cfg.ClientID, g.cfg.ClientSecret = clientID, clientSecret
-	g.flow.SetClient(clientID, clientSecret)
+	g.flow.Reconfigure(clientID, clientSecret)
 	// The running source holds the old client's configuration.
 	g.source = nil
 }

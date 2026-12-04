@@ -2,6 +2,7 @@ package oauth_test
 
 import (
 	"net/url"
+	"sync"
 	"testing"
 	"time"
 
@@ -65,4 +66,67 @@ func TestGitHub_Reconfigure_KeepsTheLinkAndActsAsTheNewClientFromThenOn(t *testi
 	require.Len(t, calls, 1)
 	assert.Equal(t, "rotated-secret", calls[0].secret)
 	assert.Nil(t, store.current())
+}
+
+// Begin racing Reconfigure: whatever interleaving happens, no sign-in made with
+// the old client can finish once Reconfigure has returned.
+func TestGitHub_Reconfigure_RacingBeginsLeaveNoOldClientSignInAlive(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	conn := newGitHubConn(t, gh, &ghTokens{})
+
+	type begun struct{ state, client string }
+
+	var (
+		mu    sync.Mutex
+		seen  []begun
+		wg    sync.WaitGroup
+		stop  = make(chan struct{})
+		ready = make(chan struct{}, 4)
+	)
+
+	for range 4 {
+		wg.Go(func() {
+			ready <- struct{}{}
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+
+				u, err := url.Parse(conn.Begin(oauth.ReturnSetup))
+				if err != nil {
+					return
+				}
+
+				mu.Lock()
+				seen = append(seen, begun{u.Query().Get("state"), u.Query().Get("client_id")})
+				mu.Unlock()
+			}
+		})
+	}
+
+	for range 4 {
+		<-ready
+	}
+
+	conn.Reconfigure("other-id", "other-secret")
+	close(stop)
+	wg.Wait()
+
+	oldClient := 0
+
+	for _, b := range seen {
+		if b.client == "other-id" {
+			continue
+		}
+
+		oldClient++
+		_, err := conn.Finish(t.Context(), b.state, "good-code")
+		require.ErrorIs(t, err, oauth.ErrInvalidState, "a sign-in made with the old client")
+	}
+
+	assert.Positive(t, oldClient)
 }

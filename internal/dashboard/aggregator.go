@@ -690,7 +690,9 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
 	}
-	if !eff.wrote {
+	// A read that lands after the sources were replaced was made with the old
+	// ones: nobody is told about it.
+	if !eff.wrote || a.retired.Load() {
 		return
 	}
 
@@ -782,8 +784,11 @@ func (a *Aggregator) finishWrites() {
 	a.writeMu.Lock()
 	queued := a.queuedWrites
 	a.queuedWrites = nil
-	if queued == nil {
+	// A pass queued for the sources that were replaced is dropped: its snapshot
+	// came from the old GitHub App.
+	if queued == nil || a.retired.Load() {
 		a.writing = false
+		queued = nil
 	}
 	a.writeMu.Unlock()
 
