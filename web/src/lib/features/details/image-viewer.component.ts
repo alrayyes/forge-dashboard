@@ -66,6 +66,30 @@ test('Close shuts it, empties it and gives focus back to what opened it', async 
   expect(document.activeElement).toBe(from);
 });
 
+test('a click on the backdrop shuts it and gives focus back to what opened it', async () => {
+  const { viewer, link, dialog } = draw();
+  const from = document.body.appendChild(document.createElement('button'));
+  viewer.show(link, from);
+  flushSync();
+
+  // A click that lands on the <dialog> itself is a click outside its content.
+  dialog?.click();
+
+  await vi.waitFor(() => expect(dialog?.childElementCount).toBe(0));
+  expect(dialog?.open).toBe(false);
+  expect(document.activeElement).toBe(from);
+});
+
+test('a click inside it leaves it open', () => {
+  const { viewer, link, dialog } = draw();
+  viewer.show(link);
+  flushSync();
+
+  dialog?.querySelector<HTMLElement>('.lightbox-stage')?.click();
+
+  expect(dialog?.open).toBe(true);
+});
+
 test('the dialog closing it from outside shuts it too', async () => {
   const { viewer, link, dialog } = draw();
   viewer.show(link);
