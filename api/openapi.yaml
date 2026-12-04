@@ -522,6 +522,17 @@ paths:
         response holds what is saved afterwards, as a following
         `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
         differ from the one sent.
+
+        Saving a `forgejoUrl` that names another instance than the one the
+        Forgejo choices were made on deletes those choices: the repositories
+        ignored or set to auto-update, the armed auto-merges, the queued
+        actions, and the hidden pull requests and webhook deliveries kept per
+        repository. They are keyed by `owner/repo`, so they would otherwise
+        act on a same-named repository of the new instance. The delete and
+        the save are one transaction: a save that fails changes neither. The
+        same address in another spelling (case, a default port, a trailing
+        slash) keeps them, and so does a token refresh. GitHub's choices are
+        never touched.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -6619,6 +6630,15 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/Person"
           description: Who opened it. Null for a deleted account.
+        url:
+          type: string
+          maxLength: 2048
+          description: |
+            The pull request's own web address on the forge, built here so the
+            page needs no forge's path segment. Absent when the server can't
+            tell where the forge's web UI lives (the board holds no item of
+            that forge yet): unknown, never a guess. A client then keeps the
+            address it already has.
 
     CheckSubject:
       type: object
@@ -7240,6 +7260,7 @@ components:
         - issueRefSyntax
         - pullRequestPathSegment
         - label
+        - brandMark
         - imageHosts
         - avatarHosts
         - signedAttachmentPrefix
@@ -7331,6 +7352,15 @@ components:
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
+        brandMark:
+          type: [string, "null"]
+          description: >-
+            Which logo the forge has, as a stable slug. Open-ended, so a new
+            mark is not a breaking change; today `github` and `forgejo`. A
+            client draws the mark it has for the slug and shows none for a
+            slug it doesn't know. Null when the forge has no known mark. It is
+            a different fact from the forge's name, so a client keys its logo
+            by this value, not by the forge's id or `label`.
         imageHosts:
           type: array
           items:
@@ -7938,6 +7968,19 @@ components:
             Cancel clears both. Omitted means unknown: a client must not
             guess it from other fields, and should treat a value it doesn't
             know like an omitted one.
+        autoMergeManager:
+          type: string
+          x-extensible-enum: [dashboard, forge]
+          description: |
+            Who manages auto-merge on this pull request, whether or not it
+            is armed, so a client words the control without knowing the
+            forge. `dashboard` means this app stores the intent and performs
+            the merge itself (Forgejo). `forge` means the forge's own
+            auto-merge does it (GitHub). Omitted means unknown: a client
+            must not guess it from the forge's name, must not say auto-merge
+            is unavailable, and should treat a value it doesn't know like an
+            omitted one. Unlike `autoMergeHeldBy`, it is not limited to an
+            armed pull request.
         baseRequiresUpToDate:
           type: boolean
           description: |

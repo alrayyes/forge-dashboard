@@ -319,9 +319,10 @@ in a cluster under the title, with the labels, never inside the CI slot.
 behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button, a
-confirmed conflict's warning, or a requested bot rebase (the waiting chip says
-the fix is under way). The pop-up keeps the chip, except beside a confirmed
-conflict, where the pill and the status block already say it, and an Update
+confirmed conflict's warning, the "Behind the base branch" block, or a
+requested bot rebase (the waiting chip says the fix is under way). The pop-up
+drops the chip whenever it draws that block, and beside a confirmed
+conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing
 its reason again. The Out of date quick filter and the badge read one answer the
 server sends on each pull request, `outOfDate`, so the page holds no copy of the
@@ -873,6 +874,12 @@ itself, `forge` when the merge is scheduled on the forge (Forgejo's scheduled
 merge, or GitHub's auto-merge). With both on Forgejo it is `dashboard`, since
 this app's loop merges and Cancel clears both. It is absent whenever
 `autoMergeEnabled` isn't true, and absent means unknown: don't guess it.
+
+Every pull request also carries `autoMergeManager`, armed or not: `dashboard`
+when this app stores the intent and merges (Forgejo), `forge` when the forge's
+own auto-merge does it (GitHub). It is absent for a forge this build doesn't
+know, and absent means unknown: don't guess it, and don't say auto-merge is
+unavailable.
 
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo

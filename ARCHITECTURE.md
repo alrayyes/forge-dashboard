@@ -46,13 +46,15 @@ One Go binary serves all of it. `web/` builds to static files that
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
   spells an issue reference, its label, which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
-  server has no answer), and (server-side only, not in the API) how its bot
-  logins are spelled and which bot profile pages exist, so
+  server has no answer), its brand mark (`brandMark`: a logo slug, null when
+  it has none), and (server-side only, not in the API) how its bot logins are
+  spelled and which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it. `Forge.Valid()` and `dashboard.Forges()` answer from this table
+  from it, and the mark the same way. `Forge.Valid()` and
+  `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
@@ -60,6 +62,12 @@ One Go binary serves all of it. `web/` builds to static files that
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
   no excerpt, `excerptUrl` on each check.
+  Likewise a pull request found by its bare number carries its own `url` in
+  the issue details (`dashboard.PullRequestURL`, from the forge's path
+  segment), so a client builds no address; it is left out when the board holds
+  nothing to say where the forge's web UI lives. Image hosts and the signed
+  attachment prefix are not moved yet: the page still reads them, and the
+  server's image checks stay as they are.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -108,6 +116,17 @@ One Go binary serves all of it. `web/` builds to static files that
   one module with one instance. `filters.ts` is now only the compatibility entry
   that re-exports all of this, so callers and tests keep their imports. The rest
   of the bar's controls are still the page's.
+- **The dialog that shows an item's details** is
+  `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
+  `web/src/lib/features/details/`. The image viewer is the first out:
+  `ImageViewer.svelte` owns its own `<dialog>`, the image it shows and where
+  focus goes back to. The dialog catches a plain click on an embedded image
+  (`imageOpener` in `image-viewer.ts` says which link counts) and calls its
+  `show`, and calls its `close` when it closes itself.
+  The header is the second: `DetailsHeader.svelte` words the forge, repository,
+  number, title, status and filer from what the dialog hands it, adopts the
+  row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
+  Close button. The dialog still decides the state word and the byline.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -466,7 +485,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
   that arrives late (`syncDraftsPreference`) and the redraw on a time zone
   change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments.
+  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  focuses the title search (`focusTitleSearchOnSlash`); it takes the document
+  and the box, and returns what removes the listener.
 
 ### Which hosts a log download may reach
 

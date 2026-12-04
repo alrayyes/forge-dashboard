@@ -91,3 +91,15 @@ func TestPullRequest_AutoMergeHeldByIsAbsentUnlessSet(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(on), `"autoMergeHeldBy":"dashboard"`)
 }
+
+func TestPullRequest_AutoMergeManagerIsAbsentUnlessSet(t *testing.T) {
+	t.Parallel()
+
+	off, err := json.Marshal(dashboard.PullRequest{})
+	require.NoError(t, err)
+	assert.NotContains(t, string(off), "autoMergeManager")
+
+	on, err := json.Marshal(dashboard.PullRequest{AutoMergeManager: dashboard.AutoMergeHeldByForge})
+	require.NoError(t, err)
+	assert.Contains(t, string(on), `"autoMergeManager":"forge"`)
+}
