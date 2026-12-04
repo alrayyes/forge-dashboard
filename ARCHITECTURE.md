@@ -42,12 +42,13 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
-  advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
-  set, `none` when it has no tone, `unknown` when the server has no answer),
-  its brand mark (`brandMark`: a logo slug, null when it has none),
-  and (server-side only, not in the API) how its bot logins are spelled and
-  which bot profile pages exist, so
+  advisories come from and what that source is called
+  (`advisorySourceLabel`), its status page, its rate-limit model, how it
+  spells an issue reference, its label, which badge tone it takes
+  (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
+  server has no answer), its brand mark (`brandMark`: a logo slug, null when
+  it has none), and (server-side only, not in the API) how its bot logins are
+  spelled and which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
@@ -517,6 +518,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
+  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  does something else: the Recreate menu (`dismissBotMenu`) and an armed
+  confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
+  take the document and the page's functions, and return what removes the
+  listeners.
 
 ### Which hosts a log download may reach
 

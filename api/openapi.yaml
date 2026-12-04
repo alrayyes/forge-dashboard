@@ -7262,6 +7262,7 @@ components:
         - approvalGatedRuns
         - dependabotCommands
         - advisorySource
+        - advisorySourceLabel
         - advisoryUnknownNeedsReason
         - reportsRepoPermissions
         - statusPageUrl
@@ -7310,6 +7311,14 @@ components:
             client keys its advisory wording (notice text, unreadable reasons)
             by this value, not by the forge's name, and says something neutral
             for a source it has no words for.
+        advisorySourceLabel:
+          type: string
+          description: >-
+            The advisory source's name as a person reads it, such as
+            `Dependabot` or `OSV`. A client names the source with it and needs
+            no change for a new one. Empty when the server does not know the
+            forge, which says nothing about its advisories: a client shows no
+            source name and never reads it as no advisories.
         advisoryUnknownNeedsReason:
           type: boolean
           description: >-
@@ -9166,15 +9175,16 @@ components:
 
     ApprovalWait:
       type: string
-      enum: [yes, no, unknown]
+      enum: [waiting, not_waiting, unknown]
       description: |
         Whether a workflow run on a pull request's head commit waits for
-        someone to approve it. "yes" and "no" are answers; "unknown" is no
-        answer (the forge's rollup was of an earlier commit, or was not
-        read), and a client must show it as neither waiting nor approved.
-        Always present. Forgejo has no such state and says "no". The server
-        sends no text: the client words it. `awaitingWorkflowApproval` is the
-        older boolean and reads false for "unknown".
+        someone to approve it. "waiting" and "not_waiting" are answers;
+        "unknown" is no answer (the forge's rollup was of an earlier commit,
+        or was not read), and a client must show it as neither waiting nor
+        approved. Always present. Forgejo has no such state and says
+        "not_waiting". The server sends no text: the client words it.
+        `awaitingWorkflowApproval` is the older boolean and reads false for
+        "unknown".
 
     AdvisoryState:
       type: string
