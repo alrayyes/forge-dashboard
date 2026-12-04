@@ -148,6 +148,29 @@ has no button. Each page counts its own: the server sends `hiddenDraftsByPage`,
 the hidden drafts split into pull requests, releases and bots, so a draft
 dependency pull request offers the button on Bots and not on Releases.
 
+## What the stream sends
+
+Each connection to the live stream starts with the whole snapshot, the same
+data `GET /api/v1/dashboard` answers, so a reconnect always begins from the full
+board. After every snapshot, the stream also names what changed, so a client
+can redraw only that:
+
+- A `subject` event for each pull request, issue or main branch that is new,
+  changed or gone. It carries that subject's data in the shape the dashboard
+  endpoint lists it in, or `removed: true` when it is no longer listed. An
+  event that changes several subjects sends several events.
+- A `board` event when something that belongs to no single subject changed:
+  forge health, the counts, repositories, rate limits, queued actions or
+  auto-merged pull requests.
+
+The events follow the connection's own `includeDrafts` and `includeHidden`: a
+pull request that a filter now leaves out arrives as removed, and one it now
+lets in arrives as changed. The server compares each snapshot with what that
+connection was last sent, so a slow reader that misses a snapshot still gets
+every difference in the next events. The default message stays, so a client
+that only listens for it keeps working. The page itself still redraws from the
+whole snapshot; it moves to the per-subject events separately.
+
 ## When nobody is looking
 
 The server refreshes your forges on a schedule (`REFRESH_INTERVAL`), but it
