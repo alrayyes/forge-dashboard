@@ -231,7 +231,11 @@ On Branches the repo carries a "Polling only" chip, and "See why in Settings"
 opens Repositories.
 
 Each adapter declares what every event and action of its forge does: it is read
-into what changed, fetched for, or ignored with a reason. A delivery of an event
+into what changed, fetched for, or ignored with a reason. A review, a review
+thread or a comment is read into a fact that names the pull request or issue it
+is on. Nothing shows that fact yet: the repository is still refreshed as before,
+until the fact has proven it matches what a refresh reads. A delivery that names
+no number is refreshed without one. A delivery of an event
 or action that isn't declared, one a forge has added since for instance, is not
 skipped or filtered because of what its body seems to say. It refreshes the
 repository it names, or everything, with two exceptions on GitHub:

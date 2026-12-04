@@ -30,6 +30,12 @@ func TestWebhookChange(t *testing.T) {
 			`","head_branch":"feature","head_repository":{"full_name":"` + head + `"}},` + repo + `}`
 	}
 	held := change(fact(dashboard.FactCheck, "", sha), fact(dashboard.FactPush, "feature", ""))
+	numbered := func(kind dashboard.FactKind, number int) dashboard.RepoChange {
+		f := fact(kind, "", "")
+		f.Number = number
+
+		return change(f)
+	}
 
 	for name, tc := range map[string]struct {
 		body string
@@ -59,6 +65,16 @@ func TestWebhookChange(t *testing.T) {
 		"held run from a fork":   {run("completed", "action_required", "someone/r"), fork},
 		"run in progress":        {run("in_progress", "", "o/r"), change()},
 		"run that passed":        {run("completed", "success", "o/r"), change()},
+		"review submitted":       {`{"action":"submitted","review":{"state":"approved"},"pull_request":{"number":4},` + repo + `}`, numbered(dashboard.FactReview, 4)},
+		"review dismissed":       {`{"action":"dismissed","review":{},"pull_request":{"number":4},` + repo + `}`, numbered(dashboard.FactReview, 4)},
+		"review comment":         {`{"action":"created","comment":{},"pull_request":{"number":5},` + repo + `}`, numbered(dashboard.FactReview, 5)},
+		"review comment deleted": {`{"action":"deleted","comment":{},"pull_request":{"number":5},` + repo + `}`, numbered(dashboard.FactReview, 5)},
+		"review thread resolved": {`{"action":"resolved","thread":{},"pull_request":{"number":6},` + repo + `}`, numbered(dashboard.FactReview, 6)},
+		"comment on an issue":    {`{"action":"created","comment":{},"issue":{"number":7},` + repo + `}`, numbered(dashboard.FactComment, 7)},
+		"comment deleted":        {`{"action":"deleted","comment":{},"issue":{"number":7},` + repo + `}`, numbered(dashboard.FactComment, 7)},
+		"comment on a pull request": {
+			`{"action":"edited","comment":{},"issue":{"number":8,"pull_request":{}},` + repo + `}`, numbered(dashboard.FactComment, 8),
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -79,8 +95,10 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 		`{"action":"created","check_run":{"head_sha":"aaaaaaa"},"repository":{"full_name":"o/r"}}`,
 		`{"action":"edited","repository":{"full_name":"o/r"}}`,
 		`{"action":"transferred","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
-		`{"action":"deleted","issue":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"deleted","pull_request":{"number":1},"comment":{},"repository":{"full_name":"o/r"}}`,
+		// A review or comment with no number to name, or on no issue or pull request.
+		`{"action":"submitted","review":{},"pull_request":{},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","comment":{},"issue":{"number":0},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","comment":{},"repository":{"full_name":"o/r"}}`,
 		// Other subjects share a repository delivery's action names.
 		`{"action":"deleted","starred_at":null,"sender":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","label":{},"repository":{"full_name":"o/r"}}`,

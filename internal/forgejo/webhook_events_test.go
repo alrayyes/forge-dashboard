@@ -87,9 +87,9 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		changed  = "refetched pullRequestChanged"
 		closed   = "refetched pullRequestClosed,pullRequestMerged"
 		reopened = "refetched pullRequestReopened"
-		review   = "refetched review"
+		review   = "translated review"
 		issue    = "refetched issueChanged"
-		comment  = "refetched comment"
+		comment  = "translated comment"
 		check    = "refetched check"
 		ignored  = "ignored"
 	)
@@ -147,6 +147,22 @@ func read(event, eventType, body string) dashboard.Delivery {
 
 const repoKey = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 
+// sampleSubject is the keys that tell an event's body apart: a review or a
+// comment names the number it is on.
+func sampleSubject(h dashboard.EventHandling) string {
+	if len(h.Reaches) > 0 {
+		switch h.Reaches[0] {
+		case dashboard.FactReview:
+			return `"pull_request":{"number":1},"review":{}`
+		case dashboard.FactComment:
+			return `"issue":{"number":1},"comment":{}`
+		default:
+		}
+	}
+
+	return `"` + h.Event + `":{}`
+}
+
 // What each declaration says is what reading a delivery of it does.
 func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 	t.Parallel()
@@ -156,13 +172,20 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 			t.Run(h.Event+" "+action, func(t *testing.T) {
 				t.Parallel()
 
-				subject := `"` + h.Event + `":{}`
+				subject := sampleSubject(h)
 				d := read("", h.Event, `{"action":"`+action+`",`+subject+`,`+repoKey+`}`)
 
 				assert.Nil(t, d.Unknown)
 				if h.Handling == dashboard.HandlingIgnored {
 					require.NotNil(t, d.Change)
 					assert.Empty(t, d.Change.Facts)
+
+					return
+				}
+				if h.Handling == dashboard.HandlingTranslated {
+					require.NotNil(t, d.Change)
+					require.Len(t, d.Change.Facts, 1)
+					assert.Contains(t, h.Reaches, d.Change.Facts[0].Kind)
 
 					return
 				}

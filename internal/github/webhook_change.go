@@ -48,10 +48,21 @@ type webhookBody struct {
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
+	// Review, Thread and Comment are what a review, a review thread or a comment
+	// delivery is about, Issue and PullRequest what it is on.
+	Review      *struct{}      `json:"review"`
+	Thread      *struct{}      `json:"thread"`
+	Comment     *struct{}      `json:"comment"`
+	Issue       *webhookNumber `json:"issue"`
+	PullRequest *webhookNumber `json:"pull_request"`
+}
+
+type webhookNumber struct {
+	Number int `json:"number"`
 }
 
 // WebhookChange reads what a push, release, Dependabot alert, branch rule,
-// workflow run or repository delivery moved. It reports false for every other delivery. The
+// workflow run, review, comment or repository delivery moved. It reports false for every other delivery. The
 // kind comes from the body's own keys: the signature covers the body, not the
 // event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
@@ -71,7 +82,8 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.addRule(&c)
 	case p.Ruleset != nil:
 		p.Ruleset.addTo(&c)
-	case p.Ref != "" && p.Before != "" && p.After != "":
+	case p.addReviewOrComment(&c):
+	case p.pushed():
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
 			addFact(&c, dashboard.FactPush, branch, "")
 		}
@@ -128,6 +140,30 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 		name = ""
 	}
 	addFact(c, dashboard.FactBranchRule, name, "")
+}
+
+// pushed reports whether the body is a push's.
+func (p *webhookBody) pushed() bool {
+	return p.Ref != "" && p.Before != "" && p.After != ""
+}
+
+// addReviewOrComment records a review, a review thread or a comment on a pull
+// request as a review, and a comment on an issue, or on a pull request through
+// its issue, as a comment. It reports false for any other body, and for one
+// that names no number: that one is fetched as before.
+func (p *webhookBody) addReviewOrComment(c *dashboard.RepoChange) bool {
+	switch {
+	case p.PullRequest != nil && p.PullRequest.Number > 0 && (p.Review != nil || p.Thread != nil || p.Comment != nil):
+		addFact(c, dashboard.FactReview, "", "")
+		c.Facts[len(c.Facts)-1].Number = p.PullRequest.Number
+	case p.Issue != nil && p.Issue.Number > 0 && p.Comment != nil:
+		addFact(c, dashboard.FactComment, "", "")
+		c.Facts[len(c.Facts)-1].Number = p.Issue.Number
+	default:
+		return false
+	}
+
+	return true
 }
 
 // repositoryKeys are the top-level keys a repository delivery can have.

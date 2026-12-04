@@ -74,8 +74,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		changed      = "refetched pullRequestChanged"
 		closed       = "refetched pullRequestClosed,pullRequestMerged"
 		reopened     = "refetched pullRequestReopened"
-		review       = "refetched review"
-		comment      = "refetched comment"
+		review       = "translated review"
+		comment      = "translated comment"
 		issue        = "refetched issueChanged"
 		check        = "refetched check"
 		run          = "translated check,push"
@@ -212,6 +212,11 @@ func sampleBody(event, action string) string {
 		"repository":             `"sender":{}`,
 		"installation":           `"installation":{"id":1}`,
 		"installation_target":    `"account":{}`,
+
+		"pull_request_review":         `"review":{},"pull_request":{"number":1}`,
+		"pull_request_review_comment": `"comment":{},"pull_request":{"number":1}`,
+		"pull_request_review_thread":  `"thread":{},"pull_request":{"number":1}`,
+		"issue_comment":               `"comment":{},"issue":{"number":1}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`
