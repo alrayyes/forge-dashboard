@@ -48,6 +48,10 @@ type ForgeCapabilities struct {
 	PullRequestPathSegment string `json:"pullRequestPathSegment"`
 	// Label is the forge's name as a person reads it.
 	Label string `json:"label"`
+	// BrandMark is the slug of the logo the forge has, or nil (null in the
+	// API) when it has no known mark. A client picks the drawing from the slug;
+	// it is a different fact from Label.
+	BrandMark *string `json:"brandMark"`
 	// ImageHosts are the fixed public hosts an image embedded in the forge's
 	// text may come from, matched by exact name over https and fetched without
 	// the token. Empty means the forge's own saved instance, the one place its
@@ -73,6 +77,13 @@ type ForgeCapabilities struct {
 	// was checked to exist, and is shown by name alone. Server-side only.
 	BotProfilePages map[string]string `json:"-"`
 }
+
+// Values of ForgeCapabilities.BrandMark. Open list in the API: a new forge may
+// add one.
+const (
+	BrandMarkGitHub  = "github"
+	BrandMarkForgejo = "forgejo"
+)
 
 // Values of ForgeCapabilities.AdvisorySource, RateLimitModel and IssueRefSyntax.
 // Open lists in the API: a new forge may add one.
@@ -115,6 +126,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
 		BadgeTone:                  BadgeToneSlate,
+		BrandMark:                  new(BrandMarkGitHub),
 		// An image in a pull request, issue or release comes from GitHub's
 		// attachment route and the user-content hosts it redirects to. A public
 		// gist's raw files live on another (#3888). Nothing else is fetched
@@ -157,6 +169,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
 		BadgeTone:                  BadgeToneOrange,
+		BrandMark:                  new(BrandMarkForgejo),
 		// No fixed hosts: its images come from the saved instance.
 		ImageHosts:  []string{},
 		AvatarHosts: []string{},
