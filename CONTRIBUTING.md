@@ -299,6 +299,12 @@ step and says the cause is unknown unless that time alone reaches the limit.
 `scripts/test-e2e-shard-timeout.sh` checks the step, and that its limit
 matches the job's `timeout-minutes`.
 
+Three journeys carry the `@smoke` tag: the redirect to the login page, logging
+out and back in with the passkey, and the board answering real data. They are
+the quick check of a build, so run them alone with
+`bunx playwright test --grep @smoke`. `scripts/smoke-tags.test.ts` pins the
+set at those three; widening it means changing that list in the same commit.
+
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses two workers per shard and one retry. A red run that passes
 alone usually means a test raced the page, so fix the wait rather than adding
