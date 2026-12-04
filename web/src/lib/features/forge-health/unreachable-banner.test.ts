@@ -401,6 +401,34 @@ describe('bannerCopy', () => {
       );
     });
 
+    test('does not say every forge is unreachable when the fault looks shared and local', () => {
+      expect(
+        bannerCopy([gh, fj], fmt, shared(true, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo did not answer this server.');
+      expect(
+        bannerCopy([gh, fj], fmt, shared(false, ['timeout'])).headline,
+      ).toBe('GitHub and Forgejo are unreachable.');
+    });
+
+    test('still says starting up when every forge is in a startup gap, even if it looks local', () => {
+      expect(
+        bannerCopy(
+          [
+            { ...gh, startupGap: true },
+            { ...fj, startupGap: true },
+          ],
+          fmt,
+          shared(true, ['timeout']),
+        ).headline,
+      ).toBe('GitHub and Forgejo are starting up.');
+    });
+
+    test('keeps the one-forge headline when the fault looks local', () => {
+      expect(bannerCopy([gh], fmt, shared(true, ['timeout'])).headline).toBe(
+        'GitHub is unreachable.',
+      );
+    });
+
     test('puts the signals in plain words in the details, in the order sent', () => {
       expect(
         bannerCopy(

@@ -280,6 +280,11 @@ test('says the problem looks local, with the signals in the details, only when t
   expect(text).toContain('The name did not resolve');
   expect(text).toContain('No answer in time');
 
+  expect(local.words()).toMatch(
+    /^GitHub and Forgejo did not answer this server\./,
+  );
+  expect(local.words()).not.toContain('unreachable');
+
   const quiet = draw(two, { looksLocal: false, signals: ['dns'] });
   expect(quiet.words()).not.toContain('this side');
   expect(quiet.banner()?.querySelector('details')).toBeNull();
