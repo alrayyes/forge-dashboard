@@ -119,3 +119,51 @@ func TestAggregator_DeliveredMarksARowOnlyOnceTheRecordTrustsTheForge(t *testing
 	agg.Delivered(change)
 	assert.Equal(t, []int{1}, rechecking(agg.board))
 }
+
+func TestApply_AFurtherFactRenewsTheSeqAndKeepsTheFirstTime(t *testing.T) {
+	t.Parallel()
+	row := PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 1, HeadSHA: "abc1234"}
+	marked, _ := apply(recheckBoard(), checkReported(true), applyNow)
+
+	again := checkReported(true)
+	again.seq = 12
+	twice, eff := apply(marked, again, applyNow.Add(4*time.Minute))
+
+	require.Len(t, twice.rechecking, 1, "one mark however many facts arrive")
+	assert.Equal(t, []Item{{ItemPullRequest, "o/a", 1}}, eff.fetch, "and it is fetched again")
+	key := pullRequestKey(ForgeGitHub, "o/a", 1)
+	assert.Equal(t, uint64(12), twice.rechecking[key].seq)
+	assert.Equal(t, applyNow, twice.rechecking[key].at, "five minutes is from the first fact")
+
+	// A read begun before the second fact does not answer it.
+	early, _ := apply(twice, recheckPoll(11, row), applyNow.Add(4*time.Minute+time.Second))
+	assert.Equal(t, []int{1}, rechecking(early))
+
+	// The cap holds whatever arrives in between.
+	capped, _ := apply(twice, checkReported(false), applyNow.Add(recheckLife))
+	assert.Empty(t, rechecking(capped))
+}
+
+func TestApply_AReadBegunAfterTheLatestFactEndsTheMark(t *testing.T) {
+	t.Parallel()
+	row := PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 1, HeadSHA: "abc1234"}
+	marked, _ := apply(recheckBoard(), checkReported(true), applyNow)
+	again := checkReported(true)
+	again.seq = 12
+	twice, _ := apply(marked, again, applyNow.Add(time.Minute))
+
+	done, _ := apply(twice, recheckPoll(13, row), applyNow.Add(2*time.Minute))
+
+	assert.Empty(t, rechecking(done))
+	assert.Empty(t, done.rechecking)
+}
+
+func TestApply_RowsAreNotCopiedWhenNoFlagChanges(t *testing.T) {
+	t.Parallel()
+	marked, _ := apply(recheckBoard(), checkReported(true), applyNow)
+
+	next, _ := apply(marked, checkReported(false), applyNow.Add(time.Second))
+
+	require.Equal(t, []int{1}, rechecking(next))
+	assert.Same(t, &marked.snap.PullRequests[0], &next.snap.PullRequests[0])
+}
