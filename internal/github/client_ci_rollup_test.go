@@ -395,7 +395,13 @@ func TestFetch_RollupAwaitingWorkflowApproval(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, tt.want, pullRequestFromGraphQLRollup(t, tt.rollup).AwaitingWorkflowApproval)
+			pr := pullRequestFromGraphQLRollup(t, tt.rollup)
+			assert.Equal(t, tt.want, pr.AwaitingWorkflowApproval)
+			if tt.want {
+				assert.Equal(t, dashboard.ApprovalWaitYes, pr.RunAwaitingApproval)
+			} else {
+				assert.Equal(t, dashboard.ApprovalWaitNo, pr.RunAwaitingApproval)
+			}
 		})
 	}
 }

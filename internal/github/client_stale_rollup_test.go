@@ -165,4 +165,6 @@ func TestFetch_RollupOfAnEarlierCommit_DoesNotFlagAwaitingApproval(t *testing.T)
 	require.Len(t, result.PullRequests, 1)
 	assert.False(t, result.PullRequests[0].AwaitingWorkflowApproval,
 		"the held runs belong to oldhead, so they say nothing about newhead")
+	assert.Equal(t, dashboard.ApprovalWaitUnknown, result.PullRequests[0].RunAwaitingApproval,
+		"an earlier commit's rollup is no answer about newhead: unknown, not no")
 }
