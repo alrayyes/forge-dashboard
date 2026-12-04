@@ -93,7 +93,11 @@
   import type { CheckCounts } from "#lib/check-counts.js";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
-  import { AutoMergeSegment, HeldPicks } from "#lib/features/filters/index.js";
+  import {
+    AutoMergeSegment,
+    HeldPicks,
+    TitleSearch,
+  } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
@@ -10572,39 +10576,7 @@
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
     <div class="filter-bar-top">
-      <span class="search-wrap">
-        <input
-          id="title-filter"
-          class="col-filter"
-          data-col="title"
-          type="text"
-          maxlength={Filters.MAX_TITLE}
-          placeholder="Title or #number"
-          aria-label="Filter by title"
-          aria-keyshortcuts="/"
-          list="shared-title-options"
-          autocomplete="off"
-        />
-        <kbd class="search-hint" aria-hidden="true">/</kbd>
-        <button
-          type="button"
-          class="search-clear"
-          id="title-filter-clear"
-          aria-label="Clear title filter"
-          aria-controls="title-filter"
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </span>
-      <datalist id="shared-title-options"></datalist>
+      <TitleSearch />
     </div>
     <div
       class="active-filters"
