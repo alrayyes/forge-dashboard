@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.0](https://github.com/alrayyes/forge-dashboard/compare/v11.1.0...v11.2.0) (2026-12-04)
+
+
+### Features
+
+* **api:** block actions per forge kind with typed codes ([#5775](https://github.com/alrayyes/forge-dashboard/issues/5775)) ([bf8b673](https://github.com/alrayyes/forge-dashboard/commit/bf8b673a18c5f55c341018898c6ba3da17ae4574))
+
 ## [11.1.0](https://github.com/alrayyes/forge-dashboard/compare/v11.0.0...v11.1.0) (2026-12-04)
 
 
