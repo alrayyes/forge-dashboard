@@ -89,7 +89,9 @@ One Go binary serves all of it. `web/` builds to static files that
   server advises, and the stream. Each answer goes to one handler,
   `DashboardStore.apply` in `dashboard-store.svelte.ts`, which writes the store
   the page draws from. `row-holds.ts` decides which of those rows the board
-  shows now and which wait until nothing is being disturbed.
+  shows now and which wait until nothing is being disturbed. `stable-rows.ts`
+  orders the rows (last activity, created, repo) and diffs what is shown
+  against what the server last sent; `filters.ts` still re-exports it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the

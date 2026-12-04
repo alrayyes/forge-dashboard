@@ -265,6 +265,9 @@ and gets its own pull request, separate from splitting the file.
 `filters.ts` is split by job, one pull request per job, each moving its code
 and leaving the old tests unchanged. The title rule (`title-rule.ts`, the
 Issues page's regex guard) goes first, since it needs nothing else in the file.
+The stable-row order and diff (`data/stable-rows.ts`) go next. They sit in
+`data/` rather than the feature folder because the row holds and the rows
+feature use them too, and the layer rules keep those out of a feature.
 `filters.ts` re-exports what moved, so callers and tests keep their imports.
 
 ### Filter bar
