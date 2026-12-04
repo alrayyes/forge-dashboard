@@ -440,6 +440,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   The same file's `registerWebMCPTools` hands them to the browser, in list
   order, and does nothing where the browser has no WebMCP; the page calls it
   once, after the feed starts.
+  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
+  change (`redrawOnTimezoneChange`). Each takes the page's functions as
+  arguments.
 
 ### Which hosts a log download may reach
 
