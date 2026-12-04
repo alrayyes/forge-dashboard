@@ -15,9 +15,16 @@ func TestReadDelivery(t *testing.T) {
 
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 	const other = `"repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}`
+	moved := func(kind dashboard.FactKind, number int) *dashboard.RepoChange {
+		return &dashboard.RepoChange{
+			Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main",
+			Facts: []dashboard.Fact{{Kind: kind, Forge: dashboard.ForgeForgejo, Repo: "o/r", Number: number}},
+		}
+	}
 	closed := dashboard.Delivery{
 		ID: "d1", Event: "pull_request", Action: "closed", Owner: "o", Name: "r", FullName: "o/r",
 		PullRequest: 7, Closed: true, Class: dashboard.EventClassPullRequest,
+		Change: moved(dashboard.FactPullRequestMerged, 7),
 	}
 	released := dashboard.Delivery{
 		ID: "d1", Event: "release", Action: "published", Owner: "o", Name: "r", FullName: "o/r", Class: dashboard.EventClassOther,
@@ -34,6 +41,11 @@ func TestReadDelivery(t *testing.T) {
 	}
 	reopened := named("pull_request", "reopened")
 	reopened.Class, reopened.PullRequest, reopened.Reopened = dashboard.EventClassPullRequest, 7, true
+	reopened.Change = moved(dashboard.FactPullRequestReopened, 7)
+	closedIssue := named("issues", "closed")
+	closedIssue.Change = moved(dashboard.FactIssueClosed, 3)
+	reopenedIssue := named("issues", "reopened")
+	reopenedIssue.Change = moved(dashboard.FactIssueReopened, 3)
 	checked := func(event, action, commit string) dashboard.Delivery {
 		d := named(event, action)
 		d.Class, d.CheckCommit = dashboard.EventClassCheck, commit
@@ -67,8 +79,8 @@ func TestReadDelivery(t *testing.T) {
 		"no installations":    {"X-Forgejo-", "installation", `{"action":"created","installation":{"id":42}}`, installation},
 
 		"reopened pull request": {"X-Forgejo-", "pull_request", `{"action":"reopened","pull_request":{"number":7},` + repo + `}`, reopened},
-		"closed issue":          {"X-Forgejo-", "issues", `{"action":"closed","issue":{"number":3},` + repo + `}`, named("issues", "closed")},
-		"reopened issue":        {"X-Forgejo-", "issues", `{"action":"reopened","issue":{"number":3},` + repo + `}`, named("issues", "reopened")},
+		"closed issue":          {"X-Forgejo-", "issues", `{"action":"closed","issue":{"number":3},` + repo + `}`, closedIssue},
+		"reopened issue":        {"X-Forgejo-", "issues", `{"action":"reopened","issue":{"number":3},` + repo + `}`, reopenedIssue},
 		"comment":               {"X-Forgejo-", "issue_comment", `{"action":"created",` + repo + `}`, named("issue_comment", "created")},
 		"no event header":       {"X-Forgejo-", "", `{` + repo + `}`, named("", "")},
 		"repository, no owner":  {"X-Forgejo-", "issues", `{"repository":{"name":"r","full_name":"o/r"}}`, unnamed("issues")},

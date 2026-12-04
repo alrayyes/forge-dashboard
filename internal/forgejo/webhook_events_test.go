@@ -84,11 +84,13 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 
 	const (
 		push     = "refetched push"
-		changed  = "refetched pullRequestChanged"
-		closed   = "refetched pullRequestClosed,pullRequestMerged"
-		reopened = "refetched pullRequestReopened"
+		changed  = "translated pullRequestChanged"
+		closed   = "translated pullRequestClosed,pullRequestMerged"
+		reopened = "translated pullRequestReopened"
 		review   = "translated review"
-		issue    = "refetched issueChanged"
+		issue    = "translated issueChanged"
+		issueEnd = "translated issueClosed"
+		issueNew = "translated issueReopened"
 		comment  = "translated comment"
 		check    = "refetched check"
 		ignored  = "ignored"
@@ -111,10 +113,10 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request_review_approved.reviewed":              review,
 		"pull_request_review_rejected.reviewed":              review,
 		"pull_request_review_comment.reviewed":               review,
-		"issues.closed":                                      issue,
+		"issues.closed":                                      issueEnd,
 		"issues.edited":                                      issue,
 		"issues.opened":                                      issue,
-		"issues.reopened":                                    issue,
+		"issues.reopened":                                    issueNew,
 		"issue_assign.assigned":                              issue,
 		"issue_assign.unassigned":                            issue,
 		"issue_label.label_cleared":                          issue,
@@ -147,22 +149,6 @@ func read(event, eventType, body string) dashboard.Delivery {
 
 const repoKey = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 
-// sampleSubject is the keys that tell an event's body apart: a review or a
-// comment names the number it is on.
-func sampleSubject(h dashboard.EventHandling) string {
-	if len(h.Reaches) > 0 {
-		switch h.Reaches[0] {
-		case dashboard.FactReview:
-			return `"pull_request":{"number":1},"review":{}`
-		case dashboard.FactComment:
-			return `"issue":{"number":1},"comment":{}`
-		default:
-		}
-	}
-
-	return `"` + h.Event + `":{}`
-}
-
 // What each declaration says is what reading a delivery of it does.
 func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 	t.Parallel()
@@ -172,7 +158,10 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 			t.Run(h.Event+" "+action, func(t *testing.T) {
 				t.Parallel()
 
-				subject := sampleSubject(h)
+				subject := `"` + h.Event + `":{}`
+				if h.Handling == dashboard.HandlingTranslated {
+					subject = translatedSubject(h)
+				}
 				d := read("", h.Event, `{"action":"`+action+`",`+subject+`,`+repoKey+`}`)
 
 				assert.Nil(t, d.Unknown)
@@ -189,7 +178,6 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 
 					return
 				}
-				assert.Equal(t, dashboard.HandlingRefetched, h.Handling)
 				assert.Nil(t, d.Change)
 			})
 		}
@@ -224,4 +212,20 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 		require.NotNil(t, d.Unknown)
 		assert.Nil(t, d.Change)
 	})
+}
+
+// translatedSubject is the keys a pull request, issue, review or comment
+// delivery names its subject by.
+func translatedSubject(h dashboard.EventHandling) string {
+	has := func(kind dashboard.FactKind) bool { return slices.Contains(h.Reaches, kind) }
+	switch {
+	case has(dashboard.FactReview):
+		return `"review":{},"pull_request":{"number":1}`
+	case has(dashboard.FactComment):
+		return `"comment":{},"issue":{"number":1}`
+	case slices.ContainsFunc(h.Reaches, func(k dashboard.FactKind) bool { return strings.HasPrefix(string(k), "issue") }):
+		return `"issue":{"number":1}`
+	}
+
+	return `"pull_request":{"number":1,"merged":false}`
 }

@@ -18,16 +18,16 @@ var webhookHandlings = dashboard.EventHandlings{
 			"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
 			"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
 		},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
 	},
 	{
 		Event: "pull_request", Actions: []string{"closed"},
-		Handling: dashboard.HandlingRefetched,
+		Handling: dashboard.HandlingTranslated,
 		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestMerged, dashboard.FactPullRequestClosed},
 	},
 	{
 		Event: "pull_request", Actions: []string{"reopened"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestReopened},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestReopened},
 	},
 	{
 		Event: "pull_request_review", Actions: []string{"dismissed", "edited", "submitted"},
@@ -48,11 +48,18 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "issues",
 		Actions: []string{
-			"assigned", "closed", "deleted", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked",
-			"milestoned", "opened", "pinned", "reopened", "status_changed", "transferred", "typed", "unassigned", "unlabeled",
-			"unlocked", "unpinned", "untyped",
+			"assigned", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked", "milestoned",
+			"opened", "pinned", "status_changed", "typed", "unassigned", "unlabeled", "unlocked", "unpinned", "untyped",
 		},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
+	{
+		Event: "issues", Actions: []string{"closed", "deleted", "transferred"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueClosed},
+	},
+	{
+		Event: "issues", Actions: []string{"reopened"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueReopened},
 	},
 	{Event: "status", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck}},
 	{

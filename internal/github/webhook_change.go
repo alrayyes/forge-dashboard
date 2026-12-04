@@ -3,6 +3,7 @@ package github
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -48,23 +49,22 @@ type webhookBody struct {
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
-	// Review, Thread and Comment are what a review, a review thread or a comment
-	// delivery is about, Issue and PullRequest what it is on.
-	Review      *struct{}      `json:"review"`
-	Thread      *struct{}      `json:"thread"`
-	Comment     *struct{}      `json:"comment"`
-	Issue       *webhookNumber `json:"issue"`
-	PullRequest *webhookNumber `json:"pull_request"`
-}
-
-type webhookNumber struct {
-	Number int `json:"number"`
+	PullRequest *struct {
+		Number int   `json:"number"`
+		Merged *bool `json:"merged"`
+	} `json:"pull_request"`
+	Issue *struct {
+		Number int `json:"number"`
+	} `json:"issue"`
+	// Comment, Review and Thread are the keys of a delivery about a comment, a
+	// review or a thread, which may name the same pull request or issue.
+	Comment, Review, Thread json.RawMessage
 }
 
 // WebhookChange reads what a push, release, Dependabot alert, branch rule,
-// workflow run, review, comment or repository delivery moved. It reports false for every other delivery. The
-// kind comes from the body's own keys: the signature covers the body, not the
-// event header.
+// workflow run, pull request, issue or repository delivery moved. It reports
+// false for every other delivery. The kind comes from the body's own keys: the
+// signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
 	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
@@ -82,11 +82,9 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.addRule(&c)
 	case p.Ruleset != nil:
 		p.Ruleset.addTo(&c)
-	case p.addReviewOrComment(&c):
-	case p.pushed():
-		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
-			addFact(&c, dashboard.FactPush, branch, "")
-		}
+	case p.Ref != "" && p.Before != "" && p.After != "":
+		p.addPush(&c)
+	case p.addItem(&c):
 	case relists(p.Action, body):
 		c.Relisted = true
 	default:
@@ -94,6 +92,13 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 
 	return c, true
+}
+
+// addPush records a push to a branch, and nothing for one to a tag.
+func (p *webhookBody) addPush(c *dashboard.RepoChange) {
+	if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
+		addFact(c, dashboard.FactPush, branch, "")
+	}
 }
 
 func addFact(c *dashboard.RepoChange, kind dashboard.FactKind, branch, commit string) {
@@ -142,28 +147,98 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 	addFact(c, dashboard.FactBranchRule, name, "")
 }
 
-// pushed reports whether the body is a push's.
-func (p *webhookBody) pushed() bool {
-	return p.Ref != "" && p.Before != "" && p.After != ""
+// pullRequestActions are the actions of a pull_request delivery that change the
+// row without ending or restoring it.
+var pullRequestActions = []string{
+	"assigned", "auto_merge_disabled", "auto_merge_enabled", "converted_to_draft", "demilestoned", "dequeued", "edited",
+	"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
+	"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
 }
 
-// addReviewOrComment records a review, a review thread or a comment on a pull
-// request as a review, and a comment on an issue, or on a pull request through
-// its issue, as a comment. It reports false for any other body, and for one
-// that names no number: that one is fetched as before.
-func (p *webhookBody) addReviewOrComment(c *dashboard.RepoChange) bool {
+// issueActions are the actions of an issues delivery that change the row
+// without ending or restoring it.
+var issueActions = []string{
+	"assigned", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked", "milestoned", "opened",
+	"pinned", "status_changed", "typed", "unassigned", "unlabeled", "unlocked", "unpinned", "untyped",
+}
+
+// addItem records a change to a pull request or an issue, and reports whether
+// the delivery was one. A delivery about a comment, a review or a thread names
+// the same subject but is not a change to it: it is a review or a comment on it
+// (addConversation). A
+// closed pull request is reported merged unless the body says it was not, since
+// a merge moves more rows than a close. A deleted or transferred issue leaves
+// the repository as a closed one does.
+func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
+	if p.Comment != nil || p.Review != nil || p.Thread != nil {
+		return p.addConversation(c)
+	}
+	var kind dashboard.FactKind
+	var number int
 	switch {
-	case p.PullRequest != nil && p.PullRequest.Number > 0 && (p.Review != nil || p.Thread != nil || p.Comment != nil):
-		addFact(c, dashboard.FactReview, "", "")
-		c.Facts[len(c.Facts)-1].Number = p.PullRequest.Number
+	case p.PullRequest != nil && p.PullRequest.Number > 0:
+		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
+	case p.Issue != nil && p.Issue.Number > 0:
+		number, kind = p.Issue.Number, issueKind(p.Action)
+	}
+	if kind == "" {
+		return false
+	}
+	addNumbered(c, kind, number)
+
+	return true
+}
+
+// addConversation records a review, a review thread or a comment on a pull
+// request as a review, and a comment on an issue, or on a pull request through
+// its issue, as a comment. It reports false for one that names no number: that
+// is fetched as before.
+func (p *webhookBody) addConversation(c *dashboard.RepoChange) bool {
+	switch {
+	case p.PullRequest != nil && p.PullRequest.Number > 0:
+		addNumbered(c, dashboard.FactReview, p.PullRequest.Number)
 	case p.Issue != nil && p.Issue.Number > 0 && p.Comment != nil:
-		addFact(c, dashboard.FactComment, "", "")
-		c.Facts[len(c.Facts)-1].Number = p.Issue.Number
+		addNumbered(c, dashboard.FactComment, p.Issue.Number)
 	default:
 		return false
 	}
 
 	return true
+}
+
+// pullRequestKind is what an action did to a pull request, empty for one
+// nothing declares.
+func pullRequestKind(action string, merged *bool) dashboard.FactKind {
+	switch {
+	case action == "closed" && merged != nil && !*merged:
+		return dashboard.FactPullRequestClosed
+	case action == "closed":
+		return dashboard.FactPullRequestMerged
+	case action == "reopened":
+		return dashboard.FactPullRequestReopened
+	case slices.Contains(pullRequestActions, action):
+		return dashboard.FactPullRequestChanged
+	}
+
+	return ""
+}
+
+// issueKind is what an action did to an issue, empty for one nothing declares.
+func issueKind(action string) dashboard.FactKind {
+	switch {
+	case action == "closed", action == "deleted", action == "transferred":
+		return dashboard.FactIssueClosed
+	case action == "reopened":
+		return dashboard.FactIssueReopened
+	case slices.Contains(issueActions, action):
+		return dashboard.FactIssueChanged
+	}
+
+	return ""
+}
+
+func addNumbered(c *dashboard.RepoChange, kind dashboard.FactKind, number int) {
+	c.Facts = append(c.Facts, dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number})
 }
 
 // repositoryKeys are the top-level keys a repository delivery can have.

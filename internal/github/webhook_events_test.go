@@ -71,12 +71,14 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
-		changed      = "refetched pullRequestChanged"
-		closed       = "refetched pullRequestClosed,pullRequestMerged"
-		reopened     = "refetched pullRequestReopened"
+		changed      = "translated pullRequestChanged"
+		closed       = "translated pullRequestClosed,pullRequestMerged"
+		reopened     = "translated pullRequestReopened"
 		review       = "translated review"
 		comment      = "translated comment"
-		issue        = "refetched issueChanged"
+		issue        = "translated issueChanged"
+		issueClosed  = "translated issueClosed"
+		issueOpened  = "translated issueReopened"
 		check        = "refetched check"
 		run          = "translated check,push"
 		ignored      = "ignored"
@@ -124,8 +126,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issue_comment.pinned":                  comment,
 		"issue_comment.unpinned":                comment,
 		"issues.assigned":                       issue,
-		"issues.closed":                         issue,
-		"issues.deleted":                        issue,
+		"issues.closed":                         issueClosed,
+		"issues.deleted":                        issueClosed,
 		"issues.demilestoned":                   issue,
 		"issues.edited":                         issue,
 		"issues.field_added":                    issue,
@@ -135,9 +137,9 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.milestoned":                     issue,
 		"issues.opened":                         issue,
 		"issues.pinned":                         issue,
-		"issues.reopened":                       issue,
+		"issues.reopened":                       issueOpened,
 		"issues.status_changed":                 issue,
-		"issues.transferred":                    issue,
+		"issues.transferred":                    issueClosed,
 		"issues.typed":                          issue,
 		"issues.unassigned":                     issue,
 		"issues.unlabeled":                      issue,
@@ -203,20 +205,22 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 func sampleBody(event, action string) string {
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 	subject := map[string]string{
-		"push":                   `"ref":"refs/heads/main","before":"a","after":"b"`,
-		"release":                `"release":{"tag_name":"v1"}`,
-		"dependabot_alert":       `"alert":{"security_advisory":{}}`,
-		"branch_protection_rule": `"rule":{"name":"main"}`,
-		"repository_ruleset":     `"repository_ruleset":{"target":"branch"}`,
-		"workflow_run":           `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
-		"repository":             `"sender":{}`,
-		"installation":           `"installation":{"id":1}`,
-		"installation_target":    `"account":{}`,
+		"pull_request":  `"pull_request":{"number":1,"merged":false}`,
+		"issues":        `"issue":{"number":1}`,
+		"issue_comment": `"issue":{"number":1},"comment":{}`,
 
-		"pull_request_review":         `"review":{},"pull_request":{"number":1}`,
-		"pull_request_review_comment": `"comment":{},"pull_request":{"number":1}`,
-		"pull_request_review_thread":  `"thread":{},"pull_request":{"number":1}`,
-		"issue_comment":               `"comment":{},"issue":{"number":1}`,
+		"pull_request_review":         `"pull_request":{"number":1},"review":{}`,
+		"pull_request_review_comment": `"pull_request":{"number":1},"comment":{}`,
+		"pull_request_review_thread":  `"pull_request":{"number":1},"thread":{}`,
+		"push":                        `"ref":"refs/heads/main","before":"a","after":"b"`,
+		"release":                     `"release":{"tag_name":"v1"}`,
+		"dependabot_alert":            `"alert":{"security_advisory":{}}`,
+		"branch_protection_rule":      `"rule":{"name":"main"}`,
+		"repository_ruleset":          `"repository_ruleset":{"target":"branch"}`,
+		"workflow_run":                `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
+		"repository":                  `"sender":{}`,
+		"installation":                `"installation":{"id":1}`,
+		"installation_target":         `"account":{}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`
