@@ -4934,7 +4934,7 @@
       // The footer prints a locked Close's reason, which a hover bubble at its
       // edge would clip. The row draws the button from the same offer.
       return footerButtons.close(
-        offer.kind === "locked" && offer.note === undefined && idScope !== ""
+        offer.kind === "locked" && offer.note === undefined
           ? { ...offer, note: "" }
           : offer,
       );
