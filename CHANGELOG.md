@@ -1,5 +1,13 @@
 # Changelog
 
+## [11.1.0](https://github.com/alrayyes/forge-dashboard/compare/v11.0.0...v11.1.0) (2026-12-04)
+
+
+### Features
+
+* **web:** draw rate limits from the list of named budgets ([#5754](https://github.com/alrayyes/forge-dashboard/issues/5754)) ([0d04d68](https://github.com/alrayyes/forge-dashboard/commit/0d04d6858a3073775fc81c0e47c638cc701a9de5))
+* **web:** read runAwaitingApproval instead of a forge capability ([#5763](https://github.com/alrayyes/forge-dashboard/issues/5763)) ([2067320](https://github.com/alrayyes/forge-dashboard/commit/2067320ac88c717c6a011ba9d475567046c4144d))
+
 ## [11.0.0](https://github.com/alrayyes/forge-dashboard/compare/v10.3.0...v11.0.0) (2026-12-04)
 
 
