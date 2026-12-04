@@ -115,11 +115,7 @@ describe('forgeCan', () => {
     ) as { forges: Record<string, Record<string, unknown>> };
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
-      for (const flag of [
-        'servesRunningLog',
-        'serverLogExcerpts',
-        'autoMergeHeldByApp',
-      ] as const) {
+      for (const flag of ['autoMergeHeldByApp'] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
@@ -169,28 +165,28 @@ describe('forgeCan', () => {
   });
 
   test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'servesRunningLog')).toBe(false);
-    expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
+    expect(forgeCan('unknown', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan(undefined, 'autoMergeHeldByApp')).toBe(false);
   });
 
-  test('a registered third forge says whether it serves a running log', () => {
+  test('a registered third forge says whether the app holds its auto-merge', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-      { forge: 'other', capabilities: { servesRunningLog: false } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
+      { forge: 'other', capabilities: { autoMergeHeldByApp: false } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
-    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('other', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 
   test('a read teaches the flags a forge sent', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('gitea', 'serverLogExcerpts')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 });
 
@@ -231,7 +227,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          servesRunningLog: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'osv',
         },
       },
@@ -239,7 +235,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          servesRunningLog: false,
+          autoMergeHeldByApp: false,
           advisorySource: 'other',
         },
       },
@@ -247,10 +243,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'servesRunningLog')).toBe(true);
+    expect(forgeCan('forgejo', 'autoMergeHeldByApp')).toBe(true);
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -397,14 +393,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          servesRunningLog: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'servesRunningLog')).toBe(true);
+    expect(forgeCan(id, 'autoMergeHeldByApp')).toBe(true);
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
