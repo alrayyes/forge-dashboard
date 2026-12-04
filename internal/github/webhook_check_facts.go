@@ -1,0 +1,72 @@
+package github
+
+import (
+	"encoding/json"
+	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+)
+
+// readCheckFacts is what a check_run body says about its check, in no GitHub
+// words. The body's own keys decide, not the event header: the signature covers
+// the body only. A body that can't carry a whole fact gives none, and the
+// delivery is fetched as it was.
+//
+// The run and its attempt come from the check's page address, as they do for a
+// read of the same check. A check_run says nothing of what started the run, so
+// the fact's event stays empty.
+func readCheckFacts(body []byte) []dashboard.CheckFact {
+	var p struct {
+		CheckRun *struct {
+			Name       string `json:"name"`
+			Status     string `json:"status"`
+			Conclusion string `json:"conclusion"`
+			HeadSHA    string `json:"head_sha"`
+			HTMLURL    string `json:"html_url"`
+			App        *struct {
+				Slug string `json:"slug"`
+			} `json:"app"`
+		} `json:"check_run"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.CheckRun == nil || p.Repository.FullName == "" {
+		return nil
+	}
+	run := p.CheckRun
+	status, ok := checkStatusOf(run.Status)
+	if run.Name == "" || !ok || !isCommitSHA(run.HeadSHA) || (status == dashboard.CheckStatusCompleted) == (run.Conclusion == "") {
+		return nil
+	}
+	runID, attempt := runAndAttemptOf(run.HTMLURL)
+	source := "workflow"
+	if runID == 0 {
+		if run.App == nil || run.App.Slug == "" {
+			return nil
+		}
+		source = "app:" + run.App.Slug
+	}
+
+	return []dashboard.CheckFact{{
+		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, Commit: strings.ToLower(run.HeadSHA),
+		Source: source, Name: run.Name, RunID: runID, Attempt: attempt,
+		Status: status, Conclusion: dashboard.CheckConclusion(run.Conclusion),
+	}}
+}
+
+// checkStatusOf maps GitHub's word for how far a check got.
+func checkStatusOf(word string) (dashboard.CheckStatus, bool) {
+	switch word {
+	case "queued", "requested", "pending":
+		return dashboard.CheckStatusQueued, true
+	case "waiting":
+		return dashboard.CheckStatusWaiting, true
+	case "in_progress":
+		return dashboard.CheckStatusInProgress, true
+	case "completed":
+		return dashboard.CheckStatusCompleted, true
+	}
+
+	return "", false
+}
