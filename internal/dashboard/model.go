@@ -442,6 +442,11 @@ type PullRequest struct {
 	// merge. Set only while AutoMergeEnabled is true, and empty (omitted)
 	// when the holder isn't known, so a client must not guess it.
 	AutoMergeHeldBy AutoMergeHolder `json:"autoMergeHeldBy,omitempty"`
+	// AutoMergeManager says who manages auto-merge on this pull request, armed
+	// or not: this app (it stores the intent and merges) or the forge (its own
+	// auto-merge). Empty (omitted) for a forge this build has no answer for, so
+	// a client must not guess it or read it as "unavailable".
+	AutoMergeManager AutoMergeHolder `json:"autoMergeManager,omitempty"`
 	// BaseRequiresUpToDate is whether the base branch's protection requires a
 	// pull request to be up to date before it merges (GitHub branch protection
 	// "strict", Forgejo "block_on_outdated_branch", #3428). It is a fact about

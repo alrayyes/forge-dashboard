@@ -874,6 +874,12 @@ merge, or GitHub's auto-merge). With both on Forgejo it is `dashboard`, since
 this app's loop merges and Cancel clears both. It is absent whenever
 `autoMergeEnabled` isn't true, and absent means unknown: don't guess it.
 
+Every pull request also carries `autoMergeManager`, armed or not: `dashboard`
+when this app stores the intent and merges (Forgejo), `forge` when the forge's
+own auto-merge does it (GitHub). It is absent for a forge this build doesn't
+know, and absent means unknown: don't guess it, and don't say auto-merge is
+unavailable.
+
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
 auto-merge" card in Settings, which explains it in plain words.
