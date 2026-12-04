@@ -299,6 +299,35 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
     ).toBeVisible();
   });
 
+  test('a reopen from the remembered read links to the address the server sent', async ({
+    page,
+  }) => {
+    const url = 'https://git.example/o/r/merge_requests/4177';
+    served = { state: 'open', author, url };
+    await open(page, 'issues', 'Fixed by #4177');
+    await issueDialog(page).getByRole('link', { name: '#4177' }).click();
+    await expect(prDialog(page)).toContainText('The linked change.');
+    await page.keyboard.press('Escape');
+
+    // Hold the second read: only what was remembered can supply the address.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/issues/details*', async (route: Route) => {
+      await gate;
+      await route.abort();
+    });
+    await page.getByRole('button', { name: /^#12 / }).click();
+    await issueDialog(page).getByRole('link', { name: '#4177' }).click();
+
+    await expect(prDialog(page)).toBeVisible();
+    await expect(
+      prDialog(page).locator(`a.details-open-link[href="${url}"]`),
+    ).toBeVisible();
+    release();
+  });
+
   test('keeps the issue address when the server sent none', async ({
     page,
   }) => {

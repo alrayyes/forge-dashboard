@@ -262,7 +262,7 @@ rate-limit-readonly.spec.ts,4.019,12,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
 rebase-requested-behind.spec.ts,12.432,15,5,C,,8.3
 reference-links-open-dialog.spec.ts,11.348,12,10,A,web/src/lib/reference-links.test.ts,1.9
-reference-to-pull-request.spec.ts,13.303,18,7,C,,8.1
+reference-to-pull-request.spec.ts,13.303,19,8,C,,7.7
 refresh-interval.spec.ts,1.097,3,1,C,,0.7
 refresh-queue-focus.spec.ts,3.671,2,2,A,,0.0
 refs-issues-filter.spec.ts,19.917,22,13,A,,8.1
