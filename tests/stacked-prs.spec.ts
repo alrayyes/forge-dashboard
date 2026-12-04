@@ -4,7 +4,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // #861: stacked pull requests. Each row in a stack carries a chip with its
-// place and what it waits for, the members sit together in position order,
+// place only (the note says what it depends on), the members sit together in position order,
 // a filter that matches one member keeps the stack and dims the rest, and a
 // phone gets a short chip and a thin rule instead of indentation.
 
@@ -108,7 +108,7 @@ const rowFor = (page: Page, n: number) =>
   page.locator(`#pr-rows .row[data-pr-key$="#${n}"]`);
 
 test.describe('stacked pull requests (#861)', () => {
-  test('a stacked row has a chip with its place and what it waits for; others have none', async ({
+  test('a stacked row has a chip with only its place; others have none', async ({
     page,
   }) => {
     await open(page);
@@ -116,18 +116,16 @@ test.describe('stacked pull requests (#861)', () => {
     await expect(rowFor(page, 838).locator('.stack-chip')).toContainText(
       'Stack 1 of 3',
     );
-    await expect(rowFor(page, 838).locator('.stack-wait')).toContainText(
-      'merges first',
-    );
     await expect(rowFor(page, 839).locator('.stack-chip')).toContainText(
       'Stack 2 of 3',
     );
-    await expect(rowFor(page, 839).locator('.stack-wait')).toContainText(
-      'waits for #838',
+    await expect(rowFor(page, 839).locator('.stack-chip')).not.toContainText(
+      'waits for',
     );
-    await expect(rowFor(page, 840).locator('.stack-wait')).toContainText(
-      'waits for #839',
+    await expect(rowFor(page, 838).locator('.stack-chip')).not.toContainText(
+      'merges first',
     );
+    await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
     await expect(rowFor(page, 900).locator('.stack-chip')).toHaveCount(0);
     await expect(rowFor(page, 901).locator('.stack-chip')).toHaveCount(0);
   });
@@ -203,17 +201,17 @@ test.describe('stacked pull requests (#861)', () => {
     await expect(members.nth(2)).toContainText('#840');
   });
 
-  test('on a phone the chip is short, the dependency shares its line (#4775), the title gives way and a rule replaces indentation', async ({
+  test('on a phone the chip is short, the note shares its line (#4775), the title gives way and a rule replaces indentation', async ({
     page,
   }) => {
     await open(page, { width: 390, height: 844 });
 
     const chip = rowFor(page, 840).locator('.stack-chip');
-    const wait = rowFor(page, 840).locator('.stack-wait');
+    const note = rowFor(page, 840).locator('.stack-note');
     const chipBox = await chip.boundingBox();
-    const waitBox = await wait.boundingBox();
+    const noteBox = await note.boundingBox();
     expect(chipBox?.width ?? 999).toBeLessThan(140);
-    expect(Math.abs((waitBox?.y ?? 0) - (chipBox?.y ?? 0))).toBeLessThan(8);
+    expect(noteBox?.y ?? 0).toBeGreaterThanOrEqual(chipBox?.y ?? 0);
 
     await expect(rowFor(page, 840)).toHaveCSS('border-left-width', '2px');
     await expect(rowFor(page, 840)).toHaveCSS('margin-left', '0px');
@@ -251,4 +249,84 @@ test.describe('stacked pull requests (#861)', () => {
       });
     }
   });
+});
+
+// Two stacks listed one after the other: #5737.
+const TWO = [
+  pr(10, {
+    title: 'First stack bottom',
+    stack: { position: 1, size: 2 },
+    stackChildren: [11],
+  }),
+  pr(11, {
+    title: 'First stack top',
+    stack: { position: 2, size: 2 },
+    stackedOn: { number: 10, url: 'https://example.com/10' },
+    baseBranch: 'branch-10',
+    allowedActions: blockedMerge(10),
+  }),
+  pr(20, {
+    title: 'Second stack bottom',
+    stack: { position: 1, size: 2 },
+    stackChildren: [21],
+  }),
+  pr(21, {
+    title: 'Second stack top',
+    stack: { position: 2, size: 2 },
+    stackedOn: { number: 20, url: 'https://example.com/20' },
+    baseBranch: 'branch-20',
+    allowedActions: blockedMerge(20),
+  }),
+];
+
+test.describe('two stacks under each other (#5737)', () => {
+  for (const [name, size] of [
+    ['desktop', { width: 1280, height: 900 }],
+    ['phone', { width: 390, height: 844 }],
+  ] as const) {
+    test(`each stack is its own labelled group, set apart by a gap and a rule, at ${name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+        route.abort(),
+      );
+      await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ allowBotPrUpdates: false }),
+        }),
+      );
+      await page.route('**/api/v1/dashboard*', (route: Route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: TWO,
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        }),
+      );
+      await page.goto('/pull-requests.html');
+      await expect(page.locator('#pr-rows .row')).toHaveCount(TWO.length);
+
+      const groups = page.locator('#pr-rows ul.stack-group');
+      await expect(groups).toHaveCount(2);
+      await expect(groups.nth(0)).toHaveAttribute('aria-label', /from #10$/);
+      await expect(groups.nth(1)).toHaveAttribute('aria-label', /from #20$/);
+      await expect(groups.nth(1)).toHaveCSS('border-top-style', 'solid');
+      await expect(groups.nth(1)).toHaveCSS('margin-top', '12px');
+      await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 });

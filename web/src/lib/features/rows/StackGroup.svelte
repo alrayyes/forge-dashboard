@@ -18,7 +18,11 @@ each indented by its depth (#861), with each member's row in its item. It has no
   let { members, row }: { members: M[]; row: Snippet<[M]> } = $props();
 </script>
 
-<ul class="stack-group" aria-label="Stack of {members.length} pull requests">
+<ul
+  class="stack-group"
+  aria-label="Stack of {members.length} pull requests, from #{members[0]?.item
+    .number}"
+>
   {#each members as member (keyOf(member.item))}
     <li class="stack-member" style:--stack-depth={member.depth}>
       {@render row(member)}

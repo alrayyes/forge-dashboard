@@ -53,7 +53,9 @@ test('a stack is a list named by its size, with a row in each item', () => {
   draw(stack(member(1), member(2), member(3)));
 
   const drawn = list.querySelector(':scope > ul.stack-group') as HTMLElement;
-  expect(drawn.getAttribute('aria-label')).toBe('Stack of 3 pull requests');
+  expect(drawn.getAttribute('aria-label')).toBe(
+    'Stack of 3 pull requests, from #1',
+  );
   expect([...drawn.children].map((li) => li.className)).toEqual([
     'stack-member',
     'stack-member',
@@ -130,4 +132,19 @@ test('destroying the rows takes the stacks off the page', () => {
 
   expect(unmount).toHaveBeenCalledTimes(1);
   expect(list.querySelector('ul')).toBeNull();
+});
+
+test('two stacks listed one after the other are each named by their bottom pull request', () => {
+  const { list, draw } = setup();
+
+  draw(stack(member(1), member(2)), stack(member(5), member(6)));
+
+  expect(
+    [...list.querySelectorAll('ul.stack-group')].map((ul) =>
+      ul.getAttribute('aria-label'),
+    ),
+  ).toEqual([
+    'Stack of 2 pull requests, from #1',
+    'Stack of 2 pull requests, from #5',
+  ]);
 });

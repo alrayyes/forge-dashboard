@@ -4944,6 +4944,13 @@ button.pipeline-check-link:disabled {
   margin: 0;
   padding: 0;
 }
+/* Two stacks listed one after the other are told apart by space and a
+   rule above the second, not by colour (#5737). */
+.stack-group + .stack-group {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+}
 .stack-member {
   list-style: none;
   margin-left: calc(var(--stack-depth, 0) * 18px);
