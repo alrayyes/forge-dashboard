@@ -55,3 +55,36 @@ func TestWithAutoMergeIntent_Manager(t *testing.T) {
 	unknown := withAutoMergeIntent(dashboard.PullRequest{Forge: "nope", Repo: "o/r", Number: 1}, none)
 	assert.Empty(t, unknown.AutoMergeManager, "a forge this build doesn't know is unknown, never a guess")
 }
+
+func TestAutoMergeAdapterForManager(t *testing.T) {
+	t.Parallel()
+
+	app, ok := autoMergeAdapterForManager(dashboard.AutoMergeManagerApp)
+	assert.True(t, ok)
+	assert.IsType(t, appHeldAutoMerge{}, app)
+
+	forge, ok := autoMergeAdapterForManager(dashboard.AutoMergeManagerForge)
+	assert.True(t, ok)
+	assert.IsType(t, forgeHeldAutoMerge{}, forge)
+
+	for _, manager := range []string{dashboard.AutoMergeManagerUnknown, "", "somebody-new"} {
+		adapter, ok := autoMergeAdapterForManager(manager)
+		assert.False(t, ok, "%q is refused, never folded into the forge's", manager)
+		assert.Nil(t, adapter, manager)
+	}
+}
+
+func TestAutoMergeAdapterFor_KnownForgesFollowTheirManager(t *testing.T) {
+	t.Parallel()
+
+	gh, ok := autoMergeAdapterFor(string(dashboard.ForgeGitHub))
+	assert.True(t, ok)
+	assert.IsType(t, forgeHeldAutoMerge{}, gh)
+
+	fj, ok := autoMergeAdapterFor(string(dashboard.ForgeForgejo))
+	assert.True(t, ok)
+	assert.IsType(t, appHeldAutoMerge{}, fj)
+
+	_, ok = autoMergeAdapterFor("gitea")
+	assert.False(t, ok)
+}

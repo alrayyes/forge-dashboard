@@ -40,8 +40,10 @@ One Go binary serves all of it. `web/` builds to static files that
   review thread and comment deliveries are read into facts naming their row;
   the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
-  (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
-  whether check results arrive by webhook, which logs the forge serves, where
+  (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
+  (`autoMergeManager`: `app`, `forge` or
+  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
   spells an issue reference, its label, which badge tone it takes

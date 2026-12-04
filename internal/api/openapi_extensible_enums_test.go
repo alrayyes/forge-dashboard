@@ -153,6 +153,20 @@ func TestPullRequestSpec_AutoMergeManagerIsExtensible(t *testing.T) {
 	assert.ElementsMatch(t, knownAutoMergeHolders, extensibleEnum(t, prop))
 }
 
+func TestForgeCapabilitiesSpec_AutoMergeManagerIsExtensible(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	schema := doc.Components.Schemas["ForgeCapabilities"].Value
+	prop := schema.Properties["autoMergeManager"].Value
+
+	assert.Contains(t, schema.Required, "autoMergeManager")
+	assert.Empty(t, prop.Enum, "a closed enum would make every new manager a major release")
+	assert.ElementsMatch(t, []string{"app", "forge", "unknown"}, extensibleEnum(t, prop))
+	assert.True(t, schema.Properties["autoMergeHeldByApp"].Value.Deprecated, "the flag gives way to autoMergeManager")
+}
+
 func TestActionErrorSpec_CodeIsExtensible(t *testing.T) {
 	t.Parallel()
 

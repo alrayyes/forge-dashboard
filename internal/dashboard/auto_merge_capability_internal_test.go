@@ -20,8 +20,8 @@ func TestAutoMergeRules_FollowTheCapabilityNotTheForgeName(t *testing.T) {
 	on := true
 	heldByApp := Forge("heldforge")
 	heldByForge := Forge("selfforge")
-	withForge(t, heldByApp, ForgeCapabilities{AutoMergeHeldByApp: true})
-	withForge(t, heldByForge, ForgeCapabilities{AutoMergeHeldByApp: false})
+	withForge(t, heldByApp, ForgeCapabilities{AutoMergeManager: AutoMergeManagerApp})
+	withForge(t, heldByForge, ForgeCapabilities{AutoMergeManager: AutoMergeManagerForge})
 
 	pr := func(f Forge) PullRequest {
 		return PullRequest{Forge: f, MergeStatus: MergeMergeable, CI: CIPending}
@@ -44,4 +44,20 @@ func TestAutoMergeRules_FollowTheCapabilityNotTheForgeName(t *testing.T) {
 	assert.True(t, AppMergesArmed(heldByApp))
 	assert.False(t, AppMergesArmed(heldByForge))
 	assert.False(t, AppMergesArmed("nope"))
+}
+
+// A known entry that never said who manages auto-merge is unknown, never the
+// forge's, and the derived rules keep that.
+func TestCapabilitiesOf_AnEntryWithNoManagerIsUnknown(t *testing.T) {
+	// Not parallel: it edits the shared table.
+	silent := Forge("silentforge")
+	withForge(t, silent, ForgeCapabilities{})
+
+	c, ok := CapabilitiesOf(silent)
+	assert.True(t, ok)
+	assert.Equal(t, AutoMergeManagerUnknown, c.AutoMergeManager)
+	assert.False(t, c.AutoMergeHeldByApp)
+	assert.False(t, AppMergesArmed(silent))
+	assert.False(t, forgeMergesArmed(silent), "unknown is not the forge's")
+	assert.Empty(t, AutoMergeManagerOf(silent))
 }
