@@ -279,7 +279,26 @@ func TestCheckStream_EachCheckCarriesStatusAndConclusionNotState(t *testing.T) {
 
 	check := feed.nextRun(t)["checks"].([]any)[0].(map[string]any)
 
-	assert.Equal(t, map[string]any{"name": "build", "status": "completed", "conclusion": "timed_out", "url": ""}, check)
+	assert.Equal(t, map[string]any{"name": "build", "status": "completed", "conclusion": "timed_out", "logAvailable": "no", "url": ""}, check)
+}
+
+func TestCheckStream_EachCheckSaysWhetherItsLogCanBeReadNow(t *testing.T) {
+	t.Parallel()
+
+	source := &checkFeedSource{checks: []dashboard.Check{
+		{Name: "build", State: dashboard.CheckRunning, JobID: 7, RunID: 1},
+		{Name: "done", State: dashboard.CheckSuccess, JobID: 8, RunID: 1},
+	}}
+	feed, _ := openCheckFeed(t, source)
+	feed.watch(t, watchPR)
+
+	checks := feed.nextRun(t)["checks"].([]any)
+
+	got := map[string]any{}
+	for _, c := range checks {
+		got[c.(map[string]any)["name"].(string)] = c.(map[string]any)["logAvailable"]
+	}
+	assert.Equal(t, map[string]any{"build": "no", "done": "yes"}, got, "GitHub serves a log once the job finishes")
 }
 
 func TestCheckStream_ARerunReplacesItsAttemptAndTheOldOneIsGone(t *testing.T) {

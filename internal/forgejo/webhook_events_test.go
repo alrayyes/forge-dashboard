@@ -87,11 +87,11 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		changed  = "translated pullRequestChanged"
 		closed   = "translated pullRequestClosed,pullRequestMerged"
 		reopened = "translated pullRequestReopened"
-		review   = "refetched review"
+		review   = "translated review"
 		issue    = "translated issueChanged"
 		issueEnd = "translated issueClosed"
 		issueNew = "translated issueReopened"
-		comment  = "refetched comment"
+		comment  = "translated comment"
 		check    = "refetched check"
 		ignored  = "ignored"
 	)
@@ -214,13 +214,18 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 	})
 }
 
-// translatedSubject is what a push, a pull request or an issue delivery names
-// its subject by.
+// translatedSubject is the keys a push, pull request, issue, review or
+// comment delivery names its subject by.
 func translatedSubject(h dashboard.EventHandling) string {
-	if h.Event == "push" {
+	has := func(kind dashboard.FactKind) bool { return slices.Contains(h.Reaches, kind) }
+	switch {
+	case has(dashboard.FactPush):
 		return `"ref":"refs/heads/main","before":"a","after":"b"`
-	}
-	if slices.ContainsFunc(h.Reaches, func(k dashboard.FactKind) bool { return strings.HasPrefix(string(k), "issue") }) {
+	case has(dashboard.FactReview):
+		return `"review":{},"pull_request":{"number":1}`
+	case has(dashboard.FactComment):
+		return `"comment":{},"issue":{"number":1}`
+	case slices.ContainsFunc(h.Reaches, func(k dashboard.FactKind) bool { return strings.HasPrefix(string(k), "issue") }):
 		return `"issue":{"number":1}`
 	}
 

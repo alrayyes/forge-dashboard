@@ -21,33 +21,52 @@ var issueActions = []string{
 	"assigned", "demilestoned", "edited", "label_cleared", "label_updated", "milestoned", "opened", "unassigned",
 }
 
-// WebhookChange reads what a release, push, pull request or issue delivery
-// moved, and reports false for every other delivery. A Forgejo row shows no
-// release, so that one moved nothing; a push names the branch that moved and
-// where it points. The kind comes from the body's own keys: the
-// signature covers the body, not the event header.
-func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
-	var p struct {
-		Action      string    `json:"action"`
-		Ref         string    `json:"ref"`
-		Before      string    `json:"before"`
-		After       string    `json:"after"`
-		Release     *struct{} `json:"release"`
-		PullRequest *struct {
-			Number int   `json:"number"`
-			Merged *bool `json:"merged"`
-		} `json:"pull_request"`
-		Issue *struct {
-			Number int `json:"number"`
-		} `json:"issue"`
-		// Comment and Review are the keys of a delivery about a comment or a
-		// review, which may name the same pull request or issue.
-		Comment, Review json.RawMessage
-		Repository      struct {
-			FullName      string `json:"full_name"`
-			DefaultBranch string `json:"default_branch"`
-		} `json:"repository"`
+// webhookBody holds the keys that tell one kind of delivery from another.
+type webhookBody struct {
+	Action      string    `json:"action"`
+	Ref         string    `json:"ref"`
+	Before      string    `json:"before"`
+	After       string    `json:"after"`
+	Release     *struct{} `json:"release"`
+	PullRequest *struct {
+		Number int   `json:"number"`
+		Merged *bool `json:"merged"`
+	} `json:"pull_request"`
+	Issue *struct {
+		Number int `json:"number"`
+	} `json:"issue"`
+	// Comment and Review are the keys of a delivery about a comment or a
+	// review, which name the pull request or issue they are on.
+	Comment, Review json.RawMessage
+	Repository      struct {
+		FullName      string `json:"full_name"`
+		DefaultBranch string `json:"default_branch"`
+	} `json:"repository"`
+}
+
+func (p *webhookBody) pullRequestNumber() int {
+	if p.PullRequest == nil {
+		return 0
 	}
+
+	return p.PullRequest.Number
+}
+
+func (p *webhookBody) issueNumber() int {
+	if p.Issue == nil {
+		return 0
+	}
+
+	return p.Issue.Number
+}
+
+// WebhookChange reads what a release, push, pull request, issue, review or
+// comment delivery moved, and reports false for every other delivery. A Forgejo
+// row shows no release, so that one moved nothing; a push names the branch that
+// moved and where it points. The kind comes from the body's
+// own keys: the signature covers the body, not the event header.
+func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
+	var p webhookBody
 	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
 		return dashboard.RepoChange{}, false
 	}
@@ -57,14 +76,17 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	switch {
 	case p.Release != nil:
 		return c, true
-	case p.Comment != nil || p.Review != nil:
-		return dashboard.RepoChange{}, false
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
 			c.Facts = append(c.Facts, dashboard.PushFact(dashboard.ForgeForgejo, c.Repo, branch, p.Before, p.After))
 		}
 
 		return c, true
+	case p.Review != nil:
+		kind, number = dashboard.FactReview, p.pullRequestNumber()
+	case p.Comment != nil:
+		// A comment names its issue, or its pull request.
+		kind, number = dashboard.FactComment, max(p.issueNumber(), p.pullRequestNumber())
 	case p.PullRequest != nil:
 		number = p.PullRequest.Number
 		kind = pullRequestKind(p.Action, p.PullRequest.Merged)

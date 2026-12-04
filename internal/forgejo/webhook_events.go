@@ -6,8 +6,10 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // webhook this dashboard creates: the ones in forgejoWebhookEvents, and the
 // ones "issues" and "pull_request" cover. Types and actions are Forgejo's own
 // (modules/webhook/type.go, modules/structs/hook.go and
-// services/webhook/notifier.go). Only a release, a push, a pull request and an
-// issue are read from the body (WebhookChange); a delivery of anything not
+// services/webhook/notifier.go). Only a release, a push, a pull request, an
+// issue, a review and a comment are read from the body (WebhookChange). A
+// review or comment is read into a fact naming its row, and the repository is
+// still fetched: no fact is proven reliable yet. A delivery of anything not
 // listed here is fetched as an unread one and counted.
 var webhookHandlings = dashboard.EventHandlings{
 	{Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
@@ -46,15 +48,15 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "pull_request_review_approved", Actions: []string{"reviewed"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_rejected", Actions: []string{"reviewed"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "pull_request_review_comment", Actions: []string{"reviewed"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactReview},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
 		Event: "issues", Actions: []string{"edited", "opened"},
@@ -82,11 +84,11 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "issue_comment", Actions: []string{"created", "deleted", "edited"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
 		Event: "pull_request_comment", Actions: []string{"created", "deleted", "edited"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactComment},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactComment},
 	},
 	{
 		Event: "action_run_failure", Actions: []string{"failure"},

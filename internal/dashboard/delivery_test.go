@@ -46,6 +46,12 @@ func TestAggregator_Delivered(t *testing.T) {
 
 		return c
 	}
+	numbered := func(kind dashboard.FactKind, number int) dashboard.RepoChange {
+		f := fact(kind, "", "")
+		f.Number = number
+
+		return change(f)
+	}
 	unfiltered := change(fact(dashboard.FactCheck, "", "bbbbbbb"))
 	unfiltered.Unfiltered = true
 	elsewhere := change(fact(dashboard.FactPush, "scratch", ""))
@@ -72,8 +78,13 @@ func TestAggregator_Delivered(t *testing.T) {
 		"run that can't be told apart":           {unfiltered, true},
 		"release":                                {change(fact(dashboard.FactRelease, "", "")), true},
 		"advisory":                               {change(fact(dashboard.FactAdvisory, "", "")), true},
-		"draft release":                          {draft("v2"), false},
-		"the shown release made a draft":         {draft("v1"), true},
+		// Not proven to show what the forge shows, so each is fetched as before.
+		"review on a shown pull request":   {numbered(dashboard.FactReview, 1), true},
+		"review on a pull request unknown": {numbered(dashboard.FactReview, 99), true},
+		"comment on a shown pull request":  {numbered(dashboard.FactComment, 1), true},
+		"comment on an unknown number":     {numbered(dashboard.FactComment, 99), true},
+		"draft release":                    {draft("v2"), false},
+		"the shown release made a draft":   {draft("v1"), true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

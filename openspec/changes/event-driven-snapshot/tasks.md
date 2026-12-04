@@ -59,7 +59,9 @@ each; their specs are written when the ticket starts.
 ## 7. The other event kinds
 
 - [ ] 7.1 Pull request and issue changes (#5251, after #5250).
-- [ ] 7.2 Reviews and comments (#5252, after #5250).
+- [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
+      into facts and apply reaches the rows; comparing with later reads and
+      showing proven facts remain, and still wait for the check facts' compare.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted. Left: show a tip from a push once the
@@ -76,6 +78,8 @@ each; their specs are written when the ticket starts.
 
 ## 9. One stream message per changed subject (#5255, after #5243)
 
-- [ ] 9.1 Send them without losing a change for a slow subscriber, with old
-      clients and filters still working. Includes web app work, so it waits for
+- [x] 9.1 Send them without losing a change for a slow subscriber, with old
+      clients and filters still working: the server side. The page still redraws
+      from the whole snapshot.
+- [ ] 9.2 Make the page update only what a message names. Waits for
       `split-frontend-by-feature`.
