@@ -191,7 +191,21 @@ One app is in effect at a time:
 `server`) and, for a saved app, the server's app it would fall back to.
 `DELETE` on the same path removes the saved app, so the server's applies
 again. Both need a browser session; a personal API token is refused. The board
-reads the app when it starts, so a change takes effect after a restart.
+reads the app when it starts, so a change takes effect after a restart. Until
+then the status says `active: false` for a saved app, so `source` alone doesn't
+mean it is in use.
+
+Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
+Without one, saving fails and the message says what to set.
+
+### If the saved app can't be opened
+
+A saved app is sealed with the `ENCRYPTION_KEY` it was saved under. If that key
+is later changed or lost, the board can't open it. It doesn't refuse to start:
+it logs an error, ignores the saved app, and uses the server's variables or
+none. The status then reads `savedUnreadable: true`. To recover, either set the
+key the app was saved with back, or remove the saved app with `DELETE` on the
+same path and save it again.
 
 ## Which credential wins
 
