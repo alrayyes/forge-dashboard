@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   advisoryFactsOf,
   FORGE_LABELS,
+  forgeBrandMarkOf,
   forgeCan,
   forgeIds,
   forgeLabelOf,
@@ -112,6 +113,7 @@ describe('forgeCan', () => {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
+      expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
       expect(rateLimitModelOf(forge)).toBe(caps.rateLimitModel as string);
       expect(statusPageUrlOf(forge)).toBe(caps.statusPageUrl as string);
       expect(rateLimitDocsUrlOf(forge)).toBe(caps.rateLimitDocsUrl as string);
@@ -512,5 +514,41 @@ describe('registering a forge named like an inherited key', () => {
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
       Object.prototype,
     );
+  });
+});
+
+describe('forgeBrandMarkOf', () => {
+  test.each(INHERITED_KEYS)('a forge named %s has no mark', (id) => {
+    expect(forgeBrandMarkOf(id)).toBeNull();
+  });
+
+  test('a forge the API describes is keyed by the slug it sends, not its id or label', () => {
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { label: 'Gitea', brandMark: 'gitea' } },
+      {
+        forge: 'work',
+        capabilities: { label: 'GitHub', brandMark: 'forgejo' },
+      },
+    ]);
+
+    expect(forgeBrandMarkOf('gitea')).toBe('gitea');
+    expect(forgeBrandMarkOf('work')).toBe('forgejo');
+  });
+
+  test('a null mark clears what was known, and a forge never described has none', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { brandMark: null } },
+    ]);
+
+    expect(forgeBrandMarkOf('github')).toBeNull();
+    expect(forgeBrandMarkOf('nowhere')).toBeNull();
+  });
+
+  test('a read without the field keeps what the page knew', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+    ]);
+
+    expect(forgeBrandMarkOf('github')).toBe('github');
   });
 });
