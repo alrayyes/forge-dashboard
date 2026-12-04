@@ -87,6 +87,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.addItem(&c):
 	case relists(p.Action, body):
 		c.Relisted = true
+		addFact(&c, dashboard.FactRepository, "", "")
 	default:
 		return dashboard.RepoChange{}, false
 	}

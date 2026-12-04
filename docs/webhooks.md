@@ -162,7 +162,9 @@ answer the dashboard had cached for it, so the refresh reads it again.
 
 A repository that's renamed, transferred, deleted, or moved in or out of the
 archive refreshes everything instead of the one repository, because only a
-refresh of the whole list takes the old row off the board. It waits as other
+refresh of the whole list takes the old row off the board. GitHub's delivery
+also becomes a repository fact, which reaches every row of that repository and
+shows nothing yet. It waits as other
 deliveries do, then runs as the scheduled refresh does: it may skip repositories
 that haven't changed, and it leaves a forge at its
 [reserve](rate-limits.md#a-reserve-for-your-own-actions) alone. It isn't queued
