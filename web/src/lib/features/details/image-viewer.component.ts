@@ -34,6 +34,16 @@ test('draws a closed dialog with nothing in it', () => {
   expect(dialog?.childElementCount).toBe(0);
 });
 
+test('show puts focus on Close once the image is drawn', async () => {
+  const { viewer, link, dialog } = draw();
+
+  await viewer.show(link);
+
+  expect(document.activeElement).toBe(
+    dialog?.querySelector('button.lightbox-close'),
+  );
+});
+
 test('show opens a modal with the title, the original, Close and the image', () => {
   const { viewer, link, dialog } = draw();
 
