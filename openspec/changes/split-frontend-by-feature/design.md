@@ -280,7 +280,12 @@ the auto-merge and refs choices and the Blocked chip read from them
 (`data/row-matching.ts`) follow, for the same reason: the row chips and the row
 actions use them. The pill groups and their labels (`pill-groups.ts`) and the
 state's shape (`shared-filter-state.ts`) go into `features/filters`, since only
-the filter bar and the persistence still in `filters.ts` read them.
+the filter bar and the persistence still in `filters.ts` read them. The repo
+helpers (`data/repo-ref.ts`) go to `data/`, since the dashboard store and the
+rows feature read them. What a set of filters lets through (`matching.ts`) and
+the choices the bar offers (`offers.ts`) follow into `features/filters`. What is
+left in `filters.ts` is the cookie, the server copy and the picks held aside:
+they share the old-format migrations and `savedCopy`, so they move as one unit.
 `filters.ts` re-exports what moved, so callers and tests keep their imports.
 
 ### Filter bar

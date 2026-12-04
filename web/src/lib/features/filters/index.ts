@@ -1,10 +1,50 @@
 // The one entry to the filters feature. It exports the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
-// quick filter pills with their groups, labels and setPill, and the
-// SharedFilterState type (#5182).
+// quick filter pills with their groups, labels and setPill, the
+// SharedFilterState type, what a set of filters lets through, and the choices
+// the bar offers (#5182).
 
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
+export {
+  failingFilters,
+  matchesFilters,
+  matchesTitleTerm,
+  minutesAgo,
+  optionPool,
+  type PoolKey,
+} from './matching.js';
+export {
+  AGE_RANGES,
+  ageChoices,
+  authorChoices,
+  type Choice,
+  dateFilterOffered,
+  distinctValues,
+  FILTER_NAMES,
+  filterBarOffered,
+  forgeFilterOffered,
+  forgeScope,
+  groupChoices,
+  groupOffered,
+  offerAutoMerge,
+  offerDrafts,
+  offerFilterBar,
+  offerForges,
+  offerPills,
+  offerRefs,
+  pickGroup,
+  pillCount,
+  populateChoices,
+  populateDatalist,
+  populateSelect,
+  refsKey,
+  repoChoices,
+  searchOffered,
+  sortChoices,
+  sortOffered,
+  staleForgePick,
+} from './offers.js';
 export {
   activePill,
   effectiveForge,

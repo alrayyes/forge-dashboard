@@ -84,9 +84,12 @@ One Go binary serves all of it. `web/` builds to static files that
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
   their labels, and reading and setting a group's pick; `shared-filter-state.ts`
-  is the shape of the saved picks. `filters.ts` is being split by job into this
-  folder and still re-exports it. The rest of the bar's controls are still the
-  page's.
+  is the shape of the saved picks. `matching.ts` is what a set of filters lets
+  through and which of them exclude a row; `offers.ts` is the choices each
+  control lists and which controls are worth drawing over the rows in view.
+  `filters.ts` is being split by job into this folder and still re-exports it:
+  it keeps the cookie, the server copy and the picks held aside. The rest of the
+  bar's controls are still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -98,7 +101,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `filterable-item.ts` names the fields a row is filtered by, and
   `row-matching.ts` is what the quick filters, the auto-merge and refs choices
   and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too.
+  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
+  (`repoKey`) and what a repo group header reads of it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
