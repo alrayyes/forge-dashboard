@@ -46,5 +46,5 @@ func resolvePullRequestChecksFor(ctx context.Context, deps Deps, forge, fullName
 	// Only recorded: what is returned is what the read said.
 	deps.Service.CompareChecks(dashboard.Forge(forge), fullName, number, read, began)
 
-	return read, nil
+	return dashboard.WithLog(dashboard.LogSource{Forge: dashboard.Forge(forge), FullName: fullName}, read), nil
 }
