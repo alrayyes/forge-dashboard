@@ -35,6 +35,11 @@ const (
 	FactComment FactKind = "comment"
 	// FactIssueChanged is a change to an issue.
 	FactIssueChanged FactKind = "issueChanged"
+	// FactIssueClosed is an issue closed. It leaves the board and stays off it
+	// until a read stops listing it, as a closed pull request does.
+	FactIssueClosed FactKind = "issueClosed"
+	// FactIssueReopened is a closed issue opened again.
+	FactIssueReopened FactKind = "issueReopened"
 	// FactRelease is a release.
 	FactRelease FactKind = "release"
 	// FactAdvisory is an advisory alert.
@@ -122,7 +127,12 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		reached = slices.DeleteFunc(reached, func(i Item) bool {
 			return i == Item{ItemPullRequest, f.Repo, f.Number}
 		})
-	case FactPullRequestReopened:
+	case FactIssueClosed:
+		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, issue: true, seq: c.seq}, at)
+		reached = slices.DeleteFunc(reached, func(i Item) bool {
+			return i == Item{ItemIssueRow, f.Repo, f.Number}
+		})
+	case FactPullRequestReopened, FactIssueReopened:
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
 	}
 
@@ -172,7 +182,7 @@ func (b *board) reach(f Fact) []Item {
 	case FactComment:
 		r.pullRequests(r.numbered)
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
-	case FactIssueChanged:
+	case FactIssueChanged, FactIssueClosed, FactIssueReopened:
 		r.issues(func(i Issue) bool { return i.Number == f.Number })
 		if len(r.items) == 0 {
 			// Not stored, so it is to be fetched whoever links to it.

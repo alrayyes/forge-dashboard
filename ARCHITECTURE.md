@@ -59,8 +59,10 @@ One Go binary serves all of it. `web/` builds to static files that
   asks no forge, store or clock. News from an event or an action is meant to
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
-  closed. No adapter sends facts yet. The domain package may not import a forge
-  adapter or an HTTP package, and the linter fails the build if it does.
+  closed. The GitHub and Forgejo adapters send a fact for each pull request and
+  issue delivery, which closes or restores a row and shows nothing else yet.
+  The domain package may not import a forge adapter or an HTTP package, and the
+  linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -84,9 +86,12 @@ One Go binary serves all of it. `web/` builds to static files that
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
   their labels, and reading and setting a group's pick; `shared-filter-state.ts`
-  is the shape of the saved picks. `filters.ts` is being split by job into this
-  folder and still re-exports it. The rest of the bar's controls are still the
-  page's.
+  is the shape of the saved picks. `matching.ts` is what a set of filters lets
+  through and which of them exclude a row; `offers.ts` is the choices each
+  control lists and which controls are worth drawing over the rows in view.
+  `filters.ts` is being split by job into this folder and still re-exports it:
+  it keeps the cookie, the server copy and the picks held aside. The rest of the
+  bar's controls are still the page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -98,7 +103,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `filterable-item.ts` names the fields a row is filtered by, and
   `row-matching.ts` is what the quick filters, the auto-merge and refs choices
   and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too.
+  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
+  (`repoKey`) and what a repo group header reads of it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -111,7 +117,8 @@ One Go binary serves all of it. `web/` builds to static files that
   offers, through `footer-buttons.ts`, Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
-  confirm step for recreate in place of both) and Update branch
+  confirm step for recreate in place of both, which the footer draws too, one
+  command to a button) and Update branch
   (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
   Renovate and Dependabot controls and Update branch, the status block's fix
   slot, from the words and requests the page offers, and keeps them through a
