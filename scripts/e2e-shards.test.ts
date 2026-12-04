@@ -152,11 +152,11 @@ test("the committed durations split the suite over CI's shards within 30 seconds
 });
 
 // A balanced split isn't enough. About a quarter of runners run the same specs
-// a third slower than the rest, and setup adds about a minute, so 300 seconds
-// of recorded work is a job of about 7m40 on a slow one, about 10 seconds over
-// the 7.5 minute line (#3477). Over that, add a shard in ci.yml. CI runs
-// eleven: the measured job times argued for ten, and the suite then outgrew
-// what ten could hold under this bound.
-test('no shard CI runs is given more than 300 seconds of work', () => {
-  expect(Math.max(...predictedLoads())).toBeLessThanOrEqual(300);
+// a third slower than the rest, and setup adds about a minute. The durations
+// are recorded on one worker and CI runs two, which took a shard's tests about
+// 0.72 times as long (#3477, #5034), so 420 seconds of recorded work is about
+// 300 seconds of tests: a job of about 6 minutes, about 7m40 on a slow runner.
+// Over that, add a shard in ci.yml. CI runs eight.
+test('no shard CI runs is given more than 420 seconds of work', () => {
+  expect(Math.max(...predictedLoads())).toBeLessThanOrEqual(420);
 });
