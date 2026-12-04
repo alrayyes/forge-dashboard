@@ -550,7 +550,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
   `createBulkRun` is the progress each button reads. The page passes the send
-  and the redraw. The buttons and dialogs are still in `initDashboard`.
+  and the redraw. The buttons and their confirm steps are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 
