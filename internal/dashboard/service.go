@@ -653,6 +653,19 @@ func (s *Service) RefreshRepoDebounced(ctx context.Context, forge Forge, owner, 
 	return agg.RefreshRepoDebounced(ctx, forge, owner, name, fullName, attrs...)
 }
 
+// RefreshTargetedDebounced delegates to the Aggregator, see
+// Aggregator.RefreshTargetedDebounced. Reports false if none is running or the
+// change can't be fetched by its rows, so a caller falls back to
+// RefreshRepoDebounced.
+func (s *Service) RefreshTargetedDebounced(ctx context.Context, c RepoChange, owner, name string, attrs ...any) bool {
+	agg := s.aggregator()
+	if agg == nil {
+		return false
+	}
+
+	return agg.RefreshTargetedDebounced(ctx, c, owner, name, attrs...)
+}
+
 // RefreshDebounced delegates to the Aggregator, reporting false when no
 // dashboard is running to refresh.
 func (s *Service) RefreshDebounced(ctx context.Context) bool {
