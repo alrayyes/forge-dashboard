@@ -73,35 +73,6 @@ export function forgeCan(forge: string | undefined, flag: ForgeFlag): boolean {
   return !!forge && ownOf(FORGE_FLAGS, forge)?.[flag] === true;
 }
 
-const SEED_RATE_LIMIT_MODELS: Record<string, string> = {
-  github: 'graphql_and_rest',
-  forgejo: 'rest',
-};
-
-let RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
-
-// How a forge budgets requests, or '' for one nobody described. A read that
-// names a forge without a model keeps what the page learned, like the flags:
-// the API always sends one, so only a partial payload takes that path.
-export function rateLimitModelOf(forge: string | undefined): string {
-  return (forge && ownOf(RATE_LIMIT_MODELS, forge)) || '';
-}
-
-// Each forge's page on its own request budget, seeded and overridden like the
-// status pages. A forge with none, or one never heard of, has no entry, so the
-// explanation shows no link rather than another forge's.
-const SEED_RATE_LIMIT_DOCS: Record<string, string> = {
-  github:
-    'https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api',
-};
-
-let RATE_LIMIT_DOCS: Record<string, string> = { ...SEED_RATE_LIMIT_DOCS };
-
-// Where to read a forge's rules for its request budget, or '' when it has none.
-export function rateLimitDocsUrlOf(forge: string | undefined): string {
-  return (forge && ownOf(RATE_LIMIT_DOCS, forge)) || '';
-}
-
 // Each forge's path segment before a pull request's number, seeded and
 // overridden like the docs links. A forge nobody described has no entry.
 const SEED_PULL_REQUEST_SEGMENTS: Record<string, string> = {
@@ -291,10 +262,6 @@ export function registerForgeCapabilities(
       if (typeof v === 'boolean') flags[flag] = v;
     }
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
-    const model = f.capabilities?.rateLimitModel;
-    if (model) setOwn(RATE_LIMIT_MODELS, f.forge, model);
-    const docs = f.capabilities?.rateLimitDocsUrl;
-    if (typeof docs === 'string') setOwn(RATE_LIMIT_DOCS, f.forge, docs);
     const segment = f.capabilities?.pullRequestPathSegment;
     if (segment) setOwn(PULL_REQUEST_SEGMENTS, f.forge, segment);
     const hosts = f.capabilities?.imageHosts;
@@ -321,8 +288,6 @@ export function registerForgeCapabilities(
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
-  RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
-  RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
   PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));

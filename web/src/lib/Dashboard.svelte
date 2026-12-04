@@ -9706,7 +9706,7 @@
       rateLimitResetTimer = undefined;
       let soonest: number | null = null;
       for (const f of dashboard.forges) {
-        for (const limit of [f.rateLimitREST, f.rateLimitGraphQL]) {
+        for (const limit of f.rateLimits ?? []) {
           if (!isRateLimited(limit)) continue;
           const wait = msUntilReset(limit.resetsAt);
           if (wait !== null && (soonest === null || wait < soonest))
