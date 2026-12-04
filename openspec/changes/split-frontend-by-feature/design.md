@@ -313,8 +313,8 @@ focus again themselves: the next Clear, or the note. The Insights page draws it
 with the same component. The Auto-merge choice (`AutoMergeSegment.svelte`) is
 next, then the title search (`TitleSearch.svelte`): the box, its slash hint, its
 clear button and its list of titles, drawn as markup only while the page still
-fills and wires them. The bar's other controls follow, one part at a time; they are still the
-page's.
+fills and wires them. The bar's other controls follow, one part at a time;
+they are still the page's.
 
 ### Moves
 
