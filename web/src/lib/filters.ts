@@ -1923,98 +1923,12 @@ export function authorChoices(items: FilterableItem[]): PickChoice[] {
   return [...byKey.values()].sort((a, b) => a.value.localeCompare(b.value));
 }
 
-// ---- stable rows (#710) ----
-
-export const SORT_OPTIONS = ['', 'created', 'repo'] as const;
-
-interface SortableItem {
-  forge: string;
-  repo: string;
-  number: number;
-  createdAt: string;
-}
-
-// '' (Last activity) keeps the order the server sent, which already is
-// updatedAt descending. The other two sort on fields that don't change
-// when someone comments, so a row only moves when the sort does.
-export function sortItems<T extends SortableItem>(
-  items: T[],
-  sort: string | undefined,
-): T[] {
-  if (sort === 'created')
-    return [...items].sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-  if (sort === 'repo')
-    return [...items].sort(
-      (a, b) =>
-        a.repo.localeCompare(b.repo) ||
-        a.forge.localeCompare(b.forge) ||
-        a.number - b.number,
-    );
-  return items;
-}
-
-export function itemKey(item: {
-  forge: string;
-  repo: string;
-  number: number;
-}): string {
-  return `${item.forge}:${item.repo}#${item.number}`;
-}
-
-export interface ListDiff {
-  added: number;
-  removed: number;
-  moved: number;
-  // Keys of rows present on both sides whose own content differs.
-  changed: string[];
-}
-
-// Rows that aren't part of the longest run still in the same relative
-// order are the ones that moved: one PR jumping to the top counts once,
-// not as everything it jumped over.
-function movedCount(shown: string[], latest: string[]): number {
-  const index = new Map(latest.map((key, i) => [key, i]));
-  const sequence = shown
-    .map((key) => index.get(key))
-    .filter((i): i is number => i !== undefined);
-  const best: number[] = [];
-  let longest = 0;
-  for (let i = 0; i < sequence.length; i++) {
-    best[i] = 1;
-    for (let j = 0; j < i; j++)
-      if (sequence[j] < sequence[i]) best[i] = Math.max(best[i], best[j] + 1);
-    longest = Math.max(longest, best[i]);
-  }
-  return sequence.length - longest;
-}
-
-// updatedAt is left out of "changed": it moves on every touch, and the
-// row's own relative-time text is refreshed along with any real change.
-function contentSignature(item: object): string {
-  const { updatedAt: _ignored, ...rest } = item as Record<string, unknown>;
-  return JSON.stringify(rest);
-}
-
-export function diffItems<T extends SortableItem>(
-  shown: T[],
-  latest: T[],
-): ListDiff {
-  const shownKeys = shown.map(itemKey);
-  const latestByKey = new Map(latest.map((item) => [itemKey(item), item]));
-  const shownSet = new Set(shownKeys);
-  const changed: string[] = [];
-  for (const item of shown) {
-    const next = latestByKey.get(itemKey(item));
-    if (next && contentSignature(next) !== contentSignature(item))
-      changed.push(itemKey(item));
-  }
-  return {
-    added: latest.filter((item) => !shownSet.has(itemKey(item))).length,
-    removed: shownKeys.filter((key) => !latestByKey.has(key)).length,
-    moved: movedCount(shownKeys, latest.map(itemKey)),
-    changed,
-  };
-}
+// Stable rows (#710) live in data/ because the row holds and the rows feature
+// use them too (#5182). Re-exported so callers of this file are unchanged.
+export {
+  diffItems,
+  itemKey,
+  type ListDiff,
+  SORT_OPTIONS,
+  sortItems,
+} from './data/stable-rows.js';
