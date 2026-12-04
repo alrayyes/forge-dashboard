@@ -11,7 +11,7 @@
 // pure; buildWaitChip() draws one. feedback-ui.ts decides when a chip shows
 // for an action, Dashboard.svelte for an armed auto-merge.
 
-import { forgeFlag, forgeLabelOf } from './forges';
+import { forgeLabelOf } from './forges';
 import { tipDismiss } from './tip-dismiss';
 import {
   ARMED_WORD,
@@ -285,6 +285,8 @@ export type AutoMergeInput = {
   // Who holds a Forgejo auto-merge, as the server says. Omitted is unknown:
   // never guessed from other fields (#1596).
   heldBy?: 'dashboard' | 'forge';
+  // Who manages auto-merge on this pull request; omitted is unknown.
+  manager?: 'dashboard' | 'forge';
   // What the row already knows about why the forge won't merge a green pull
   // request yet. Read only where the server's code names nothing (#4434).
   holds?: {
@@ -346,7 +348,7 @@ export function autoMergeChip(input: AutoMergeInput): Chip | null {
       // Forgejo's intent is held here and acted on at the next refresh;
       // A forge that holds its own auto-merge merges as soon as it can (#1505).
       // One that never described itself keeps the safe wording below.
-      if (forgeFlag(input.forge, 'autoMergeHeldByApp') === false)
+      if (input.manager === 'forge')
         return words(
           'Merging',
           `${forgeLabelOf(input.forge)} merges it as soon as it can`,

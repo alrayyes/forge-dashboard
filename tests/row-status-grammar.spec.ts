@@ -235,6 +235,7 @@ test.describe('row status grammar (#1563)', () => {
             repo: 'alrayyes/dotfiles',
             autoMergeEnabled: true,
             autoMergeHeldBy: 'dashboard',
+            autoMergeManager: 'dashboard',
             ci: 'success',
           }),
         ]);

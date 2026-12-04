@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { appHoldsAutoMerge, forgeHoldsArmed } from './auto-merge-adapter';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { resetForgeCapabilities } from './forges';
 
 afterEach(resetForgeCapabilities);
 
@@ -11,26 +11,25 @@ describe('who holds an armed auto-merge', () => {
     expect(appHoldsAutoMerge('nowhere')).toBe(false);
   });
 
-  test('a forge the server describes as app-held is app-held, whatever its name', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
-    ]);
-
-    expect(appHoldsAutoMerge('gitea')).toBe(true);
-    expect(forgeHoldsArmed({ forge: 'gitea', autoMergeHeldBy: 'forge' })).toBe(
-      true,
-    );
-  });
-
-  test('a merge the forge holds is cancelled on the forge only where the app does the merging', () => {
+  test('a merge the forge holds is cancelled on the forge only where the app manages auto-merge', () => {
     expect(
-      forgeHoldsArmed({ forge: 'forgejo', autoMergeHeldBy: 'forge' }),
+      forgeHoldsArmed({
+        autoMergeManager: 'dashboard',
+        autoMergeHeldBy: 'forge',
+      }),
     ).toBe(true);
     expect(
-      forgeHoldsArmed({ forge: 'forgejo', autoMergeHeldBy: 'dashboard' }),
+      forgeHoldsArmed({
+        autoMergeManager: 'dashboard',
+        autoMergeHeldBy: 'dashboard',
+      }),
     ).toBe(false);
-    expect(forgeHoldsArmed({ forge: 'github', autoMergeHeldBy: 'forge' })).toBe(
-      false,
-    );
+    expect(
+      forgeHoldsArmed({ autoMergeManager: 'forge', autoMergeHeldBy: 'forge' }),
+    ).toBe(false);
+  });
+
+  test('an unknown manager is never read as the app managing it', () => {
+    expect(forgeHoldsArmed({ autoMergeHeldBy: 'forge' })).toBe(false);
   });
 });

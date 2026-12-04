@@ -58,6 +58,7 @@ function armed(
 ) {
   return makePR({
     autoMergeEnabled: true,
+    autoMergeManager: 'dashboard',
     ...(heldBy ? { autoMergeHeldBy: heldBy } : {}),
     autoMerge: status,
     allowedActions: [
