@@ -139,3 +139,41 @@ func TestAggregator_AfterARestart_TheSavedReposAreAllOld(t *testing.T) {
 	require.NotNil(t, h.FreshestReadAt)
 	assert.True(t, h.FreshestReadAt.After(*h.StaleSince))
 }
+
+// A forge that last answered with no repos has nothing old to count, so a
+// failed read carries neither fact: the pair is both or neither.
+func TestAggregator_AForgeThatLastAnsweredWithNoReposHasNoFreshnessFacts(t *testing.T) {
+	t.Parallel()
+
+	src := &failsFull{fakeRepoRefresherSource: newFakeRepoRefresherSource()}
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	src.down.Store(true)
+	agg.Refresh(t.Context())
+
+	h := health(agg.Get(), dashboard.ForgeGitHub)
+	require.NotNil(t, h.StaleSince, "the earlier answer is still on show")
+	assert.Zero(t, h.StaleRepoCount)
+	assert.Nil(t, h.FreshestReadAt, "no count, so no freshest read")
+}
+
+// A scoped read that lands after the last good full read, followed by a full
+// failure, still moves freshestReadAt past staleSince while every repo is old.
+// The fact is true; it says nothing is current unless staleRepoCount is below
+// the repo count (docs/live-updates.md).
+func TestAggregator_AScopedReadBeforeAFullFailureDoesNotLowerTheCount(t *testing.T) {
+	t.Parallel()
+
+	src := threeRepoForge()
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	refreshRepo(t, agg, "a")
+	src.down.Store(true)
+	agg.Refresh(t.Context())
+
+	h := health(agg.Get(), dashboard.ForgeGitHub)
+	require.NotNil(t, h.StaleSince)
+	assert.Equal(t, 3, h.StaleRepoCount, "every repo is old, so no repo is current")
+	require.NotNil(t, h.FreshestReadAt)
+	assert.False(t, h.FreshestReadAt.Before(*h.StaleSince))
+}
