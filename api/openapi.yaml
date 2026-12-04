@@ -522,6 +522,17 @@ paths:
         response holds what is saved afterwards, as a following
         `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
         differ from the one sent.
+
+        Saving a `forgejoUrl` that names another instance than the one the
+        Forgejo choices were made on deletes those choices: the repositories
+        ignored or set to auto-update, the armed auto-merges, the queued
+        actions, and the hidden pull requests and webhook deliveries kept per
+        repository. They are keyed by `owner/repo`, so they would otherwise
+        act on a same-named repository of the new instance. The delete and
+        the save are one transaction: a save that fails changes neither. The
+        same address in another spelling (case, a default port, a trailing
+        slash) keeps them, and so does a token refresh. GitHub's choices are
+        never touched.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
