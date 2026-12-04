@@ -81,9 +81,12 @@ One Go binary serves all of it. `web/` builds to static files that
   finds the focus again itself after a Clear. `AutoMergeSegment.svelte` is the
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
-  bounds a pattern's cost and matches a title against it. `filters.ts` is being
-  split by job into this folder and still re-exports it. The rest of the bar's
-  controls are still the page's.
+  bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
+  the quick filter pills, the groups they sit in (forge, CI, merge, review),
+  their labels, and reading and setting a group's pick; `shared-filter-state.ts`
+  is the shape of the saved picks. `filters.ts` is being split by job into this
+  folder and still re-exports it. The rest of the bar's controls are still the
+  page's.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
