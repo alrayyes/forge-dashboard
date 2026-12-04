@@ -61,7 +61,10 @@ One Go binary serves all of it. `web/` builds to static files that
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
   closed. The GitHub and Forgejo adapters send a fact for each pull request and
-  issue delivery, which closes or restores a row and shows nothing else yet.
+  issue delivery, which closes or restores a row and shows nothing else yet. GitHub
+  also sends one for a release, an advisory alert, a branch rule, a ruleset and
+  a repository change: each names the rows it reaches and shows nothing, and the
+  refetch still happens.
   Both also translate a push into a fact that names the commit the branch now
   points at. It sets no row: the tip is remembered, and compared with the next
   complete read that began after it, with every agreement and difference
@@ -457,6 +460,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   The same file's `registerWebMCPTools` hands them to the browser, in list
   order, and does nothing where the browser has no WebMCP; the page calls it
   once, after the feed starts.
+  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
+  change (`redrawOnTimezoneChange`). Each takes the page's functions as
+  arguments.
 
 ### Which hosts a log download may reach
 

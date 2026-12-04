@@ -30,7 +30,7 @@ func TestWebhookChange(t *testing.T) {
 	draft.UnlistedTag = "v2"
 	fork := change(fact(dashboard.FactCheck, "", sha))
 	fork.Unfiltered = true
-	relisted := change()
+	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
 	run := func(status, conclusion, head string) string {
 		return `{"action":"x","workflow_run":{"status":"` + status + `","conclusion":"` + conclusion + `","head_sha":"` + sha +
