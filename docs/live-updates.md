@@ -285,7 +285,12 @@ forge last read fine: whichever is newer of `staleSince` and the last time a web
 refresh read a whole repository. With no such refresh it equals `staleSince`.
 Each webhook refresh that reads a repository lowers the count by one and moves
 `freshestReadAt` on, until none is left and `staleSince` goes with them. After a
-restart the saved rows count as old, one per saved repository. A forge that
+restart the saved rows count as old, one per saved repository. A webhook
+refresh that lands before the full read fails moves `freshestReadAt` past
+`staleSince` without making any repository current: the page may say "some
+data is current" only when `staleRepoCount` is below the repository count. A
+forge that last answered with no repositories has `staleSince` but neither
+count nor `freshestReadAt`, as there is nothing old to count. A forge that
 isn't stale has neither fact, and neither has one that only holds rows for a
 slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
 installations fail, the forge still answers and carries `failedInstallations`
