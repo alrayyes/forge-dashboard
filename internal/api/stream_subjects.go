@@ -141,13 +141,21 @@ func (f *subjectFeed) next(r dashboardResponse) []streamEvent {
 	}
 	f.known = now
 
+	events = f.boardEvent(r, events)
+	f.primed = true
+
+	return events
+}
+
+// boardEvent appends a board event when the subject-less facts differ from the
+// last ones sent.
+func (f *subjectFeed) boardEvent(r dashboardResponse, events []streamEvent) []streamEvent {
 	board, _ := json.Marshal(boardOf(r.withoutTimestamp()))
 	if f.primed && !bytes.Equal(f.board, board) {
 		data, _ := json.Marshal(boardOf(r))
 		events = append(events, streamEvent{name: "board", data: data})
 	}
 	f.board = board
-	f.primed = true
 
 	return events
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,7 +24,7 @@ func (s *titledSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
 func (s *titledSource) Fetch(_ context.Context) dashboard.Result {
 	n := s.calls.Add(1)
-	title := "fetch " + string(rune('0'+n))
+	title := "fetch " + strconv.FormatInt(n, 10)
 
 	return dashboard.Result{
 		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},

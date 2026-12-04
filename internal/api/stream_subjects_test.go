@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -10,11 +11,11 @@ import (
 )
 
 func prView(number int, title string) pullRequestView {
-	return pullRequestView{PullRequest: dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number, Title: title}}
+	return pullRequestView{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number, Title: title}
 }
 
 func issueRow(number int, title string) issueView {
-	return issueView{Issue: dashboard.Issue{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number, Title: title}}
+	return issueView{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number, Title: title}
 }
 
 func branchRow(branch string, status dashboard.MainBranchStatus) dashboard.MainBranch {
@@ -57,7 +58,7 @@ func TestSubjectFeed_OneMessagePerChangedSubject(t *testing.T) {
 		s := decode(t, e)
 		got[s.Kind+"/"+s.Repo] = s
 		if s.Number != nil {
-			got[s.Kind+"/"+string(rune('0'+*s.Number))] = s
+			got[s.Kind+"/"+strconv.Itoa(*s.Number)] = s
 		}
 	}
 	require.NotNil(t, got["pullRequest/1"].PullRequest)
