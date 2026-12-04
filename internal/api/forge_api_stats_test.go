@@ -35,6 +35,13 @@ type forgeAPIStatsBody struct {
 		RateLimitGraphQL *struct {
 			Remaining int `json:"remaining"`
 		} `json:"rateLimitGraphQL"`
+		RateLimits []struct {
+			Name     string `json:"name"`
+			PollCost *struct {
+				State  string `json:"state"`
+				Points int    `json:"points"`
+			} `json:"pollCost"`
+		} `json:"rateLimits"`
 	} `json:"budgets"`
 }
 
@@ -50,7 +57,8 @@ func statsServer(t *testing.T) (*httptest.Server, *http.Cookie, *apistats.Counte
 
 	src := &fakeConfiguredSource{health: dashboard.ForgeHealth{
 		Forge: dashboard.ForgeGitHub, Reachable: true,
-		RateLimitGraphQL: &dashboard.RateLimit{Limit: 5000, Remaining: 4990, ResetsAt: time.Now().Add(time.Hour)},
+		RateLimitGraphQL: &dashboard.RateLimit{Limit: 5000, Remaining: 4990, ResetsAt: time.Now().Add(time.Hour), Cost: 3},
+		RateLimitREST:    &dashboard.RateLimit{Limit: 5000, Remaining: 4000, ResetsAt: time.Now().Add(time.Hour)},
 	}}
 	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken != statsToken {
@@ -113,6 +121,19 @@ func TestContract_ForgeAPIStats(t *testing.T) {
 		require.NotNil(t, body.Budgets[0].RateLimitGraphQL)
 		assert.Equal(t, 4990, body.Budgets[0].RateLimitGraphQL.Remaining)
 	})
+	t.Run("lists both budgets, the GraphQL one with its known cost and the REST one with none", func(t *testing.T) {
+		t.Parallel()
+
+		require.Len(t, body.Budgets, 1)
+		require.Len(t, body.Budgets[0].RateLimits, 2)
+		gql, rest := body.Budgets[0].RateLimits[0], body.Budgets[0].RateLimits[1]
+		assert.Equal(t, "graphql", gql.Name)
+		require.NotNil(t, gql.PollCost)
+		assert.Equal(t, "known", gql.PollCost.State)
+		assert.Equal(t, 3, gql.PollCost.Points)
+		assert.Equal(t, "rest", rest.Name)
+		assert.Nil(t, rest.PollCost)
+	})
 	t.Run("without a session", func(t *testing.T) {
 		t.Parallel()
 
@@ -162,4 +183,28 @@ func statsServerWithoutCounts(t *testing.T) (*httptest.Server, *http.Cookie, *ap
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
 	return srv, cookie, counters
+}
+
+// A forge with no readable budget lists none: an empty array, never null and
+// never a guessed entry.
+func TestForgeAPIStats_AForgeWithNoReadableBudgetSendsAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	src := &fakeConfiguredSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
+		if c.GitHubToken != statsToken {
+			return nil
+		}
+
+		return []dashboard.Source{src}
+	}, false, 0, func(d *api.Deps) { d.APIStats = apistats.New() })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+statsToken+`"}`, cookie)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	req, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/forge-api", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	assert.Contains(t, string(got.body), `"rateLimits":[]`)
 }

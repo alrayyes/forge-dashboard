@@ -22,9 +22,10 @@ type forgeAPIStatsResponse struct {
 
 // forgeAPIBudgetEntry matches components.schemas.ForgeApiBudget.
 type forgeAPIBudgetEntry struct {
-	Forge            dashboard.Forge      `json:"forge"`
-	RateLimitGraphQL *dashboard.RateLimit `json:"rateLimitGraphQL,omitempty"`
-	RateLimitREST    *dashboard.RateLimit `json:"rateLimitREST,omitempty"`
+	Forge            dashboard.Forge             `json:"forge"`
+	RateLimits       []dashboard.RateLimitBudget `json:"rateLimits"`
+	RateLimitGraphQL *dashboard.RateLimit        `json:"rateLimitGraphQL,omitempty"`
+	RateLimitREST    *dashboard.RateLimit        `json:"rateLimitREST,omitempty"`
 }
 
 // handleForgeAPIStats serves the forge-API counters (#2008): how many requests
@@ -89,7 +90,7 @@ func ownBuckets(all []apistats.Bucket, refs []apistats.CredentialRef) []apistats
 func budgetsOf(forges []dashboard.ForgeHealth) []forgeAPIBudgetEntry {
 	out := []forgeAPIBudgetEntry{}
 	for _, f := range forges {
-		out = append(out, forgeAPIBudgetEntry{Forge: f.Forge, RateLimitGraphQL: f.RateLimitGraphQL, RateLimitREST: f.RateLimitREST})
+		out = append(out, forgeAPIBudgetEntry{Forge: f.Forge, RateLimits: dashboard.RateLimitBudgets(f), RateLimitGraphQL: f.RateLimitGraphQL, RateLimitREST: f.RateLimitREST})
 	}
 
 	return out
