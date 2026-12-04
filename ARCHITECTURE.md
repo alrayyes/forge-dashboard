@@ -58,7 +58,9 @@ One Go binary serves all of it. `web/` builds to static files that
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it, and the mark the same way. `Forge.Valid()` and
+  from it, and the mark the same way. The advisory pages name the source
+  with `advisorySourceLabel` and compare it with no literal; an empty label
+  shows no name and is never read as no advisories. `Forge.Valid()` and
   `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
@@ -159,6 +161,13 @@ One Go binary serves all of it. `web/` builds to static files that
   number, title, status and filer from what the dialog hands it, adopts the
   row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
   Close button. The dialog still decides the state word and the byline.
+  The description and the comments are the last two: `DetailsDescription.svelte`
+  draws the description, or a release's notes, and `DetailsComments.svelte` the
+  conversation. Both take the loaded details and the rendered HTML from the
+  dialog, which owns the one reaction list on show (so Escape can dismiss it
+  first) and the avatars that failed to load. They share `DetailsSection`
+  (heading and spacing), `DetailsMarkdown` (the rendered text and its styles)
+  and `DetailsReactions` (the thumbs pills).
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
