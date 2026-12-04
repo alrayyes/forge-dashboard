@@ -360,10 +360,13 @@ type heldFact struct {
 const maxHeldFacts = 512
 
 // hold keeps c, once however often it is delivered, and the newest maxHeldFacts.
-// A board is never changed in place under another that shares its slice, so the
-// facts already held are copied only when one is removed. Appending past the
-// end of a shared slice leaves the other board's length, and so its facts, as
-// they were.
+// The facts already held are copied only when one is removed, and otherwise
+// when append outgrows the array, so an insert costs O(1) amortised. Append
+// writes into spare capacity beyond the length another board holds: only one
+// successor of a board may be kept, and the aggregator's Report always commits
+// the one it makes. Dropped entries stay in the array until append next grows
+// it, and that copy takes only the entries still held, so at most a few times
+// maxHeldFacts are referenced.
 func (b *board) hold(c factArrived, at time.Time) {
 	if slices.ContainsFunc(b.held, func(h heldFact) bool { return h.fact == c.fact }) {
 		b.held = slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool { return h.fact == c.fact })

@@ -115,7 +115,9 @@ One Go binary serves all of it. `web/` builds to static files that
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past
   the cap the oldest goes, which costs only a shortcut, since a full read names
-  the commit's row itself. Holding one copies nothing already held.
+  the commit's row itself. Holding one is amortised constant
+  time: the facts already held are copied only when one is removed or the
+  list outgrows its array.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
   A GitHub `check_run` delivery also gives a `CheckFact`
