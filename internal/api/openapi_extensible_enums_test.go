@@ -142,6 +142,17 @@ func TestPullRequestSpec_AutoMergeHeldByIsExtensible(t *testing.T) {
 	})
 }
 
+func TestPullRequestSpec_AutoMergeManagerIsExtensible(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	prop := doc.Components.Schemas["PullRequest"].Value.Properties["autoMergeManager"].Value
+
+	assert.Empty(t, prop.Enum, "a closed enum would make every new manager a major release")
+	assert.ElementsMatch(t, knownAutoMergeHolders, extensibleEnum(t, prop))
+}
+
 func TestActionErrorSpec_CodeIsExtensible(t *testing.T) {
 	t.Parallel()
 

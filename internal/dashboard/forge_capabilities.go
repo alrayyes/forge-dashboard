@@ -231,3 +231,18 @@ func forgeMergesArmed(forge Forge) bool {
 
 	return ok && !c.AutoMergeHeldByApp
 }
+
+// AutoMergeManagerOf says who manages auto-merge for forge: this app when the
+// capability says it holds an armed merge, else the forge. Empty for a forge
+// this build doesn't know, which is unknown, never "the forge".
+func AutoMergeManagerOf(forge Forge) AutoMergeHolder {
+	c, ok := CapabilitiesOf(forge)
+	switch {
+	case !ok:
+		return ""
+	case c.AutoMergeHeldByApp:
+		return AutoMergeHeldByDashboard
+	default:
+		return AutoMergeHeldByForge
+	}
+}

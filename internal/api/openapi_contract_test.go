@@ -411,6 +411,14 @@ func TestContract_DashboardCarriesAutoMergeHeldBy(t *testing.T) {
 
 		assert.Contains(t, extensibleEnum(t, prop), pr["autoMergeHeldBy"])
 	})
+	t.Run("every pull request says who manages auto-merge, armed or not", func(t *testing.T) {
+		t.Parallel()
+
+		require.NotEmpty(t, body.PullRequests)
+		for _, p := range body.PullRequests {
+			assert.Equal(t, "forge", p["autoMergeManager"], "GitHub's auto-merge is the forge's")
+		}
+	})
 	t.Run("a pull request without auto-merge omits autoMergeHeldBy", func(t *testing.T) {
 		t.Parallel()
 

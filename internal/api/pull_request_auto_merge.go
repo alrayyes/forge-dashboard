@@ -172,10 +172,11 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// withAutoMergeIntent marks an app-held pull request as auto-merging when the
+// withAutoMergeIntent names who manages auto-merge on the pull request, then marks an app-held pull request as auto-merging when the
 // user armed it here. The forge's own scheduled merge is already on the pull
 // request, from the issue timeline (#1571).
 func withAutoMergeIntent(pr dashboard.PullRequest, intents map[string]struct{}) dashboard.PullRequest {
+	pr.AutoMergeManager = dashboard.AutoMergeManagerOf(pr.Forge)
 	if !dashboard.AppMergesArmed(pr.Forge) {
 		return pr
 	}

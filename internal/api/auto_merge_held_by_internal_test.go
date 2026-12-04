@@ -40,3 +40,18 @@ func TestWithAutoMergeIntent_HeldBy(t *testing.T) {
 	gh := withAutoMergeIntent(dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 7, AutoMergeHeldBy: dashboard.AutoMergeHeldByForge}, intents)
 	assert.Equal(t, dashboard.AutoMergeHeldByForge, gh.AutoMergeHeldBy, "GitHub is always the forge")
 }
+
+func TestWithAutoMergeIntent_Manager(t *testing.T) {
+	t.Parallel()
+
+	none := map[string]struct{}{}
+
+	gh := withAutoMergeIntent(dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1}, none)
+	assert.Equal(t, dashboard.AutoMergeHeldByForge, gh.AutoMergeManager, "the forge manages GitHub's, armed or not")
+
+	fj := withAutoMergeIntent(dashboard.PullRequest{Forge: dashboard.ForgeForgejo, Repo: "o/r", Number: 1}, none)
+	assert.Equal(t, dashboard.AutoMergeHeldByDashboard, fj.AutoMergeManager, "this app manages Forgejo's, armed or not")
+
+	unknown := withAutoMergeIntent(dashboard.PullRequest{Forge: "nope", Repo: "o/r", Number: 1}, none)
+	assert.Empty(t, unknown.AutoMergeManager, "a forge this build doesn't know is unknown, never a guess")
+}
