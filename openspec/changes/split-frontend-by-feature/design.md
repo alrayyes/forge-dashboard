@@ -142,6 +142,14 @@ over, as a test ties that markup to `MERGE_GLYPH`. The description and the
 comments share the loaded details, the rendered HTML, the reaction pills and
 the focus landing, so they come after.
 
+The description and the comments go last, in one pull request, as the pills and
+the markdown styles are theirs both. `DetailsSection` holds the heading and the
+spacing, `DetailsMarkdown` the rendered text with its styles, and
+`DetailsReactions` the pills. The dialog still owns the rendered HTML, the
+reaction list on show (Escape dismisses it before closing) and the failed
+avatars, and hands them down; the focus landing stays in the dialog, which only
+passes the landed comment's id.
+
 ### Banners and forge health
 
 They move into `features/forge-health`, one part to a pull request. The

@@ -76,6 +76,8 @@
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
   import {
+    DetailsComments,
+    DetailsDescription,
     DetailsHeader,
     ImageViewer,
     imageOpener,
@@ -84,11 +86,7 @@
   import { onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
-  import { profileHref } from "#lib/profile-link.js";
   import { forgeLabelOf } from "#lib/forges.js";
-  import { imageFallback } from "#lib/image-fallback.js";
-  import { patchHtml } from "#lib/patch-html.js";
   import { imageSourceFor } from "#lib/image-source.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -119,8 +117,6 @@
 
   // The one shape the dialog reads a pull request's details and an issue's
   // through, so what only one of them sends is optional here.
-  type Reaction = Schema<"Reaction">;
-  type Reactions = Schema<"Reactions">;
   // Everything is drawn as markdown, so the dialog never reads `format`.
   type Body = Omit<Schema<"DetailsBody">, "format">;
   type Comment = Omit<Schema<"DetailsComment">, "format">;
@@ -232,15 +228,6 @@
   let html = $state<Record<string, string>>({});
   // Avatars that failed to load, by comment id: they fall back to an initial.
   let brokenAvatars = $state<Record<string, boolean>>({});
-  // The address that has loaded for each, so its initial can give way. Kept
-  // while the <img> is: one that survives a close never fires `load` again.
-  let loadedAvatars = $state<Record<string, string>>({});
-  // A stable function, so it only runs as the <img> comes and goes.
-  function forgetOnRemoval(img: HTMLImageElement) {
-    return () => {
-      delete loadedAvatars[img.dataset.comment ?? ""];
-    };
-  }
   // The same for the avatar of whoever filed the issue, in the header.
   let brokenFilerAvatar = $state(false);
 
@@ -976,34 +963,6 @@
     if (reference && found) dwell.rest(found.anchor, reference);
     else dwell.cancel();
   }
-
-  function relativeTime(iso: string): string {
-    const mins = Math.max(
-      0,
-      Math.floor((Date.now() - Date.parse(iso)) / 60000),
-    );
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.round(hours / 24)}d ago`;
-  }
-
-  // "3 thumbs up, from alice, bob and carol": every name and the "and N more"
-  // for the people past the first ten.
-  function who(r: Reaction): string {
-    const names = r.logins;
-    const more = r.count - names.length;
-    if (names.length === 0) return "";
-    if (more > 0) return `from ${names.join(", ")} and ${more} more`;
-    if (names.length === 1) return `from ${names[0]}`;
-    return `from ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  }
-
-  function pillName(r: Reaction, label: string): string {
-    const from = who(r);
-    return from ? `${r.count} ${label}, ${from}` : `${r.count} ${label}`;
-  }
 </script>
 
 {#snippet mergedGlyph()}<svg
@@ -1020,48 +979,6 @@
     <circle cx="10.2" cy="8.6" r="1" />
     <path d="M6 6.4v3.2M6 6.4c0 1.4 1.2 2.2 3.2 2.2" />
   </svg>{/snippet}
-
-{#snippet reactionPills(reactions: Reactions, scope: string)}
-  {#if reactions.thumbsUp.count > 0 || reactions.thumbsDown.count > 0}
-    <div class="reactions">
-      {#each [{ r: reactions.thumbsUp, label: "thumbs up", icon: "👍" }, { r: reactions.thumbsDown, label: "thumbs down", icon: "👎" }] as pill (pill.label)}
-        {#if pill.r.count > 0}
-          {@const key = `${scope}:${pill.label}`}
-          <!-- Display only, so not a button: a focusable group whose name
-               carries the count and the people, with a list that shows on
-               hover or focus. -->
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <span
-            class="reaction"
-            role="group"
-            tabindex="0"
-            aria-label={pillName(pill.r, pill.label)}
-            onmouseenter={() => (shownReaction = key)}
-            onmouseleave={() => {
-              if (shownReaction === key) shownReaction = null;
-            }}
-            onfocusin={() => (shownReaction = key)}
-            onfocusout={() => {
-              if (shownReaction === key) shownReaction = null;
-            }}
-          >
-            <span class="reaction-pill" aria-hidden="true">
-              <span>{pill.icon}</span>
-              <span>{pill.r.count}</span>
-            </span>
-            {#if shownReaction === key}
-              <span class="reaction-people" aria-hidden="true">
-                {who(pill.r)
-                  ? `${pill.label}: ${who(pill.r).replace(/^from /, "")}`
-                  : pill.label}
-              </span>
-            {/if}
-          </span>
-        {/if}
-      {/each}
-    </div>
-  {/if}
-{/snippet}
 
 <dialog
   bind:this={dialogEl}
@@ -1128,179 +1045,43 @@
         </div>
       {:else if details}
         {#if releaseNotes}
-          <section class="details-section">
-            <h3>Release notes</h3>
-            {#if releaseNotes.text.trim() === ""}
-              <p class="details-note">No release notes.</p>
-            {:else}
-              <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
-              <div
-                class="markdown"
-                use:imageFallback
-                use:patchHtml={html.notes}
-              ></div>
-            {/if}
-            {#if releaseNotes.truncated}
-              <p class="details-note">
-                Cut at 20,000 characters. The rest is on {forgeLabel}.
-              </p>
-            {/if}
-            {@render reactionPills(releaseNotes.reactions, "notes")}
-          </section>
+          <DetailsDescription
+            heading="Release notes"
+            emptyNote="No release notes."
+            scope="notes"
+            body={releaseNotes}
+            html={html.notes}
+            collapsed={false}
+            {forgeLabel}
+            bind:shown={shownReaction}
+          />
         {:else}
-          <section class="details-section">
-            <h3>Description</h3>
-            {#if details.description.text.trim() === ""}
-              <p class="details-note">No description.</p>
-            {:else if isBot}
-              <details class="details-collapsed">
-                <summary>Show the generated description</summary>
-                <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
-                <div
-                  class="markdown"
-                  use:imageFallback
-                  use:patchHtml={html.description}
-                ></div>
-              </details>
-            {:else}
-              <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
-              <div
-                class="markdown"
-                use:imageFallback
-                use:patchHtml={html.description}
-              ></div>
-            {/if}
-            {#if details.description.truncated}
-              <p class="details-note">
-                Cut at 20,000 characters. The rest is on {forgeLabel}.
-              </p>
-            {/if}
-            {@render reactionPills(
-              details.description.reactions,
-              "description",
-            )}
-          </section>
+          <DetailsDescription
+            heading="Description"
+            emptyNote="No description."
+            scope="description"
+            body={details.description}
+            html={html.description}
+            collapsed={isBot}
+            {forgeLabel}
+            bind:shown={shownReaction}
+          />
         {/if}
 
         {#if !releaseTarget}
-          <section class="details-section">
-            <h3>Comments ({details.commentCount})</h3>
-            {#if details.comments.length === 0}
-              {#if !lineNote}
-                <p class="details-note">No comments.</p>
-              {/if}
-            {:else}
-              <ol class="details-comments">
-                {#each details.comments as c (c.id)}
-                  {@const login = c.author?.login ?? "ghost"}
-                  <!-- -1 only, on the one comment the comment pill lands on:
-                    focusable by script and left out of the tab order. -->
-                  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                  <li
-                    class="details-comment"
-                    tabindex={c.id === landedId ? -1 : undefined}
-                  >
-                    <div class="comment-head">
-                      {#snippet person()}
-                        {@const src = avatarSrc(forgeId, c.author?.avatarUrl)}
-                        <!-- The initial is always drawn, with the picture over
-                        it, so a slow or missing one is never an empty circle
-                        (#5124). -->
-                        <span
-                          class="avatar"
-                          class:has-picture={src !== null &&
-                            loadedAvatars[c.id] === src}
-                          aria-hidden="true"
-                        >
-                          {c.author ? login.charAt(0).toUpperCase() : "?"}
-                          {#if src && !brokenAvatars[c.id]}
-                            <img
-                              class="avatar"
-                              {src}
-                              alt=""
-                              width="32"
-                              height="32"
-                              loading="lazy"
-                              referrerpolicy="no-referrer"
-                              data-comment={c.id}
-                              {@attach forgetOnRemoval}
-                              onload={() => (loadedAvatars[c.id] = src)}
-                              onerror={() => {
-                                noteImageFailed(src);
-                                brokenAvatars[c.id] = true;
-                              }}
-                            />
-                          {/if}
-                        </span>
-                        <span class="comment-login">{login}</span>
-                      {/snippet}
-                      <!-- The avatar and the name are one link to the person's
-                      page on the forge: two links to one place would read as
-                      the same link twice. A deleted account, or a forge the
-                      board has no address for yet, stays plain text. -->
-                      {#if profileHref(c.author?.url)}
-                        <a
-                          class="comment-person"
-                          href={profileHref(c.author?.url) ?? undefined}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {@render person()}
-                        </a>
-                      {:else}
-                        {@render person()}
-                      {/if}
-                      <span class="comment-time">
-                        {relativeTime(c.createdAt)}
-                      </span>
-                      {#if c.edited}<span class="comment-edited">
-                          edited
-                        </span>{/if}
-                    </div>
-                    <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
-                    <div
-                      class="markdown"
-                      use:imageFallback
-                      use:patchHtml={html[c.id]}
-                    ></div>
-                    {#if c.truncated}
-                      <p class="details-note">Cut at 20,000 characters.</p>
-                    {/if}
-                    {@render reactionPills(c.reactions, c.id)}
-                  </li>
-                {/each}
-              </ol>
-              {#if details.commentsTruncated}
-                <!-- Pinned after a jump: a tall newest comment would hide it. -->
-                <p
-                  class="details-note"
-                  class:details-cut-pinned={landedId !== null}
-                >
-                  Showing the first {details.comments.length} of {details.commentCount}
-                  comments.
-                  <a
-                    href={target.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Read the rest on {forgeLabel}<span class="visually-hidden">
-                      (opens in a new tab)
-                    </span>
-                  </a>
-                </p>
-              {/if}
-            {/if}
-            {#if lineNote}
-              <p class="details-note">
-                {lineNote.text}
-                <a href={target.url} target="_blank" rel="noopener noreferrer">
-                  {lineNote.link} on {forgeLabel}<span class="visually-hidden">
-                    (opens in a new tab)
-                  </span>
-                </a>
-              </p>
-            {/if}
-          </section>
+          <DetailsComments
+            comments={details.comments}
+            commentCount={details.commentCount}
+            commentsTruncated={details.commentsTruncated}
+            {html}
+            {forgeId}
+            {forgeLabel}
+            url={target.url}
+            {landedId}
+            {lineNote}
+            bind:brokenAvatars
+            bind:shown={shownReaction}
+          />
         {/if}
         <!-- After the content, so a failed refresh moves nothing the reader sees. -->
         {#if older}
@@ -1354,9 +1135,7 @@
     background: var(--backdrop);
   }
   .details-retry:focus-visible,
-  .details-open-link:focus-visible,
-  .reaction-pill:focus-visible,
-  .details-collapsed summary:focus-visible {
+  .details-open-link:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
@@ -1389,96 +1168,10 @@
   .details-body:focus-visible {
     outline-offset: -2px;
   }
-  .details-section + .details-section {
-    margin-top: 22px;
-  }
-  .details-section h3 {
-    margin: 0 0 8px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
   .details-note {
     margin: 8px 0 0;
     font-size: 0.78125rem;
     color: var(--ink-2);
-  }
-  .details-note a,
-  .markdown :global(a) {
-    color: var(--accent);
-    overflow-wrap: anywhere;
-  }
-  .markdown :global(img.md-image) {
-    display: block;
-    max-width: 100%;
-    /* A tall image is capped; opening it in the viewer is the way to see
-       the rest (#3468). */
-    max-height: min(480px, 70vh);
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-  }
-  /* Holds the space until the bytes arrive, so the text doesn't jump. */
-  .markdown :global(img.md-image:not(.md-image-loaded)) {
-    min-height: 160px;
-    min-width: 160px;
-    background: linear-gradient(
-      90deg,
-      var(--border) 25%,
-      var(--surface-2, var(--border)) 50%,
-      var(--border) 75%
-    );
-    background-size: 200% 100%;
-    animation: md-image-skeleton 1.4s linear infinite;
-  }
-  @keyframes md-image-skeleton {
-    to {
-      background-position: -200% 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .markdown :global(img.md-image:not(.md-image-loaded)) {
-      animation: none;
-    }
-  }
-  .markdown :global(a:has(> img.md-image)) {
-    cursor: zoom-in;
-  }
-  /* A capped image needs a visible way to open it: touch has no cursor. */
-  .markdown :global(button.md-expand) {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    min-width: 44px;
-    margin: 6px 0 12px;
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--accent);
-    font: inherit;
-    cursor: pointer;
-  }
-  .markdown :global(button.md-expand:hover) {
-    background: var(--surface-2, var(--border));
-  }
-  .markdown :global(button.md-expand:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .markdown :global(.md-expand-alt) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .markdown :global(.md-image-missing) {
-    color: var(--ink-2);
-    font-style: italic;
   }
   .details-skeleton {
     display: flex;
@@ -1555,299 +1248,6 @@
     flex: none;
     padding: 10px 18px 0;
   }
-  .markdown {
-    font-size: 0.84375rem;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .markdown :global(> :first-child) {
-    margin-top: 0;
-  }
-  .markdown :global(> :last-child) {
-    margin-bottom: 0;
-  }
-  .markdown :global(h1),
-  .markdown :global(h2),
-  .markdown :global(h3),
-  .markdown :global(h4) {
-    font-size: 0.875rem;
-    margin: 14px 0 6px;
-  }
-  /* The tags a bot's description is written in (#4241). */
-  .markdown :global(summary) {
-    cursor: pointer;
-  }
-  .markdown :global(details) {
-    margin: 8px 0;
-  }
-  .markdown :global(blockquote) {
-    margin: 8px 0;
-    padding-left: 12px;
-    border-left: 3px solid var(--border);
-  }
-  .markdown :global(pre) {
-    overflow-x: auto;
-    padding: 10px;
-    border-radius: 8px;
-    background: var(--surface-sunken);
-    border: 1px solid var(--border);
-  }
-  .markdown :global(pre:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .markdown :global(code) {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 0.78125rem;
-  }
-  .markdown :global(table) {
-    display: block;
-    overflow-x: auto;
-    border-collapse: collapse;
-  }
-  .markdown :global(th),
-  .markdown :global(td) {
-    border: 1px solid var(--border);
-    padding: 4px 8px;
-  }
-  .markdown :global(li.task-list-item) {
-    list-style: none;
-    margin-left: -1.25em;
-  }
-  .markdown :global(label.task) {
-    /* Block, not flex: inline children (code, em, a) must flow as text. The
-       box hangs in the left padding so wrapped lines align with the text. */
-    display: block;
-    padding-left: 20px;
-    text-indent: -20px;
-    color: inherit;
-  }
-  .markdown :global(label.task input) {
-    display: inline-block;
-    box-sizing: border-box;
-    margin: 0 6px 0 0;
-    vertical-align: -2px;
-    text-indent: 0;
-    /* A disabled native box is pale in both colour schemes: draw our own. */
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    border: 1.5px solid var(--ink-2);
-    border-radius: 3px;
-    background: transparent;
-  }
-  .markdown :global(label.task input) {
-    position: relative;
-    /* The tick is white on the accent; the accent is light in the dark scheme,
-       so the tick is dark there. */
-    --tick: #fff;
-  }
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"]))
-      .markdown
-      :global(label.task input) {
-      --tick: #06181a;
-    }
-  }
-  :global(:root[data-theme="dark"]) .markdown :global(label.task input) {
-    --tick: #06181a;
-  }
-  .markdown :global(label.task input:checked) {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  /* Drawn with borders, not an image, so the image policy needs no data: URL. */
-  .markdown :global(label.task input:checked::before) {
-    content: "";
-    position: absolute;
-    left: 3.5px;
-    top: 0.5px;
-    width: 3px;
-    height: 6.5px;
-    border: solid var(--tick);
-    border-width: 0 1.8px 1.8px 0;
-    transform: rotate(45deg);
-  }
-  /* Forced colours drop our fills and the fixed-colour tick, so a checked box
-     would look empty: hand the control back to the browser. */
-  @media (forced-colors: active) {
-    .markdown :global(label.task input),
-    .markdown :global(label.task input:checked) {
-      appearance: auto;
-      background: none;
-      border: 0;
-    }
-    .markdown :global(label.task input:checked::before) {
-      content: none;
-    }
-  }
-  .markdown :global(blockquote) {
-    margin: 8px 0;
-    padding-left: 12px;
-    border-left: 3px solid var(--border-strong);
-    color: var(--ink-2);
-  }
-  .details-collapsed summary {
-    cursor: pointer;
-    font-size: 0.8125rem;
-    color: var(--ink-2);
-    /* 24px tall (2.5.8). The margin gives back what the height took. */
-    min-height: 24px;
-    margin-bottom: 2px;
-  }
-  .details-comments {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .details-comment {
-    padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    min-width: 0;
-  }
-  .details-cut-pinned {
-    position: sticky;
-    /* Past the body's bottom padding, where text would show under it. */
-    bottom: -20px;
-    z-index: 1;
-    padding: 8px 0;
-    background: var(--surface);
-  }
-  /* Back in the flow while focus is on something inside a comment, so the
-     note never covers it. scroll-padding would move the body when the note's
-     own link takes focus. */
-  .details-section:has(.details-comment :global(:focus)) .details-cut-pinned {
-    position: static;
-  }
-  /* Not :focus-visible: after a click on the pill the mark must show too. */
-  .details-comment:focus {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .comment-head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 0.78125rem;
-  }
-  .avatar {
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    object-fit: cover;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--neutral-bg);
-    color: var(--ink-2);
-    font-weight: 600;
-    font-size: 0.875rem;
-  }
-  /* The initial's circle needs an edge, or it reads smaller than a picture
-     (#5008). */
-  span.avatar {
-    box-sizing: border-box;
-    border: 1px solid var(--control-border);
-    position: relative;
-    /* The initial isn't part of a copied comment, as on the rows (#5124). */
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  /* Over the edge too, and with no fill of its own, so the initial shows
-     until the picture has painted (#5124). */
-  span.avatar > img.avatar {
-    position: absolute;
-    top: -1px;
-    left: -1px;
-    background: transparent;
-  }
-  span.avatar.has-picture {
-    border-color: transparent;
-    color: transparent;
-  }
-  .comment-login {
-    font-weight: 600;
-  }
-  /* The avatar and the name are one link to the person's page on the forge;
-     24px tall at least (WCAG 2.5.8), 44px on a phone. */
-  .comment-person {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 24px;
-    color: inherit;
-    text-decoration: none;
-  }
-  .comment-person:hover .comment-login {
-    text-decoration: underline;
-  }
-  .comment-person:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-  @media (width <= 480px) {
-    .comment-person {
-      min-height: 44px;
-    }
-  }
-  .comment-time,
-  .comment-edited {
-    color: var(--ink-2);
-  }
-  .reactions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .reaction {
-    position: relative;
-    border-radius: 999px;
-  }
-  .reaction:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  .reaction-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-sunken);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.78125rem;
-    cursor: default;
-  }
-  .reaction-people {
-    display: block;
-    position: absolute;
-    top: 100%;
-    margin-top: 2px;
-    left: 0;
-    z-index: 2;
-    width: max-content;
-    max-width: min(260px, 70vw);
-    padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface);
-    box-shadow: var(--shadow);
-    font-size: 0.75rem;
-    color: var(--ink);
-  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1864,20 +1264,6 @@
     .details-open-link {
       min-height: 44px;
       min-width: 44px;
-    }
-    .reaction {
-      display: inline-flex;
-    }
-    .reaction-pill {
-      min-height: 44px;
-      min-width: 44px;
-      justify-content: center;
-    }
-    .details-collapsed summary {
-      min-height: 44px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
     }
   }
 

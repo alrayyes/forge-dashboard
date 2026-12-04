@@ -37,5 +37,5 @@ out.
 - [x] 5.1 Delete the old-format filter migrations and drop old keys on read; verify a saved filter in an old format, a bare author login included, loads
       defaults and is not saved back
 - [x] 5.2 Split `filters.ts` by job; verify its tests pass unchanged
-- [ ] 5.3 Split the details dialog into header, description, comments and image viewer, one pull request each; verify its tests pass unchanged
+- [x] 5.3 Split the details dialog into header, description, comments and image viewer, one pull request each; verify its tests pass unchanged
 - [ ] 5.4 After #5069, split Settings into one component per section, one pull request per section; verify its tests pass unchanged
