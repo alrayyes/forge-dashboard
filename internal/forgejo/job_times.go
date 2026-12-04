@@ -82,7 +82,11 @@ type jobTimes struct {
 	kept     *lru[attemptTimes]
 	neverRan *lru[struct{}]
 	failed   *lru[time.Time]
-	now      func() time.Time
+	// noRoute is set when the one-job route last answered 404 and cleared by
+	// the next answer that came from it. A Forgejo before 17 has no such route,
+	// and a missing job answers the same, so one 404 only makes lists probe.
+	noRoute bool
+	now     func() time.Time
 }
 
 func newJobTimes(limit int) *jobTimes {
@@ -129,6 +133,20 @@ func (t *jobTimes) skips(key string) bool {
 	return ok && t.now().Before(until)
 }
 
+// routeMissing reports whether the last read of the one-job route answered 404.
+func (t *jobTimes) routeMissing() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.noRoute
+}
+
+func (t *jobTimes) setRouteMissing(missing bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.noRoute = missing
+}
+
 // fail leaves the attempt named key alone for a while.
 func (t *jobTimes) fail(key string) {
 	t.mu.Lock()
@@ -160,6 +178,7 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 		}
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
 			c.recordRequest(ctx, http.MethodGet, jobPath, resp.StatusCode, string(dashboard.ForgeErrorNotFound))
+			c.jobTimes.setRouteMissing(true)
 
 			return oneJob{}, false, nil
 		}
@@ -170,6 +189,7 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 	if err := json.Unmarshal(body, &job); err != nil {
 		return oneJob{}, false, fmt.Errorf("forgejo: unmarshal action job response: %w", err)
 	}
+	c.jobTimes.setRouteMissing(false)
 	c.jobTimes.keep(owner, name, id, job)
 
 	return job, true, nil
@@ -226,6 +246,8 @@ type jobTimeReader struct {
 	reads       int
 	// refused is set once the forge answers in a way it would for any job.
 	refused bool
+	// probed is set once this list asked a job while the route seemed missing.
+	probed bool
 }
 
 // times is when attempt of job id started and stopped, zero when that isn't
@@ -237,6 +259,14 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 	key := attemptName(r.owner, r.name, id, attempt)
 	if r.refused || r.reads == maxJobTimeReads || ctx.Err() != nil || r.client.jobTimes.skips(key) {
 		return attemptTimes{}
+	}
+	// While the route seems missing, a list asks one job to see whether it
+	// still is. An answer clears that, and the list goes on.
+	if r.client.jobTimes.routeMissing() {
+		if r.probed {
+			return attemptTimes{}
+		}
+		r.probed = true
 	}
 	r.reads++
 	job, found, err := r.client.readOneJob(ctx, r.owner, r.name, id)
