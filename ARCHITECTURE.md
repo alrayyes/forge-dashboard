@@ -70,7 +70,10 @@ One Go binary serves all of it. `web/` builds to static files that
   remaining, reset time and the forge's help link, worked out by
   `dashboard.RateLimitBudgets` when the health is marshalled, so a client
   needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
-  deprecated, until the page stops reading them.
+  deprecated, until the page stops reading them. The GraphQL budget also
+  carries `pollCost`: `known` with the points the last call was charged, or
+  `unknown` when no cost was read, never zero points. The forge-API stats
+  `budgets` list the same `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries

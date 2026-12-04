@@ -35,6 +35,12 @@ type forgeAPIStatsBody struct {
 		RateLimitGraphQL *struct {
 			Remaining int `json:"remaining"`
 		} `json:"rateLimitGraphQL"`
+		RateLimits []struct {
+			Name     string `json:"name"`
+			PollCost *struct {
+				State string `json:"state"`
+			} `json:"pollCost"`
+		} `json:"rateLimits"`
 	} `json:"budgets"`
 }
 
@@ -112,6 +118,15 @@ func TestContract_ForgeAPIStats(t *testing.T) {
 		require.Len(t, body.Budgets, 1)
 		require.NotNil(t, body.Budgets[0].RateLimitGraphQL)
 		assert.Equal(t, 4990, body.Budgets[0].RateLimitGraphQL.Remaining)
+	})
+	t.Run("lists the budgets with a poll cost on the GraphQL one", func(t *testing.T) {
+		t.Parallel()
+
+		require.Len(t, body.Budgets, 1)
+		require.NotEmpty(t, body.Budgets[0].RateLimits)
+		assert.Equal(t, "graphql", body.Budgets[0].RateLimits[0].Name)
+		require.NotNil(t, body.Budgets[0].RateLimits[0].PollCost)
+		assert.NotEmpty(t, body.Budgets[0].RateLimits[0].PollCost.State)
 	})
 	t.Run("without a session", func(t *testing.T) {
 		t.Parallel()
