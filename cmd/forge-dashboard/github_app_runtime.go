@@ -16,6 +16,8 @@ type githubAppRuntimeStore interface {
 	githubAppStore
 	HasOAuthToken(ctx context.Context, forge string) (bool, error)
 	ForgetGitHubAppGrants(ctx context.Context) error
+	DeleteGitHubApp(ctx context.Context) error
+	DeleteGitHubAppAndGrants(ctx context.Context) error
 }
 
 // githubAppRuntime is the GitHub App the running board acts as. Saving or
@@ -74,12 +76,41 @@ func (r *githubAppRuntime) Apply(ctx context.Context) (api.GitHubAppApplied, err
 		return api.GitHubAppApplied{}, err
 	}
 
+	return r.switchTo(ctx, next, r.store.ForgetGitHubAppGrants, nil)
+}
+
+// Remove deletes the saved App and switches to what is left: the server's App,
+// or none. When that is another App, or the saved one couldn't be opened, what
+// it granted goes in the same transaction as the App, after GitHub is asked to
+// revoke the grant. Removing nothing is not an error, so a failed attempt can
+// be repeated.
+func (r *githubAppRuntime) Remove(ctx context.Context) (api.GitHubAppApplied, error) {
+	r.applyMu.Lock()
+	defer r.applyMu.Unlock()
+
+	return r.switchTo(ctx, pickGitHubApp(r.server, settings.GitHubApp{}, false), r.store.DeleteGitHubAppAndGrants, r.store.DeleteGitHubApp)
+}
+
+// grantsEnd is whether going from prev to next leaves the sign-in and
+// installations without an App they belong to.
+func (r *githubAppRuntime) grantsEnd(prev, next githubAppIdentity) bool {
+	return next.ID != prev.ID || (prev.SavedUnreadable && !next.SavedUnreadable)
+}
+
+// switchTo makes next the App in use. When the grants end, remove deletes them;
+// when they stay, keep (nil for none) is called instead.
+func (r *githubAppRuntime) switchTo(ctx context.Context, next githubAppIdentity, remove, keep func(context.Context) error) (api.GitHubAppApplied, error) {
 	var applied api.GitHubAppApplied
 
 	prev := r.identity()
-	if next.ID != prev.ID {
-		if applied, err = r.forgetGrants(ctx, prev); err != nil {
+	if r.grantsEnd(prev, next) {
+		var err error
+		if applied, err = r.forgetGrants(ctx, prev, remove); err != nil {
 			return api.GitHubAppApplied{}, err
+		}
+	} else if keep != nil {
+		if err := keep(ctx); err != nil {
+			return api.GitHubAppApplied{}, fmt.Errorf("remove the saved GitHub App: %w", err)
 		}
 	}
 
@@ -92,17 +123,28 @@ func (r *githubAppRuntime) Apply(ctx context.Context) (api.GitHubAppApplied, err
 	return applied, nil
 }
 
-// forgetGrants revokes the sign-in at GitHub, when there is one, and removes it
-// and the installations from the store. A refused revocation still removes them.
-func (r *githubAppRuntime) forgetGrants(ctx context.Context, prev githubAppIdentity) (api.GitHubAppApplied, error) {
+// forgetGrants revokes the sign-in at GitHub, when there is one and an App to
+// revoke it as, and calls remove to delete it and the installations. A refused
+// revocation still removes them. SignInRemoved is whether a sign-in was there
+// to remove; Revoked stays nil when no revocation was tried.
+func (r *githubAppRuntime) forgetGrants(ctx context.Context, prev githubAppIdentity, remove func(context.Context) error) (api.GitHubAppApplied, error) {
 	linked, err := r.store.HasOAuthToken(ctx, "github")
 	if err != nil {
 		return api.GitHubAppApplied{}, fmt.Errorf("read the GitHub sign-in: %w", err)
 	}
 
-	err = r.oauth.DisconnectWith(ctx, r.store.ForgetGitHubAppGrants)
+	applied := api.GitHubAppApplied{SignInRemoved: linked}
 
-	applied := api.GitHubAppApplied{SignInRemoved: prev.ID != 0}
+	if prev.ID == 0 {
+		// No App was in use, so no client to revoke the grant as.
+		if err := remove(ctx); err != nil {
+			return api.GitHubAppApplied{}, fmt.Errorf("remove what the old GitHub App granted: %w", err)
+		}
+
+		return applied, nil
+	}
+
+	err = r.oauth.DisconnectWith(ctx, remove)
 
 	switch {
 	case err == nil:

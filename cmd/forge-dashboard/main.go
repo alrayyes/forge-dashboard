@@ -797,6 +797,13 @@ func (c *githubCacheSet) forApp(appID int64) *githubCaches {
 // a saved or removed App applies to the next one with no restart. The caches
 // start over when the App's ID changes (#5337).
 func buildSourcesFor(authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, linkedGitHub *oauth.GitHub) func(c settings.Credentials) []dashboard.Source {
+	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked)
+}
+
+// buildSourcesWith is buildSourcesFor with the cache set it resets given, so a
+// test can watch it.
+func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo) func(c settings.Credentials) []dashboard.Source {
+	linkedGitHub := cacheSet.linked
 	scanner := newAdvisoryScanner(os.Getenv("OSV_ADVISORIES"), slog.Default())
 	// One cache for every client this closure builds: a login or a settings
 	// save builds new clients, and they pick up what the old ones learned.
@@ -804,8 +811,6 @@ func buildSourcesFor(authStore *auth.Store, requestLogWriter *requestlog.Writer,
 	// One status page reader too, so a burst of failing clients makes one
 	// request (#3633).
 	status := githubstatus.New(githubStatusURL, nil)
-
-	cacheSet := &githubCacheSet{linked: linkedGitHub}
 
 	return func(c settings.Credentials) []dashboard.Source {
 		var sources []dashboard.Source

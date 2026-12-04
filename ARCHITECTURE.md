@@ -231,8 +231,10 @@ One Go binary serves all of it. `web/` builds to static files that
   start-up and again whenever one is saved or removed, with no restart: the OAuth
   client is reconfigured, the sources are rebuilt on fresh caches, and the
   aggregator they replace is retired so a refresh still running writes nothing.
-  A different app ID also revokes and forgets the old app's sign-in and
-  installations. `GET /api/v1/connections/github/app` reports which is in use.
+  A different app ID, or removing a saved app that couldn't be read, also
+  revokes and forgets the old app's sign-in, client id and installations, in
+  the same transaction that deletes the saved app.
+  `GET /api/v1/connections/github/app` reports which is in use.
 
 ## Where logic lives
 

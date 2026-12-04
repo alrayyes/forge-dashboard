@@ -187,17 +187,10 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		if err := deps.SettingsStore.DeleteGitHubApp(r.Context()); err != nil {
-			slog.Error("github app: could not remove the saved app")
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not remove the saved GitHub App"))
-
-			return
-		}
-
-		applied, err := ApplyGitHubApp(context.WithoutCancel(r.Context()), deps)
+		applied, err := RemoveGitHubApp(context.WithoutCancel(r.Context()), deps)
 		if err != nil {
-			slog.Error("github app: removed, but could not apply the change", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("removed the saved GitHub App, but could not apply the change; restart the board to use the server's app"))
+			slog.Error("github app: could not remove the saved app", "error", err)
+			writeJSON(w, http.StatusInternalServerError, errorBody("could not remove the saved GitHub App; try again"))
 
 			return
 		}

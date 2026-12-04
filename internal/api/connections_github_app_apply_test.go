@@ -2,9 +2,11 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -21,6 +23,8 @@ type fakeAppRuntime struct {
 	next    api.GitHubAppInUse
 	applied api.GitHubAppApplied
 	calls   int
+	err     error
+	store   interface{ DeleteGitHubApp(context.Context) error }
 }
 
 func (f *fakeAppRuntime) Current() api.GitHubAppInUse {
@@ -34,6 +38,25 @@ func (f *fakeAppRuntime) Apply(context.Context) (api.GitHubAppApplied, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
+	if f.err != nil {
+		return api.GitHubAppApplied{}, f.err
+	}
+	f.now = f.next
+
+	return f.applied, nil
+}
+
+// Remove is the DELETE: the store loses the app, then the runtime moves.
+func (f *fakeAppRuntime) Remove(ctx context.Context) (api.GitHubAppApplied, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.err != nil {
+		return api.GitHubAppApplied{}, f.err
+	}
+	if err := f.store.DeleteGitHubApp(ctx); err != nil {
+		return api.GitHubAppApplied{}, err
+	}
 	f.now = f.next
 
 	return f.applied, nil
@@ -66,6 +89,7 @@ func TestGitHubApp_Delete_AppliesTheServerAppAtOnce(t *testing.T) {
 	srv, _, _, store := newTestServerWithSettingsStore(t, build, false, 0, func(d *api.Deps) { d.GitHubAppRuntime = runtime })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	runtime.store = store
 
 	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
 	defer func() { _ = resp.Body.Close() }()
@@ -94,6 +118,7 @@ func TestGitHubApp_Delete_ReportsWhatChangingTheAppRemoved(t *testing.T) {
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppRuntime = runtime })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	runtime.store = store
 
 	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
 	defer func() { _ = resp.Body.Close() }()
@@ -119,4 +144,54 @@ func TestGitHubApp_TheStatusReadsTheAppInUseNow(t *testing.T) {
 
 	require.NotNil(t, got.App)
 	assert.True(t, got.App.Active)
+}
+
+// Removing the app is idempotent and Apply reads the store again, so a failure
+// to apply is answered with something the person can retry, not a restart.
+func TestGitHubApp_Delete_ARemovalThatFailsAsksToTryAgain(t *testing.T) {
+	t.Parallel()
+
+	runtime := &fakeAppRuntime{err: errors.New("boom")}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppRuntime = runtime })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	runtime.store = store
+
+	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+	var body struct{ Error string }
+	require.NoError(t, readJSON(resp, &body))
+	assert.Contains(t, body.Error, "try again")
+	assert.NotContains(t, body.Error, "restart")
+	assert.NotContains(t, body.Error, "boom")
+
+	runtime.mu.Lock()
+	runtime.err = nil
+	runtime.mu.Unlock()
+	retry := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
+	defer func() { _ = retry.Body.Close() }()
+	assert.Equal(t, http.StatusOK, retry.StatusCode, "the same request works the second time")
+}
+
+func TestGitHubApp_Delete_ASourceRebuildThatFailsAsksToTryAgain(t *testing.T) {
+	t.Parallel()
+
+	runtime := &fakeAppRuntime{}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
+		d.GitHubAppRuntime = runtime
+		d.DisconnectTimeout = time.Nanosecond
+	})
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	runtime.store = store
+
+	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+	var body struct{ Error string }
+	require.NoError(t, readJSON(resp, &body))
+	assert.Contains(t, body.Error, "try again")
 }

@@ -199,6 +199,10 @@ type GitHubAppRuntime interface {
 	// reads, installation tokens and sign-ins to the App they pick. It leaves
 	// everything as it was on an error.
 	Apply(ctx context.Context) (GitHubAppApplied, error)
+	// Remove deletes the saved App and switches to the server's, or none. A
+	// different App ends the sign-in and installations in the same
+	// transaction. Removing nothing succeeds, so a failure can be retried.
+	Remove(ctx context.Context) (GitHubAppApplied, error)
 }
 
 // githubAppInUse is the App in use now: the runtime's, or the one the start-up
@@ -225,6 +229,29 @@ func ApplyGitHubApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
 	applied, err := deps.GitHubAppRuntime.Apply(ctx)
 	if err != nil {
 		return GitHubAppApplied{}, fmt.Errorf("apply the GitHub App: %w", err)
+	}
+
+	if err := rebuildSources(ctx, deps); err != nil {
+		return applied, fmt.Errorf("rebuild the sources: %w", err)
+	}
+
+	return applied, nil
+}
+
+// RemoveGitHubApp deletes the saved GitHub App and switches the running board
+// to what is left. Without a runtime it only deletes.
+func RemoveGitHubApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
+	if deps.GitHubAppRuntime == nil {
+		if err := deps.SettingsStore.DeleteGitHubApp(ctx); err != nil {
+			return GitHubAppApplied{}, fmt.Errorf("delete the GitHub App: %w", err)
+		}
+
+		return GitHubAppApplied{}, nil
+	}
+
+	applied, err := deps.GitHubAppRuntime.Remove(ctx)
+	if err != nil {
+		return GitHubAppApplied{}, fmt.Errorf("remove the GitHub App: %w", err)
 	}
 
 	if err := rebuildSources(ctx, deps); err != nil {

@@ -199,9 +199,14 @@ can't write the old app's data back.
 If the new app has a different ID than the one in use, the linked GitHub
 sign-in and the installations belonged to the old app and are removed. The
 board asks GitHub to revoke the sign-in's grant first and says whether GitHub
-confirmed it. Changing only the secrets or the private key of the same app
-keeps the sign-in and the installations. Environment variables are still read
-only when the board starts.
+confirmed it. With no app in use before, there is nothing to revoke it as, so
+the sign-in is removed without a revocation. Removing a saved app that can't be
+opened with the current `ENCRYPTION_KEY` also forgets its sign-in, even when
+the server's app has the same ID. The app and what it granted are removed in
+one step, so a failed removal (a 500 asking you to try again) leaves both in
+place and can be repeated. Changing only the secrets or the private key of
+the same app keeps the sign-in and the installations. Environment variables
+are still read only when the board starts.
 
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.

@@ -19,6 +19,10 @@ type githubAppIdentity struct {
 	ClientSecret  string
 	// Source is "saved", "server" or "" for none.
 	Source string
+	// SavedUnreadable is set when an App is saved but can't be opened, so the
+	// server's App, or none, stands in for it. What it granted may still be
+	// stored.
+	SavedUnreadable bool
 }
 
 // githubAppStore is what loadGitHubApp reads the saved app from.
@@ -53,7 +57,10 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
 		slog.Error("the GitHub App saved in the board can't be read with this ENCRYPTION_KEY, so it is ignored; set the key it was saved with, or remove it under Settings (DELETE /api/v1/connections/github/app)")
 
-		return pickGitHubApp(server, settings.GitHubApp{}, false), nil
+		picked := pickGitHubApp(server, settings.GitHubApp{}, false)
+		picked.SavedUnreadable = true
+
+		return picked, nil
 	}
 
 	if err != nil {

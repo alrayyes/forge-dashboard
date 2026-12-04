@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -158,7 +160,7 @@ func TestGitHubAppRuntime_RemovingTheSavedAppFallsBackToTheServersAtOnce(t *test
 	applied, err := rt.Apply(t.Context())
 
 	require.NoError(t, err)
-	assert.True(t, applied.SignInRemoved)
+	assert.False(t, applied.SignInRemoved, "no sign-in was linked, so none was removed")
 	id, key := rt.app()
 	assert.Equal(t, int64(1), id)
 	assert.Equal(t, []byte("server-key"), key)
@@ -167,3 +169,124 @@ func TestGitHubAppRuntime_RemovingTheSavedAppFallsBackToTheServersAtOnce(t *test
 }
 
 var _ api.GitHubAppRuntime = (*githubAppRuntime)(nil)
+
+func TestGitHubAppRuntime_RemoveRevokesThenDeletesTheAppAndItsGrants(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, asked := revokeServer(t, http.StatusNoContent)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+	rt, _ := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Source: "saved"})
+	linkGitHub(t, store, urls.Web)
+
+	applied, err := rt.Remove(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, applied.SignInRemoved)
+	require.NotNil(t, applied.Revoked)
+	assert.True(t, *applied.Revoked)
+	assert.Equal(t, []string{"/applications/c2/grant"}, asked(), "revoked as the app being removed")
+	_, found, err := store.GitHubApp(t.Context())
+	require.NoError(t, err)
+	assert.False(t, found)
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.False(t, linked)
+	assert.Equal(t, "server", rt.Current().Source)
+}
+
+func TestGitHubAppRuntime_RemoveWithTheServersOwnIDKeepsTheSignIn(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, asked := revokeServer(t, http.StatusNoContent)
+	saved := runtimeSavedApp()
+	saved.ID = serverIdentity.ID
+	require.NoError(t, store.SaveGitHubApp(t.Context(), saved))
+	rt, _ := newRuntime(t, store, urls, githubAppIdentity{ID: serverIdentity.ID, ClientID: "c2", ClientSecret: "s2", Source: "saved"})
+	linkGitHub(t, store, urls.Web)
+
+	applied, err := rt.Remove(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, applied.SignInRemoved)
+	assert.Nil(t, applied.Revoked)
+	assert.Empty(t, asked())
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.True(t, linked)
+	_, found, err := store.GitHubApp(t.Context())
+	require.NoError(t, err)
+	assert.False(t, found)
+}
+
+// With no App in use there is no client to revoke as: the sign-in is removed
+// and revoked stays null, not false.
+func TestGitHubAppRuntime_ASignInWithNoAppInUseIsRemovedWithoutARevocation(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, asked := revokeServer(t, http.StatusNoContent)
+	rt, _ := newRuntime(t, store, urls, githubAppIdentity{})
+	linkGitHub(t, store, urls.Web)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+
+	applied, err := rt.Apply(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, applied.SignInRemoved, "what was removed, not whether an app was in use")
+	assert.Nil(t, applied.Revoked)
+	assert.Empty(t, asked())
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.False(t, linked)
+}
+
+// An App saved but unreadable stands in as the server's: its sign-in is still
+// the saved App's, so removing it forgets that sign-in although the IDs match.
+func TestGitHubAppRuntime_RemovingAnUnreadableSavedAppForgetsItsSignIn(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, _ := revokeServer(t, http.StatusNoContent)
+	start := serverIdentity
+	start.Source, start.SavedUnreadable = "server", true
+	rt, _ := newRuntime(t, store, urls, start)
+	linkGitHub(t, store, urls.Web)
+
+	applied, err := rt.Remove(t.Context())
+
+	require.NoError(t, err)
+	assert.True(t, applied.SignInRemoved)
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.False(t, linked)
+	assert.False(t, rt.identity().SavedUnreadable)
+}
+
+type failingForget struct{ *settings.Store }
+
+func (failingForget) DeleteGitHubAppAndGrants(context.Context) error { return errors.New("disk full") }
+
+func (failingForget) ForgetGitHubAppGrants(context.Context) error { return errors.New("disk full") }
+
+// A store that fails after the revocation changes nothing in the running board,
+// and the same request can be made again.
+func TestGitHubAppRuntime_AStoreFailureAfterTheRevocationLeavesTheAppInUse(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, _ := revokeServer(t, http.StatusNoContent)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+	gh := oauth.NewGitHubAt(t.Context(), "c2", "s2", "https://dash.example.com/cb", store, urls)
+	rt := newGitHubAppRuntime(failingForget{store}, serverIdentity, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Source: "saved"}, gh)
+	linkGitHub(t, store, urls.Web)
+
+	_, err := rt.Remove(t.Context())
+
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "s2")
+	assert.Equal(t, int64(2), rt.identity().ID, "still the saved app")
+	_, found, err := store.GitHubApp(t.Context())
+	require.NoError(t, err)
+	assert.True(t, found, "the app is still saved")
+
+	retry, _ := newRuntime(t, store, urls, rt.identity())
+	_, err = retry.Remove(t.Context())
+	require.NoError(t, err)
+}

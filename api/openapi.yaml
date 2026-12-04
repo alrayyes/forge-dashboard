@@ -1116,14 +1116,17 @@ paths:
 
         The answer is `GitHubAppChange`, and the app it reports is in effect
         already: no restart. When the app's ID changes (the server's app is a
-        different one, or there is none), the linked GitHub sign-in and the
-        installations belonged to the old app and are removed: `signInRemoved`
-        is `true`, and `revoked` says whether GitHub confirmed revoking the
-        sign-in's grant (`false` when it refused or could not be reached, so
-        the grant may still be live and is worth checking on GitHub; `null`
-        when there was no sign-in to revoke). Removing a saved app that has the
-        server's own ID keeps both, and `signInRemoved` is `false`. When there was no
-        app in effect before, there was nothing to remove.
+        different one, or there is none), or the saved app could not be read,
+        the linked GitHub sign-in and the installations belonged to the old
+        app and are removed together with it, in one step. `signInRemoved` is
+        `true` when a sign-in was linked and is now gone. `revoked` says
+        whether GitHub confirmed revoking the sign-in's grant (`false` when it
+        refused or could not be reached, so the grant may still be live and is
+        worth checking on GitHub; `null` when no revocation was tried: there
+        was no sign-in, or no app in effect to revoke it as). Removing a saved
+        app that has the server's own ID keeps both, and `signInRemoved` is
+        `false`. If the answer is a 500, nothing was half done: send the
+        request again.
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -5460,10 +5463,10 @@ components:
           $ref: "#/components/schemas/GitHubAppStatus"
         signInRemoved:
           type: boolean
-          description: The app ID changed, so the linked sign-in and installations were removed.
+          description: A linked sign-in existed and was removed with the old app's installations.
         revoked:
           type: [boolean, "null"]
-          description: Whether the old grant was revoked; null when there was nothing to revoke.
+          description: Whether the old grant was revoked; null when no revocation was tried.
     VerifyForgejoInstanceRequest:
       type: object
       required: [instanceUrl]
