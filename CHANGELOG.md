@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.157.0](https://github.com/alrayyes/forge-dashboard/compare/v9.156.0...v9.157.0) (2026-12-04)
+
+
+### Features
+
+* fetch only the items a webhook delivery names ([#5688](https://github.com/alrayyes/forge-dashboard/issues/5688)) ([aba16f1](https://github.com/alrayyes/forge-dashboard/commit/aba16f14bffa16883537df56153fc08a7a1fd8d5))
+
 ## [9.156.0](https://github.com/alrayyes/forge-dashboard/compare/v9.155.3...v9.156.0) (2026-12-04)
 
 
