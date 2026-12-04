@@ -87,7 +87,7 @@ describe('runBulk', () => {
       changed: () => {},
     });
     expect(sent).toEqual([1, 2]);
-    expect(result.total).toBe(2);
+    expect(result?.total).toBe(2);
   });
 
   test('returns each answer with its row, for the rows it sent', async () => {
@@ -97,7 +97,7 @@ describe('runBulk', () => {
       send: async (n) => (n === 2 ? 'refused' : null),
       changed: () => {},
     });
-    expect(result.answers).toEqual([
+    expect(result?.answers).toEqual([
       { item: 1, answer: null },
       { item: 2, answer: 'refused' },
     ]);

@@ -546,6 +546,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   while the pointer is over the group or keyboard focus is in it
   (`watchConfirmPause`). It takes the document and the page's functions, and
   returns `read`, which the page calls after the rows are redrawn.
+  `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
+  (rebase all, update all and rerun all): `runBulk` asks for one row at
+  a time, skips a row asked for since the run began, and counts the rest, and
+  `createBulkRun` is the progress each button reads. The page passes the send
+  and the redraw. The buttons and dialogs are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 
