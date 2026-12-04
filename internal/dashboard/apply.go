@@ -63,6 +63,8 @@ type board struct {
 
 	// held is the facts waiting for the row they are about to turn up.
 	held []heldFact
+	// pushes is the pushes waiting to be compared with a later read.
+	pushes []pendingPush
 }
 
 func newBoard() board {
@@ -254,6 +256,8 @@ type effects struct {
 	overtaken []string
 	// fetch is what a fact says needs fetching. A read asks for nothing.
 	fetch []Item
+	// compared is what a read says of the pushes it was set against.
+	compared []Comparison
 }
 
 // covers reports whether the change answered for repo on forge.
@@ -282,6 +286,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyFact(c, at)
 	}
 	next.dropHeld(at, func(heldFact) bool { return false })
+	next.comparePushes(at, func(pendingPush) (pushAnswer, bool) { return pushAnswer{}, false })
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
@@ -385,8 +390,17 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
+	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+		for _, r := range c.forges {
+			if r.forge == p.fact.Forge {
+				return r.answerOf(p, c.seq)
+			}
+		}
 
-	return effects{wrote: true, asRead: asRead, coveredForges: covered}
+		return pushAnswer{}, false
+	})
+
+	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
 }
 
 // applyLate is applyFull for one forge: it replaces that forge's part of the
@@ -416,8 +430,9 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.snap = snap
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
+	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) { return c.read.answerOf(p, c.seq) })
 
-	return effects{wrote: true, asRead: asRead, coveredForges: covered}
+	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
 }
 
 // keepLaterGood folds good into lastGood, per forge, keeping the later time.
@@ -587,8 +602,19 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 		return open.pulls && c.branchOK && h.fact.Forge == c.forge && h.fact.Repo == c.fullName &&
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
+	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !open.pulls || !c.branchOK {
+			return pushAnswer{}, false
+		}
+		answer := pushAnswer{listed: true, complete: true, prs: c.pullRequests}
+		if c.branch != nil {
+			answer.mains = []MainBranch{*c.branch}
+		}
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}}
+		return answer, true
+	})
+
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: compared}
 }
 
 // mainBranchesOf is forge's rows of rows.

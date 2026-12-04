@@ -35,16 +35,17 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 		body    string
 		fetches int64
 	}{
-		"push":              {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
-		"push nothing uses": {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
-		"release":           {dashboard.ForgeGitHub, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 1},
-		"dependabot alert":  {dashboard.ForgeGitHub, "dependabot_alert", `{"action":"created","alert":{"security_advisory":{}},` + repo + `}`, 1},
-		"protection rule":   {dashboard.ForgeGitHub, "branch_protection_rule", `{"action":"created","rule":{"name":"main"},` + repo + `}`, 1},
-		"ruleset":           {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
-		"tag ruleset":       {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
-		"held run":          {dashboard.ForgeGitHub, "workflow_run", `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
-		"forgejo release":   {dashboard.ForgeForgejo, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
-		"forgejo push":      {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
+		"push":                      {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
+		"push nothing uses":         {dashboard.ForgeGitHub, "push", `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
+		"release":                   {dashboard.ForgeGitHub, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 1},
+		"dependabot alert":          {dashboard.ForgeGitHub, "dependabot_alert", `{"action":"created","alert":{"security_advisory":{}},` + repo + `}`, 1},
+		"protection rule":           {dashboard.ForgeGitHub, "branch_protection_rule", `{"action":"created","rule":{"name":"main"},` + repo + `}`, 1},
+		"ruleset":                   {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
+		"tag ruleset":               {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
+		"held run":                  {dashboard.ForgeGitHub, "workflow_run", `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
+		"forgejo release":           {dashboard.ForgeForgejo, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
+		"forgejo push nothing uses": {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
+		"forgejo push":              {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
 		// Nothing says what an undeclared event leaves alone, so it is fetched.
 		"undeclared event": {dashboard.ForgeGitHub, "deployment", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 1},
 	} {

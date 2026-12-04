@@ -19,6 +19,9 @@ import (
 type Aggregator struct {
 	sources []Source
 
+	// comparisons is what reads said of the facts set against them.
+	comparisons comparisonLog
+
 	// mu guards board, which only apply (apply.go), the confirmed actions and
 	// the start-up restore write.
 	mu sync.RWMutex
@@ -669,6 +672,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 		// registry and on the snapshot this one replaces (#976).
 		a.annotateBotRequests(next.snap.PullRequests)
 		a.board = next
+		a.recordComparisons(eff.compared)
 	}
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
@@ -1189,6 +1193,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	// a newer scoped refresh brought back get their requests here (#976).
 	a.annotateUnderLock(next.snap.PullRequests, seq, eff.covers, read)
 	a.board = next
+	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
 	a.markFirstRefreshed()

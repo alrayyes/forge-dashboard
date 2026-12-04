@@ -16,6 +16,13 @@ func TestWebhookChange(t *testing.T) {
 	fact := func(kind dashboard.FactKind, branch, commit string) dashboard.Fact {
 		return dashboard.Fact{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: branch, Commit: commit}
 	}
+	const zero = "0000000000000000000000000000000000000000"
+	pushed := func(branch, tip, previous string) dashboard.Fact {
+		f := fact(dashboard.FactPush, branch, tip)
+		f.Previous = previous
+
+		return f
+	}
 	change := func(facts ...dashboard.Fact) dashboard.RepoChange {
 		return dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main", Facts: facts}
 	}
@@ -35,7 +42,9 @@ func TestWebhookChange(t *testing.T) {
 		body string
 		want dashboard.RepoChange
 	}{
-		"push to a branch":       {`{"ref":"refs/heads/a/b","before":"1","after":"2",` + repo + `}`, change(fact(dashboard.FactPush, "a/b", ""))},
+		"push to a branch":       {`{"ref":"refs/heads/a/b","before":"1","after":"2",` + repo + `}`, change(pushed("a/b", "2", "1"))},
+		"push of a new branch":   {`{"ref":"refs/heads/new","before":"` + zero + `","after":"2",` + repo + `}`, change(pushed("new", "2", ""))},
+		"push deleting a branch": {`{"ref":"refs/heads/old","before":"1","after":"` + zero + `",` + repo + `}`, change(pushed("old", "", "1"))},
 		"push of a tag":          {`{"ref":"refs/tags/v1","before":"1","after":"2",` + repo + `}`, change()},
 		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(fact(dashboard.FactRelease, "", ""))},
 		"draft release":          {`{"action":"edited","release":{"tag_name":"v2","draft":true},` + repo + `}`, draft},

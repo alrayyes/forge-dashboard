@@ -73,7 +73,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.Ruleset.addTo(&c)
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
-			addFact(&c, dashboard.FactPush, branch, "")
+			c.Facts = append(c.Facts, dashboard.PushFact(dashboard.ForgeGitHub, c.Repo, branch, p.Before, p.After))
 		}
 	case relists(p.Action, body):
 		c.Relisted = true

@@ -59,7 +59,12 @@ One Go binary serves all of it. `web/` builds to static files that
   asks no forge, store or clock. News from an event or an action is meant to
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
-  closed. No adapter sends facts yet. The domain package may not import a forge
+  closed. Both adapters translate a push into a fact that names the commit the
+  branch now points at. It sets no row: the tip is remembered, and compared with
+  the next complete read that began after it, with every agreement and
+  difference counted (`internal/dashboard/fact_compare.go`). Nothing shows a
+  push's tip until that record has proven it, and the fetch a push causes
+  happens as before. The domain package may not import a forge
   adapter or an HTTP package, and the linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are

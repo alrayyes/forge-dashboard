@@ -6,11 +6,14 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // webhook this dashboard creates: the ones in forgejoWebhookEvents, and the
 // ones "issues" and "pull_request" cover. Types and actions are Forgejo's own
 // (modules/webhook/type.go, modules/structs/hook.go and
-// services/webhook/notifier.go). Only a release is read from the body
-// (WebhookChange); a delivery of anything not listed here is fetched as an
+// services/webhook/notifier.go). Only a release or a push is read from the
+// body (WebhookChange); a delivery of anything not listed here is fetched as an
 // unread one and counted.
 var webhookHandlings = dashboard.EventHandlings{
-	{Event: "push", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPush}},
+	{
+		Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush},
+		Reason: "A tag, or a branch that isn't the default and that no row has as base or head, fetches nothing: no row shows it.",
+	},
 	{
 		Event: "pull_request", Actions: []string{"edited", "opened"},
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},

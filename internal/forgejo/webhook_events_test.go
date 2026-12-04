@@ -83,7 +83,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
-		push     = "refetched push"
+		push     = "translated push"
 		changed  = "refetched pullRequestChanged"
 		closed   = "refetched pullRequestClosed,pullRequestMerged"
 		reopened = "refetched pullRequestReopened"
@@ -157,12 +157,21 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 				t.Parallel()
 
 				subject := `"` + h.Event + `":{}`
+				if h.Event == "push" {
+					subject = `"ref":"refs/heads/main","before":"a","after":"b"`
+				}
 				d := read("", h.Event, `{"action":"`+action+`",`+subject+`,`+repoKey+`}`)
 
 				assert.Nil(t, d.Unknown)
 				if h.Handling == dashboard.HandlingIgnored {
 					require.NotNil(t, d.Change)
 					assert.Empty(t, d.Change.Facts)
+
+					return
+				}
+				if h.Handling == dashboard.HandlingTranslated {
+					require.NotNil(t, d.Change)
+					assert.NotEmpty(t, d.Change.Facts)
 
 					return
 				}

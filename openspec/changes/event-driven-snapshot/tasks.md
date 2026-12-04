@@ -60,7 +60,11 @@ each; their specs are written when the ticket starts.
 
 - [ ] 7.1 Pull request and issue changes (#5251, after #5250).
 - [ ] 7.2 Reviews and comments (#5252, after #5250).
-- [ ] 7.3 Pushes (#5253, after #5250 and #5249).
+- [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
+      push into a fact with the branch's new tip, and each tip is compared with
+      the next complete read and counted. Left: show a tip from a push once the
+      comparison record proves it reliable, and mark what a push doesn't state
+      doubtful.
 - [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
       #5249).
 
