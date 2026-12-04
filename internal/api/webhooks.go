@@ -54,22 +54,24 @@ func recordDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboa
 	service.RecordDelivery(forge, d.FullName, d.Class)
 }
 
-// settleFromDelivery applies what a signed pull_request delivery says about
-// the pull request's state before any fetch can: closed (merged or not) takes
-// it off the board, reopened lets the next fetch bring it back. The fetch that
-// follows is not trusted to agree yet. A forge's list can go on showing a pull
-// request as open for a while after it merged, and a failed fetch shows
-// nothing at all, either of which kept a merged pull request's Merge button on
-// the board (#966). Dropped by the aggregator once a fetch stops listing it.
-func settleFromDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
-	if d.FullName == "" {
+// settleFromDelivery applies what a signed delivery says about the state of a
+// pull request or an issue before any fetch can: closed (a pull request merged
+// or not, an issue closed, deleted or moved) takes it off the board and holds it
+// off, reopened lets the next fetch bring it back. The fetch that follows is not
+// trusted to agree yet. A forge's list can go on showing a pull request as open
+// for a while after it merged, and a failed fetch shows nothing at all, either
+// of which kept a merged pull request's Merge button on the board (#966).
+// Dropped by the aggregator once a fetch stops listing it.
+func settleFromDelivery(service *dashboard.Service, d dashboard.Delivery) {
+	if d.FullName == "" || d.Change == nil {
 		return
 	}
-	switch {
-	case d.Closed:
-		service.MarkSettled(forge, d.FullName, d.PullRequest)
-	case d.Reopened:
-		service.Unsettle(forge, d.FullName, d.PullRequest)
+	for _, f := range d.Change.Facts {
+		switch f.Kind {
+		case dashboard.FactPullRequestMerged, dashboard.FactPullRequestClosed, dashboard.FactPullRequestReopened,
+			dashboard.FactIssueClosed, dashboard.FactIssueReopened:
+			service.Report(f)
+		}
 	}
 }
 
@@ -220,7 +222,7 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	if d.FullName != "" {
 		recordDelivery(service, forge, d)
 	}
-	settleFromDelivery(service, forge, d)
+	settleFromDelivery(service, d)
 	service.RecordCheckFacts(d.CheckFacts)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {

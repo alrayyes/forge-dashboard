@@ -6,6 +6,9 @@
 
 import { mount, unmount } from 'svelte';
 import CloseButton, { type CloseOffer } from './CloseButton.svelte';
+import DependabotButton, {
+  type DependabotOffer,
+} from './DependabotButton.svelte';
 import MergeButton, { type MergeOffer } from './MergeButton.svelte';
 import QueueButton, { type QueueOffer } from './QueueButton.svelte';
 
@@ -49,6 +52,13 @@ export function createFooterButtons() {
       return draw((host) =>
         mount(QueueButton, { target: host, props: { offer } }),
       ) as HTMLButtonElement;
+    },
+    /** The row's Dependabot command for `offer`, as the one element it
+     * draws: the button, or the group a locked one or the confirm step is. */
+    dependabot(offer: DependabotOffer): HTMLElement {
+      return draw((host) =>
+        mount(DependabotButton, { target: host, props: { offer } }),
+      );
     },
     /** Once the footer is known to use what it built (`used`) or to keep what
      * it had. Call it for every build. */
