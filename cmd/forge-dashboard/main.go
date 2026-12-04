@@ -389,10 +389,12 @@ func run() error {
 	}
 
 	// An app saved in the UI takes over from the server's variables.
-	githubApp, err := loadGitHubApp(ctx, settingsStore, githubAppIdentity{
+	serverApp := githubAppIdentity{
 		ID: githubAppID, PrivateKeyPEM: githubAppPrivateKey, Slug: githubAppSlug,
 		ClientID: os.Getenv("GITHUB_APP_CLIENT_ID"), ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
-	})
+	}
+
+	githubApp, err := loadGitHubApp(ctx, settingsStore, serverApp)
 	if err != nil {
 		return err
 	}
@@ -429,12 +431,9 @@ func run() error {
 		StartedAt:      processStart,
 		// The env var buildAuth already requires for WebAuthn's RPOrigins; see
 		// Deps.PublicOrigin.
-		PublicOrigin:        envOr("RP_ORIGIN", "http://localhost:8080"),
-		GitHubAppConfigured: githubAppID != 0,
-		GitHubAppSlug:       githubAppSlug,
-		GitHubAppID:         githubAppID,
-		GitHubAppClientID:   os.Getenv("GITHUB_APP_CLIENT_ID"),
+		PublicOrigin: envOr("RP_ORIGIN", "http://localhost:8080"),
 	}
+	applyGitHubApp(&deps, githubApp, serverApp)
 	// Forgejo links with a public client the owner names on the setup page.
 	// A server-wide client from the environment still works and wins when the
 	// owner names none (see docs/configuration.md).

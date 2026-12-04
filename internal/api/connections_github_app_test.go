@@ -1,11 +1,14 @@
 package api_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,6 +22,8 @@ func serverApp(d *api.Deps) {
 	d.GitHubAppID = 111
 	d.GitHubAppClientID = "Iv1.server"
 	d.GitHubAppSlug = "server-app"
+	d.GitHubAppSource = "server"
+	d.GitHubServerApp = api.ServerGitHubApp{ID: 111, ClientID: "Iv1.server", Slug: "server-app"}
 }
 
 func savedApp() settingspkg.GitHubApp {
@@ -87,8 +92,7 @@ func TestGitHubApp_OnlyServerVariables_ReportsServerWithNoSecret(t *testing.T) {
 
 	require.NotNil(t, got.App)
 	assert.Equal(t, "server", got.App.Source)
-	require.NotNil(t, got.App.AppID)
-	assert.EqualValues(t, 111, *got.App.AppID)
+	assert.EqualValues(t, 111, got.App.AppID)
 	assert.Equal(t, "Iv1.server", got.App.ClientID)
 	assert.Equal(t, "server-app", got.App.Slug)
 	assert.Equal(t, "https://github.com/apps/server-app", got.App.SettingsURL)
@@ -112,7 +116,7 @@ func TestGitHubApp_SavedWinsOverServer_AndNamesTheDefault(t *testing.T) {
 	assert.Equal(t, "Saved app", got.App.Name)
 	assert.Equal(t, "octo", got.App.Owner)
 	require.NotNil(t, got.App.Fallback)
-	assert.EqualValues(t, 111, *got.App.Fallback.AppID)
+	assert.EqualValues(t, 111, got.App.Fallback.AppID)
 
 	for _, secret := range []string{"CLIENT-SECRET-VALUE", "PRIVATE-KEY-VALUE", "WEBHOOK-SECRET-VALUE"} {
 		assert.NotContains(t, raw, secret)
@@ -194,5 +198,96 @@ func TestGitHubApp_PublicAddress_OnlyForAnAddressGitHubCanReach(t *testing.T) {
 		got, _ := getApp(t, srv.URL, cookie)
 
 		assert.Equal(t, want, got.PublicAddress, origin)
+	}
+}
+
+func TestGitHubApp_ASavedAppIsNotActiveUntilTheNextStart(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, serverApp)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	assert.Equal(t, "saved", got.App.Source)
+	assert.False(t, got.App.Active, "the running board still reads with the server's app")
+}
+
+func TestGitHubApp_ASavedAppPickedAtStartIsActive(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
+		d.GitHubAppSource, d.GitHubAppID = "saved", savedApp().ID
+	})
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	assert.True(t, got.App.Active)
+	assert.Equal(t, savedApp().ID, got.App.AppID)
+}
+
+func TestGitHubApp_WithoutAnEncryptionKey_CannotSave(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
+		db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "keyless.db")))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+
+		d.SettingsStore = settingspkg.NewStore(db, nil)
+		require.NoError(t, d.SettingsStore.Init(t.Context()))
+	})
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	assert.False(t, got.CanSave)
+}
+
+func TestGitHubApp_ASavedAppThatCannotBeOpened_IsReportedAndRemovable(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, store, db, _ := newTestServerWithDatabase(t, noSources, false, 0, serverApp)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	_, err := db.ExecContext(t.Context(), `UPDATE github_app SET private_key = 'sealed-with-another-key'`)
+	require.NoError(t, err)
+
+	got, raw := getApp(t, srv.URL, cookie)
+
+	assert.True(t, got.SavedUnreadable)
+	require.NotNil(t, got.App)
+	assert.Equal(t, "server", got.App.Source, "the server's app applies meanwhile")
+	assert.NotContains(t, raw, "VALUE")
+
+	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var change api.GitHubAppChange
+	require.NoError(t, readJSON(resp, &change))
+	assert.False(t, change.Status.SavedUnreadable)
+}
+
+func TestGitHubApp_WhenTheSavedAppCannotBeReadAtAll_Answers500WithoutDetail(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	_, err := db.ExecContext(t.Context(), `DROP TABLE github_app`)
+	require.NoError(t, err)
+
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		resp := doJSON(t, method, srv.URL+appURL, "", cookie)
+		body := readAll(t, resp)
+		_ = resp.Body.Close()
+
+		assert.Equal(t, http.StatusInternalServerError, resp.StatusCode, method)
+		assert.NotContains(t, body, "github_app", method)
 	}
 }

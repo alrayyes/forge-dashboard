@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,10 @@ type GitHubAppStatus struct {
 	CanSave       bool          `json:"canSave"`
 	PublicAddress bool          `json:"publicAddress"`
 	Urls          GitHubAppURLs `json:"urls"`
+	// SavedUnreadable is true when an app is saved but can't be opened (no
+	// ENCRYPTION_KEY, or not the key that sealed it). It is a fact: the app
+	// shown is then the server's, if any, and removing the saved one recovers.
+	SavedUnreadable bool `json:"savedUnreadable"`
 }
 
 // GitHubAppURLs are the addresses an app is registered under.
@@ -29,8 +34,11 @@ type GitHubAppURLs struct {
 // GitHubApp matches components.schemas.GitHubApp. It holds no secret: the
 // client secret, private key and webhook secret have no field here.
 type GitHubApp struct {
-	Source      string `json:"source"`
-	AppID       *int64 `json:"appId"`
+	Source string `json:"source"`
+	// Active is whether the running board reads with this app. A saved app
+	// applies at the next start, so it is false until then.
+	Active      bool   `json:"active"`
+	AppID       int64  `json:"appId"`
 	ClientID    string `json:"clientId"`
 	Slug        string `json:"slug"`
 	Name        string `json:"name"`
@@ -46,7 +54,7 @@ type GitHubApp struct {
 // GitHubAppFallback matches components.schemas.GitHubAppFallback.
 type GitHubAppFallback struct {
 	Source string `json:"source"`
-	AppID  *int64 `json:"appId"`
+	AppID  int64  `json:"appId"`
 	Name   string `json:"name"`
 }
 
@@ -86,22 +94,28 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	}
 
 	saved, found, err := deps.SettingsStore.GitHubApp(r.Context())
+	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
+		status.SavedUnreadable = true
+		found, err = false, nil
+	}
+
 	if err != nil {
 		return GitHubAppStatus{}, fmt.Errorf("read the saved GitHub App: %w", err)
 	}
 
 	var server *GitHubApp
-	if deps.GitHubAppConfigured {
-		id := deps.GitHubAppID
+	if s := deps.GitHubServerApp; s.ID != 0 {
 		server = &GitHubApp{
-			Source: appSourceServer, AppID: &id, ClientID: deps.GitHubAppClientID, Slug: deps.GitHubAppSlug,
-			SettingsURL: githubAppPage(deps.GitHubAppSlug), Webhook: appWebhookUnmanaged,
+			Source: appSourceServer, Active: deps.GitHubAppSource == appSourceServer,
+			AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug,
+			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
 		}
 	}
 
 	switch {
 	case found:
 		app := savedApp(saved)
+		app.Active = deps.GitHubAppSource == appSourceSaved && deps.GitHubAppID == saved.ID
 		if server != nil {
 			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}
 		}
@@ -115,10 +129,8 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 }
 
 func savedApp(s settings.GitHubApp) GitHubApp {
-	id := s.ID
-
 	return GitHubApp{
-		Source: appSourceSaved, AppID: &id, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
+		Source: appSourceSaved, AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
 		SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
 	}
 }

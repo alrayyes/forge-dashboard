@@ -133,10 +133,16 @@ type Deps struct {
 	// on a server with no App configured.
 	GitHubAppConfigured bool
 
-	// GitHubAppID and GitHubAppClientID are the server's own app
-	// (GITHUB_APP_ID, GITHUB_APP_CLIENT_ID), which applies when none is saved.
+	// GitHubAppSource, GitHubAppID and GitHubAppClientID describe the App the
+	// running board picked at start-up: "saved", "server", or "" for none. A
+	// change to the saved App applies at the next start (#5337).
+	GitHubAppSource   string
 	GitHubAppID       int64
 	GitHubAppClientID string
+
+	// GitHubServerApp is the App GITHUB_APP_* describe, whether or not a saved
+	// one took over. It is what removing the saved App falls back to.
+	GitHubServerApp ServerGitHubApp
 
 	// GitHubAppSlug is the App's URL name (GITHUB_APP_SLUG), which the setup
 	// page needs to link to its install page. Empty means the page has no
@@ -149,6 +155,14 @@ type Deps struct {
 	// in the *http.Request context that dies the moment that handler
 	// returns.
 	AppContext context.Context
+}
+
+// ServerGitHubApp is the GitHub App the server's variables describe. A zero ID
+// means there is none.
+type ServerGitHubApp struct {
+	ID       int64
+	ClientID string
+	Slug     string
 }
 
 // NewMux wires the handlers registered against api/openapi.yaml: liveness, readiness,

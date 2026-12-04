@@ -1055,6 +1055,16 @@ paths:
         leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
         server has no app either.
 
+        `app.active` is whether the running board reads with that app. An app
+        saved after the board started applies at the next start, so it reads
+        `false` until then; `source` alone doesn't say it is in use.
+
+        A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+        or another one than the key it was saved with) is not an error here:
+        `savedUnreadable` is `true` and `app` is the server's app or `null`.
+        The board starts without the saved app. `DELETE` removes it, which
+        recovers; so does setting the key it was saved with.
+
         `app.name` and `app.owner` are `""` when unknown: the server's own
         variables carry no name, and GitHub's answer for them is not read. A
         client decides the wording and never reads an unknown as a no.
@@ -1086,7 +1096,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The saved app could not be read.
+          description: The saved app could not be read for a reason other than its key (the database).
           content:
             application/json:
               schema:
@@ -5316,7 +5326,7 @@ components:
           format: uri
     GitHubAppStatus:
       type: object
-      required: [app, canSave, publicAddress, urls]
+      required: [app, canSave, publicAddress, urls, savedUnreadable]
       properties:
         app:
           description: The app in effect, or null when there is none.
@@ -5326,6 +5336,9 @@ components:
         canSave:
           type: boolean
           description: False when the server has no `ENCRYPTION_KEY`, so no secret can be saved.
+        savedUnreadable:
+          type: boolean
+          description: True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` then shows the server's app, if any.
         publicAddress:
           type: boolean
           description: Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses.
@@ -5347,6 +5360,7 @@ components:
       required:
         [
           source,
+          active,
           appId,
           clientId,
           slug,
@@ -5361,9 +5375,13 @@ components:
         source:
           type: string
           enum: [saved, server]
+        active:
+          type: boolean
+          description: Whether the running board reads with this app. A saved app applies at the next start, so it is false until then.
         appId:
-          type: [integer, "null"]
+          type: integer
           format: int64
+          description: GitHub's numeric App ID. Always set; an app with no ID is not an app.
         clientId:
           type: string
           description: Public by design. The client secret is never returned.
@@ -5401,7 +5419,7 @@ components:
           type: string
           enum: [server]
         appId:
-          type: [integer, "null"]
+          type: integer
           format: int64
         name:
           type: string
