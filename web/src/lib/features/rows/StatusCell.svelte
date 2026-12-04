@@ -33,13 +33,14 @@ values.
   import UpdateBranchButton, {
     type UpdateBranchOffer,
   } from "./UpdateBranchButton.svelte";
+  import { parseRunAwaitingApproval } from "#lib/pr-fold.js";
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
     item: {
       forge: string;
       url: string;
-      awaitingWorkflowApproval?: boolean | null;
+      runAwaitingApproval?: string | null;
       autoMerge?: { state: string; message: string } | null;
       queued?: object | null;
     };
@@ -117,7 +118,7 @@ values.
   // A link out to the checks page, where GitHub's own button approves the
   // held runs (#1280). Nothing here approves anything.
   const approve = $derived(
-    item.awaitingWorkflowApproval === true
+    parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting"
       ? {
           ...approveLinkCopy(item.forge),
           href: `${item.url.replace(/\/+$/, "")}/checks`,

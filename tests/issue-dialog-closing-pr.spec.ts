@@ -22,6 +22,7 @@ const linked = (number: number, overrides: Record<string, unknown> = {}) => ({
   ci: 'success',
   checks: { ...none, passed: 3 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
   ...overrides,
 });
 

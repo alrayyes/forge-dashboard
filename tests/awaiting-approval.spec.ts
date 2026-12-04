@@ -22,6 +22,7 @@ function pr(number: number, title: string, awaiting: boolean) {
     updatedAt: new Date(Date.now() - (100 - number) * 1000).toISOString(),
     mergeStatus: 'mergeable',
     awaitingWorkflowApproval: awaiting,
+    runAwaitingApproval: awaiting ? 'waiting' : 'not_waiting',
   };
 }
 

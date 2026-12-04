@@ -235,12 +235,14 @@ name says the list isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
 
-On GitHub, a pull request whose workflow runs are held until someone approves
-them (`awaitingWorkflowApproval`) doesn't read "Failed". The CI pill says
-"Waiting for workflow approval" and still opens the pipeline panel. An "Approve
+A pull request whose workflow runs are held until someone approves them (the
+server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
+says "Waiting for workflow approval" and still opens the pipeline panel. An "Approve
 on GitHub" link beside it opens the pull request's checks page in a new tab,
 where GitHub's own button approves the runs. The dashboard doesn't approve
 anything itself. The locked Merge button says the runs are waiting for approval.
+Where the server can't tell (`unknown`), the row says neither that the runs wait
+nor that they were approved. The page reads the answer, never the forge's name.
 The pipeline panel lists each held workflow as "Waiting for approval", with an
 "Approve on {forge}" link (the forge's name) to that run's page, once per
 workflow even when a rerun left several held runs. Where a required check
@@ -620,8 +622,8 @@ works" disclosure under the banner lists the read-only actions: the pipeline
 panel, the link to the pull request on the forge, and browsing and filtering the
 last data. A "Why?" under the banner explains the limit in a few sentences, so
 it isn't taken for a fault in the dashboard. It links to the forge's own rate
-limit rules when the forge publishes them (the capability `rateLimitDocsUrl`;
-GitHub's is `docs.github.com`), and shows no link when it has none. For the
+limit rules when the forge publishes them (the budget's `helpUrl`; GitHub's is
+`docs.github.com`), and shows no link when it has none. For the
 full explanation, see [Rate limits](rate-limits.md). Other forges are
 unaffected. The controls come back by themselves at the reset
 time, with a polite "Rate limit reset, actions available again" toast. While the
@@ -881,6 +883,11 @@ when this app stores the intent and merges (Forgejo), `forge` when the forge's
 own auto-merge does it (GitHub). It is absent for a forge this build doesn't
 know, and absent means unknown: don't guess it, and don't say auto-merge is
 unavailable.
+
+Where there is no pull request at hand, each forge's capabilities carry the same
+fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
+forge this build doesn't know, and isn't a no. The older `autoMergeHeldByApp`
+flag is deprecated.
 
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo

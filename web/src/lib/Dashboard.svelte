@@ -145,7 +145,11 @@
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
-  import { foldPullRequest, type PullRequestFold } from "#lib/pr-fold.js";
+  import {
+    foldPullRequest,
+    type PullRequestFold,
+    parseRunAwaitingApproval,
+  } from "#lib/pr-fold.js";
   import {
     linkedPullRequestsToWatch,
     pullRequestKey,
@@ -386,6 +390,7 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
@@ -429,7 +434,7 @@
         | "authorUrl"
         | "conflictConfirmed"
         | "conflictFiles"
-        | "awaitingWorkflowApproval"
+        | "runAwaitingApproval"
         | "checksIncomplete"
         | "pendingChecks"
         | "status"
@@ -934,7 +939,7 @@
       const status = live ? live.ci : item.ci;
       const awaiting = live
         ? live.awaiting
-        : item.awaitingWorkflowApproval === true;
+        : parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting";
       const model = ciPillModel({
         cls: status,
         glyph: awaiting ? "awaiting_approval" : (CI_SLOT_GLYPHS[status] ?? ""),
@@ -1005,7 +1010,14 @@
     // same. Nothing for a pull request with no checks, which keeps the plain
     // pill.
     function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      const item = pr as unknown as PullRequestItem;
+      // A linked pull request carries only the older boolean, so it is mapped
+      // onto the answer the row reads.
+      const item = {
+        ...pr,
+        runAwaitingApproval: pr.awaitingWorkflowApproval
+          ? "waiting"
+          : "not_waiting",
+      } as unknown as PullRequestItem;
       const { awaiting, model } = ciModel(item);
       if (model.segments.length === 0 && !awaiting) return null;
       return {
@@ -4664,41 +4676,12 @@
       target instanceof Node && armedGroups().some((g) => g.contains(target));
 
     // The countdown waits while the pointer is over the group or keyboard
-    // focus is in it. Focus from the arming mouse click doesn't count
-    // (:focus-visible), or walking away from a clicked Merge would never
-    // time out. The CSS line pauses on the same two conditions.
-    let confirmHover = false;
-    let confirmFocus = false;
-    function applyConfirmPause() {
-      if (confirmHover || confirmFocus) confirmArm.pause();
-      else confirmArm.resume();
-    }
-    function readConfirmPause() {
-      const group = armedGroup();
-      confirmHover = Boolean(group?.matches(":hover"));
-      confirmFocus = Boolean(group?.querySelector(":focus-visible"));
-      applyConfirmPause();
-    }
-    document.addEventListener("pointerover", (e) => {
-      if (!inArmedGroup(e.target)) return;
-      confirmHover = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("pointerout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmHover = false;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusin", (e) => {
-      const target = e.target as Element;
-      if (!inArmedGroup(target) || !target.matches(":focus-visible")) return;
-      confirmFocus = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmFocus = false;
-      applyConfirmPause();
+    // focus is in it (confirm-pause.ts).
+    const confirmPause = watchConfirmPause(document, {
+      inArmedGroup,
+      armedGroup,
+      pause: () => confirmArm.pause(),
+      resume: () => confirmArm.resume(),
     });
 
     dismissHandlers.dismissArmedConfirm(document, {
@@ -4741,7 +4724,7 @@
           renderPRBoard();
           return;
         }
-        readConfirmPause();
+        confirmPause.read();
       }).observe(prRowsEl, { childList: true, subtree: true });
 
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
@@ -7688,7 +7671,14 @@
       keyOf: pullRequestKey,
       onChecks(key, checks, runs) {
         const forge = watchedForge.get(key) ?? prItemFor(key)?.forge;
-        const fold = forge ? foldPullRequest(forge, checks, runs) : null;
+        // A pull request that is not on the board has no answer to read.
+        const fold = forge
+          ? foldPullRequest(
+              parseRunAwaitingApproval(prItemFor(key)?.runAwaitingApproval),
+              checks,
+              runs,
+            )
+          : null;
         if (!fold) {
           rowFolds.delete(key);
         } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {
@@ -7961,7 +7951,11 @@
       checks: Check[],
       runs: RunFacts[],
     ) {
-      const fold = foldPullRequest(item.forge, checks, runs);
+      const fold = foldPullRequest(
+        parseRunAwaitingApproval(item.runAwaitingApproval),
+        checks,
+        runs,
+      );
       const next = fold ? { key: prKey(item), fold } : null;
       if (JSON.stringify(next) === JSON.stringify(pipelineLive)) return;
       pipelineLive = next;
@@ -9681,7 +9675,7 @@
       rateLimitResetTimer = undefined;
       let soonest: number | null = null;
       for (const f of dashboard.forges) {
-        for (const limit of [f.rateLimitREST, f.rateLimitGraphQL]) {
+        for (const limit of f.rateLimits ?? []) {
           if (!isRateLimited(limit)) continue;
           const wait = msUntilReset(limit.resetsAt);
           if (wait !== null && (soonest === null || wait < soonest))

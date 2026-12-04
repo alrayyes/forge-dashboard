@@ -12,16 +12,12 @@ export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 export type ForgeFlag =
   | 'servesRunningLog'
   | 'serverLogExcerpts'
-  | 'approvalGatedRuns'
-  | 'autoMergeHeldByApp'
-  | 'reportsRepoPermissions';
+  | 'autoMergeHeldByApp';
 
 const FLAGS: ForgeFlag[] = [
   'servesRunningLog',
   'serverLogExcerpts',
-  'approvalGatedRuns',
   'autoMergeHeldByApp',
-  'reportsRepoPermissions',
 ];
 
 // The flags of the two shipped forges, so a page that asks before the first
@@ -31,16 +27,12 @@ const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
   github: {
     servesRunningLog: false,
     serverLogExcerpts: false,
-    approvalGatedRuns: true,
     autoMergeHeldByApp: false,
-    reportsRepoPermissions: false,
   },
   forgejo: {
     servesRunningLog: true,
     serverLogExcerpts: true,
-    approvalGatedRuns: false,
     autoMergeHeldByApp: true,
-    reportsRepoPermissions: true,
   },
 };
 
@@ -88,35 +80,6 @@ let BRAND_MARKS: Record<string, string | null> = { ...SEED_BRAND_MARKS };
 // described it: the page then shows no logo.
 export function forgeBrandMarkOf(forge: string | undefined): string | null {
   return (forge && ownOf(BRAND_MARKS, forge)) || null;
-}
-
-const SEED_RATE_LIMIT_MODELS: Record<string, string> = {
-  github: 'graphql_and_rest',
-  forgejo: 'rest',
-};
-
-let RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
-
-// How a forge budgets requests, or '' for one nobody described. A read that
-// names a forge without a model keeps what the page learned, like the flags:
-// the API always sends one, so only a partial payload takes that path.
-export function rateLimitModelOf(forge: string | undefined): string {
-  return (forge && ownOf(RATE_LIMIT_MODELS, forge)) || '';
-}
-
-// Each forge's page on its own request budget, seeded and overridden like the
-// status pages. A forge with none, or one never heard of, has no entry, so the
-// explanation shows no link rather than another forge's.
-const SEED_RATE_LIMIT_DOCS: Record<string, string> = {
-  github:
-    'https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api',
-};
-
-let RATE_LIMIT_DOCS: Record<string, string> = { ...SEED_RATE_LIMIT_DOCS };
-
-// Where to read a forge's rules for its request budget, or '' when it has none.
-export function rateLimitDocsUrlOf(forge: string | undefined): string {
-  return (forge && ownOf(RATE_LIMIT_DOCS, forge)) || '';
 }
 
 // The forges, in display order, that can do what flag names.
@@ -300,10 +263,6 @@ export function registerForgeCapabilities(
     if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
     const mark = f.capabilities?.brandMark;
     if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
-    const model = f.capabilities?.rateLimitModel;
-    if (model) setOwn(RATE_LIMIT_MODELS, f.forge, model);
-    const docs = f.capabilities?.rateLimitDocsUrl;
-    if (typeof docs === 'string') setOwn(RATE_LIMIT_DOCS, f.forge, docs);
     const hosts = f.capabilities?.imageHosts;
     if (Array.isArray(hosts)) {
       const prefix = f.capabilities?.signedAttachmentPrefix;
@@ -330,8 +289,6 @@ export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
   FORGE_FLAGS = structuredClone(SEED_FLAGS);
   BRAND_MARKS = { ...SEED_BRAND_MARKS };
-  RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
-  RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];

@@ -8,8 +8,6 @@ import {
   forgeLabelOf,
   forgeToneClassOf,
   imagePolicyOf,
-  rateLimitDocsUrlOf,
-  rateLimitModelOf,
   registerForgeCapabilities,
   registerImagePolicy,
   resetForgeCapabilities,
@@ -27,16 +25,14 @@ const PROTOTYPE_KEYS = [
 ];
 
 describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
-  test('has no advisory facts, rate limit model or status page', () => {
+  test('has no advisory facts or status page', () => {
     expect(advisoryFactsOf(forge)).toBeUndefined();
-    expect(rateLimitModelOf(forge)).toBe('');
     expect(statusPageUrlOf(forge)).toBe('');
-    expect(rateLimitDocsUrlOf(forge)).toBe('');
   });
 
   test('has no flags', () => {
-    expect(forgeCan(forge, 'reportsRepoPermissions')).toBe(false);
-    expect(forgeFlag(forge, 'reportsRepoPermissions')).toBeUndefined();
+    expect(forgeCan(forge, 'servesRunningLog')).toBe(false);
+    expect(forgeFlag(forge, 'servesRunningLog')).toBeUndefined();
   });
 
   test('is labelled by its own name', () => {
@@ -92,10 +88,8 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
         capabilities: {
           label: 'Odd',
           statusPageUrl: 'https://status.example/',
-          rateLimitModel: 'budget',
-          rateLimitDocsUrl: 'https://docs.example/',
           advisorySource: 'osv',
-          reportsRepoPermissions: true,
+          servesRunningLog: true,
         },
       },
     ]);
@@ -103,10 +97,8 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
 
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
-    expect(rateLimitModelOf(forge)).toBe('budget');
-    expect(rateLimitDocsUrlOf(forge)).toBe('https://docs.example/');
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
-    expect(forgeCan(forge, 'reportsRepoPermissions')).toBe(true);
+    expect(forgeCan(forge, 'servesRunningLog')).toBe(true);
     expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
   });
 

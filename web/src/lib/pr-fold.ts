@@ -7,13 +7,21 @@
 import type { BranchCounts } from './check-counts';
 import type { RunFacts } from './check-feed';
 import { foldBranch } from './check-fold';
-import { forgeCan } from './forges';
 import { type Check, checkState } from './pipeline-checks';
+
+// The server's answer to whether a run on the head commit waits for approval:
+// waiting, not_waiting or unknown. The page asks no forge's name for it.
+export type RunAwaitingApproval = 'waiting' | 'not_waiting' | 'unknown';
+
+// The one place a wire value becomes an answer. A token this page doesn't know
+// reads as unknown: neither waiting nor approved.
+export function parseRunAwaitingApproval(raw: unknown): RunAwaitingApproval {
+  return raw === 'waiting' || raw === 'not_waiting' ? raw : 'unknown';
+}
 
 export type PullRequestFold = {
   ci: 'pending' | 'failure' | 'success' | 'cancelled';
-  // The server's awaitingWorkflowApproval: GitHub sets it for any held run.
-  // Forgejo never does.
+  // Set for any held run where the server says waiting. Never for not_waiting or unknown.
   awaiting: boolean;
   // Every job is in exactly one count, cancelled and held ones included, so
   // the counts add up to the jobs the dialog lists (#4064).
@@ -28,11 +36,12 @@ export type PullRequestFold = {
 // neither forge's own status says so: GitHub's rollup calls it a failure, and
 // Forgejo records a cancelled job as a failure status.
 //
-// A job held for approval is read as each server reads it:
-// - GitHub's rollup counts a held run (action_required) as a failure, so the
-//   pill is failure whatever runs beside it, and awaiting is set for any held
-//   run, a real failure beside it included.
-// - Forgejo has no such flag. A held job is a pending one.
+// A job held for approval is read as the server's runAwaitingApproval says:
+// - waiting: the forge's rollup counts a held run as a failure, so the pill is
+//   failure whatever runs beside it, and awaiting is set for any held run, a
+//   real failure beside it included.
+// - not_waiting or unknown: a held job is a pending one, and the row says neither that
+//   it waits nor that it was approved.
 //
 // A queued job of a run the forge says has failed is not waiting: Forgejo
 // leaves a job whose needs failed blocked in the finished run and reports it
@@ -44,7 +53,7 @@ export type PullRequestFold = {
 // Left to the server: failingOnlyForApproval, which quick filters and
 // auto-merge status read from the snapshot while this pill is live.
 export function foldPullRequest(
-  forge: string,
+  runAwaitingApproval: RunAwaitingApproval,
   checks: readonly Check[],
   runs: readonly RunFacts[] = [],
 ): PullRequestFold | null {
@@ -53,7 +62,7 @@ export function foldPullRequest(
   const counts = { ...tally, notStarted: blocked };
   const held = checks.some((c) => checkState(c) === 'awaiting_approval');
 
-  if (forgeCan(forge, 'approvalGatedRuns') && held) {
+  if (runAwaitingApproval === 'waiting' && held) {
     return { ci: 'failure', awaiting: true, counts };
   }
 
