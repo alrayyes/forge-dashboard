@@ -347,12 +347,12 @@ test.describe('Main branches page (#1224, #1279)', () => {
         await page.reload();
         await expect(rows(page)).toHaveCount(6);
         for (const [forge, repo, label] of [
-          ['fj', 'infra/homelab', 'Forgejo'],
-          ['gh', 'acme/auth-service', 'GitHub'],
+          ['orange', 'infra/homelab', 'Forgejo'],
+          ['slate', 'acme/auth-service', 'GitHub'],
         ]) {
           const badge = rows(page)
             .filter({ hasText: repo })
-            .locator(`.forge-badge.${forge}`);
+            .locator(`.forge-badge.tone-${forge}`);
           await expect(badge).toHaveText(label);
           // Resolve each token through a probe element so the comparison is
           // against what the browser computes, in the theme under test.
@@ -372,9 +372,15 @@ test.describe('Main branches page (#1224, #1279)', () => {
               const cs = getComputedStyle(el);
               const dot = getComputedStyle(el.querySelector('.dot') as Element);
               return {
-                bg: [cs.backgroundColor, probe(`--${f}-bg`, 'backgroundColor')],
-                fg: [cs.color, probe(`--${f}`, 'color')],
-                dot: [dot.backgroundColor, probe(`--${f}`, 'backgroundColor')],
+                bg: [
+                  cs.backgroundColor,
+                  probe(`--tone-${f}-bg`, 'backgroundColor'),
+                ],
+                fg: [cs.color, probe(`--tone-${f}`, 'color')],
+                dot: [
+                  dot.backgroundColor,
+                  probe(`--tone-${f}`, 'backgroundColor'),
+                ],
               };
             }, forge);
           await expect

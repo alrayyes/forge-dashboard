@@ -4,10 +4,10 @@ import {
   advisoryFactsOf,
   FORGE_LABELS,
   forgeCan,
-  forgeClassOf,
   forgeIds,
   forgeLabelOf,
   forgeListText,
+  forgeToneClassOf,
   imagePolicyOf,
   isKnownForge,
   pullRequestUrlOf,
@@ -409,26 +409,63 @@ const INHERITED_KEYS = [
   'hasOwnProperty',
 ];
 
-describe('forgeLabelOf and forgeClassOf', () => {
+describe('forgeLabelOf and forgeToneClassOf', () => {
   test.each(INHERITED_KEYS)(
     'a forge named %s reads as nobody described it',
     (id) => {
       expect(forgeLabelOf(id)).toBe(id);
-      expect(forgeClassOf(id)).toBe('');
+      expect(forgeToneClassOf(id)).toBe('');
     },
   );
 
-  test('github, forgejo and a registered gitea read as before', () => {
+  test('a badge takes the tone the server sent, and no forge id colours it', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { label: 'Gitea' } },
+      {
+        forge: 'github',
+        capabilities: { label: 'GitHub', badgeTone: 'slate' },
+      },
+      { forge: 'forgejo', capabilities: { badgeTone: 'orange' } },
+      { forge: 'gitea', capabilities: { label: 'Gitea', badgeTone: 'none' } },
     ]);
 
-    expect(forgeLabelOf('github')).toBe('GitHub');
-    expect(forgeClassOf('github')).toBe('gh');
-    expect(forgeLabelOf('forgejo')).toBe('Forgejo');
-    expect(forgeClassOf('forgejo')).toBe('fj');
+    expect(forgeToneClassOf('github')).toBe('tone-slate');
+    expect(forgeToneClassOf('forgejo')).toBe('tone-orange');
     expect(forgeLabelOf('gitea')).toBe('Gitea');
-    expect(forgeClassOf('gitea')).toBe('');
+    expect(forgeToneClassOf('gitea')).toBe('');
+  });
+
+  test('a forge sent the same tone under another id takes it', () => {
+    registerForgeCapabilities([
+      { forge: 'selfhosted', capabilities: { badgeTone: 'orange' } },
+    ]);
+
+    expect(forgeToneClassOf('selfhosted')).toBe('tone-orange');
+  });
+
+  test.each(['none', 'unknown', 'teal', undefined])(
+    'tone %s and a forge never heard of show the neutral badge',
+    (tone) => {
+      registerForgeCapabilities([
+        {
+          forge: 'gitea',
+          capabilities: { badgeTone: tone as never },
+        },
+      ]);
+
+      expect(forgeToneClassOf('gitea')).toBe('');
+      expect(forgeToneClassOf('never-heard-of')).toBe('');
+    },
+  );
+
+  test('a later read replaces the tone', () => {
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { badgeTone: 'slate' } },
+    ]);
+    registerForgeCapabilities([
+      { forge: 'gitea', capabilities: { badgeTone: 'unknown' } },
+    ]);
+
+    expect(forgeToneClassOf('gitea')).toBe('');
   });
 });
 

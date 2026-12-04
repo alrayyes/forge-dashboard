@@ -1,5 +1,5 @@
 // The one place the forge names map to what a page shows: the label, and the
-// .forge-badge modifier that colours the pill. A module of its own so a page
+// .forge-badge tone class that colours the pill, both taught by the API. A module of its own so a page
 // that needs just these (webhooks, Main branches) doesn't pull in the filter
 // module with them (#1366).
 
@@ -221,9 +221,12 @@ export function forgeLabelOf(forge: string): string {
   return ownOf(FORGE_LABELS, forge) || forge;
 }
 
-// The CSS class for a forge's badge, or '' for one without a colour.
-export function forgeClassOf(forge: string): string {
-  return ownOf(FORGE_CLASSES, forge) ?? '';
+// The CSS class for a forge's badge, from the tone the server sent for it, or
+// '' for the neutral badge: a forge with no tone, an unknown one, a tone this
+// page has never heard of, or a forge no read has named yet.
+export function forgeToneClassOf(forge: string): string {
+  const tone = ownOf(BADGE_TONES, forge);
+  return tone && TONE_CLASSES.includes(tone) ? `tone-${tone}` : '';
 }
 
 export function forgeIds(): string[] {
@@ -252,6 +255,14 @@ const SEED_STATUS_PAGES: Record<string, string> = {
 
 const STATUS_PAGES: Record<string, string> = { ...SEED_STATUS_PAGES };
 
+// The tones the stylesheet draws. The server may add one; this page shows the
+// neutral badge until it has a colour for it.
+const TONE_CLASSES: string[] = ['slate', 'orange'];
+
+// Each forge's badge tone, as the server last sent it. Nothing is seeded: a
+// badge is drawn from a read, and one drawn before it is neutral.
+const BADGE_TONES: Record<string, string> = {};
+
 // Where to link a forge's own status report, or '' when it has none.
 export function statusPageUrlOf(forge: string): string {
   return ownOf(STATUS_PAGES, forge) ?? '';
@@ -269,6 +280,8 @@ export function registerForgeCapabilities(
     if (f.forge && !FORGE_IDS.includes(f.forge)) FORGE_IDS.push(f.forge);
     const label = f.capabilities?.label;
     if (label) setOwn(FORGE_LABELS, f.forge, label);
+    const tone = f.capabilities?.badgeTone;
+    if (typeof tone === 'string') setOwn(BADGE_TONES, f.forge, tone);
     const statusPage = f.capabilities?.statusPageUrl;
     if (typeof statusPage === 'string')
       setOwn(STATUS_PAGES, f.forge, statusPage);
@@ -302,11 +315,6 @@ export function registerForgeCapabilities(
   }
 }
 
-export const FORGE_CLASSES: Record<string, string> = {
-  github: 'gh',
-  forgejo: 'fj',
-};
-
 // Forgets what reads taught and restores the seeded forges. For tests: the
 // registries are module state, and one test's forge must not leak into the
 // next.
@@ -322,6 +330,7 @@ export function resetForgeCapabilities() {
   Object.assign(FORGE_LABELS, SEED_LABELS);
   for (const k of Object.keys(IMAGE_POLICIES)) delete IMAGE_POLICIES[k];
   Object.assign(IMAGE_POLICIES, structuredClone(SEED_IMAGE_POLICIES));
+  for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
   Object.assign(STATUS_PAGES, SEED_STATUS_PAGES);
 }

@@ -81,7 +81,11 @@
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
-  import { forgeClassOf, forgeLabelOf, pullRequestUrlOf } from "#lib/forges.js";
+  import {
+    forgeToneClassOf,
+    forgeLabelOf,
+    pullRequestUrlOf,
+  } from "#lib/forges.js";
   import { imageFallback } from "#lib/image-fallback.js";
   import { patchHtml } from "#lib/patch-html.js";
   import { imageSourceFor } from "#lib/image-source.js";
@@ -1147,7 +1151,7 @@
     <div class="details-header">
       <div class="details-heading">
         <p class="details-ref">
-          <span class="forge-badge {forgeClassOf(target.forge)}">
+          <span class="forge-badge {forgeToneClassOf(target.forge)}">
             <span class="dot"></span>{forgeLabel}
           </span>
           <!-- The repository is a link to it on the forge, named by its own
