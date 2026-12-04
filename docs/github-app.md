@@ -121,10 +121,13 @@ instead of failing on your first save. See [Errors](#errors).
 ## Connect and install
 
 1. Open the dashboard and sign in with your passkey.
-2. Choose **Connect GitHub** on the first-login setup page, or under **Settings,
-   Connections** later. GitHub asks you to authorize the App. Approve it.
-3. Choose **Install the app** and pick the account and repositories. GitHub
-   sends your browser back to the dashboard, which saves the installation.
+2. Authorize the App. On the first-login setup page, choose **Authorize with
+   GitHub**. Under **Settings, Connections**, choose **Connect GitHub**. GitHub
+   asks you to authorize the App. Approve it.
+3. Install the App. On the setup page, choose **Install on GitHub (opens in a
+   new tab)**. Under **Settings, Connections**, choose **Install the app**. Pick
+   the account and repositories. GitHub sends your browser back to the
+   dashboard, which saves the installation.
 
 You should now see the installation as a row, then your repositories. If the App
 was already installed on your account before you signed in, signing in saves the
@@ -165,8 +168,9 @@ to every App with an active webhook, so there is nothing to subscribe to.
 ## What needs a public address
 
 - **Callback URL and Setup URL.** Your browser follows these, not GitHub's
-  servers. They only need to open from the machine you sign in on, and they must
-  match `RP_ORIGIN` exactly.
+  servers. They only need to open from the machine you sign in on. GitHub checks
+  the Callback URL against `RP_ORIGIN` exactly. The dashboard doesn't check the
+  Setup URL, so a typo there shows up as a missing installation.
 - **Repository webhooks.** GitHub's servers deliver these, so the address must be
   public HTTPS. With `RP_ORIGIN` on localhost, a private address or plain HTTP,
   the dashboard adds no hooks and falls back to polling. See
@@ -177,6 +181,9 @@ to every App with an active webhook, so there is nothing to subscribe to.
 
 - An installation wins over a saved personal access token for reading and for
   every action. The token stays saved.
+- If the installation's client can't be built, for example because the private
+  key is unreadable, the dashboard falls back to the linked account, then to the
+  saved token. See [Installations](configuration.md#github-account-sign-in).
 - With no installation, the linked GitHub account's user token wins over a saved
   personal access token.
 - Comments are the one exception. With a token saved, every comment goes out as
@@ -206,23 +213,23 @@ Rotate one secret at a time and check the board after each.
 
 ## Errors
 
-| You see                                                                                                | What to do                                                                                                      |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| The dashboard won't start: `GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`       | Set the key, or unset `GITHUB_APP_ID`.                                                                          |
-| The dashboard won't start: `invalid GITHUB_APP_ID`                                                     | Use the numeric App ID, not the client ID or the slug.                                                          |
-| The dashboard won't start: `decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`                        | Encode the whole `.pem` file again with `base64 -w0`, from the key of this App.                                 |
-| The dashboard won't start: `GITHUB_APP_SLUG must be the App's URL name`                                | Use letters, digits and hyphens only.                                                                           |
-| **Connect GitHub** is missing                                                                          | Set both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.                                   |
-| GitHub's own page refuses the sign-in over the redirect address                                        | Make **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.                                      |
-| "Authorization was cancelled or denied, so nothing was saved."                                         | Start again when you're ready.                                                                                  |
-| "That sign-in link had expired or was not started here, so nothing was saved."                         | Start again. A link lasts ten minutes and works once.                                                           |
-| "The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI" | Check `GITHUB_APP_CLIENT_ID`, the client secret and the Callback URL.                                           |
-| "The sign-in worked but the account could not be read, so nothing was saved."                          | Try again.                                                                                                      |
-| "Authorize first, then install the app. Nothing was saved."                                            | Choose **Connect GitHub** before you install.                                                                   |
-| "That installation could not be matched to your account, so it was not saved."                         | Install the App on your own account or an organization you belong to.                                           |
-| "Your installations could not be read from GitHub just now. Use Check again in a moment."              | Press **Check again**.                                                                                          |
-| "Waiting for owner approval"                                                                           | An organization owner has to approve the installation. Press **Check again** after.                             |
-| "Resource not accessible by integration"                                                               | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
-| "GitHub won't let this app update a branch that changes workflow files."                               | Give the App the Workflows permission, or update the branch by hand.                                            |
-| A repository says the forge can't reach the dashboard                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
-| An installation stays in the list but fails to read                                                    | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in). |
+| You see                                                                                                                 | What to do                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The dashboard won't start: `GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`                        | Set the key, or unset `GITHUB_APP_ID`.                                                                          |
+| The dashboard won't start: `invalid GITHUB_APP_ID`                                                                      | Use the numeric App ID, not the client ID or the slug.                                                          |
+| The dashboard won't start: `decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`                                         | Encode the whole `.pem` file again with `base64 -w0`, from the key of this App.                                 |
+| The dashboard won't start: `GITHUB_APP_SLUG must be the App's URL name`                                                 | Use letters, digits and hyphens only, and don't start with a hyphen.                                            |
+| **Connect GitHub** is missing in Settings                                                                               | Set both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.                                   |
+| GitHub's own page refuses the sign-in over the redirect address                                                         | Make **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.                                      |
+| "Authorization was cancelled or denied, so nothing was saved."                                                          | Start again when you're ready.                                                                                  |
+| "That sign-in link had expired or was not started here, so nothing was saved."                                          | Start again. A link lasts ten minutes and works once.                                                           |
+| "The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again." | Check `GITHUB_APP_CLIENT_ID`, the client secret and the Callback URL.                                           |
+| "The sign-in worked but the account could not be read, so nothing was saved."                                           | Try again.                                                                                                      |
+| "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
+| "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
+| "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
+| "Waiting for owner approval"                                                                                            | An organization owner has to approve the installation. Press **Check again** after.                             |
+| "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
+| "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
+| "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
+| An installation stays in the list but fails to read                                                                     | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in). |
