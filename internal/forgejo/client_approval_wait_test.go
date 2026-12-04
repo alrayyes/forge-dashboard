@@ -9,7 +9,7 @@ import (
 
 // Forgejo has no run held for approval, so that is a known "no", not an
 // unknown.
-func TestListOpenPullRequests_RunAwaitingApprovalIsNo(t *testing.T) {
+func TestListOpenPullRequests_RunAwaitingApprovalIsNotWaiting(t *testing.T) {
 	t.Parallel()
 
 	f := forge{
@@ -19,5 +19,5 @@ func TestListOpenPullRequests_RunAwaitingApprovalIsNo(t *testing.T) {
 		state:    "pending",
 	}
 
-	assert.Equal(t, dashboard.ApprovalWaitNo, f.pullRequest(t).RunAwaitingApproval)
+	assert.Equal(t, dashboard.ApprovalWaitNotWaiting, f.pullRequest(t).RunAwaitingApproval)
 }

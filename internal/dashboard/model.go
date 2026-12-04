@@ -396,8 +396,8 @@ type PullRequest struct {
 	// failing in CI, so a client uses this to say "waiting for approval"
 	// instead of "check failed". Always present; false on Forgejo.
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
-	// RunAwaitingApproval is the same fact as yes, no or unknown: unknown when
-	// the forge's rollup was of an earlier commit or was not read, never no.
+	// RunAwaitingApproval is the same fact as waiting, not_waiting or unknown: unknown when
+	// the forge's rollup was of an earlier commit or was not read, never not_waiting.
 	// A fact for the client; the server sends no text.
 	RunAwaitingApproval ApprovalWait `json:"runAwaitingApproval"`
 	// ChecksIncomplete is true while the forge has not yet listed every check
