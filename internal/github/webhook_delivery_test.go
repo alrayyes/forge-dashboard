@@ -26,12 +26,27 @@ func TestReadDelivery(t *testing.T) {
 	named := func(event, action string) dashboard.Delivery {
 		return dashboard.Delivery{ID: "d1", Event: event, Action: action, Owner: "o", Name: "r", FullName: "o/r", Class: dashboard.EventClassOther}
 	}
+	moved := func(kind dashboard.FactKind, number int) *dashboard.RepoChange {
+		return &dashboard.RepoChange{
+			Forge: dashboard.ForgeGitHub, Repo: "o/r",
+			Facts: []dashboard.Fact{{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number}},
+		}
+	}
 	closed := named("pull_request", "closed")
 	closed.Class, closed.PullRequest, closed.Closed = dashboard.EventClassPullRequest, 7, true
+	closed.Change = moved(dashboard.FactPullRequestMerged, 7)
 	reopened := named("pull_request", "reopened")
 	reopened.Class, reopened.PullRequest, reopened.Reopened = dashboard.EventClassPullRequest, 7, true
+	reopened.Change = moved(dashboard.FactPullRequestReopened, 7)
 	commented := named("pull_request_review", "closed")
 	commented.PullRequest, commented.Closed = 7, true
+	// Not a pull_request event, so what it says is fetched without narrowing.
+	commented.Change = moved(dashboard.FactPullRequestMerged, 7)
+	commented.Change.Unfiltered = true
+	closedIssue := named("issues", "closed")
+	closedIssue.Change = moved(dashboard.FactIssueClosed, 3)
+	reopenedIssue := named("issues", "reopened")
+	reopenedIssue.Change = moved(dashboard.FactIssueReopened, 3)
 	run := named("check_run", "completed")
 	run.Class, run.CheckCommit = dashboard.EventClassCheck, sha
 	status := named("status", "")
@@ -66,8 +81,8 @@ func TestReadDelivery(t *testing.T) {
 		"not JSON":                    {"push", `{`, dashboard.Delivery{ID: "d1", Event: "push", Class: dashboard.EventClassOther}},
 		"half a repository":           {"issues", `{"repository":{"full_name":"o/r"}}`, dashboard.Delivery{ID: "d1", Event: "issues", Class: dashboard.EventClassOther}},
 		"repository, no owner":        {"issues", `{"repository":{"name":"r","full_name":"o/r"}}`, dashboard.Delivery{ID: "d1", Event: "issues", Class: dashboard.EventClassOther}},
-		"closed issue":                {"issues", `{"action":"closed","issue":{"number":3},` + repo + `}`, named("issues", "closed")},
-		"reopened issue":              {"issues", `{"action":"reopened","issue":{"number":3},` + repo + `}`, named("issues", "reopened")},
+		"closed issue":                {"issues", `{"action":"closed","issue":{"number":3},` + repo + `}`, closedIssue},
+		"reopened issue":              {"issues", `{"action":"reopened","issue":{"number":3},` + repo + `}`, reopenedIssue},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

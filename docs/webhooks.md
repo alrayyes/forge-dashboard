@@ -320,15 +320,16 @@ repository. The exception is the full refresh for a
 archive](#deliveries-that-fetch-nothing): it isn't retried at the reserve.
 
 A `pull_request` delivery whose action is `closed` also takes that pull
-request off the board before the refresh runs (merged or not). GitHub can go
-on listing a pull request it just merged as open for a few seconds, and a
-refresh that fails lists nothing, so the delivery itself is trusted. The
-pull request stays off until a refresh that started after the delivery and read
-its repository no longer lists it, or two minutes pass, and a `reopened`
-delivery puts it back at once. A slow refresh left running counts as such a
-refresh when it started after the delivery. While one is still running, no other
-refresh ends the hold early. A slow refresh left running since before the
-delivery doesn't put the pull request back either, even if it answers after the
+request off the board before the refresh runs (merged or not). So does a
+delivery that closes, deletes or transfers an issue, for the issue. GitHub
+can go on listing a pull request it just merged as open for a few seconds, and
+a refresh that fails lists nothing, so the delivery itself is
+trusted. The pull request or issue stays off until a refresh that started after
+the delivery and read its repository no longer lists it, or two minutes pass,
+and a `reopened` delivery puts it back at once. A slow refresh left running
+counts as such a refresh when it started after the delivery. While one is still
+running, no other refresh ends the hold early. A slow refresh left running since
+before the delivery doesn't put it back either, even if it answers after the
 two minutes.
 
 ## What the dashboard checks on its own
