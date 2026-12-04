@@ -295,3 +295,50 @@ func (l *checkLedger) compareOne(f CheckFact, r Check, began time.Time) []CheckD
 
 	return l.compare(f.Forge, f.Repo, f.Commit, []Check{r}, began, began)
 }
+
+func TestCheckLedger_CountsAnAgreementOnlyWhenTheReadSaysTheSame(t *testing.T) {
+	t.Parallel()
+	began := t0.Add(time.Minute)
+	count := func(f CheckFact, r Check) int {
+		var l checkLedger
+		l.compareOne(f, r, began)
+
+		return l.agreed[ForgeGitHub]
+	}
+	withStatus := func(s CheckStatus) func(*CheckFact) { return func(f *CheckFact) { f.Status = s } }
+
+	assert.Equal(t, 1, count(checkFact(withStatus(CheckStatusInProgress)), read(nil)), "same word counts")
+	assert.Zero(t, count(checkFact(withStatus(CheckStatusQueued)), read(func(c *Check) { c.Status = CheckStatusWaiting })),
+		"queued and waiting share a rank but are not the same word")
+	assert.Zero(t, count(checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
+		read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "" })), "a read with no conclusion proves nothing")
+	assert.Zero(t, count(checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "" }),
+		read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" })), "nor does a fact with none")
+	assert.Equal(t, 1, count(checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
+		read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" })))
+}
+
+func TestCheckLedger_CountsOneFactOnceHoweverOftenAReadMeetsIt(t *testing.T) {
+	t.Parallel()
+	began := t0.Add(time.Minute)
+	var l checkLedger
+	f := checkFact(func(f *CheckFact) { f.Status = CheckStatusInProgress })
+	l.record(f, t0)
+	for range trustedAgreements * 2 {
+		l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
+	}
+	assert.Equal(t, 1, l.agreed[ForgeGitHub])
+	assert.False(t, l.trusted(ForgeGitHub))
+
+	// A delivery of the same state again is the same fact.
+	l.record(f, t0.Add(time.Second))
+	l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
+	assert.Equal(t, 1, l.agreed[ForgeGitHub])
+
+	// A fact that moved on is a new one to agree with.
+	done := f
+	done.Status, done.Conclusion = CheckStatusCompleted, "success"
+	l.record(done, t0.Add(2*time.Second))
+	l.compare(f.Forge, f.Repo, f.Commit, []Check{read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" })}, began, began)
+	assert.Equal(t, 2, l.agreed[ForgeGitHub])
+}

@@ -94,6 +94,11 @@ func (f CheckFact) newer(than CheckFact) bool {
 type storedCheckFact struct {
 	CheckFact
 	at time.Time
+	// agreed is set once a read has been counted as agreeing with this fact, so
+	// that a fact a read meets again, as every later read of the commit does,
+	// is one piece of evidence and not many. A fact that moves on is stored
+	// anew and can be counted again.
+	agreed bool
 }
 
 // CheckDisagreement is a check a read described differently from the fact held
@@ -148,9 +153,10 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	old, ok := l.held[f.key()]
 	switch {
 	case !ok || f.newer(old.CheckFact):
-		l.held[f.key()] = storedCheckFact{f, at}
+		l.held[f.key()] = storedCheckFact{CheckFact: f, at: at}
 	case f == old.CheckFact && at.Before(old.at):
-		l.held[f.key()] = storedCheckFact{f, at}
+		old.at = at
+		l.held[f.key()] = old
 	}
 	for len(l.held) > maxCheckFacts {
 		var oldest checkFactKey
@@ -205,7 +211,7 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 		if !c.Status.known() {
 			continue
 		}
-		f, ok := l.matching(forge, repo, commit, c, began)
+		key, f, ok := l.matching(forge, repo, commit, c, began)
 		if !ok {
 			continue
 		}
@@ -220,8 +226,8 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 			if same {
 				l.count(&l.differed, forge)
 			}
-		case f.Status.rank() == c.Status.rank():
-			l.count(&l.agreed, forge)
+		case says(f, c):
+			l.agree(key, forge)
 		}
 	}
 	for _, d := range found {
@@ -251,6 +257,29 @@ func differs(f CheckFact, c Check) (field, fact, read string) {
 	}
 }
 
+// says reports whether read c said what fact f said: the same status word, and
+// for a finished check the same conclusion, which both must have given. A read
+// that leaves a field out proves nothing about it.
+func says(f CheckFact, c Check) bool {
+	if f.Status != c.Status {
+		return false
+	}
+
+	return f.Status != CheckStatusCompleted || f.Conclusion != "" && f.Conclusion == c.Conclusion
+}
+
+// agree counts a read as agreeing with the fact held under key, once. The
+// caller holds l.mu.
+func (l *checkLedger) agree(key checkFactKey, forge Forge) {
+	stored := l.held[key]
+	if stored.agreed {
+		return
+	}
+	stored.agreed = true
+	l.held[key] = stored
+	l.count(&l.agreed, forge)
+}
+
 // count adds one to forge's tally in m. The caller holds l.mu.
 func (l *checkLedger) count(m *map[Forge]int, forge Forge) {
 	if *m == nil {
@@ -261,21 +290,22 @@ func (l *checkLedger) count(m *map[Forge]int, forge Forge) {
 
 // matching is the fact held for the check c names that arrived before began:
 // the newest by attempt and state if several do.
-func (l *checkLedger) matching(forge Forge, repo, commit string, c Check, began time.Time) (CheckFact, bool) {
+func (l *checkLedger) matching(forge Forge, repo, commit string, c Check, began time.Time) (checkFactKey, CheckFact, bool) {
 	var best CheckFact
+	var bestKey checkFactKey
 	var ok bool
-	for _, v := range l.held {
+	for k, v := range l.held {
 		f := v.CheckFact
 		if f.Forge != forge || f.Repo != repo || !sameCommit(f.Commit, commit) || f.Name != c.Name ||
 			f.RunID != c.RunID || !v.at.Before(began) {
 			continue
 		}
 		if !ok || f.newer(best) {
-			best, ok = f, true
+			best, bestKey, ok = f, k, true
 		}
 	}
 
-	return best, ok
+	return bestKey, best, ok
 }
 
 // disagreements is what was recorded and is not a day old at at.
