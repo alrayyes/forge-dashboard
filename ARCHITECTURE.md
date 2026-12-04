@@ -121,6 +121,8 @@ One Go binary serves all of it. `web/` builds to static files that
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
+  The CI pill draws the flag as a quiet cue and keeps its values
+  (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
