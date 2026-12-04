@@ -21,7 +21,9 @@ export type PillKind =
 // outcomes (failing, passing, then the passing ones behind their base,
 // #4282, then cancelled, #3958), then the running state,
 // then the branches held for approval (#2024), then the branches without a
-// pipeline. Zero is never drawn or spoken (#1439). The pill
+// pipeline. Behind is a subset of passed on the wire, so the check mark shows
+// passed minus behind and a pull request sits in one chip (#5792). Zero is
+// never drawn or spoken (#1439). The pill
 // (NavPills.svelte) and both names below build from this one list, so the
 // order and the zero rule cannot drift apart (#1944).
 export function pillParts(
@@ -29,7 +31,11 @@ export function pillParts(
 ): { kind: PillKind; n: number; words: string }[] {
   return [
     { kind: 'failed' as const, n: count.failed, words: 'failing' },
-    { kind: 'passed' as const, n: count.passed ?? 0, words: 'passing' },
+    {
+      kind: 'passed' as const,
+      n: Math.max(0, (count.passed ?? 0) - (count.behind ?? 0)),
+      words: 'passing',
+    },
     {
       kind: 'behind' as const,
       n: count.behind ?? 0,
@@ -62,9 +68,8 @@ export function pillParts(
 // rest sit in no category), the total says something the counts don't. The
 // pill and both names ask here, so what is drawn and what is spoken agree.
 export function showTotal(count: NonNullable<Count>): boolean {
-  // Behind is a note on the passing ones, not a category of its own, so it
-  // doesn't count as a second part (#4282).
-  const parts = pillParts(count).filter((p) => p.kind !== 'behind');
+  // Behind is a category of its own now that passed excludes it (#5792).
+  const parts = pillParts(count);
   return !(parts.length === 1 && parts[0].n === count.total);
 }
 

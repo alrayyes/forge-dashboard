@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { NavCounts } from './nav-counts.svelte';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
+import { pillParts } from './nav-labels';
 import type { PullRequestFold } from './pr-fold';
 
 const jobs = {
@@ -159,6 +160,26 @@ describe('applyLiveCi', () => {
       live([1, fold('success')]),
     );
     expect(done?.bots).toEqual(page({ total: 1, passed: 1, behind: 1 }));
+  });
+
+  test('a behind-and-green pull request that starts running leaves one chip (#5792)', () => {
+    const bot = (n: number) =>
+      pr(n, { kind: 'dependency', outOfDate: true, greenBehindBase: true });
+    const after = applyLiveCi(
+      nav({ bots: page({ total: 2, passed: 2, behind: 2 }) }),
+      [bot(1), bot(2)],
+      live([1, fold('pending')]),
+    );
+    const bots = after?.bots;
+    expect(bots).toEqual(page({ total: 2, passed: 1, behind: 1, running: 1 }));
+    // Drawn: the up arrow for the one still behind and green, the running
+    // one, and no check mark for a pull request already counted by the arrow.
+    expect(
+      pillParts(bots as NonNullable<typeof bots>).map((p) => [p.kind, p.n]),
+    ).toEqual([
+      ['behind', 1],
+      ['running', 1],
+    ]);
   });
 
   test('a draft, a hidden one and one the snapshot lacks move nothing', () => {
