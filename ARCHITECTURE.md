@@ -47,8 +47,8 @@ One Go binary serves all of it. `web/` builds to static files that
   spells an issue reference, its label, which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
-  it has none), and `reportsRepoPermissions`, still sent but deprecated until
-  the page stops seeding a flag from it, and (server-side only, not in the
+  it has none), and `reportsRepoPermissions`, still sent but deprecated; the
+  page no longer reads it, and (server-side only, not in the
   API) whether its check results arrive by webhook, whether a `@dependabot`
   comment does anything, how its bot logins are spelled and which bot profile
   pages exist, so
@@ -56,7 +56,9 @@ One Go binary serves all of it. `web/` builds to static files that
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it, and the mark the same way. `Forge.Valid()` and
+  from it, and the mark the same way. The advisory pages name the source
+  with `advisorySourceLabel` and compare it with no literal; an empty label
+  shows no name and is never read as no advisories. `Forge.Valid()` and
   `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
@@ -157,6 +159,13 @@ One Go binary serves all of it. `web/` builds to static files that
   number, title, status and filer from what the dialog hands it, adopts the
   row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
   Close button. The dialog still decides the state word and the byline.
+  The description and the comments are the last two: `DetailsDescription.svelte`
+  draws the description, or a release's notes, and `DetailsComments.svelte` the
+  conversation. Both take the loaded details and the rendered HTML from the
+  dialog, which owns the one reaction list on show (so Escape can dismiss it
+  first) and the avatars that failed to load. They share `DetailsSection`
+  (heading and spacing), `DetailsMarkdown` (the rendered text and its styles)
+  and `DetailsReactions` (the thumbs pills).
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -525,6 +534,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the
   listeners.
+  `web/src/lib/confirm-pause.ts` holds the pause on an armed step's countdown
+  while the pointer is over the group or keyboard focus is in it
+  (`watchConfirmPause`). It takes the document and the page's functions, and
+  returns `read`, which the page calls after the rows are redrawn.
 
 ### Which hosts a log download may reach
 
