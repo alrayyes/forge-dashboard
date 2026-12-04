@@ -118,7 +118,8 @@ One Go binary serves all of it. `web/` builds to static files that
   offers, through `footer-buttons.ts`, Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
-  confirm step for recreate in place of both) and Update branch
+  confirm step for recreate in place of both, which the footer draws too, one
+  command to a button) and Update branch
   (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
   Renovate and Dependabot controls and Update branch, the status block's fix
   slot, from the words and requests the page offers, and keeps them through a
@@ -444,6 +445,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   every `operationId` in `api/openapi.yaml` and fails unless it has a tool, a
   written exclusion (the same `x-mcp-excluded` reason the server MCP uses, so
   one list serves both) or a place on the test's list of tools still to come.
+  The same file's `registerWebMCPTools` hands them to the browser, in list
+  order, and does nothing where the browser has no WebMCP; the page calls it
+  once, after the feed starts.
 
 ### Which hosts a log download may reach
 
