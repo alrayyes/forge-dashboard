@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.163.0](https://github.com/alrayyes/forge-dashboard/compare/v9.162.0...v9.163.0) (2026-12-04)
+
+
+### Features
+
+* translate GitHub check events and compare them with later reads without showing them ([#5685](https://github.com/alrayyes/forge-dashboard/issues/5685)) ([3f56d89](https://github.com/alrayyes/forge-dashboard/commit/3f56d89e3eb3d602d52221617cbdf70cd83c090b))
+
 ## [9.162.0](https://github.com/alrayyes/forge-dashboard/compare/v9.161.2...v9.162.0) (2026-12-04)
 
 
