@@ -7509,18 +7509,48 @@ components:
 
     ForgeApiBudget:
       type: object
-      required: [forge]
+      required: [forge, rateLimits]
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
+        rateLimits:
+          type: array
+          description: >-
+            The forge's request budgets as last reported, one entry per
+            budget, named with the same tokens as `ForgeHealth.rateLimits`.
+            Empty when the forge has no readable budget; nothing is guessed.
+          items:
+            $ref: "#/components/schemas/RateLimitBudget"
         rateLimitGraphQL:
+          deprecated: true
           allOf:
             - $ref: "#/components/schemas/RateLimit"
-          description: The forge's GraphQL budget as last reported; absent when it has none.
+          description: >-
+            Deprecated: read the `graphql` entry of `rateLimits`. The forge's
+            GraphQL budget as last reported; absent when it has none.
         rateLimitREST:
+          deprecated: true
           allOf:
             - $ref: "#/components/schemas/RateLimit"
-          description: The forge's REST budget as last reported; absent when not reported.
+          description: >-
+            Deprecated: read the `rest` entry of `rateLimits`. The forge's REST
+            budget as last reported; absent when not reported.
+
+    PollCost:
+      type: object
+      required: [state]
+      description: >-
+        What one refresh of a GraphQL budget costs, in points. `unknown` means
+        the backend has no cost for it yet, which is not a cost of zero.
+      properties:
+        state:
+          type: string
+          enum: [known, unknown]
+          description: Whether the backend knows the cost.
+        points:
+          type: integer
+          minimum: 1
+          description: The points the most recent call was charged. Present only when `state` is `known`.
 
     RateLimitBudget:
       type: object
@@ -7551,6 +7581,12 @@ components:
           description: >-
             The forge's published rules for this budget. Omitted when the
             forge has none.
+        pollCost:
+          allOf:
+            - $ref: "#/components/schemas/PollCost"
+          description: >-
+            What one poll of this budget costs. Sent for the `graphql` budget
+            only; a `rest` request is one point and carries none.
 
     RateLimit:
       type: object

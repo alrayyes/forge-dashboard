@@ -682,7 +682,10 @@ A few things to know when you read the numbers:
   headers carry no cost for GraphQL, only the remaining budget. They count in
   `graphql` with a cost of `0`, and their real cost is not in the figures.
 - `budgets` repeats the limits each forge last reported, the same figures as
-  `forges` on `GET /api/v1/dashboard`.
+  `forges` on `GET /api/v1/dashboard`. Each entry has a `rateLimits` list (one
+  item per budget, `graphql` or `rest`); the GraphQL item has a `pollCost`,
+  either `known` with `points` or `unknown`, which is not zero. The older
+  `rateLimitGraphQL` and `rateLimitREST` fields stay, deprecated.
 
 ## Baseline: what each kind of refresh costs today
 
