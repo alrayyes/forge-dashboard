@@ -74,10 +74,11 @@ One Go binary serves all of it. `web/` builds to static files that
   attachment prefix are not moved yet: the page still reads them, and the
   server's image checks stay as they are.
 - **A pull request says whether a run waits for approval** as
-  `runAwaitingApproval` (`yes`, `no` or `unknown`, `dashboard.ApprovalWait`),
-  read from the forge's rollup for the head commit. `unknown` is sent when the
-  rollup was of an earlier commit or was not read, and is never `no`; Forgejo,
-  which has no held runs, says `no`. The page reads it, not a capability flag.
+  `runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`,
+  `dashboard.ApprovalWait`), read from the forge's rollup for the head
+  commit. `unknown` is sent when the rollup was of an earlier commit or was
+  not read, and is never `not_waiting`; Forgejo, which has no held runs, says
+  `not_waiting`. The page reads it, not a capability flag.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
