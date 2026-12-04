@@ -7092,6 +7092,7 @@ components:
         - imageHosts
         - avatarHosts
         - signedAttachmentPrefix
+        - badgeTone
       properties:
         autoMergeHeldByApp:
           type: boolean
@@ -7195,6 +7196,19 @@ components:
             `https://github.com/user-attachments/`. Empty when the forge has no
             such links. Passing `fullName` with the item then lets the server
             find the signed link.
+        badgeTone:
+          type: string
+          enum: [slate, orange, none, unknown]
+          description: >-
+            The tone the forge's badge takes, from a short fixed set. `slate`
+            and `orange` are two tones that pass the 4.5:1 contrast floor in
+            light and dark, each with its own text and background colour in
+            the client's palette. `none` says the forge takes no tone, so its
+            badge is neutral and still names the forge. `unknown` says the
+            server has no answer for this forge, which is not the same as
+            `none`; a client treats it like `none` and does not guess from the
+            forge's identifier. A later release may add a tone, and a client
+            that doesn't know one shows the neutral badge.
 
     ProviderStatus:
       type: object
