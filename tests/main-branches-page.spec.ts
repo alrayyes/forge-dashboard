@@ -112,7 +112,7 @@ async function mock(
         body: JSON.stringify({
           generatedAt: new Date().toISOString(),
           readIntervalSeconds: 60,
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests: [],
           issues: [],
           repos: [],
