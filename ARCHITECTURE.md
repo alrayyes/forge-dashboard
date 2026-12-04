@@ -61,7 +61,10 @@ One Go binary serves all of it. `web/` builds to static files that
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
   closed. The GitHub and Forgejo adapters send a fact for each pull request and
-  issue delivery, which closes or restores a row and shows nothing else yet.
+  issue delivery, which closes or restores a row and shows nothing else yet. GitHub
+  also sends one for a release, an advisory alert, a branch rule, a ruleset and
+  a repository change: each names the rows it reaches and shows nothing, and the
+  refetch still happens.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
@@ -451,6 +454,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   The same file's `registerWebMCPTools` hands them to the browser, in list
   order, and does nothing where the browser has no WebMCP; the page calls it
   once, after the feed starts.
+  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
+  change (`redrawOnTimezoneChange`). Each takes the page's functions as
+  arguments.
 
 ### Which hosts a log download may reach
 
