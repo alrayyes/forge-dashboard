@@ -16,8 +16,8 @@ type ForgeCapabilities struct {
 	AutoMergeManager string `json:"autoMergeManager"`
 	// ChecksViaWebhook is true when the forge's check events arrive by webhook,
 	// so a pending run is polled only when no event came. False means a run's
-	// result must be polled for.
-	ChecksViaWebhook bool `json:"checksViaWebhook"`
+	// result must be polled for. Server-side only: the page never reads it.
+	ChecksViaWebhook bool `json:"-"`
 	// ServesRunningLog is true when a job's log can be read while it runs.
 	ServesRunningLog bool `json:"servesRunningLog"`
 	// ServerLogExcerpts is true when the failed-job excerpt is read from the
@@ -27,7 +27,9 @@ type ForgeCapabilities struct {
 	// it.
 	ApprovalGatedRuns bool `json:"approvalGatedRuns"`
 	// DependabotCommands is true when a "@dependabot" comment does anything.
-	DependabotCommands bool `json:"dependabotCommands"`
+	// Server-side only: the page reads a per-forge reason instead
+	// (ForgeHealth.dependabotCommandsBlocked).
+	DependabotCommands bool `json:"-"`
 	// AdvisorySource names where the repository advisories come from.
 	AdvisorySource string `json:"advisorySource"`
 	// AdvisorySourceLabel is the source's name as a person reads it
@@ -40,7 +42,8 @@ type ForgeCapabilities struct {
 	// ReportsRepoPermissions is true when the forge sends the signed-in user's
 	// permissions with each repo it lists, so a repo that arrives without them
 	// is the forge's omission and says nothing about the user's role. False
-	// when the dashboard finds out by trying the endpoint instead.
+	// when the dashboard finds out by trying the endpoint instead. Deprecated
+	// in the API: still sent while the page seeds a flag from it.
 	ReportsRepoPermissions bool `json:"reportsRepoPermissions"`
 	// StatusPageURL is the forge's public status page, or empty when it has none.
 	StatusPageURL string `json:"statusPageUrl"`

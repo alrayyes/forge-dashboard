@@ -4,11 +4,9 @@
     "forgejo": {
       "autoMergeHeldByApp": true,
       "autoMergeManager": "app",
-      "checksViaWebhook": false,
       "servesRunningLog": true,
       "serverLogExcerpts": true,
       "approvalGatedRuns": false,
-      "dependabotCommands": false,
       "advisorySource": "osv",
       "advisorySourceLabel": "OSV",
       "advisoryUnknownNeedsReason": true,
@@ -28,11 +26,9 @@
     "github": {
       "autoMergeHeldByApp": false,
       "autoMergeManager": "forge",
-      "checksViaWebhook": true,
       "servesRunningLog": false,
       "serverLogExcerpts": false,
       "approvalGatedRuns": true,
-      "dependabotCommands": true,
       "advisorySource": "dependabot",
       "advisorySourceLabel": "Dependabot",
       "advisoryUnknownNeedsReason": false,
