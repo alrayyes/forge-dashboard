@@ -3,6 +3,7 @@ package github_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -347,6 +348,10 @@ func TestFetch_RequiredStatusContextNotYetReported_IsPending(t *testing.T) {
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
 }
 
+// endlessGiveUp is where an "endless" list finally ends, so a missing cap fails
+// a test instead of hanging it.
+const endlessGiveUp = 50
+
 // partialRequiredServer is unreportedChecksServer for the cases it can't
 // express: protection that fails, and check runs spread over two pages.
 type partialRequiredServer struct {
@@ -354,7 +359,13 @@ type partialRequiredServer struct {
 	// protectionMissing answers GitHub's 404 for a branch with no classic rule.
 	protectionMissing atomic.Bool
 	// checkRunsFail answers the check-run lookup with a server error.
-	checkRunsFail   atomic.Bool
+	checkRunsFail atomic.Bool
+	// endlessRuns and endlessStatuses make that list answer with a next page
+	// for ever, counting the requests in runPages and statusPages.
+	endlessRuns     bool
+	endlessStatuses bool
+	runPages        atomic.Int32
+	statusPages     atomic.Int32
 	protectionCalls *atomic.Int32
 	protection      []string
 	rulesets        []string
@@ -412,6 +423,9 @@ func (p *partialRequiredServer) start(t *testing.T) *httptest.Server {
 	var base string
 	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", p.checkRunsHandler(t, &base))
 	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, _ *http.Request) {
+		if p.statusPages.Add(1) <= endlessGiveUp && p.endlessStatuses {
+			w.Header().Set("Link", `<`+base+`/repos/alrayyes/a/commits/cafef00d/status?page=2>; rel="next"`)
+		}
 		writeJSON(t, w, map[string]any{"state": "success", "statuses": []map[string]any{}})
 	})
 	srv := httptest.NewServer(mux)
@@ -472,12 +486,23 @@ func (p *partialRequiredServer) checkRunsHandler(t *testing.T, base *string) htt
 
 			return
 		}
+		if n := p.runPages.Add(1); p.endlessRuns {
+			if n > endlessGiveUp {
+				writeJSON(t, w, map[string]any{"total_count": 0, "check_runs": []map[string]any{}})
+
+				return
+			}
+			w.Header().Set("Link", `<`+*base+`/repos/alrayyes/a/commits/cafef00d/check-runs?page=2>; rel="next"`)
+			writeJSON(t, w, map[string]any{"total_count": 1, "check_runs": []map[string]any{completedRun("check")}})
+
+			return
+		}
 		page := 1
-		if r.URL.Query().Get("page") == "2" {
-			page = 2
+		if n, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil {
+			page = n
 		}
 		if page < len(p.pages) {
-			w.Header().Set("Link", `<`+*base+`/repos/alrayyes/a/commits/cafef00d/check-runs?page=`+string(rune('0'+page+1))+`>; rel="next"`)
+			w.Header().Set("Link", `<`+*base+`/repos/alrayyes/a/commits/cafef00d/check-runs?page=`+strconv.Itoa(page+1)+`>; rel="next"`)
 		}
 		runs := []map[string]any{}
 		for _, name := range p.pages[page-1] {

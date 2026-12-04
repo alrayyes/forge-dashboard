@@ -168,3 +168,6 @@ func (c *Client) RenderedBodyCountForTest() int {
 
 	return len(c.renderedBodies.entries)
 }
+
+// MaxReportedPages is the page cap of the required-check settle step.
+const MaxReportedPages = maxReportedPages
