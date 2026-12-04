@@ -368,6 +368,9 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
 
 ## GitHub App support
 
+For a start-to-finish walk-through with every setting in one list, see
+[Set up a GitHub App](github-app.md). This section is the reference.
+
 A personal access token's polling shares the account's rate-limit budget with
 anything else acting as that account. A GitHub App installation token draws from
 that installation's own independent budget instead, so this is worth setting up
