@@ -708,8 +708,7 @@ section.board {
 
 /* The forge filter doesn't correspond to one of .row's own grid columns
    (forge shows as a badge inside the repo cell, not a column of its
-   own), so it lives here rather than fighting the filter-row's grid for
-   space. */
+   own), so it lives here rather than fighting the row's grid for space. */
 .board-head-controls {
   display: flex;
   align-items: center;
