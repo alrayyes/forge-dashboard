@@ -213,12 +213,17 @@ export function bannerCopy(
     return i < 0 ? Number.MAX_SAFE_INTEGER : i;
   };
   const ordered = [...down].sort((a, b) => rank(a) - rank(b));
+  const local = sharedFailure?.looksLocal === true;
   const headline =
     ordered.length === 1
       ? headlineOf(ordered[0])
-      : `${joinLabels(ordered.map((f) => f.label))} are ${
-          ordered.every((f) => f.startupGap) ? 'starting up' : 'unreachable'
-        }.`;
+      : local && !ordered.every((f) => f.startupGap)
+        ? // The fault looks to be on this side, so the headline doesn't say the
+          // forges are down (#4977).
+          `${joinLabels(ordered.map((f) => f.label))} did not answer this server.`
+        : `${joinLabels(ordered.map((f) => f.label))} are ${
+            ordered.every((f) => f.startupGap) ? 'starting up' : 'unreachable'
+          }.`;
   // The oldest rows on screen are the ones to be careful with.
   const oldest = ordered
     .map((f) => f.staleSince)
@@ -233,7 +238,6 @@ export function bannerCopy(
   const details = ordered
     .map((f) => detailsOf(f, fmt))
     .filter((d): d is FailureDetails => !!d);
-  const local = sharedFailure?.looksLocal === true;
   const older = ordered
     .map((f) => olderOf(f, fmt))
     .filter((o): o is string => !!o);

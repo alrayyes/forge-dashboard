@@ -708,8 +708,7 @@ section.board {
 
 /* The forge filter doesn't correspond to one of .row's own grid columns
    (forge shows as a badge inside the repo cell, not a column of its
-   own), so it lives here rather than fighting the filter-row's grid for
-   space. */
+   own), so it lives here rather than fighting the row's grid for space. */
 .board-head-controls {
   display: flex;
   align-items: center;
@@ -1525,11 +1524,6 @@ section.board {
   background: var(--surface-sunken);
 }
 
-.filter-row {
-  padding: 10px 18px;
-  background: var(--surface-sunken);
-}
-
 .col-filter {
   width: 100%;
   font-family: inherit;
@@ -1542,8 +1536,7 @@ section.board {
   min-width: 0;
 }
 /* The edge of a field or dropdown is what identifies it, so it takes the
-   3:1 control border. The visually hidden radios and checkboxes inside
-   .forge-segmented share the class and keep the divider colour. */
+   3:1 control border. Radios and checkboxes keep the divider colour. */
 .col-filter:not([type="radio"], [type="checkbox"]) {
   border-color: var(--control-border);
 }
@@ -2028,71 +2021,6 @@ select.col-filter {
     background: GrayText;
     border: 1px solid GrayText;
   }
-}
-
-/* A segmented control, not tabs — it reshapes what's already on screen
-   rather than navigating anywhere, and stays fully visible at rest so the
-   active forge is never hidden behind a closed dropdown the way the old
-   <select> could be. Real radio inputs, visually hidden rather than
-   removed, so keyboard navigation, focus and screen-reader semantics come
-   from the browser instead of a hand-rolled role="radiogroup". */
-.forge-segmented {
-  display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  padding: 2px;
-  margin: 0;
-  gap: 2px;
-  flex: none;
-  /* A fieldset keeps its content's width as a floor; let it give way. */
-  min-width: 0;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.forge-segmented label {
-  position: relative;
-  display: inline-flex;
-}
-/* A forge nothing is on isn't offered (#1427), and with fewer than two the
-   whole group goes (#4273). */
-.forge-segmented[hidden],
-.forge-segmented label[hidden] {
-  display: none;
-}
-/* Covers the whole label rather than shrinking to 1x1px — a near-zero
-   size is its own trap for hit-testing (confirmed live: the containing
-   <fieldset> ended up as the actual click target instead of the input)
-   and for some assistive tech, which can treat a vanishingly small
-   target as not interactable at all. .filter-bar .forge-segmented,
-   not just .forge-segmented: these inputs also carry .col-filter for
-   the shared wiring loop, and .filter-bar .col-filter's own min-width
-   (two classes) otherwise outranks a single-class-plus-type selector on
-   specificity, ballooning each input past its own label and over its
-   neighbors' — confirmed live as exactly that: each input measuring
-   120px wide regardless of its label's real size. */
-.filter-bar .forge-segmented input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  min-width: 0;
-  opacity: 0;
-}
-.forge-segmented span {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.forge-segmented input:checked + span {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.forge-segmented input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .forge-badge {
@@ -2585,13 +2513,6 @@ select.col-filter {
 }
 .row-action-note-next {
   color: var(--ink-3);
-}
-/* A column-header hint. Not a control, so it needs no hit area; the text
-   carries the explanation for hover and for a screen reader. */
-.info-hint {
-  margin-left: 4px;
-  color: var(--ink-3);
-  cursor: help;
 }
 /* Close pull request: an outlined danger button with a glyph, so it can't be
    taken for the dialog's own plain Close. Outlined, not filled, so it stays
@@ -3816,17 +3737,6 @@ footer a.mono:focus-visible {
     align-items: flex-start;
     max-width: none;
     text-align: left;
-  }
-  .row.filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .row.filter-row .col-filter {
-    flex: 1 1 130px;
-  }
-  .row.filter-row .empty-cell {
-    display: none;
   }
 }
 
@@ -5360,9 +5270,7 @@ footer a[aria-current="page"] {
     .segment button,
     .release-head h2 a,
     .sort-button,
-    .repo-link,
-    .ignore-scope-select,
-    .data-table td.action button
+    .repo-link
   ) {
   box-sizing: border-box;
   min-height: var(--tap-floor);
@@ -5468,7 +5376,6 @@ footer a[aria-current="page"] {
       footer a,
       .release-head h2 a,
       .repo-link,
-      .data-table td.action button,
       .forge-health-detail summary,
       .pipeline-check-copy .pipeline-check-link,
       select,
