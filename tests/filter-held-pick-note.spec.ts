@@ -200,7 +200,7 @@ test.describe('seeded saved picks (#1620)', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await seed(page, { author: 'a'.repeat(300) });
+    await seed(page, { author: `github:${'a'.repeat(300)}` });
     await open(page, '/pull-requests.html');
     await expect(prRows(page)).toHaveCount(2);
 
@@ -220,7 +220,7 @@ test.describe('seeded saved picks (#1620)', () => {
   test('after a Clear, focus moves to the next Clear button, then to the note', async ({
     page,
   }) => {
-    await seed(page, { author: 'ryan', label: 'bug' });
+    await seed(page, { author: 'github:ryan', label: 'bug' });
     await open(page, '/pull-requests.html');
     const clears = page.locator('#held-picks .held-pick-clear');
     await expect(clears).toHaveCount(2);
@@ -278,15 +278,13 @@ test.describe('seeded saved picks (#1620)', () => {
     test(`a held author survives ${name} changing in the cookie and on the server`, async ({
       page,
     }) => {
-      await seed(page, { author: 'ryan' });
+      await seed(page, { author: 'github:ryan' });
       await open(page, '/pull-requests.html');
       await expect(prRows(page)).toHaveCount(2);
       await expect(
         page
           .locator('#held-picks')
-          .getByText(
-            'Saved author "ryan" has no forge and is not on this page.',
-          ),
+          .getByText('Saved author "ryan" is not on this page.'),
       ).toBeVisible();
 
       await change(page);
@@ -294,10 +292,10 @@ test.describe('seeded saved picks (#1620)', () => {
       await expect
         .poll(async () => (await serverCopy(page))[group]?.[key])
         .toBe(value);
-      expect((await serverCopy(page)).shared?.author).toBe('ryan');
+      expect((await serverCopy(page)).shared?.author).toBe('github:ryan');
       const cookie = await cookieCopy(page);
       expect(cookie[group]?.[key]).toBe(value);
-      expect(cookie.shared?.author).toBe('ryan');
+      expect(cookie.shared?.author).toBe('github:ryan');
     });
   }
 });

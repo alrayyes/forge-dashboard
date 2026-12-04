@@ -77,9 +77,7 @@ async function open(
     );
   }
   await page.goto('/pull-requests.html');
-  await expect(page.locator('#pr-rows > .row')).toHaveCount(
-    state ? 2 : prs.length,
-  );
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(prs.length);
 }
 
 const rows = (page: Page) => page.locator('#pr-rows > .row');
@@ -159,18 +157,18 @@ test.describe('pill groups combine (#3734)', () => {
       ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('a saved pr.quick moves to its group key once', async ({ page }) => {
+  test('a saved pr.quick is ignored, not moved to a group', async ({
+    page,
+  }) => {
     await open(page, 1280, { pr: { quick: 'failing' } });
     await expect(quickPill(page, 'Failing')).toHaveAttribute(
       'aria-pressed',
+      'false',
+    );
+    await expect(quickPill(page, 'All', 'ci')).toHaveAttribute(
+      'aria-pressed',
       'true',
     );
-    await expect
-      .poll(async () => {
-        const resp = await page.request.get('/api/v1/settings/filter-state');
-        return (await resp.json())?.pr?.ci;
-      })
-      .toBeDefined();
   });
 
   for (const width of [360, 390, 820, 1280]) {

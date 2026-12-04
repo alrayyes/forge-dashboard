@@ -113,21 +113,14 @@ test('the author panel has no accessibility violations with forge groups', async
   expect(results.violations).toEqual([]);
 });
 
-// An author pick saved by the release before this one is the bare login. It
-// reads as every forge's choice with that whole login (any case) and is saved
-// again in the new form.
+// An author pick saved by an older release is the bare login. It is no longer
+// rewritten into the forge-qualified choices (#5182): it reads as no pick.
 test.describe('an author saved as a bare login by an earlier release', () => {
-  const cookieShared = async (page: Page) => {
-    const c = (await page.context().cookies()).find(
-      (x) => x.name === 'forge-board-filters',
-    );
-    return c ? (JSON.parse(decodeURIComponent(c.value)).shared ?? {}) : {};
-  };
   const serverShared = async (page: Page) =>
     (await (await page.request.get('/api/v1/settings/filter-state')).json())
       ?.shared ?? {};
 
-  test('in the cookie is read as that login on each forge and saved qualified', async ({
+  test('in the cookie is ignored: every row shows and nothing is held', async ({
     page,
     baseURL,
   }) => {
@@ -146,99 +139,29 @@ test.describe('an author saved as a bare login by an earlier release', () => {
       },
     ]);
     await open(page);
-    await expect(rows(page)).toHaveCount(2);
-    expect(await pickedValues(page, 'author')).toEqual([
-      'forgejo:sam',
-      'github:sam',
-    ]);
-    await expect(page.locator('#held-picks .held-pick')).toHaveCount(0);
-    await expect
-      .poll(async () => (await cookieShared(page)).author)
-      .toBe('forgejo:sam\ngithub:sam');
-    await expect
-      .poll(async () => (await serverShared(page)).author)
-      .toBe('forgejo:sam\ngithub:sam');
-  });
-
-  test('in the server copy is read as that login on each forge and saved qualified', async ({
-    page,
-  }) => {
-    await page.request.put('/api/v1/settings/filter-state', {
-      data: { shared: { author: 'sam' }, pr: {}, issue: {}, view: {} },
-    });
-    await open(page);
-    await expect(rows(page)).toHaveCount(2);
-    expect(await pickedValues(page, 'author')).toEqual([
-      'forgejo:sam',
-      'github:sam',
-    ]);
-    await expect
-      .poll(async () => (await serverShared(page)).author)
-      .toBe('forgejo:sam\ngithub:sam');
-    await expect
-      .poll(async () => (await cookieShared(page)).author)
-      .toBe('forgejo:sam\ngithub:sam');
-  });
-
-  test('on no forge here is set aside, named as having no forge and kept saved', async ({
-    page,
-  }) => {
-    await page.request.put('/api/v1/settings/filter-state', {
-      data: { shared: { author: 'ghost' }, pr: {}, issue: {}, view: {} },
-    });
-    await open(page);
     await expect(rows(page)).toHaveCount(3);
-    await expect(
-      page
-        .locator('#held-picks')
-        .getByText(
-          'Saved author "ghost" has no forge and is not on this page.',
-        ),
-    ).toBeVisible();
     expect(await pickedValues(page, 'author')).toEqual([]);
-    expect((await serverShared(page)).author).toBe('ghost');
+    await expect(page.locator('#held-picks .held-pick')).toHaveCount(0);
   });
 
-  // 19 other authors and a bare `sam` that is two choices come to 21, one past
-  // the cap.
-  const MANY = [
-    ...Array.from({ length: 19 }, (_, i) =>
-      pr(10 + i, 'github', `user${i}`, 'acme/api'),
-    ),
-    ...PRS,
-  ];
-  const picks = Array.from({ length: 19 }, (_, i) => `github:user${i}`);
-
-  test('past the 20-value cap says how many choices were left out', async ({
+  test('in the server copy is ignored, and a forge-qualified pick beside it stays', async ({
     page,
   }) => {
     await page.request.put('/api/v1/settings/filter-state', {
       data: {
-        shared: { author: [...picks, 'sam'].join('\n') },
+        shared: { author: 'sam\ngithub:kim' },
         pr: {},
         issue: {},
         view: {},
       },
     });
-    await open(page, MANY);
-    await expect(page.locator('#feedback-toasts')).toContainText(
-      'Your author filter expanded to more choices than fit, so 1 was left out.',
-    );
-    expect(await pickedValues(page, 'author')).toHaveLength(20);
-    const results = await new AxeBuilder({ page })
-      .include('#feedback-toasts')
-      .analyze();
-    expect(results.violations).toEqual([]);
-  });
-
-  test('within the cap says nothing', async ({ page }) => {
-    await page.request.put('/api/v1/settings/filter-state', {
-      data: { shared: { author: 'sam' }, pr: {}, issue: {}, view: {} },
-    });
-    await open(page, MANY);
-    await expect.poll(async () => pickedValues(page, 'author')).toHaveLength(2);
-    await expect(page.locator('#feedback-toasts')).not.toContainText(
-      'more choices than fit',
-    );
+    await open(page);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText('Pull request 3');
+    expect(await pickedValues(page, 'author')).toEqual(['github:kim']);
+    await expect(page.locator('#held-picks .held-pick')).toHaveCount(0);
+    // The page did not rewrite it: the server copy is untouched until the
+    // reader changes a filter.
+    expect((await serverShared(page)).author).toBe('sam\ngithub:kim');
   });
 });
