@@ -98,7 +98,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 // addPush records a push to a branch, and nothing for one to a tag.
 func (p *webhookBody) addPush(c *dashboard.RepoChange) {
 	if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
-		addFact(c, dashboard.FactPush, branch, "")
+		c.Facts = append(c.Facts, dashboard.PushFact(dashboard.ForgeGitHub, c.Repo, branch, p.Before, p.After))
 	}
 }
 

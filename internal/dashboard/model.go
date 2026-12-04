@@ -448,6 +448,11 @@ type PullRequest struct {
 	// merge. Set only while AutoMergeEnabled is true, and empty (omitted)
 	// when the holder isn't known, so a client must not guess it.
 	AutoMergeHeldBy AutoMergeHolder `json:"autoMergeHeldBy,omitempty"`
+	// AutoMergeManager says who manages auto-merge on this pull request, armed
+	// or not: this app (it stores the intent and merges) or the forge (its own
+	// auto-merge). Empty (omitted) for a forge this build has no answer for, so
+	// a client must not guess it or read it as "unavailable".
+	AutoMergeManager AutoMergeHolder `json:"autoMergeManager,omitempty"`
 	// BaseRequiresUpToDate is whether the base branch's protection requires a
 	// pull request to be up to date before it merges (GitHub branch protection
 	// "strict", Forgejo "block_on_outdated_branch", #3428). It is a fact about
@@ -658,6 +663,10 @@ type ForgeHealth struct {
 	// (no webhook path configured).
 	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
 	RateLimitREST    *RateLimit `json:"rateLimitREST,omitempty"`
+	// RateLimits is the same two budgets as a named list. It is never set by
+	// hand: MarshalJSON fills it from the two fields above, so it is only
+	// here to put it in the tool schemas.
+	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
 	// DependabotCommandsBlocked, when non-empty, is why a "@dependabot"
 	// comment sent through this forge's credential would be refused
 	// (#666): Dependabot ignores GitHub Apps. The frontend locks the

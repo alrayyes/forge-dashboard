@@ -45,20 +45,34 @@ One Go binary serves all of it. `web/` builds to static files that
   advisories come from, its status page, its rate-limit model, how it spells an
   issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
   set, `none` when it has no tone, `unknown` when the server has no answer),
+  its brand mark (`brandMark`: a logo slug, null when it has none),
   and (server-side only, not in the API) how its bot logins are spelled and
   which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it. `Forge.Valid()` and `dashboard.Forges()` answer from this table
+  from it, and the mark the same way. `Forge.Valid()` and
+  `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
+  The request budgets are also answered per forge: each forge's health carries
+  `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
+  remaining, reset time and the forge's help link, worked out by
+  `dashboard.RateLimitBudgets` when the health is marshalled, so a client
+  needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
+  deprecated, until the page stops reading them.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
   no excerpt, `excerptUrl` on each check.
+  Likewise a pull request found by its bare number carries its own `url` in
+  the issue details (`dashboard.PullRequestURL`, from the forge's path
+  segment), so a client builds no address; it is left out when the board holds
+  nothing to say where the forge's web UI lives. Image hosts and the signed
+  attachment prefix are not moved yet: the page still reads them, and the
+  server's image checks stay as they are.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -73,6 +87,12 @@ One Go binary serves all of it. `web/` builds to static files that
   also sends one for a release, an advisory alert, a branch rule, a ruleset and
   a repository change: each names the rows it reaches and shows nothing, and the
   refetch still happens.
+  Both also translate a push into a fact that names the commit the branch now
+  points at. It sets no row: the tip is remembered, and compared with the next
+  complete read that began after it, with every agreement and difference
+  counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
+  until that record has proven it, and the fetch a push causes happens as
+  before.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
   A GitHub `check_run` delivery also gives a `CheckFact`
@@ -119,6 +139,10 @@ One Go binary serves all of it. `web/` builds to static files that
   focus goes back to. The dialog catches a plain click on an embedded image
   (`imageOpener` in `image-viewer.ts` says which link counts) and calls its
   `show`, and calls its `close` when it closes itself.
+  The header is the second: `DetailsHeader.svelte` words the forge, repository,
+  number, title, status and filer from what the dialog hands it, adopts the
+  row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
+  Close button. The dialog still decides the state word and the byline.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -477,7 +501,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
   that arrives late (`syncDraftsPreference`) and the redraw on a time zone
   change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments.
+  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  focuses the title search (`focusTitleSearchOnSlash`); it takes the document
+  and the box, and returns what removes the listener.
 
 ### Which hosts a log download may reach
 

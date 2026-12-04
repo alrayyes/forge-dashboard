@@ -147,7 +147,7 @@ Most deliveries refresh the repository they name. These are answered and fetch
 nothing, because nothing on the board can have changed:
 
 - a push of a tag, or to a branch that isn't the default branch and isn't any
-  listed pull request's head or base (GitHub; a Forgejo push always refreshes);
+  listed pull request's head or base;
 - a draft or pre-release release, unless it's the release the row shows;
 - a Dependabot alert's assignees changing;
 - a ruleset for tags, pushes or repositories;
