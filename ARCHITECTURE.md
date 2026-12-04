@@ -111,6 +111,11 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
   until that record has proven it, and the fetch a push causes happens as
   before.
+  A check fact for a commit no row has yet is held, for a day at most and at
+  most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
+  aren't stored would otherwise grow the list until the next full read. Past
+  the cap the oldest goes, which costs only a shortcut, since a full read names
+  the commit's row itself. Holding one copies nothing already held.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
   A GitHub `check_run` delivery also gives a `CheckFact`
