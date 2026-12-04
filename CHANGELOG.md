@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.160.0](https://github.com/alrayyes/forge-dashboard/compare/v9.159.0...v9.160.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send whether a check's log is available ([#5712](https://github.com/alrayyes/forge-dashboard/issues/5712)) ([f5a363b](https://github.com/alrayyes/forge-dashboard/commit/f5a363bd5ac709c1d284529657e2e130e6b3a793))
+
 ## [9.159.0](https://github.com/alrayyes/forge-dashboard/compare/v9.158.0...v9.159.0) (2026-12-04)
 
 
