@@ -1,9 +1,9 @@
 // The one entry to the filters feature. It exports the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
-// quick filter pills with their groups, labels and setPill, the
-// SharedFilterState type, what a set of filters lets through, the choices the
-// bar offers, and what the filters remember: the cookie, the saved copy, the
-// held picks and the touched keys (#5182).
+// title search, the quick filter pills with their groups, labels and setPill,
+// the SharedFilterState type, what a set of filters lets through, the choices
+// the bar offers, and what the filters remember: the cookie, the saved copy,
+// the held picks and the touched keys (#5182).
 
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
@@ -97,6 +97,7 @@ export {
   setPill,
 } from './pill-groups.js';
 export type { SharedFilterState } from './shared-filter-state.js';
+export { default as TitleSearch } from './TitleSearch.svelte';
 export {
   compileTitleRule,
   MAX_TITLE_REGEX_LENGTH,
