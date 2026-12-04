@@ -309,7 +309,9 @@ the dashboard response. `signals` lists what points at this server's side:
 It says "looks": a shared timeout can still be a network path outside the host.
 Like `fault`, it is read from the classified failure, never from error text.
 When `looksLocal` is true the unreachable banner says the problem looks to be on
-this side rather than at the forges, and lists the signals under **Details**.
+this side rather than at the forges, lists the signals under **Details**, and,
+with more than one forge down, heads with "did not answer this server" instead
+of "are unreachable".
 Without it, or when it is false, the banner says nothing extra.
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows

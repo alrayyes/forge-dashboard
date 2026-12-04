@@ -206,6 +206,7 @@ const singleUserSpecs = [
   '**/unreachable-incident.spec.ts',
   '**/unreachable-stream-fresh.spec.ts',
   '**/upstream-error-banner.spec.ts',
+  '**/shared-failure-banner.spec.ts',
   '**/update-branch-request.spec.ts',
   '**/wait-chip.spec.ts',
   '**/armed-behind-status.spec.ts',
