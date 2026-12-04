@@ -67,6 +67,7 @@ const issue = {
 type Served = {
   state: 'open' | 'closed' | 'merged';
   author: { login: string; avatarUrl: string; url: string } | null;
+  url?: string;
 };
 const author = {
   login: 'octo-author',
@@ -123,6 +124,7 @@ async function open(
             title: 'Add structured logging to the sync loop',
             state: served.state,
             author: served.author,
+            ...(served.url ? { url: served.url } : {}),
           },
         }),
       });
@@ -283,6 +285,30 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       dialog.locator('.details-author').getByRole('link'),
     ).toHaveAttribute('href', 'https://github.com/octo-author');
     await expect(dialog).not.toContainText('Pull request #4177');
+  });
+
+  // The server sends the pull request's own address, so the page builds none.
+  test('links to the address the server sent', async ({ page }) => {
+    const url = 'https://git.example/o/r/merge_requests/4177';
+    served = { state: 'open', author, url };
+    await open(page, 'issues', 'Fixed by #4177');
+    await issueDialog(page).getByRole('link', { name: '#4177' }).click();
+
+    await expect(
+      prDialog(page).locator(`a[href="${url}"]`).first(),
+    ).toBeVisible();
+  });
+
+  test('keeps the issue address when the server sent none', async ({
+    page,
+  }) => {
+    await open(page, 'issues', 'Fixed by #4177');
+    await issueDialog(page).getByRole('link', { name: '#4177' }).click();
+
+    await expect(prDialog(page)).toContainText('The linked change.');
+    await expect(
+      prDialog(page).locator('a[href$="/issues/4177"]').first(),
+    ).toBeVisible();
   });
 
   // The chip is the Passed pill's shape in a purple of its own (#4406). The
