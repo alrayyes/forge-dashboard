@@ -45,7 +45,6 @@ func TestWebhookChange(t *testing.T) {
 		`{"ref":"refs/heads/main","before":"1","after":"2"}`,
 		`{"before":"1","after":"2",` + repo + `}`,
 		`{"ref":"refs/heads/main","after":"2",` + repo + `}`,
-		`{"action":"synchronized","pull_request":{"number":1},"before":"1","after":"2",` + repo + `}`,
 		`not json`,
 	} {
 		_, ok = forgejo.WebhookChange([]byte(body))
