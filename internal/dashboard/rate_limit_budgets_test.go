@@ -1,0 +1,56 @@
+package dashboard_test
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRateLimitBudgets_ListEachReportedBudgetByName(t *testing.T) {
+	t.Parallel()
+
+	reset := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	gql := &dashboard.RateLimit{Limit: 5000, Remaining: 4000, ResetsAt: reset, Cost: 1}
+	rest := &dashboard.RateLimit{Limit: 5000, Remaining: 10, ResetsAt: reset}
+	caps, _ := dashboard.CapabilitiesOf(dashboard.ForgeGitHub)
+
+	got := dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, RateLimitGraphQL: gql, RateLimitREST: rest})
+	assert.Equal(t, []dashboard.RateLimitBudget{
+		{Name: dashboard.BudgetGraphQL, Limit: 5000, Remaining: 4000, ResetsAt: reset, HelpURL: caps.RateLimitDocsURL},
+		{Name: dashboard.BudgetREST, Limit: 5000, Remaining: 10, ResetsAt: reset, HelpURL: caps.RateLimitDocsURL},
+	}, got)
+}
+
+func TestRateLimitBudgets_OneBudgetForAForgeWithOne(t *testing.T) {
+	t.Parallel()
+
+	rest := &dashboard.RateLimit{Limit: 100, Remaining: 5, ResetsAt: time.Unix(0, 0).UTC()}
+	got := dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, RateLimitREST: rest})
+	require.Len(t, got, 1)
+	assert.Equal(t, dashboard.BudgetREST, got[0].Name)
+	assert.Empty(t, got[0].HelpURL)
+}
+
+func TestRateLimitBudgets_NoneWhenNoneReported(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
+}
+
+func TestForgeHealth_SendsTheBudgetListAndKeepsTheOldFields(t *testing.T) {
+	t.Parallel()
+
+	rest := &dashboard.RateLimit{Limit: 100, Remaining: 5, ResetsAt: time.Unix(0, 0).UTC()}
+	b, err := json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, RateLimitREST: rest})
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"rateLimits":[{"name":"rest","limit":100,"remaining":5`)
+	assert.Contains(t, string(b), `"rateLimitREST":{`)
+
+	b, err = json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo})
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), "rateLimits")
+}

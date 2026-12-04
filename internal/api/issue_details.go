@@ -49,12 +49,16 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))
-		if pr := details.PullRequest; pr != nil && pr.Author != nil {
-			linked := *pr.Author
-			linked.URL = dashboard.ProfileURL(dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), linked.Login)
+		base := boardWebBase(deps, dashboard.Forge(forge), fullName)
+		linkCommenters(details.Comments, dashboard.Forge(forge), base)
+		if pr := details.PullRequest; pr != nil {
 			copied := *pr
-			copied.Author = &linked
+			if pr.Author != nil {
+				linked := *pr.Author
+				linked.URL = dashboard.ProfileURL(dashboard.Forge(forge), base, linked.Login)
+				copied.Author = &linked
+			}
+			copied.URL = dashboard.PullRequestURL(dashboard.Forge(forge), base, fullName, number)
 			details.PullRequest = &copied
 		}
 		details.References = withPageURLs(details.References)

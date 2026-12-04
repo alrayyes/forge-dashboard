@@ -387,3 +387,48 @@ func TestStore_AFailedSignInElsewhere_KeepsTheChoices(t *testing.T) {
 
 	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
 }
+
+// The trigger sits on the last table the delete reaches, so every table before
+// it has already been emptied inside the transaction when the save fails. A
+// trigger on the settings row would fire before any delete runs, and the test
+// would pass with the delete gone.
+func TestStore_AFailedSaveOfAnotherInstance_RollsBackTheDeletesAndTheAddress(t *testing.T) {
+	t.Parallel()
+	store, db := linkedWithChoices(t)
+	_, err := db.ExecContext(t.Context(),
+		`CREATE TRIGGER refuse_last_delete BEFORE DELETE ON webhook_deliveries BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	require.NoError(t, err)
+
+	require.Error(t, store.Set(t.Context(), forgejoAt(instanceB)))
+
+	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
+	assert.Equal(t, allChoices(1), choicesHeld(t, store, "github"))
+	saved, err := store.SavedForgejoInstance(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, instanceA, saved)
+	owner, stored, err := store.ForgejoChoices(t.Context())
+	require.NoError(t, err)
+	assert.True(t, stored)
+	assert.Equal(t, instanceA, owner)
+}
+
+// A refresh rewrites the token pair and nothing else, so the choices and the
+// instance they are keyed to stay as they were.
+func TestStore_AnOAuthTokenRefresh_KeepsTheChoicesAndTheirInstance(t *testing.T) {
+	t.Parallel()
+	store, _ := linkedWithChoices(t)
+	refreshed := sampleToken()
+	refreshed.AccessToken, refreshed.RefreshToken = "access-secret-2", "refresh-secret-2"
+
+	require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", instanceA, refreshed))
+
+	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
+	assert.Equal(t, allChoices(1), choicesHeld(t, store, "github"))
+	owner, stored, err := store.ForgejoChoices(t.Context())
+	require.NoError(t, err)
+	assert.True(t, stored)
+	assert.Equal(t, instanceA, owner)
+	_, got, err := store.OAuthToken(t.Context(), "forgejo")
+	require.NoError(t, err)
+	assert.Equal(t, "refresh-secret-2", got.RefreshToken)
+}
