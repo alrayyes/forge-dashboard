@@ -389,6 +389,7 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
@@ -4701,33 +4702,15 @@
       applyConfirmPause();
     });
 
-    // A click anywhere but the armed group disarms it. Watched in the
-    // capture phase, so a handler that stops propagation can't hide it, and
-    // acted on after the click has been dispatched: redrawing the row
-    // before the target's own handler ran would swallow that click.
-    document.addEventListener(
-      "click",
-      (e) => {
-        const armKey = confirmArm.armedKey();
-        if (!armKey || inArmedGroup(e.target)) return;
-        // The second click of a double-click on Merge or Close lands where
-        // the row has just shifted to: the CI pill, say. It isn't a decision
-        // to leave, so it neither disarms nor reaches what it landed on
-        // (#1286).
-        if (confirmArm.guardActive(armKey) && e.detail !== 1) {
-          e.stopPropagation();
-          e.preventDefault();
-          return;
-        }
-        setTimeout(() => confirmArm.disarm("outside", armKey), 0);
+    dismissHandlers.dismissArmedConfirm(document, {
+      armedKey: () => confirmArm.armedKey(),
+      guardActive: (key) => confirmArm.guardActive(key),
+      disarm: (reason, key) => confirmArm.disarm(reason, key),
+      inArmedGroup,
+      modalDialogOpen,
+      defer: (fn) => {
+        setTimeout(fn, 0);
       },
-      true,
-    );
-
-    // Escape on an armed Close ends the confirm.
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || modalDialogOpen()) return;
-      if (confirmArm.disarm("escape")) e.stopImmediatePropagation();
     });
 
     // A row's controls are built anew on every render, so the group is
@@ -5453,16 +5436,9 @@
         document.getElementById(`recreate-arm-${domSafeId(key)}`)?.focus();
     }
 
-    document.addEventListener("click", (e) => {
-      if (botMenuOpen === null) return;
-      if (e.target instanceof Element && e.target.closest(".split-button"))
-        return;
-      closeBotMenu(false);
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || botMenuOpen === null) return;
-      e.stopImmediatePropagation();
-      closeBotMenu(true);
+    dismissHandlers.dismissBotMenu(document, {
+      isOpen: () => botMenuOpen !== null,
+      close: closeBotMenu,
     });
 
     // The row's Dependabot control, as plain values: the row draws it

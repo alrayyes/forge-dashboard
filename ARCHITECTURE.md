@@ -506,6 +506,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
+  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  does something else: the Recreate menu (`dismissBotMenu`) and an armed
+  confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
+  take the document and the page's functions, and return what removes the
+  listeners.
 
 ### Which hosts a log download may reach
 
