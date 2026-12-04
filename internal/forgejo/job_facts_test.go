@@ -629,3 +629,37 @@ func TestListChecks_ARouteThatAnswersAgainIsReadForEveryJob(t *testing.T) {
 
 	assert.Equal(t, 6, timed(checks), "one answer shows the route is there, so the rest are read")
 }
+
+// Only a 404 says the one-job route may be missing. Another failure says
+// nothing of the route, so it must not make lists probe.
+func TestListChecks_OnlyA404MakesListsAskOneJobAtATime(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusForbidden, http.StatusInternalServerError} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			t.Parallel()
+
+			f := finishedForgejoJobs(6, "success")
+			f.singleStatus = status
+			client := f.client(t)
+
+			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+			require.NoError(t, err)
+
+			assert.Len(t, checks, 6)
+			if status == http.StatusInternalServerError {
+				assert.Len(t, f.readsSeen(), 6, "every job is still read")
+			} else {
+				assert.NotEmpty(t, f.readsSeen())
+			}
+			f.mu.Lock()
+			f.singleStatus = 0
+			f.mu.Unlock()
+			now := time.Now()
+			forgejo.SetJobTimeClock(client, func() time.Time { return now.Add(2 * time.Minute) })
+			checks, err = client.ListChecks(t.Context(), "alrayyes", "a", 5)
+			require.NoError(t, err)
+			assert.Equal(t, 6, timed(checks), "the route was never thought missing")
+		})
+	}
+}
