@@ -218,9 +218,9 @@ grant can't be revoked then and the log says to do it by hand. Saving the same
 App ID again keeps the sign-in and installations, and so does removing a saved
 app when the server's variables describe the same App ID. A saved app that
 can't be opened with the current `ENCRYPTION_KEY` changes nothing at start-up,
-so a key that is missing for now doesn't cost the sign-in. A database from
-before the board recorded which App a sign-in belongs to keeps it at the first
-start, since the board can't tell.
+so a key that is missing for now doesn't cost the sign-in. The first start on a
+database from before the board recorded the App ID keeps the sign-in, since the
+board can't tell whether it is the old one.
 
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.
