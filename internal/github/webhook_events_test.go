@@ -71,12 +71,14 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
-		changed      = "refetched pullRequestChanged"
-		closed       = "refetched pullRequestClosed,pullRequestMerged"
-		reopened     = "refetched pullRequestReopened"
+		changed      = "translated pullRequestChanged"
+		closed       = "translated pullRequestClosed,pullRequestMerged"
+		reopened     = "translated pullRequestReopened"
 		review       = "refetched review"
 		comment      = "refetched comment"
-		issue        = "refetched issueChanged"
+		issue        = "translated issueChanged"
+		issueClosed  = "translated issueClosed"
+		issueOpened  = "translated issueReopened"
 		check        = "refetched check"
 		run          = "translated check,push"
 		ignored      = "ignored"
@@ -124,8 +126,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issue_comment.pinned":                  comment,
 		"issue_comment.unpinned":                comment,
 		"issues.assigned":                       issue,
-		"issues.closed":                         issue,
-		"issues.deleted":                        issue,
+		"issues.closed":                         issueClosed,
+		"issues.deleted":                        issueClosed,
 		"issues.demilestoned":                   issue,
 		"issues.edited":                         issue,
 		"issues.field_added":                    issue,
@@ -135,9 +137,9 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.milestoned":                     issue,
 		"issues.opened":                         issue,
 		"issues.pinned":                         issue,
-		"issues.reopened":                       issue,
+		"issues.reopened":                       issueOpened,
 		"issues.status_changed":                 issue,
-		"issues.transferred":                    issue,
+		"issues.transferred":                    issueClosed,
 		"issues.typed":                          issue,
 		"issues.unassigned":                     issue,
 		"issues.unlabeled":                      issue,
@@ -203,6 +205,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 func sampleBody(event, action string) string {
 	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
 	subject := map[string]string{
+		"pull_request":           `"pull_request":{"number":1,"merged":false}`,
+		"issues":                 `"issue":{"number":1}`,
 		"push":                   `"ref":"refs/heads/main","before":"a","after":"b"`,
 		"release":                `"release":{"tag_name":"v1"}`,
 		"dependabot_alert":       `"alert":{"security_advisory":{}}`,
