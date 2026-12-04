@@ -5,8 +5,7 @@ import { test } from './server-fixture';
 
 // The "Depends on #N..." note of a stacked pull request lived in the narrow
 // title track, so it broke into lines of three or four words and the row grew
-// tall. It now reads at a measure of its own, and the Stack chip and its
-// one-line summary share a line.
+// tall. It now reads at a measure of its own.
 // https://github.com/alrayyes/forge-dashboard/issues/4775
 
 let clock = Date.now();
@@ -265,19 +264,6 @@ for (const width of [1280, 390]) {
         });
       expect(m.width).toBeGreaterThanOrEqual(m.ch28);
       expect(m.lines).toBeLessThanOrEqual(4);
-    });
-
-    test('the Stack chip and its summary sit on one line', async ({ page }) => {
-      await open(page, width);
-      for (const n of [838, 839]) {
-        const row = rowFor(page, n);
-        const chip = await row.locator('.stack-chip').boundingBox();
-        const wait = await row.locator('.stack-wait').boundingBox();
-        expect(chip && wait).toBeTruthy();
-        expect(
-          Math.abs(chip!.y + chip!.height / 2 - (wait!.y + wait!.height / 2)),
-        ).toBeLessThan(6);
-      }
     });
 
     test('the stack block is a chip line plus at most two note lines, and the base row is one note line taller than a plain one', async ({

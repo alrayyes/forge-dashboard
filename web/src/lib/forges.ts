@@ -119,31 +119,6 @@ export function rateLimitDocsUrlOf(forge: string | undefined): string {
   return (forge && ownOf(RATE_LIMIT_DOCS, forge)) || '';
 }
 
-// Each forge's path segment before a pull request's number, seeded and
-// overridden like the docs links. A forge nobody described has no entry.
-const SEED_PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  github: 'pull',
-  forgejo: 'pulls',
-};
-
-let PULL_REQUEST_SEGMENTS: Record<string, string> = {
-  ...SEED_PULL_REQUEST_SEGMENTS,
-};
-
-// The pull request's address for an issue's, which differ only by the segment
-// before the number. Unchanged for a forge nobody described, or an address
-// that is not an issue's.
-export function pullRequestUrlOf(
-  forge: string | undefined,
-  issueUrl: string,
-): string {
-  const segment = forge && ownOf(PULL_REQUEST_SEGMENTS, forge);
-
-  return segment
-    ? issueUrl.replace(/\/issues\/(\d+)$/, `/${segment}/$1`)
-    : issueUrl;
-}
-
 // The forges, in display order, that can do what flag names.
 export function forgesWhere(flag: ForgeFlag): string[] {
   return FORGE_IDS.filter((f) => forgeCan(f, flag));
@@ -159,19 +134,34 @@ export function forgeFlag(
 }
 
 // What a forge's advisories are, as a page needs it: where they come from, and
-// whether an unknown answer is worth saying only when the row names a reason.
-export type AdvisoryFacts = { source: string; unknownNeedsReason: boolean };
+// what the source is called, and whether an unknown answer is worth saying only
+// when the row names a reason. The label is empty when the server did not say:
+// that names no source, and says nothing about the forge's advisories.
+export type AdvisoryFacts = {
+  source: string;
+  label: string;
+  unknownNeedsReason: boolean;
+};
 
 // Seeded like the labels, and overridden by what the API sends. A forge in
 // neither has no entry, so a page says nothing about its advisories rather than
 // guessing they read like GitHub's.
 const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
-  github: { source: 'dependabot', unknownNeedsReason: false },
-  forgejo: { source: 'osv', unknownNeedsReason: true },
+  github: {
+    source: 'dependabot',
+    label: 'Dependabot',
+    unknownNeedsReason: false,
+  },
+  forgejo: { source: 'osv', label: 'OSV', unknownNeedsReason: true },
 };
 
 const ADVISORY_FACTS: Record<string, AdvisoryFacts> =
   structuredClone(SEED_ADVISORY_FACTS);
+
+// The advisory source's name as the server sent it, or '' when it didn't.
+export function advisorySourceLabelOf(forge: string): string {
+  return advisoryFactsOf(forge)?.label ?? '';
+}
 
 export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
   return ownOf(ADVISORY_FACTS, forge);
@@ -314,8 +304,6 @@ export function registerForgeCapabilities(
     if (model) setOwn(RATE_LIMIT_MODELS, f.forge, model);
     const docs = f.capabilities?.rateLimitDocsUrl;
     if (typeof docs === 'string') setOwn(RATE_LIMIT_DOCS, f.forge, docs);
-    const segment = f.capabilities?.pullRequestPathSegment;
-    if (segment) setOwn(PULL_REQUEST_SEGMENTS, f.forge, segment);
     const hosts = f.capabilities?.imageHosts;
     if (Array.isArray(hosts)) {
       const prefix = f.capabilities?.signedAttachmentPrefix;
@@ -328,6 +316,7 @@ export function registerForgeCapabilities(
     if (source) {
       setOwn(ADVISORY_FACTS, f.forge, {
         source,
+        label: f.capabilities?.advisorySourceLabel ?? '',
         unknownNeedsReason: f.capabilities?.advisoryUnknownNeedsReason ?? false,
       });
     }
@@ -343,7 +332,6 @@ export function resetForgeCapabilities() {
   BRAND_MARKS = { ...SEED_BRAND_MARKS };
   RATE_LIMIT_MODELS = { ...SEED_RATE_LIMIT_MODELS };
   RATE_LIMIT_DOCS = { ...SEED_RATE_LIMIT_DOCS };
-  PULL_REQUEST_SEGMENTS = { ...SEED_PULL_REQUEST_SEGMENTS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];

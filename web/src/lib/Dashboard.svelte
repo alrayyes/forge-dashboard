@@ -140,10 +140,7 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import {
-    appHoldsAutoMerge,
-    forgeHoldsArmed,
-  } from "#lib/auto-merge-adapter.js";
+  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -389,6 +386,7 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
@@ -458,6 +456,7 @@
         // Omitted means the server doesn't know, and the page doesn't guess
         // (#1596).
         autoMergeHeldBy?: "dashboard" | "forge";
+        autoMergeManager?: "dashboard" | "forge";
         checks?: CheckCounts;
         closesIssues?: ClosingIssue[];
         refsIssues?: ClosingIssue[];
@@ -1194,7 +1193,7 @@
       if (pr.autoMergeEnabled !== true) return null;
       // On Forgejo this app does the merging, not the forge, and the chip
       // says so in words (it has no GitHub-style setting to point at).
-      if (appHoldsAutoMerge(pr.forge))
+      if (pr.autoMergeManager === "dashboard")
         return {
           ...claimedChip("auto-merge", "Auto-merge on", pr),
           note: holderNote(pr),
@@ -1324,6 +1323,7 @@
             draft: pr.draft,
             forge: pr.forge,
             heldBy: pr.autoMergeHeldBy,
+            manager: pr.autoMergeManager,
             holds: {
               review: reviewDecisionOf(pr.review?.decision),
               pendingChecks: pr.pendingChecks,
@@ -4701,33 +4701,15 @@
       applyConfirmPause();
     });
 
-    // A click anywhere but the armed group disarms it. Watched in the
-    // capture phase, so a handler that stops propagation can't hide it, and
-    // acted on after the click has been dispatched: redrawing the row
-    // before the target's own handler ran would swallow that click.
-    document.addEventListener(
-      "click",
-      (e) => {
-        const armKey = confirmArm.armedKey();
-        if (!armKey || inArmedGroup(e.target)) return;
-        // The second click of a double-click on Merge or Close lands where
-        // the row has just shifted to: the CI pill, say. It isn't a decision
-        // to leave, so it neither disarms nor reaches what it landed on
-        // (#1286).
-        if (confirmArm.guardActive(armKey) && e.detail !== 1) {
-          e.stopPropagation();
-          e.preventDefault();
-          return;
-        }
-        setTimeout(() => confirmArm.disarm("outside", armKey), 0);
+    dismissHandlers.dismissArmedConfirm(document, {
+      armedKey: () => confirmArm.armedKey(),
+      guardActive: (key) => confirmArm.guardActive(key),
+      disarm: (reason, key) => confirmArm.disarm(reason, key),
+      inArmedGroup,
+      modalDialogOpen,
+      defer: (fn) => {
+        setTimeout(fn, 0);
       },
-      true,
-    );
-
-    // Escape on an armed Close ends the confirm.
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || modalDialogOpen()) return;
-      if (confirmArm.disarm("escape")) e.stopImmediatePropagation();
     });
 
     // A row's controls are built anew on every render, so the group is
@@ -5453,16 +5435,9 @@
         document.getElementById(`recreate-arm-${domSafeId(key)}`)?.focus();
     }
 
-    document.addEventListener("click", (e) => {
-      if (botMenuOpen === null) return;
-      if (e.target instanceof Element && e.target.closest(".split-button"))
-        return;
-      closeBotMenu(false);
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || botMenuOpen === null) return;
-      e.stopImmediatePropagation();
-      closeBotMenu(true);
+    dismissHandlers.dismissBotMenu(document, {
+      isOpen: () => botMenuOpen !== null,
+      close: closeBotMenu,
     });
 
     // The row's Dependabot control, as plain values: the row draws it

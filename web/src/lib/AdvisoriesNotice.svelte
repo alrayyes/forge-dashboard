@@ -3,7 +3,7 @@
   // at all: what it was, as far as the server knows, and the page that explains
   // how to fix it. The page decides when to show it; this says what it says.
   // The wording is keyed by the forge's advisory source, not by its name.
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { advisorySourceLabelOf, forgeLabelOf } from "#lib/forges.js";
   import {
     advisoryReasonNeedsGrant,
     advisoryReasonText,
@@ -23,6 +23,7 @@
 
   const words = $derived(advisoryWordsFor(forge));
   const label = $derived(forgeLabelOf(forge));
+  const sourceLabel = $derived(advisorySourceLabelOf(forge));
   // The permission steps, and the page that explains them, are said only when a
   // grant could fix it: no cause named, or one a grant fixes.
   const grantApplies = $derived(!reason || advisoryReasonNeedsGrant(reason));
@@ -37,7 +38,7 @@
     {#if reasonText}
       {reasonText}
     {:else}
-      {words.fallback(label)}
+      {words.fallback(label, sourceLabel)}
     {/if}
     {#if words.grantNote && grantApplies}
       {words.grantNote}

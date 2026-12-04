@@ -1,5 +1,42 @@
 # Changelog
 
+## [10.0.0](https://github.com/alrayyes/forge-dashboard/compare/v9.167.1...v10.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending checksViaWebhook and dependabotCommands ([#5766](https://github.com/alrayyes/forge-dashboard/issues/5766))
+
+### Features
+
+* **api:** stop sending checksViaWebhook and dependabotCommands ([#5766](https://github.com/alrayyes/forge-dashboard/issues/5766)) ([4c65f51](https://github.com/alrayyes/forge-dashboard/commit/4c65f51c9e58be89fc2b60645c8459e2fd40df4e))
+
+
+### Bug Fixes
+
+* **api:** name the approval wait tokens waiting, not_waiting, unknown ([#5770](https://github.com/alrayyes/forge-dashboard/issues/5770)) ([fe8ba12](https://github.com/alrayyes/forge-dashboard/commit/fe8ba126bbcbb56c6cb3fb8ba57977e9d1f6894d)), closes [#5756](https://github.com/alrayyes/forge-dashboard/issues/5756)
+
+## [9.167.1](https://github.com/alrayyes/forge-dashboard/compare/v9.167.0...v9.167.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** say a stacked pull request's dependency once and set stacks apart ([#5749](https://github.com/alrayyes/forge-dashboard/issues/5749)) ([756b248](https://github.com/alrayyes/forge-dashboard/commit/756b248e1008d027da656c976f435a82d6ea4a3e))
+
+## [9.167.0](https://github.com/alrayyes/forge-dashboard/compare/v9.166.0...v9.167.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's advisory source name in its capabilities ([#5724](https://github.com/alrayyes/forge-dashboard/issues/5724)) ([065fd50](https://github.com/alrayyes/forge-dashboard/commit/065fd50812655e5d259949a7e60e580f4a206472))
+
+## [9.166.0](https://github.com/alrayyes/forge-dashboard/compare/v9.165.0...v9.166.0) (2026-12-04)
+
+
+### Features
+
+* **web:** read a forge's brand mark from its capabilities ([#5750](https://github.com/alrayyes/forge-dashboard/issues/5750)) ([b9aea83](https://github.com/alrayyes/forge-dashboard/commit/b9aea8375c6f382d1e86f8ac95d9dbc8ca63125c))
+
 ## [9.165.0](https://github.com/alrayyes/forge-dashboard/compare/v9.164.0...v9.165.0) (2026-12-04)
 
 

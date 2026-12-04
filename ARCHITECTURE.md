@@ -42,17 +42,23 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
-  advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
-  set, `none` when it has no tone, `unknown` when the server has no answer),
-  its brand mark (`brandMark`: a logo slug, null when it has none),
-  and (server-side only, not in the API) how its bot logins are spelled and
-  which bot profile pages exist, so
+  advisories come from and what that source is called
+  (`advisorySourceLabel`), its status page, its rate-limit model, how it
+  spells an issue reference, its label, which badge tone it takes
+  (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
+  server has no answer), its brand mark (`brandMark`: a logo slug, null when
+  it has none), and `reportsRepoPermissions`, still sent but deprecated until
+  the page stops seeding a flag from it, and (server-side only, not in the
+  API) whether its check results arrive by webhook, whether a `@dependabot`
+  comment does anything, how its bot logins are spelled and which bot profile
+  pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
-  from it, and the mark the same way. `Forge.Valid()` and
+  from it, and the mark the same way. The advisory pages name the source
+  with `advisorySourceLabel` and compare it with no literal; an empty label
+  shows no name and is never read as no advisories. `Forge.Valid()` and
   `dashboard.Forges()` answer from this table
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
@@ -74,10 +80,11 @@ One Go binary serves all of it. `web/` builds to static files that
   attachment prefix are not moved yet: the page still reads them, and the
   server's image checks stay as they are.
 - **A pull request says whether a run waits for approval** as
-  `runAwaitingApproval` (`yes`, `no` or `unknown`, `dashboard.ApprovalWait`),
-  read from the forge's rollup for the head commit. `unknown` is sent when the
-  rollup was of an earlier commit or was not read, and is never `no`; Forgejo,
-  which has no held runs, says `no`. The page reads it, not a capability flag.
+  `runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`,
+  `dashboard.ApprovalWait`), read from the forge's rollup for the head
+  commit. `unknown` is sent when the rollup was of an earlier commit or was
+  not read, and is never `not_waiting`; Forgejo, which has no held runs, says
+  `not_waiting`. The page reads it, not a capability flag.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -521,6 +528,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
+  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  does something else: the Recreate menu (`dismissBotMenu`) and an armed
+  confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
+  take the document and the page's functions, and return what removes the
+  listeners.
 
 ### Which hosts a log download may reach
 

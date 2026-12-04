@@ -3,12 +3,11 @@
   "forges": {
     "forgejo": {
       "autoMergeHeldByApp": true,
-      "checksViaWebhook": false,
       "servesRunningLog": true,
       "serverLogExcerpts": true,
       "approvalGatedRuns": false,
-      "dependabotCommands": false,
       "advisorySource": "osv",
+      "advisorySourceLabel": "OSV",
       "advisoryUnknownNeedsReason": true,
       "reportsRepoPermissions": true,
       "statusPageUrl": "",
@@ -25,12 +24,11 @@
     },
     "github": {
       "autoMergeHeldByApp": false,
-      "checksViaWebhook": true,
       "servesRunningLog": false,
       "serverLogExcerpts": false,
       "approvalGatedRuns": true,
-      "dependabotCommands": true,
       "advisorySource": "dependabot",
+      "advisorySourceLabel": "Dependabot",
       "advisoryUnknownNeedsReason": false,
       "reportsRepoPermissions": false,
       "statusPageUrl": "https://www.githubstatus.com/",
