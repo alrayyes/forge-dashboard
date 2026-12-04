@@ -37,6 +37,9 @@ type CheckFact struct {
 	// delivery doesn't say, which counts as no attempt.
 	RunID   int64 `json:"runId,omitempty"`
 	Attempt int64 `json:"attempt,omitempty"`
+	// CheckID is the forge's own id for this one check. A rerun of a check that
+	// has no run, such as another app's, is a new check with a greater id.
+	CheckID int64 `json:"checkId,omitempty"`
 
 	Status     CheckStatus     `json:"status"`
 	Conclusion CheckConclusion `json:"conclusion,omitempty"`
@@ -64,11 +67,12 @@ func (s CheckStatus) rank() int {
 	}
 }
 
-// newer orders two facts of one key: a later attempt wins, then a state
-// further along, then, so that arrival order never matters, the greater word.
+// newer orders two facts of one run: a later attempt wins, then a later check
+// (a rerun of one with no run), then a state further along, then, so that arrival order never matters, the greater word.
 func (f CheckFact) newer(than CheckFact) bool {
 	return cmp.Or(
 		cmp.Compare(f.Attempt, than.Attempt),
+		cmp.Compare(f.CheckID, than.CheckID),
 		cmp.Compare(f.Status.rank(), than.Status.rank()),
 		cmp.Compare(f.Conclusion, than.Conclusion),
 		cmp.Compare(f.Status, than.Status),
@@ -167,6 +171,7 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	l.expire(at)
 	var found []CheckDisagreement
 	for _, c := range read {
 		f, ok := l.matching(forge, repo, commit, c, began)

@@ -66,6 +66,29 @@ func TestCheckLedger_LaterAttemptReplacesAndState_OnlyMovesForward(t *testing.T)
 	assert.Equal(t, CheckStatusQueued, got[0].Status, "the new attempt starts over")
 }
 
+func TestCheckLedger_ARerunOfACheckWithNoRunReplacesTheEarlierOne(t *testing.T) {
+	t.Parallel()
+
+	app := func(id int64, status CheckStatus, conclusion CheckConclusion) CheckFact {
+		return checkFact(func(f *CheckFact) {
+			f.Source, f.RunID, f.Attempt, f.CheckID, f.Status, f.Conclusion = "app:codecov", 0, 0, id, status, conclusion
+		})
+	}
+	first, rerun := app(1, CheckStatusCompleted, "failure"), app(2, CheckStatusQueued, "")
+
+	var a, b checkLedger
+	a.record(first, t0)
+	a.record(rerun, t0)
+	b.record(rerun, t0)
+	b.record(first, t0)
+	b.record(first, t0)
+	assert.Equal(t, a.facts(), b.facts(), "either order, once or twice")
+	got := a.facts()
+	require.Len(t, got, 1)
+	assert.EqualValues(t, 2, got[0].CheckID)
+	assert.Equal(t, CheckStatusQueued, got[0].Status, "the rerun starts over, behind the earlier failure")
+}
+
 func TestCheckLedger_KeepsOtherRunsSourcesAndEventsApart(t *testing.T) {
 	t.Parallel()
 
@@ -154,6 +177,18 @@ func TestCheckLedger_Compare(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestCheckLedger_CompareForgetsWhatIsADayOld(t *testing.T) {
+	t.Parallel()
+	var l checkLedger
+	ahead := checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" })
+	l.record(ahead, t0)
+	later := t0.Add(heldFactLife)
+
+	assert.Empty(t, l.compare(ahead.Forge, ahead.Repo, ahead.Commit, []Check{read(nil)}, later, later.Add(time.Second)),
+		"a fact a day old no longer counts, though nothing was recorded since")
+	assert.Empty(t, l.facts())
 }
 
 func TestCheckLedger_CompareSkipsWhatItCannotProve(t *testing.T) {

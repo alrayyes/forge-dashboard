@@ -58,6 +58,7 @@ func TestReadDelivery_CheckRunBecomesAForgeNeutralCheckFact(t *testing.T) {
 
 		require.Len(t, got.CheckFacts, 1)
 		assert.EqualValues(t, 3, got.CheckFacts[0].Attempt)
+		assert.Zero(t, got.CheckFacts[0].CheckID, "a run's attempts replace each other, so the id is not part of it")
 	})
 
 	t.Run("another app's check has no run", func(t *testing.T) {
@@ -70,6 +71,7 @@ func TestReadDelivery_CheckRunBecomesAForgeNeutralCheckFact(t *testing.T) {
 		f := got.CheckFacts[0]
 		assert.Equal(t, "app:codecov", f.Source)
 		assert.Zero(t, f.RunID)
+		assert.EqualValues(t, 77, f.CheckID, "a check with no run is told apart by its own id")
 		assert.Equal(t, dashboard.CheckStatusInProgress, f.Status)
 		assert.Empty(t, f.Conclusion)
 	})

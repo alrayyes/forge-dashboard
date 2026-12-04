@@ -18,6 +18,7 @@ import (
 func readCheckFacts(body []byte) []dashboard.CheckFact {
 	var p struct {
 		CheckRun *struct {
+			ID         int64  `json:"id"`
 			Name       string `json:"name"`
 			Status     string `json:"status"`
 			Conclusion string `json:"conclusion"`
@@ -41,7 +42,10 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 	}
 	runID, attempt := runAndAttemptOf(run.HTMLURL)
 	source := "workflow"
+	var checkID int64
 	if runID == 0 {
+		// No run to tell a rerun by: a rerun is a new check with its own id.
+		checkID = run.ID
 		if run.App == nil || run.App.Slug == "" {
 			return nil
 		}
@@ -50,7 +54,7 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 
 	return []dashboard.CheckFact{{
 		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, Commit: strings.ToLower(run.HeadSHA),
-		Source: source, Name: run.Name, RunID: runID, Attempt: attempt,
+		Source: source, Name: run.Name, RunID: runID, Attempt: attempt, CheckID: checkID,
 		Status: status, Conclusion: dashboard.CheckConclusion(run.Conclusion),
 	}}
 }
