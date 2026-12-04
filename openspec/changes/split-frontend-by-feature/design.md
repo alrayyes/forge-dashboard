@@ -268,7 +268,10 @@ Issues page's regex guard) goes first, since it needs nothing else in the file.
 The stable-row order and diff (`data/stable-rows.ts`) go next. They sit in
 `data/` rather than the feature folder because the row holds and the rows
 feature use them too, and the layer rules keep those out of a feature.
-`filters.ts` re-exports what moved, so callers and tests keep their imports.
+The row's filter fields (`data/filterable-item.ts`) and what the quick filters,
+the auto-merge and refs choices and the Blocked chip read from them
+(`data/row-matching.ts`) follow, for the same reason: the row chips and the row
+actions use them. `filters.ts` re-exports what moved, so callers and tests keep their imports.
 
 ### Filter bar
 

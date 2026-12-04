@@ -2,6 +2,20 @@
 // Insights — the one place their filter behavior is implemented instead of
 // two independently maintained copies.
 
+// The fields a row is filtered by, and what the quick filters, the auto-merge
+// and refs choices and the Blocked chip read from them, live in data/ (#5182).
+// Re-exported so callers of this file are unchanged.
+import type { FilterableItem } from './data/filterable-item.js';
+import {
+  ciBucket,
+  isFailing,
+  matchesAutoMerge,
+  matchesQuickFilter,
+  matchesRefs,
+  refsChoiceLabel,
+  refsChoiceShort,
+  showBlockedChip,
+} from './data/row-matching.js';
 // The Issues page's "Hide titles matching (regex)" rule lives in the filters
 // feature (#5182). Re-exported so callers of this file are unchanged.
 import { titleRuleHides } from './features/filters/index.js';
@@ -12,6 +26,17 @@ export {
   MAX_TITLE_TESTED,
   type TitleRule,
 } from './features/filters/index.js';
+export {
+  ciBucket,
+  type FilterableItem,
+  isFailing,
+  matchesAutoMerge,
+  matchesQuickFilter,
+  matchesRefs,
+  refsChoiceLabel,
+  refsChoiceShort,
+  showBlockedChip,
+};
 
 export interface SharedFilterState {
   shared: Record<string, string>;
@@ -27,70 +52,6 @@ export interface SharedFilterState {
   // reads as "nothing set".
   branches?: Record<string, string>;
 }
-
-// What every board row has; a pull request and an issue both name these.
-type SharedFields = {
-  forge: string;
-  repo: string;
-  // The ticket number, matched by the title box.
-  number?: number;
-  title: string;
-  author?: string;
-  // The author's avatar on their forge, for the Author filter's choices.
-  authorAvatarUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-  labels?: { name: string; color?: string }[];
-};
-
-type PullRequestFields = {
-  ci?: string;
-  // Whether auto-merge is scheduled, as the forge says it. Absent when the
-  // forge can't say, which is in neither On nor Off (#1455).
-  autoMergeEnabled?: boolean;
-  draft?: boolean;
-  mergeStatus?: string;
-  // The server's answer for the Out of date badge and filter (#4993): behind
-  // its base with something left to merge. Absent from an older server.
-  outOfDate?: boolean;
-  // The server's answer for the behind chip (#4990): a green dependency pull
-  // request behind its base with something left to merge, not a draft or
-  // hidden. The same rule counts the Bots menu pill.
-  greenBehindBase?: boolean;
-  review?: { decision: string; requestedReviewers: number };
-  // What sort of pull request this is, from the server (#716).
-  kind?: 'release' | 'dependency' | 'regular';
-  // The server's own answers for the Ready and Needs Review quick filters
-  // (#807): the page holds no copy of what they mean.
-  readyToMerge?: boolean;
-  needsReview?: boolean;
-  // The server's answer for Failing CI (#1946): not failing when the only
-  // trouble is a workflow held for approval. Absent from an older server.
-  failingCi?: boolean;
-  // Whether this open, non-draft pull request asks the signed-in user to
-  // review it (#695), worked out by the server against the username saved
-  // in Settings for its forge.
-  reviewRequestedFromMe?: boolean;
-  // The issues a pull request will close. Only their presence is read here;
-  // the server joins them.
-  closesIssues?: unknown[];
-  // The tickets a pull request only references (Refs, Related to, See).
-  refsIssues?: unknown[];
-};
-
-type IssueFields = {
-  // True for a bot's housekeeping issue; the server decides (#980).
-  housekeeping?: boolean;
-  // The pull requests that will close the issue, and those that only
-  // reference it.
-  linkedPullRequests?: unknown[];
-  referencedByPullRequests?: unknown[];
-};
-
-export type FilterableItem = Retyped<'PullRequest', SharedFields> &
-  Retyped<'Issue', SharedFields> &
-  Retyped<'PullRequest', PullRequestFields> &
-  Retyped<'Issue', IssueFields>;
 
 // The pull-request-only quick filter pills (#678). Each belongs to one of the
 // PILL_GROUPS below and is stored under that group's key (#3734).
@@ -159,121 +120,6 @@ export function pillGroupOf(pill: string): PillGroup {
   for (const group of PILL_GROUP_NAMES)
     if ((PILL_GROUPS[group] as readonly string[]).includes(pill)) return group;
   return 'forge';
-}
-
-// Whether a row shows the Blocked chip. Not while CI is pending (#418: the
-// forge reports blocked until checks finish) and not while it is failing
-// (#1561: the failing CI pill already says why). It stays for success and no
-// CI, where a review or branch protection is what blocks. Display only: the
-// quick filters read the server's own answers and are unaffected.
-export function showBlockedChip(
-  mergeStatus: string | undefined,
-  ci: string | undefined,
-): boolean {
-  return mergeStatus === 'blocked' && ci !== 'pending' && ci !== 'failure';
-}
-
-// What Failing means to the filters: the server's own answer where it gives
-// one, else the raw CI state of a server that predates it (#1946).
-export function isFailing(
-  item: Pick<FilterableItem, 'ci' | 'failingCi'>,
-): boolean {
-  return item.failingCi ?? item.ci === 'failure';
-}
-
-// The CI state a count should file a pull request under: the raw state, except
-// that one failing only for a workflow held for approval waits on a person and
-// counts as running, not failing (#1946).
-export function ciBucket(item: FilterableItem): string | undefined {
-  return item.ci === 'failure' && !isFailing(item) ? 'pending' : item.ci;
-}
-
-export function matchesQuickFilter(
-  item: FilterableItem,
-  quick: string | undefined,
-): boolean {
-  switch (quick) {
-    case 'failing':
-      return isFailing(item);
-    case 'running':
-      return item.ci === 'pending';
-    case 'passing':
-      return item.ci === 'success';
-    case 'cancelled':
-      // The server's own word for a run that was only cancelled, the one the
-      // row's Cancelled pill reads (#4331).
-      return item.ci === 'cancelled';
-    case 'no-checks':
-      return item.ci === 'none';
-    case 'ready':
-      return item.readyToMerge === true;
-    case 'needs-review':
-      return item.needsReview === true;
-    case 'review-requested':
-      return item.reviewRequestedFromMe === true;
-    case 'conflicting':
-      // The field the row's own Conflicting pill reads, so the page holds no
-      // rule of its own. A draft that conflicts still needs the conflict
-      // fixed, so it is listed too (#1215).
-      return item.mergeStatus === 'conflicting';
-    case 'out-of-date':
-      // The server's own answer, the one the row's Out of date badge reads, so
-      // the page holds no copy of the rule (#4993).
-      return item.outOfDate === true;
-    case 'behind-base':
-      // The server's own answer, the one navCounts.bots.behind counts, so the
-      // chip's number is the Bots menu pill's and the page holds no copy of the
-      // rule (#4990). Out of date is wider, any CI. The chip only appears where
-      // offerPills finds a match, so a page with none draws no chip.
-      return item.greenBehindBase === true;
-    default:
-      return true;
-  }
-}
-
-// The auto-merge choice (#1455): On keeps what the forge says is scheduled,
-// Off what it says is not. A pull request it didn't say anything about is in
-// neither.
-export function matchesAutoMerge(
-  item: FilterableItem,
-  autoMerge: string | undefined,
-): boolean {
-  if (autoMerge === 'on') return item.autoMergeEnabled === true;
-  if (autoMerge === 'off') return item.autoMergeEnabled === false;
-  return true;
-}
-
-// The refs choice: 'yes' keeps a pull request that references or closes an
-// issue, or an issue a pull request references or closes; 'no' keeps the
-// rest. A close is the strong form of a ref, so there is no separate closing
-// filter (#3655). Nothing sent counts as no link.
-export function matchesRefs(
-  item: FilterableItem,
-  isPR: boolean,
-  value: string | undefined,
-): boolean {
-  if (value !== 'yes' && value !== 'no') return true;
-  const linked = isPR
-    ? (item.closesIssues?.length ?? 0) + (item.refsIssues?.length ?? 0)
-    : (item.linkedPullRequests?.length ?? 0) +
-      (item.referencedByPullRequests?.length ?? 0);
-  return value === 'yes' ? linked > 0 : linked === 0;
-}
-
-// How each refs choice reads, on its button and in the active-filter chip.
-export function refsChoiceLabel(isPR: boolean, value: 'yes' | 'no'): string {
-  if (isPR)
-    return value === 'yes' ? 'References an issue' : 'References no issue';
-  return value === 'yes'
-    ? 'Has a referencing pull request'
-    : 'No referencing pull request';
-}
-
-// The short text on a refs button, so Any and both choices share one row on a
-// phone. The full text from refsChoiceLabel is the accessible name.
-export function refsChoiceShort(isPR: boolean, value: 'yes' | 'no'): string {
-  if (isPR) return value === 'yes' ? 'Has issue' : 'No issue';
-  return value === 'yes' ? 'Has PR' : 'No PR';
 }
 
 // The pick of one group, or '' for none. Forge is shared with the other pages;
