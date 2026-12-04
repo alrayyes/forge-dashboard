@@ -86,7 +86,7 @@
   import { onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
-  import { forgeLabelOf, pullRequestUrlOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import { imageSourceFor } from "#lib/image-source.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -532,12 +532,14 @@
       // under that key: open it as one now, with no flip after the read.
       const asPr = asPullRequest(item);
       const known = detailsCache.get(detailsKey(refOf(asPr) as DetailsRef));
+      const knownRead = ((known ?? hit)?.details ?? undefined) as
+        Details | undefined;
       // A read of the issue key that already said "pull request" counts too:
       // the warm-up of an untracked reference leaves exactly that (#4402).
       const seenAsPullRequest =
         hit !== undefined && (hit.details as Details).kind === "pullRequest";
       if ((known && !hit) || seenAsPullRequest) {
-        target = asPr;
+        target = asPullRequest(item, knownRead);
         hit = known ?? hit;
         referencedKey = detailsKey(refOf(asPr) as DetailsRef);
         onPullRequestFound?.();
@@ -597,13 +599,15 @@
     item.subject !== "issue" &&
     referencedKey === detailsKey(refOf(item) as DetailsRef);
 
-  // The same reference as a pull request, once the server says it is one.
-  function asPullRequest(current: ItemTarget): ItemTarget {
+  // The same reference as a pull request, once the server says it is one. The
+  // server sends the pull request's own address; without it the address stays
+  // as it was.
+  function asPullRequest(current: ItemTarget, read?: Details): ItemTarget {
     return {
       ...current,
       subject: "pull-request",
       title: `Pull request #${current.number}`,
-      url: pullRequestUrlOf(current.forge, current.url),
+      url: read?.pullRequest?.url ?? current.url,
       status: undefined,
     };
   }
@@ -746,7 +750,7 @@
         current.subject === "issue" &&
         loaded.kind === "pullRequest";
       if (foundPullRequest && mine === token) {
-        target = asPullRequest(current as ItemTarget);
+        target = asPullRequest(current as ItemTarget, loaded);
         referencedKey = detailsKey(refOf(target) as DetailsRef);
         onPullRequestFound?.();
       }
