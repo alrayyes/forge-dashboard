@@ -160,6 +160,22 @@ func TestCheckLedger_Compare(t *testing.T) {
 			read(func(c *Check) { c.Status = CheckStatusCompleted; c.Conclusion = "success" }),
 			[]CheckDisagreement{{Field: "conclusion", Fact: "failure", Read: "success", SameVersion: true}},
 		},
+		"a read the server could not grade says nothing": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
+			read(func(c *Check) { c.Status = CheckStatusUnknown }), nil,
+		},
+		"a read with no status says nothing": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
+			read(func(c *Check) { c.Status = "" }), nil,
+		},
+		"a read that finished with no conclusion says nothing of the conclusion": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
+			read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "" }), nil,
+		},
+		"waiting and queued are the same step": {
+			checkFact(func(f *CheckFact) { f.Status = CheckStatusWaiting }),
+			read(func(c *Check) { c.Status = CheckStatusQueued }), nil,
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

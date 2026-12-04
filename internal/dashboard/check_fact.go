@@ -55,6 +55,18 @@ func (f CheckFact) key() checkFactKey {
 	return checkFactKey{f.Forge, f.Repo, strings.ToLower(f.Commit), f.Source, f.Name, f.Event, f.RunID}
 }
 
+// known reports whether s is one of the four words a check's state moves
+// through. A read the server could not grade (unknown) or that has no status
+// says nothing to compare.
+func (s CheckStatus) known() bool {
+	switch s {
+	case CheckStatusQueued, CheckStatusWaiting, CheckStatusInProgress, CheckStatusCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // rank is how far along a status is.
 func (s CheckStatus) rank() int {
 	switch s {
@@ -174,6 +186,9 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	l.expire(at)
 	var found []CheckDisagreement
 	for _, c := range read {
+		if !c.Status.known() {
+			continue
+		}
 		f, ok := l.matching(forge, repo, commit, c, began)
 		if !ok {
 			continue
@@ -188,7 +203,8 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 		switch {
 		case f.Status.rank() > c.Status.rank():
 			add("status", string(f.Status), string(c.Status))
-		case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 && f.Conclusion != c.Conclusion:
+		case f.Status.rank() == c.Status.rank() && f.Status.rank() == 2 &&
+			f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
 			add("conclusion", string(f.Conclusion), string(c.Conclusion))
 		}
 	}
