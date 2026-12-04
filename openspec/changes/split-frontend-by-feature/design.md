@@ -271,7 +271,8 @@ feature use them too, and the layer rules keep those out of a feature.
 The row's filter fields (`data/filterable-item.ts`) and what the quick filters,
 the auto-merge and refs choices and the Blocked chip read from them
 (`data/row-matching.ts`) follow, for the same reason: the row chips and the row
-actions use them. `filters.ts` re-exports what moved, so callers and tests keep their imports.
+actions use them. `filters.ts` re-exports what moved, so callers and tests
+keep their imports.
 
 ### Filter bar
 
