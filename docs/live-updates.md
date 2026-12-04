@@ -112,6 +112,15 @@ missing there. A Forgejo run held back with no jobs yet arrives with nothing
 but its status. A held GitHub run has no run event of its own, so it carries no
 run facts.
 
+A GitHub check delivery is also kept, in memory and for a day at most, as a
+forge-neutral fact about that check, and set against the next read of the same
+pull request's checks (the panel's, or the MCP tool's). Where the read describes
+the same run attempt differently, the server records which field differed
+(`status` or `conclusion`) and logs it. A fact that is only behind the read is
+not a disagreement. Nothing is shown from these facts: the panel, the rows and
+the stream read as they did without them. Forgejo deliveries are not read this
+way yet.
+
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
 ready and waits for a runner (`waiting`). The row says "Waiting on earlier

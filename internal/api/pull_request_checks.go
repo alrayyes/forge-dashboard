@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -33,6 +34,7 @@ func resolvePullRequestChecksFor(ctx context.Context, deps Deps, forge, fullName
 		return nil, serr
 	}
 
+	began := time.Now()
 	checks, err := checker.ListChecks(ctx, owner, name, number)
 	if err != nil {
 		slog.Warn("pull request checks fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
@@ -40,5 +42,9 @@ func resolvePullRequestChecksFor(ctx context.Context, deps Deps, forge, fullName
 		return nil, &statusError{status: clientErrorStatus(err), message: err.Error()}
 	}
 
-	return dashboard.WithFacts(checks), nil
+	read := dashboard.WithFacts(checks)
+	// Only recorded: what is returned is what the read said.
+	deps.Service.CompareChecks(dashboard.Forge(forge), fullName, number, read, began)
+
+	return read, nil
 }
