@@ -1,0 +1,121 @@
+// Which of a page's rows a set of filters lets through, which filters exclude
+// one, and the pool each filter's own choices are built from (#5182).
+
+import type { FilterableItem } from '../../data/filterable-item.js';
+import {
+  matchesAutoMerge,
+  matchesQuickFilter,
+  matchesRefs,
+} from '../../data/row-matching.js';
+import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
+import { effectiveForge } from './pill-groups.js';
+import { titleRuleHides } from './title-rule.js';
+
+export function minutesAgo(iso: string): number {
+  return Math.max(
+    0,
+    Math.round((Date.now() - new Date(iso).getTime()) / 60000),
+  );
+}
+
+// The title box also takes a ticket number: `1884` or `#1884` matches numbers
+// that start with it. The # is optional and does not change what matches, so a
+// year or a version in a title stays findable and a title that holds `#1884`
+// as typed does too. Issues, pull requests and Bot PRs all match this way.
+export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
+  const inTitle = item.title.toLowerCase().includes(term);
+  if (item.number === undefined) return inTitle;
+  const digits = /^#?(\d+)$/.exec(term.trim());
+  if (!digits) return inTitle;
+  return String(item.number).startsWith(digits[1]) || inTitle;
+}
+
+// shared carries the fields that apply to both pull requests and
+// issues; extra carries whichever board-owned field applies to this
+// item's own entity type (quick and autoMerge for a pull request,
+// hideDependencyDashboard for an issue) — the caller passes only the
+// one relevant to isPR.
+export function matchesFilters(
+  item: FilterableItem,
+  isPR: boolean,
+  shared: Record<string, string>,
+  extra: Record<string, string> | undefined,
+): boolean {
+  return failingFilters(item, isPR, shared, extra).length === 0;
+}
+
+// Which active filters exclude an item, by the key each is stored under
+// (shared.repo, pr.ci, ...). Empty when it matches. Show row
+// (#723) uses it to say what hides a row and to clear exactly those.
+export function failingFilters(
+  item: FilterableItem,
+  isPR: boolean,
+  shared: Record<string, string>,
+  extra: Record<string, string> | undefined,
+): string[] {
+  const repoKey = `${item.forge}:${item.repo}`.toLowerCase();
+  const failing: string[] = [];
+  const forge = effectiveForge(shared.forge);
+  if (forge && item.forge !== forge) failing.push('forge');
+  if (!pickedHas(shared.repo, repoKey)) failing.push('repo');
+  if (shared.title && !matchesTitleTerm(item, shared.title))
+    failing.push('title');
+  if (!pickedHas(shared.author, `${item.forge}:${item.author || ''}`))
+    failing.push('author');
+  if (shared.created && minutesAgo(item.createdAt) > Number(shared.created))
+    failing.push('created');
+  if (shared.updated && minutesAgo(item.updatedAt) > Number(shared.updated))
+    failing.push('updated');
+  // Any of the picked labels (shared.label holds one or several).
+  if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  for (const group of ['ci', 'merge', 'review'] as const)
+    if (isPR && !matchesQuickFilter(item, extra?.[group])) failing.push(group);
+  if (isPR && !matchesAutoMerge(item, extra?.autoMerge))
+    failing.push('autoMerge');
+  if (isPR && !matchesRefs(item, true, extra?.refs)) failing.push('refs');
+  if (!isPR && !matchesRefs(item, false, extra?.refBy)) failing.push('refBy');
+  // A bot's housekeeping issue (Renovate's Dependency Dashboard): the
+  // server says which ones those are (#980), so this only reads the flag.
+  if (!isPR && extra?.hideDependencyDashboard && item.housekeeping)
+    failing.push('hideDependencyDashboard');
+  // The user's own hide rule on the Issues page (#1593).
+  if (!isPR && titleRuleHides(extra?.hideTitleRegex, item.title))
+    failing.push('hideTitleRegex');
+  return failing;
+}
+
+// The items a filter's own choices are built from (#1427): what the page can
+// show, so a choice never leads to an empty list. That is the page's items
+// that every shared filter except excludeKey lets through (leaving the
+// filter's own selection out, or a picked value would hide its siblings), and
+// that the page's own default hiding lets through too. extra is that
+// hiding: hideDependencyDashboard on the Issues page, so a repo whose only
+// issue is Renovate's Dependency Dashboard isn't offered while it's hidden.
+export type PoolKey =
+  | ''
+  | 'title'
+  | 'repo'
+  | 'author'
+  | 'label'
+  | 'forge'
+  | 'created'
+  | 'updated';
+
+export function optionPool(
+  items: FilterableItem[],
+  isPR: boolean,
+  shared: Record<string, string>,
+  excludeKey: PoolKey,
+  extra?: Record<string, string>,
+): FilterableItem[] {
+  const scoped = { ...shared };
+  if (excludeKey) scoped[excludeKey] = '';
+  return items.filter((item) => matchesFilters(item, isPR, scoped, extra));
+}
+
+// Does the item's value (a repo key, an author) match any of the picked ones?
+// Nothing picked lets it through.
+function pickedHas(saved: string | undefined, value: string): boolean {
+  const picked = parsePick(saved);
+  return picked.length === 0 || picked.includes(labelKey(value));
+}

@@ -1,5 +1,54 @@
 # Changelog
 
+## [9.161.1](https://github.com/alrayyes/forge-dashboard/compare/v9.161.0...v9.161.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **github:** cap the pages the required-check settle step reads ([#5704](https://github.com/alrayyes/forge-dashboard/issues/5704)) ([47fc1ba](https://github.com/alrayyes/forge-dashboard/commit/47fc1ba4d931d14522db3a3fb427c70825068102)), closes [#5671](https://github.com/alrayyes/forge-dashboard/issues/5671)
+
+## [9.161.0](https://github.com/alrayyes/forge-dashboard/compare/v9.160.0...v9.161.0) (2026-12-04)
+
+
+### Features
+
+* **webhooks:** read reviews and comments into facts naming their row ([#5691](https://github.com/alrayyes/forge-dashboard/issues/5691)) ([8b86f8e](https://github.com/alrayyes/forge-dashboard/commit/8b86f8e88d5fe1abd884c7f311f07a352ba7de26))
+
+## [9.160.0](https://github.com/alrayyes/forge-dashboard/compare/v9.159.0...v9.160.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send whether a check's log is available ([#5712](https://github.com/alrayyes/forge-dashboard/issues/5712)) ([f5a363b](https://github.com/alrayyes/forge-dashboard/commit/f5a363bd5ac709c1d284529657e2e130e6b3a793))
+
+## [9.159.0](https://github.com/alrayyes/forge-dashboard/compare/v9.158.0...v9.159.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's badge tone in its capabilities ([#5708](https://github.com/alrayyes/forge-dashboard/issues/5708)) ([8f01860](https://github.com/alrayyes/forge-dashboard/commit/8f01860195bbc794394ff972ce02769420c840bd))
+
+## [9.158.0](https://github.com/alrayyes/forge-dashboard/compare/v9.157.0...v9.158.0) (2026-12-04)
+
+
+### Features
+
+* **github:** report a repository delivery as a fact ([#5701](https://github.com/alrayyes/forge-dashboard/issues/5701)) ([d185256](https://github.com/alrayyes/forge-dashboard/commit/d185256782fe93b007e37a7b86517f1458c9fa26))
+
+## [9.157.0](https://github.com/alrayyes/forge-dashboard/compare/v9.156.0...v9.157.0) (2026-12-04)
+
+
+### Features
+
+* fetch only the items a webhook delivery names ([#5688](https://github.com/alrayyes/forge-dashboard/issues/5688)) ([aba16f1](https://github.com/alrayyes/forge-dashboard/commit/aba16f14bffa16883537df56153fc08a7a1fd8d5))
+
+## [9.156.0](https://github.com/alrayyes/forge-dashboard/compare/v9.155.3...v9.156.0) (2026-12-04)
+
+
+### Features
+
+* update pull request and issue rows from their delivery ([#5686](https://github.com/alrayyes/forge-dashboard/issues/5686)) ([3669b8b](https://github.com/alrayyes/forge-dashboard/commit/3669b8b8b29bfe364ee452266fccc990bf2959b5))
+
 ## [9.155.3](https://github.com/alrayyes/forge-dashboard/compare/v9.155.2...v9.155.3) (2026-12-04)
 
 

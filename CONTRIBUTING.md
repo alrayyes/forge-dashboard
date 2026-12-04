@@ -269,13 +269,13 @@ The image repo's README says how a new tag is published.
 `run-local.sh` doesn't use the image: it runs on your machine with the browsers
 you installed once with `bunx playwright install chromium`.
 
-CI splits the suite over eleven shards by spec duration, not by test count.
+CI splits the suite over eight shards by spec duration, not by test count.
 `scripts/e2e-shards.ts` gives each shard the spec files it should run from
 `tests/e2e-durations.json` (seconds per spec): slow specs first, each into the
 shard with the least work so far. A new spec needs no entry: it counts as the
 average spec until the file is refreshed. To refresh it, download the
 `e2e-reports` artifact of a green run on `main` and run `bun
-scripts/e2e-shards.ts record <path>/e2e.xml`; `bun scripts/e2e-shards.ts plan 11`
+scripts/e2e-shards.ts record <path>/e2e.xml`; `bun scripts/e2e-shards.ts plan 8`
 prints the expected load per shard. Shard 1 once ran about a quarter slower
 than the others, so `SHARD_SPEEDS` in the script gives it a little less work;
 drop that entry if it stays in line. Each shard still builds its own binary and
@@ -283,7 +283,9 @@ database, and the merged JUnit report still holds every test. Runners differ:
 the same specs can take a third longer on one than on another, so one run's
 shard times can be two minutes apart with a good split. Judge the split by
 `plan` and by several runs, not one. `scripts/e2e-shards.test.ts` fails when a
-shard is planned more than 300 seconds of work: add a shard then.
+shard is planned more than 420 seconds of work: add a shard then. The seconds
+are recorded on one worker and CI runs two, so 420 is about 300 seconds of
+tests.
 
 A shard that runs past its 10-minute limit is cancelled, and the log ends at
 `The operation was canceled.` A final `cancelled()` step then writes an error
@@ -297,11 +299,17 @@ step and says the cause is unknown unless that time alone reaches the limit.
 `scripts/test-e2e-shard-timeout.sh` checks the step, and that its limit
 matches the job's `timeout-minutes`.
 
+Three journeys carry the `@smoke` tag: the redirect to the login page, logging
+out and back in with the passkey, and the board answering real data. They are
+the quick check of a build, so run them alone with
+`./tests/run-local.sh --grep @smoke`. `scripts/smoke-tags.test.ts` pins the
+set at those three; widening it means changing that list in the same commit.
+
 A run takes about two minutes on 16 cores. Locally it uses the default worker
-count; CI uses one worker and one retry. A red run that passes alone usually
-means a test raced the page, so fix the wait rather than adding a retry. A
-test that stays flaky gets `test.fixme`/an annotation naming the reason and a
-linked issue.
+count; CI uses two workers per shard and one retry. A red run that passes
+alone usually means a test raced the page, so fix the wait rather than adding
+a retry. A test that stays flaky gets `test.fixme`/an annotation naming the
+reason and a linked issue.
 
 Every spec runs in the `single-user` Playwright project (`playwright.config.ts`),
 listed by name in the config. A spec missing from the list fails the run, naming

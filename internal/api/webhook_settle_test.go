@@ -30,12 +30,15 @@ func TestSettleFromDelivery_NeedsARepository(t *testing.T) {
 			quiet = true
 		}
 	}
-	closed := dashboard.Delivery{PullRequest: 7, Closed: true}
+	closed := dashboard.Delivery{
+		PullRequest: 7, Closed: true,
+		Change: &dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactPullRequestMerged, Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 7}}},
+	}
 
-	api.SettleFromDelivery(service, dashboard.ForgeGitHub, closed)
+	api.SettleFromDelivery(service, closed)
 	assert.Empty(t, snapshots, "no repository, nothing to settle")
 
 	closed.FullName = "alrayyes/a"
-	api.SettleFromDelivery(service, dashboard.ForgeGitHub, closed)
+	api.SettleFromDelivery(service, closed)
 	assert.Len(t, snapshots, 1)
 }
