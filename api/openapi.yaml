@@ -2390,7 +2390,8 @@ paths:
             the connected GitHub credential is an App with no personal
             access token saved, and Dependabot ignores App accounts. The
             error text is the `message` of the `dependabot_unavailable` block
-            on the action in the second case. A third case: the pull request is on the
+            on the action in the second case, and that case answers with
+            `code` `dependabot_unavailable`. A third case: the pull request is on the
             signed-in user's board and its `allowedActions` has no
             `dependabot_rebase` or `dependabot_recreate` entry (it isn't a
             Dependabot pull request on GitHub), so this server refuses with

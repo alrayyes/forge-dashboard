@@ -207,7 +207,17 @@ func endSentence(msg string) string {
 	return msg + "."
 }
 
+// RerunUnsupportedError marks a rerun refused because the forge has no way to
+// do it, so the refusal answers ActionRerunUnsupported, the code the board
+// lists the action blocked with. Reason is the sentence a person reads.
+type RerunUnsupportedError struct{ Reason string }
+
+func (e *RerunUnsupportedError) Error() string { return e.Reason }
+
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
+	if unsupported, ok := errors.AsType[*RerunUnsupportedError](actionErr); ok {
+		return ActionRefusal{Code: ActionRerunUnsupported, Message: unsupported.Reason}
+	}
 	// A rate limit comes first: it needs no re-read, and a re-read under it
 	// would be limited too.
 	if r, ok := refusalFromKind(actionErr); ok && r.Code == ActionRateLimited {
