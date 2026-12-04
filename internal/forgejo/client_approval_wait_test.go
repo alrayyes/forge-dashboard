@@ -3,9 +3,8 @@ package forgejo_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
 )
 
 // Forgejo has no run held for approval, so that is a known "no", not an

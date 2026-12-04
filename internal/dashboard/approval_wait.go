@@ -1,6 +1,9 @@
 package dashboard
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 // ApprovalWait says whether a workflow run on a pull request's head commit
 // waits for someone to approve it. Matches components.schemas.ApprovalWait.
@@ -9,8 +12,11 @@ import "encoding/json"
 type ApprovalWait string
 
 const (
-	ApprovalWaitYes     ApprovalWait = "yes"
-	ApprovalWaitNo      ApprovalWait = "no"
+	// ApprovalWaitYes means a run is held until someone approves it.
+	ApprovalWaitYes ApprovalWait = "yes"
+	// ApprovalWaitNo means the forge was asked and no run is held.
+	ApprovalWaitNo ApprovalWait = "no"
+	// ApprovalWaitUnknown means no answer, never to be shown as "no".
 	ApprovalWaitUnknown ApprovalWait = "unknown"
 )
 
@@ -21,5 +27,10 @@ func (a ApprovalWait) MarshalJSON() ([]byte, error) {
 		a = ApprovalWaitUnknown
 	}
 
-	return json.Marshal(string(a))
+	out, err := json.Marshal(string(a))
+	if err != nil {
+		return nil, fmt.Errorf("encode approval wait: %w", err)
+	}
+
+	return out, nil
 }
