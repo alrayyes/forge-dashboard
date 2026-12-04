@@ -3711,6 +3711,10 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 	ci := ciFromRollup(p.Commits.Nodes)
 	awaitingApproval := awaitingApprovalOf(p.Commits.Nodes)
 	failingOnlyForApproval := failingOnlyForApprovalOf(p.Commits.Nodes)
+	runAwaiting := dashboard.ApprovalWaitNo
+	if awaitingApproval {
+		runAwaiting = dashboard.ApprovalWaitYes
+	}
 	checks := checkCountsOf(p.Commits.Nodes)
 	if rollupIsOfAnotherCommit(p.Commits.Nodes, p.HeadRefOid) {
 		slog.Debug("github rollup is of an earlier commit, reading pending", "forge", dashboard.ForgeGitHub, "repo", fullName,
@@ -3720,6 +3724,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		checks = dashboard.CheckCounts{}
 		awaitingApproval = false
 		failingOnlyForApproval = false
+		runAwaiting = dashboard.ApprovalWaitUnknown
 	}
 
 	return dashboard.PullRequest{
@@ -3739,6 +3744,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Checks:                   checks,
 		MergeStatus:              mergeStatusFromGraphQL(p.MergeStateStatus),
 		AwaitingWorkflowApproval: awaitingApproval,
+		RunAwaitingApproval:      runAwaiting,
 		FailingOnlyForApproval:   failingOnlyForApproval,
 		Behind:                   p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,

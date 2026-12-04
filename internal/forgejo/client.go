@@ -1368,6 +1368,7 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		CI:                      ci.state,
 		Checks:                  ci.checks,
 		ChecksIncomplete:        ci.incomplete,
+		RunAwaitingApproval:     dashboard.ApprovalWaitNo,
 		PendingChecks:           ci.pending,
 		LatestStatusID:          ci.latestStatusID,
 		MergeStatus:             verdict.Status,

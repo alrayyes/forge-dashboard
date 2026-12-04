@@ -228,6 +228,7 @@ func (c *Client) settleUnreported(ctx context.Context, prs []dashboard.PullReque
 	case runs.held:
 		prs[cand.prIndex].CI = dashboard.CIFailure
 		prs[cand.prIndex].AwaitingWorkflowApproval = true
+		prs[cand.prIndex].RunAwaitingApproval = dashboard.ApprovalWaitYes
 		prs[cand.prIndex].FailingOnlyForApproval = true
 	case len(runs.failed) > 0:
 		prs[cand.prIndex].CI = dashboard.CIFailure
