@@ -7,10 +7,9 @@ import { addVirtualAuthenticator } from './webauthn-helper';
 // that owner; a test about a visitor with no session clears its cookies first.
 
 test.describe('passkey login, one owner', () => {
-  test('an unauthenticated visitor is redirected to the login page', async ({
-    page,
-    context,
-  }) => {
+  test('an unauthenticated visitor is redirected to the login page', {
+    tag: '@smoke',
+  }, async ({ page, context }) => {
     await context.clearCookies();
 
     await page.goto('/');
@@ -54,10 +53,9 @@ test.describe('passkey login, one owner', () => {
     await expect(page.locator('#footer-version')).toContainText('· dev build');
   });
 
-  test('log out, then log back in with the same passkey', async ({
-    page,
-    server,
-  }) => {
+  test('log out, then log back in with the same passkey', {
+    tag: '@smoke',
+  }, async ({ page, server }) => {
     await addOwnerPasskey(page, server);
     await page.goto('/');
     await expect(page.locator('#whoami')).toHaveText('Owner');
