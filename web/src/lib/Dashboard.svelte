@@ -383,7 +383,7 @@
     formatTime,
     onTimezoneChange,
   } from "#lib/time.svelte.js";
-  import { createWebMCPTools } from "#lib/webmcp-tools.js";
+  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button, whoami) —
@@ -5394,65 +5394,38 @@
       };
     }
 
-    // The pop-up's button for one command.
+    // The pop-up's button for one command, which the footer draws from the
+    // row's own component. It lists Rebase and Recreate as two buttons, so
+    // each is an offer on its own, and a locked one prints its reason, which a
+    // hover bubble at the footer's edge would clip.
     function dependabotActionButton(
       item: PullRequestItem,
       action: "rebase" | "recreate",
     ): HTMLElement | null {
       const command = dependabotCommand(item, action);
       if (command === null) return null;
-      if (command === "confirm") return recreateConfirmCell(item);
+      if (command === "confirm")
+        return footerButtons.dependabot(recreateConfirmOffer(item));
       if (command === "requested")
-        return requestedActionCell(
-          action === "rebase",
-          `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
-        );
-      if (command.kind === "locked")
-        return lockedActionButton(
-          command.label,
-          command.reason,
-          undefined,
-          command.printed ? "" : undefined,
-          command.describedBy,
-        );
-      const button = buttonEl("row-action", command.label);
-      button.dataset.botAction = action;
-      button.type = "button";
-      button.id = command.id;
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        command.press(button);
+        return idScope === ""
+          ? null
+          : footerButtons.dependabot({
+              kind: "single",
+              main: {
+                kind: "locked",
+                label: queuedBotLabel(action === "rebase"),
+                reason: "The bot has your request. No need to ask again.",
+                id: `${idScope}dependabot-${action}-${domSafeId(prKey(item))}`,
+                printed: true,
+              },
+            });
+      return footerButtons.dependabot({
+        kind: "single",
+        main:
+          command.kind === "locked"
+            ? { ...command, printed: !command.describedBy }
+            : command,
       });
-      return button;
-    }
-
-    // Recreate's second click. It says what it does, since this is the one
-    // Dependabot command that throws work away.
-    function recreateConfirmCell(item: PullRequestItem): HTMLElement {
-      const key = prKey(item);
-      const scope = idScope;
-      const wrap = el("span", "row-action-group");
-      const confirmButton = buttonEl("row-action confirm", "Confirm recreate?");
-      confirmButton.id = `${scope}recreate-confirm-${domSafeId(key)}`;
-      const noteId = `${scope}recreate-note-${domSafeId(key)}`;
-      confirmButton.setAttribute("aria-describedby", noteId);
-      // Runs before confirmGroup's own click handler redraws the confirm away.
-      let onConfirmButton = false;
-      confirmButton.addEventListener("click", () => {
-        onConfirmButton = document.activeElement === confirmButton;
-      });
-      confirmGroup("recreate", item, wrap, confirmButton, () => {
-        delete recreateState[key];
-        doDependabotAction(item, "recreate", confirmButton, onConfirmButton);
-      });
-      const note = el(
-        "span",
-        "confirm-hint",
-        "Recreate discards any edits made to this pull request.",
-      );
-      note.id = noteId;
-      wrap.insertBefore(note, wrap.querySelector(".confirm-hint"));
-      return wrap;
     }
 
     // ---- the row's split button ----
@@ -5485,7 +5458,8 @@
     });
 
     // The row's Dependabot control, as plain values: the row draws it
-    // (DependabotButton.svelte), and the pop-up's footer builds its own.
+    // (DependabotButton.svelte). The pop-up's footer draws the same component
+    // from an offer of its own, one command at a time.
     function dependabotOffer(item: PullRequestItem): DependabotOffer | null {
       const main = dependabotCommand(item, "rebase");
       if (main === null || main === "requested" || main === "confirm")
@@ -5522,8 +5496,8 @@
       };
     }
 
-    // The row's Recreate confirm step, which does what recreateConfirmCell's
-    // does for the pop-up.
+    // The Recreate confirm step, for the row and the pop-up's footer, which
+    // each draw it.
     function recreateConfirmOffer(item: PullRequestItem): DependabotOffer {
       const key = prKey(item);
       const scope = idScope;
@@ -9828,18 +9802,12 @@
     // A bot request that is already made. The row draws nothing: its wait chip
     // is the one place that says so, and a disabled button would be a dead tab
     // stop. The pop-up's footer lists it locked, with the reason printed.
-    function requestedActionCell(
-      rebase: boolean,
-      id?: string,
-    ): HTMLElement | null {
+    function requestedActionCell(rebase: boolean): HTMLElement | null {
       if (idScope === "") return null;
-      const cell = lockedActionButton(
+      return lockedActionButton(
         queuedBotLabel(rebase),
         "The bot has your request. No need to ask again.",
       );
-      // The id focus returns to once the confirm or the click is gone.
-      if (id) cell.querySelector("button")?.setAttribute("id", id);
-      return cell;
     }
 
     function queuedRequestInfo(item: PullRequestItem) {
@@ -10364,18 +10332,15 @@
     // tool. Calling it also syncs the visible UI (applySnapshot), so an
     // agent and the person watching the page never see it disagree —
     // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    if (document.modelContext) {
-      const { modelContext } = document;
-      const tools = createWebMCPTools({
+    registerWebMCPTools(
+      {
         getDashboard: () => feed.read(),
         onSessionExpired() {
           window.location.href = "/login.html";
         },
-      });
-      for (const { operationId: _operationId, ...tool } of tools) {
-        modelContext.registerTool(tool);
-      }
-    }
+      },
+      document.modelContext,
+    );
 
     // A saved choice that arrives after the first fetch (the server's copy
     // beating a stale cookie) needs the data and the stream redone.
