@@ -52,8 +52,9 @@ type imports are erased. A change to `api/` runs the web checks.
 - `initDashboard` goes by pieces, each a module that has no page in it.
   WebMCP registration is the first (`registerWebMCPTools`); the late drafts
   choice and the time zone redraw are next (`page-subscriptions.ts`), then the
-  "/" key for the title search (`title-search-shortcut.ts`). The name is gone
-  when the last piece is out.
+  "/" key for the title search (`title-search-shortcut.ts`), then the document
+  click and Escape handlers that close the Recreate menu and an armed confirm
+  step (`dismiss-handlers.ts`). The name is gone when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
