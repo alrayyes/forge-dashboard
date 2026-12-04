@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.167.0](https://github.com/alrayyes/forge-dashboard/compare/v9.166.0...v9.167.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send each forge's advisory source name in its capabilities ([#5724](https://github.com/alrayyes/forge-dashboard/issues/5724)) ([065fd50](https://github.com/alrayyes/forge-dashboard/commit/065fd50812655e5d259949a7e60e580f4a206472))
+
+## [9.166.0](https://github.com/alrayyes/forge-dashboard/compare/v9.165.0...v9.166.0) (2026-12-04)
+
+
+### Features
+
+* **web:** read a forge's brand mark from its capabilities ([#5750](https://github.com/alrayyes/forge-dashboard/issues/5750)) ([b9aea83](https://github.com/alrayyes/forge-dashboard/commit/b9aea8375c6f382d1e86f8ac95d9dbc8ca63125c))
+
 ## [9.165.0](https://github.com/alrayyes/forge-dashboard/compare/v9.164.0...v9.165.0) (2026-12-04)
 
 

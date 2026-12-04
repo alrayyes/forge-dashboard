@@ -26,6 +26,9 @@ type ForgeCapabilities struct {
 	DependabotCommands bool `json:"-"`
 	// AdvisorySource names where the repository advisories come from.
 	AdvisorySource string `json:"advisorySource"`
+	// AdvisorySourceLabel is the source's name as a person reads it
+	// ("Dependabot", "OSV"). Empty for a forge this build doesn't know.
+	AdvisorySourceLabel string `json:"advisorySourceLabel"`
 	// AdvisoryUnknownNeedsReason is true when an "unknown" advisory answer is
 	// worth saying only if the server names a reason. Without one it usually
 	// means a repository with nothing to check, so a client stays quiet.
@@ -120,6 +123,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ApprovalGatedRuns:          true,
 		DependabotCommands:         true,
 		AdvisorySource:             AdvisorySourceDependabot,
+		AdvisorySourceLabel:        "Dependabot",
 		AdvisoryUnknownNeedsReason: false,
 		ReportsRepoPermissions:     false,
 		StatusPageURL:              "https://www.githubstatus.com/",
@@ -163,6 +167,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ApprovalGatedRuns:          false,
 		DependabotCommands:         false,
 		AdvisorySource:             AdvisorySourceOSV,
+		AdvisorySourceLabel:        "OSV",
 		AdvisoryUnknownNeedsReason: true,
 		ReportsRepoPermissions:     true,
 		StatusPageURL:              "",
