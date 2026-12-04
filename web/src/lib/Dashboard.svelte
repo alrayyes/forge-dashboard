@@ -134,7 +134,7 @@
   } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
-    forgeClassOf,
+    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
@@ -6724,7 +6724,7 @@
       const list = document.getElementById("rebase-all-list");
       const rebaseAllItem = (item: PullRequestItem, why?: string) => {
         const li = el("li", "rebase-all-item");
-        const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+        const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
         badge.appendChild(el("span", "dot"));
         badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
         li.appendChild(badge);
@@ -6888,7 +6888,10 @@
           const label = el("label", "update-all-label");
           label.appendChild(box);
           const text = el("span", "update-all-text");
-          const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+          const badge = el(
+            "span",
+            `forge-badge ${forgeToneClassOf(item.forge)}`,
+          );
           badge.appendChild(el("span", "dot"));
           badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
           text.appendChild(badge);
@@ -7078,7 +7081,7 @@
 
     const rerunItem = (item: PullRequestItem, why?: string) => {
       const li = el("li", "rebase-all-item");
-      const badge = el("span", `forge-badge ${forgeClassOf(item.forge)}`);
+      const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
       badge.appendChild(el("span", "dot"));
       badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
       li.appendChild(badge);

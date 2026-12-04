@@ -64,9 +64,10 @@
   ] as const;
 
   // The gauge colour follows the budget's health, not forge identity —
-  // --gh/--fj don't pass as chart-mark fills (see the CSS comment on this
-  // card's rules). rateLimitSeverity grades each budget (#2929), the same
-  // grade the banner and the lock use; this only picks the colour for it.
+  // --tone-slate/--tone-orange don't pass as chart-mark fills (see the CSS
+  // comment on this card's rules). rateLimitSeverity grades each budget
+  // (#2929), the same grade the banner and the lock use; this only picks the
+  // colour for it.
   const RATE_LIMIT_STATUS_CLASS = {
     ok: "rl-good",
     warning: "rl-warning",
@@ -632,8 +633,8 @@
     }
 
     /* ---- rate-limit headroom — colored by status (how healthy the
-       budget is), never by forge identity: --gh/--fj don't pass as
-       chart-mark fills (validated against the house dataviz palette
+       budget is), never by forge identity: --tone-slate/--tone-orange don't
+       pass as chart-mark fills (validated against the house dataviz palette
        checker — they were designed as badge text/background, not data
        marks) ---- */
     .rate-limit-row {

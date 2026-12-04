@@ -1,4 +1,8 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
 import { createRowCells } from './index.js';
 import { type Part, pullRow } from './pull-row-fixture.js';
 
@@ -56,6 +60,14 @@ const order = (list: Element) =>
 const parts = (heading: Element) =>
   [...heading.children].map((el) => [el.className, el.textContent]);
 
+// The server sends each forge's badge tone; the badge reads it from there.
+beforeEach(() => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { badgeTone: 'slate' } },
+  ]);
+});
+afterEach(resetForgeCapabilities);
+
 afterEach(() => {
   for (const cells of all.splice(0)) cells.destroy();
   document.body.replaceChildren();
@@ -68,7 +80,7 @@ test('a repository heading says forge, host, name, sync status and count', () =>
 
   const heading = list.querySelector('h3.group-heading') as HTMLElement;
   expect(parts(heading)).toEqual([
-    ['forge-badge gh', 'GitHub'],
+    ['forge-badge tone-slate', 'GitHub'],
     ['group-host', 'git.example.com'],
     ['group-name', 'demo-owner/demo-repo'],
     ['group-sync webhook', 'Webhook'],
@@ -94,7 +106,7 @@ test('a repository the page knows nothing about gets no host or status', () => {
   const { list } = draw(props({ info: undefined }));
 
   expect(parts(list.querySelector('h3') as Element)).toEqual([
-    ['forge-badge gh', 'GitHub'],
+    ['forge-badge tone-slate', 'GitHub'],
     ['group-name', 'demo-owner/demo-repo'],
     ['group-count', '3'],
   ]);

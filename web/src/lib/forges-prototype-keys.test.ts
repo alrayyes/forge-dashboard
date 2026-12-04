@@ -4,9 +4,9 @@ import { approveLinkCopy } from './forge-copy';
 import {
   advisoryFactsOf,
   forgeCan,
-  forgeClassOf,
   forgeFlag,
   forgeLabelOf,
+  forgeToneClassOf,
   imagePolicyOf,
   pullRequestUrlOf,
   rateLimitDocsUrlOf,
@@ -49,7 +49,7 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
   });
 
   test('has no badge class', () => {
-    expect(forgeClassOf(forge)).toBe('');
+    expect(forgeToneClassOf(forge)).toBe('');
   });
 
   test('gets neutral advisory words', () => {

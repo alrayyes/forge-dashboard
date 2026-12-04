@@ -16,13 +16,15 @@ const IDS_ANY_ORDER = [
   /^\s*(__proto__|constructor)$/,
 ];
 
-// Capabilities with no label, so the page has nothing to name the forge by.
+// Capabilities with no label, so the page has nothing to name the forge by,
+// and the tone the server sends for a forge it has no entry for.
 const unlabelled = (forge: string, over: Record<string, unknown> = {}) =>
   forgeHealth('github', {
     forge,
     capabilities: {
       ...forgeHealth('github').capabilities,
       label: '',
+      badgeTone: 'unknown',
       advisorySource: 'dependabot',
     },
     ...over,

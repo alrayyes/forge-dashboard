@@ -1,11 +1,15 @@
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   type ClosingIssue,
   closingPillId,
   closingRow,
 } from '#lib/closing-issues.js';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
 import {
   type LinkedPullRequest,
   linkedRow,
@@ -91,6 +95,14 @@ const drawPills = <T>(
   onopen: (item: T, triggerId: string) => void,
 ) => part(mount(ItemPills<T>, { target: el, props: { row, onopen } }));
 
+// The server sends each forge's badge tone; the badge reads it from there.
+beforeEach(() => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { badgeTone: 'slate' } },
+  ]);
+});
+afterEach(resetForgeCapabilities);
+
 afterEach(async () => {
   await Promise.all(mounted.splice(0).map((each) => unmount(each)));
   parts.destroy();
@@ -134,7 +146,9 @@ test('the forge badge carries only its own classes', () => {
   const el = host();
   drawRepo(el, repo, logoUrl);
 
-  expect(el.querySelector('.forge-badge')?.className).toBe('forge-badge gh');
+  expect(el.querySelector('.forge-badge')?.className).toBe(
+    'forge-badge tone-slate',
+  );
   expect(el.querySelector('.forge-badge > span')?.className).toBe('dot');
 });
 

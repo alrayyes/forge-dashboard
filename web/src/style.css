@@ -59,15 +59,15 @@
      full-page overlay before now. */
   --backdrop: rgba(16, 24, 38, 0.4);
 
-  --gh: #24292f;
-  --gh-bg: #e7e9ec;
+  --tone-slate: #24292f;
+  --tone-slate-bg: #e7e9ec;
   /* #c2410c (the obvious Forgejo orange) passed against nothing text
-     ever rendered it on until a real .forge-badge.fj went through
-     axe-core (#235): 4.35:1 against --fj-bg, short of the 4.5:1 floor.
+     ever rendered it on until a real orange badge went through
+     axe-core (#235): 4.35:1 against --tone-orange-bg, short of the 4.5:1 floor.
      Darkened, same proportions, until it clears with room to spare —
      same move --good/--critical already went through above. */
-  --fj: #b63d0b;
-  --fj-bg: #fbe8dc;
+  --tone-orange: #b63d0b;
+  --tone-orange-bg: #fbe8dc;
 
   --shadow:
     0 1px 2px rgba(16, 24, 38, 0.04), 0 8px 24px -12px rgba(16, 24, 38, 0.12);
@@ -113,10 +113,10 @@
 
     --backdrop: rgba(0, 0, 0, 0.6);
 
-    --gh: #c9d1d9;
-    --gh-bg: #1c232c;
-    --fj: #ff8a52;
-    --fj-bg: #33200f;
+    --tone-slate: #c9d1d9;
+    --tone-slate-bg: #1c232c;
+    --tone-orange: #ff8a52;
+    --tone-orange-bg: #33200f;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
   }
@@ -153,10 +153,10 @@
 
   --backdrop: rgba(0, 0, 0, 0.6);
 
-  --gh: #c9d1d9;
-  --gh-bg: #1c232c;
-  --fj: #ff8a52;
-  --fj-bg: #33200f;
+  --tone-slate: #c9d1d9;
+  --tone-slate-bg: #1c232c;
+  --tone-orange: #ff8a52;
+  --tone-orange-bg: #33200f;
 
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
 }
@@ -2040,19 +2040,19 @@ select.col-filter {
   height: 6px;
   border-radius: 50%;
 }
-.forge-badge.gh {
-  background: var(--gh-bg);
-  color: var(--gh);
+.forge-badge.tone-slate {
+  background: var(--tone-slate-bg);
+  color: var(--tone-slate);
 }
-.forge-badge.gh .dot {
-  background: var(--gh);
+.forge-badge.tone-slate .dot {
+  background: var(--tone-slate);
 }
-.forge-badge.fj {
-  background: var(--fj-bg);
-  color: var(--fj);
+.forge-badge.tone-orange {
+  background: var(--tone-orange-bg);
+  color: var(--tone-orange);
 }
-.forge-badge.fj .dot {
-  background: var(--fj);
+.forge-badge.tone-orange .dot {
+  background: var(--tone-orange);
 }
 .group-heading .forge-badge {
   text-transform: none;
@@ -3961,7 +3961,7 @@ footer a.mono:focus-visible {
   white-space: nowrap;
   flex: none;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: .forge-badge.gh .dot
+/* biome-ignore lint/style/noDescendingSpecificity: .forge-badge.tone-slate .dot
    (higher specificity, earlier) sets only background -- never width/
    height/border-radius/flex, so no property actually collides. */
 .pipeline-check-status .dot {

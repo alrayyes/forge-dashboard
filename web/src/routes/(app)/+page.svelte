@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import {
-    forgeClassOf,
+    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
@@ -1292,7 +1292,7 @@
                   >
                     {b.fullName}
                   </a>
-                  <span class="forge-badge {forgeClassOf(b.forge)}">
+                  <span class="forge-badge {forgeToneClassOf(b.forge)}">
                     <span class="dot"></span>{forgeLabelOf(b.forge)}
                   </span>
                   {#if pollingKeys.has(rowKey(b))}<span
