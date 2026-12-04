@@ -51,8 +51,8 @@ func TestCancelEmptyAutoMerge_FollowsTheCapabilityNotTheForgeName(t *testing.T) 
 	// Not parallel: it edits the shared capability table.
 	heldByApp := Forge("heldforge")
 	heldByForge := Forge("selfforge")
-	withForge(t, heldByApp, ForgeCapabilities{AutoMergeHeldByApp: true})
-	withForge(t, heldByForge, ForgeCapabilities{AutoMergeHeldByApp: false})
+	withForge(t, heldByApp, ForgeCapabilities{AutoMergeManager: AutoMergeManagerApp})
+	withForge(t, heldByForge, ForgeCapabilities{AutoMergeManager: AutoMergeManagerForge})
 
 	on := true
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)

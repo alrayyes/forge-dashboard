@@ -40,15 +40,16 @@ One Go binary serves all of it. `web/` builds to static files that
   review thread and comment deliveries are read into facts naming their row;
   the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
-  (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
-  whether check results arrive by webhook, which logs the forge serves, where
+  (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
+  (`autoMergeManager`: `app`, `forge` or
+  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
   spells an issue reference, its label, which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
-  it has none), and `reportsRepoPermissions`, still sent but deprecated until
-  the page stops seeding a flag from it, and (server-side only, not in the
+  it has none), and (server-side only, not in the
   API) whether its check results arrive by webhook, whether a `@dependabot`
   comment does anything, how its bot logins are spelled and which bot profile
   pages exist, so
@@ -110,8 +111,14 @@ One Go binary serves all of it. `web/` builds to static files that
   A GitHub `check_run` delivery also gives a `CheckFact`
   (`internal/dashboard/check_fact.go`): the commit, who reports it, the check's
   name, the run and attempt and how far it got. The aggregator only keeps these
-  for a day, the newest state per check, and sets them against the next read
-  of that pull request's checks. It records each disagreement and shows nothing.
+  for a day, the newest state per check, and sets them against the next read of
+  that pull request's checks. It records each disagreement, and counts the reads
+  that agreed, once per fact. A forge's check facts are trusted once twenty
+  reads have agreed and none of the same attempt has differed, since the process
+  started. Until then, they show nothing. Once trusted, a fact that names a
+  stored pull request's head commit sets its `rechecking` flag and has that pull
+  request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
+  are never set from it, as a row holds counts and not the checks behind them.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -159,6 +166,13 @@ One Go binary serves all of it. `web/` builds to static files that
   number, title, status and filer from what the dialog hands it, adopts the
   row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
   Close button. The dialog still decides the state word and the byline.
+  The description and the comments are the last two: `DetailsDescription.svelte`
+  draws the description, or a release's notes, and `DetailsComments.svelte` the
+  conversation. Both take the loaded details and the rendered HTML from the
+  dialog, which owns the one reaction list on show (so Escape can dismiss it
+  first) and the avatars that failed to load. They share `DetailsSection`
+  (heading and spacing), `DetailsMarkdown` (the rendered text and its styles)
+  and `DetailsReactions` (the thumbs pills).
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -527,6 +541,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the
   listeners.
+  `web/src/lib/confirm-pause.ts` holds the pause on an armed step's countdown
+  while the pointer is over the group or keyboard focus is in it
+  (`watchConfirmPause`). It takes the document and the page's functions, and
+  returns `read`, which the page calls after the rows are redrawn.
 
 ### Which hosts a log download may reach
 

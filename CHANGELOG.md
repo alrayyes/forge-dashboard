@@ -1,5 +1,37 @@
 # Changelog
 
+## [11.0.0](https://github.com/alrayyes/forge-dashboard/compare/v10.3.0...v11.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785))
+
+### Features
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785)) ([4de7e18](https://github.com/alrayyes/forge-dashboard/commit/4de7e1897626c16ea7cc26926a15f95c80b362d2))
+
+## [10.3.0](https://github.com/alrayyes/forge-dashboard/compare/v10.2.0...v10.3.0) (2026-12-04)
+
+
+### Features
+
+* mark pull requests as rechecking when trusted check facts arrive ([#5776](https://github.com/alrayyes/forge-dashboard/issues/5776)) ([df1835f](https://github.com/alrayyes/forge-dashboard/commit/df1835fc6810705e47601d102ca9f723ce233700))
+
+## [10.2.0](https://github.com/alrayyes/forge-dashboard/compare/v10.1.0...v10.2.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send who manages auto-merge per forge in its capabilities ([#5771](https://github.com/alrayyes/forge-dashboard/issues/5771)) ([72d74fc](https://github.com/alrayyes/forge-dashboard/commit/72d74fc5d8db32a5292ea33a5afde1333496f2d8))
+
+## [10.1.0](https://github.com/alrayyes/forge-dashboard/compare/v10.0.0...v10.1.0) (2026-12-04)
+
+
+### Features
+
+* **web:** name the advisory source from the label the server sends ([#5773](https://github.com/alrayyes/forge-dashboard/issues/5773)) ([1a07de5](https://github.com/alrayyes/forge-dashboard/commit/1a07de57d6adad33f295e55e60e0537bdeff2c95))
+
 ## [10.0.0](https://github.com/alrayyes/forge-dashboard/compare/v9.167.1...v10.0.0) (2026-12-04)
 
 
