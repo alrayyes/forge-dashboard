@@ -390,6 +390,7 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
+  import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
@@ -4668,41 +4669,12 @@
       target instanceof Node && armedGroups().some((g) => g.contains(target));
 
     // The countdown waits while the pointer is over the group or keyboard
-    // focus is in it. Focus from the arming mouse click doesn't count
-    // (:focus-visible), or walking away from a clicked Merge would never
-    // time out. The CSS line pauses on the same two conditions.
-    let confirmHover = false;
-    let confirmFocus = false;
-    function applyConfirmPause() {
-      if (confirmHover || confirmFocus) confirmArm.pause();
-      else confirmArm.resume();
-    }
-    function readConfirmPause() {
-      const group = armedGroup();
-      confirmHover = Boolean(group?.matches(":hover"));
-      confirmFocus = Boolean(group?.querySelector(":focus-visible"));
-      applyConfirmPause();
-    }
-    document.addEventListener("pointerover", (e) => {
-      if (!inArmedGroup(e.target)) return;
-      confirmHover = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("pointerout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmHover = false;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusin", (e) => {
-      const target = e.target as Element;
-      if (!inArmedGroup(target) || !target.matches(":focus-visible")) return;
-      confirmFocus = true;
-      applyConfirmPause();
-    });
-    document.addEventListener("focusout", (e) => {
-      if (inArmedGroup(e.relatedTarget)) return;
-      confirmFocus = false;
-      applyConfirmPause();
+    // focus is in it (confirm-pause.ts).
+    const confirmPause = watchConfirmPause(document, {
+      inArmedGroup,
+      armedGroup,
+      pause: () => confirmArm.pause(),
+      resume: () => confirmArm.resume(),
     });
 
     dismissHandlers.dismissArmedConfirm(document, {
@@ -4745,7 +4717,7 @@
           renderPRBoard();
           return;
         }
-        readConfirmPause();
+        confirmPause.read();
       }).observe(prRowsEl, { childList: true, subtree: true });
 
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
