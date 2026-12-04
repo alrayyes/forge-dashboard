@@ -2326,10 +2326,15 @@
                   Uses your GitHub App's own independent rate-limit pool instead
                   of your account's shared budget. Install the App, then paste
                   the installation ID GitHub shows you here. Your token above
-                  stays saved as a fallback but is ignored while this is set. To
-                  create webhooks the App also needs Repository permissions,
-                  Webhooks (Read and write); accept the change on the
-                  installation if you added it later.
+                  stays saved as a fallback but is ignored while this is set.
+                  The App needs the permissions listed on the
+                  <a
+                    href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub App setup page
+                  </a>; accept the change on the installation if you added any
+                  later.
                 {:else}
                   Not available — this server has no GitHub App configured.
                 {/if}
