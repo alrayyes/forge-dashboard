@@ -6,7 +6,6 @@ import {
   autoMergeManagerOf,
   FORGE_LABELS,
   forgeBrandMarkOf,
-  forgeCan,
   forgeIds,
   forgeLabelOf,
   forgeListText,
@@ -106,7 +105,7 @@ describe('advisoryFactsOf', () => {
     expect(advisoryFactsOf('nowhere')).toBeUndefined();
   });
 });
-describe('forgeCan', () => {
+describe('the shipped forges', () => {
   test('the shipped forges answer as the generated Go table does', () => {
     const fixture = JSON.parse(
       readFileSync(
@@ -119,9 +118,6 @@ describe('forgeCan', () => {
     ) as { forges: Record<string, Record<string, unknown>> };
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
-      for (const flag of ['servesRunningLog', 'serverLogExcerpts'] as const) {
-        expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
-      }
       expect(autoMergeManagerOf(forge)).toBe(
         caps.autoMergeManager as AutoMergeManager,
       );
@@ -170,31 +166,6 @@ describe('forgeCan', () => {
 
     expect(imagePolicyOf('github')?.hosts).toContain('github.com');
   });
-
-  test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'servesRunningLog')).toBe(false);
-    expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
-  });
-
-  test('a registered third forge says whether it serves a running log', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-      { forge: 'other', capabilities: { servesRunningLog: false } },
-    ]);
-
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
-    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
-  });
-
-  test('a read teaches the flags a forge sent', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-    ]);
-
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('gitea', 'serverLogExcerpts')).toBe(false);
-  });
 });
 
 describe('statusPageUrlOf', () => {
@@ -234,7 +205,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          servesRunningLog: true,
+          autoMergeManager: 'app',
           advisorySource: 'osv',
         },
       },
@@ -242,7 +213,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          servesRunningLog: false,
+          autoMergeManager: 'unknown',
           advisorySource: 'other',
         },
       },
@@ -250,10 +221,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(false);
+    expect(autoMergeManagerOf('gitea')).toBe('unknown');
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'servesRunningLog')).toBe(true);
+    expect(autoMergeManagerOf('forgejo')).toBe('app');
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -400,14 +371,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          servesRunningLog: true,
+          autoMergeManager: 'app',
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'servesRunningLog')).toBe(true);
+    expect(autoMergeManagerOf(id)).toBe('app');
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(

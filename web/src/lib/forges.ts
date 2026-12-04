@@ -9,10 +9,6 @@ import type { Schema } from './data/api.js';
 // (components.schemas.ForgeCapabilities, which describes each field).
 export type ForgeCapabilities = Schema<'ForgeCapabilities'>;
 
-export type ForgeFlag = 'servesRunningLog' | 'serverLogExcerpts';
-
-const FLAGS: ForgeFlag[] = ['servesRunningLog', 'serverLogExcerpts'];
-
 // Who manages auto-merge on a forge, for wording with no pull request at hand.
 // `unknown` is a real answer, not a no: it never reads as the forge, and the
 // page says nothing that assumes either. The server's list is open, so every
@@ -34,20 +30,6 @@ let AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {
   ...SEED_AUTO_MERGE_MANAGERS,
 };
 
-// The flags of the two shipped forges, so a page that asks before the first
-// read behaves as it will after it. tests/generated/forge-capabilities.json
-// is the Go table; forges.test.ts keeps the two equal.
-const SEED_FLAGS: Record<string, Partial<Record<ForgeFlag, boolean>>> = {
-  github: {
-    servesRunningLog: false,
-    serverLogExcerpts: false,
-  },
-  forgejo: {
-    servesRunningLog: true,
-    serverLogExcerpts: true,
-  },
-};
-
 // The value a registry holds for key, never one inherited from
 // Object.prototype: a forge id comes from the server, and `constructor` or
 // `__proto__` must read as a forge nobody described.
@@ -67,14 +49,6 @@ export function setOwn<T>(registry: Record<string, T>, key: string, value: T) {
     enumerable: true,
     configurable: true,
   });
-}
-
-let FORGE_FLAGS = structuredClone(SEED_FLAGS);
-
-// Whether forge can do what flag names. False for a forge never heard of or
-// not named: behaviour comes from here, never from the forge's name.
-export function forgeCan(forge: string | undefined, flag: ForgeFlag): boolean {
-  return !!forge && ownOf(FORGE_FLAGS, forge)?.[flag] === true;
 }
 
 // Which logo each forge has, as the slug the API sends in `brandMark`. Seeded
@@ -104,15 +78,6 @@ export function autoMergeManagerOf(
 // The forges, in display order, whose auto-merge manager is manager.
 export function forgesManagedBy(manager: AutoMergeManager): string[] {
   return FORGE_IDS.filter((f) => autoMergeManagerOf(f) === manager);
-}
-
-// What a forge said about a flag: undefined when it never did, so a caller can
-// keep a safe default for a forge nobody described.
-export function forgeFlag(
-  forge: string | undefined,
-  flag: ForgeFlag,
-): boolean | undefined {
-  return forge ? ownOf(FORGE_FLAGS, forge)?.[flag] : undefined;
 }
 
 // What a forge's advisories are, as a page needs it: where they come from, and
@@ -274,12 +239,6 @@ export function registerForgeCapabilities(
     const statusPage = f.capabilities?.statusPageUrl;
     if (typeof statusPage === 'string')
       setOwn(STATUS_PAGES, f.forge, statusPage);
-    const flags = { ...ownOf(FORGE_FLAGS, f.forge) };
-    for (const flag of FLAGS) {
-      const v = f.capabilities?.[flag];
-      if (typeof v === 'boolean') flags[flag] = v;
-    }
-    if (f.capabilities) setOwn(FORGE_FLAGS, f.forge, flags);
     if (f.capabilities && 'autoMergeManager' in f.capabilities)
       setOwn(
         AUTO_MERGE_MANAGERS,
@@ -312,7 +271,6 @@ export function registerForgeCapabilities(
 // next.
 export function resetForgeCapabilities() {
   FORGE_IDS = [...SEED_FORGE_IDS];
-  FORGE_FLAGS = structuredClone(SEED_FLAGS);
   AUTO_MERGE_MANAGERS = { ...SEED_AUTO_MERGE_MANAGERS };
   BRAND_MARKS = { ...SEED_BRAND_MARKS };
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
