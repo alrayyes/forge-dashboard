@@ -1,5 +1,20 @@
 # Changelog
 
+## [11.3.1](https://github.com/alrayyes/forge-dashboard/compare/v11.3.0...v11.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** count each bot pull request once in the Bots menu pill ([#5801](https://github.com/alrayyes/forge-dashboard/issues/5801)) ([ebc2097](https://github.com/alrayyes/forge-dashboard/commit/ebc20972a8e2e4315258545c014772ee6832473a))
+
+## [11.3.0](https://github.com/alrayyes/forge-dashboard/compare/v11.2.0...v11.3.0) (2026-12-04)
+
+
+### Features
+
+* **api:** list every rate limit budget with its poll cost ([#5788](https://github.com/alrayyes/forge-dashboard/issues/5788)) ([af688ee](https://github.com/alrayyes/forge-dashboard/commit/af688ee898eb3c1835fd2781ad2a3d477a8df8b1)), closes [#5755](https://github.com/alrayyes/forge-dashboard/issues/5755)
+* **api:** store a GitHub App saved in the UI ([#5789](https://github.com/alrayyes/forge-dashboard/issues/5789)) ([f097a87](https://github.com/alrayyes/forge-dashboard/commit/f097a87ebfefd9f7710a140e6bed3291d4e3e50a))
+
 ## [11.2.0](https://github.com/alrayyes/forge-dashboard/compare/v11.1.0...v11.2.0) (2026-12-04)
 
 
