@@ -1211,7 +1211,7 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		flusher.Flush()
 
-		streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, ch, func(snap dashboard.Snapshot) dashboardResponse {
+		streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, deps.Service.Get(), ch, func(snap dashboard.Snapshot) dashboardResponse {
 			return buildDashboardResponse(r.Context(), deps, snap, view)
 		}, checkEvents, onSnapshot)
 	}
@@ -1220,7 +1220,15 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 // streamSnapshots writes one server-sent event for each snapshot that arrives
 // on ch, until the client goes away, stopped closes (the server is shutting
 // down), ch closes, or a write fails.
-func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) {
+//
+// The whole snapshot goes first, so a client that connects or reconnects starts
+// from the full board. After each snapshot come the per-subject events that
+// differ from what this connection was last sent (see subjectFeed).
+func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) {
+	var feed subjectFeed
+	if !writeSnapshot(w, flusher, initial, render, onSnapshot, &feed) {
+		return
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -1235,7 +1243,7 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 			if !open {
 				return
 			}
-			if !writeSnapshot(w, flusher, snap, render, onSnapshot) {
+			if !writeSnapshot(w, flusher, snap, render, onSnapshot, &feed) {
 				return
 			}
 		}
@@ -1244,16 +1252,25 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 
 // writeSnapshot renders one snapshot and writes it as an event. It reports
 // whether the stream can go on.
-func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, onSnapshot func(dashboard.Snapshot)) bool {
+func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, onSnapshot func(dashboard.Snapshot), feed *subjectFeed) bool {
 	if onSnapshot != nil {
 		onSnapshot(snap)
 	}
-	data, err := json.Marshal(render(snap))
+	resp := render(snap)
+	data, err := json.Marshal(resp)
 	if err != nil {
 		return false
 	}
+	if !writeEvent(w, flusher, "", data) {
+		return false
+	}
+	for _, e := range feed.next(resp) {
+		if !writeEvent(w, flusher, "event: "+e.name+"\n", e.data) {
+			return false
+		}
+	}
 
-	return writeEvent(w, flusher, "", data)
+	return true
 }
 
 // writeEvent writes one server-sent event, named when prefix says so, and

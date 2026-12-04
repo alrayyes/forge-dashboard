@@ -72,6 +72,8 @@ each; their specs are written when the ticket starts.
 
 ## 9. One stream message per changed subject (#5255, after #5243)
 
-- [ ] 9.1 Send them without losing a change for a slow subscriber, with old
-      clients and filters still working. Includes web app work, so it waits for
+- [x] 9.1 Send them without losing a change for a slow subscriber, with old
+      clients and filters still working: the server side. The page still redraws
+      from the whole snapshot.
+- [ ] 9.2 Make the page update only what a message names. Waits for
       `split-frontend-by-feature`.
