@@ -158,6 +158,8 @@ type Aggregator struct {
 	waitingPeople atomic.Int32
 	// pendingSched spaces out the polls of pull requests that keep reading the same.
 	pendingSched pendingSchedule
+	// checkFacts holds what check deliveries said, only to compare with reads.
+	checkFacts checkLedger
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
