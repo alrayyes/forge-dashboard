@@ -110,6 +110,8 @@ type Aggregator struct {
 	debounceOwner context.Context
 	// webhookMinInterval is the least time between two webhook refreshes of a repo.
 	webhookMinInterval time.Duration
+	// targets is what webhook deliveries asked to be fetched, until it is.
+	targets targetQueue
 
 	// firstRefreshed flips once, when the first refreshOnce finishes —
 	// every source answered or reported itself unreachable — or when Run is

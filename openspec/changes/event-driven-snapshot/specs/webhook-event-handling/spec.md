@@ -73,3 +73,27 @@ returns.
 
 - **WHEN** a signed delivery is received
 - **THEN** the forge's adapter reads it before anything acts on it
+
+### Requirement: Facts fetch the rows they reach
+
+A delivery whose facts all reach rows the board holds, and that the source can
+read alone, SHALL fetch those rows and nothing else, after the same debounce,
+minimum interval and budget hold as a repository refetch. A delivery whose
+facts can't be tied to such rows SHALL refetch the repository. A targeted fetch
+that fails SHALL remove nothing and SHALL be followed by the repository
+refetch.
+
+#### Scenario: A review on one pull request
+
+- **WHEN** a review is submitted on a pull request on the board
+- **THEN** only that pull request is fetched
+
+#### Scenario: An event that can't be tied to a row
+
+- **WHEN** a delivery is about an issue, or a pull request not on the board
+- **THEN** the repository is refetched
+
+#### Scenario: A targeted fetch fails
+
+- **WHEN** the fetch of one pull request fails
+- **THEN** its row stays as it was and the repository is refetched
