@@ -383,6 +383,7 @@
     formatTime,
     onTimezoneChange,
   } from "#lib/time.svelte.js";
+  import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
@@ -10319,19 +10320,15 @@
       document.modelContext,
     );
 
-    // A saved choice that arrives after the first fetch (the server's copy
-    // beating a stale cookie) needs the data and the stream redone.
-    syncDraftsPreference = () => {
-      syncDraftsToggle();
-      feed.draftsChanged();
-    };
-
-    // The saved time zone arrives after the first render, and Settings can
-    // change it: redraw everything that shows a reset time (#996).
-    const stopTimezone = onTimezoneChange(() => {
-      if (!dashboard.generatedAt) return; // nothing drawn yet; the first snapshot reads the zone
-      renderRateLimitBanner();
-      renderPRBoard();
+    syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
+      syncToggle: syncDraftsToggle,
+      draftsChanged: () => feed.draftsChanged(),
+    });
+    const stopTimezone = pageSubscriptions.redrawOnTimezoneChange({
+      subscribe: onTimezoneChange,
+      generatedAt: () => dashboard.generatedAt,
+      renderBanner: renderRateLimitBanner,
+      renderBoard: renderPRBoard,
     });
 
     return () => {

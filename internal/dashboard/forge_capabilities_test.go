@@ -41,6 +41,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			},
 			AvatarHosts:            []string{"avatars.githubusercontent.com", "repository-images.githubusercontent.com"},
 			SignedAttachmentPrefix: "https://github.com/user-attachments/",
+			BadgeTone:              "slate",
 			BotLoginSuffix:         "[bot]",
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
 		}},
@@ -60,6 +61,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			ReportsRepoPermissions:     true,
 			PullRequestPathSegment:     "pulls",
 			Label:                      "Forgejo",
+			BadgeTone:                  "orange",
 			ImageHosts:                 []string{},
 			AvatarHosts:                []string{},
 		}},
@@ -103,6 +105,22 @@ func TestWithCapabilities_FillsEachForgeAndLeavesTheInputAlone(t *testing.T) {
 	assert.Equal(t, "GitHub", out[0].Capabilities.Label)
 	assert.Equal(t, "Forgejo", out[1].Capabilities.Label)
 	assert.Empty(t, in[0].Capabilities.Label)
+}
+
+// The badge tone is the answer the page paints with, so a forge the table has
+// no entry for is "unknown", never "none" (which says the forge has no tone).
+func TestWithCapabilities_BadgeToneIsKnownPerForgeAndUnknownOtherwise(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{
+		{Forge: dashboard.ForgeGitHub},
+		{Forge: dashboard.ForgeForgejo},
+		{Forge: dashboard.Forge("gitea")},
+	})
+
+	assert.Equal(t, dashboard.BadgeToneSlate, out[0].Capabilities.BadgeTone)
+	assert.Equal(t, dashboard.BadgeToneOrange, out[1].Capabilities.BadgeTone)
+	assert.Equal(t, dashboard.BadgeToneUnknown, out[2].Capabilities.BadgeTone)
 }
 
 func TestForgeValid_IsTrueOnlyForAForgeWithCapabilities(t *testing.T) {

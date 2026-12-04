@@ -66,12 +66,14 @@ each; their specs are written when the ticket starts.
 
 ## 8. Fetch and refresh less
 
-- [ ] 8.1 Replace repository refetches with targeted fetches (#5246, after
+- [x] 8.1 Replace repository refetches with targeted fetches (#5246, after
       #5250).
 - [ ] 8.2 Only then consider refreshing less often (#5247).
 
 ## 9. One stream message per changed subject (#5255, after #5243)
 
-- [ ] 9.1 Send them without losing a change for a slow subscriber, with old
-      clients and filters still working. Includes web app work, so it waits for
+- [x] 9.1 Send them without losing a change for a slow subscriber, with old
+      clients and filters still working: the server side. The page still redraws
+      from the whole snapshot.
+- [ ] 9.2 Make the page update only what a message names. Waits for
       `split-frontend-by-feature`.

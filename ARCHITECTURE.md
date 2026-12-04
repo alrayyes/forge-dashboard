@@ -41,8 +41,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
   advisories come from, its status page, its rate-limit model, how it spells an
-  issue reference, its label, and (server-side only, not in the API) how its
-  bot logins are spelled and which bot profile pages exist, so
+  issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
+  set, `none` when it has no tone, `unknown` when the server has no answer),
+  and (server-side only, not in the API) how its bot logins are spelled and
+  which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
@@ -51,16 +53,26 @@ One Go binary serves all of it. `web/` builds to static files that
   (a test fails if the display order and the table disagree), so request
   checks and forge lists need no edit for a new forge. Adding a forge means
   filling in this value and the order list, besides its adapter.
+  The two log abilities are also answered per check, so a client needn't read
+  them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
+  `no` for an answer the server lacks) and, for a failed job whose list carries
+  no excerpt, `excerptUrl` on each check.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
-  forge. A webhook from a forge refreshes one repo early.
+  forge. A webhook from a forge refreshes one repo early, or just the rows its
+  facts reach (`targeted_fetch.go`) when all can be named.
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to
   arrive the same way, as a `Fact` (`internal/dashboard/fact.go`): plain data in
   no forge's words, which says what to fetch again and removes what merged or
-  closed. No adapter sends facts yet. The domain package may not import a forge
-  adapter or an HTTP package, and the linter fails the build if it does.
+  closed. The GitHub and Forgejo adapters send a fact for each pull request and
+  issue delivery, which closes or restores a row and shows nothing else yet. GitHub
+  also sends one for a release, an advisory alert, a branch rule, a ruleset and
+  a repository change: each names the rows it reaches and shows nothing, and the
+  refetch still happens.
+  The domain package may not import a forge adapter or an HTTP package, and the
+  linter fails the build if it does.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -450,6 +462,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   The same file's `registerWebMCPTools` hands them to the browser, in list
   order, and does nothing where the browser has no WebMCP; the page calls it
   once, after the feed starts.
+  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
+  change (`redrawOnTimezoneChange`). Each takes the page's functions as
+  arguments.
 
 ### Which hosts a log download may reach
 
