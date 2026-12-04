@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.161.2](https://github.com/alrayyes/forge-dashboard/compare/v9.161.1...v9.161.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** focus the image viewer's Close button once it is drawn ([#5710](https://github.com/alrayyes/forge-dashboard/issues/5710)) ([2683eed](https://github.com/alrayyes/forge-dashboard/commit/2683eed777450666b5280f90925fe2b79e16d89b))
+
 ## [9.161.1](https://github.com/alrayyes/forge-dashboard/compare/v9.161.0...v9.161.1) (2026-12-04)
 
 
