@@ -620,8 +620,8 @@ works" disclosure under the banner lists the read-only actions: the pipeline
 panel, the link to the pull request on the forge, and browsing and filtering the
 last data. A "Why?" under the banner explains the limit in a few sentences, so
 it isn't taken for a fault in the dashboard. It links to the forge's own rate
-limit rules when the forge publishes them (the capability `rateLimitDocsUrl`;
-GitHub's is `docs.github.com`), and shows no link when it has none. For the
+limit rules when the forge publishes them (the budget's `helpUrl`; GitHub's is
+`docs.github.com`), and shows no link when it has none. For the
 full explanation, see [Rate limits](rate-limits.md). Other forges are
 unaffected. The controls come back by themselves at the reset
 time, with a polite "Rate limit reset, actions available again" toast. While the

@@ -39,7 +39,11 @@ describe('forgeLockReason', () => {
   });
 
   test('a spent budget locks until its reset, then no longer', () => {
-    const forges = [host({ rateLimitREST: spent('2026-10-22T12:30:00Z') })];
+    const forges = [
+      host({
+        rateLimits: [{ name: 'rest', ...spent('2026-10-22T12:30:00Z') }],
+      }),
+    ];
     const lock = forgeLockReason(forges, 'github', { now: NOW });
     expect(lock?.code).toBe('rate_limited');
     expect(lock?.resetsAt).toBe('2026-10-22T12:30:00Z');
@@ -49,7 +53,11 @@ describe('forgeLockReason', () => {
   });
 
   test('REST and GraphQL are judged on their own budget', () => {
-    const forges = [host({ rateLimitGraphQL: spent('2026-10-22T12:30:00Z') })];
+    const forges = [
+      host({
+        rateLimits: [{ name: 'graphql', ...spent('2026-10-22T12:30:00Z') }],
+      }),
+    ];
     expect(
       forgeLockReason(forges, 'github', { now: NOW, budget: 'rest' }),
     ).toBeNull();
@@ -59,8 +67,12 @@ describe('forgeLockReason', () => {
   });
 
   test('with several hosts it locks only when all refuse, and reports the earliest reset', () => {
-    const late = host({ rateLimitREST: spent('2026-10-22T14:00:00Z') });
-    const early = host({ rateLimitREST: spent('2026-10-22T12:10:00Z') });
+    const late = host({
+      rateLimits: [{ name: 'rest', ...spent('2026-10-22T14:00:00Z') }],
+    });
+    const early = host({
+      rateLimits: [{ name: 'rest', ...spent('2026-10-22T12:10:00Z') }],
+    });
     expect(forgeLockReason([late, host()], 'github', { now: NOW })).toBeNull();
     expect(
       forgeLockReason([late, early], 'github', { now: NOW })?.resetsAt,
@@ -71,7 +83,9 @@ describe('forgeLockReason', () => {
     const lock = forgeLockReason(
       [
         host({ reachable: false }),
-        host({ rateLimitREST: spent('2026-10-22T12:10:00Z') }),
+        host({
+          rateLimits: [{ name: 'rest', ...spent('2026-10-22T12:10:00Z') }],
+        }),
       ],
       'github',
       { now: NOW },
@@ -85,18 +99,29 @@ describe('spentLimit', () => {
   const graphql = spent('2026-10-22T13:00:00Z');
 
   test('reads only the budget it is asked for', () => {
-    const forges = [host({ rateLimitREST: rest, rateLimitGraphQL: graphql })];
-    expect(spentLimit(forges, 'github', { budget: 'rest', now: NOW })).toBe(
-      rest,
-    );
-    expect(spentLimit(forges, 'github', { budget: 'graphql', now: NOW })).toBe(
-      graphql,
-    );
-    expect(
-      spentLimit([host({ rateLimitGraphQL: graphql })], 'github', {
-        budget: 'rest',
-        now: NOW,
+    const forges = [
+      host({
+        rateLimits: [
+          { name: 'rest', ...rest },
+          { name: 'graphql', ...graphql },
+        ],
       }),
+    ];
+    expect(
+      spentLimit(forges, 'github', { budget: 'rest', now: NOW }),
+    ).toMatchObject(rest);
+    expect(
+      spentLimit(forges, 'github', { budget: 'graphql', now: NOW }),
+    ).toMatchObject(graphql);
+    expect(
+      spentLimit(
+        [host({ rateLimits: [{ name: 'graphql', ...graphql }] })],
+        'github',
+        {
+          budget: 'rest',
+          now: NOW,
+        },
+      ),
     ).toBeUndefined();
   });
 
@@ -106,23 +131,28 @@ describe('spentLimit', () => {
       remaining: 4000,
     };
     const forges = [
-      host({ rateLimitREST: healthy }),
-      host({ rateLimitREST: rest }),
+      host({ rateLimits: [{ name: 'rest', ...healthy }] }),
+      host({ rateLimits: [{ name: 'rest', ...rest }] }),
     ];
-    expect(spentLimit(forges, 'github', { budget: 'rest', now: NOW })).toBe(
-      rest,
-    );
+    expect(
+      spentLimit(forges, 'github', { budget: 'rest', now: NOW }),
+    ).toMatchObject(rest);
   });
 
   test('skips a limit that has passed, and other forges', () => {
     const forges = [
-      host({ rateLimitREST: spent('2026-10-22T11:00:00Z') }),
-      { ...host({ rateLimitREST: graphql }), forge: 'forgejo' },
-      host({ rateLimitREST: rest }),
+      host({
+        rateLimits: [{ name: 'rest', ...spent('2026-10-22T11:00:00Z') }],
+      }),
+      {
+        ...host({ rateLimits: [{ name: 'rest', ...graphql }] }),
+        forge: 'forgejo',
+      },
+      host({ rateLimits: [{ name: 'rest', ...rest }] }),
     ];
-    expect(spentLimit(forges, 'github', { budget: 'rest', now: NOW })).toBe(
-      rest,
-    );
+    expect(
+      spentLimit(forges, 'github', { budget: 'rest', now: NOW }),
+    ).toMatchObject(rest);
   });
 });
 
@@ -200,7 +230,11 @@ describe('carriedOverLock', () => {
   });
 
   test('a spent budget says nothing about how old the rows are', () => {
-    const forges = [host({ rateLimitREST: spent('2026-10-22T12:30:00Z') })];
+    const forges = [
+      host({
+        rateLimits: [{ name: 'rest', ...spent('2026-10-22T12:30:00Z') }],
+      }),
+    ];
     expect(carriedOverLock(forges, 'github')).toBeNull();
   });
 });
@@ -214,7 +248,7 @@ describe('forgeLockReason forge names', () => {
         [
           host({
             forge,
-            rateLimitREST: spent('2026-10-22T13:00:00Z'),
+            rateLimits: [{ name: 'rest', ...spent('2026-10-22T13:00:00Z') }],
           }),
         ],
         forge,

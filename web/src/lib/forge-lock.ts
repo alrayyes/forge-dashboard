@@ -7,8 +7,10 @@ import type { Retyped, Schema } from './data/api.js';
 import { isUnreachable } from './forge-starting';
 import { forgeLabelOf } from './forges';
 import {
+  budgetNamed,
   isRateLimited,
   type RateLimit,
+  type RateLimitBudget,
   rateLimitReasonText,
 } from './rate-limit';
 
@@ -22,8 +24,7 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'cause'
       | 'rowsReadAt'
       | 'staleSince'
-      | 'rateLimitREST'
-      | 'rateLimitGraphQL'
+      | 'rateLimits'
       | 'dependabotCommandsBlocked'
       | 'rerunChecksBlocked'
       | 'capabilities'
@@ -63,8 +64,7 @@ function lockOf(
       code: 'forge_unreachable',
       reason: "This forge can't be reached right now.",
     };
-  const spent =
-    budget === 'rest' ? health.rateLimitREST : health.rateLimitGraphQL;
+  const spent = budgetNamed(health, budget);
   if (!isRateLimited(spent, now)) return null;
   return {
     code: 'rate_limited',
@@ -131,13 +131,15 @@ export function spentLimit(
 ): RateLimit | undefined {
   const limits = (forges ?? [])
     .filter((f) => f.forge === forge)
-    .map((f) => (budget === 'rest' ? f.rateLimitREST : f.rateLimitGraphQL));
+    .map((f) => budgetNamed(f, budget));
   // One the snapshot grades spent wins. Failing that, the refusal itself says
   // the budget is gone and the snapshot is behind, so a reset still ahead is
   // the best answer there is.
   return (
-    limits.find((l): l is RateLimit => isRateLimited(l, now)) ??
-    limits.find((l): l is RateLimit => !!l && Date.parse(l.resetsAt) > now)
+    limits.find((l): l is RateLimitBudget => isRateLimited(l, now)) ??
+    limits.find(
+      (l): l is RateLimitBudget => !!l && Date.parse(l.resetsAt) > now,
+    )
   );
 }
 
