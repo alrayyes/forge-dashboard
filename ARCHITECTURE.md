@@ -94,6 +94,8 @@ One Go binary serves all of it. `web/` builds to static files that
   dashboard and Insights alike: it keeps a line while its pick is held, and
   finds the focus again itself after a Clear. `AutoMergeSegment.svelte` is the
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
+  `TitleSearch.svelte` is the title box with its slash hint, clear button and
+  list of titles; the page fills the list and wires the button and the slash key.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
