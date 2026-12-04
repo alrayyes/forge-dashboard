@@ -50,7 +50,12 @@ each; their specs are written when the ticket starts.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
-- [ ] 4.1 Show the check facts that prove reliable.
+- [x] 4.1 Show the check facts that prove reliable. GitHub check facts are
+      trusted at twenty agreeing comparisons and no same-attempt difference; a
+      trusted one marks the pull requests of its commit as rechecking and
+      fetches them. Counts, CI and merge state are never set from a fact, as a
+      row holds counts, not the checks behind them. Main branch rows and
+      Forgejo wait for 3.1b.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 
