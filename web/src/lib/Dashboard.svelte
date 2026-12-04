@@ -384,6 +384,7 @@
     onTimezoneChange,
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
+  import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
@@ -1108,6 +1109,8 @@
           conflictShown: conflictShown(item),
           liveUpdateBranch: liveUpdateBranch(item),
           rebaseRequested: rebaseRequested(item),
+          blockSaysBehind:
+            item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })
       )
         return null;
@@ -9082,24 +9085,10 @@
     const titleSearch = document.querySelector<HTMLInputElement>(
       '.filter-bar .col-filter[data-col="title"]',
     );
-    function onSlashShortcut(e: KeyboardEvent) {
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
-        return;
-      const t = e.target;
-      if (
-        t instanceof HTMLElement &&
-        (t.isContentEditable ||
-          t instanceof HTMLInputElement ||
-          t instanceof HTMLTextAreaElement ||
-          t instanceof HTMLSelectElement)
-      )
-        return;
-      // A hidden box can't take focus, so the key is left to the page (#3823).
-      if (!titleSearch || titleSearch.getClientRects().length === 0) return;
-      e.preventDefault();
-      titleSearch.focus();
-    }
-    document.addEventListener("keydown", onSlashShortcut);
+    const stopSlashShortcut = titleSearchShortcut.focusTitleSearchOnSlash(
+      document,
+      titleSearch,
+    );
 
     // Clear button and Escape empty the title box and nothing else (#4077).
     // The box's own input handler then resets just that filter. Whether the
@@ -10340,7 +10329,7 @@
       headerParts.destroy();
       picks.destroy();
       stopTimezone();
-      document.removeEventListener("keydown", onSlashShortcut);
+      stopSlashShortcut();
       for (const stop of stopListening) stop();
       clearTimeout(touchTimer);
       feed.stop();

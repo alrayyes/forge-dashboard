@@ -1,5 +1,19 @@
 # Changelog
 
+## [9.161.1](https://github.com/alrayyes/forge-dashboard/compare/v9.161.0...v9.161.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **github:** cap the pages the required-check settle step reads ([#5704](https://github.com/alrayyes/forge-dashboard/issues/5704)) ([47fc1ba](https://github.com/alrayyes/forge-dashboard/commit/47fc1ba4d931d14522db3a3fb427c70825068102)), closes [#5671](https://github.com/alrayyes/forge-dashboard/issues/5671)
+
+## [9.161.0](https://github.com/alrayyes/forge-dashboard/compare/v9.160.0...v9.161.0) (2026-12-04)
+
+
+### Features
+
+* **webhooks:** read reviews and comments into facts naming their row ([#5691](https://github.com/alrayyes/forge-dashboard/issues/5691)) ([8b86f8e](https://github.com/alrayyes/forge-dashboard/commit/8b86f8e88d5fe1abd884c7f311f07a352ba7de26))
+
 ## [9.160.0](https://github.com/alrayyes/forge-dashboard/compare/v9.159.0...v9.160.0) (2026-12-04)
 
 

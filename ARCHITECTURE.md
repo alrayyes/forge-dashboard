@@ -36,7 +36,9 @@ One Go binary serves all of it. `web/` builds to static files that
   or payload names of either forge. Each adapter also declares how it handles
   every event it is sent (`webhook_events.go`), with the kinds of fact that name
   the rows it reaches. A test fails when a subscribed event has no declaration,
-  and an undeclared delivery is fetched as an unread one and counted.
+  and an undeclared delivery is fetched as an unread one and counted. Review,
+  review thread and comment deliveries are read into facts naming their row;
+  the repository is still fetched, as no fact is shown yet.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who holds an armed auto-merge,
   whether check results arrive by webhook, which logs the forge serves, where
@@ -107,6 +109,13 @@ One Go binary serves all of it. `web/` builds to static files that
   as the defaults and is not saved back. `filters.ts` is now only the
   compatibility entry that re-exports all of this, so callers and tests keep
   their imports. The rest of the bar's controls are still the page's.
+- **The dialog that shows an item's details** is
+  `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
+  `web/src/lib/features/details/`. The image viewer is the first out:
+  `ImageViewer.svelte` owns its own `<dialog>`, the image it shows and where
+  focus goes back to. The dialog catches a plain click on an embedded image
+  (`imageOpener` in `image-viewer.ts` says which link counts) and calls its
+  `show`, and calls its `close` when it closes itself.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -465,7 +474,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
   that arrives late (`syncDraftsPreference`) and the redraw on a time zone
   change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments.
+  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  focuses the title search (`focusTitleSearchOnSlash`); it takes the document
+  and the box, and returns what removes the listener.
 
 ### Which hosts a log download may reach
 
