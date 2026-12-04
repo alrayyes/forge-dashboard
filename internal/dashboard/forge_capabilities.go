@@ -7,7 +7,13 @@ package dashboard
 type ForgeCapabilities struct {
 	// AutoMergeHeldByApp is true when this app, not the forge, holds an armed
 	// auto-merge and performs the merge once checks pass.
+	//
+	// Deprecated: clients read AutoMergeManager, which can also say unknown.
 	AutoMergeHeldByApp bool `json:"autoMergeHeldByApp"`
+	// AutoMergeManager says who manages auto-merge on this forge: one of the
+	// AutoMergeManager constants. "unknown" is sent for a forge this build has
+	// no entry for, and is never a "no". Never empty in a response.
+	AutoMergeManager string `json:"autoMergeManager"`
 	// ChecksViaWebhook is true when the forge's check events arrive by webhook,
 	// so a pending run is polled only when no event came. False means a run's
 	// result must be polled for. Server-side only: the page never reads it.
@@ -98,6 +104,14 @@ const (
 	IssueRefHashOrGHPref = "hash_or_gh_prefix"
 )
 
+// Values of ForgeCapabilities.AutoMergeManager. An open list in the API; a
+// client that meets a value it doesn't know treats it as unknown.
+const (
+	AutoMergeManagerApp     = "app"
+	AutoMergeManagerForge   = "forge"
+	AutoMergeManagerUnknown = "unknown"
+)
+
 // Values of ForgeCapabilities.BadgeTone. A closed list in the API; a new tone
 // is an additive change that a client without it shows as neutral.
 const (
@@ -110,7 +124,7 @@ const (
 // capabilitiesByForge is the one place a forge's abilities are written down.
 var capabilitiesByForge = map[Forge]ForgeCapabilities{
 	ForgeGitHub: {
-		AutoMergeHeldByApp:         false,
+		AutoMergeManager:           AutoMergeManagerForge,
 		ChecksViaWebhook:           true,
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
@@ -153,7 +167,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		},
 	},
 	ForgeForgejo: {
-		AutoMergeHeldByApp:         true,
+		AutoMergeManager:           AutoMergeManagerApp,
 		ChecksViaWebhook:           false,
 		ServesRunningLog:           true,
 		ServerLogExcerpts:          true,
@@ -197,13 +211,19 @@ func (f Forge) Valid() bool {
 // CapabilitiesOf is what forge can do. False for a forge this build doesn't know.
 func CapabilitiesOf(forge Forge) (ForgeCapabilities, bool) {
 	c, ok := capabilitiesByForge[forge]
+	if c.AutoMergeManager == "" {
+		c.AutoMergeManager = AutoMergeManagerUnknown
+	}
+	// The deprecated flag is the manager read as a bool, never a second fact.
+	c.AutoMergeHeldByApp = c.AutoMergeManager == AutoMergeManagerApp
 
 	return c, ok
 }
 
 // WithCapabilities returns a copy of forges with each entry's capabilities
 // filled in, for a response. The input is left as it was. A forge the table
-// doesn't know gets the zero value (an empty label) and a "unknown" badge tone, and the web falls back
+// doesn't know gets the zero value (an empty label), an "unknown" badge tone and
+// an "unknown" auto-merge manager, and the web falls back
 // to the forge's id.
 func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 	out := make([]ForgeHealth, len(forges))
@@ -211,6 +231,7 @@ func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 		caps, ok := CapabilitiesOf(f.Forge)
 		if !ok {
 			caps.BadgeTone = BadgeToneUnknown
+			caps.AutoMergeManager = AutoMergeManagerUnknown
 		}
 
 		f.Capabilities = caps
@@ -230,32 +251,31 @@ func answersDependabot(forge Forge) bool {
 
 // AppMergesArmed is true when this app holds an armed auto-merge for forge and
 // performs the merge itself. False for a forge that merges its own, and for one
-// this build doesn't know.
+// whose manager is unknown.
 func AppMergesArmed(forge Forge) bool {
 	c, _ := CapabilitiesOf(forge)
 
-	return c.AutoMergeHeldByApp
+	return c.AutoMergeManager == AutoMergeManagerApp
 }
 
-// forgeMergesArmed is the other half: a known forge that holds an armed
-// auto-merge itself. Nothing this app does makes it merge.
+// forgeMergesArmed is the other half: a forge known to hold an armed
+// auto-merge itself. Nothing this app does makes it merge. Unknown is not this.
 func forgeMergesArmed(forge Forge) bool {
-	c, ok := CapabilitiesOf(forge)
+	c, _ := CapabilitiesOf(forge)
 
-	return ok && !c.AutoMergeHeldByApp
+	return c.AutoMergeManager == AutoMergeManagerForge
 }
 
-// AutoMergeManagerOf says who manages auto-merge for forge: this app when the
-// capability says it holds an armed merge, else the forge. Empty for a forge
-// this build doesn't know, which is unknown, never "the forge".
+// AutoMergeManagerOf says who manages auto-merge for forge: this app or the
+// forge. Empty when the manager is unknown, which is never "the forge".
 func AutoMergeManagerOf(forge Forge) AutoMergeHolder {
-	c, ok := CapabilitiesOf(forge)
-	switch {
-	case !ok:
-		return ""
-	case c.AutoMergeHeldByApp:
+	c, _ := CapabilitiesOf(forge)
+	switch c.AutoMergeManager {
+	case AutoMergeManagerApp:
 		return AutoMergeHeldByDashboard
-	default:
+	case AutoMergeManagerForge:
 		return AutoMergeHeldByForge
+	default:
+		return ""
 	}
 }
