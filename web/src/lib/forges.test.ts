@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
+  type AutoMergeManager,
   advisoryFactsOf,
   autoMergeManagerOf,
   FORGE_LABELS,
@@ -127,7 +128,9 @@ describe('forgeCan', () => {
       ] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
-      expect(autoMergeManagerOf(forge)).toBe(caps.autoMergeManager as string);
+      expect(autoMergeManagerOf(forge)).toBe(
+        caps.autoMergeManager as AutoMergeManager,
+      );
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
       expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
       expect(rateLimitModelOf(forge)).toBe(caps.rateLimitModel as string);
