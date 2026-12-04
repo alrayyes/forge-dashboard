@@ -50,8 +50,9 @@ type imports are erased. A change to `api/` runs the web checks.
 - The store covers what `initDashboard` loads. Branches, Insights and the
   navigation counts keep their own feeds.
 - `initDashboard` goes by pieces, each a module that has no page in it.
-  WebMCP registration is the first (`registerWebMCPTools`); the name is gone
-  when the last piece is out.
+  WebMCP registration is the first (`registerWebMCPTools`); the late drafts
+  choice and the time zone redraw are next (`page-subscriptions.ts`). The name
+  is gone when the last piece is out.
 
 A store alone does not stop focus loss. Keyed row components, which come next,
 update rows in place.
