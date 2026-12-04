@@ -46,8 +46,11 @@ One Go binary serves all of it. `web/` builds to static files that
   issue reference, its label, which badge tone it takes (`badgeTone`: a fixed
   set, `none` when it has no tone, `unknown` when the server has no answer),
   its brand mark (`brandMark`: a logo slug, null when it has none),
-  and (server-side only, not in the API) how its bot logins are spelled and
-  which bot profile pages exist, so
+  and `reportsRepoPermissions`, still sent but deprecated until the page stops
+  seeding a flag from it,
+  and (server-side only, not in the API) whether its check results arrive by
+  webhook, whether a `@dependabot` comment does anything, how its bot logins
+  are spelled and which bot profile pages exist, so
   `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge

@@ -92,6 +92,8 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	// The bot-page fields are server-side only and don't travel.
 	wantHealth.Capabilities, _ = dashboard.CapabilitiesOf(dashboard.ForgeGitHub)
 	wantHealth.Capabilities.BotLoginSuffix = ""
+	wantHealth.Capabilities.ChecksViaWebhook = false
+	wantHealth.Capabilities.DependabotCommands = false
 	wantHealth.Capabilities.BotProfilePages = nil
 	assert.Equal(t, wantHealth, snap.Forges[0])
 }
