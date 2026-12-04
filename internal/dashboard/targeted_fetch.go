@@ -94,30 +94,9 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 	if refresher == nil || c.Unfiltered || c.Relisted || len(c.Facts) == 0 {
 		return false
 	}
-	_, canBranch := refresher.(MainBranchRefresher)
-	batch := a.pendingRefresherFor(c.Forge)
-
-	var refs []PullRequestRef
-	var branch bool
-	for _, f := range c.Facts {
-		items, ok := a.targetsOf(f)
-		if !ok {
-			return false
-		}
-		for _, it := range items {
-			switch it.Kind {
-			case ItemPullRequest:
-				if batch == nil {
-					return false
-				}
-				refs = append(refs, PullRequestRef{Forge: c.Forge, Owner: owner, Name: name, FullName: c.Repo, Number: it.Number})
-			case ItemMainBranch:
-				if !canBranch {
-					return false
-				}
-				branch = true
-			}
-		}
+	refs, branch, ok := a.wanted(c, owner, name, refresher)
+	if !ok {
+		return false
 	}
 	if len(refs) == 0 && !branch {
 		slog.Info("webhook facts need nothing fetched", append([]any{"forge", c.Forge, "repo", c.Repo}, attrs...)...)
@@ -245,4 +224,31 @@ func (a *Aggregator) fetchBranch(ctx context.Context, refresher RepoRefresher, f
 	a.mergeRead(ctx, forge, seq, readRows{}, branchRead{forge: forge, seq: seq, fullName: fullName, branch: *row})
 
 	return true
+}
+
+// wanted is the pull requests and whether the default branch the facts of c
+// need fetched, and false when any of them can't be fetched alone.
+func (a *Aggregator) wanted(c RepoChange, owner, name string, refresher RepoRefresher) ([]PullRequestRef, bool, bool) {
+	_, canBranch := refresher.(MainBranchRefresher)
+	canPull := a.pendingRefresherFor(c.Forge) != nil
+	var refs []PullRequestRef
+	var branch bool
+	for _, f := range c.Facts {
+		items, ok := a.targetsOf(f)
+		if !ok {
+			return nil, false, false
+		}
+		for _, it := range items {
+			switch {
+			case it.Kind == ItemPullRequest && canPull:
+				refs = append(refs, PullRequestRef{Forge: c.Forge, Owner: owner, Name: name, FullName: c.Repo, Number: it.Number})
+			case it.Kind == ItemMainBranch && canBranch:
+				branch = true
+			default:
+				return nil, false, false
+			}
+		}
+	}
+
+	return refs, branch, true
 }
