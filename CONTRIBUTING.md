@@ -283,7 +283,9 @@ database, and the merged JUnit report still holds every test. Runners differ:
 the same specs can take a third longer on one than on another, so one run's
 shard times can be two minutes apart with a good split. Judge the split by
 `plan` and by several runs, not one. `scripts/e2e-shards.test.ts` fails when a
-shard is planned more than 300 seconds of work: add a shard then.
+shard is planned more than 420 seconds of work: add a shard then. The seconds
+are recorded on one worker and CI runs two, so 420 is about 300 seconds of
+tests.
 
 A shard that runs past its 10-minute limit is cancelled, and the log ends at
 `The operation was canceled.` A final `cancelled()` step then writes an error
