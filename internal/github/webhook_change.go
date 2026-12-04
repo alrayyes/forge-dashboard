@@ -3,6 +3,7 @@ package github
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -48,10 +49,20 @@ type webhookBody struct {
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
+	PullRequest *struct {
+		Number int   `json:"number"`
+		Merged *bool `json:"merged"`
+	} `json:"pull_request"`
+	Issue *struct {
+		Number int `json:"number"`
+	} `json:"issue"`
+	// Comment, Review and Thread are the keys of a delivery about a comment, a
+	// review or a thread, which may name the same pull request or issue.
+	Comment, Review, Thread json.RawMessage
 }
 
 // WebhookChange reads what a push, release, Dependabot alert, branch rule,
-// workflow run or repository delivery moved. It reports false for every other delivery. The
+// workflow run, pull request, issue or repository delivery moved. It reports false for every other delivery. The
 // kind comes from the body's own keys: the signature covers the body, not the
 // event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
@@ -75,6 +86,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
 			addFact(&c, dashboard.FactPush, branch, "")
 		}
+	case p.addItem(&c):
 	case relists(p.Action, body):
 		c.Relisted = true
 	default:
@@ -128,6 +140,67 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 		name = ""
 	}
 	addFact(c, dashboard.FactBranchRule, name, "")
+}
+
+// pullRequestActions are the actions of a pull_request delivery that change the
+// row without ending or restoring it.
+var pullRequestActions = []string{
+	"assigned", "auto_merge_disabled", "auto_merge_enabled", "converted_to_draft", "demilestoned", "dequeued", "edited",
+	"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
+	"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
+}
+
+// issueActions are the actions of an issues delivery that change the row
+// without ending or restoring it.
+var issueActions = []string{
+	"assigned", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked", "milestoned", "opened",
+	"pinned", "status_changed", "typed", "unassigned", "unlabeled", "unlocked", "unpinned", "untyped",
+}
+
+// addItem records a change to a pull request or an issue, and reports whether
+// the delivery was one. A delivery about a comment, a review or a thread names
+// the same subject but is not a change to it: those are left to be fetched. A
+// closed pull request is reported merged unless the body says it was not, since
+// a merge moves more rows than a close. A deleted or transferred issue leaves
+// the repository as a closed one does.
+func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
+	if p.Comment != nil || p.Review != nil || p.Thread != nil {
+		return false
+	}
+	switch {
+	case p.PullRequest != nil && p.PullRequest.Number > 0:
+		kind := dashboard.FactPullRequestChanged
+		switch {
+		case p.Action == "closed" && p.PullRequest.Merged != nil && !*p.PullRequest.Merged:
+			kind = dashboard.FactPullRequestClosed
+		case p.Action == "closed":
+			kind = dashboard.FactPullRequestMerged
+		case p.Action == "reopened":
+			kind = dashboard.FactPullRequestReopened
+		case !slices.Contains(pullRequestActions, p.Action):
+			return false
+		}
+		addNumbered(c, kind, p.PullRequest.Number)
+	case p.Issue != nil && p.Issue.Number > 0:
+		kind := dashboard.FactIssueChanged
+		switch {
+		case p.Action == "closed", p.Action == "deleted", p.Action == "transferred":
+			kind = dashboard.FactIssueClosed
+		case p.Action == "reopened":
+			kind = dashboard.FactIssueReopened
+		case !slices.Contains(issueActions, p.Action):
+			return false
+		}
+		addNumbered(c, kind, p.Issue.Number)
+	default:
+		return false
+	}
+
+	return true
+}
+
+func addNumbered(c *dashboard.RepoChange, kind dashboard.FactKind, number int) {
+	c.Facts = append(c.Facts, dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number})
 }
 
 // repositoryKeys are the top-level keys a repository delivery can have.
