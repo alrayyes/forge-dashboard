@@ -25,14 +25,16 @@ func (b *board) rememberComparedRelease(p pendingFact, at time.Time) {
 	kept := slices.DeleteFunc(slices.Clone(b.comparedReleases), func(o pendingFact) bool {
 		return at.Sub(o.at) >= pendingLife || o.fact.Forge == f.Forge && o.fact.Repo == f.Repo
 	})
-	if len(kept) >= maxComparedPushes {
-		kept = kept[len(kept)-maxComparedPushes+1:]
+	if len(kept) >= maxComparedFacts {
+		kept = kept[len(kept)-maxComparedFacts+1:]
 	}
 	b.comparedReleases = slices.Concat(kept, []pendingFact{p})
 }
 
 // alreadyComparedRelease says whether f is the release compared last for its
-// repository, or an older one.
+// repository, or an older one. A release with a tag but a time that couldn't be
+// read (At 0) is older than any with a real time, so it is dropped once one was
+// compared, as it is when one is pending.
 func (b *board) alreadyComparedRelease(f Fact, at time.Time) bool {
 	return slices.ContainsFunc(b.comparedReleases, func(o pendingFact) bool {
 		return at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo &&

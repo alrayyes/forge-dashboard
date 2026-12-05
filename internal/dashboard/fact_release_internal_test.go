@@ -3,6 +3,7 @@ package dashboard
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -224,13 +225,91 @@ func TestApply_ANewerReleaseAfterAComparedOneIsCompared(t *testing.T) {
 	assert.Len(t, b.pending, 1)
 }
 
-func TestApply_ComparedReleasesAreBoundedAndOutlivedByTime(t *testing.T) {
+func TestApply_ComparedReleasesAreBoundedAndApartFromPushes(t *testing.T) {
 	b := factBoard()
-	for i := range maxComparedPushes + 5 {
+	for i := range maxComparedFacts + 5 {
 		b.rememberComparedRelease(pendingFact{fact: Fact{Kind: FactRelease, Forge: ForgeGitHub, Repo: fmt.Sprintf("o/many%d", i), Tag: "v1", At: thenUnix}, at: applyNow}, applyNow)
 	}
-	assert.Len(t, b.comparedReleases, maxComparedPushes)
+	assert.Len(t, b.comparedReleases, maxComparedFacts)
 	assert.Empty(t, b.compared, "pushes have a room of their own")
+}
+
+// comparedOnce is a board that compared release v2 of o/a, stated at thenUnix.
+func comparedOnce(t *testing.T) board {
+	t.Helper()
+	b := releasedBoard(t, released("v2", thenUnix))
+	b, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v2"}), applyNow)
+	require.Len(t, eff.compared, 1)
+
+	return b
+}
+
+func TestApply_ACopyOfAComparedReleaseADayLaterIsComparedAsNew(t *testing.T) {
+	b := comparedOnce(t)
+
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 7}, applyNow.Add(pendingLife))
+
+	assert.Len(t, b.pending, 1)
+}
+
+func TestApply_ACopyOfAComparedReleaseJustUnderADayLaterIsDropped(t *testing.T) {
+	b := comparedOnce(t)
+
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 7}, applyNow.Add(pendingLife-time.Second))
+
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_ACopyOfAComparedReleaseOfAnotherRepoOrForgeIsNotDropped(t *testing.T) {
+	other := released("v2", thenUnix)
+	other.Repo = "o/b"
+	elsewhere := released("v2", thenUnix)
+	elsewhere.Forge = ForgeForgejo
+
+	for name, f := range map[string]Fact{"another repo": other, "another forge": elsewhere} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := apply(comparedOnce(t), factArrived{fact: f, seq: 7}, applyNow)
+
+			assert.Len(t, b.pending, 1)
+		})
+	}
+}
+
+func TestApply_AReleaseOfTheSameTimeButAnotherTagAfterACompareIsNotDropped(t *testing.T) {
+	b, _ := apply(comparedOnce(t), factArrived{fact: released("v3", thenUnix), seq: 7}, applyNow)
+
+	assert.Len(t, b.pending, 1)
+}
+
+func TestApply_AComparedReleaseReplacesTheOneBeforeItForTheRepository(t *testing.T) {
+	b := comparedOnce(t)
+	b, _ = apply(b, factArrived{fact: released("v3", thenUnix+60), seq: 7}, applyNow)
+	b, eff := apply(b, readLatest(8, &MainBranchRelease{Tag: "v3"}), applyNow)
+	require.Len(t, eff.compared, 1)
+
+	require.Len(t, b.comparedReleases, 1)
+	assert.Equal(t, "v3", b.comparedReleases[0].fact.Tag)
+}
+
+func TestApply_AnExpiredComparedReleaseIsPruned(t *testing.T) {
+	b := comparedOnce(t)
+	other := pendingFact{fact: Fact{Kind: FactRelease, Forge: ForgeGitHub, Repo: "o/b", Tag: "v1", At: thenUnix}, at: applyNow.Add(pendingLife)}
+
+	b.rememberComparedRelease(other, applyNow.Add(pendingLife))
+
+	require.Len(t, b.comparedReleases, 1)
+	assert.Equal(t, "o/b", b.comparedReleases[0].fact.Repo)
+}
+
+// A read with no latest release compares nothing, so nothing is remembered and
+// a copy of the release is compared as new. That is the documented limit.
+func TestApply_AReleaseReadWithNoLatestReleaseIsNotRemembered(t *testing.T) {
+	b := releasedBoard(t, released("v2", thenUnix))
+
+	b, eff := apply(b, readLatest(6, nil), applyNow)
+
+	assert.Empty(t, eff.compared)
+	assert.Empty(t, b.comparedReleases)
 }
 
 func pendingByKind(b board) map[FactKind]int {
