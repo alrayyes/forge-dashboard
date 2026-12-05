@@ -1068,9 +1068,15 @@ paths:
         The board starts without the saved app. `DELETE` removes it, which
         recovers; so does setting the key it was saved with.
 
-        `app.name` and `app.owner` are `""` when unknown: the server's own
-        variables carry no name, and GitHub's answer for them is not read. A
-        client decides the wording and never reads an unknown as a no.
+        `app.name` is read from GitHub (`GET /app`, signed as the app) for the
+        server's own app, and so is `app.fallback.name`; a saved app's name
+        was read when it was saved. `app.name` is `""` when GitHub could not
+        say, and the request still succeeds. The first read for an app, on a
+        cold cache, can make this answer wait up to 5 seconds. A name that was
+        read is kept for an hour, and a failed read is not repeated for a
+        minute. `app.owner` is `""` for the server's own app: its variables
+        carry no owner. A client decides the wording and never reads an
+        unknown as a no.
         `missingPermissions` lists each permission a saved app has less of
         than the board asks for, with the level it has (`none` or `read`).
         Optional ones (`workflows`, `vulnerability_alerts`) are listed with

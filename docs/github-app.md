@@ -93,6 +93,11 @@ from GitHub (`GET /app`), so a change still waiting for the owner's acceptance
 on an installation doesn't show. Workflows and Dependabot alerts are optional
 and aren't warnings. An App from the server's variables isn't checked.
 
+The name of an App from the server's variables is read from GitHub too, signed
+with that App's key, since the variables carry none. The read is kept for an
+hour, or a minute after a failure, and a failure leaves the name empty. The
+first read can make the status wait up to five seconds.
+
 ## Generate the secrets
 
 On the App's settings page:
