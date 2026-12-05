@@ -206,10 +206,18 @@ confirmed it. With no app in use before, there is nothing to revoke it as, so
 the sign-in is removed without a revocation. Removing a saved app that can't be
 opened with the current `ENCRYPTION_KEY` also forgets its sign-in, even when
 the server's app has the same ID. The app and what it granted are removed in
-one step, so a failed removal (a 500 asking you to try again) leaves both in
-place and can be repeated. Changing only the secrets or the private key of
-the same app keeps the sign-in and the installations. Environment variables
-are still read only when the board starts.
+one step, but a 500 means the change may already be applied: the app and its
+grants can be gone while a later step, such as rebuilding the sources, failed.
+Send the same request again. A repeat is safe, but it may report
+`signInRemoved: false` and `revoked: null`, since the first attempt already
+removed the sign-in. Two cases answer `revoked: false` on the repeat, which
+errs on the cautious side: a revocation that succeeded before the store
+failed is tried again with a token GitHub no longer knows, and for a saved
+app that can't be opened the revocation runs as the server's own app, which
+GitHub likely refuses. Check the grant on GitHub then. Changing only the
+secrets or the private key of the same app keeps the sign-in and the
+installations. Environment variables are still read only when the board
+starts.
 
 ### At start-up
 
