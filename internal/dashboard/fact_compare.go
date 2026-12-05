@@ -136,9 +136,13 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		if !a.complete {
 			return false
 		}
-		out = append(out, p.compare(a.prs, a.mains)...)
-		if p.fact.Kind == FactPush {
+		compared := p.compare(a.prs, a.mains)
+		out = append(out, compared...)
+		switch {
+		case p.fact.Kind == FactPush:
 			b.rememberCompared(p, at)
+		case p.fact.Kind == FactRelease && len(compared) > 0:
+			b.rememberComparedRelease(p, at)
 		}
 
 		return true

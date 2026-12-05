@@ -12,12 +12,43 @@ import (
 // not yet a fault. A draft, a pre-release, an edit or a deletion states nothing
 // a row holds, so nothing is remembered for them.
 
+// GitHub sends both published and released for one publish, so a release that
+// was compared may arrive again. The release compared last for each repository
+// is kept for a day, and a delivery with its tag and time, or an older time, is
+// dropped. The limit: a copy arriving after that day, or an older release when
+// none was compared (or the compared one was ambiguous), is compared as new.
+
+// rememberComparedRelease keeps p, the newest per repository, and forgets what
+// has expired.
+func (b *board) rememberComparedRelease(p pendingFact, at time.Time) {
+	f := p.fact
+	kept := slices.DeleteFunc(slices.Clone(b.comparedReleases), func(o pendingFact) bool {
+		return at.Sub(o.at) >= pendingLife || o.fact.Forge == f.Forge && o.fact.Repo == f.Repo
+	})
+	if len(kept) >= maxComparedPushes {
+		kept = kept[len(kept)-maxComparedPushes+1:]
+	}
+	b.comparedReleases = slices.Concat(kept, []pendingFact{p})
+}
+
+// alreadyComparedRelease says whether f is the release compared last for its
+// repository, or an older one.
+func (b *board) alreadyComparedRelease(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedReleases, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo &&
+			(f.At < o.fact.At || f.At == o.fact.At && f.Tag == o.fact.Tag)
+	})
+}
+
 // noteRelease remembers a release that states its tag, once per repository. A
 // delivery out of order is told by its time: the later one wins, and the same
 // time with another tag, which can't be put in order, is forgotten unseen.
 func (b *board) noteRelease(c factArrived, at time.Time) {
 	f := c.fact
 	if f.Kind != FactRelease || f.Tag == "" {
+		return
+	}
+	if b.alreadyComparedRelease(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {

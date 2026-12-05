@@ -192,6 +192,47 @@ func TestApply_ABurstOfCommentsAndPushesKeepsAPendingRelease(t *testing.T) {
 	assert.Equal(t, maxPendingFacts, pendingByKind(b)[FactPush])
 }
 
+// GitHub sends both published and released for one publish. The second copy,
+// arriving after a read compared the first, is not compared again.
+func TestApply_ACopyOfAComparedReleaseIsNotComparedAgain(t *testing.T) {
+	b := releasedBoard(t, released("v2", thenUnix))
+	b, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v2"}), applyNow)
+	require.Len(t, eff.compared, 1)
+
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 7}, applyNow)
+	_, eff = apply(b, readLatest(8, &MainBranchRelease{Tag: "v2"}), applyNow)
+
+	assert.Empty(t, eff.compared)
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_AnOlderReleaseAfterAComparedOneIsNotCompared(t *testing.T) {
+	b := releasedBoard(t, released("v2", thenUnix+60))
+	b, _ = apply(b, readLatest(6, &MainBranchRelease{Tag: "v2"}), applyNow)
+
+	b, _ = apply(b, factArrived{fact: released("v1", thenUnix), seq: 7}, applyNow)
+
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_ANewerReleaseAfterAComparedOneIsCompared(t *testing.T) {
+	b := releasedBoard(t, released("v2", thenUnix))
+	b, _ = apply(b, readLatest(6, &MainBranchRelease{Tag: "v2"}), applyNow)
+
+	b, _ = apply(b, factArrived{fact: released("v3", thenUnix+60), seq: 7}, applyNow)
+
+	assert.Len(t, b.pending, 1)
+}
+
+func TestApply_ComparedReleasesAreBoundedAndOutlivedByTime(t *testing.T) {
+	b := factBoard()
+	for i := range maxComparedPushes + 5 {
+		b.rememberComparedRelease(pendingFact{fact: Fact{Kind: FactRelease, Forge: ForgeGitHub, Repo: fmt.Sprintf("o/many%d", i), Tag: "v1", At: thenUnix}, at: applyNow}, applyNow)
+	}
+	assert.Len(t, b.comparedReleases, maxComparedPushes)
+	assert.Empty(t, b.compared, "pushes have a room of their own")
+}
+
 func pendingByKind(b board) map[FactKind]int {
 	out := map[FactKind]int{}
 	for _, p := range b.pending {

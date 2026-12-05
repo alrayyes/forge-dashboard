@@ -16,8 +16,9 @@ func TestAggregator_Delivered_CountsAReleaseAgainstTheNextRead(t *testing.T) {
 		read string
 		want dashboard.FactComparisonCount
 	}{
-		"a read that agrees":            {"v2", dashboard.FactComparisonCount{Agreed: 1}},
-		"a read that differs":           {"v1", dashboard.FactComparisonCount{Differed: 1}},
+		"a read that agrees":  {"v2", dashboard.FactComparisonCount{Agreed: 1}},
+		"a read that differs": {"v1", dashboard.FactComparisonCount{Differed: 1}},
+		// Only a guard: it passes without any release code.
 		"a read with no latest release": {"", dashboard.FactComparisonCount{}},
 	} {
 		t.Run(name, func(t *testing.T) {
