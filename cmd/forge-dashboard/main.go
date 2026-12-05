@@ -452,6 +452,7 @@ func run() error {
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
 	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
+	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.BuildSources = buildSourcesFor(authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
