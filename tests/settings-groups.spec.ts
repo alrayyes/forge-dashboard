@@ -67,19 +67,18 @@ test.describe('settings groups', () => {
     page,
   }) => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    await page.route('**/api/v1/dashboard*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
+    // The server's own answer, with the forges it would list when both are set
+    // up: the Forgejo auto-merge card is drawn from what a read lists.
+    await page.route('**/api/v1/dashboard*', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({
+        response: real,
+        json: {
+          ...(await real.json()),
           forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [],
-          issues: [],
-          repos: [],
-        }),
-      }),
-    );
+        },
+      });
+    });
     await page.goto('/settings.html');
     for (const g of GROUPS) {
       await groupLink(page, g.label).click();

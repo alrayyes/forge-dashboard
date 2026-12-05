@@ -26,17 +26,16 @@ async function open(
     // A card follows Save here only when a forge the dashboard drives the
     // auto-merge of is listed: the page learns that from a read, not a seed.
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    await page.route('**/api/v1/dashboard*', (route) =>
-      route.fulfill({
+    await page.route('**/api/v1/dashboard*', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({
+        response: real,
         json: {
-          generatedAt: new Date().toISOString(),
+          ...(await real.json()),
           forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [],
-          issues: [],
-          repos: [],
         },
-      }),
-    );
+      });
+    });
   }
   await page.goto(`/settings.html#${group}`);
   await expect(page.locator(`#${group}`)).toBeVisible();
