@@ -13,3 +13,10 @@ Every push to `main` that passes CI publishes the generated reports at
   under fixed names such as `login.report.html` and `home.report.json` that
   don't change between deploys. Only each page's representative run is kept.
   `lighthouse/report.html` and `report.json` stay as the first page's run.
+
+Lighthouse runs only on a push to `main`, not on pull requests: every
+assertion in `lighthouserc.json` is a warning, so its scores are advisory and
+never fail a build. The CI run keeps the raw reports as the
+`lighthouse-reports` artifact, and the published pages above are the copy to
+read. To see a score for a branch, run `bun run test:lighthouse` against a
+built binary locally.

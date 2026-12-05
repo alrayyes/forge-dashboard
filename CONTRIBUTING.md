@@ -222,13 +222,14 @@ database, so nothing needs cleaning up and a dev server on 8080 can keep
 running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
-CI runs the browser jobs (the e2e shards, Lighthouse, the Storybook scan, the
-Storybook screenshots, the component tests, and the release screenshots) in our
-own image, `ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's
-official image with bun added. It already holds the
-browsers, bun, node, git, `gh`, and ImageMagick, so no job downloads a
-browser, installs bun, or runs apt. The tag is the `@playwright/test` version,
-and the bun inside is the one `packageManager` names.
+CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` only,
+the Storybook scan, the Storybook screenshots, the component tests, and the
+release screenshots) in our own image,
+`ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's official
+image with bun added. It already holds the browsers, bun, node, git, `gh`, and
+ImageMagick, so no job downloads a browser, installs bun, or runs apt. The tag
+is the `@playwright/test` version, and the bun inside is the one
+`packageManager` names.
 `scripts/test-playwright-image.sh` fails the `changes` job when an image's
 version differs from `package.json` or `bun.lock`, when two jobs use
 different images, or when a job loses its container options (`--ipc=host` and
