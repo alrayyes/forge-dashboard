@@ -281,6 +281,7 @@ func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
 
 	if s.current != nil {
 		s.latchFirstRefreshLocked()
+		s.current.agg.retire()
 		s.current.cancel()
 	}
 

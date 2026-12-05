@@ -82,7 +82,30 @@ func NewGitHubAt(ctx context.Context, clientID, clientSecret, redirectURL string
 // Configured reports whether this server has a GitHub App client to sign in
 // with. It is safe on a nil *GitHub.
 func (g *GitHub) Configured() bool {
-	return g != nil && g.cfg.ClientID != "" && g.cfg.ClientSecret != ""
+	if g == nil {
+		return false
+	}
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.cfg.ClientID != "" && g.cfg.ClientSecret != ""
+}
+
+// Reconfigure makes the connection act as another GitHub App client, with no
+// restart. Sign-ins not finished are dropped: they were started with the old
+// client and could only fail at GitHub. A linked account stays, and its token
+// is renewed with the new secret from the next use; when the new client belongs
+// to another App the pair is not valid for it, so the caller ends the link
+// first (DisconnectWith). A blank id or secret leaves the connection off.
+func (g *GitHub) Reconfigure(clientID, clientSecret string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.cfg.ClientID, g.cfg.ClientSecret = clientID, clientSecret
+	g.flow.Reconfigure(clientID, clientSecret)
+	// The running source holds the old client's configuration.
+	g.source = nil
 }
 
 // Begin starts a sign-in and returns the consent page URL. No scope is sent: a
@@ -200,6 +223,8 @@ func (g *GitHub) UnlessDisconnected(since uint64, save func() error) error {
 // refresh token. It is a no-op when nothing is linked. The error never carries
 // a token or the client secret.
 func (g *GitHub) revoke(ctx context.Context) error {
+	clientID, clientSecret := g.client()
+
 	bearer, linked := g.Bearer(ctx)
 	if !linked {
 		return nil
@@ -219,12 +244,12 @@ func (g *GitHub) revoke(ctx context.Context) error {
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete,
-		g.urls.API+"/applications/"+url.PathEscape(g.cfg.ClientID)+"/grant", bytes.NewReader(payload))
+		g.urls.API+"/applications/"+url.PathEscape(clientID)+"/grant", bytes.NewReader(payload))
 	if err != nil {
 		return fmt.Errorf("%w: build request", ErrNotRevoked)
 	}
 
-	req.SetBasicAuth(g.cfg.ClientID, g.cfg.ClientSecret)
+	req.SetBasicAuth(clientID, clientSecret)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Content-Type", "application/json")
 
@@ -244,6 +269,14 @@ func (g *GitHub) revoke(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// client is the client id and secret the connection acts as now.
+func (g *GitHub) client() (id, secret string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.cfg.ClientID, g.cfg.ClientSecret
 }
 
 // Bearer returns a function that yields a current user access token,

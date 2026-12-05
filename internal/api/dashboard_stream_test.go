@@ -179,3 +179,39 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 		t.Fatal("a stream opened after StopStreams was not ended at once")
 	}
 }
+
+// The page says "restarting" at once instead of a lost connection, so a stream
+// the drain stops gets one named restarting event, and then ends.
+func TestDashboardStream_TellsAnOpenStreamItIsRestartingBeforeItEnds(t *testing.T) {
+	t.Parallel()
+
+	drain := &api.Drain{}
+	srvURL, sessionCookie, _ := newTestServerWithDrain(t, &countingSource{calls: &atomic.Int64{}}, func(_ time.Duration, f func()) func() bool { return time.AfterFunc(time.Millisecond, f).Stop }, drain)
+	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)
+	require.NoError(t, err)
+	req.AddCookie(sessionCookie)
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	type outcome struct {
+		body string
+		err  error
+	}
+	read := make(chan outcome, 1)
+	go func() {
+		b, err := io.ReadAll(resp.Body)
+		read <- outcome{string(b), err}
+	}()
+	time.Sleep(200 * time.Millisecond)
+	drain.StopStreams()
+
+	select {
+	case o := <-read:
+		require.NoError(t, o.err)
+		assert.True(t, strings.HasSuffix(o.body, "event: restarting\ndata: {\"restarting\":true}\n\n"), o.body)
+	case <-time.After(pollBudget):
+		t.Fatal("the stream did not end after StopStreams")
+	}
+}
