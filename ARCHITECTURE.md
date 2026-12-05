@@ -38,7 +38,15 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as no fact is shown yet.
+  the repository is still fetched, as no fact is shown yet. A submitted
+  review's verdict and a new comment's time are stated in the fact and
+  remembered (one per pull request for each of verdict, review time and
+  comment time, the later time winning). They are compared with the next
+  complete read that began after them, with every agreement and difference
+  counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
+  with the same time can't be ordered, so that pair is not compared. Forgejo
+  states no time for a review, so its reviews are compared by verdict only.
+  Neither kind is proven, so neither is shown.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
