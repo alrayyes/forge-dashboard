@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.3.0](https://github.com/alrayyes/forge-dashboard/compare/v14.2.1...v14.3.0) (2026-12-05)
+
+
+### Features
+
+* **api:** set the webhook on a GitHub App entered by hand ([#5968](https://github.com/alrayyes/forge-dashboard/issues/5968)) ([6c77245](https://github.com/alrayyes/forge-dashboard/commit/6c77245c015b19ac2e92ac4a2bea471dc6da9da7))
+
 ## [14.2.1](https://github.com/alrayyes/forge-dashboard/compare/v14.2.0...v14.2.1) (2026-12-05)
 
 
