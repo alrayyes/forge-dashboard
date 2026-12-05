@@ -21,14 +21,10 @@
   let {
     blocked = false,
     onbusy,
-    onclaim,
   }: {
     // The page is writing, so nothing may be removed meanwhile.
     blocked?: boolean;
     onbusy?: (busy: boolean) => void;
-    // This card is saying what the way back's error means, so the sign-in
-    // below must not say it again.
-    onclaim?: (claimed: boolean) => void;
   } = $props();
 
   const GUIDE =
@@ -49,7 +45,6 @@
   let back = $state.raw<AppReturn>({
     message: "",
     webhookNotSet: false,
-    claims: false,
   });
 
   onMount(async () => {
@@ -60,11 +55,7 @@
     }
     if (read.kind === "read") {
       view = read.view;
-      back = appReturn(
-        returnSearch(),
-        read.view.app !== null || read.view.unreadable,
-      );
-      if (back.claims) onclaim?.(true);
+      back = appReturn(returnSearch());
     } else readFailed = true;
   });
 

@@ -137,9 +137,9 @@ test('a way back from GitHub with each error says what to do and passes axe', as
   let scanned = false;
   for (const [code, words] of [
     ['app_creation_failed', /nothing was saved/],
-    ['save_failed', /Delete the app on GitHub/],
+    ['app_save_failed', /Delete the app on GitHub/],
     ['apply_failed', /created and saved/],
-    ['invalid_state', /Start again/],
+    ['app_invalid_state', /Start again/],
   ] as const) {
     await page.goto(`/settings.html?error=${code}&forge=github#connections`);
     const section = page.locator('.github-app');

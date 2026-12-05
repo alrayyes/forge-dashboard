@@ -12,8 +12,9 @@ export type SignInReturn = {
   installationsUnreadable: boolean;
 };
 
-// Failures of creating the app. The app card says what each means, and the
-// sign-in's catch-all line ("nothing was saved") would be wrong for apply_failed.
+// Failures of creating the app, which have their own codes. The app card says
+// what each means, and the sign-in's catch-all line ("nothing was saved")
+// would be wrong for apply_failed.
 // A Forgejo return is not the app's, and the app card ignores it, so the
 // sign-in keeps its own line there and a return never shows nothing.
 const APP_CREATION_ERRORS = [

@@ -77,10 +77,7 @@
     await tick();
     if (document.activeElement === document.body) statusLine?.focus();
   }
-  // The app card says what a failed app creation means, in place of the
-  // sign-in's own line for the same code.
-  let claimed = $state(false);
-  const problem = $derived(failure || (retried || claimed ? "" : error));
+  const problem = $derived(failure || (retried ? "" : error));
 
   let check = $state<SignInCheck>();
   const warnings = $derived(
@@ -156,11 +153,7 @@
 </script>
 
 <!-- The app the board signs in through, above the person's own sign-in. -->
-<GitHubAppCard
-  blocked={blocked || disconnecting}
-  onbusy={busyDisconnecting}
-  onclaim={(c) => (claimed = c)}
-/>
+<GitHubAppCard blocked={blocked || disconnecting} onbusy={busyDisconnecting} />
 
 <!-- There while there is something to disconnect, so it is listening. -->
 {#if unconfirmed || revokeUnconfirmed || hasSaved("github", settings)}

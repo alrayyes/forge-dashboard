@@ -211,72 +211,54 @@ describe('postManifest', () => {
 
 describe('appReturn', () => {
   test('no query says nothing', () => {
-    expect(appReturn('', false)).toEqual({
-      message: '',
-      webhookNotSet: false,
-      claims: false,
-    });
+    expect(appReturn('')).toEqual({ message: '', webhookNotSet: false });
   });
 
   test('app_creation_failed: nothing was made, start again', () => {
-    const r = appReturn('?error=app_creation_failed&forge=github', false);
-    expect(r.message).toMatch(/GitHub did not create the app/);
-    expect(r.message).toMatch(/nothing was saved/);
-    expect(r.message).toMatch(/Start again/);
-    expect(r.claims).toBe(true);
+    const { message } = appReturn('?error=app_creation_failed&forge=github');
+    expect(message).toMatch(/GitHub did not create the app/);
+    expect(message).toMatch(/nothing was saved/);
+    expect(message).toMatch(/Start again/);
   });
 
-  test('save_failed with no app: delete the app on GitHub and start again', () => {
-    const r = appReturn('?error=save_failed&forge=github', false);
-    expect(r.message).toMatch(/Delete the app on GitHub/);
-    expect(r.message).toMatch(/start again/i);
-    expect(r.claims).toBe(true);
-  });
-
-  test('save_failed with an app in effect is a sign-in error, left to the page', () => {
-    expect(appReturn('?error=save_failed&forge=github', true)).toEqual({
-      message: '',
-      webhookNotSet: false,
-      claims: false,
-    });
+  test('app_save_failed: delete the app on GitHub and start again', () => {
+    const { message } = appReturn('?error=app_save_failed&forge=github');
+    expect(message).toMatch(/Delete the app on GitHub/);
+    expect(message).toMatch(/start again/i);
   });
 
   test('apply_failed says it is saved, to check and repeat, never to start again', () => {
-    for (const hasApp of [true, false]) {
-      const r = appReturn('?error=apply_failed&forge=github', hasApp);
-      expect(r.message).toMatch(/saved/);
-      expect(r.message).toMatch(/Check/);
-      expect(r.message).not.toMatch(/start again/i);
-      expect(r.claims).toBe(true);
-    }
+    const { message } = appReturn('?error=apply_failed&forge=github');
+    expect(message).toMatch(/saved/);
+    expect(message).toMatch(/Check/);
+    expect(message).not.toMatch(/start again/i);
   });
 
-  test('invalid_state with no app says the attempt expired, start again', () => {
-    const r = appReturn('?error=invalid_state&forge=github', false);
-    expect(r.message).toMatch(/expired|not started here/);
-    expect(r.message).toMatch(/Start again/);
-    expect(r.claims).toBe(true);
+  test('app_invalid_state says the attempt expired, start again', () => {
+    const { message } = appReturn('?error=app_invalid_state&forge=github');
+    expect(message).toMatch(/expired|not started here/);
+    expect(message).toMatch(/Start again/);
   });
 
-  test("app_save_failed and app_invalid_state are always this card's", () => {
-    for (const hasApp of [true, false]) {
-      const saved = appReturn('?error=app_save_failed&forge=github', hasApp);
-      expect(saved.message).toMatch(/Delete the app on GitHub/);
-      expect(saved.claims).toBe(true);
-      const state = appReturn('?error=app_invalid_state&forge=github', hasApp);
-      expect(state.message).toMatch(/Start again/);
-      expect(state.claims).toBe(true);
+  test("the sign-in's own codes are not this card's", () => {
+    for (const code of ['save_failed', 'invalid_state', 'access_denied']) {
+      expect(appReturn(`?error=${code}&forge=github`).message).toBe('');
     }
   });
 
   test('a forgejo return is not ours', () => {
-    expect(
-      appReturn('?error=app_creation_failed&forge=forgejo', false).claims,
-    ).toBe(false);
+    for (const code of [
+      'app_creation_failed',
+      'apply_failed',
+      'app_save_failed',
+      'app_invalid_state',
+    ]) {
+      expect(appReturn(`?error=${code}&forge=forgejo`).message).toBe('');
+    }
   });
 
   test('webhook=not_set says the app is saved without instant updates', () => {
-    const r = appReturn('?webhook=not_set', true);
+    const r = appReturn('?webhook=not_set');
     expect(r.webhookNotSet).toBe(true);
     expect(r.message).toBe('');
   });

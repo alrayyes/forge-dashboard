@@ -178,53 +178,27 @@ export type AppReturn = {
   message: string;
   // The app was saved but GitHub's webhook could not be set.
   webhookNotSet: boolean;
-  // This card has said what the error means, so the sign-in must not say it
-  // again in other words.
-  claims: boolean;
 };
 
+// The app flow has its own redirect codes, so none is shared with the
+// sign-in's `save_failed` and `invalid_state`, which the sign-in still says.
 const WORDS = {
   app_creation_failed:
     "GitHub did not create the app, so nothing was saved. Start again with Create a GitHub App. If it keeps failing, check that the board's address is right.",
   apply_failed:
     'The app was created and saved, but the board could not switch to it at once, and it may already be in use. Check which app is shown here, then repeat Create a GitHub App if it is not.',
-} as const;
-
-// The app flow's own codes, always this card's. Until the server sends them,
-// it reuses the sign-in's `save_failed` and `invalid_state`, which are this
-// flow's only when no app is in effect (WORDS_NO_APP below).
-const OWN = {
   app_save_failed:
     'GitHub created the app but the board could not save it, so the board holds nothing. Delete the app on GitHub (its settings page has a Delete button), then start again with Create a GitHub App.',
   app_invalid_state:
     'That attempt expired or was not started here, so nothing was saved. Start again with Create a GitHub App, and finish on GitHub within one hour.',
 } as const;
 
-const WORDS_NO_APP = {
-  save_failed: OWN.app_save_failed,
-  invalid_state: OWN.app_invalid_state,
-} as const;
-
-export function appReturn(search: string, appInEffect: boolean): AppReturn {
+export function appReturn(search: string): AppReturn {
   const params = new URLSearchParams(search);
   const webhookNotSet = params.get('webhook') === 'not_set';
-  const none = { message: '', webhookNotSet, claims: false };
-  if (params.get('forge') === 'forgejo') return none;
   const code = params.get('error') ?? '';
-  const own = { ...WORDS, ...OWN };
-  if (Object.hasOwn(own, code)) {
-    return {
-      message: own[code as keyof typeof own],
-      webhookNotSet,
-      claims: true,
-    };
+  if (params.get('forge') === 'forgejo' || !Object.hasOwn(WORDS, code)) {
+    return { message: '', webhookNotSet };
   }
-  if (!appInEffect && Object.hasOwn(WORDS_NO_APP, code)) {
-    return {
-      message: WORDS_NO_APP[code as keyof typeof WORDS_NO_APP],
-      webhookNotSet,
-      claims: true,
-    };
-  }
-  return none;
+  return { message: WORDS[code as keyof typeof WORDS], webhookNotSet };
 }
