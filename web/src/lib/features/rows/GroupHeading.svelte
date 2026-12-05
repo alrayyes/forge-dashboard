@@ -10,6 +10,7 @@ which the stylesheet alone spaces.
   import { hostFromUrl, type RepoRef, repoSyncStatus } from "#lib/filters.js";
   import { autoMergeGroupNote } from "#lib/forge-copy.js";
   import ForgeBadge from "./ForgeBadge.svelte";
+  import { ALL_FIELDS, type RowFields } from "./row-fields.js";
   import type { ListGroup } from "./list-layout.js";
 
   interface Props {
@@ -19,9 +20,11 @@ which the stylesheet alone spaces.
     info: Partial<Pick<RepoRef, "url" | "hasWebhook">> | undefined;
     /** Whether the list is of pull requests. */
     pulls: boolean;
+    /** Whether the list leaves the forge pill out (#5857). */
+    fields?: Pick<RowFields, "forge">;
   }
 
-  let { group, by, info, pulls }: Props = $props();
+  let { group, by, info, pulls, fields = ALL_FIELDS }: Props = $props();
 
   const host = $derived(hostFromUrl(info?.url));
   const sync = $derived(
@@ -30,9 +33,9 @@ which the stylesheet alone spaces.
 </script>
 
 <h3 class="group-heading">
-  {#if by === "repo"}<ForgeBadge forge={group.forge} />{#if host}<span
-        class="group-host"
-      >
+  {#if by === "repo"}{#if fields.forge}<ForgeBadge
+        forge={group.forge}
+      />{/if}{#if host}<span class="group-host">
         {host}
       </span>{/if}<span class="group-name">{group.repo}</span>{#if sync}<span
         class="group-sync {sync.toLowerCase()}"
