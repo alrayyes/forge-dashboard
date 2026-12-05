@@ -5,9 +5,12 @@
 //
 //   MOCK_SPEC_RECORD=1 bunx playwright test --reporter=json > report.json
 //   bun scripts/mock-spec-baseline.ts update report.json
+//   bun scripts/mock-spec-baseline.ts check report.json
 //
 // `update` rewrites the entries of every spec file the report covers and
 // leaves the others as they are, so a partial run can't drop an entry.
+// `check` fails on an entry that a spec which ran no longer produces, so a
+// fixed mock has to leave the list; CI runs it on the merged shard reports.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +69,21 @@ export function merge(
   return next;
 }
 
+// Entries of specs that ran and no longer produce them.
+export function stale(
+  baseline: Baseline,
+  found: Baseline,
+  ran: Set<string>,
+): string[] {
+  return Object.entries(baseline).flatMap(([file, keys]) =>
+    ran.has(file)
+      ? keys
+          .filter((k) => !(found[file] ?? []).includes(k))
+          .map((k) => `${file}: ${k}`)
+      : [],
+  );
+}
+
 export function size(baseline: Baseline): number {
   return Object.values(baseline).reduce((n, keys) => n + keys.length, 0);
 }
@@ -74,9 +92,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const file = path.join(root, 'tests', 'mock-spec-baseline.json');
   const [mode, reportFile] = process.argv.slice(2);
-  if (mode !== 'update' || !reportFile) {
+  if ((mode !== 'update' && mode !== 'check') || !reportFile) {
     console.error(
-      'usage: bun scripts/mock-spec-baseline.ts update <report.json>',
+      'usage: bun scripts/mock-spec-baseline.ts update|check <report.json>',
     );
     process.exit(2);
   }
@@ -84,7 +102,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { ran, found } = collect(
     JSON.parse(readFileSync(reportFile, 'utf8')) as Report,
   );
-  const next = merge(old, found, ran);
-  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`baseline: ${size(old)} -> ${size(next)} entries`);
+  if (mode === 'check') {
+    if (ran.size === 0) {
+      console.error('the report has no specs in it');
+      process.exit(1);
+    }
+    const gone = stale(old, found, ran);
+    for (const g of gone) console.error(g);
+    if (gone.length > 0) {
+      console.error(
+        `\n${gone.length} baseline entries are no longer needed: run ` +
+          '`bun scripts/mock-spec-baseline.ts update <report.json>` ' +
+          '(see CONTRIBUTING.md) and commit the shorter list.',
+      );
+      process.exit(1);
+    }
+  } else {
+    const next = merge(old, found, ran);
+    writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(`baseline: ${size(old)} -> ${size(next)} entries`);
+  }
 }
