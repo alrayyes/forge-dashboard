@@ -15,8 +15,9 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered. A push beyond it takes the place
-// of the oldest.
+// maxPendingFacts bounds what is remembered of each class, pushes and
+// conversation facts (reviews and comments) apiece, so a burst of one never
+// evicts the other. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingFact is a fact waiting for a read to be compared with.
@@ -25,6 +26,9 @@ type pendingFact struct {
 	// seq is the number of the newest fetch begun when the push arrived.
 	seq uint64
 	at  time.Time
+	// ambiguous marks a fact whose newest state can't be told: it is forgotten
+	// at the next read without being compared.
+	ambiguous bool
 }
 
 // Comparison is what a push said about one row, set against what a later read
@@ -59,14 +63,18 @@ func (b *board) notePush(c factArrived, at time.Time) {
 	b.keepPending(c, at, same)
 }
 
-// keepPending remembers c in place of what same matches, and bounds the list.
+// keepPending remembers c in place of what same matches, and bounds the list
+// by class, dropping the oldest of c's own class beyond the limit.
 func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) bool) {
 	f := c.fact
-	pushes := slices.DeleteFunc(slices.Clone(b.pending), same)
-	if len(pushes) >= maxPendingFacts {
-		pushes = pushes[len(pushes)-maxPendingFacts+1:]
+	push := f.Kind == FactPush
+	ofClass := func(p pendingFact) bool { return (p.fact.Kind == FactPush) == push }
+	rest := slices.DeleteFunc(slices.Clone(b.pending), same)
+	for n := len(slices.DeleteFunc(slices.Clone(rest), func(p pendingFact) bool { return !ofClass(p) })); n >= maxPendingFacts; n-- {
+		i := slices.IndexFunc(rest, ofClass)
+		rest = slices.Delete(rest, i, i+1)
 	}
-	b.pending = slices.Concat(pushes, []pendingFact{{fact: f, seq: c.seq, at: at}})
+	b.pending = slices.Concat(rest, []pendingFact{{fact: f, seq: c.seq, at: at}})
 }
 
 // compareFactsWith compares the pushes to the repository c read with what c

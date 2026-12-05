@@ -28,18 +28,12 @@ func (f Fact) states() bool {
 // byVerdict says f is compared by its verdict and not by its time.
 func (f Fact) byVerdict() bool { return f.Kind == FactReview && f.Verdict != "" }
 
-// newerThan orders two facts that state about the same thing, so that arrival
-// order never matters: the later time, then the greater verdict.
-func (f Fact) newerThan(o Fact) bool {
-	if f.At != o.At {
-		return f.At > o.At
-	}
-
-	return f.Verdict > o.Verdict
-}
-
 // noteConversation remembers a review or comment that states something, once
-// per pull request and kind of statement, keeping the newest.
+// per pull request and kind of statement: a verdict (approved and changes
+// requested share one slot), a review's time, or a comment's time. The later
+// time wins. Two different verdicts with the same time can't be told apart in
+// order, so that entry is marked ambiguous, keeps the same verdict whichever
+// came first, and is forgotten at the next read without being compared.
 func (b *board) noteConversation(c factArrived, at time.Time) {
 	f := c.fact
 	if !f.states() {
@@ -50,10 +44,20 @@ func (b *board) noteConversation(c factArrived, at time.Time) {
 
 		return o.Kind == f.Kind && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number && o.byVerdict() == f.byVerdict()
 	}
-	if i := slices.IndexFunc(b.pending, same); i >= 0 && !f.newerThan(b.pending[i].fact) {
-		return
+	ambiguous := false
+	if i := slices.IndexFunc(b.pending, same); i >= 0 {
+		o := b.pending[i]
+		switch {
+		case f.At < o.fact.At, f.At == o.fact.At && f.Verdict == o.fact.Verdict:
+			return
+		case f.At == o.fact.At:
+			ambiguous = true
+			c.seq = max(c.seq, o.seq)
+			c.fact.Verdict = max(f.Verdict, o.fact.Verdict)
+		}
 	}
 	b.keepPending(c, at, same)
+	b.pending[len(b.pending)-1].ambiguous = ambiguous
 }
 
 // compareConversation sets a review or comment against the row of its pull
@@ -62,6 +66,9 @@ func (b *board) noteConversation(c factArrived, at time.Time) {
 // nothing to compare.
 func (p pendingFact) compareConversation(prs []PullRequest) []Comparison {
 	f := p.fact
+	if p.ambiguous {
+		return nil
+	}
 	for _, pr := range prs {
 		if pr.Forge != f.Forge || pr.Repo != f.Repo || pr.Number != f.Number {
 			continue

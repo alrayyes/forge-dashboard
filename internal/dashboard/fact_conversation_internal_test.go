@@ -149,23 +149,91 @@ func TestApply_ConversationFactsGiveTheSameBoardInAnyOrder(t *testing.T) {
 	older := verdict(VerdictChangesRequested, thenUnix)
 	newer := verdict(VerdictApproved, thenUnix+30)
 	c1, c2 := commented(FactComment, thenUnix), commented(FactComment, thenUnix+30)
-	want := conversed(t, older, newer, c1, c2)
+	d1, d2 := commented(FactReview, thenUnix), commented(FactReview, thenUnix+30)
+	tied := verdict(VerdictChangesRequested, thenUnix+30)
+	want := conversed(t, older, newer, tied, c1, c2, d1, d2)
 
 	for name, order := range map[string][]Fact{
-		"reversed":      {c2, c1, newer, older},
-		"repeated":      {older, older, newer, c1, newer, c2, c2, c1},
-		"interleaved":   {newer, c1, older, c2},
-		"newest first":  {c2, newer, older, c1},
-		"all but twice": {newer, older, newer, c2, c1, c2},
+		"reversed":      {d2, d1, c2, c1, tied, newer, older},
+		"repeated":      {older, older, newer, c1, newer, tied, c2, c2, c1, d1, d2, d2, d1},
+		"interleaved":   {tied, newer, c1, d2, older, c2, d1},
+		"newest first":  {c2, d2, newer, older, tied, c1, d1},
+		"all but twice": {tied, newer, older, newer, c2, d1, c1, d2, c2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := conversed(t, order...)
 
 			assert.Equal(t, want.snap, got.snap)
 			assert.ElementsMatch(t, factsOf(want.pending), factsOf(got.pending))
-			assert.Len(t, got.pending, 2)
+			assert.Len(t, got.pending, 3)
+			assert.Equal(t, ambiguities(want.pending), ambiguities(got.pending))
 		})
 	}
+}
+
+// Two opposite verdicts with the same time can't be put in order, so neither is
+// compared, whichever came first and whichever the read agrees with.
+func TestApply_OppositeVerdictsAtTheSameTimeAreNotCompared(t *testing.T) {
+	approved, changes := verdict(VerdictApproved, thenUnix), verdict(VerdictChangesRequested, thenUnix)
+	reads := map[string]func(*PullRequest){
+		"read approved": func(p *PullRequest) { p.Review = &ReviewState{Decision: ReviewApproved, Approvals: 1} },
+		"read changes":  func(p *PullRequest) { p.Review = &ReviewState{Decision: ReviewChangesRequested} },
+	}
+	for order, facts := range map[string][]Fact{
+		"approved first": {approved, changes},
+		"changes first":  {changes, approved},
+		"repeated":       {changes, approved, changes, approved},
+	} {
+		for read, set := range reads {
+			t.Run(order+" "+read, func(t *testing.T) {
+				got, eff := apply(conversed(t, facts...), readWith(set), applyNow)
+
+				assert.Empty(t, eff.compared)
+				assert.Empty(t, got.pending, "an ambiguous fact is forgotten at the read")
+			})
+		}
+	}
+}
+
+func TestApply_ALaterVerdictEndsAnAmbiguousOne(t *testing.T) {
+	b := conversed(t, verdict(VerdictApproved, thenUnix), verdict(VerdictChangesRequested, thenUnix), verdict(VerdictApproved, thenUnix+5))
+
+	_, eff := apply(b, readWith(func(p *PullRequest) { p.Review = &ReviewState{Decision: ReviewApproved, Approvals: 1} }), applyNow)
+
+	require.Len(t, eff.compared, 1)
+	assert.False(t, eff.compared[0].Differs)
+}
+
+// Pushes and conversation facts each have their own room, so a burst of
+// comments never evicts a pending push.
+func TestApply_AFlurryOfCommentsKeepsPendingPushes(t *testing.T) {
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: Fact{Kind: FactPush, Forge: ForgeGitHub, Repo: "o/a", Branch: "feature", Commit: factSHA}, seq: 5}, applyNow)
+	for i := range maxPendingFacts + 5 {
+		f := commented(FactComment, thenUnix)
+		f.Number = i + 1
+		b, _ = apply(b, factArrived{fact: f, seq: 5}, applyNow)
+	}
+
+	pushes := 0
+	for _, p := range b.pending {
+		if p.fact.Kind == FactPush {
+			pushes++
+		}
+	}
+	assert.Equal(t, 1, pushes)
+	assert.Len(t, b.pending, maxPendingFacts+1)
+}
+
+func ambiguities(p []pendingFact) int {
+	n := 0
+	for _, x := range p {
+		if x.ambiguous {
+			n++
+		}
+	}
+
+	return n
 }
 
 func factsOf(p []pendingFact) []Fact {
