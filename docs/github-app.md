@@ -6,7 +6,7 @@ from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
 There are two ways to get one. The easy way is to let the dashboard create the
-App for you from Settings: follow
+App for you from Settings, once you can open Settings: follow
 [Create the App from Settings](#create-the-app-from-settings). The other way is
 to make the App on GitHub yourself and give its identity to the server in
 environment variables: follow everything from
@@ -35,6 +35,22 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 
 Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
 `RP_ORIGIN` (see [Before you start](#before-you-start)).
+
+You have to be able to open Settings first, and a new board won't let you. A
+signed-in board with nothing linked sends every page, Settings included, to the
+setup page (see [First-login setup](accounts.md#first-login-setup)), and that
+page can't create an App. Without `GITHUB_APP_CLIENT_ID` and
+`GITHUB_APP_CLIENT_SECRET` set on the server, its GitHub block only says that
+sign-in with GitHub is not set up. So on a new board, do one of these first:
+
+- Link Forgejo on the setup page, which needs no GitHub App, then open Settings.
+  Once a forge is linked, the board is no longer sent back to the setup page.
+- Skip this section and make the App yourself, from
+  [Create the App on GitHub](#create-the-app-on-github). Setting the server
+  variables turns on **Authorize with GitHub** on the setup page.
+
+A board that already has a saved token, a username or an installation is never
+sent to the setup page, so Settings opens for it.
 
 1. Open **Settings**, then **Connections**, and find the **GitHub App** part of
    the GitHub card. If it already names an App, you have one, and this way isn't
