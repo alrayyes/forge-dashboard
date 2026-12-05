@@ -1044,7 +1044,9 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 }
 
 // repoVisibility maps Forgejo's private and internal flags onto one value.
-// Both flags are always sent, so a repo that sets neither is public.
+// It never yields "unset": Forgejo sends the flags on every repository, so a
+// repo that sets neither is public. A server too old to send "internal" has
+// no such repos, and reads as public the same way.
 func repoVisibility(r *gitea.Repository) dashboard.Visibility {
 	switch {
 	case r.Private:
