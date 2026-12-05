@@ -12,15 +12,15 @@ import (
 // made, compared with what that read says, so the difference between the two
 // is on record before anything is shown from a push.
 
-// pushLife is how long a push waits for a read to compare it with.
-const pushLife = 24 * time.Hour
+// pendingLife is how long a fact waits for a read to compare it with.
+const pendingLife = 24 * time.Hour
 
-// maxPendingPushes bounds what is remembered. A push beyond it takes the place
+// maxPendingFacts bounds what is remembered. A push beyond it takes the place
 // of the oldest.
-const maxPendingPushes = 1000
+const maxPendingFacts = 1000
 
-// pendingPush is a push waiting for a read to be compared with.
-type pendingPush struct {
+// pendingFact is a fact waiting for a read to be compared with.
+type pendingFact struct {
 	fact Fact
 	// seq is the number of the newest fetch begun when the push arrived.
 	seq uint64
@@ -50,28 +50,28 @@ func (b *board) notePush(c factArrived, at time.Time) {
 	if f.Kind != FactPush || f.Commit == "" {
 		return
 	}
-	same := func(p pendingPush) bool {
+	same := func(p pendingFact) bool {
 		return p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
 	}
-	if i := slices.IndexFunc(b.pushes, same); i >= 0 && sameCommit(b.pushes[i].fact.Previous, f.Commit) {
+	if i := slices.IndexFunc(b.pending, same); i >= 0 && sameCommit(b.pending[i].fact.Previous, f.Commit) {
 		return
 	}
-	pushes := slices.DeleteFunc(slices.Clone(b.pushes), same)
-	if len(pushes) >= maxPendingPushes {
-		pushes = pushes[len(pushes)-maxPendingPushes+1:]
+	pushes := slices.DeleteFunc(slices.Clone(b.pending), same)
+	if len(pushes) >= maxPendingFacts {
+		pushes = pushes[len(pushes)-maxPendingFacts+1:]
 	}
-	b.pushes = slices.Concat(pushes, []pendingPush{{fact: f, seq: c.seq, at: at}})
+	b.pending = slices.Concat(pushes, []pendingFact{{fact: f, seq: c.seq, at: at}})
 }
 
-// comparePushesWith compares the pushes to the repository c read with what c
+// compareFactsWith compares the pushes to the repository c read with what c
 // says of it. A scoped read answers only when it read the repository's pull
 // requests and its main branch.
-func (b *board) comparePushesWith(c repoRead, pulls bool, at time.Time) []Comparison {
-	return b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+func (b *board) compareFactsWith(c repoRead, pulls bool, at time.Time) []Comparison {
+	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !pulls || !c.branchOK {
-			return pushAnswer{}, false
+			return factAnswer{}, false
 		}
-		answer := pushAnswer{listed: true, complete: true, prs: c.pullRequests}
+		answer := factAnswer{listed: true, complete: true, prs: c.pullRequests}
 		if c.branch != nil {
 			answer.mains = []MainBranch{*c.branch}
 		}
@@ -80,8 +80,8 @@ func (b *board) comparePushesWith(c repoRead, pulls bool, at time.Time) []Compar
 	})
 }
 
-// pushAnswer is what a read says of one pending push's repository.
-type pushAnswer struct {
+// factAnswer is what a read says of one pending fact's repository.
+type factAnswer struct {
 	// listed is false when the read no longer lists the repository.
 	listed bool
 	// complete says the rows below are all of the repository's.
@@ -90,14 +90,14 @@ type pushAnswer struct {
 	mains    []MainBranch
 }
 
-// comparePushes compares each pending push with what answer says of its
+// compareFacts compares each pending fact with what answer says of its
 // repository, and forgets the push once it is compared, or its repository is
 // gone, or it is old. answer's second result is false for a push the read
 // can't answer for.
-func (b *board) comparePushes(at time.Time, answer func(pendingPush) (pushAnswer, bool)) []Comparison {
+func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer, bool)) []Comparison {
 	var out []Comparison
-	b.pushes = slices.DeleteFunc(slices.Clone(b.pushes), func(p pendingPush) bool {
-		if at.Sub(p.at) >= pushLife {
+	b.pending = slices.DeleteFunc(slices.Clone(b.pending), func(p pendingFact) bool {
+		if at.Sub(p.at) >= pendingLife {
 			return true
 		}
 		a, ok := answer(p)
@@ -121,7 +121,7 @@ func (b *board) comparePushes(at time.Time, answer func(pendingPush) (pushAnswer
 // compare sets the push against the rows a read has of its branch. A pull
 // request's base says nothing of the commit, and a fork's head branch is
 // another repository's, so neither is compared.
-func (p pendingPush) compare(prs []PullRequest, mains []MainBranch) []Comparison {
+func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
 	f := p.fact
 	var out []Comparison
 	for _, pr := range prs {
@@ -138,20 +138,20 @@ func (p pendingPush) compare(prs []PullRequest, mains []MainBranch) []Comparison
 	return out
 }
 
-func (p pendingPush) compared(row ItemKindRow, number int, read string) Comparison {
+func (p pendingFact) compared(row ItemKindRow, number int, read string) Comparison {
 	return Comparison{Fact: p.fact, Row: row, Number: number, Stated: p.fact.Commit, Read: read, Differs: !sameCommit(p.fact.Commit, read)}
 }
 
 // answerOf is what r, one forge's part of a read numbered seq, says of the
 // repository of p. A read that began before p arrived, or that asked for
 // nothing or failed, can't answer for it.
-func (r forgeRead) answerOf(p pendingPush, seq uint64) (pushAnswer, bool) {
+func (r forgeRead) answerOf(p pendingFact, seq uint64) (factAnswer, bool) {
 	if p.fact.Forge != r.forge || seq <= p.seq || !r.asked || r.waiting || !r.result.Health.Reachable {
-		return pushAnswer{}, false
+		return factAnswer{}, false
 	}
 	listed, complete := r.completeFor(p.fact.Repo)
 
-	return pushAnswer{listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches}, true
+	return factAnswer{listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches}, true
 }
 
 // completeFor says whether r lists repo, and whether it read all of it: not
