@@ -1,5 +1,38 @@
 # Changelog
 
+## [13.3.0](https://github.com/alrayyes/forge-dashboard/compare/v13.2.0...v13.3.0) (2026-12-05)
+
+
+### Features
+
+* create the GitHub App with GitHub's manifest flow ([#5852](https://github.com/alrayyes/forge-dashboard/issues/5852)) ([443af99](https://github.com/alrayyes/forge-dashboard/commit/443af99f0084ce832bb48076018900b7d3b19020))
+
+## [13.2.0](https://github.com/alrayyes/forge-dashboard/compare/v13.1.0...v13.2.0) (2026-12-05)
+
+
+### Features
+
+* compare a review's verdict and a comment's time with the next read ([#5860](https://github.com/alrayyes/forge-dashboard/issues/5860)) ([b1edd1b](https://github.com/alrayyes/forge-dashboard/commit/b1edd1b29db3bb90a26947a23da3fb7ff2522f5e))
+
+## [13.1.0](https://github.com/alrayyes/forge-dashboard/compare/v13.0.0...v13.1.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** show the GitHub App on the Connections card ([#5832](https://github.com/alrayyes/forge-dashboard/issues/5832)) ([c66e7bf](https://github.com/alrayyes/forge-dashboard/commit/c66e7bfd0f93b9696f1455b5c75edb3b32b08c94))
+
+## [13.0.0](https://github.com/alrayyes/forge-dashboard/compare/v12.8.0...v13.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844))
+
+### Features
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844)) ([8015fd8](https://github.com/alrayyes/forge-dashboard/commit/8015fd8eb69e90ebce86bf6bc7e6145cd6532308))
+* **web:** strike through the pill of an issue that is already closed ([#5849](https://github.com/alrayyes/forge-dashboard/issues/5849)) ([4ee69d7](https://github.com/alrayyes/forge-dashboard/commit/4ee69d7b2f20a262b193e8ee3c0ed3c4754ead78))
+
 ## [12.8.0](https://github.com/alrayyes/forge-dashboard/compare/v12.7.0...v12.8.0) (2026-12-05)
 
 

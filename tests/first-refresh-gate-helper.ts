@@ -13,9 +13,21 @@
 export type GateTimeouts = { startMs: number; servedMs: number };
 export const GATE_TIMEOUTS: GateTimeouts = { startMs: 300, servedMs: 1500 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// The gate reads time through this, so a test can drive it with a clock it
+// advances itself instead of waiting on the wall clock.
+export type GateClock = {
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+};
+export const realClock: GateClock = {
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+};
 
-export function createFirstRefreshGate(timeouts: GateTimeouts = GATE_TIMEOUTS) {
+export function createFirstRefreshGate(
+  timeouts: GateTimeouts = GATE_TIMEOUTS,
+  clock: GateClock = realClock,
+) {
   // Per document: dashboard requests started, and answered.
   let started = 0;
   let served = 0;
@@ -24,8 +36,8 @@ export function createFirstRefreshGate(timeouts: GateTimeouts = GATE_TIMEOUTS) {
   let generation = 0;
 
   async function until(done: () => boolean, ms: number) {
-    const end = Date.now() + ms;
-    while (!done() && Date.now() < end) await sleep(5);
+    const end = clock.now() + ms;
+    while (!done() && clock.now() < end) await clock.sleep(5);
   }
 
   return {

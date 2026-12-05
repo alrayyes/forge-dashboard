@@ -38,7 +38,15 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as no fact is shown yet.
+  the repository is still fetched, as no fact is shown yet. A submitted
+  review's verdict and a new comment's time are stated in the fact and
+  remembered (one per pull request for each of verdict, review time and
+  comment time, the later time winning). They are compared with the next
+  complete read that began after them, with every agreement and difference
+  counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
+  with the same time can't be ordered, so that pair is not compared. Forgejo
+  states no time for a review, so its reviews are compared by verdict only.
+  Neither kind is proven, so neither is shown.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
@@ -259,6 +267,18 @@ One Go binary serves all of it. `web/` builds to static files that
   on the same path saves an app entered by hand: the server checks it with
   `GET /app` (the key signs a short-lived token, and the key itself never
   leaves the process) before anything is stored, then applies it as above.
+  The board can also create the app with GitHub's manifest flow. `POST
+.../github/app/manifest` builds the manifest from `RP_ORIGIN` alone and
+  keeps a random, single-use, session-bound, one-hour state in memory (a
+  restart costs one click). GitHub redirects the browser to `GET
+.../github/app/created`, where the server exchanges the temporary code for
+  the app, seals and saves it, and applies it as above. A webhook asked for
+  on a public address gets the board's own secret afterwards, signed as the
+  app; if that step fails the app stays and the redirect says `webhook=not_set`.
+  Settings shows it in `GitHubAppCard.svelte`
+  (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
+  mounts above the sign-in. It reads that status itself and removes a saved
+  app with `DELETE`.
 
 ## Where logic lives
 

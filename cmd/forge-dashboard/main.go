@@ -395,12 +395,8 @@ func run() error {
 		ClientID: os.Getenv("GITHUB_APP_CLIENT_ID"), ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
 	}
 
-	githubApp, err := loadGitHubApp(ctx, settingsStore, serverApp)
+	githubApp, err := startGitHubApp(ctx, settingsStore, serverApp)
 	if err != nil {
-		return err
-	}
-
-	if err := reconcileGitHubApp(ctx, settingsStore, githubApp); err != nil {
 		return err
 	}
 
@@ -453,6 +449,7 @@ func run() error {
 	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
+	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
 	deps.BuildSources = buildSourcesFor(authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)

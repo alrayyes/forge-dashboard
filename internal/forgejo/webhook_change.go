@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -97,7 +98,9 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	if kind == "" || number <= 0 {
 		return dashboard.RepoChange{}, false
 	}
-	c.Facts = []dashboard.Fact{{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}}
+	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
+	p.state(&f)
+	c.Facts = []dashboard.Fact{f}
 
 	return c, true
 }
@@ -131,4 +134,32 @@ func issueKind(action string) dashboard.FactKind {
 	}
 
 	return ""
+}
+
+// state adds to f what the body says of the review or comment being written: a
+// review's verdict, which Forgejo gives without a time, and a new comment's
+// time. An edit or a deletion states nothing a row holds.
+func (p *webhookBody) state(f *dashboard.Fact) {
+	switch {
+	case p.Review != nil:
+		var review struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(p.Review, &review) != nil {
+			return
+		}
+		switch review.Type {
+		case "pull_request_review_approved":
+			f.Verdict = dashboard.VerdictApproved
+		case "pull_request_review_rejected":
+			f.Verdict = dashboard.VerdictChangesRequested
+		}
+	case p.Comment != nil && p.Action == "created":
+		var comment struct {
+			CreatedAt time.Time `json:"created_at"`
+		}
+		if json.Unmarshal(p.Comment, &comment) == nil && !comment.CreatedAt.IsZero() {
+			f.At = comment.CreatedAt.Unix()
+		}
+	}
 }

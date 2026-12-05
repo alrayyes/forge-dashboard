@@ -63,8 +63,8 @@ type board struct {
 
 	// held is the facts waiting for the row they are about to turn up.
 	held []heldFact
-	// pushes is the pushes waiting to be compared with a later read.
-	pushes []pendingPush
+	// pending is the facts waiting to be compared with a later read.
+	pending []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck
@@ -286,7 +286,7 @@ type effects struct {
 	overtaken []string
 	// fetch is what a fact says needs fetching. A read asks for nothing.
 	fetch []Item
-	// compared is what a read says of the pushes it was set against.
+	// compared is what a read says of the facts it was set against.
 	compared []Comparison
 }
 
@@ -318,7 +318,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyFact(c, at)
 	}
 	next.dropHeld(at, func(heldFact) bool { return false })
-	next.comparePushes(at, func(pendingPush) (pushAnswer, bool) { return pushAnswer{}, false })
+	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
@@ -427,14 +427,14 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
-	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		for _, r := range c.forges {
 			if r.forge == p.fact.Forge {
 				return r.answerOf(p, c.seq)
 			}
 		}
 
-		return pushAnswer{}, false
+		return factAnswer{}, false
 	})
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
@@ -467,7 +467,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.snap = snap
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
-	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) { return c.read.answerOf(p, c.seq) })
+	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
 }
@@ -640,7 +640,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.comparePushesWith(c, open.pulls, at)}
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open.pulls, at)}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless
