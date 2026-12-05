@@ -321,7 +321,7 @@ func TestGitHubAppManifest_Created_StoresAndAppliesTheAppThenReturns(t *testing.
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=THE-CODE&state="+state)
+	resp := f.created(t, f.cookie, "code=THE-CODE&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "/setup", resp.Header.Get("Location"))
@@ -344,7 +344,7 @@ func TestGitHubAppManifest_Created_ReturnsToTheSettingsPageItStartedFrom(t *test
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false,"returnTo":"settings"}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=c&state="+state)
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/settings.html#connections", resp.Header.Get("Location"))
 }
@@ -355,7 +355,7 @@ func TestGitHubAppManifest_Created_NeverPutsASecretInTheRedirect(t *testing.T) {
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=THE-CODE&state="+state)
+	resp := f.created(t, f.cookie, "code=THE-CODE&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	for _, secret := range []string{"MADE-CLIENT-SECRET", "MADE-PRIVATE-KEY", "GITHUB-MADE-HOOK-SECRET", "THE-CODE"} {
 		assert.NotContains(t, resp.Header.Get("Location"), secret)
@@ -368,8 +368,8 @@ func TestGitHubAppManifest_Created_AStateWorksOnce(t *testing.T) {
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 
-	first := f.created(t, f.cookie, "code=c1&state="+state)
-	again := f.created(t, f.cookie, "code=c2&state="+state)
+	first := f.created(t, f.cookie, "code=c1&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
+	again := f.created(t, f.cookie, "code=c2&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/setup", first.Header.Get("Location"))
 	assert.Equal(t, "/setup?error=invalid_state", again.Header.Get("Location"))
@@ -398,7 +398,7 @@ func TestGitHubAppManifest_Created_ARefusedStateChangesNothing(t *testing.T) {
 			state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 			tc.prep(f)
 
-			resp := f.created(t, f.cookie, tc.query(f, state))
+			resp := f.created(t, f.cookie, tc.query(f, state)) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 			assert.Equal(t, "/setup?error=invalid_state", resp.Header.Get("Location"))
 			assert.Empty(t, f.creator.convertCalls())
@@ -419,12 +419,12 @@ func TestGitHubAppManifest_Created_AStateStartedInAnotherSessionIsRefused(t *tes
 	token, err := f.authStore.CreateSession(t.Context(), time.Hour)
 	require.NoError(t, err)
 
-	other := f.created(t, &http.Cookie{Name: authpkg.CookieName, Value: token}, "code=c&state="+state)
+	other := f.created(t, &http.Cookie{Name: authpkg.CookieName, Value: token}, "code=c&state="+state) //nolint:bodyclose,gosec // a fixture cookie; the helper closes the body
 	assert.Equal(t, "/setup?error=invalid_state", other.Header.Get("Location"))
 	assert.Empty(t, f.creator.convertCalls())
 
 	// The other session did not use the state up: its owner can still finish.
-	mine := f.created(t, f.cookie, "code=c&state="+state)
+	mine := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 	assert.Equal(t, "/setup", mine.Header.Get("Location"))
 }
 
@@ -439,7 +439,7 @@ func TestGitHubAppManifest_Created_AFailedExchangeStoresNothing(t *testing.T) {
 			f.creator.convertErr = errors.New("GitHub answered 404")
 			state := stateOf(t, f.start(t, `{"webhook":false,"returnTo":"`+returnTo+`"}`).PostURL)
 
-			resp := f.created(t, f.cookie, "code=c&state="+state)
+			resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 			want := "/setup?error=app_creation_failed"
 			if returnTo == "settings" {
@@ -461,7 +461,7 @@ func TestGitHubAppManifest_Created_AMissingCodeIsAFailedCreation(t *testing.T) {
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 
-	resp := f.created(t, f.cookie, "state="+state)
+	resp := f.created(t, f.cookie, "state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/setup?error=app_creation_failed", resp.Header.Get("Location"))
 	assert.Empty(t, f.creator.convertCalls())
@@ -473,7 +473,7 @@ func TestGitHubAppManifest_Created_WithTheWebhookChosenPointsItAtTheBoardWithIts
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":true}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=c&state="+state)
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 	assert.Equal(t, "/setup", resp.Header.Get("Location"))
 
 	token, secret, err := f.store.EnsureWebhookCredentials(t.Context())
@@ -493,7 +493,7 @@ func TestGitHubAppManifest_Created_WithoutTheWebhookSetsNoneAndKeepsNoSecret(t *
 	f := newManifestFixture(t, boardOrigin)
 	state := stateOf(t, f.start(t, `{"webhook":false}`).PostURL)
 
-	_ = f.created(t, f.cookie, "code=c&state="+state)
+	_ = f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Empty(t, f.creator.hookCalls())
 
@@ -508,7 +508,7 @@ func TestGitHubAppManifest_Created_AWebhookThatCouldNotBeSetLeavesTheAppSavedAnd
 	f.creator.hookErr = errors.New("refused")
 	state := stateOf(t, f.start(t, `{"webhook":true}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=c&state="+state)
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/setup?webhook=not_set", resp.Header.Get("Location"))
 
@@ -525,7 +525,7 @@ func TestGitHubAppManifest_Created_OnAPrivateAddressNoWebhookIsSet(t *testing.T)
 	f := newManifestFixture(t, "http://localhost:8080")
 	state := stateOf(t, f.start(t, `{"webhook":true}`).PostURL)
 
-	resp := f.created(t, f.cookie, "code=c&state="+state)
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/setup", resp.Header.Get("Location"))
 	assert.Empty(t, f.creator.hookCalls())
