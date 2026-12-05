@@ -395,12 +395,8 @@ func run() error {
 		ClientID: os.Getenv("GITHUB_APP_CLIENT_ID"), ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
 	}
 
-	githubApp, err := loadGitHubApp(ctx, settingsStore, serverApp)
+	githubApp, err := startGitHubApp(ctx, settingsStore, serverApp)
 	if err != nil {
-		return err
-	}
-
-	if err := reconcileGitHubApp(ctx, settingsStore, githubApp); err != nil {
 		return err
 	}
 
