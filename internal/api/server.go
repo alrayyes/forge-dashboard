@@ -93,6 +93,8 @@ type Deps struct {
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
 	manifests *manifestStates
+	// appNames keeps the names GitHub gave the apps, set by NewMux.
+	appNames *appNames
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -145,7 +147,8 @@ type Deps struct {
 	// GitHubAppCreator finishes an App made from GitHub's manifest flow. Nil
 	// leaves the creation routes answering 500.
 	GitHubAppCreator GitHubAppCreator
-	// ManifestNow replaces the clock the manifest flow's states expire by.
+	// ManifestNow replaces the clock the manifest flow's states and the cached
+	// app names expire by.
 	// Only tests set it.
 	ManifestNow func() time.Time
 
@@ -281,6 +284,8 @@ type ServerGitHubApp struct {
 	ID       int64
 	ClientID string
 	Slug     string
+	// PrivateKeyPEM signs the lookup of the app's name. It is never sent out.
+	PrivateKeyPEM string `json:"-"`
 }
 
 // NewMux wires the handlers registered against api/openapi.yaml: liveness, readiness,
@@ -301,6 +306,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
 	deps.manifests = newManifestStates(deps.ManifestNow)
+	deps.appNames = newAppNames(deps.ManifestNow)
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", handleHealth)

@@ -310,3 +310,14 @@ func TestGitHubAppRuntime_ALiveChangeRecordsTheNewApp_SoTheNextStartFindsNothing
 	require.NoError(t, err)
 	assert.Equal(t, settings.GitHubAppReconcile{}, result)
 }
+
+func TestGitHubAppRuntime_CurrentCarriesTheServersKeyForTheNameLookup(t *testing.T) {
+	t.Parallel()
+
+	rt := &githubAppRuntime{server: serverIdentity}
+
+	got := rt.Current()
+
+	assert.Equal(t, "server-key", got.Server.PrivateKeyPEM)
+	assert.EqualValues(t, 1, got.Server.ID)
+}
