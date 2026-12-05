@@ -30,7 +30,7 @@ const (
 	// process limit counts threads, and the healthcheck is a second process
 	// that needs room to start.
 	threadBudget   = 30
-	repoCount      = 50
+	repoCount      = 20
 	concurrentTabs = 6
 )
 
