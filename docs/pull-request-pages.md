@@ -282,6 +282,14 @@ request's pop-up lists them among the attributes too. The pop-up's Related band
 has no line of its own under the Refs or Mentions row: the row's label and the
 pill's name say it.
 
+Each of those entries also carries a `state`: `open`, `closed` or `unknown`.
+GitHub says whether a closing issue is open or closed, so those entries carry
+that. Forgejo entries, and every ref or mention read from the text of a pull
+request, have no state to read, so they say `unknown`. Asking the forge for one
+per entry would cost a request each. `unknown` is a value of its own: it never
+means open, and it never means closed, so a client that draws the state shows
+nothing for it rather than guessing.
+
 ### What a pill points at
 
 Every entry in `closesIssues`, `refsIssues` and `mentionsIssues` can carry a
