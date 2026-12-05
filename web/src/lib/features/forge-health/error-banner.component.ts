@@ -81,3 +81,12 @@ test('clearing the error removes the banner', () => {
   page.show(null);
   expect(page.banner()).toBeNull();
 });
+
+test('a calm message is a status, not an alert, in the neutral style', () => {
+  const page = draw({ message: 'Updating. Back in a moment.', calm: true });
+  const banner = page.banner();
+  expect(banner?.getAttribute('role')).toBe('status');
+  expect(banner?.classList.contains('calm')).toBe(true);
+  expect(banner?.textContent).toContain('Updating. Back in a moment.');
+  expect(page.retry()).toBeNull();
+});

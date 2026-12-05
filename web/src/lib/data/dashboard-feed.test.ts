@@ -46,6 +46,7 @@ function harness(opts: { noEventSource?: boolean } = {}) {
   const sources: FakeSource[] = [];
   const applied: [Snapshot, boolean | undefined, number | undefined][] = [];
   const failures: [string, boolean, () => void][] = [];
+  const restarts: boolean[] = [];
   const state = { draftsQuery: '', forges: true, expired: 0 };
   const Source = class extends FakeSource {
     constructor(url: string) {
@@ -89,6 +90,7 @@ function harness(opts: { noEventSource?: boolean } = {}) {
       },
       streamUrl: (url) => `${url}#viewer`,
       attachStream: () => {},
+      restarting: (on) => restarts.push(on),
     },
     env,
   );
@@ -123,6 +125,7 @@ function harness(opts: { noEventSource?: boolean } = {}) {
     calls,
     applied,
     failures,
+    restarts,
     sources,
     listenerNames: (i: number) => [...sources[i].listeners.keys()],
     timers,
@@ -380,7 +383,7 @@ describe('the stream', () => {
       removed: false,
     });
     h.sources[0].emit('subject', null);
-    expect(h.listenerNames(0)).toEqual(['subject', 'board']);
+    expect(h.listenerNames(0)).toEqual(['subject', 'board', 'restarting']);
     expect(h.applied).toHaveLength(1);
   });
 
@@ -410,7 +413,7 @@ describe('the stream', () => {
     await h.advance(2000);
     h.sources[1].onmessage?.({ data: '{"n":3}' });
     expect(h.applied.map((a) => a[0].n)).toEqual([1, 2, 3]);
-    expect(h.sources[1].listeners.size).toBe(2);
+    expect(h.sources[1].listeners.size).toBe(3);
   });
 
   test('a closed stream is reopened after a growing wait, five times at most', async () => {
@@ -525,5 +528,65 @@ describe('the stream', () => {
     h.feed.stop();
     await h.answer();
     expect(h.timers.size).toBe(0);
+  });
+});
+
+describe('the restarting event', () => {
+  async function open() {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    return h;
+  }
+
+  test('the exact shape tells the page the server is restarting', async () => {
+    const h = await open();
+    h.sources[0].emit('restarting', { restarting: true });
+    expect(h.restarts).toEqual([true]);
+  });
+
+  test.each([
+    {},
+    { restarting: false },
+    { restarting: 'true' },
+    { restarting: true, extra: 1 },
+    [true],
+    null,
+    'restarting',
+  ])('data that is not exactly that shape is ignored: %p', async (data) => {
+    const h = await open();
+    h.sources[0].emit('restarting', data);
+    expect(h.restarts).toEqual([]);
+  });
+
+  test('data that is not JSON is ignored', async () => {
+    const h = await open();
+    h.sources[0].listeners.get('restarting')?.({ data: 'nope' });
+    expect(h.restarts).toEqual([]);
+  });
+
+  test('it says nothing about subject events: they are still followed', async () => {
+    const h = await open();
+    h.sources[0].emit('restarting', { restarting: true });
+    h.sources[0].onmessage?.({ data: JSON.stringify({ n: 2 }) });
+    expect(h.applied.at(-1)?.[0]).toEqual({ n: 2 });
+  });
+
+  test('the state clears when the stream reconnects, and not before', async () => {
+    const h = await open();
+    h.sources[0].emit('restarting', { restarting: true });
+    h.sources[0].fail();
+    expect(h.restarts).toEqual([true]);
+    await h.advance(2000);
+    expect(h.sources).toHaveLength(2);
+    expect(h.restarts).toEqual([true]);
+    h.sources[1].onopen?.();
+    expect(h.restarts).toEqual([true, false]);
+  });
+
+  test('a stream that opens with nothing restarting says nothing', async () => {
+    const h = await open();
+    h.sources[0].onopen?.();
+    expect(h.restarts).toEqual([]);
   });
 });

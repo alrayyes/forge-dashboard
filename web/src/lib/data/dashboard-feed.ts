@@ -56,6 +56,9 @@ export type FeedPage<S> = {
   sessionExpired(): void;
   streamUrl(url: string): string;
   attachStream(source: EventSource): void;
+  // The server said it is restarting (true), or the stream is back (false).
+  // Called only when that changes. A page that doesn't care leaves it out.
+  restarting?(on: boolean): void;
 };
 
 // Wraps the drawing a forced read causes, to keep focus where it is.
@@ -252,6 +255,14 @@ export function createDashboardFeed<S>(
     openStream();
   }
 
+  // Set by the server's `restarting` event, cleared when a stream opens again.
+  let restarting = false;
+  function setRestarting(on: boolean) {
+    if (restarting === on) return;
+    restarting = on;
+    page.restarting?.(on);
+  }
+
   function openStream() {
     const Source = env.EventSource();
     if (!Source) return;
@@ -261,6 +272,7 @@ export function createDashboardFeed<S>(
     eventSource = source;
     page.attachStream(source);
     source.onopen = () => {
+      setRestarting(false);
       streamRetryMs = STREAM_RETRY_MS;
       streamFailures = 0;
     };
@@ -318,6 +330,18 @@ export function createDashboardFeed<S>(
         applyBoardFacts(snapshot, data),
       ),
     );
+    // Sent once, last, as the server drains. Only the exact payload counts: an
+    // absent or different one leaves the page behaving as it did without it.
+    source.addEventListener('restarting', (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data);
+        const keys =
+          data !== null && typeof data === 'object' ? Object.keys(data) : [];
+        if (keys.length === 1 && data.restarting === true) setRestarting(true);
+      } catch {
+        /* as above */
+      }
+    });
   }
 
   // A saved choice that arrives after the first fetch (the server's copy

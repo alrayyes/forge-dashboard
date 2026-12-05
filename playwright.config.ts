@@ -368,6 +368,7 @@ const singleUserSpecs = [
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
   '**/armed-row-large-text.spec.ts',
+  '**/restarting-banner.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

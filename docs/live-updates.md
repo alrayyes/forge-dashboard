@@ -186,9 +186,13 @@ can redraw only that:
   auto-merged pull requests.
 
 - A `restarting` event, once, when the server starts shutting down. It is the
-  last thing on the connection: the stream ends right after it. A page shows
-  "restarting" instead of a lost connection, then reconnects as usual. A client
-  that doesn't know the event can ignore it.
+  last thing on the connection: the stream ends right after it. Its data is
+  exactly `{"restarting":true}`. The board answers with a calm "Updating. Back in
+  a moment." banner (a status, not an alert, and no forge named) instead of a
+  lost connection, keeps the last data on screen and reconnects as usual. The
+  banner clears when the stream opens again, and a failed read while it shows
+  doesn't replace it. Anything else in that event is ignored, and so is the
+  event for a client that doesn't know it.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now

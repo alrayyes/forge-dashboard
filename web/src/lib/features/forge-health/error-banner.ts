@@ -1,3 +1,9 @@
 // What the error banner is told: the words, and what Retry does. Without
 // `onretry` the banner has no Retry button.
-export type BannerError = { message: string; onretry?: () => void };
+// `calm` is for a state that mends itself (the server restarting): a polite
+// status in neutral colours instead of an assertive alert.
+export type BannerError = {
+  message: string;
+  onretry?: () => void;
+  calm?: boolean;
+};

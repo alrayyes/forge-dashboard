@@ -2769,6 +2769,12 @@ select.col-filter {
   gap: 8px 12px;
 }
 
+.error-banner.calm {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+
 .error-banner-text {
   flex: 1 1 auto;
 }

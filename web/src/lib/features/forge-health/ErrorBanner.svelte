@@ -4,7 +4,8 @@
   // a failed read by itself. The page hands over a new object each time it has
   // something to say, so the banner is drawn anew even for the same words and a
   // screen reader hears it again. role="alert" carries an implicit
-  // aria-live="assertive", which is how a failed write to a forge surfaces.
+  // aria-live="assertive", which is how a failed write to a forge surfaces. A
+  // calm message is a status instead, said politely.
   import type { BannerError } from "./error-banner.js";
 
   let {
@@ -17,7 +18,12 @@
 
 {#if error}
   {#key error}
-    <div id="error-banner" class="error-banner" role="alert">
+    <div
+      id="error-banner"
+      class="error-banner"
+      class:calm={error.calm}
+      role={error.calm ? "status" : "alert"}
+    >
       <span class="error-banner-text">{error.message}</span>
       {#if error.onretry}
         <button
