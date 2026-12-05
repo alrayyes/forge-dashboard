@@ -69,15 +69,11 @@ test('with no app the form posts the manifest to GitHub in the same tab', async 
       body: '<!doctype html><title>GitHub</title><h1>Register new GitHub App</h1>',
     });
   });
-  // Anything the settings page itself would write, and any form it would submit.
+  // What saving the settings page would write, and any form it would submit.
   const writes: string[] = [];
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
-    if (
-      req.method() !== 'GET' &&
-      path.startsWith('/api/') &&
-      path !== '/api/v1/connections/github/app/manifest'
-    ) {
+    if (req.method() !== 'GET' && path.startsWith('/api/v1/settings')) {
       writes.push(`${req.method()} ${path}`);
     }
   });

@@ -257,9 +257,9 @@ test('a server that cannot create says what it lacks, and nothing was changed', 
   await expect
     .element(screen.getByRole('alert'))
     .toMatchTextContent(/no encryption key/);
-  await expect
-    .element(screen.getByRole('alert'))
-    .not.toHaveTextContent(/public address/);
+  expect(screen.getByRole('alert').element().textContent).not.toMatch(
+    /public address/,
+  );
   await expect.element(screen.getByRole('alert')).toHaveFocus();
   await expect.element(create(screen)).toBeEnabled();
   expect(submitted).toEqual([]);
