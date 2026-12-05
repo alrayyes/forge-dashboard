@@ -193,52 +193,93 @@ func TestApply_APushIsNotComparedWithAForksHeadBranch(t *testing.T) {
 	assert.Equal(t, 1, eff.compared[0].Number)
 }
 
-// Whatever order and however often a branch's pushes arrive, the board and
-// what a read compares are those of one delivery of each in order.
-func TestApply_PushDeliveriesInAnyOrderAndRepeatCompareAsOnceInOrder(t *testing.T) {
+// headAt is a complete read, numbered seq, in which pull request #1 is at tip.
+func headAt(seq uint64, tip string) change {
+	return completeRead(seq, func(r *Result) { r.PullRequests[0].HeadSHA = tip })
+}
+
+// deliver takes each push in turn, each after read seq-1 began, and returns
+// the board.
+func deliver(b board, seq uint64, fs ...Fact) board {
+	for _, f := range fs {
+		b, _ = apply(b, factArrived{fact: f, seq: seq}, applyNow)
+		seq++
+	}
+
+	return b
+}
+
+// Pushes that arrive again or late, after a read compared them, are compared
+// no more than once: a delivery counts once, and an older tip is not set
+// against a read that has moved on.
+func TestApply_APushThatArrivesAgainAfterItWasComparedIsNotComparedAgain(t *testing.T) {
 	first := push("feature", factSHA, "base")
 	second := push("feature", factOtherSHA, factSHA)
-	read := completeRead(7, func(r *Result) { r.PullRequests[0].HeadSHA = factOtherSHA })
-
-	run := func(arrives []Fact, readAfter int) ([]Comparison, board) {
-		b := factBoard()
-		var got []Comparison
-		for i, f := range arrives {
-			if i == readAfter {
-				var eff effects
-				b, eff = apply(b, read, applyNow)
-				got = append(got, eff.compared...)
-			}
-			b, _ = apply(b, factArrived{fact: f, seq: uint64(5 + i)}, applyNow)
-		}
-		if readAfter >= len(arrives) {
-			var eff effects
-			b, eff = apply(b, completeRead(99, func(r *Result) { r.PullRequests[0].HeadSHA = factOtherSHA }), applyNow)
-			got = append(got, eff.compared...)
-		}
-
-		return got, b
-	}
-	want, wantBoard := run([]Fact{first, second}, 2)
-	require.Len(t, want, 1)
-	require.False(t, want[0].Differs)
-
-	for name, tc := range map[string]struct {
-		arrives []Fact
-		readAt  int
-	}{
-		"reversed":                   {[]Fact{second, first}, 2},
-		"repeated":                   {[]Fact{first, second, second, first}, 4},
-		"older replayed after read":  {[]Fact{first, second, first}, 3},
-		"newer replayed after read":  {[]Fact{second, second}, 2},
-		"older arrives after a read": {[]Fact{second, first}, 1},
+	for name, again := range map[string]Fact{
+		"the older push":            first,
+		"the newest push, repeated": second,
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, b := run(tc.arrives, tc.readAt)
+			b := deliver(factBoard(), 5, first, second)
+			b, eff := apply(b, headAt(7, factOtherSHA), applyNow)
+			require.Len(t, eff.compared, 1)
 
-			assert.Equal(t, want, got)
-			assert.Equal(t, wantBoard.snap, b.snap)
+			b = deliver(b, 8, again)
+			b, eff = apply(b, headAt(10, factOtherSHA), applyNow)
+
+			assert.Empty(t, eff.compared)
 			assert.Empty(t, b.pending)
+		})
+	}
+}
+
+// A push that moves a branch back to an earlier commit is newer than the one
+// before it, however alike their commits look.
+func TestApply_APushBackToAnEarlierTipIsStillCompared(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	for name, later := range map[string]Fact{
+		"a revert":                          push("feature", factSHA, factOtherSHA),
+		"a force-push to an older tip":      push("feature", factSHA, factOtherSHA),
+		"the branch deleted and made again": push("feature", factSHA, ""),
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := deliver(factBoard(), 5, first, second)
+			b, _ = apply(b, headAt(7, factOtherSHA), applyNow)
+
+			b = deliver(b, 8, later)
+			_, eff := apply(b, headAt(10, factSHA), applyNow)
+
+			require.Len(t, eff.compared, 1)
+			assert.False(t, eff.compared[0].Differs)
+		})
+	}
+
+	t.Run("while the newer push is still waiting", func(t *testing.T) {
+		b := deliver(factBoard(), 5, first, second, push("feature", factSHA, factOtherSHA))
+		_, eff := apply(b, headAt(10, factSHA), applyNow)
+
+		require.Len(t, eff.compared, 1)
+		assert.False(t, eff.compared[0].Differs)
+	})
+}
+
+// Reversed and repeated deliveries leave what one in-order delivery would.
+func TestApply_PushDeliveriesInAnyOrderLeaveWhatInOrderLeaves(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	want := deliver(factBoard(), 5, first, second)
+
+	for name, arrives := range map[string][]Fact{
+		"reversed": {second, first},
+		"repeated": {first, second, second, first},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := deliver(factBoard(), 5, arrives...)
+
+			require.Len(t, got.pending, 1)
+			assert.Equal(t, want.pending[0].fact, got.pending[0].fact)
+			assert.Equal(t, want.snap, got.snap)
 		})
 	}
 }
