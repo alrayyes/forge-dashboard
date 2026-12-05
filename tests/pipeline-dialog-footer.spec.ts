@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -11,7 +12,7 @@ import { test } from './server-fixture';
 const LINK_NAME = 'Open run on GitHub (opens in a new tab)';
 
 function snapshot() {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github', { capabilities: { label: 'GitHub' } })],
     pullRequests: [
@@ -36,7 +37,7 @@ function snapshot() {
       },
     ],
     issues: [],
-  };
+  });
 }
 
 function jobs(count: number) {

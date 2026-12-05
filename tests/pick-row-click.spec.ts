@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -25,14 +26,15 @@ function pr(repo: string, n: number): Record<string, unknown> {
   };
 }
 
-const snapshot = (prs: Record<string, unknown>[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github', { repoCount: prs.length })],
-  pullRequests: prs,
-  issues: [],
-  repos: [],
-  hiddenDrafts: 0,
-});
+const snapshot = (prs: Record<string, unknown>[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github', { repoCount: prs.length })],
+    pullRequests: prs,
+    issues: [],
+    repos: [],
+    hiddenDrafts: 0,
+  });
 
 const FEW = [pr('alrayyes/app', 1), pr('alrayyes/lib', 2)];
 const MANY = Array.from({ length: 22 }, (_, i) =>

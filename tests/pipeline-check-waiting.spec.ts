@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -20,28 +21,30 @@ async function open(page: Page, forge: 'forgejo' | 'github') {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth(forge)],
-        pullRequests: [
-          {
-            forge,
-            repo: 'example/app',
-            number: 7,
-            title: 'Add structured logging',
-            url: 'https://example.com/7',
-            author: 'someone',
-            draft: false,
-            ci: 'pending',
-            labels: [],
-            createdAt: now,
-            updatedAt: now,
-            mergeStatus: 'mergeable',
-            behind: false,
-          },
-        ],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth(forge)],
+          pullRequests: [
+            {
+              forge,
+              repo: 'example/app',
+              number: 7,
+              title: 'Add structured logging',
+              url: 'https://example.com/7',
+              author: 'someone',
+              draft: false,
+              ci: 'pending',
+              labels: [],
+              createdAt: now,
+              updatedAt: now,
+              mergeStatus: 'mergeable',
+              behind: false,
+            },
+          ],
+          issues: [],
+        }),
+      ),
     }),
   );
   await serveChecks(page, () => [

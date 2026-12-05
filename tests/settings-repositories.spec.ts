@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -29,13 +30,15 @@ async function mockDashboard(page: Page, repos: Record<string, unknown>[]) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [],
-        pullRequests: [],
-        issues: [],
-        repos,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [],
+          pullRequests: [],
+          issues: [],
+          repos,
+        }),
+      ),
     }),
   );
 }
@@ -357,22 +360,24 @@ test.describe('settings, repositories', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              blocks: [
-                {
-                  code: 'dependabot_unavailable',
-                  message: 'Dependabot ignores GitHub Apps',
-                },
-              ],
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-          repos: [repo('a')],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                blocks: [
+                  {
+                    code: 'dependabot_unavailable',
+                    message: 'Dependabot ignores GitHub Apps',
+                  },
+                ],
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+            repos: [repo('a')],
+          }),
+        ),
       }),
     );
     await open(page);

@@ -9,6 +9,7 @@ import {
 import { checkLinkName } from './check-link-name-helper';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -59,12 +60,14 @@ function mockDashboard(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth(forge, health)],
-        pullRequests: pr ? [pr] : [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth(forge, health)],
+          pullRequests: pr ? [pr] : [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -815,26 +818,28 @@ test.describe('pull request pipeline checks panel', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo')],
-          pullRequests: [
-            makePR({
-              forge: 'forgejo',
-              ci: 'failure',
-              allowedActions: [
-                blocked
-                  ? {
-                      action: 'rerun_checks',
-                      blocked: { code: 'rerun_unsupported', message: reason },
-                    }
-                  : { action: 'rerun_checks' },
-                { action: 'close' },
-              ],
-            }),
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('forgejo')],
+            pullRequests: [
+              makePR({
+                forge: 'forgejo',
+                ci: 'failure',
+                allowedActions: [
+                  blocked
+                    ? {
+                        action: 'rerun_checks',
+                        blocked: { code: 'rerun_unsupported', message: reason },
+                      }
+                    : { action: 'rerun_checks' },
+                  { action: 'close' },
+                ],
+              }),
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     await mockChecks(page, {
@@ -1512,12 +1517,14 @@ test.describe('the held rerun: release, expiry and shared state (#1941)', () => 
     const posts = { count: 0 };
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
     const snapshot = () =>
-      JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [served.pr],
-        issues: [],
-      });
+      JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [served.pr],
+          issues: [],
+        }),
+      );
     for (const glob of ['**/api/v1/dashboard*', '**/api/v1/dashboard/refresh*'])
       await page.route(glob, (route: Route) =>
         route.fulfill({

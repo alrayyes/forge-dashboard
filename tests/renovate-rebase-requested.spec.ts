@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { closeActionsDialog, openActionsDialog } from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -67,12 +68,14 @@ async function serve(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: state.at ?? new Date().toISOString(),
-        forges: [forgeHealth('forgejo', forge)],
-        pullRequests: [makePR(state.rebase, state.extra)],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: state.at ?? new Date().toISOString(),
+          forges: [forgeHealth('forgejo', forge)],
+          pullRequests: [makePR(state.rebase, state.extra)],
+          issues: [],
+        }),
+      ),
     });
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', answer);
@@ -485,12 +488,14 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         for (const stream of w.__streams)
           stream.onmessage?.(new MessageEvent('message', { data }));
       },
-      JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: [pr],
-        issues: [],
-      }),
+      JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('forgejo')],
+          pullRequests: [pr],
+          issues: [],
+        }),
+      ),
     );
 
     const cancel = row.getByRole('button', { name: CANCEL_NAME });

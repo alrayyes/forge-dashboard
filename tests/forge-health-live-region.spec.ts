@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -37,14 +38,16 @@ async function open(page: Page, state: State) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [state.forge],
-        pullRequests: [],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [state.forge],
+          pullRequests: [],
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     });
   });
   await page.goto('/pull-requests.html');

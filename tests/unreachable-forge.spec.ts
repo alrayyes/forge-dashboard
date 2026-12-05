@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { closeActionsDialog, openActionsDialog } from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge as ForgeName, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -46,12 +47,14 @@ function mockDashboard(
   state: { current?: { forges: unknown[] } } = {},
 ) {
   const body = () =>
-    JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: state.current?.forges ?? forges,
-      pullRequests,
-      issues: [],
-    });
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: state.current?.forges ?? forges,
+        pullRequests,
+        issues: [],
+      }),
+    );
   // The snapshot, and the forced refresh (a different path) the banner's Retry
   // sends.
   return page.route(

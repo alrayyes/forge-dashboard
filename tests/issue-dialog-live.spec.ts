@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -138,14 +139,15 @@ const detailsOf = (text: string) => ({
   state: 'open',
 });
 
-const snapshot = (world: World) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: Object.values(world.pulls),
-  issues: Object.values(world.issues),
-  repos: [],
-  hiddenDrafts: 0,
-});
+const snapshot = (world: World) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: Object.values(world.pulls),
+    issues: Object.values(world.issues),
+    repos: [],
+    hiddenDrafts: 0,
+  });
 
 async function start(
   page: Page,

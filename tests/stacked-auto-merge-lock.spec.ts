@@ -4,6 +4,7 @@ import {
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -33,14 +34,14 @@ function pr(overrides: Record<string, unknown> = {}) {
 }
 
 function snapshot(prs: Record<string, unknown>[]) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: prs,
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 async function push(page: Page, prs: Record<string, unknown>[]) {

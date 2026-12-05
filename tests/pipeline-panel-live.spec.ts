@@ -4,6 +4,7 @@ import { factsOf } from './check-facts';
 import { checkLinkName } from './check-link-name-helper';
 import { pushChecks, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -51,12 +52,12 @@ function pr(ci: string, checks: Counts, forge = 'github') {
 }
 
 function snapshot(item: ReturnType<typeof pr>) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: [item],
     issues: [],
-  };
+  });
 }
 
 const RUNNING = pr('pending', { passed: 1, running: 1, waiting: 0, failed: 0 });

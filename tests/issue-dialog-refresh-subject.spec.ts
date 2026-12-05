@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -105,22 +106,24 @@ async function mockBoard(page: Page) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: [
-          pullRequest('forgejo', REPO, 1, {
-            mentionsIssues: [mention('forgejo', REPO, SHARED)],
-          }),
-          pullRequest('github', REPO, SHARED),
-        ],
-        issues: [
-          issue('forgejo', REPO, SHARED, {
-            linkedPullRequests: [linked('forgejo', REPO, 1)],
-          }),
-          issue('github', REPO, 1),
-        ],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: [
+            pullRequest('forgejo', REPO, 1, {
+              mentionsIssues: [mention('forgejo', REPO, SHARED)],
+            }),
+            pullRequest('github', REPO, SHARED),
+          ],
+          issues: [
+            issue('forgejo', REPO, SHARED, {
+              linkedPullRequests: [linked('forgejo', REPO, 1)],
+            }),
+            issue('github', REPO, 1),
+          ],
+        }),
+      ),
     });
   });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
@@ -237,18 +240,20 @@ for (const width of [1280, 390]) {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [
-              pullRequest('github', REPO, 1, {
-                mentionsIssues: [
-                  { ...mention('github', REPO, 4343), tracked: false },
-                ],
-              }),
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [
+                pullRequest('github', REPO, 1, {
+                  mentionsIssues: [
+                    { ...mention('github', REPO, 4343), tracked: false },
+                  ],
+                }),
+              ],
+              issues: [],
+            }),
+          ),
         });
       });
       let reads = 0;
