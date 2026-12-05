@@ -719,8 +719,10 @@ func stackAfterBottomLeaves(t *testing.T, kind FactKind) *StackPosition {
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 
 	b, _ = apply(b, factArrived{fact: Fact{Kind: kind, Forge: ForgeGitHub, Repo: "o/a", Number: 1}, seq: 1}, applyNow)
-	b, _ = apply(b, repoRead{forge: ForgeGitHub, seq: 2, fullName: "o/a", branchOK: true,
-		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 2, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
 
 	for _, pr := range b.snap.PullRequests {
 		if pr.Number == 3 {
@@ -742,4 +744,27 @@ func TestApply_AMergedFactCountsInTheStackAndAClosedOneDoesNot(t *testing.T) {
 	require.NotNil(t, closed)
 	assert.Equal(t, [2]int{1, 3}, [2]int{merged.Merged, merged.Total})
 	assert.Zero(t, closed.Merged)
+}
+
+func TestApply_ARemovalOfTheSamePullRequestTwiceCountsOnce(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	merge := removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}
+
+	b, _ = apply(b, merge, applyNow)
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b, _ = apply(b, merge, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			assert.Equal(t, 1, pr.Stack.Merged)
+		}
+	}
 }

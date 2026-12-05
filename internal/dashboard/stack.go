@@ -86,7 +86,10 @@ func (h StackHistory) Remember(pr PullRequest) StackHistory {
 	if len(pr.StackChildren) == 0 {
 		return h
 	}
-	next := slices.Clone(h.merged)
+	// A pull request merges once: a second report of it replaces the first.
+	next := slices.DeleteFunc(slices.Clone(h.merged), func(m mergedMember) bool {
+		return m.forge == pr.Forge && m.repo == pr.Repo && m.number == pr.Number
+	})
 	next = append(next, mergedMember{pr.Forge, pr.Repo, pr.Number, slices.Clone(pr.StackChildren)})
 
 	return StackHistory{merged: next}
