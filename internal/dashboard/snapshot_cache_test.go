@@ -18,6 +18,7 @@ import (
 type memSnapshotCache struct {
 	mu      sync.Mutex
 	rows    map[string][]dashboard.CachedRepo
+	readAt  map[string]time.Time
 	loadErr error
 	// written and removed log every repo a save wrote or removed, in order.
 	written []string
@@ -31,13 +32,22 @@ func (m *memSnapshotCache) LoadSnapshotRepos(_ context.Context, forge dashboard.
 	return append([]dashboard.CachedRepo(nil), m.rows[string(forge)+"|"+credential]...), m.loadErr
 }
 
-func (m *memSnapshotCache) SaveSnapshotChanges(_ context.Context, forge dashboard.Forge, credential string, changed []dashboard.CachedRepo, removed []string) error {
+func (m *memSnapshotCache) LoadSnapshotRead(_ context.Context, forge dashboard.Forge, credential string) (time.Time, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.readAt[string(forge)+"|"+credential], nil
+}
+
+func (m *memSnapshotCache) SaveSnapshotChanges(_ context.Context, forge dashboard.Forge, credential string, changed []dashboard.CachedRepo, removed []string, readAt time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.rows == nil {
 		m.rows = map[string][]dashboard.CachedRepo{}
+		m.readAt = map[string]time.Time{}
 	}
 	key := string(forge) + "|" + credential
+	m.readAt[key] = readAt
 	var kept []dashboard.CachedRepo
 	for _, r := range m.rows[key] {
 		if !slices.Contains(removed, r.Repo) && !slices.ContainsFunc(changed, func(c dashboard.CachedRepo) bool { return c.Repo == r.Repo }) {
@@ -308,4 +318,26 @@ func TestAggregator_AfterARestart_AWebhookRefreshOfTheOnlyRepoClearsStarting(t *
 	assert.Empty(t, h.Cause, "the start-up cause goes with the mark")
 	assert.Nil(t, h.StaleSince)
 	assert.True(t, h.Reachable)
+}
+
+func TestAggregator_AfterARestart_AForgeReadInFullWithNoRowChangeIsAsOldAsThatRead(t *testing.T) {
+	t.Parallel()
+	cache := &memSnapshotCache{}
+	src := &flakySource{forge: dashboard.ForgeGitHub, prs: []int{1}}
+	first := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSnapshotCache(cache))
+	first.Refresh(t.Context())
+	changedAt := first.Get().GeneratedAt
+	first.Refresh(t.Context())
+	readAt := first.Get().GeneratedAt
+	require.True(t, readAt.After(changedAt))
+
+	restarted := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSnapshotCache(cache))
+
+	snap := restarted.Get()
+	h := health(snap, dashboard.ForgeGitHub)
+	require.NotNil(t, h.StaleSince)
+	assert.True(t, h.StaleSince.Equal(readAt), "the forge is as old as its last full read, got %s", h.StaleSince)
+	require.Len(t, snap.Repos, 1)
+	require.NotNil(t, snap.Repos[0].StaleSince)
+	assert.True(t, snap.Repos[0].StaleSince.Equal(changedAt), "the row keeps the time it was fetched")
 }

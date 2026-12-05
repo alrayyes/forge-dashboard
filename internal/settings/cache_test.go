@@ -84,11 +84,11 @@ func TestStore_SnapshotRepos_SaveChangesTouchesOnlyWhatItIsGiven(t *testing.T) {
 		{Repo: "o/a", FetchedAt: at, Payload: []byte(`{"a":1}`)},
 		{Repo: "o/b", FetchedAt: at, Payload: []byte(`{"b":1}`)},
 		{Repo: "o/gone", FetchedAt: at, Payload: []byte(`{}`)},
-	}, nil))
-	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c2", []dashboard.CachedRepo{{Repo: "o/other", FetchedAt: at, Payload: []byte(`{}`)}}, nil))
+	}, nil, at))
+	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c2", []dashboard.CachedRepo{{Repo: "o/other", FetchedAt: at, Payload: []byte(`{}`)}}, nil, at))
 
 	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c1",
-		[]dashboard.CachedRepo{{Repo: "o/a", FetchedAt: at, Payload: []byte(`{"a":2}`)}}, []string{"o/gone"}))
+		[]dashboard.CachedRepo{{Repo: "o/a", FetchedAt: at, Payload: []byte(`{"a":2}`)}}, []string{"o/gone"}, at))
 
 	got, err := store.LoadSnapshotRepos(ctx, dashboard.ForgeGitHub, "c1")
 	require.NoError(t, err)
@@ -100,6 +100,24 @@ func TestStore_SnapshotRepos_SaveChangesTouchesOnlyWhatItIsGiven(t *testing.T) {
 	other, err := store.LoadSnapshotRepos(ctx, dashboard.ForgeGitHub, "c2")
 	require.NoError(t, err)
 	assert.Len(t, other, 1, "another credential is untouched")
+}
+
+func TestStore_SnapshotRead_AdvancesWithNothingElseToSave(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	first := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	later := first.Add(48 * time.Minute)
+	none, err := store.LoadSnapshotRead(ctx, dashboard.ForgeGitHub, "c1")
+	require.NoError(t, err)
+	require.True(t, none.IsZero(), "a forge never read has no time")
+
+	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c1", nil, nil, first))
+	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c1", nil, nil, later))
+
+	got, err := store.LoadSnapshotRead(ctx, dashboard.ForgeGitHub, "c1")
+	require.NoError(t, err)
+	assert.True(t, got.Equal(later), "got %s", got)
 }
 
 func TestStore_HookChecks_RoundTripAndReplace(t *testing.T) {
@@ -180,7 +198,7 @@ func TestStore_CacheTables_HaveNoUserIDColumn(t *testing.T) {
 	t.Parallel()
 	db, _ := openCacheTestDB(t)
 
-	for _, table := range []string{"http_etags", "snapshot_cache", "hook_checks", "webhook_seen"} {
+	for _, table := range []string{"http_etags", "snapshot_cache", "snapshot_reads", "hook_checks", "webhook_seen"} {
 		cols := columnsOf(t, db, table)
 		assert.Contains(t, cols, "credential", table)
 		assert.Contains(t, cols, "forge", table)

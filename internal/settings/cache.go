@@ -15,7 +15,7 @@ import (
 // cacheSchemaVersion is bumped whenever a cache table below changes shape. The
 // tables hold only what a forge can answer again, so a database at another
 // version has them dropped and made empty rather than migrated.
-const cacheSchemaVersion = 2
+const cacheSchemaVersion = 3
 
 // defaultETagCapBytes bounds the bodies http_etags keeps; the least recently
 // used rows go first.
@@ -46,6 +46,12 @@ const cacheTables = `
 		payload_json BLOB NOT NULL,
 		fetched_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, credential, repo)
+	);
+	CREATE TABLE IF NOT EXISTS snapshot_reads (
+		forge TEXT NOT NULL,
+		credential TEXT NOT NULL,
+		read_at TIMESTAMP NOT NULL,
+		PRIMARY KEY (forge, credential)
 	);
 	CREATE TABLE IF NOT EXISTS hook_checks (
 		forge TEXT NOT NULL,
@@ -123,7 +129,7 @@ func (s *Store) commitCacheAndLoad(ctx context.Context, tx *sql.Tx) error {
 }
 
 func dropCacheTables(ctx context.Context, tx *sql.Tx) error {
-	for _, table := range []string{"http_etags", "snapshot_cache", "hook_checks", "webhook_seen"} {
+	for _, table := range []string{"http_etags", "snapshot_cache", "snapshot_reads", "hook_checks", "webhook_seen"} {
 		if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS `+table); err != nil {
 			return fmt.Errorf("settings: drop old cache table %s: %w", table, err)
 		}
@@ -294,10 +300,8 @@ func (s *Store) LoadETag(ctx context.Context, forge, credential, url, accept str
 // SaveSnapshotChanges writes the repos in changed, replacing a stored row of
 // the same name, and deletes the ones named in removed. Every other row stored
 // for forge under credential is left alone, so an unchanged repo costs no write.
-func (s *Store) SaveSnapshotChanges(ctx context.Context, forge dashboard.Forge, credential string, changed []dashboard.CachedRepo, removed []string) error {
-	if len(changed) == 0 && len(removed) == 0 {
-		return nil
-	}
+// It always stores readAt, the time of the forge's last full read: one small row.
+func (s *Store) SaveSnapshotChanges(ctx context.Context, forge dashboard.Forge, credential string, changed []dashboard.CachedRepo, removed []string, readAt time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("settings: begin snapshot save: %w", err)
@@ -317,11 +321,32 @@ func (s *Store) SaveSnapshotChanges(ctx context.Context, forge dashboard.Forge, 
 			return fmt.Errorf("settings: save snapshot repo: %w", err)
 		}
 	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO snapshot_reads (forge, credential, read_at) VALUES (?, ?, ?)
+		 ON CONFLICT (forge, credential) DO UPDATE SET read_at = excluded.read_at`,
+		string(forge), credential, readAt.UTC()); err != nil {
+		return fmt.Errorf("settings: save snapshot read time: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("settings: commit snapshot save: %w", err)
 	}
 
 	return nil
+}
+
+// LoadSnapshotRead returns when forge was last read in full under credential,
+// the zero time when nothing was stored.
+func (s *Store) LoadSnapshotRead(ctx context.Context, forge dashboard.Forge, credential string) (time.Time, error) {
+	var at time.Time
+	err := s.db.QueryRowContext(ctx, `SELECT read_at FROM snapshot_reads WHERE forge = ? AND credential = ?`, string(forge), credential).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("settings: load snapshot read time: %w", err)
+	}
+
+	return at, nil
 }
 
 // LoadSnapshotRepos returns every repo stored for forge under credential.

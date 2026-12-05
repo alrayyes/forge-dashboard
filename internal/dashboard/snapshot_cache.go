@@ -48,6 +48,13 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 		if repos == 0 {
 			continue
 		}
+		readAt, err := a.snapCache.LoadSnapshotRead(ctx, forge, a.credentialFor(forge))
+		if err != nil {
+			slog.Warn("saved read time unreadable, using the newest saved row", "forge", forge, "error", err)
+		}
+		if readAt.UTC().After(newest) {
+			newest = readAt.UTC()
+		}
 		snap.Forges = append(snap.Forges, ForgeHealth{
 			Forge:      forge,
 			Reachable:  false,
@@ -105,8 +112,10 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 // stored is written, and a repo no longer tracked is removed. A forge that
 // failed keeps its earlier rows.
 //
-// A repo that did not change keeps the fetch time it was stored with, so after
-// a restart its rows read as old as the last change, never newer than they are.
+// A repo that did not change keeps the fetch time it was stored with, so its
+// rows never look newer than they are. The forge's own time of its last full
+// read is stored on every pass, so after a restart the forge's age is that, not
+// the age of the last change.
 func (a *Aggregator) saveSnapshot(ctx context.Context, snap Snapshot) {
 	if a.snapCache == nil || a.retired.Load() {
 		return
@@ -117,10 +126,9 @@ func (a *Aggregator) saveSnapshot(ctx context.Context, snap Snapshot) {
 		}
 		rows := snapshotRows(snap, h.Forge)
 		changed, removed := a.savedDiff(h.Forge, rows)
-		if len(changed) == 0 && len(removed) == 0 {
-			continue
-		}
-		if err := a.snapCache.SaveSnapshotChanges(ctx, h.Forge, a.credentialFor(h.Forge), changed, removed); err != nil {
+		// Written even with no row to change: the forge's last full read is a
+		// fact the rows of a quiet account do not carry.
+		if err := a.snapCache.SaveSnapshotChanges(ctx, h.Forge, a.credentialFor(h.Forge), changed, removed, snap.GeneratedAt); err != nil {
 			slog.Warn("could not save the snapshot", "forge", h.Forge, "error", err)
 
 			continue
