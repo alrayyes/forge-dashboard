@@ -72,6 +72,9 @@ afterEach(() => {
 function answer(del: Omit<MockRoute, 'match'>, after: object = nothing) {
   const sent: string[] = [];
   restore = mockFetch([
+    // The GitHub App card above the sign-in reads its own status; it is not
+    // a disconnect, so it must not count as one.
+    { match: /\/api\/v1\/connections\/github\/app$/, hang: true },
     {
       match: /\/api\/v1\/connections\//,
       status: 204,

@@ -211,6 +211,17 @@ place and can be repeated. Changing only the secrets or the private key of
 the same app keeps the sign-in and the installations. Environment variables
 are still read only when the board starts.
 
+**Settings, Connections** names the app in effect at the top of the GitHub card,
+says whether it was saved there or comes from the server's configuration, and
+links to its page on GitHub. For a saved app, **Reset to default** (or **Remove
+saved app**, when the server has no app of its own) asks first, then calls
+`DELETE`. It forgets the app and its secrets and leaves the app installed on
+GitHub. The change applies at once. The card then says whether a linked GitHub
+sign-in was removed with the app and, if so, whether GitHub confirmed it
+revoked the access, so you know to revoke it in your GitHub settings when it
+didn't. When the server answers with an error, the card says to try again,
+and a retry is safe.
+
 ### At start-up
 
 The sign-in and installations belong to one App ID, which the board records
@@ -266,7 +277,7 @@ is later changed or lost, the board can't open it. It doesn't refuse to start:
 it logs an error, ignores the saved app, and uses the server's variables or
 none. The status then reads `savedUnreadable: true`. To recover, either set the
 key the app was saved with back, or remove the saved app with `DELETE` on the
-same path and save it again.
+same path (**Remove saved app** in the GitHub card) and save it again.
 
 ## Which credential wins
 
