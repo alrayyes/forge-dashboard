@@ -12,7 +12,7 @@ import {
 import { copyButton } from './copy-details';
 import type { Loose } from './data/api.js';
 import type { FailureDetails } from './feedback';
-import type { ForgeLock } from './forge-lock';
+import { type ForgeLock, lockFromActionError } from './forge-lock';
 import { msUntilReset } from './rate-limit';
 
 // How long a queued rerun is held, so the same rerun can't be queued twice.
@@ -29,6 +29,8 @@ type State =
       // once a lock has come and gone. A refusal (a missing permission, say)
       // is still true after one, so it stays until the next attempt.
       passes: boolean;
+      // Set when the refusal was the forge having no rerun route.
+      block: ForgeLock | null;
     };
 
 export type RerunTarget = Loose<'MainBranchRerunRequest', { forge: string }>;
@@ -143,11 +145,15 @@ export function createBranchRerun() {
       const isHeld = held(t, signature());
       // A forge that can't be reached or has no budget left would refuse the
       // click, so there is no button, only the reason.
-      const locked = lock();
+      // A forge with no rerun route says so only when asked: the refusal
+      // that came back stands in for the lock, with the server's sentence.
+      const before = states.get(key);
+      const refused = before?.phase === 'failed' ? before.block : null;
+      const forgeLock = lock();
+      const locked = forgeLock ?? refused;
       // Deliberate, though it writes from a draw: an outage or rate-limit
       // failure from before the lock is stale once the lock lifts, for every
       // view of this repository.
-      const before = states.get(key);
       if (locked && before?.phase === 'failed' && before.passes)
         states.delete(key);
       const state = states.get(key);
@@ -174,7 +180,8 @@ export function createBranchRerun() {
           : sending
             ? 'Queuing the rerun…'
             : '',
-        locked?.reason ?? '',
+        // The refusal's own sentence already shows in the failure line.
+        forgeLock?.reason ?? '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -260,6 +267,7 @@ export function createBranchRerun() {
           states.set(key, {
             phase: 'failed',
             message: err.message,
+            block: lockFromActionError(err),
             passes: isTransientFailure(err) || err.code === 'rate_limited',
             details: failureDetails(err, {
               action: 'rerun-checks',

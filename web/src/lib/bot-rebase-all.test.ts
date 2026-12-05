@@ -35,22 +35,30 @@ function row(over: Partial<Row> & { number: number }): Row {
   };
 }
 
-const none = () => undefined;
+// A Dependabot row as the server sends it when the credential can't send
+// commands (#5241): the action is listed blocked, with this code.
+const noToken = (number: number, message = 'no token') =>
+  row({
+    number,
+    allowedActions: [
+      {
+        action: 'dependabot_rebase',
+        blocked: { code: 'dependabot_unavailable', message },
+      },
+    ],
+  });
 
 describe('rebaseAllPlan', () => {
   test('counts the rows behind their base that offer a rebase', () => {
-    const plan = rebaseAllPlan(
-      [
-        row({ number: 1 }),
-        row({
-          number: 2,
-          forge: 'forgejo',
-          allowedActions: [{ action: 'renovate_rebase' }],
-        }),
-        row({ number: 3, outOfDate: false }),
-      ],
-      { blockedReason: none },
-    );
+    const plan = rebaseAllPlan([
+      row({ number: 1 }),
+      row({
+        number: 2,
+        forge: 'forgejo',
+        allowedActions: [{ action: 'renovate_rebase' }],
+      }),
+      row({ number: 3, outOfDate: false }),
+    ]);
     expect(plan.eligible.map((e) => [e.item.number, e.bot])).toEqual([
       [1, 'dependabot'],
       [2, 'renovate'],
@@ -59,56 +67,45 @@ describe('rebaseAllPlan', () => {
   });
 
   test('skips an empty pull request, as the Out of date badge does', () => {
-    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {});
     expect(plan.eligible).toEqual([]);
   });
 
   test('skips a row whose rebase the server blocks', () => {
-    const plan = rebaseAllPlan(
-      [
-        row({
-          number: 1,
-          allowedActions: [
-            {
-              action: 'dependabot_rebase',
-              blocked: { code: 'x', message: 'no' },
-            },
-          ],
-        }),
-      ],
-      { blockedReason: none },
-    );
+    const plan = rebaseAllPlan([
+      row({
+        number: 1,
+        allowedActions: [
+          {
+            action: 'dependabot_rebase',
+            blocked: { code: 'x', message: 'no' },
+          },
+        ],
+      }),
+    ]);
     expect(plan.eligible).toEqual([]);
   });
 
   test('skips a row with no rebase to ask for', () => {
-    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {});
     expect(plan.eligible).toEqual([]);
   });
 
   test('leaves out a Dependabot row on a forge that blocks commands', () => {
-    const plan = rebaseAllPlan(
-      [
-        row({ number: 1 }),
-        row({
-          number: 2,
-          forge: 'forgejo',
-          allowedActions: [{ action: 'renovate_rebase' }],
-        }),
-      ],
-      { blockedReason: (f) => (f === 'github' ? 'GitHub App, no token' : '') },
-    );
+    const plan = rebaseAllPlan([
+      noToken(1, 'GitHub App, no token'),
+      row({
+        number: 2,
+        forge: 'forgejo',
+        allowedActions: [{ action: 'renovate_rebase' }],
+      }),
+    ]);
     expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
     expect(plan.blockedReasons).toEqual(['GitHub App, no token']);
   });
 
   test('leaves out a row already asked, and says it once per reason', () => {
     const plan = rebaseAllPlan([row({ number: 1 }), row({ number: 2 })], {
-      blockedReason: none,
       requested: (item) => item.number === 1,
     });
     expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
@@ -116,7 +113,6 @@ describe('rebaseAllPlan', () => {
 
   test('leaves out a row a refusal locked, with the refusal reason', () => {
     const plan = rebaseAllPlan([row({ number: 1 }), row({ number: 2 })], {
-      blockedReason: none,
       locked: (item) => (item.number === 1 ? 'Conflict.' : undefined),
     });
     expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
@@ -127,7 +123,6 @@ describe('rebaseAllPlan', () => {
 
   test('leaves out a row locked with an empty reason, with a plain one', () => {
     const plan = rebaseAllPlan([row({ number: 1 })], {
-      blockedReason: none,
       locked: () => '',
     });
     expect(plan.eligible).toEqual([]);
@@ -144,16 +139,14 @@ describe('rebaseAllPlan', () => {
         row({ number: 3, outOfDate: false }),
         row({ number: 4, outOfDate: false }),
       ],
-      { blockedReason: none, requested: (item) => item.number === 1 },
+      { requested: (item) => item.number === 1 },
     );
     expect(plan.behind).toBe(2);
     expect(plan.eligible).toHaveLength(1);
   });
 
   test('counts a repeated reason once', () => {
-    const plan = rebaseAllPlan([row({ number: 1 }), row({ number: 2 })], {
-      blockedReason: () => 'no token',
-    });
+    const plan = rebaseAllPlan([noToken(1), noToken(2)]);
     expect(plan.blockedReasons).toEqual(['no token']);
   });
 });
@@ -180,30 +173,22 @@ describe('labels', () => {
 
 describe('showRebaseAll', () => {
   test('hides when nothing listed is out of date', () => {
-    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {});
     expect(showRebaseAll(plan, false)).toBe(false);
   });
 
   test('hides when the only behind rows are empty', () => {
-    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {});
     expect(showRebaseAll(plan, false)).toBe(false);
   });
 
   test('shows when a listed row is out of date, even if none can be asked', () => {
-    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {});
     expect(showRebaseAll(plan, false)).toBe(true);
   });
 
   test('stays through a run even when no row is behind any more', () => {
-    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, outOfDate: false })], {});
     expect(showRebaseAll(plan, true)).toBe(true);
   });
 });
@@ -223,7 +208,7 @@ describe('rebaseAllPlan failing count', () => {
         row({ number: 4, outOfDate: false, ci: 'failure', failingCi: false }),
         row({ number: 5 }),
       ],
-      { blockedReason: none, requested: (item) => item.number === 5 },
+      { requested: (item) => item.number === 5 },
     );
     expect(plan.behind).toBe(3);
     expect(plan.eligible.map((e) => e.item.number)).toEqual([1]);
@@ -231,21 +216,16 @@ describe('rebaseAllPlan failing count', () => {
   });
 
   test('reads the raw CI state when the server gives no failingCi', () => {
-    const plan = rebaseAllPlan(
-      [
-        row({ number: 1, ci: 'failure' }),
-        row({ number: 2, ci: 'failure', outOfDate: false }),
-        row({ number: 3, ci: 'success' }),
-      ],
-      { blockedReason: none },
-    );
+    const plan = rebaseAllPlan([
+      row({ number: 1, ci: 'failure' }),
+      row({ number: 2, ci: 'failure', outOfDate: false }),
+      row({ number: 3, ci: 'success' }),
+    ]);
     expect(plan.failing).toBe(2);
   });
 
   test('is zero when nothing fails', () => {
-    expect(
-      rebaseAllPlan([row({ number: 1 })], { blockedReason: none }).failing,
-    ).toBe(0);
+    expect(rebaseAllPlan([row({ number: 1 })]).failing).toBe(0);
   });
 });
 
@@ -254,7 +234,6 @@ describe('rebaseAllPlan failing count', () => {
 describe('rebaseAllPlan left-out rows', () => {
   test('lists a row already asked, with the row chip wording', () => {
     const plan = rebaseAllPlan([row({ number: 1 }), row({ number: 2 })], {
-      blockedReason: none,
       requested: (item) => item.number === 1,
     });
     expect(plan.leftOut.map((l) => [l.item.number, l.reason])).toEqual([
@@ -263,55 +242,64 @@ describe('rebaseAllPlan left-out rows', () => {
   });
 
   test('lists a Dependabot row on a forge that blocks commands', () => {
-    const plan = rebaseAllPlan([row({ number: 1 })], {
-      blockedReason: () => 'no token',
-    });
+    const plan = rebaseAllPlan([noToken(1)]);
     expect(plan.leftOut.map((l) => [l.item.number, l.reason])).toEqual([
       [1, 'no token'],
     ]);
   });
 
+  test('a block with a code it does not know is left out but not counted as this one', () => {
+    const plan = rebaseAllPlan([
+      row({
+        number: 1,
+        allowedActions: [
+          {
+            action: 'dependabot_rebase',
+            blocked: { code: 'something_new', message: 'Wait.' },
+          },
+        ],
+      }),
+    ]);
+    expect(plan.blockedReasons).toEqual([]);
+    expect(plan.leftOut.map((l) => l.reason)).toEqual(['Wait.']);
+  });
+
   test('uses the message the server blocked the action with', () => {
-    const plan = rebaseAllPlan(
-      [
-        row({
-          number: 1,
-          allowedActions: [
-            {
-              action: 'dependabot_rebase',
-              blocked: { code: 'x', message: 'Conflicts need a human.' },
-            },
-          ],
-        }),
-      ],
-      { blockedReason: none },
-    );
+    const plan = rebaseAllPlan([
+      row({
+        number: 1,
+        allowedActions: [
+          {
+            action: 'dependabot_rebase',
+            blocked: { code: 'x', message: 'Conflicts need a human.' },
+          },
+        ],
+      }),
+    ]);
     expect(plan.leftOut.map((l) => l.reason)).toEqual([
       'Conflicts need a human.',
     ]);
   });
 
   test('says so when the server offers no rebase at all', () => {
-    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {
-      blockedReason: none,
-    });
+    const plan = rebaseAllPlan([row({ number: 1, allowedActions: [] })], {});
     expect(plan.leftOut.map((l) => l.reason)).toEqual([
       'No rebase is offered for this pull request.',
     ]);
   });
 
   test('leaves out nothing when every behind row can run', () => {
-    const plan = rebaseAllPlan(
-      [row({ number: 1 }), row({ number: 2, outOfDate: false })],
-      { blockedReason: none },
-    );
+    const plan = rebaseAllPlan([
+      row({ number: 1 }),
+      row({ number: 2, outOfDate: false }),
+    ]);
     expect(plan.leftOut).toEqual([]);
   });
 
   test('every behind row is either eligible or left out', () => {
     const plan = rebaseAllPlan(
       [row({ number: 1 }), row({ number: 2 }), row({ number: 3 })],
-      { blockedReason: none, requested: (i) => i.number === 2 },
+      { requested: (i) => i.number === 2 },
     );
     expect(plan.eligible.length + plan.leftOut.length).toBe(plan.behind);
   });

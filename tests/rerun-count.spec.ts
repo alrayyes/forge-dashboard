@@ -32,7 +32,7 @@ const pr = (over: Record<string, unknown> = {}) => ({
 async function open(
   page: Page,
   checks: unknown[],
-  opts: { forge?: Forge; health?: Record<string, unknown> } = {},
+  opts: { forge?: Forge; row?: Record<string, unknown> } = {},
 ) {
   const forge = opts.forge ?? 'github';
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -42,8 +42,8 @@ async function open(
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth(forge, opts.health)],
-        pullRequests: [pr({ forge })],
+        forges: [forgeHealth(forge)],
+        pullRequests: [pr({ forge, ...opts.row })],
         issues: [],
       }),
     }),
@@ -191,7 +191,15 @@ test.describe('rerun failed checks says how many it reruns', () => {
     const reason = 'Rerunning checks needs Forgejo 17 or later.';
     const dialog = await open(page, [failed('build', { runId: 1 })], {
       forge: 'forgejo',
-      health: { rerunChecksBlocked: reason },
+      // The server sends the block on the action itself (#5241).
+      row: {
+        allowedActions: [
+          {
+            action: 'rerun_checks',
+            blocked: { code: 'rerun_unsupported', message: reason },
+          },
+        ],
+      },
     });
     await expect(dialog.getByRole('status').first()).toContainText(reason);
     await expect(dialog.locator('.pipeline-rerun-count')).toHaveCount(0);

@@ -1723,7 +1723,7 @@
       if (proactiveReason)
         return lockedActionButton("Rerun failed checks", proactiveReason);
       // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
+      const noRoute = rerunBlockedLock(item);
       if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
       const phase = rerunQueued(item)
         ? "queued"
@@ -5303,7 +5303,7 @@
         prKey: prKey(item),
         action,
         states: dependabotActionState,
-        blockedReason: dependabotBlockedReason(dashboard.forges, item.forge),
+        blockedReason: dependabotBlockedReason(item),
         serverEntry: () =>
           findAction(
             item,
@@ -6552,8 +6552,6 @@
 
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
-        blockedReason: (forge) =>
-          dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
         locked: rebaseLockReason,
       });
@@ -6943,9 +6941,9 @@
     function currentRerunPlan() {
       return rerunAllPlan(visiblePullRows, {
         probe: (item) => rerunProbes.get(rerunProbeKey(item)),
-        lockReason: (forge) =>
-          proactiveActionLockReason(forge)?.reason ??
-          rerunBlockedLock(dashboard.forges, forge)?.reason,
+        // A forge with no rerun route lists the action blocked, which the
+        // plan reads before it asks this.
+        lockReason: (forge) => proactiveActionLockReason(forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -7804,7 +7802,7 @@
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
         proactiveActionLockReason(item.forge)?.reason ?? "",
-        rerunBlockedLock(dashboard.forges, item.forge)?.reason ?? "",
+        rerunBlockedLock(item)?.reason ?? "",
       ]);
     }
 
@@ -7855,7 +7853,7 @@
           "",
         );
       const wrap = el("div", "pipeline-rerun");
-      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
+      const noRoute = rerunBlockedLock(item);
       if (noRoute) {
         const why = el("p", "pipeline-rerun-status");
         why.setAttribute("role", "status");

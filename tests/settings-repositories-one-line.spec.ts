@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dependabotBlockedPR } from './dependabot-blocked-helper';
 import { test } from './server-fixture';
 
 // A repo row in Settings, Repositories is one line: forge marker, repo name
@@ -30,6 +31,7 @@ async function open(
   scheme: 'light' | 'dark',
   repos = [repo('app'), repo(LONG, { forge: 'forgejo' })],
   forges: Record<string, unknown>[] = [],
+  pullRequests: Record<string, unknown>[] = [],
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
@@ -43,7 +45,7 @@ async function open(
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         forges,
-        pullRequests: [],
+        pullRequests,
         issues: [],
         repos,
       }),
@@ -425,9 +427,9 @@ for (const width of [1280, 390]) {
         {
           forge: 'github',
           host: 'github.com',
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
         },
       ],
+      [dependabotBlockedPR('github', 'Dependabot ignores GitHub Apps')],
     );
     for (const name of ['owner/app', 'owner/locked']) {
       const row = rowOf(page, name);

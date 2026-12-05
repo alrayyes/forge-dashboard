@@ -29,6 +29,17 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
+// What the server sends on a Dependabot row when the forge's credential can't
+// send its commands (#5241): the block is on the action itself.
+const noToken = (message: string) => ({
+  allowedActions: [
+    {
+      action: 'dependabot_rebase',
+      blocked: { code: 'dependabot_unavailable', message },
+    },
+  ],
+});
+
 const renovate = (number: number) =>
   pr(number, {
     forge: 'forgejo',
@@ -242,13 +253,8 @@ test('Dependabot rows on a GitHub App with no token are not counted', async ({
 }) => {
   await open(
     page,
-    [pr(1), renovate(4)],
-    [
-      forgeHealth('github', {
-        dependabotCommandsBlocked: 'Dependabot needs a personal token.',
-      }),
-      forgeHealth('forgejo'),
-    ],
+    [pr(1, noToken('Dependabot needs a personal token.')), renovate(4)],
+    [forgeHealth('github'), forgeHealth('forgejo')],
   );
   await expect(
     page.getByRole('button', { name: 'Rebase all (1)' }),
@@ -342,7 +348,7 @@ test('the chips count the rows the filters leave, not held CI or waiting request
       // A: out of date and rebasable.
       renovate(1),
       // B: out of date, on a forge that refuses Dependabot commands.
-      pr(2),
+      pr(2, noToken('Dependabot needs a personal token.')),
       // C: current, failing.
       pr(3, { behind: false, ci: 'failure', failingCi: true }),
       // D: current, failing only for a workflow held for approval.
@@ -355,12 +361,7 @@ test('the chips count the rows the filters leave, not held CI or waiting request
         allowedActions: [{ action: 'renovate_rebase', primary: true }],
       }),
     ],
-    [
-      forgeHealth('github', {
-        dependabotCommandsBlocked: 'Dependabot needs a personal token.',
-      }),
-      forgeHealth('forgejo'),
-    ],
+    [forgeHealth('github'), forgeHealth('forgejo')],
   );
   await page
     .locator('#pr-rows > .row', { hasText: 'Bump dependency 5' })
@@ -382,13 +383,8 @@ test('the reason is its own line and a narrower view narrows the chips and the b
 }) => {
   await open(
     page,
-    [pr(1), renovate(4)],
-    [
-      forgeHealth('github', {
-        dependabotCommandsBlocked: 'Dependabot needs a personal token.',
-      }),
-      forgeHealth('forgejo'),
-    ],
+    [pr(1, noToken('Dependabot needs a personal token.')), renovate(4)],
+    [forgeHealth('github'), forgeHealth('forgejo')],
   );
   const reason = page.locator('.rebase-all-reason');
   await expect(reason).toHaveText(
@@ -422,11 +418,7 @@ test('with nothing rebasable the reason sits under the headline and the button s
   await page.setViewportSize({ width: 390, height: 900 });
   const reason =
     'Dependabot commands need a personal token on this forge, so these pull requests cannot be asked to rebase from here, and this sentence is long enough to wrap.';
-  await open(
-    page,
-    [pr(1)],
-    [forgeHealth('github', { dependabotCommandsBlocked: reason })],
-  );
+  await open(page, [pr(1, noToken(reason))], [forgeHealth('github')]);
   const button = page.locator('#rebase-all-button');
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(button).toHaveAttribute(
@@ -603,12 +595,8 @@ test(`the strip passes axe in light and dark with zero chips`, async ({
 
       await open(
         page,
-        [pr(1)],
-        [
-          forgeHealth('github', {
-            dependabotCommandsBlocked: 'Dependabot needs a personal token.',
-          }),
-        ],
+        [pr(1, noToken('Dependabot needs a personal token.'))],
+        [forgeHealth('github')],
       );
 
       await expect(page.locator('.rebase-all-chips > li')).toHaveText([

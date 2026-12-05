@@ -768,10 +768,17 @@ test.describe('pull request pipeline checks panel', () => {
     await mockDashboard(
       page,
       'forgejo',
-      makePR({ forge: 'forgejo', ci: 'failure' }),
-      {
-        rerunChecksBlocked: reason,
-      },
+      makePR({
+        forge: 'forgejo',
+        ci: 'failure',
+        allowedActions: [
+          {
+            action: 'rerun_checks',
+            blocked: { code: 'rerun_unsupported', message: reason },
+          },
+          { action: 'close' },
+        ],
+      }),
     );
     await mockChecks(page, {
       checks: [
@@ -805,15 +812,30 @@ test.describe('pull request pipeline checks panel', () => {
   }) => {
     const reason =
       'This Forgejo is older than version 17 and has no way to rerun checks. Rerun them on the forge.';
-    const health: Record<string, unknown> = {};
+    // The server puts the block on the action once the version read lands.
+    let blocked = false;
     await page.route('**/api/v1/dashboard*', (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo', health)],
-          pullRequests: [makePR({ forge: 'forgejo', ci: 'failure' })],
+          forges: [forgeHealth('forgejo')],
+          pullRequests: [
+            makePR({
+              forge: 'forgejo',
+              ci: 'failure',
+              allowedActions: [
+                blocked
+                  ? {
+                      action: 'rerun_checks',
+                      blocked: { code: 'rerun_unsupported', message: reason },
+                    }
+                  : { action: 'rerun_checks' },
+                { action: 'close' },
+              ],
+            }),
+          ],
           issues: [],
         }),
       }),
@@ -842,7 +864,7 @@ test.describe('pull request pipeline checks panel', () => {
       dialog.getByRole('button', { name: 'Rerun failed checks' }),
     ).toBeVisible();
 
-    health.rerunChecksBlocked = reason;
+    blocked = true;
     await expect(async () => {
       await page.clock.runFor(60_000);
       await expect(dialog.getByRole('status')).toContainText(reason, {

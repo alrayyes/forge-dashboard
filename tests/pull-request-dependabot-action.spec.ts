@@ -30,7 +30,11 @@ interface MockPR {
   mergeStatus: string;
   behind: boolean;
   editedByOthers?: boolean;
-  allowedActions?: { action: string; primary?: boolean }[];
+  allowedActions?: {
+    action: string;
+    primary?: boolean;
+    blocked?: { code: string; message: string };
+  }[];
 }
 
 function makePR(overrides: Partial<MockPR> = {}): MockPR {
@@ -642,16 +646,25 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
   }) => {
     const reason =
       'Dependabot ignores commands from GitHub Apps. Save a personal access token in Settings to send them as you.';
+    // The server sends the block on the actions themselves (#5241).
+    const blocked = { code: 'dependabot_unavailable', message: reason };
     await page.route('**/api/v1/dashboard*', (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
           generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', { dependabotCommandsBlocked: reason }),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            makePR({
+              behind: true,
+              allowedActions: [
+                { action: 'dependabot_rebase', blocked },
+                { action: 'dependabot_recreate', blocked },
+                { action: 'close' },
+              ],
+            }),
           ],
-          pullRequests: [makePR({ behind: true })],
           issues: [],
         }),
       }),

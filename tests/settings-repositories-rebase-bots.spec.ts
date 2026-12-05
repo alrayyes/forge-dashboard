@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dependabotBlockedPR } from './dependabot-blocked-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -24,6 +25,7 @@ function mockDashboard(
   page: Page,
   repos: Record<string, unknown>[],
   forges: Record<string, unknown>[] = [],
+  pullRequests: Record<string, unknown>[] = [],
 ) {
   void page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -35,7 +37,7 @@ function mockDashboard(
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         forges,
-        pullRequests: [],
+        pullRequests,
         issues: [],
         repos,
       }),
@@ -172,12 +174,8 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
     await mockDashboard(
       page,
       [repo('a'), repo('b', { forge: 'forgejo' })],
-      [
-        forgeHealth('github', {
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
-        }),
-        forgeHealth('forgejo'),
-      ],
+      [forgeHealth('github'), forgeHealth('forgejo')],
+      [dependabotBlockedPR('github', 'Dependabot ignores GitHub Apps')],
     );
     const calls: unknown[] = [];
     await page.route('**/api/v1/repos/rebase-bots/*', (route) => {
@@ -202,11 +200,8 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
     await mockDashboard(
       page,
       [repo('a')],
-      [
-        forgeHealth('github', {
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
-        }),
-      ],
+      [forgeHealth('github')],
+      [dependabotBlockedPR('github', 'Dependabot ignores GitHub Apps')],
     );
     await page.goto('/settings.html#repositories');
 
