@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,14 +84,18 @@ func TestSettings_SkippedAvatarHosts_IgnoresWhatIsNotAForgejoAvatar(t *testing.T
 
 func TestSettings_SkippedAvatarHosts_ClearsOnceNothingIsSkippedForAWhile(t *testing.T) {
 	t.Parallel()
-	srv, cookie := skippedServer(t, func(d *api.Deps) { d.SkippedAvatarTTL = 3 * time.Second })
+	var offset atomic.Int64
+	srv, cookie := skippedServer(t, func(d *api.Deps) {
+		d.SkippedAvatarTTL = 3 * time.Second
+		d.SkippedAvatarNow = func() time.Time { return time.Now().Add(time.Duration(offset.Load())) }
+	})
 
 	refuseAvatar(t, srv, cookie, "forgejo", "http://gravatar.example/a.png", "avatar")
 	require.NotEmpty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
 
-	require.Eventually(t, func() bool {
-		return len(getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts) == 0
-	}, pollBudget, 10*time.Millisecond)
+	offset.Store(int64(4 * time.Second))
+
+	assert.Empty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
 }
 
 // Every way of reading the settings carries the list, the PUT response the

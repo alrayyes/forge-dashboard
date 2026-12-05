@@ -445,9 +445,13 @@ jobs:
   # It runs beside the shards, with its own binary:
   # scripts/save-admin-session.ts registers the owner and saves the session, so
   # scripts/lighthouse-session.js can reuse it for the signed-in pages.
+  # Only on a push to main: every assertion in lighthouserc.json is `warn`, so
+  # a pull request run can't fail on it, and it took about six minutes. The
+  # report is the one thing read from it, and `pages` publishes that. Skipped
+  # on a pull request, it passes `ci result` (allowed-skips below).
   lighthouse:
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: github.event_name == 'push' && needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     # Took 5.3 minutes on its first run; about 1.5x is 8, so 10.
     timeout-minutes: 10
@@ -746,10 +750,12 @@ jobs:
             --output coverage.xml "${PAGE_URL%/}/reports/coverage/coverage.xml"
           grep -q '<coverage ' coverage.xml
 
-  # Builds the Storybook catalog, screenshots every story and scans each with
-  # axe (rules/storybook.md, rules/a11y.md), then runs the component
-  # tests: stories and *.component.ts (#3626). The same scripts the pre-push hook
-  # runs. It needs only the browser, so it takes the e2e jobs' image but no Go.
+  # Builds the Storybook catalog and scans every story with axe, at each size
+  # and in the dark scheme (rules/storybook.md, rules/a11y.md). No pictures:
+  # those are the storybook-screenshots job's, on main. The component tests
+  # are their own job below, so they don't wait for this build. The same script
+  # the pre-push hook runs for the stories a push changed. It needs only the
+  # browser, so it takes the e2e jobs' image but no Go.
   storybook:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -766,10 +772,27 @@ jobs:
       - name: the image's bun is the one package.json names
         run: bash scripts/check-image-bun.sh
       - run: bun install --frozen-lockfile
+      - name: build the catalog and scan every story with axe
+        run: bun run storybook:screenshots --axe-only
+
+  # The same build and scan, and a PNG per story and size too, kept as an
+  # artifact for the design audit (docs/storybook.md). Only on a push to main:
+  # a pull request doesn't wait for pictures nobody asked for.
+  storybook-screenshots:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
       - name: build the catalog, screenshot every story and scan it with axe
         run: bun run storybook:screenshots
-      - name: run the component tests
-        run: bun run test:components
       - name: upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -778,6 +801,25 @@ jobs:
           path: docs/storybook
           retention-days: 7
           if-no-files-found: error
+
+  # The stories' play functions and the *.component.ts files, in Chromium
+  # (#3626). Its own job, with no catalog build before it. The same script the
+  # pre-push hook runs.
+  component-tests:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - name: run the component tests
+        run: bun run test:components
 
   # Biome leads for every file type it supports -- linting.md. Same command
   # the pre-push hook runs, so the two can't drift.
@@ -943,6 +985,8 @@ jobs:
         svelte-check,
         tests-types,
         storybook,
+        storybook-screenshots,
+        component-tests,
         commits,
       ]
     runs-on: ubuntu-24.04

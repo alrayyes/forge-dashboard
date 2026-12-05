@@ -50,7 +50,30 @@ export const test = base.extend({
     );
     await context.route(
       (url) => url.pathname === '/api/v1/setup',
-      (route) => route.fulfill({ json: linkedSetupFacts }),
+      async (route) => {
+        try {
+          await route.fulfill({ json: linkedSetupFacts });
+        } catch (error) {
+          // A page that unroutes while this request is in flight takes the
+          // page's interceptor off, and Playwright then falls the request back
+          // to the next handler on the server (Route.removeHandler). This
+          // answer arrives at a route that was already handled and is refused
+          // (#5932). `unrouteAll({ behavior: 'ignoreErrors' })` only silences
+          // the page's own handlers, not this context one, so it cannot cover
+          // it (tried: 20 of 20 still failed). The test is over by then, so
+          // there is nothing left to answer. The message is Playwright 1.65.1's
+          // wording (pinned); a bump that rewords it brings back the failure
+          // route-teardown.spec.ts guards against.
+          if (
+            !(
+              error instanceof Error &&
+              error.message.includes('already handled')
+            )
+          ) {
+            throw error;
+          }
+        }
+      },
     );
     await use(context);
   },

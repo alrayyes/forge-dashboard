@@ -63,8 +63,10 @@ Every one of these is what a hook or CI runs — see `lefthook.yml` and
 `.github/workflows/*.yml` for exactly which.
 
 The pre-push hook runs in two steps. The quick lint and test jobs go first, in
-parallel. Then the three heavy ones run one at a time: the Storybook
-screenshots, the component tests and the image build. Side by side, and beside
+parallel. Then the three heavy ones run one at a time: the Storybook axe scan,
+the component tests and the image build. The first two cover only the stories a
+push changed (a story file, or a component with a story beside it) and do
+nothing for any other push; CI runs the whole catalogue. Side by side, and beside
 other pushes from the same machine, they starved each other into timeouts. A
 job has a file filter and runs only when the push touches a matching file, so a
 docs-only push skips the Go tests, Go lint, Storybook, component tests and
@@ -109,15 +111,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                                  | Jobs                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod` |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`     |
-| `image`    | Go, web, or Docker changes                                                                                           | `docker`, `e2e`                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                       | `dockerfile`                                                             |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`             | `prose`, `prose-tiers` (style and mechanics)                             |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                             | `api`, `api-security`                                                    |
-| `release`  | `.goreleaser.yml`                                                                                                    | `goreleaser`                                                             |
+| Area       | Changes that set it                                                                                                  | Jobs                                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                               | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `eslint.config.mjs`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
+| `image`    | Go, web, or Docker changes                                                                                           | `docker`, `e2e`                                                                                                                |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                       | `dockerfile`                                                                                                                   |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`             | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                             | `api`, `api-security`                                                                                                          |
+| `release`  | `.goreleaser.yml`                                                                                                    | `goreleaser`                                                                                                                   |
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -220,12 +222,14 @@ database, so nothing needs cleaning up and a dev server on 8080 can keep
 running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
-CI runs the browser jobs (the e2e shards, Lighthouse, the Storybook
-screenshots, and the release screenshots) in our own image, `ghcr.io/alrayyes/ci-playwright:<version>`,
-built from Playwright's official image with bun added. It already holds the
-browsers, bun, node, git, `gh`, and ImageMagick, so no job downloads a
-browser, installs bun, or runs apt. The tag is the `@playwright/test` version,
-and the bun inside is the one `packageManager` names.
+CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` only,
+the Storybook scan, the Storybook screenshots, the component tests, and the
+release screenshots) in our own image,
+`ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's official
+image with bun added. It already holds the browsers, bun, node, git, `gh`, and
+ImageMagick, so no job downloads a browser, installs bun, or runs apt. The tag
+is the `@playwright/test` version, and the bun inside is the one
+`packageManager` names.
 `scripts/test-playwright-image.sh` fails the `changes` job when an image's
 version differs from `package.json` or `bun.lock`, when two jobs use
 different images, or when a job loses its container options (`--ipc=host` and

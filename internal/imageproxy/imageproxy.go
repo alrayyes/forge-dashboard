@@ -36,6 +36,10 @@ var (
 	// URL, on the right scheme and without user info, whose host just isn't
 	// on the list. It is routine, unlike the other refusals.
 	ErrHostNotListed = fmt.Errorf("%w: not on the list", ErrHostNotAllowed)
+	// ErrSchemeMismatch is the other plain case of ErrHostNotAllowed: a listed
+	// host asked for over the wrong scheme, such as an http:// image where the
+	// proxy reads over https. It is as routine as a host that is not listed.
+	ErrSchemeMismatch = fmt.Errorf("%w: wrong scheme", ErrHostNotAllowed)
 	// ErrNotFound is a 404 from the forge.
 	ErrNotFound = errors.New("imageproxy: image not found")
 	// ErrForbidden is a 401 or 403: the token cannot see the image.
@@ -202,11 +206,14 @@ func reachableIETF(ip netip.Addr) bool {
 // check validates one hop's URL against the configured set.
 func (p *Proxy) check(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != p.cfg.Scheme || u.User != nil || u.Host == "" {
+	if err != nil || u.User != nil || u.Host == "" {
 		return nil, ErrHostNotAllowed
 	}
 	if !p.hosts[hostname.Fold(u.Host)] {
 		return nil, ErrHostNotListed
+	}
+	if u.Scheme != p.cfg.Scheme {
+		return nil, ErrSchemeMismatch
 	}
 
 	return u, nil
