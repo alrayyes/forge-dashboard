@@ -93,6 +93,9 @@ func TestSettings_SkippedAvatarHosts_ClearsOnceNothingIsSkippedForAWhile(t *test
 	refuseAvatar(t, srv, cookie, "forgejo", "http://gravatar.example/a.png", "avatar")
 	require.NotEmpty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
 
+	offset.Store(int64(2 * time.Second))
+	require.NotEmpty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts, "still within the TTL")
+
 	offset.Store(int64(4 * time.Second))
 
 	assert.Empty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
