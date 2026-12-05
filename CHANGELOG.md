@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.1.0](https://github.com/alrayyes/forge-dashboard/compare/v14.0.1...v14.1.0) (2026-12-05)
+
+
+### Features
+
+* **web:** enter a GitHub App you already have from Settings ([#5850](https://github.com/alrayyes/forge-dashboard/issues/5850)) ([4076df0](https://github.com/alrayyes/forge-dashboard/commit/4076df0f19bdb34a9b9458354641c79d2b10ede3))
+
 ## [14.0.1](https://github.com/alrayyes/forge-dashboard/compare/v14.0.0...v14.0.1) (2026-12-05)
 
 
