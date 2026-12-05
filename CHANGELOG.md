@@ -1,5 +1,16 @@
 # Changelog
 
+## [14.0.0](https://github.com/alrayyes/forge-dashboard/compare/v13.10.0...v14.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending the image rules in a forge's capabilities ([#5946](https://github.com/alrayyes/forge-dashboard/issues/5946))
+
+### Features
+
+* **api:** stop sending the image rules in a forge's capabilities ([#5946](https://github.com/alrayyes/forge-dashboard/issues/5946)) ([53e83fb](https://github.com/alrayyes/forge-dashboard/commit/53e83fb0b46189549428476653e7768b49179662))
+
 ## [13.10.0](https://github.com/alrayyes/forge-dashboard/compare/v13.9.0...v13.10.0) (2026-12-05)
 
 
