@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The Main branches page draws the same fixed-width CI pill as the pull request
@@ -131,11 +131,12 @@ async function open(page: Page, branches: unknown[] = BRANCHES) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        branches,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          branches,
+        }),
+      ),
     }),
   );
   await page.goto('/');

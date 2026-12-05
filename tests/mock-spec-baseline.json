@@ -184,28 +184,23 @@
   ],
   "tests/advisories-dialog-button-border.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/advisories-dialog-cached-list.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/advisories-dialog-close-position.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/advisory-chip-fit.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/advisory-detail-scroll-share.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/allowed-actions.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -1384,14 +1379,12 @@
   "tests/branch-pill-dialog-agree.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/branch-pipeline-panel-live.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/branch-rerun-checks.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -1402,8 +1395,7 @@
   ],
   "tests/branches-load-failure.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/bulk-actions-header.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -1498,6 +1490,51 @@
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/cancelled-only-row.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
+  ],
+  "tests/cancelled-pill-counts.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
     "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
@@ -1684,6 +1721,156 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required"
+  ],
+  "tests/ci-pill-counts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/kind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
+  ],
+  "tests/ci-pill-segment-tips.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
+  ],
+  "tests/ci-pill-states-tap.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /issues/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /issues/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /issues/*/housekeeping required",
+    "GET /api/v1/dashboard 200 schema /issues/*/labels/*/color required",
+    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /issues/*/mentionedByPullRequests required",
+    "GET /api/v1/dashboard 200 schema /issues/*/referencedByPullRequests required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
+    "GET /api/v1/dashboard 200 schema /repos required",
+    "GET /api/v1/issues/details 200 schema /kind required"
   ],
   "tests/ci-pill-tap-opens.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -3378,8 +3565,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/filter-cookie-trimmed.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -3703,8 +3889,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/filter-pill-shared.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -3725,8 +3910,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/filter-save-refused.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4143,8 +4327,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/forced-colors-pressed-toggles.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4192,7 +4375,6 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required",
     "GET /api/v1/main-branches/advisories 200 schema /advisories/*/cveId type",
     "GET /api/v1/main-branches/advisories 200 schema /advisories/*/cvss type"
   ],
@@ -6101,34 +6283,34 @@
   ],
   "tests/main-branch-advisories-dialog.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-advisories-forgejo-dialog.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-advisories.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
+  ],
+  "tests/main-branch-pill-counts.spec.ts": [
+    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branch-release-link.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-snapshot-runs.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-advisory-filter.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branches-choices.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
@@ -6155,8 +6337,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-empty-400.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6177,8 +6358,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-header-400.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6199,8 +6379,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-live-pill-gap.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6225,8 +6404,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-refetch-on-flag.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6237,8 +6415,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-server-copy.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6287,8 +6464,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-stream.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -6544,8 +6720,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/nav-branches-pill-matches-page.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -7218,8 +7393,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/pager-stepper.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -7643,6 +7817,49 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
+  "tests/pill-counts-add-up.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
+  ],
   "tests/pill-groups-combine.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
@@ -7689,8 +7906,7 @@
   ],
   "tests/pill-prefetch.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/pill-titles.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -7808,8 +8024,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/pipeline-check-action-layout.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8208,8 +8423,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/placeholder-contrast.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8224,8 +8438,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/polling-only.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8251,8 +8464,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/advisories/highest enum",
     "GET /api/v1/main-branches 200 schema /branches/*/advisories/highest type",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/popup-focus-fallback-sites.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12004,8 +12216,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/row-claim-state-pills.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12238,6 +12449,56 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required"
   ],
+  "tests/running-pill-counts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/kind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
+    "GET /api/v1/pull-requests/details 200 schema /description type",
+    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
+    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+  ],
   "tests/search-box-clear.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
@@ -12278,8 +12539,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/search-single-row.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12834,6 +13094,63 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
+  "tests/skipped-pill-counts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema /autoMerged required",
+    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
+    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
+    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
+    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
+    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
+    "GET /api/v1/dashboard 200 schema /issues/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /issues/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /issues/*/housekeeping required",
+    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /issues/*/mentionedByPullRequests required",
+    "GET /api/v1/dashboard 200 schema /issues/*/referencedByPullRequests required",
+    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
+    "GET /api/v1/dashboard 200 schema /navCounts required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/headSha required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/kind required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/mentionsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/needsReview required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/outOfDate required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/readyToMerge required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/refsIssues required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/requestedReviewerLogins required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewComments required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/reviewRequestedFromMe required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/runAwaitingApproval required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stack required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackChildren required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/stackedOn required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
+    "GET /api/v1/dashboard 200 schema /queuedActions required",
+    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
+    "GET /api/v1/dashboard 200 schema /repos required",
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
+  ],
   "tests/sort-select-arrow.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
@@ -13269,8 +13586,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/stopped-auto-merge-chip.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -13653,8 +13969,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/unreachable-age-tick.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",

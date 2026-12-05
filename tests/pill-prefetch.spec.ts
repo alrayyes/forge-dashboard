@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // A hover or keyboard focus on the advisories pill starts the list read early
@@ -81,19 +82,21 @@ async function load(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 0,
-          passed: 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 1,
-        },
-        branches: [branch(warm)],
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 0,
+            passed: 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 1,
+          },
+          branches: [branch(warm)],
+        }),
+      ),
     }),
   );
   await page.goto('/');
@@ -220,19 +223,23 @@ test.describe('pipeline pill prefetch (#4192)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          counts: {
-            failed: ROWS,
-            passed: 0,
-            running: 0,
-            cancelled: 0,
-            awaitingApproval: 0,
-            none: 0,
-            total: ROWS,
-          },
-          branches: Array.from({ length: ROWS }, (_, i) => pipelineRow(i + 1)),
-        }),
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: new Date().toISOString(),
+            counts: {
+              failed: ROWS,
+              passed: 0,
+              running: 0,
+              cancelled: 0,
+              awaitingApproval: 0,
+              none: 0,
+              total: ROWS,
+            },
+            branches: Array.from({ length: ROWS }, (_, i) =>
+              pipelineRow(i + 1),
+            ),
+          }),
+        ),
       }),
     );
     const stream = await serveChecks(
@@ -275,19 +282,23 @@ test.describe('pipeline pill prefetch (#4192)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          counts: {
-            failed: ROWS,
-            passed: 0,
-            running: 0,
-            cancelled: 0,
-            awaitingApproval: 0,
-            none: 0,
-            total: ROWS,
-          },
-          branches: Array.from({ length: ROWS }, (_, i) => pipelineRow(i + 1)),
-        }),
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: new Date().toISOString(),
+            counts: {
+              failed: ROWS,
+              passed: 0,
+              running: 0,
+              cancelled: 0,
+              awaitingApproval: 0,
+              none: 0,
+              total: ROWS,
+            },
+            branches: Array.from({ length: ROWS }, (_, i) =>
+              pipelineRow(i + 1),
+            ),
+          }),
+        ),
       }),
     );
     const stream = await serveChecks(
