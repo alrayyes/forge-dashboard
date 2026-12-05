@@ -51,7 +51,11 @@ Facts a day old SHALL NOT be compared. A read of the checks of a pull request SH
 its head commit that arrived before the read began. A disagreement SHALL be
 recorded with the field and the kind of fact. Only a difference in the same run
 attempt SHALL count as a disagreement of the same version; others SHALL be told
-apart. A fact that is behind the read SHALL NOT count. What a read returns, and
+apart. A fact that is behind the read SHALL NOT count. A read with an unknown or
+empty status SHALL be skipped. A read or a fact that finished with no conclusion SHALL be skipped for
+the conclusion: it says nothing to compare. Conclusions SHALL be compared as
+words, so one both name, such as `neutral` or `action_required`, SHALL NOT be
+a disagreement. What a read returns, and
 every row and message, SHALL be unchanged by the facts, except as the
 requirement on trusted facts below allows. A read that says the same status word
 as the fact it is compared with, and for a finished check the same conclusion,

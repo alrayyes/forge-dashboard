@@ -173,6 +173,18 @@ func TestCheckLedger_Compare(t *testing.T) {
 			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" }),
 			read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "" }), nil,
 		},
+		"a fact that finished with no conclusion says nothing of the conclusion": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "" }),
+			read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" }), nil,
+		},
+		"neutral named by both is no disagreement": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "neutral" }),
+			read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "neutral" }), nil,
+		},
+		"action_required named by both is no disagreement": {
+			checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "action_required" }),
+			read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "action_required" }), nil,
+		},
 		"waiting and queued are the same step": {
 			checkFact(func(f *CheckFact) { f.Status = CheckStatusWaiting }),
 			read(func(c *Check) { c.Status = CheckStatusQueued }), nil,
