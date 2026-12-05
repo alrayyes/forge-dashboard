@@ -424,7 +424,15 @@ the forge is always slower than the deadline, it stops being "Starting up": its
 health carries `errorKind: "unreachable"` and no cause, and the unreachable
 banner shows over the saved rows. In the first five minutes after the start that
 banner still says the forge is starting up (`recentlyStarted`). The next good
-read clears the error. The log has the deadline and skipped lines for it. While
+read clears the error. The log has the deadline and skipped lines for it. Each of
+those lines, and the `fetch finished` line of a failed or late read, says
+`since_start` (how long after the process started) and `pass` (which pass of
+that forge it was, counting skipped ones). The first full read of each forge
+after the start logs `first full read since start` with the same two fields and
+its `duration`, so how long a forge's first read takes on your account is in
+the log rather than a guess. A read that fails with an error rather than a
+deadline is shown as an error at once, not held for three passes, but it counts
+toward the same three in a row. While
 the forge is starting up there is no `full refresh failed` line; once it is shown
 as down, a pass that hits its deadline logs one.
 

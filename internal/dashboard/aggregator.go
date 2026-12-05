@@ -67,6 +67,13 @@ type Aggregator struct {
 	// fetchStarted is when each source's running fetch began, as Unix
 	// nanoseconds, so a log line can say how long it has been going (#4977).
 	fetchStarted []atomic.Int64
+	// started is when this Aggregator was made, which is the process start for
+	// the one main builds. fetchPasses counts each source's passes since then,
+	// skipped ones included (fetchPasses), and firstRead notes that its first full read has
+	// been logged. They let the log say how far into the start a miss was.
+	started     time.Time
+	fetchPasses []atomic.Int64
+	firstRead   []atomic.Bool
 	// flights holds each source's latest fetch, which may outlive its pass,
 	// and foldMu serialises whatever puts a fetch's outcome on the board: a
 	// refresh and a late read (late_fetch.go). Lock order: foldMu, mu,
@@ -298,6 +305,9 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	}
 	a.fetching = make([]atomic.Bool, len(a.sources))
 	a.fetchStarted = make([]atomic.Int64, len(a.sources))
+	a.started = a.now()
+	a.fetchPasses = make([]atomic.Int64, len(a.sources))
+	a.firstRead = make([]atomic.Bool, len(a.sources))
 	a.flights = make([]atomic.Pointer[flight], len(a.sources))
 	a.debounce = newDebouncer(a.debounceOwner, a.now, a.after, webhookQuiet, webhookMaxHold, a.webhookMinInterval)
 	if a.snapCache != nil {
@@ -871,10 +881,11 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 	pass, deadline, endPass := a.beginPass(ctx)
 	defer endPass()
 	for i, src := range a.sources {
+		n := a.fetchPasses[i].Add(1)
 		if last := a.flights[i].Load(); last != nil && last.in(flightLeft) {
 			// Still within the scheduled deadline: slow, not silent.
 			results[i] = sourceResult{late: last}
-			slog.Warn("fetch skipped, the last one is still running", "forge", src.Forge(), "path", "skipped", "running_for", a.fetchAge(i))
+			slog.Warn("fetch skipped, the last one is still running", "forge", src.Forge(), "path", "skipped", "running_for", a.fetchAge(i), "since_start", a.sinceStart(), "pass", n)
 
 			continue
 		}
@@ -907,7 +918,7 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 		}
 		fetched = true
 		fetchCtx, cancel := context.WithCancel(ctx)
-		f := &flight{i: i, seq: seq, cancel: cancel, reads: &a.openReads, forge: src.Forge()}
+		f := &flight{i: i, pass: n, seq: seq, cancel: cancel, reads: &a.openReads, forge: src.Forge()}
 		defer f.release()
 		pending[i] = f
 		a.flights[i].Store(f)
@@ -956,7 +967,7 @@ func (a *Aggregator) fetchOne(ctx, fetchCtx context.Context, f *flight, src Sour
 		defer a.fetching[f.i].Store(false)
 		res = src.Fetch(fetchCtx)
 	}()
-	a.logFetchOutcome(!f.in(flightWaited) || fetchCtx.Err() != nil, f.i, src.Forge(), res)
+	a.logFetchOutcome(!f.in(flightWaited) || fetchCtx.Err() != nil, f, src.Forge(), res)
 	if f.deliver(answers, res) == flightLeft {
 		f.cancel()
 		a.applyLate(ctx, f, sourceResult{Result: res, asked: true})
@@ -972,17 +983,24 @@ func (a *Aggregator) fetchAge(i int) time.Duration {
 // shown as unreachable can be told from one that answered slowly (#4977). A
 // fetch that returns after its pass stopped waiting ("late") is a Warn, as is
 // a failure; a good answer is Debug. It logs the error kind, never the text.
-func (a *Aggregator) logFetchOutcome(late bool, i int, forge Forge, res Result) {
-	took := a.fetchAge(i)
+func (a *Aggregator) logFetchOutcome(late bool, f *flight, forge Forge, res Result) {
+	took := a.fetchAge(f.i)
+	since := a.sinceStart()
 	switch {
 	case late:
-		slog.Warn("fetch finished", "forge", forge, "duration", took, "outcome", "late")
+		slog.Warn("fetch finished", "forge", forge, "duration", took, "outcome", "late", "since_start", since, "pass", f.pass)
 	case !res.Health.Reachable:
-		slog.Warn("fetch finished", "forge", forge, "duration", took, "outcome", "error", "path", "error", "error_kind", res.Health.ErrorKind)
+		slog.Warn("fetch finished", "forge", forge, "duration", took, "outcome", "error", "path", "error", "error_kind", res.Health.ErrorKind, "since_start", since, "pass", f.pass)
 	default:
 		slog.Debug("fetch finished", "forge", forge, "duration", took, "outcome", "ok")
 	}
+	if res.Health.Reachable && a.firstRead[f.i].CompareAndSwap(false, true) {
+		slog.Info("first full read since start", "forge", forge, "since_start", since, "pass", f.pass, "duration", took, "late", late)
+	}
 }
+
+// sinceStart is how long ago this Aggregator was made.
+func (a *Aggregator) sinceStart() time.Duration { return a.now().Sub(a.started) }
 
 // sourceAnswer is one source's fetch result, by its place in a.sources.
 type sourceAnswer struct {
