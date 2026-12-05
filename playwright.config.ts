@@ -369,6 +369,7 @@ const singleUserSpecs = [
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
   '**/settings-github-app.spec.ts',
+  '**/settings-github-app-create.spec.ts',
   '**/armed-row-large-text.spec.ts',
   '**/restarting-banner.spec.ts',
 ];

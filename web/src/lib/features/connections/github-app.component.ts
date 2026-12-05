@@ -122,12 +122,13 @@ test('the server app is named and offers nothing to remove', async () => {
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
-test('with no app nothing is drawn', async () => {
-  const methods = server(status({ app: null }));
+test('with no app, and nothing to create one with, it says why and offers nothing', async () => {
+  server(status({ app: null, canSave: false }));
   const screen = await render(GitHubAppCard, {});
 
-  await expect.poll(() => methods).toEqual(['GET']);
-  await expect.element(screen.getByRole('heading')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText(/can't keep an app's secrets/))
+    .toBeVisible();
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
@@ -242,7 +243,7 @@ test('a refused removal says so and the button comes back', async () => {
   await expect.element(button(screen, 'Reset to default')).toBeEnabled();
 });
 
-test('removing the last app leaves a confirmation and nothing else', async () => {
+test('removing the last app leaves a confirmation and the way to create another', async () => {
   server(status({ app: { ...app, fallback: null } }), {
     body: change(status({ app: null })),
   });
@@ -255,5 +256,7 @@ test('removing the last app leaves a confirmation and nothing else', async () =>
   await expect
     .element(screen.getByText('Removed the saved app.'))
     .toBeVisible();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('button', { name: 'Create a GitHub App' }))
+    .toBeVisible();
 });

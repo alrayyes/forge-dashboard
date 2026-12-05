@@ -278,7 +278,14 @@ One Go binary serves all of it. `web/` builds to static files that
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved
-  app with `DELETE`.
+  app with `DELETE`. With no app, `GitHubAppCreate.svelte` asks the board for
+  the manifest (`POST .../github/app/manifest`) and posts it to GitHub from a
+  form it builds on the document, since the card sits inside the settings
+  form. It follows only an address on `https://github.com`. The card also
+  reads the way back's `error` and `webhook` query (`create-app.ts`). It reads
+  `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
+  app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
+  the sign-in. `app_invalid_state` lands on the setup page, not here.
 
 ## Where logic lives
 
