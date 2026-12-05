@@ -7499,8 +7499,6 @@ components:
       required:
         - autoMergeHeldByApp
         - autoMergeManager
-        - servesRunningLog
-        - serverLogExcerpts
         - approvalGatedRuns
         - advisorySource
         - advisorySourceLabel
@@ -7538,14 +7536,6 @@ components:
             auto-merge is unavailable, and doesn't guess from the forge's
             identifier. A client treats a value it doesn't know like
             `unknown`. For one pull request, read its `autoMergeManager`.
-        servesRunningLog:
-          type: boolean
-          description: True when a job's log can be read while the job runs.
-        serverLogExcerpts:
-          type: boolean
-          description: >-
-            True when a failed job's excerpt is read from the log endpoint
-            (`excerpt=true`). False when the check list already carries it.
         approvalGatedRuns:
           type: boolean
           description: True when a run can be held until a person approves it.
