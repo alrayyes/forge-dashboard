@@ -290,6 +290,28 @@ don't fill in the form above. This follows
 It needs `ENCRYPTION_KEY` and `RP_ORIGIN`, and a browser session like the other
 routes.
 
+In Settings, **Connections**, with no app in effect, the GitHub App section
+offers **Create a GitHub App**. Choose **My account** or **An organization**
+(then give its name), decide on instant updates (on only when GitHub can reach
+the board, and the page says why when not), and press the button. The page
+sends your choices to the route below, then leaves for GitHub in the same tab.
+Confirm the name there and press **Create GitHub App** within one hour. If you
+come back with an error, the section says what happened:
+
+| Error                 | What it means                                     | What to do                                   |
+| --------------------- | ------------------------------------------------- | -------------------------------------------- |
+| `app_creation_failed` | GitHub did not create the app. Nothing was saved. | Start again.                                 |
+| `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
+| `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
+
+An unknown, used or expired state cannot say where it came from, so
+`app_invalid_state` lands on the setup page, not on Settings. Start again from
+Settings, **Create a GitHub App**.
+
+`webhook=not_set` on the way back means the app is saved without its webhook, so
+instant updates are off. Nothing else is affected. No secret passes through the
+page: the manifest holds addresses and permissions only.
+
 1. `POST /api/v1/connections/github/app/manifest` takes `webhook` (whether the
    App gets a webhook), and optionally `owner` (an organization's login; left
    out, the App belongs to your account) and `returnTo` (`setup` or
@@ -311,15 +333,19 @@ Every address in the manifest comes from `RP_ORIGIN`, never from the request's
 The `state` is random, works once, belongs to the session that started it and
 expires after an hour, the life of GitHub's code. A state that is unknown,
 used, expired or from another session changes nothing and sends you to the
-setup page with `error=invalid_state`. If GitHub refuses the code, nothing is
-stored and the redirect carries `error=app_creation_failed`, with `forge=github`
-when you started from Settings. Cancelling on GitHub never reaches the board,
-so nothing is stored either. The code, the client secret, the private key and
-the webhook secret are not logged or put in any redirect or response.
+setup page with `error=app_invalid_state`; start again. If GitHub refuses the
+code, nothing is stored and the redirect carries `error=app_creation_failed`,
+with `forge=github` when you started from Settings. Cancelling on GitHub never
+reaches the board, so nothing is stored either. The code, the client secret, the
+private key and the webhook secret are not logged or put in any redirect or
+response.
 
-If saving fails after GitHub created the App (`error=save_failed`), the App
+If saving fails after GitHub created the App (`error=app_save_failed`), the App
 exists on GitHub but the board holds nothing. The code works once, so delete
 that App under its GitHub settings and start again.
+
+These codes belong to creating an App. Signing in and installing use
+`invalid_state` and `save_failed`, so the two never share a code.
 
 `error=apply_failed` is the other way round: the App is saved, and it may
 already be in effect. Don't delete it. Check the App's status in Settings, and

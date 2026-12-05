@@ -30,6 +30,7 @@ func TestWithLog_SaysWhetherTheLogCanBeReadNow(t *testing.T) {
 		{"no job to read", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckSuccess}, dashboard.LogNo},
 		{"held for approval", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckAwaitingApproval, JobID: 1}, dashboard.LogNo},
 		{"a state nobody can grade", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckUnknown, JobID: 1}, dashboard.LogUnknown},
+		{"a state added after this build", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckState("made_up"), JobID: 1}, dashboard.LogUnknown},
 		{"a forge this build doesn't know", dashboard.Forge("future"), dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogUnknown},
 	}
 	for _, c := range cases {
@@ -57,6 +58,15 @@ func TestWithLog_GivesAFailedChecksExcerptAddressWhereTheListHasNone(t *testing.
 
 	assert.Empty(t, logOf(dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckSuccess, JobID: 7}).ExcerptURL)
 	assert.Empty(t, logOf(dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckFailure}).ExcerptURL, "no job")
+}
+
+func TestWithLog_KeepsTheSubSecondPartOfWhenTheJobFinished(t *testing.T) {
+	t.Parallel()
+
+	done := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+	failed := dashboard.Check{State: dashboard.CheckFailure, JobID: 7, CompletedAt: &done}
+
+	assert.Contains(t, logOf(dashboard.ForgeForgejo, failed).ExcerptURL, "finishedAt=2026-01-02T03%3A04%3A05.123456789Z")
 }
 
 func TestWithLog_LeavesTheSourcesListAlone(t *testing.T) {

@@ -1,5 +1,33 @@
 # Changelog
 
+## [13.5.0](https://github.com/alrayyes/forge-dashboard/compare/v13.4.0...v13.5.0) (2026-12-05)
+
+
+### Features
+
+* compare a published release's tag with the next read ([#5884](https://github.com/alrayyes/forge-dashboard/issues/5884)) ([ef955a7](https://github.com/alrayyes/forge-dashboard/commit/ef955a7d79a6365998bdf3c8585d52511f813a8d))
+
+## [13.4.0](https://github.com/alrayyes/forge-dashboard/compare/v13.3.4...v13.4.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** create the GitHub App from Settings with the manifest flow ([#5904](https://github.com/alrayyes/forge-dashboard/issues/5904)) ([5cc5545](https://github.com/alrayyes/forge-dashboard/commit/5cc5545acc6a715f9d8c6fd30fe5b00f31eed75a))
+
+## [13.3.4](https://github.com/alrayyes/forge-dashboard/compare/v13.3.3...v13.3.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** grade an unlisted check state as unknown, keep sub-second finish time ([#5889](https://github.com/alrayyes/forge-dashboard/issues/5889)) ([1b115d8](https://github.com/alrayyes/forge-dashboard/commit/1b115d87995f231abfd1de20e9d97fed46c8d300)), closes [#5715](https://github.com/alrayyes/forge-dashboard/issues/5715)
+
+## [13.3.3](https://github.com/alrayyes/forge-dashboard/compare/v13.3.2...v13.3.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **api:** give the GitHub App creation flow its own redirect error codes ([#5907](https://github.com/alrayyes/forge-dashboard/issues/5907)) ([a3a346f](https://github.com/alrayyes/forge-dashboard/commit/a3a346f6968f405cc5ccd7272182f620eaa64069)), closes [#5906](https://github.com/alrayyes/forge-dashboard/issues/5906)
+
 ## [13.3.2](https://github.com/alrayyes/forge-dashboard/compare/v13.3.1...v13.3.2) (2026-12-05)
 
 

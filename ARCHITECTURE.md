@@ -46,7 +46,20 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
-  Neither kind is proven, so neither is shown.
+  Neither kind is proven, so neither is shown. A GitHub release published as a
+  full one (not a draft, pre-release, edit or deletion) states its tag and
+  publish time the same way: one is remembered per repository, the later time
+  winning, and compared with the latest release of the next complete read
+  (`internal/dashboard/fact_release.go`). A read with no latest release says
+  nothing to compare, and a differing tag is counted rather than treated as a
+  fault, since an older line's release can be published after a newer one.
+  The release compared last per repository is kept a day, so GitHub's
+  second delivery of one publish, or an older release, isn't counted again;
+  a copy after that day is compared as new.
+  Not proven, so not shown. Pushes, releases and conversation facts each keep
+  at most a thousand pending, so a burst of one never evicts another.
+  Advisory, branch rule and repository deliveries reach their rows but state
+  nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
@@ -278,7 +291,14 @@ One Go binary serves all of it. `web/` builds to static files that
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved
-  app with `DELETE`.
+  app with `DELETE`. With no app, `GitHubAppCreate.svelte` asks the board for
+  the manifest (`POST .../github/app/manifest`) and posts it to GitHub from a
+  form it builds on the document, since the card sits inside the settings
+  form. It follows only an address on `https://github.com`. The card also
+  reads the way back's `error` and `webhook` query (`create-app.ts`). It reads
+  `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
+  app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
+  the sign-in. `app_invalid_state` lands on the setup page, not here.
 
 ## Where logic lives
 

@@ -95,7 +95,15 @@ describe('viewOf', () => {
     expect(viewOf(status({ app: null }))).toEqual({
       app: null,
       unreadable: false,
+      canSave: true,
+      publicAddress: true,
     });
+  });
+
+  test('what the server can do is read as stated, and anything else is no', () => {
+    const view = viewOf(status({ canSave: 'yes', publicAddress: 1 }));
+    expect(view.canSave).toBe(false);
+    expect(view.publicAddress).toBe(false);
   });
 
   test('an unreadable saved app is a recovery, with the server app beside it', () => {

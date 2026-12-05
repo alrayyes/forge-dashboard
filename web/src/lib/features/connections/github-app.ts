@@ -26,6 +26,10 @@ export type CardView = {
   app: AppView | null;
   // A saved app exists that this server can't open.
   unreadable: boolean;
+  // The server can keep an app's secrets (it has an ENCRYPTION_KEY).
+  canSave: boolean;
+  // GitHub can reach the board, which instant updates need.
+  publicAddress: boolean;
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -76,7 +80,12 @@ export function viewOf(body: unknown): CardView | null {
   const app = body.app === null ? null : appOf(body.app);
   // An app that is there but has no ID is not one to show.
   if (body.app !== null && app === null) return null;
-  return { app, unreadable: body.savedUnreadable };
+  return {
+    app,
+    unreadable: body.savedUnreadable,
+    canSave: body.canSave === true,
+    publicAddress: body.publicAddress === true,
+  };
 }
 
 export type ReadResult =

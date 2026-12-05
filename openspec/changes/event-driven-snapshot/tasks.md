@@ -83,7 +83,10 @@ each; their specs are written when the ticket starts.
       or more back is taken as new, and so is a branch made again at an
       earlier commit.
 - [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
-      #5249).
+      #5249). Done: every event reaches its rows, and a GitHub release's tag is
+      compared with the next complete read and counted. Left: compare
+      advisories, branch rules and repositories, and show a kind once the
+      record proves it reliable.
 
 ## 8. Fetch and refresh less
 

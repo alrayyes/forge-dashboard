@@ -1372,16 +1372,19 @@ paths:
         (`returnTo`); nothing in this request can change it. A `setup` attempt
         goes to `/setup`, a `settings` one to `/settings.html#connections`.
         A state that is missing, unknown, used, expired or another session's
-        goes to `/setup?error=invalid_state`, and the app is not touched. Any
-        other failure stores nothing and goes to the page the attempt started
-        from with `error=app_creation_failed` (GitHub refuses the code with
-        404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+        goes to `/setup?error=app_invalid_state`, and the app is not touched.
+        Any other failure stores nothing and goes to the page the attempt
+        started from with `error=app_creation_failed` (GitHub refuses the code
+        with 404 or 422, or cannot be reached), or `error=app_save_failed` (the exchange
         worked but the app could not be stored; it exists on GitHub only, so
         delete it there and start again). `error=apply_failed` is different:
         the app is stored and may already be in effect, so check
         `GET /api/v1/connections/github/app` and, if it is not in use, repeat
         `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
-        on GitHub in that case. For `settings` every error also carries
+        on GitHub in that case. These four codes (`app_invalid_state`,
+        `app_creation_failed`, `app_save_failed`, `apply_failed`) belong to
+        this flow only; sign-in and install use `invalid_state` and
+        `save_failed`. For `settings` every error also carries
         `forge=github`. When the person leaves GitHub without creating the app
         this endpoint is never called, so nothing changes. A session that
         expires mid-flow answers 401 here, and the person starts again.
@@ -5811,7 +5814,9 @@ components:
         - not_connected
         - installation_unverified
         - installations_unavailable
+        - app_invalid_state
         - app_creation_failed
+        - app_save_failed
         - apply_failed
     SetupInstallation:
       type: object
@@ -6431,12 +6436,24 @@ components:
         where a running job is `running`, a queued one `waiting`, and a blocked
         one `waiting` unless its run has failed. A run
         whose jobs can't be read counts as one check by its own status. Forgejo
-        answers one page of those statuses, and when its total says there are
-        more than the page holds a pull request's counts are all zero rather
-        than an undercount. When GitHub's rollup of a pull request is of an
+        answers the statuses a page at a time, and when the server can't read
+        them all (a page fails, or there are more pages than it will walk) a
+        pull request's counts start from zero rather than an undercount of the
+        statuses. Jobs of a running run that have no status are still added,
+        so the result can be zero or a small partial count. When GitHub's
+        rollup of a pull request is of an
         earlier commit than the head (a push still being processed), the counts
         are zero too. GitHub's unauthenticated fallback has no such counts, so
         there they are all zero.
+
+        So the total is not always the number of checks the head has. It can be
+        zero or too small while checks exist. It can also grow during a run,
+        on both forges, as checks that did not exist yet appear: GitHub's
+        rollup says nothing about checks still to be created. Only Forgejo
+        flags this, with `checksIncomplete`; GitHub's is always false. A
+        client shows the counts as numbers, such as "12 of 44 checks done",
+        and doesn't turn them into a percentage or a progress bar that could
+        move backwards or sit at zero.
       properties:
         passed:
           type: integer
@@ -7307,7 +7324,7 @@ components:
         forges:
           $ref: "#/components/schemas/Dashboard/properties/forges"
         sharedFailure:
-          $ref: "#/components/schemas/Dashboard/properties/sharedFailure"
+          $ref: "#/components/schemas/SharedFailure"
         firstRefreshDone:
           $ref: "#/components/schemas/Dashboard/properties/firstRefreshDone"
         openIssueCount:
