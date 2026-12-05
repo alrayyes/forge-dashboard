@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"strings"
@@ -74,6 +75,17 @@ var refusableEndpoints = []actionEndpoint{
 
 func postAction(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpoint, forge string) (int, actionErrorBody) {
 	t.Helper()
+	_, got := postActionRecorded(t, srvURL, cookie, ep, forge)
+	var body actionErrorBody
+	require.NoError(t, json.Unmarshal(got.body, &body))
+
+	return got.status, body
+}
+
+// postActionRecorded is postAction with the request and the whole response
+// kept, for checking it against the spec.
+func postActionRecorded(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpoint, forge string) (*http.Request, recorded) {
+	t.Helper()
 	payload := map[string]any{"forge": forge, "fullName": "alrayyes/a", "number": 1}
 	maps.Copy(payload, ep.body)
 	raw, err := json.Marshal(payload)
@@ -85,10 +97,10 @@ func postAction(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpo
 	resp, err := testClient(t).Do(req)
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
-	var body actionErrorBody
-	require.NoError(t, readJSON(resp, &body))
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
 
-	return resp.StatusCode, body
+	return req, recorded{status: resp.StatusCode, header: resp.Header, body: body}
 }
 
 func endpointFor(name string) actionEndpoint {

@@ -667,8 +667,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/auto-merge/cancel 429 undocumented-status"
+    "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
   "tests/avatar-placeholder-edge.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -9804,8 +9803,8 @@
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
     "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/auto-merge 409 undocumented-status",
-    "POST /api/v1/pull-requests/close 409 undocumented-status"
+    "POST /api/v1/pull-requests/close 409 schema /code required",
+    "POST /api/v1/pull-requests/close 409 schema /message required"
   ],
   "tests/pull-request-auto-merge.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -10054,7 +10053,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
     "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/close 409 undocumented-status",
+    "POST /api/v1/pull-requests/close 409 schema /code required",
     "POST /api/v1/pull-requests/close 422 undocumented-status"
   ],
   "tests/pull-request-confirm.spec.ts": [
@@ -13633,8 +13632,7 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "POST /api/v1/pull-requests/auto-merge 409 undocumented-status"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/stacked-prs.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
