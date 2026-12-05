@@ -5,12 +5,13 @@ sign you in with GitHub and keep its installations current. This page takes you
 from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
-You can make the App on GitHub and give its identity to the server in
-environment variables, which is the path this page walks through. The dashboard
-can also create the App itself with GitHub's manifest flow (see
-[Creating the App from the board](#creating-the-app-from-the-board)), and save
-an App you already have, from Settings or through the API (see
-[Saving an app you already have](#saving-an-app-you-already-have) and
+There are two ways to get one. The easy way is to let the dashboard create the
+App for you from Settings: follow
+[Create the App from Settings](#create-the-app-from-settings). The other way is
+to make the App on GitHub yourself and give its identity to the server in
+environment variables: follow everything from
+[Create the App on GitHub](#create-the-app-on-github) on. You can also save an
+App you already have from Settings (see
 [Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings)).
 
 ## Before you start
@@ -22,18 +23,50 @@ You need:
 - A passkey registered on the dashboard. See [Accounts](accounts.md).
 - A GitHub account that owns the repositories you want to see, or is an owner of
   their organization.
-- A way to set environment variables and restart the dashboard.
+- A way to set environment variables and restart the dashboard. In Docker
+  Compose that is the `environment:` list of the service, or an `env_file`.
+- For the Settings way, `ENCRYPTION_KEY` set on the dashboard, because the board
+  stores the App's secrets encrypted with it. See [Configuration](configuration.md).
 
 Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 `https://dash.example.com`, with no trailing slash.
 
+## Create the App from Settings
+
+Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
+`RP_ORIGIN` (see [Before you start](#before-you-start)).
+
+1. Open **Settings**, then **Connections**, and find the **GitHub App** part of
+   the GitHub card. If it already names an App, you have one, and this way isn't
+   offered: use **Reset to default** or **Remove saved app** first, or skip to
+   [Connect and install](#connect-and-install).
+2. Choose **Create a GitHub App**. Pick **My account** or **An organization**
+   (then type its name). Leave **Instant updates** on only if GitHub can reach
+   the board over the internet. It is greyed out, with the reason, when it
+   can't, and that is fine.
+3. Choose the **Create a GitHub App** button. Your browser goes to GitHub.
+   Confirm the name there and press GitHub's own **Create GitHub App** button
+   within one hour.
+4. GitHub sends you back to Settings.
+
+You should now see the card name your App and link to it on GitHub, with
+**Connect GitHub** available. If you cancel on GitHub, close the tab or wait too
+long, you land back on Settings with nothing changed: start again from step 2.
+Errors that appear instead are explained under
+[Creating the App from the board](#creating-the-app-from-the-board).
+
+Then go to [Connect and install](#connect-and-install).
+
 ## Create the App on GitHub
+
+Use this way to make the App by hand. If you used Settings above, skip to
+[Connect and install](#connect-and-install).
 
 1. Open [GitHub's new App page](https://github.com/settings/apps/new). For an
    organization, use **Settings, Developer settings, GitHub Apps** on the
    organization instead.
-2. Enter any **GitHub App name**. GitHub shows its URL name (the slug) after you
-   save. You need it later.
+2. Enter any **GitHub App name**. GitHub shows its URL name (the slug) after
+   step 12. You need it later.
 3. Set **Homepage URL** to `<origin>`. GitHub requires one.
 4. Under **Identifying and authorizing users**, set **Callback URL** to
    `<origin>/api/v1/connections/github/callback`. The match is exact: a
@@ -110,6 +143,8 @@ On the App's settings page:
    base64 -w0 your-key.pem
    ```
 
+   On macOS, `base64` has no `-w` option: use `base64 -i your-key.pem | tr -d '\n'`.
+
 ## Set the server variables
 
 Set these on the dashboard and restart it:
@@ -122,6 +157,10 @@ Set these on the dashboard and restart it:
 | `GITHUB_APP_CLIENT_SECRET`      | The client secret you generated.                               |
 | `GITHUB_APP_SLUG`               | The App's URL name, the last part of `github.com/apps/<slug>`. |
 
+Restart the dashboard after setting them. You should then see **Connect GitHub**
+under **Settings, Connections**, and the GitHub card showing your App by its
+slug, or by its App ID when the server variables give no slug.
+
 The first two turn the App on. The client ID and secret turn on **Connect
 GitHub**, and you need both. The slug adds a link for installing the App to
 the setup page. Without it, you install from the App's own settings page. The
@@ -132,7 +171,8 @@ instead of failing on your first save. See [Errors](#errors).
 
 ## Connect and install
 
-1. Open the dashboard and sign in with your passkey.
+1. Open the dashboard and sign in with your passkey. The setup page shows on
+   your first login only; after that, use **Settings, Connections**.
 2. Authorize the App. On the first-login setup page, choose **Authorize with
    GitHub**. Under **Settings, Connections**, choose **Connect GitHub**. GitHub
    asks you to authorize the App. Approve it.
@@ -157,7 +197,8 @@ You can skip sign-in and paste an installation ID instead.
 2. Copy the number at the end of the address of the installation's settings page
    on GitHub.
 3. Paste it into **GitHub App installation ID** under **Settings, Connections**
-   and save.
+   (a separate field from the GitHub App card, below the token) and save. The
+   field says "Not available" when the server has no App.
 
 This way holds one installation: saving another ID replaces it. For a second
 account or organization, use sign-in. The field is greyed out when
