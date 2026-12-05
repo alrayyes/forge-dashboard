@@ -22,12 +22,15 @@ import (
 // goes on listing what it listed. Its one-repo read always fails, so after a
 // delivery the board shows only what the delivery itself changed.
 type boardSource struct {
+	// repoReads counts every read of the forge, a full list or a one-repo read,
+	// so a test can wait for the next one.
 	repoReads atomic.Int32
 }
 
 func (*boardSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
-func (*boardSource) Fetch(context.Context) dashboard.Result {
+func (s *boardSource) Fetch(context.Context) dashboard.Result {
+	s.repoReads.Add(1)
 	pr := func(number int) dashboard.PullRequest {
 		return dashboard.PullRequest{
 			Forge: dashboard.ForgeGitHub, Repo: "alrayyes/tempus-fugit", Number: number, Title: "old title",
@@ -170,9 +173,10 @@ func TestGitHubWebhook_ADeliverysContentIsNotAppliedBeforeTheRead(t *testing.T) 
 			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 			before := listedBoard(t, srvURL, cookie)
 			token, secret := webhookCredentials(t, srvURL, cookie)
+			listed := source.repoReads.Load()
 
 			postGitHubEvent(t, srvURL, token, secret, delivery.event, []byte(delivery.body))
-			require.Eventually(t, func() bool { return source.repoReads.Load() > 0 }, pollBudget, 10*time.Millisecond,
+			require.Eventually(t, func() bool { return source.repoReads.Load() > listed }, pollBudget, 10*time.Millisecond,
 				"the delivery should ask for the repo")
 
 			require.Len(t, before["repos"], 1)
@@ -204,4 +208,43 @@ func TestGitHubWebhook_AClosedIssueLeavesTheBoardAndStays(t *testing.T) {
 	refreshedNumbers(t, srvURL, cookie)
 
 	assert.Empty(t, boardNow(t, srvURL, cookie)["issues"])
+}
+
+// listOnlySource is a source that can list everything but can't read one
+// repository alone, so no targeted fetch ever reports a delivery's facts.
+type listOnlySource struct{ board *boardSource }
+
+func (s listOnlySource) Forge() dashboard.Forge { return s.board.Forge() }
+
+func (s listOnlySource) Fetch(ctx context.Context) dashboard.Result { return s.board.Fetch(ctx) }
+
+// Only the delivery itself can hold a closed issue off the board when the
+// source can't fetch one repository: nothing downstream reports the fact.
+func TestGitHubWebhook_AClosedIssueStaysOffWhenTheSourceCannotReadOneRepository(t *testing.T) {
+	t.Parallel()
+
+	const repository = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","owner":{"login":"alrayyes"}}`
+
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, listOnlySource{board: &boardSource{}})
+	before := listedBoard(t, srvURL, cookie)
+	require.NotEmpty(t, before["issues"])
+	token, secret := webhookCredentials(t, srvURL, cookie)
+
+	postGitHubEvent(t, srvURL, token, secret, "issues", []byte(`{"action":"closed","issue":{"number":12},`+repository+`}`))
+	refreshedNumbers(t, srvURL, cookie)
+
+	assert.Empty(t, boardNow(t, srvURL, cookie)["issues"])
+}
+
+func TestDashboardRefresh_AManualRefreshMovesTheSourcesReadCounter(t *testing.T) {
+	t.Parallel()
+
+	source := &boardSource{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	listedBoard(t, srvURL, cookie)
+	before := source.repoReads.Load()
+
+	refreshedNumbers(t, srvURL, cookie)
+
+	assert.Greater(t, source.repoReads.Load(), before)
 }
