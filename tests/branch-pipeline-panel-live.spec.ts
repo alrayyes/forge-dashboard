@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { checkLinkName } from './check-link-name-helper';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { pushStream } from './fake-stream-helper';
+import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The Main branches pipeline panel draws the job lists the server sends on the
@@ -98,6 +99,7 @@ function snapshot(b: ReturnType<typeof branch>) {
       none: 0,
       total: 1,
     },
+    forges: [forgeHealth('github')],
     branches: [b],
   };
 }

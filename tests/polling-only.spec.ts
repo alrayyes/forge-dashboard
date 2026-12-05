@@ -87,6 +87,7 @@ async function mockBranches(page: Page, rows: ReturnType<typeof branch>[]) {
         none: 0,
         total: rows.length,
       },
+      forges: [forgeHealth('github'), forgeHealth('forgejo')],
       branches: rows,
     }),
   );
