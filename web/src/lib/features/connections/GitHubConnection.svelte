@@ -6,6 +6,7 @@
   import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { Disconnected } from "./disconnect.js";
+  import type { CardView } from "./github-app.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
@@ -33,6 +34,7 @@
     unsaved = [],
     typedForgejo = false,
     onbusy,
+    onapp,
     ondisconnected,
   }: {
     settings: SavedConnection &
@@ -58,6 +60,8 @@
     typedForgejo?: boolean;
     // A disconnect is under way, and then what came of it.
     onbusy?: (busy: boolean) => void;
+    // Passed to the app card: the app in effect, as it changes.
+    onapp?: (view: CardView) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
 
@@ -153,7 +157,11 @@
 </script>
 
 <!-- The app the board signs in through, above the person's own sign-in. -->
-<GitHubAppCard blocked={blocked || disconnecting} onbusy={busyDisconnecting} />
+<GitHubAppCard
+  blocked={blocked || disconnecting}
+  onbusy={busyDisconnecting}
+  {onapp}
+/>
 
 <!-- There while there is something to disconnect, so it is listening. -->
 {#if unconfirmed || revokeUnconfirmed || hasSaved("github", settings)}

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The Main branches page draws its Status, Forge and Advisories groups with the
@@ -54,16 +55,18 @@ async function seed(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        generatedAt: new Date().toISOString(),
-        counts: {},
-        branches: [
-          branch('acme/a', 'github', 'passed'),
-          branch('acme/b', 'github', 'failed'),
-          branch('acme/c', 'forgejo', 'passed'),
-        ],
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          generatedAt: new Date().toISOString(),
+          counts: {},
+          branches: [
+            branch('acme/a', 'github', 'passed'),
+            branch('acme/b', 'github', 'failed'),
+            branch('acme/c', 'forgejo', 'passed'),
+          ],
+        }),
+      ),
     }),
   );
 }

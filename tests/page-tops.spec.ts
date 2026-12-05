@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
@@ -258,11 +259,13 @@ test.describe('the Branches page drops its summary line (#1325)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          counts: { failed: 1, running: 0, passed: 1, none: 0, total: 2 },
-          branches,
-        }),
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: new Date().toISOString(),
+            counts: { failed: 1, running: 0, passed: 1, none: 0, total: 2 },
+            branches,
+          }),
+        ),
       }),
     );
     await page.goto('/');

@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { type Subject, serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // Repos with no confirmed webhook refresh on a schedule. Settings,
@@ -79,20 +80,22 @@ const branch = (forge: string, name: string, status = 'passed') => ({
 async function mockBranches(page: Page, rows: ReturnType<typeof branch>[]) {
   await page.route(
     '**/api/v1/main-branches',
-    json({
-      generatedAt: new Date().toISOString(),
-      counts: {
-        failed: 0,
-        passed: rows.length,
-        running: 0,
-        cancelled: 0,
-        awaitingApproval: 0,
-        none: 0,
-        total: rows.length,
-      },
-      forges: [forgeHealth('github'), forgeHealth('forgejo')],
-      branches: rows,
-    }),
+    json(
+      mainBranchesBody({
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        generatedAt: new Date().toISOString(),
+        counts: {
+          failed: 0,
+          passed: rows.length,
+          running: 0,
+          cancelled: 0,
+          awaitingApproval: 0,
+          none: 0,
+          total: rows.length,
+        },
+        branches: rows,
+      }),
+    ),
   );
 }
 

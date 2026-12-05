@@ -4,6 +4,7 @@ import { checkLinkName } from './check-link-name-helper';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The Main branches pipeline panel draws the job lists the server sends on the
@@ -88,7 +89,7 @@ const DONE = [
 ];
 
 function snapshot(b: ReturnType<typeof branch>) {
-  return {
+  return mainBranchesBody({
     generatedAt: new Date().toISOString(),
     counts: {
       failed: 0,
@@ -101,7 +102,7 @@ function snapshot(b: ReturnType<typeof branch>) {
     },
     forges: [forgeHealth('github')],
     branches: [b],
-  };
+  });
 }
 
 async function open(

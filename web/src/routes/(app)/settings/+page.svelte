@@ -30,6 +30,7 @@
   } from "#lib/issue-settings.js";
   import type { Loose, Schema } from "#lib/data/api.js";
   import {
+    appPossessive,
     type Disconnected,
     ForgejoConnection,
     GitHubConnection,
@@ -150,6 +151,8 @@
   // remove. Not always savedSettings', since typing can outlast an answer.
   let shownInstallationId = 0;
   let githubAppConfigured = $state(false);
+  // Whose rate-limit pool the hint speaks of (#5345).
+  let appOwner = $state(appPossessive(null));
 
   let forgejoUrl = $state("");
   let forgejoToken = $state("");
@@ -2185,6 +2188,7 @@
             {#if savedSettings}
               <div class="connection">
                 <GitHubConnection
+                  onapp={(view) => (appOwner = appPossessive(view))}
                   settings={savedSettings}
                   facts={setupFacts}
                   factsFailed={setupFactsFailed}
@@ -2348,11 +2352,13 @@
               </p>
               <p class="field-hint" id="github-app-installation-id-hint">
                 {#if githubAppConfigured}
-                  Uses your GitHub App's own independent rate-limit pool instead
-                  of your account's shared budget. Install the App, then paste
-                  the installation ID GitHub shows you here. Your token above
-                  stays saved as a fallback but is ignored while this is set.
-                  The App needs the permissions listed on the
+                  <span>
+                    Uses {appOwner} own independent rate-limit pool instead of your
+                    account's shared budget.
+                  </span>
+                  Install the App, then paste the installation ID GitHub shows you
+                  here. Your token above stays saved as a fallback but is ignored
+                  while this is set. The App needs the permissions listed on the
                   <a
                     href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
                     rel="noopener noreferrer"
