@@ -78,7 +78,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [github({ rateLimitREST: spent(), rateLimitGraphQL: spent() })],
+      [github({ restBudget: spent(), graphqlBudget: spent() })],
       [makePR()],
     );
     await page.goto('/pull-requests.html');
@@ -112,7 +112,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [github({ rateLimitREST: spent(), rateLimitGraphQL: spent() })],
+      [github({ restBudget: spent(), graphqlBudget: spent() })],
       [makePR(), makePR({ number: 43 })],
     );
     await page.goto('/pull-requests.html');
@@ -150,7 +150,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [github({ rateLimitREST: spent(), rateLimitGraphQL: spent() })],
+      [github({ restBudget: spent(), graphqlBudget: spent() })],
       [makePR()],
     );
     await page.goto('/pull-requests.html');
@@ -185,8 +185,8 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
             label: 'Octo',
             rateLimitDocsUrl: 'https://docs.example/limits',
           },
-          rateLimitREST: spent(),
-          rateLimitGraphQL: spent(),
+          restBudget: spent(),
+          graphqlBudget: spent(),
         }),
       ],
       [makePR()],
@@ -204,7 +204,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [forgeHealth('forgejo', { rateLimitREST: spent() })],
+      [forgeHealth('forgejo', { restBudget: spent() })],
       [makePR({ forge: 'forgejo' })],
     );
     await page.goto('/pull-requests.html');
@@ -221,8 +221,8 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   const gitea = (capabilities: Record<string, unknown>) =>
     forgeHealth('github', {
       forge: 'gitea',
-      rateLimitREST: spent(),
-      rateLimitGraphQL: spent(),
+      restBudget: spent(),
+      graphqlBudget: spent(),
       capabilities: {
         label: 'Gitea',
         ...capabilities,
@@ -255,7 +255,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await mockDashboard(
       page,
       [
-        github({ rateLimitREST: spent(), rateLimitGraphQL: spent() }),
+        github({ restBudget: spent(), graphqlBudget: spent() }),
         forgeHealth('forgejo'),
       ],
       [
@@ -289,7 +289,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [github({ rateLimitREST: plenty(), rateLimitGraphQL: spent() })],
+      [github({ restBudget: plenty(), graphqlBudget: spent() })],
       [makePR({ ci: 'pending', mergeStatus: 'blocked', behind: false })],
     );
     await page.goto('/pull-requests.html');
@@ -316,7 +316,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [github({ rateLimitREST: spent(), rateLimitGraphQL: plenty() })],
+      [github({ restBudget: spent(), graphqlBudget: plenty() })],
       [makePR({ ci: 'pending', mergeStatus: 'blocked', behind: false })],
     );
     await page.goto('/pull-requests.html');
@@ -344,7 +344,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await page.clock.install({ time: new Date() });
     await mockDashboard(
       page,
-      [github({ rateLimitREST: spent(1), rateLimitGraphQL: spent(1) })],
+      [github({ restBudget: spent(1), graphqlBudget: spent(1) })],
       [makePR()],
     );
     await page.goto('/pull-requests.html');
@@ -380,9 +380,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     let failed = false;
     const body = JSON.stringify({
       generatedAt: new Date().toISOString(),
-      forges: [
-        github({ rateLimitREST: spent(2), rateLimitGraphQL: spent(20) }),
-      ],
+      forges: [github({ restBudget: spent(2), graphqlBudget: spent(20) })],
       pullRequests: [makePR()],
       issues: [],
     });

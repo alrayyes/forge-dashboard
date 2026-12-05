@@ -1,5 +1,22 @@
 # Changelog
 
+## [12.0.0](https://github.com/alrayyes/forge-dashboard/compare/v11.3.1...v12.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending servesRunningLog and serverLogExcerpts ([#5812](https://github.com/alrayyes/forge-dashboard/issues/5812))
+
+### Features
+
+* **api:** stop sending servesRunningLog and serverLogExcerpts ([#5812](https://github.com/alrayyes/forge-dashboard/issues/5812)) ([29fc606](https://github.com/alrayyes/forge-dashboard/commit/29fc606d7316105d715b9b42e8612d1601481151)), closes [#5807](https://github.com/alrayyes/forge-dashboard/issues/5807)
+* **web:** read who manages auto-merge from the forge's autoMergeManager ([#5793](https://github.com/alrayyes/forge-dashboard/issues/5793)) ([92656bb](https://github.com/alrayyes/forge-dashboard/commit/92656bb8f76f27443ead8683e89382c9533dace8))
+
+
+### Performance Improvements
+
+* **dashboard:** cap the held check facts and stop copying them on insert ([#5813](https://github.com/alrayyes/forge-dashboard/issues/5813)) ([86d9d96](https://github.com/alrayyes/forge-dashboard/commit/86d9d96619d767e689e98a0373627365fd05cace)), closes [#5783](https://github.com/alrayyes/forge-dashboard/issues/5783)
+
 ## [11.3.1](https://github.com/alrayyes/forge-dashboard/compare/v11.3.0...v11.3.1) (2026-12-04)
 
 

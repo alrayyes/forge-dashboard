@@ -9,7 +9,7 @@
     appHeldAutoMergeCopy,
     settingsDescription,
   } from "#lib/forge-copy.js";
-  import { forgesWhere } from "#lib/forges.js";
+  import { forgesManagedBy } from "#lib/forges.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
   import {
@@ -2796,7 +2796,7 @@
         hidden={group !== "behaviour"}
       >
         <!-- Capabilities arrive with the first read, after first paint. -->
-        {#each (dashboardRead.data, forgesWhere("autoMergeHeldByApp")) as forge (forge)}
+        {#each (dashboardRead.data, forgesManagedBy("app")) as forge (forge)}
           {@const copy = appHeldAutoMergeCopy(forge)}
           <div class="card" id="{forge}-auto-merge">
             <h2>{copy.heading}</h2>

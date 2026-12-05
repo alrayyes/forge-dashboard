@@ -19,10 +19,12 @@ type ForgeCapabilities struct {
 	// result must be polled for. Server-side only: the page never reads it.
 	ChecksViaWebhook bool `json:"-"`
 	// ServesRunningLog is true when a job's log can be read while it runs.
-	ServesRunningLog bool `json:"servesRunningLog"`
+	// Server-side only: the page reads each check's logAvailable instead.
+	ServesRunningLog bool `json:"-"`
 	// ServerLogExcerpts is true when the failed-job excerpt is read from the
-	// log endpoint, not carried on the check list.
-	ServerLogExcerpts bool `json:"serverLogExcerpts"`
+	// log endpoint, not carried on the check list. Server-side only: the page
+	// reads each check's excerptUrl instead.
+	ServerLogExcerpts bool `json:"-"`
 	// ApprovalGatedRuns is true when a run can be held until a person approves
 	// it.
 	ApprovalGatedRuns bool `json:"approvalGatedRuns"`

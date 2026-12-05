@@ -72,6 +72,7 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
+  import { drawBulkButton } from "#lib/bulk-button.js";
   import { createBulkRun, runBulk } from "#lib/bulk-run.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
@@ -1723,7 +1724,7 @@
       if (proactiveReason)
         return lockedActionButton("Rerun failed checks", proactiveReason);
       // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
+      const noRoute = rerunBlockedLock(item);
       if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
       const phase = rerunQueued(item)
         ? "queued"
@@ -5303,7 +5304,7 @@
         prKey: prKey(item),
         action,
         states: dependabotActionState,
-        blockedReason: dependabotBlockedReason(dashboard.forges, item.forge),
+        blockedReason: dependabotBlockedReason(item),
         serverEntry: () =>
           findAction(
             item,
@@ -6552,8 +6553,6 @@
 
     function currentRebasePlan() {
       return rebaseAllPlan(visibleBotRows, {
-        blockedReason: (forge) =>
-          dependabotBlockedReason(dashboard.forges, forge),
         requested: rebaseRequested,
         locked: rebaseLockReason,
       });
@@ -6618,20 +6617,19 @@
       if (!(button instanceof HTMLButtonElement) || !summary) return;
       const plan = currentRebasePlan();
       const asking = plan.eligible.length;
-      const block = button.parentElement;
-      if (block) {
-        const show = showRebaseAll(plan, rebaseAllRun.active());
-        // A button that vanishes under focus would drop it to the body.
-        if (!show && !block.hidden && block.contains(document.activeElement))
-          focusFilterBar();
-        block.hidden = !show;
-      }
       const run = rebaseAllRun.current();
-      button.textContent = run
-        ? progressLabel(run.done, run.total)
-        : rebaseAllLabel(asking);
-      markPending(button, rebaseAllRun.active() || asking === 0);
-      button.toggleAttribute("data-busy", rebaseAllRun.active());
+      drawBulkButton(
+        button,
+        {
+          show: showRebaseAll(plan, rebaseAllRun.active()),
+          label: run
+            ? progressLabel(run.done, run.total)
+            : rebaseAllLabel(asking),
+          pending: rebaseAllRun.active() || asking === 0,
+          busy: rebaseAllRun.active(),
+        },
+        { doc: document, focusFilterBar },
+      );
       const headline = summary.querySelector(".rebase-all-headline");
       const reason = summary.querySelector<HTMLElement>(".rebase-all-reason");
       const chips = document.querySelector<HTMLElement>(".rebase-all-chips");
@@ -6801,20 +6799,19 @@
       if (!(button instanceof HTMLButtonElement)) return;
       const plan = currentUpdatePlan();
       const ready = plan.eligible.length;
-      const block = button.parentElement;
-      if (block) {
-        const show = showUpdateAll(plan, updateAllRun.active());
-        // A button that vanishes under focus would drop it to the body.
-        if (!show && !block.hidden && block.contains(document.activeElement))
-          focusFilterBar();
-        block.hidden = !show;
-      }
       const run = updateAllRun.current();
-      button.textContent = run
-        ? updateProgressLabel(run.done, run.total)
-        : updateAllLabel(ready);
-      markPending(button, updateAllRun.active());
-      button.toggleAttribute("data-busy", updateAllRun.active());
+      drawBulkButton(
+        button,
+        {
+          show: showUpdateAll(plan, updateAllRun.active()),
+          label: run
+            ? updateProgressLabel(run.done, run.total)
+            : updateAllLabel(ready),
+          pending: updateAllRun.active(),
+          busy: updateAllRun.active(),
+        },
+        { doc: document, focusFilterBar },
+      );
     }
 
     function updateAllDialog(): HTMLDialogElement | null {
@@ -6943,9 +6940,9 @@
     function currentRerunPlan() {
       return rerunAllPlan(visiblePullRows, {
         probe: (item) => rerunProbes.get(rerunProbeKey(item)),
-        lockReason: (forge) =>
-          proactiveActionLockReason(forge)?.reason ??
-          rerunBlockedLock(dashboard.forges, forge)?.reason,
+        // A forge with no rerun route lists the action blocked, which the
+        // plan reads before it asks this.
+        lockReason: (forge) => proactiveActionLockReason(forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -6984,23 +6981,22 @@
       const plan = currentRerunPlan();
       // Rows not asked about yet count: pressing the button asks.
       const ready = plan.eligible.length + plan.checking.length;
-      const block = button.parentElement;
-      if (block) {
-        const show = showRerunAll(
-          plan,
-          rerunAllRun.active() || rerunAllDialog()?.open === true,
-        );
-        // A button that vanishes under focus would drop it to the body.
-        if (!show && !block.hidden && block.contains(document.activeElement))
-          focusFilterBar();
-        block.hidden = !show;
-      }
       const run = rerunAllRun.current();
-      button.textContent = run
-        ? rerunProgressLabel(run.done, run.total)
-        : rerunAllLabel(ready);
-      markPending(button, rerunAllRun.active());
-      button.toggleAttribute("data-busy", rerunAllRun.active());
+      drawBulkButton(
+        button,
+        {
+          show: showRerunAll(
+            plan,
+            rerunAllRun.active() || rerunAllDialog()?.open === true,
+          ),
+          label: run
+            ? rerunProgressLabel(run.done, run.total)
+            : rerunAllLabel(ready),
+          pending: rerunAllRun.active(),
+          busy: rerunAllRun.active(),
+        },
+        { doc: document, focusFilterBar },
+      );
     }
 
     function rerunAllDialog(): HTMLDialogElement | null {
@@ -7804,7 +7800,7 @@
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
         proactiveActionLockReason(item.forge)?.reason ?? "",
-        rerunBlockedLock(dashboard.forges, item.forge)?.reason ?? "",
+        rerunBlockedLock(item)?.reason ?? "",
       ]);
     }
 
@@ -7855,7 +7851,7 @@
           "",
         );
       const wrap = el("div", "pipeline-rerun");
-      const noRoute = rerunBlockedLock(dashboard.forges, item.forge);
+      const noRoute = rerunBlockedLock(item);
       if (noRoute) {
         const why = el("p", "pipeline-rerun-status");
         why.setAttribute("role", "status");

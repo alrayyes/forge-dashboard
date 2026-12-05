@@ -295,7 +295,7 @@ const spent = {
 };
 for (const [name, forge] of [
   ['unreachable', forgeHealth('github', { reachable: false })],
-  ['rate limited', forgeHealth('github', { rateLimitREST: spent })],
+  ['rate limited', forgeHealth('github', { restBudget: spent })],
 ] as const) {
   test(`with a ${name} forge the button is gone and nothing is sent`, async ({
     page,
@@ -323,14 +323,22 @@ test("a Forgejo with no rerun route goes under Can't rerun with its reason, unas
   const { probed } = await open(
     page,
     '/pull-requests.html',
-    [pr(1), pr(2, { forge: 'forgejo', repo: 'home/app' })],
+    [
+      pr(1),
+      pr(2, {
+        forge: 'forgejo',
+        repo: 'home/app',
+        // The server sends the block on the action itself (#5241).
+        allowedActions: [
+          {
+            action: 'rerun_checks',
+            blocked: { code: 'rerun_unsupported', message: reason },
+          },
+        ],
+      }),
+    ],
     {},
-    {
-      forges: [
-        forgeHealth('github'),
-        forgeHealth('forgejo', { rerunChecksBlocked: reason }),
-      ],
-    },
+    { forges: [forgeHealth('github'), forgeHealth('forgejo')] },
   );
   await page.getByRole('button', { name: 'Rerun failed checks (1)' }).click();
   await expect(page.locator('#rerun-all-left-out-list > li')).toContainText(

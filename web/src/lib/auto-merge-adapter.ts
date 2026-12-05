@@ -1,14 +1,14 @@
 // Who holds an armed auto-merge. Per pull request the server says (the
 // `autoMergeManager` field); per forge, where no pull request is at hand (a
-// group's note), the forge's capabilities say, never its name. The Go side is
+// group's note), the forge's `autoMergeManager` capability says, never its name. Unknown is not the app. The Go side is
 // dashboard.AppMergesArmed.
 
-import { forgeCan } from './forges';
+import { autoMergeManagerOf } from './forges';
 
 // This forge's merges are performed by this app once checks pass: for copy
 // about a whole forge, not one pull request.
 export function appHoldsAutoMerge(forge: string | undefined): boolean {
-  return forgeCan(forge, 'autoMergeHeldByApp');
+  return autoMergeManagerOf(forge) === 'app';
 }
 
 // A merge the forge itself scheduled on a forge where the app otherwise does
