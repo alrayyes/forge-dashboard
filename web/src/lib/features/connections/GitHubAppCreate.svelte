@@ -76,7 +76,8 @@
   // Enter in any field of this group would save the page's own form, so it
   // creates the app instead.
   function onenter(e: KeyboardEvent) {
-    if (e.key !== "Enter") return;
+    // Enter that picks a character in an input method is not a submit.
+    if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
     if (!e.repeat) create();
   }

@@ -238,6 +238,22 @@ test('Enter on a radio or the instant updates box creates the app and does not s
   expect(onbox.defaultPrevented).toBe(true);
 });
 
+test('Enter that is choosing a character in an input method does nothing', async () => {
+  answer(none());
+  const screen = await render(GitHubAppCard, {});
+  const radio = screen.getByRole('radio', { name: 'My account' });
+  await expect.element(radio).toBeVisible();
+  const composing = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  radio.element().dispatchEvent(composing);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(posts).toEqual([]);
+});
+
 test('Enter on a radio asks for the organization when it is not named yet', async () => {
   answer(none());
   const screen = await render(GitHubAppCard, {});
