@@ -216,7 +216,8 @@ saved app**, when the server has no app of its own) asks first, then calls
 GitHub. The change applies at once. The card then says whether a linked GitHub
 sign-in was removed with the app and, if so, whether GitHub confirmed it
 revoked the access, so you know to revoke it in your GitHub settings when it
-didn't. A 500 says to try again, and a retry is safe.
+didn't. When the server answers with an error, the card says to try again,
+and a retry is safe.
 
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.
