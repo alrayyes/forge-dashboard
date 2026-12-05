@@ -40,6 +40,10 @@ var (
 	// host asked for over the wrong scheme, such as an http:// image where the
 	// proxy reads over https. It is as routine as a host that is not listed.
 	ErrSchemeMismatch = fmt.Errorf("%w: wrong scheme", ErrHostNotAllowed)
+	// ErrRedirectedScheme is a redirect from a listed host to the wrong scheme,
+	// such as a downgrade to http://. Unlike a direct wrong-scheme embed it is
+	// worth a warning, so it is not an ErrSchemeMismatch.
+	ErrRedirectedScheme = fmt.Errorf("%w: redirected to the wrong scheme", ErrHostNotAllowed)
 	// ErrNotFound is a 404 from the forge.
 	ErrNotFound = errors.New("imageproxy: image not found")
 	// ErrForbidden is a 401 or 403: the token cannot see the image.
@@ -219,6 +223,20 @@ func (p *Proxy) check(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// redirectRefusal is the error for a redirect hop that check refused. A listed
+// host sending us to an unlisted one or to the wrong scheme is not the routine
+// miss of an avatar nobody serves, so it must not read as one.
+func redirectRefusal(err error) error {
+	switch {
+	case errors.Is(err, ErrHostNotListed):
+		return fmt.Errorf("%w: redirected off the list", ErrHostNotAllowed)
+	case errors.Is(err, ErrSchemeMismatch):
+		return ErrRedirectedScheme
+	default:
+		return err
+	}
+}
+
 // Fetch reads the image at raw, up to MaxBytes.
 func (p *Proxy) Fetch(ctx context.Context, raw string) (Image, error) {
 	return p.FetchMax(ctx, raw, MaxBytes)
@@ -246,13 +264,7 @@ func (p *Proxy) FetchMax(ctx context.Context, raw string, limit int) (Image, err
 			return Image{}, ErrUpstream
 		}
 		if u, err = p.check(loc.String()); err != nil {
-			// A listed host sending us to an unlisted one is not the routine
-			// miss of an avatar nobody serves, so it must not read as one.
-			if errors.Is(err, ErrHostNotListed) {
-				err = fmt.Errorf("%w: redirected off the list", ErrHostNotAllowed)
-			}
-
-			return Image{}, err
+			return Image{}, redirectRefusal(err)
 		}
 	}
 

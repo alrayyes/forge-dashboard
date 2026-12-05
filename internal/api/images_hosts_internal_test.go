@@ -97,6 +97,7 @@ func TestImageRefusalLevel(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, slog.LevelDebug, imageRefusalLevel(imageproxy.ErrHostNotListed))
 	assert.Equal(t, slog.LevelDebug, imageRefusalLevel(imageproxy.ErrSchemeMismatch))
+	assert.Equal(t, slog.LevelWarn, imageRefusalLevel(imageproxy.ErrRedirectedScheme), "a downgrading redirect is worth seeing")
 	for _, err := range []error{
 		imageproxy.ErrHostNotAllowed,
 		imageproxy.ErrUpstream,
@@ -105,6 +106,12 @@ func TestImageRefusalLevel(t *testing.T) {
 	} {
 		assert.Equal(t, slog.LevelWarn, imageRefusalLevel(err), "%v", err)
 	}
+}
+
+// The answer text is the same whichever way the host was refused.
+func TestImageFailure_ADowngradingRedirectAnswersLikeAWrongSchemeEmbed(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, imageFailure(imageproxy.ErrSchemeMismatch), imageFailure(imageproxy.ErrRedirectedScheme))
 }
 
 // GitHub's attachment links carry their own signature, so the default proxy is
