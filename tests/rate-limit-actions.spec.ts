@@ -35,13 +35,13 @@ function makePR(overrides: Record<string, unknown> = {}) {
 
 async function mockDashboard(
   page: Page,
-  rateLimitREST?: RateLimit,
+  restBudget?: RateLimit,
   prs: Record<string, unknown>[] = [makePR()],
 ) {
   const body = () =>
     JSON.stringify({
       generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github', { rateLimitREST })],
+      forges: [forgeHealth('github', { restBudget })],
       pullRequests: prs,
       issues: [],
     });

@@ -444,7 +444,7 @@ test('a rate-limited forge draws no row button and no Update all count', async (
     [pr(1), pr(2)],
     { count: 0, gate: null },
     {
-      rateLimitREST: { limit: 5000, remaining: 0, resetsAt },
+      restBudget: { limit: 5000, remaining: 0, resetsAt },
     },
   );
   const row = page.locator('#pr-rows .row', { hasText: 'Change number 1' });

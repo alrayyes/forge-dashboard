@@ -172,19 +172,19 @@ test.describe('the forge health live region (WCAG 4.1.3)', () => {
     const inMinutes = (m: number) =>
       new Date(Date.now() + m * 60_000).toISOString();
     const state = {
-      forge: up({ rateLimitREST: rateLimit(5000, 4800, inMinutes(40)) }),
+      forge: up({ restBudget: rateLimit(5000, 4800, inMinutes(40)) }),
       requests: 0,
     };
     await open(page, state);
 
     // The remaining count moves every poll; the state does not.
-    state.forge = up({ rateLimitREST: rateLimit(5000, 4700, inMinutes(40)) });
+    state.forge = up({ restBudget: rateLimit(5000, 4700, inMinutes(40)) });
     await poll(page, state);
-    state.forge = up({ rateLimitREST: rateLimit(5000, 4600, inMinutes(40)) });
+    state.forge = up({ restBudget: rateLimit(5000, 4600, inMinutes(40)) });
     await poll(page, state);
     expect(await mutations(page)).toBe(0);
 
-    state.forge = up({ rateLimitREST: rateLimit(5000, 0, inMinutes(40)) });
+    state.forge = up({ restBudget: rateLimit(5000, 0, inMinutes(40)) });
     await poll(page, state);
     await expect(page.locator(LIVE)).toContainText(/rate limited/i);
     const spent = await mutations(page);
@@ -192,7 +192,7 @@ test.describe('the forge health live region (WCAG 4.1.3)', () => {
     await poll(page, state);
     expect(await mutations(page)).toBe(spent);
 
-    state.forge = up({ rateLimitREST: rateLimit(5000, 4900, inMinutes(40)) });
+    state.forge = up({ restBudget: rateLimit(5000, 4900, inMinutes(40)) });
     await poll(page, state);
     await expect(page.locator(LIVE)).not.toContainText(/rate limited/i);
     expect(await mutations(page)).toBeGreaterThan(spent);
@@ -203,7 +203,7 @@ test.describe('the forge health live region (WCAG 4.1.3)', () => {
   }) => {
     const reset = new Date(Date.now() + 40 * 60_000).toISOString();
     const at = (remaining: number) =>
-      up({ rateLimitREST: rateLimit(5000, remaining, reset) });
+      up({ restBudget: rateLimit(5000, remaining, reset) });
     const state = { forge: at(4000), requests: 0 };
     await open(page, state);
 
@@ -234,7 +234,7 @@ test.describe('the forge health live region (WCAG 4.1.3)', () => {
   }) => {
     const reset = new Date(Date.now() + 40 * 60_000).toISOString();
     const at = (remaining: number) =>
-      up({ rateLimitREST: rateLimit(5000, remaining, reset) });
+      up({ restBudget: rateLimit(5000, remaining, reset) });
     const state = { forge: at(4000), requests: 0 };
     await open(page, state);
 

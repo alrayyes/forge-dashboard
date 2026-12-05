@@ -711,7 +711,7 @@ test.describe('pull request merge button', () => {
         page,
         [
           forgeHealth('github', {
-            rateLimitREST: rateLimit(5000, 0, resetsAt),
+            restBudget: rateLimit(5000, 0, resetsAt),
           }),
         ],
         [makePR()],

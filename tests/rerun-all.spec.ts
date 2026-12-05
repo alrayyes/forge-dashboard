@@ -295,7 +295,7 @@ const spent = {
 };
 for (const [name, forge] of [
   ['unreachable', forgeHealth('github', { reachable: false })],
-  ['rate limited', forgeHealth('github', { rateLimitREST: spent })],
+  ['rate limited', forgeHealth('github', { restBudget: spent })],
 ] as const) {
   test(`with a ${name} forge the button is gone and nothing is sent`, async ({
     page,

@@ -39,7 +39,7 @@ function mockExhausted(page: Page, resetsAt: string) {
         generatedAt: NOW.toISOString(),
         forges: [
           forgeHealth('github', {
-            rateLimitREST: rateLimit(5000, 0, resetsAt),
+            restBudget: rateLimit(5000, 0, resetsAt),
           }),
         ],
         pullRequests: [],
