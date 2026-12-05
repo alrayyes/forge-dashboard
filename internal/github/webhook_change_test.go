@@ -27,6 +27,8 @@ func TestWebhookChange(t *testing.T) {
 	change := func(facts ...dashboard.Fact) dashboard.RepoChange {
 		return dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main", Facts: facts}
 	}
+	published := fact(dashboard.FactRelease, "", "")
+	published.Tag = "v2"
 	draft := change(fact(dashboard.FactRelease, "", ""))
 	draft.UnlistedTag = "v2"
 	fork := change(fact(dashboard.FactCheck, "", sha))
@@ -47,7 +49,7 @@ func TestWebhookChange(t *testing.T) {
 		"push of a new branch":   {`{"ref":"refs/heads/new","before":"` + zero + `","after":"2",` + repo + `}`, change(pushed("new", "2", ""))},
 		"push deleting a branch": {`{"ref":"refs/heads/old","before":"1","after":"` + zero + `",` + repo + `}`, change(pushed("old", "", "1"))},
 		"push of a tag":          {`{"ref":"refs/tags/v1","before":"1","after":"2",` + repo + `}`, change()},
-		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(fact(dashboard.FactRelease, "", ""))},
+		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(published)},
 		"draft release":          {`{"action":"edited","release":{"tag_name":"v2","draft":true},` + repo + `}`, draft},
 		"pre-release":            {`{"action":"published","release":{"tag_name":"v2","prerelease":true},` + repo + `}`, draft},
 		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(fact(dashboard.FactAdvisory, "", ""))},
