@@ -62,8 +62,10 @@ One Go binary serves all of it. `web/` builds to static files that
   advisory, the worst no milder than the alert
   (`internal/dashboard/fact_advisory.go`). A closed alert is remembered only
   to order a late opening, and compares nothing; a read with no advisories, or
-  only a partial none, says nothing to compare. The statement compared last per
-  alert is kept a day so a redelivery isn't counted again.
+  only a partial none, says nothing to compare. An alert closed after it was
+  opened and before the read makes a legitimate difference, so a counted
+  difference is a thing to look at, not yet a fault. The statement compared
+  last per alert is kept a day so a redelivery isn't counted again.
   A GitHub branch protection rule states its name, when it changed and, while
   its required checks are enforced, whether it asks for a branch up to date
   with its base. That is compared with what the pull requests based on that
@@ -72,7 +74,10 @@ One Go binary serves all of it. `web/` builds to static files that
   not enforced, a name with a wildcard, and a read that has no answer (only a
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
-  A ruleset or repository delivery states nothing to compare.
+  A ruleset or repository delivery states nothing to compare: the row reads
+  only a branch's classic protection (a ruleset is never read into it), and no
+  row holds a repository's settings or visibility, so there is nothing for
+  such a statement to be set against yet.
   Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
   and conversation facts each keep at most a thousand pending, so a burst of
   one never evicts another. Repository deliveries reach their rows but state
