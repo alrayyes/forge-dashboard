@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // The regex of each ignored title pattern is drawn in token styles (#4852).
 // The server stands in with a pattern that has every token class. The text,
@@ -16,20 +17,22 @@ async function standIn(page: Page) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          githubUsername: '',
-          githubTokenSet: false,
-          githubAppInstallationId: 0,
-          githubAppConfigured: false,
-          forgejoUrl: '',
-          forgejoUsername: '',
-          forgejoTokenSet: false,
-          renovateRebaseLabel: '',
-          renovateAuthors: [],
-          theme: '',
-          hideDependencyDashboard: false,
-          ignoredTitles: [PATTERN, PLAIN],
-        }),
+        body: JSON.stringify(
+          settingsBody({
+            githubUsername: '',
+            githubTokenSet: false,
+            githubAppInstallationId: 0,
+            githubAppConfigured: false,
+            forgejoUrl: '',
+            forgejoUsername: '',
+            forgejoTokenSet: false,
+            renovateRebaseLabel: '',
+            renovateAuthors: [],
+            theme: '',
+            hideDependencyDashboard: false,
+            ignoredTitles: [PATTERN, PLAIN],
+          }),
+        ),
       }),
   );
 }

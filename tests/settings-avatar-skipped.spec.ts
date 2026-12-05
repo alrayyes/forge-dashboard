@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // An avatar on a host other than the saved Forgejo instance is refused, and
 // Settings says so inside the Forgejo card instead of leaving initials
@@ -15,22 +16,24 @@ async function standIn(page: Page, skipped: string[]) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          githubUsername: '',
-          githubTokenSet: false,
-          githubAppInstallationId: 0,
-          githubAppConfigured: false,
-          forgejoUrl: 'https://git.example.com',
-          forgejoUsername: 'demo-user',
-          forgejoTokenSet: true,
-          renovateRebaseLabel: '',
-          renovateAuthors: [],
-          theme: '',
-          hideDependencyDashboard: false,
-          ignoredTitles: [],
-          ignoredTitleCounts: [],
-          forgejoSkippedAvatarHosts: skipped,
-        }),
+        body: JSON.stringify(
+          settingsBody({
+            githubUsername: '',
+            githubTokenSet: false,
+            githubAppInstallationId: 0,
+            githubAppConfigured: false,
+            forgejoUrl: 'https://git.example.com',
+            forgejoUsername: 'demo-user',
+            forgejoTokenSet: true,
+            renovateRebaseLabel: '',
+            renovateAuthors: [],
+            theme: '',
+            hideDependencyDashboard: false,
+            ignoredTitles: [],
+            ignoredTitleCounts: [],
+            forgejoSkippedAvatarHosts: skipped,
+          }),
+        ),
       }),
   );
 }

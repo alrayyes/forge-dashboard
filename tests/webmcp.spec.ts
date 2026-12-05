@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { settingsSummaryBody } from './settings-body-helper';
 
 interface WebMCPTool {
   name: string;
@@ -248,13 +249,13 @@ test.describe('WebMCP tools', () => {
   test('get_settings calls /api/v1/settings/summary and returns the redacted shape', async ({
     page,
   }) => {
-    const settings = {
+    const settings = settingsSummaryBody({
       githubUsername: 'ryan',
       githubTokenSet: true,
       forgejoTokenSet: false,
       ignoredTitles: ['^Weekly'],
       theme: 'dark',
-    };
+    });
     const secrets = {
       webhookToken: 'whk_token_value_123',
       webhookSecret: 'whk_secret_value_456',

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // A save can come back before the server knows any count: the first-ever save,
 // or one before the first refresh finished, answers every ignoredTitleCounts
@@ -17,21 +18,22 @@ async function standIn(page: Page, titles: string[]) {
     gets: 0,
     puts: 0,
   };
-  const body = (counts: (number | null)[]) => ({
-    githubUsername: '',
-    githubTokenSet: false,
-    githubAppInstallationId: 0,
-    githubAppConfigured: false,
-    forgejoUrl: '',
-    forgejoUsername: '',
-    forgejoTokenSet: false,
-    renovateRebaseLabel: '',
-    renovateAuthors: [],
-    theme: '',
-    hideDependencyDashboard: false,
-    ignoredTitles: state.titles,
-    ignoredTitleCounts: counts,
-  });
+  const body = (counts: (number | null)[]) =>
+    settingsBody({
+      githubUsername: '',
+      githubTokenSet: false,
+      githubAppInstallationId: 0,
+      githubAppConfigured: false,
+      forgejoUrl: '',
+      forgejoUsername: '',
+      forgejoTokenSet: false,
+      renovateRebaseLabel: '',
+      renovateAuthors: [],
+      theme: '',
+      hideDependencyDashboard: false,
+      ignoredTitles: state.titles,
+      ignoredTitleCounts: counts,
+    });
   await page.route(
     (url) => url.pathname === '/api/v1/settings',
     (route: Route) => {

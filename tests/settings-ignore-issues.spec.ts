@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // #1630: the "Issues" section in Settings. The server half (storing, checking
 // and applying the two settings) is a separate pull request, so this spec
@@ -26,19 +27,20 @@ async function standInSettings(
     },
     puts: [] as Record<string, unknown>[],
   };
-  const response = () => ({
-    githubUsername: '',
-    githubTokenSet: false,
-    githubAppInstallationId: 0,
-    githubAppConfigured: false,
-    forgejoUrl: '',
-    forgejoUsername: '',
-    forgejoTokenSet: false,
-    renovateRebaseLabel: '',
-    renovateAuthors: [],
-    theme: '',
-    ...state.stored,
-  });
+  const response = () =>
+    settingsBody({
+      githubUsername: '',
+      githubTokenSet: false,
+      githubAppInstallationId: 0,
+      githubAppConfigured: false,
+      forgejoUrl: '',
+      forgejoUsername: '',
+      forgejoTokenSet: false,
+      renovateRebaseLabel: '',
+      renovateAuthors: [],
+      theme: '',
+      ...state.stored,
+    });
   await page.route(
     (url) => url.pathname === '/api/v1/settings',
     async (route: Route) => {
