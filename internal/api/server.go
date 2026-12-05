@@ -88,6 +88,8 @@ type Deps struct {
 	skipped *skippedAvatars
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
+	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
+	manifests *manifestStates
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -137,6 +139,12 @@ type Deps struct {
 	// GitHubAppVerifier asks GitHub who an App entered by hand is, before it
 	// is saved.
 	GitHubAppVerifier GitHubAppVerifier
+	// GitHubAppCreator finishes an App made from GitHub's manifest flow. Nil
+	// leaves the creation routes answering 500.
+	GitHubAppCreator GitHubAppCreator
+	// ManifestNow replaces the clock the manifest flow's states expire by.
+	// Only tests set it.
+	ManifestNow func() time.Time
 
 	// GitHubAppConfigured is whether this deployment has a GitHub App set
 	// up at all (#620) — server-wide GITHUB_APP_ID/
@@ -285,6 +293,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
+	deps.manifests = newManifestStates(deps.ManifestNow)
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", handleHealth)
@@ -331,6 +340,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
+	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
+	mux.Handle("GET /api/v1/connections/github/app/created", auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps)))
 	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))

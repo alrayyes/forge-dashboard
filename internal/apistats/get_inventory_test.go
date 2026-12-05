@@ -271,6 +271,14 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		// hand. It needs the app transport, not the installation one, and a
 		// save is a user action, so it is never cached.
 		"internal/github/app_identity.go:Verify:Do": true,
+
+		// Creating an app from a manifest: the code exchange (POST, no
+		// credentials) and the webhook address (PATCH, signed as the app). Both
+		// write, so neither is a read to count or cache; each is a user action.
+		"internal/github/app_manifest.go:Convert:NewRequestWithContext":       true,
+		"internal/github/app_manifest.go:Convert:Do":                          true,
+		"internal/github/app_manifest.go:SetHookConfig:NewRequestWithContext": true,
+		"internal/github/app_manifest.go:SetHookConfig:Do":                    true,
 	}
 	allowedForgejo := map[string]bool{
 		"internal/forgejo/client.go:rawRequestMax:NewRequestWithContext": true,
