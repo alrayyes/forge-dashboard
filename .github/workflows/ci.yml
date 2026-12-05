@@ -798,6 +798,10 @@ jobs:
       # between the web app's layers (eslint.config.mjs).
       - name: import layers
         run: bun run lint:layers
+      # No new line outside connections and setup decides from a forge's name
+      # (scripts/check-forge-names.ts).
+      - name: forge names
+        run: bun run lint:forges
       - name: package.json order
         run: bun run lint:pkg
       - name: specs name versioned api routes
