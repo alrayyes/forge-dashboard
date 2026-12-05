@@ -1658,11 +1658,20 @@ sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
 
+The page reads that block from the row's own `rerun_checks` entry, and no longer
+from forge health. A code it doesn't know, or `forge_unreachable`, is not this
+block. The Main branches page has no actions on its rows, so it learns of the
+block from the 409: the refusal's sentence shows and the button goes.
+
 The same holds for the Dependabot commands. On a GitHub App with no saved
 personal token, `dependabot_rebase` and `dependabot_recreate` are listed
 blocked with the code `dependabot_unavailable` and the reason as `message`,
 where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
-too. A click on a blocked host answers 409 with the same code. Like the
+too. The page reads the entry's block, never the health field: the row's
+buttons, the bulk rebase and the repositories settings all lock from it. Settings
+has no pull request of its own, so it reads the block from any Dependabot row
+of that forge on the board, and a forge with no such row locks nothing there.
+A click on a blocked host answers 409 with the same code. Like the
 rerun block, the board's block holds only when every host of the kind is
 blocked.
 
@@ -1877,10 +1886,11 @@ of the snapshot or the stream.
 
 A pull request is left out, with its reason, and is never asked about, when:
 
-- the server doesn't offer `rerun_checks` for it, or blocks it;
+- the server doesn't offer `rerun_checks` for it, or blocks it (a Forgejo older
+  than 17 with no rerun route arrives as that block);
 - a rerun is already queued for it;
-- its forge is locked: unreachable, out of REST budget, or a Forgejo older than
-  17 with no rerun route (the same reasons the row's button shows).
+- its forge is locked: unreachable or out of REST budget (the same reasons the
+  row's button shows).
 
 It is also left out when the server answers that it fails on an external CI, or
 no job ran: "Failing on an external CI, or no job ran. It can't be rerun from
