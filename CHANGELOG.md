@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.4.0](https://github.com/alrayyes/forge-dashboard/compare/v13.3.4...v13.4.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** create the GitHub App from Settings with the manifest flow ([#5904](https://github.com/alrayyes/forge-dashboard/issues/5904)) ([5cc5545](https://github.com/alrayyes/forge-dashboard/commit/5cc5545acc6a715f9d8c6fd30fe5b00f31eed75a))
+
 ## [13.3.4](https://github.com/alrayyes/forge-dashboard/compare/v13.3.3...v13.3.4) (2026-12-05)
 
 
