@@ -152,6 +152,7 @@ func TestImages_Refusals(t *testing.T) {
 		"a host that only looks like it": {"github", "https://github.com.evil.example/a.png", http.StatusForbidden},
 		"a loopback address on github":   {"github", "https://127.0.0.1/a.png", http.StatusForbidden},
 		"a metadata address on github":   {"github", "https://169.254.169.254/latest", http.StatusForbidden},
+		"an http image on a listed host": {"github", "http://github.com/a.png", http.StatusForbidden},
 		"a relative address":             {"forgejo", "/attachments/a", http.StatusForbidden},
 		"a missing image":                {"forgejo", forge.URL + "/missing", http.StatusNotFound},
 		"an image the token cannot read": {"forgejo", forge.URL + "/private", http.StatusForbidden},
@@ -162,6 +163,12 @@ func TestImages_Refusals(t *testing.T) {
 		resp := getImage(t, srv, cookie, tc.forge, tc.url)
 		_ = resp.Body.Close()
 		assert.Equal(t, tc.want, resp.StatusCode, name)
+		switch tc.want {
+		case http.StatusForbidden, http.StatusNotFound:
+			assert.Equal(t, "private, max-age=300", resp.Header.Get("Cache-Control"), name)
+		default:
+			assert.Empty(t, resp.Header.Get("Cache-Control"), name)
+		}
 	}
 }
 
