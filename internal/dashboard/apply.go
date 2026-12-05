@@ -430,10 +430,13 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	}
 	snap.PullRequests, snap.Issues = b.withoutHeld(snap.PullRequests, snap.Issues, c.seq, listedBy(listed), c.behind, c.open, at)
 	asRead := slices.Clone(snap.PullRequests)
-	b.stacks = b.stacks.Annotate(snap.PullRequests)
+	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	gone := goneRepos(snap.Repos, readForges)
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
+	// Only now are the rows a newer poll or scoped read kept back on the board,
+	// so only now can what no open pull request reaches be forgotten.
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {

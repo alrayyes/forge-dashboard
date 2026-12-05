@@ -768,3 +768,25 @@ func TestApply_ARemovalOfTheSamePullRequestTwiceCountsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestApply_AFullReadKeepsTheMergedCountOfRowsAPollKeepsOnTheBoard(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}, applyNow)
+	b.snap.PullRequests = []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}
+	for _, n := range []int{2, 3} {
+		b.polled[pullRequestKey(ForgeGitHub, "o/a", n)] = pollAnswer{repo: repoKey{ForgeGitHub, "o/a"}, seq: 99}
+	}
+
+	b, _ = apply(b, fullRead{seq: 5, forges: []forgeRead{readOfAll()}}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			require.NotNil(t, pr.Stack)
+			assert.Equal(t, 1, pr.Stack.Merged)
+		}
+	}
+	assert.False(t, b.stacks.Empty(), "what is remembered survives the read")
+}
