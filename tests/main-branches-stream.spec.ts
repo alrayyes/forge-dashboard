@@ -96,9 +96,7 @@ test.describe('main branches on the dashboard stream', () => {
     });
 
     await expect(browser.getByText('fix: after')).toBeVisible();
-    await expect(
-      browser.getByRole('button', { name: /open pipeline/i }),
-    ).toContainText('Passed');
+    await expect(browser.locator('button.ci-pill')).toContainText('Passed');
     expect(reads).toHaveLength(1);
   });
 

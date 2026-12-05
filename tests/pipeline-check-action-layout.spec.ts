@@ -69,11 +69,7 @@ async function open(page: Page, holdLog?: Promise<void>) {
   });
   await serveChecks(page, () => ROWS);
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await expect(dialog.locator('.pipeline-check')).toHaveCount(ROWS.length);
   return dialog;

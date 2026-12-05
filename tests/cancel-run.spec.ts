@@ -184,11 +184,7 @@ async function open(
     });
   });
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
   const dialog = page.locator('#pipeline-dialog');
   await expect(dialog.locator('.pipeline-check')).toHaveCount(
     state.checks.length,
@@ -407,7 +403,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
 
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
@@ -447,7 +443,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
     release();
@@ -600,7 +596,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
 
     await expect(
@@ -826,10 +822,7 @@ test.describe('cancel a running pipeline', () => {
     );
     await serveChecks(page, () => RUNNING.slice(1, 3));
     await page.goto('/');
-    await page
-      .getByRole('button', { name: /open pipeline/i })
-      .first()
-      .click();
+    await page.locator('button.ci-pill').first().click();
     const dialog = page.getByRole('dialog', { name: /pipeline/i });
 
     await expect(

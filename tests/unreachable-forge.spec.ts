@@ -102,9 +102,7 @@ test.describe('an unreachable forge goes read-only (#1199)', () => {
     await expect(
       page.locator('#pr-rows').getByRole('button', { name: /Retry/ }),
     ).toHaveCount(0);
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeEnabled();
+    await expect(row.locator('button.ci-pill')).toBeEnabled();
   });
 
   test('one banner says so, with the cause and the age of the data, and one Retry', async ({

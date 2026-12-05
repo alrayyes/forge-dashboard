@@ -55,7 +55,7 @@ test.describe('pipeline dialog name', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
       1,

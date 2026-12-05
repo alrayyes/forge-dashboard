@@ -4,10 +4,10 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // While the server says a finished check has outdated what a pull request's
-// pill was read from (`rechecking`), the pill keeps its word and counts, adds
-// a quiet "Rechecking" cue and says it in its name. False or absent leaves the
-// row as it was, and the cue says nothing about which way the checks went. The
-// cue is still: nothing moves, so there is no motion to reduce.
+// pill was read from (`rechecking`), the pill keeps its word and count and adds
+// a note to its accessible name, with nothing drawn for the eye. False or
+// absent leaves the row as it was, and the note says nothing about which way
+// the checks went. The note draws nothing, so there is no motion to reduce.
 // https://github.com/alrayyes/forge-dashboard/issues/5772
 
 function pr(number: number, title: string, extra: Record<string, unknown>) {
@@ -68,23 +68,15 @@ for (const [name, size] of [
   test.describe(`a rechecking pull request on a ${name}`, () => {
     test.use({ viewport: size });
 
-    test('the cue shows, the word and counts stay, the name says it', async ({
+    test('the word stays and the name says the checks are read again', async ({
       page,
     }) => {
       await openBoard(page);
 
       const held = pill(page, 'Held on a delivery');
       await expect(held).toHaveClass(/rechecking/);
-      await expect(held.locator('.ci-recheck')).toBeVisible();
-      await expect(held.locator('.ci-recheck')).toHaveText('Rechecking');
-      await expect(held.locator('.ci-seg:not(.ci-seg-label)')).toHaveText([
-        '3',
-        '1',
-      ]);
-      await expect(held).toHaveAttribute(
-        'aria-label',
-        /^Rechecking Failed .*being read again\./,
-      );
+      await expect(held.locator('.ci-word').first()).toHaveText('Failed');
+      await expect(held).toHaveAccessibleName(/^Failed .*being read again\.$/);
       await expect(held).toHaveClass(/failure/);
     });
 
@@ -93,15 +85,11 @@ for (const [name, size] of [
 
       for (const title of ['Said false', 'Said nothing']) {
         await expect(pill(page, title)).not.toHaveClass(/rechecking/);
-        await expect(pill(page, title).locator('.ci-recheck')).toHaveCount(0);
-        await expect(pill(page, title)).not.toHaveAttribute(
-          'aria-label',
-          /Rechecking/,
-        );
+        await expect(pill(page, title)).not.toHaveAccessibleName(/read again/);
       }
     });
 
-    test('the cue does not make a row taller', async ({ page }) => {
+    test('the flag does not make a row taller', async ({ page }) => {
       await openBoard(page);
 
       const height = async (title: string) =>
@@ -112,7 +100,7 @@ for (const [name, size] of [
       expect(await height('Held on a delivery')).toBeLessThanOrEqual(plain + 1);
     });
 
-    test('the cue goes without a reload when the flag clears', async ({
+    test('the note goes without a reload when the flag clears', async ({
       page,
     }) => {
       let push: () => void = () => {};
@@ -149,9 +137,9 @@ for (const [name, size] of [
       await expect(pill(page, 'Held on a delivery')).not.toHaveClass(
         /rechecking/,
       );
-      await expect(
-        pill(page, 'Held on a delivery').locator('.ci-recheck'),
-      ).toHaveCount(0);
+      await expect(pill(page, 'Held on a delivery')).not.toHaveAccessibleName(
+        /read again/,
+      );
     });
 
     test('has no axe violations', async ({ page }) => {

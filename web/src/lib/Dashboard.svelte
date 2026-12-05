@@ -990,7 +990,9 @@
         // opened from is still being read again.
         rechecking: isRechecking(item),
         counts:
-          SEGMENTED_CI.has(status) || status === "cancelled"
+          SEGMENTED_CI.has(status) ||
+          status === "cancelled" ||
+          status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
       });
@@ -1058,11 +1060,14 @@
           : "not_waiting",
       } as unknown as PullRequestItem;
       const { awaiting, model } = ciModel(item);
-      if (model.segments.length === 0 && !awaiting) return null;
+      // A list that is still being counted keeps its pill: the word is true and
+      // the name says why there is no count.
+      const counting = item.checksIncomplete === true && status !== "none";
+      if (model.fill === undefined && !awaiting && !counting) return null;
       return {
         badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,
-        segments: model.segments,
+        said: model.name,
       };
     }
 

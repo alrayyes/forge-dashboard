@@ -57,11 +57,7 @@ async function open(page: Page) {
     })),
   );
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await expect(dialog.locator('.pipeline-check')).toHaveCount(NAMES.length);
   return dialog;

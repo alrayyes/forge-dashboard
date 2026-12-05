@@ -61,11 +61,7 @@ async function open(page: Page) {
     })),
   );
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await expect(dialog.locator('.pipeline-check')).toHaveCount(STATES.length);
   return dialog;
@@ -256,7 +252,7 @@ test.describe('pipeline check states (#1473)', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const queued = dialog.locator('.pipeline-check', {

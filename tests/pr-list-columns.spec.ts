@@ -968,7 +968,7 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.ci-pill'),
-  ).toContainText('119');
+  ).toContainText('151/180');
   // A frame for the refit.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => done(null))),
@@ -992,10 +992,12 @@ test('both lengths follow a pill that changes in place and a resize', async ({
     pr(52, 'Bare', { allowedActions: [], ...LONG_PILL }),
     action,
   ]);
-  await expect
-    .poll(async () => (await needs(page)).ci)
-    .toBeGreaterThan(before.ci + 100);
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Bare' }).locator('.ci-pill'),
+  ).toContainText('151/180');
+  // The pill has one width in every state, so a long count asks for no more.
   const long = await needs(page);
+  expect(Math.abs(long.ci - before.ci)).toBeLessThanOrEqual(2);
   // A cut name and a whole one are a pixel or two apart in the measure.
   expect(Math.abs(long.repo - before.repo)).toBeLessThanOrEqual(2);
 

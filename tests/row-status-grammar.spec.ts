@@ -144,26 +144,28 @@ test.describe('row status grammar (#1563)', () => {
       });
     await open(page, [state('pending', 'close')]);
     const row = firstRow(page);
-    await expect(row.locator('.ci-pill')).toHaveText('Running');
+    await expect(row.locator('.ci-pill')).toHaveText(/^Running/);
     // A live glyph, not a dot.
-    await expect(row.locator('.ci-pill svg[data-glyph="arc"]')).toBeAttached();
+    await expect(
+      row.locator('.ci-pill svg[data-glyph="arc"]').first(),
+    ).toBeAttached();
     await expect(row.locator('.ci-pill .dot')).toHaveCount(0);
     const before = await boxes(page);
     expect(before.slot).not.toBeNull();
 
     await push(page, [state('failure', 'close')]);
-    await expect(row.locator('.ci-pill')).toHaveText('Failed');
+    await expect(row.locator('.ci-pill')).toHaveText(/^Failed/);
     await expect(
-      row.locator('.ci-pill svg[data-glyph="cross"]'),
+      row.locator('.ci-pill svg[data-glyph="cross"]').first(),
     ).toBeAttached();
     expect(await boxes(page)).toEqual(before);
 
     await push(page, [state('pending', 'close')]);
-    await expect(row.locator('.ci-pill')).toHaveText('Running');
+    await expect(row.locator('.ci-pill')).toHaveText(/^Running/);
     await push(page, [state('success', 'merge')]);
-    await expect(row.locator('.ci-pill')).toHaveText('Passed');
+    await expect(row.locator('.ci-pill')).toHaveText(/^Passed/);
     await expect(
-      row.locator('.ci-pill svg[data-glyph="check"]'),
+      row.locator('.ci-pill svg[data-glyph="check"]').first(),
     ).toBeAttached();
     expect(await boxes(page)).toEqual(before);
   });
@@ -179,7 +181,7 @@ test.describe('row status grammar (#1563)', () => {
     await expect.poll(weight).toBeGreaterThan(0);
     const failed = await weight();
     await push(page, [makePR(1, { ci: 'success' })]);
-    await expect(firstRow(page).locator('.ci-pill')).toHaveText('Passed');
+    await expect(firstRow(page).locator('.ci-pill')).toHaveText(/^Passed/);
     await expect.poll(weight).toBeLessThan(failed);
   });
 
@@ -189,8 +191,8 @@ test.describe('row status grammar (#1563)', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, [makePR(1)]);
     const pill = firstRow(page).locator('.ci-pill');
-    await expect(pill.locator('svg[data-glyph="arc"]')).toBeHidden();
-    await expect(pill.locator('svg[data-glyph="clock"]')).toBeVisible();
+    await expect(pill.locator('svg[data-glyph="arc"]').first()).toBeHidden();
+    await expect(pill.locator('svg[data-glyph="clock"]').first()).toBeVisible();
     const running = await pill.evaluate((el) =>
       el.getAnimations({ subtree: true }).map((a) => a.playState),
     );

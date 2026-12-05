@@ -1,10 +1,10 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './server-fixture';
 
-// The pills on the Main branches page say how far a default branch's pipeline
-// got, as the pull request pages do (#2074). The server tallies the counts
-// (`checks` on each row of GET /api/v1/main-branches); the page only draws them.
-// https://github.com/alrayyes/forge-dashboard/issues/2074
+// The Main branches page draws the same fixed-width CI pill as the pull request
+// pages. On a phone it sits above the repository name, still a 44px target, and
+// a name wraps at a hyphen. The pill's words and counts are pinned in
+// ci-pill-fill.spec.ts.
 
 type Status = 'failed' | 'running' | 'passed' | 'cancelled' | 'none';
 type Counts = {
@@ -142,88 +142,53 @@ async function open(page: Page, branches: unknown[] = BRANCHES) {
   );
 }
 
+const BRANCH_PILLS = [
+  row('acme/red', 'failed', { passed: 8, running: 1, waiting: 2, failed: 3 }),
+  row('acme/going', 'running', {
+    passed: 5,
+    running: 2,
+    waiting: 3,
+    failed: 0,
+  }),
+  row('acme/green', 'passed', {
+    passed: 12,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+  }),
+  row('acme/stopped', 'cancelled', {
+    passed: 2,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+  }),
+];
+
 const pill = (page: Page, repo: string) =>
   page
     .locator('[data-testid="main-branch-row"]', { hasText: repo })
     .locator('.ci-pill');
-const segments = (page: Page, repo: string) =>
-  pill(page, repo).locator('.ci-seg:not(.ci-seg-label)');
 
-test.describe('Main branches pill counts (#2074)', () => {
-  test('a failed branch draws its counts in order, with checks still going', async ({
+test.describe('Main branches pill', () => {
+  test('a running branch shows the word and one count, a finished one the word alone', async ({
     page,
   }) => {
-    await open(page);
+    await open(page, BRANCH_PILLS);
 
-    await expect(pill(page, 'acme/red').locator('.ci-seg-label')).toHaveText(
-      'Failed',
+    await expect(pill(page, 'acme/going').locator('.ci-count')).toHaveText(
+      '5/10',
     );
-    await expect(segments(page, 'acme/red')).toHaveText(['8', '1', '2', '3']);
-    await expect(pill(page, 'acme/red')).toHaveAttribute(
-      'aria-label',
-      'Failed 8 1 2 3: 8 passed, 1 running, 2 waiting, 3 failed, still running. Open pipeline',
+    await expect(pill(page, 'acme/going')).toHaveCSS('--fill', '50%');
+    await expect(pill(page, 'acme/green').locator('.ci-count')).toHaveText('');
+    await expect(pill(page, 'acme/red')).toHaveAccessibleName(
+      'Failing 11 of 14 checks done, 3 failed',
     );
   });
 
-  test('a failed branch with a job still running carries the live marker', async ({
-    page,
-  }) => {
-    await open(page);
-
-    await expect(pill(page, 'acme/red').locator('.ci-live')).toBeVisible();
-    await expect(pill(page, 'acme/going').locator('.ci-live')).toHaveCount(0);
-    await expect(pill(page, 'acme/older').locator('.ci-live')).toHaveCount(0);
-  });
-
-  test('a running and a passed branch draw theirs', async ({ page }) => {
-    await open(page);
-
-    await expect(segments(page, 'acme/going')).toHaveText(['5', '2', '3']);
-    await expect(pill(page, 'acme/going')).toHaveAttribute(
-      'aria-label',
-      'Running 5 2 3: 5 passed, 2 running, 3 waiting. Open pipeline',
-    );
-    await expect(segments(page, 'acme/green')).toHaveText(['12']);
-    await expect(pill(page, 'acme/green')).toHaveAttribute(
-      'aria-label',
-      'Passed 12: 12 passed. Open pipeline',
-    );
-  });
-
-  test('a branch with no counts, or a cancelled one, keeps the plain pill', async ({
-    page,
-  }) => {
-    await open(page);
-
-    await expect(pill(page, 'acme/plain')).not.toHaveClass(/segmented/);
-    await expect(pill(page, 'acme/plain')).toHaveText('Passed');
-    await expect(pill(page, 'acme/older')).toHaveText('Failed');
-    await expect(pill(page, 'acme/stopped')).not.toHaveClass(/segmented/);
-    await expect(pill(page, 'acme/stopped')).toHaveText('Cancelled');
-  });
-
-  test('each count has its own glyph and a segment is not read twice', async ({
-    page,
-  }) => {
-    await open(page);
-
-    await expect(
-      pill(page, 'acme/red').locator('.ci-seg-waiting .check-glyph'),
-    ).toHaveAttribute('data-glyph', 'hourglass');
-    await expect(segments(page, 'acme/red').first()).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-  });
-
-  test('on a phone the word goes, the counts stay, with no sideways scroll', async ({
-    page,
-  }) => {
+  test('on a phone nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await open(page);
+    await open(page, BRANCH_PILLS);
 
-    await expect(pill(page, 'acme/red').locator('.ci-word')).toBeHidden();
-    await expect(segments(page, 'acme/red')).toHaveText(['8', '1', '2', '3']);
     const { overflow } = await settled(() =>
       page.evaluate(() =>
         document.querySelector('[data-testid="main-branch-row"] .ci-pill')
@@ -237,26 +202,7 @@ test.describe('Main branches pill counts (#2074)', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test('with reduced motion the running count is still', async ({ page }) => {
-    await open(page);
-    const arc = pill(page, 'acme/going').locator(
-      '.ci-seg-running .check-glyph-arc',
-    );
-    const clock = pill(page, 'acme/going').locator(
-      '.ci-seg-running .check-glyph-clock',
-    );
-    await expect(arc).toBeVisible();
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-
-    await expect(arc).toBeHidden();
-    await expect(clock).toBeVisible();
-  });
-
-  // The capsule is about 200px wide. Beside the name on a phone it left the
-  // name 102px and broke it inside a word.
-  // https://github.com/alrayyes/forge-dashboard/issues/3190
-  test.describe('repo names beside the capsule (#3190)', () => {
+  test.describe('repo names beside the pill', () => {
     const capsule = { passed: 8, running: 1, waiting: 2, failed: 3 };
     const NAMES = [
       'example-org/api-gateway',
