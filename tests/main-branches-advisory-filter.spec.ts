@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
@@ -57,19 +58,21 @@ async function open(page: Page, branches: object[] = BRANCHES) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 1,
-          passed: branches.length - 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: branches.length,
-        },
-        branches,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 1,
+            passed: branches.length - 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: branches.length,
+          },
+          branches,
+        }),
+      ),
     }),
   );
   await page.goto('/');

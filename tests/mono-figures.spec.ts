@@ -1,6 +1,7 @@
 import { expect, type Locator, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // Versions, commit hashes and numbers read in the app's own mono face
@@ -127,28 +128,30 @@ test.describe('mono face and tabular figures (#1754)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: now,
-          counts: { failed: 1, passed: 1, running: 0, none: 0, total: 2 },
-          branches: ['acme/one', 'acme/two'].map((fullName, i) => ({
-            forge: 'github',
-            fullName,
-            url: `https://example.com/${fullName}`,
-            branch: 'main',
-            status: i === 0 ? 'failed' : 'passed',
-            commit: {
-              sha: i === 0 ? 'd98f3c2' : '0a1b2c3',
-              subject: `fix: retry 3 times in ${fullName}`,
-              author: 'sre-dev',
-              committedAt: now,
-            },
-            failingJobs: i === 0 ? ['lint'] : [],
-            finishedAt: now,
-            durationSeconds: 252,
-            runUrl: `https://example.com/${fullName}/actions/runs/1`,
-            staleSince: null,
-          })),
-        }),
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: now,
+            counts: { failed: 1, passed: 1, running: 0, none: 0, total: 2 },
+            branches: ['acme/one', 'acme/two'].map((fullName, i) => ({
+              forge: 'github',
+              fullName,
+              url: `https://example.com/${fullName}`,
+              branch: 'main',
+              status: i === 0 ? 'failed' : 'passed',
+              commit: {
+                sha: i === 0 ? 'd98f3c2' : '0a1b2c3',
+                subject: `fix: retry 3 times in ${fullName}`,
+                author: 'sre-dev',
+                committedAt: now,
+              },
+              failingJobs: i === 0 ? ['lint'] : [],
+              finishedAt: now,
+              durationSeconds: 252,
+              runUrl: `https://example.com/${fullName}/actions/runs/1`,
+              staleSince: null,
+            })),
+          }),
+        ),
       }),
     );
     await page.goto('/');

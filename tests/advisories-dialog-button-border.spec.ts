@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The severity pills, Open on GitHub, Back and the X in the advisories dialog
@@ -92,46 +93,48 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 0,
-          passed: 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 1,
-        },
-        branches: [
-          {
-            forge: 'github',
-            fullName: REPO,
-            url: `https://example.com/${REPO}`,
-            branch: 'main',
-            status: 'passed',
-            commit: {
-              sha: 'd98f3c2',
-              subject: 'fix: a change',
-              author: 'dev',
-              committedAt: new Date().toISOString(),
-            },
-            failingJobs: [],
-            finishedAt: null,
-            durationSeconds: null,
-            runUrl: `https://example.com/${REPO}/actions/runs/1`,
-            checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
-            latestRelease: null,
-            staleSince: null,
-            advisories: {
-              state: 'known',
-              count: 2,
-              highest: 'critical',
-              url: LIST_URL,
-            },
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 0,
+            passed: 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 1,
           },
-        ],
-      }),
+          branches: [
+            {
+              forge: 'github',
+              fullName: REPO,
+              url: `https://example.com/${REPO}`,
+              branch: 'main',
+              status: 'passed',
+              commit: {
+                sha: 'd98f3c2',
+                subject: 'fix: a change',
+                author: 'dev',
+                committedAt: new Date().toISOString(),
+              },
+              failingJobs: [],
+              finishedAt: null,
+              durationSeconds: null,
+              runUrl: `https://example.com/${REPO}/actions/runs/1`,
+              checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+              latestRelease: null,
+              staleSince: null,
+              advisories: {
+                state: 'known',
+                count: 2,
+                highest: 'critical',
+                url: LIST_URL,
+              },
+            },
+          ],
+        }),
+      ),
     }),
   );
   await page.goto('/');

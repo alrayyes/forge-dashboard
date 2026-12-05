@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
@@ -30,7 +31,7 @@ function row(fullName: string) {
 }
 
 function list(names: string[]) {
-  return {
+  return mainBranchesBody({
     generatedAt: new Date().toISOString(),
     counts: {
       failed: 0,
@@ -40,7 +41,7 @@ function list(names: string[]) {
       total: names.length,
     },
     branches: names.map(row),
-  };
+  });
 }
 
 type Server = {

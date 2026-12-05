@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The count inside a Main branches filter pill is 12px text, so it needs 4.5:1
@@ -31,36 +32,38 @@ async function seed(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 1,
-          passed: 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 2,
-        },
-        branches: ['a', 'b'].map((n, i) => ({
-          forge: 'github',
-          fullName: `acme/${n}`,
-          url: `https://example.com/acme/${n}`,
-          branch: 'main',
-          status: i ? 'failed' : 'passed',
-          commit: {
-            sha: 'd98f3c2',
-            subject: 'fix: a change',
-            author: 'dev',
-            committedAt: new Date().toISOString(),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 1,
+            passed: 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 2,
           },
-          failingJobs: [],
-          finishedAt: new Date().toISOString(),
-          durationSeconds: 60,
-          runUrl: `https://example.com/acme/${n}/actions/runs/1`,
-          staleSince: null,
-        })),
-      }),
+          branches: ['a', 'b'].map((n, i) => ({
+            forge: 'github',
+            fullName: `acme/${n}`,
+            url: `https://example.com/acme/${n}`,
+            branch: 'main',
+            status: i ? 'failed' : 'passed',
+            commit: {
+              sha: 'd98f3c2',
+              subject: 'fix: a change',
+              author: 'dev',
+              committedAt: new Date().toISOString(),
+            },
+            failingJobs: [],
+            finishedAt: new Date().toISOString(),
+            durationSeconds: 60,
+            runUrl: `https://example.com/acme/${n}/actions/runs/1`,
+            staleSince: null,
+          })),
+        }),
+      ),
     }),
   );
 }

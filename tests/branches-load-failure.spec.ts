@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // Branches showed a failed load as a neutral note, unlike the other pages'
@@ -8,7 +9,7 @@ import { test } from './server-fixture';
 
 type Mode = 'http500' | 'abort' | 'ok';
 
-const GOOD = {
+const GOOD = mainBranchesBody({
   generatedAt: new Date().toISOString(),
   counts: { failed: 0, passed: 1, running: 0, none: 0, total: 1 },
   branches: [
@@ -31,7 +32,7 @@ const GOOD = {
       staleSince: null,
     },
   ],
-};
+});
 
 async function serve(page: Page, mode: Mode) {
   const state = { mode };

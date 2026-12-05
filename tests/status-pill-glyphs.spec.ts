@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { laidOutWidths, widthJumpsWhile } from './pill-width-helper';
 import { test } from './server-fixture';
 
@@ -43,31 +44,35 @@ async function seed(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {},
-        branches: STATUSES.map(({ key }, i) => ({
-          forge: 'github',
-          fullName: `acme/r${i}`,
-          url: `https://example.com/acme/r${i}`,
-          branch: 'main',
-          status: key,
-          commit:
-            key === 'none'
-              ? null
-              : {
-                  sha: 'd98f3c2',
-                  subject: 'fix: a change',
-                  author: 'dev',
-                  committedAt: new Date(Date.now() - i * 60_000).toISOString(),
-                },
-          failingJobs: key === 'failed' ? ['lint'] : [],
-          finishedAt: new Date().toISOString(),
-          durationSeconds: 60,
-          runUrl: `https://example.com/acme/r${i}/actions/runs/1`,
-          staleSince: null,
-        })),
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {},
+          branches: STATUSES.map(({ key }, i) => ({
+            forge: 'github',
+            fullName: `acme/r${i}`,
+            url: `https://example.com/acme/r${i}`,
+            branch: 'main',
+            status: key,
+            commit:
+              key === 'none'
+                ? null
+                : {
+                    sha: 'd98f3c2',
+                    subject: 'fix: a change',
+                    author: 'dev',
+                    committedAt: new Date(
+                      Date.now() - i * 60_000,
+                    ).toISOString(),
+                  },
+            failingJobs: key === 'failed' ? ['lint'] : [],
+            finishedAt: new Date().toISOString(),
+            durationSeconds: 60,
+            runUrl: `https://example.com/acme/r${i}/actions/runs/1`,
+            staleSince: null,
+          })),
+        }),
+      ),
     }),
   );
 }
