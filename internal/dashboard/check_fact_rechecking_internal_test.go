@@ -167,3 +167,47 @@ func TestApply_RowsAreNotCopiedWhenNoFlagChanges(t *testing.T) {
 	require.Equal(t, []int{1}, rechecking(next))
 	assert.Same(t, &marked.snap.PullRequests[0], &next.snap.PullRequests[0])
 }
+
+func stackedRecheckBoard() board {
+	b := applyBoard()
+	row := func(n int, base, head, sha string) PullRequest {
+		return PullRequest{
+			Forge: ForgeGitHub, Repo: "o/a", Number: n, BaseBranch: base, HeadBranch: head,
+			HeadSHA: sha, CI: CISuccess, Checks: CheckCounts{Passed: 1},
+		}
+	}
+	b.snap.PullRequests = []PullRequest{row(1, "main", "a", "abc1234"), row(2, "a", "b", "def5678")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+
+	return b
+}
+
+func stackChecks(b board) map[int]*CheckCounts {
+	out := map[int]*CheckCounts{}
+	for _, pr := range b.snap.PullRequests {
+		out[pr.Number] = pr.Stack.Checks
+	}
+
+	return out
+}
+
+func TestApply_ARecheckingMemberTakesTheStacksCountsOffEveryMember(t *testing.T) {
+	t.Parallel()
+	before := stackedRecheckBoard()
+	require.NotNil(t, stackChecks(before)[2], "reliable to begin with")
+
+	after, _ := apply(before, checkReported(true), applyNow)
+
+	assert.Equal(t, map[int]*CheckCounts{1: nil, 2: nil}, stackChecks(after))
+}
+
+func TestApply_TheStacksCountsReturnWhenTheRecheckExpires(t *testing.T) {
+	t.Parallel()
+	marked, _ := apply(stackedRecheckBoard(), checkReported(true), applyNow)
+	require.Nil(t, stackChecks(marked)[2])
+
+	after, _ := apply(marked, removal{forge: ForgeGitHub, repo: "o/z", number: 99}, applyNow.Add(recheckLife))
+
+	assert.NotNil(t, stackChecks(after)[1])
+	assert.NotNil(t, stackChecks(after)[2])
+}
