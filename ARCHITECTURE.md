@@ -242,6 +242,10 @@ One Go binary serves all of it. `web/` builds to static files that
   A different app ID, or removing a saved app that couldn't be read, also
   revokes and forgets the old app's sign-in, client id and installations, in
   the same transaction that deletes the saved app.
+  The sign-in and installations belong to one App ID, recorded in
+  `github_app_binding` in that same transaction. At start-up
+  `ReconcileGitHubApp` forgets them when the ID in effect differs, and on a
+  first start keeps them and says so.
   `GET /api/v1/connections/github/app` reports which is in use.
 
 ## Where logic lives
