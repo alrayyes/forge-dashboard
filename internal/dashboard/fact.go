@@ -70,9 +70,10 @@ type Fact struct {
 	// Verdict is what a submitted review decided, empty for any other review
 	// event and for a review that only commented.
 	Verdict ReviewVerdict `json:"verdict,omitempty"`
-	// At is when the review, comment release, alert or branch rule this fact is about was written,
-	// published or updated, in Unix seconds, or 0 when the delivery doesn't say or the
-	// event is not the writing of one (an edit, a deletion).
+	// At is when the review, comment, release, alert or branch rule this fact is
+	// about was written, published or updated, in Unix seconds, or 0 when the
+	// delivery doesn't say or the event is not the writing of one (an edit, a
+	// deletion).
 	At int64 `json:"at,omitempty"`
 	// Tag is the tag of a release just published as a full one: not a draft, a
 	// pre-release, an edit or a deletion.

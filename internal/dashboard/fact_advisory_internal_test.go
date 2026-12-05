@@ -270,3 +270,17 @@ func TestApply_AnAlertReadWithNoAdvisoriesIsNotRemembered(t *testing.T) {
 func TestComparedOnly_AdvisoriesAreShownNowhere(t *testing.T) {
 	assert.True(t, comparedOnly(FactAdvisory))
 }
+
+func TestCompareAdvisory_OnlyTheMainBranchOfTheAlertsRepositoryIsCompared(t *testing.T) {
+	p := pendingFact{fact: alerted(7, SeverityHigh, thenUnix)}
+	main := func(forge Forge, repo string) MainBranch {
+		return MainBranch{Forge: forge, FullName: repo, Advisories: known(0, "")}
+	}
+	otherForge := ForgeForgejo
+	if p.fact.Forge == otherForge {
+		otherForge = ForgeGitHub
+	}
+
+	assert.Empty(t, p.compareAdvisory([]MainBranch{main(otherForge, p.fact.Repo), main(p.fact.Forge, "o/elsewhere")}))
+	assert.Len(t, p.compareAdvisory([]MainBranch{main(otherForge, p.fact.Repo), main(p.fact.Forge, p.fact.Repo)}), 1)
+}

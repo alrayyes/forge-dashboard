@@ -425,3 +425,31 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+
+## Mocks match the spec
+
+Moving more checks under the browser only helps while the mocks the remaining
+specs use say what the API says. Every mocked `/api/` response is validated
+against `api/openapi.yaml` as the spec runs (`tests/mock-spec/`, wired in by
+`tests/validated-playwright.ts`), so the guarantee covers each mock a spec
+exercises and needs no change to a spec. It is a wrapper on `page.route` and
+`context.route`, not a static pass over the fixtures: specs build bodies inline
+and from helpers, so only the call knows the final body. The mismatches found
+when it was added sit in `tests/mock-spec-baseline.json`, per spec file and
+per problem (operation, status, property and keyword), and the list can only
+shrink: a new problem fails the test, and the CI `e2e` job fails on an entry a
+spec no longer produces. `tests/mock-spec-guard.spec.ts` proves the check is on
+in a real run.
+
+What the check does not see, so a green run isn't read as more than it is:
+
+- A mock no test reaches, and mocks fulfilled while a test is tearing down.
+- A response whose status the spec documents without JSON content (a 204): any
+  body passes. A media type the spec doesn't document as JSON is never checked.
+- The `Content-Type` header of the mock is not compared with the spec's.
+- Request bodies and query parameters are not checked, only responses.
+- A 5xx, because a spec injects those as faults. Images and event streams too.
+- `routeWebSocket`, `routeFromHAR`, the `request` fixture and a browser started
+  with `chromium.launch` or `connectOverCDP` bypass the wrapper.
+- A check that throws leaves its response unchecked; the test carries a
+  `mock-spec-error` annotation and the run stays green.
