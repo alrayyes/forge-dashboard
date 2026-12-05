@@ -148,14 +148,17 @@ its tooltip.
   }
   :global(.ci-slot) {
     flex: none;
+    /* Never wider than the cell it sits in: the reserved width follows the
+       root font size, and a cell sized in px at 400% text cannot hold it. */
     width: calc(6.25rem + 4px + 2.5rem);
+    max-width: 100%;
     display: flex;
+    container-type: inline-size;
   }
   :global(.ci-slot .ci-pill) {
     box-sizing: border-box;
     width: 100%;
   }
-
   /* Only the button reads as one. A badge opens nothing (the no-checks pill,
      the details header, the Related band), so it keeps the default cursor. */
   :global(button.ci-pill) {
@@ -290,6 +293,19 @@ its tooltip.
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--ink-2);
+  }
+
+  /* The cell was narrower than the full slot (a large root font size): the
+     count gives up its column and the capsule takes the whole width, so the
+     word still fits. The name carries the count either way. */
+  @container (width < calc(6.25rem + 4px + 2.5rem)) {
+    :global(.ci-pill) {
+      --ci-track: 100%;
+      gap: 0;
+    }
+    :global(.ci-count) {
+      display: none;
+    }
   }
 
   /* Only the "No checks" badge still draws a dot; every other CI state has a
