@@ -105,4 +105,10 @@ look for a row's tooltip mean the pills' own.
     display: block;
     pointer-events: auto;
   }
+  /* The tip can reach into the next row, whose author link has the same
+     z-index and comes later in the page, so it would sit on top of the tip
+     and take the pointer. Lift the host while its tip is open. */
+  :global(.when-tip-host[data-tip-shown]) {
+    z-index: 2;
+  }
 </style>
