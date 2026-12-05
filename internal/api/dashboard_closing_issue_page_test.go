@@ -51,3 +51,29 @@ func TestDashboard_ClosingIssueWithoutAReadStateIsUnknown(t *testing.T) {
 
 	assert.Equal(t, map[string]bool{"unknown": true}, states)
 }
+
+// Referenced and mentioned issues carry a state too, unknown when nothing read
+// it, so a client never has to guess what a missing one means.
+func TestDashboard_ReferencedAndMentionedIssuesWithoutAReadStateAreUnknown(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := linkedServer(t)
+	body := fetchDashboardWith(t, srvURL, cookie, "?includeDrafts=true")
+
+	for _, list := range []string{"refsIssues", "mentionsIssues"} {
+		t.Run(list, func(t *testing.T) {
+			t.Parallel()
+
+			seen := 0
+			for _, raw := range body["pullRequests"].([]any) {
+				for _, e := range raw.(map[string]any)[list].([]any) {
+					seen++
+					state, ok := e.(map[string]any)["state"].(string)
+					require.True(t, ok, "every entry carries a state")
+					assert.Equal(t, "unknown", state)
+				}
+			}
+			assert.NotZero(t, seen, "the fixture has an entry to check")
+		})
+	}
+}
