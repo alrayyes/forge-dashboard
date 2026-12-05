@@ -84,7 +84,8 @@ One Go binary serves all of it. `web/` builds to static files that
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
-  spells an issue reference, its label, which badge tone it takes
+  spells an issue reference, its label and short label (`shortLabel`, empty
+  when unknown), which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
   it has none), and (server-side only, not in the
@@ -311,7 +312,10 @@ One Go binary serves all of it. `web/` builds to static files that
   app with `DELETE`. With no app, `GitHubAppCreate.svelte` asks the board for
   the manifest (`POST .../github/app/manifest`) and posts it to GitHub from a
   form it builds on the document, since the card sits inside the settings
-  form. It follows only an address on `https://github.com`. The card also
+  form. Under it the card also offers the form that sends the `PUT` for an app
+  entered by hand. Its checks and the wording of every answer are pure functions
+  in `github-app.ts`; the server's answer decides which field to mark.
+  The create flow follows only an address on `https://github.com`. The card also
   reads the way back's `error` and `webhook` query (`create-app.ts`). It reads
   `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
   app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
@@ -692,7 +696,8 @@ repository's image then needs no token in the browser, and a stranger's image
 can't fire a tracking pixel when the dialog opens.
 
 - The rules are the forge's capabilities (`imageHosts`, `avatarHosts` and
-  `signedAttachmentPrefix` in `capabilitiesByForge`), not branches on its name:
+  `signedAttachmentPrefix` in `capabilitiesByForge`, kept server-side and not
+  sent in the API), not branches on its name:
   a forge naming fixed hosts is fetched from them with no token, one naming none
   from the saved instance, and a link under the signed prefix gets the lookup
   below. A third forge is one more table entry.
@@ -777,11 +782,11 @@ can't fire a tracking pixel when the dialog opens.
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. An avatar on any
   other third-party host shows the initial instead.
-- The page repeats the rules in `web/src/lib/image-source.ts` only to skip a
-  pointless request and show a link instead. It reads them from each forge's
-  image policy in `web/src/lib/forges.ts` (fixed hosts or the item's own
-  instance, and whether attachments are signed), not from a forge name. The
-  server is the one that enforces them.
+- The page holds none of these rules. `web/src/lib/image-source.ts` turns any
+  absolute web address into a request and names the item; the server decides
+  which hosts it fetches from and which links it signs. A refused or failed
+  image fires `error`, and `web/src/lib/image-fallback.ts` swaps in a link to
+  the original address, which Markdown rendering leaves on the image for that.
 - Every response carries `Content-Security-Policy: img-src 'self'`
   (`contentSecurityPolicy` in `internal/api/server.go`), so the browser itself
   refuses a direct image load from any other host. None of the hosts listed earlier

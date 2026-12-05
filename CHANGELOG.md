@@ -1,5 +1,49 @@
 # Changelog
 
+## [14.1.0](https://github.com/alrayyes/forge-dashboard/compare/v14.0.1...v14.1.0) (2026-12-05)
+
+
+### Features
+
+* **web:** enter a GitHub App you already have from Settings ([#5850](https://github.com/alrayyes/forge-dashboard/issues/5850)) ([4076df0](https://github.com/alrayyes/forge-dashboard/commit/4076df0f19bdb34a9b9458354641c79d2b10ede3))
+
+## [14.0.1](https://github.com/alrayyes/forge-dashboard/compare/v14.0.0...v14.0.1) (2026-12-05)
+
+
+### Performance Improvements
+
+* **dashboard:** bound a class of pending facts in one pass ([#5947](https://github.com/alrayyes/forge-dashboard/issues/5947)) ([af7ce52](https://github.com/alrayyes/forge-dashboard/commit/af7ce52d3383fbe720cb031f27761a23cc684f42))
+
+## [14.0.0](https://github.com/alrayyes/forge-dashboard/compare/v13.10.0...v14.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending the image rules in a forge's capabilities ([#5946](https://github.com/alrayyes/forge-dashboard/issues/5946))
+
+### Features
+
+* **api:** stop sending the image rules in a forge's capabilities ([#5946](https://github.com/alrayyes/forge-dashboard/issues/5946)) ([53e83fb](https://github.com/alrayyes/forge-dashboard/commit/53e83fb0b46189549428476653e7768b49179662))
+
+## [13.10.0](https://github.com/alrayyes/forge-dashboard/compare/v13.9.0...v13.10.0) (2026-12-05)
+
+
+### Features
+
+* **api:** send each forge's short label with its capabilities ([#5939](https://github.com/alrayyes/forge-dashboard/issues/5939)) ([d220a77](https://github.com/alrayyes/forge-dashboard/commit/d220a7750fb12a0e528a5093a53ac6630fd44bf1))
+
+
+### Bug Fixes
+
+* **api:** log refused images quietly and let the browser cache the refusal ([#5940](https://github.com/alrayyes/forge-dashboard/issues/5940)) ([80c0fee](https://github.com/alrayyes/forge-dashboard/commit/80c0fee3a580632d84ec4f1a9d871c162bbafedc)), closes [#5934](https://github.com/alrayyes/forge-dashboard/issues/5934)
+
+## [13.9.0](https://github.com/alrayyes/forge-dashboard/compare/v13.8.0...v13.9.0) (2026-12-05)
+
+
+### Features
+
+* **dashboard:** compare a branch rule's up-to-date requirement with the next read ([#5927](https://github.com/alrayyes/forge-dashboard/issues/5927)) ([dc194e9](https://github.com/alrayyes/forge-dashboard/commit/dc194e9f07e4c881df81f361983494b17a591759))
+
 ## [13.8.0](https://github.com/alrayyes/forge-dashboard/compare/v13.7.0...v13.8.0) (2026-12-05)
 
 

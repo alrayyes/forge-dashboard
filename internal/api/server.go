@@ -83,6 +83,9 @@ type Deps struct {
 	// SkippedAvatarTTL is how long a host a Forgejo avatar was refused for
 	// stays in the settings payload after the last refusal. Zero means 10m.
 	SkippedAvatarTTL time.Duration
+	// SkippedAvatarNow replaces the clock the skipped-avatar list ages by.
+	// Only tests set it; nil means time.Now.
+	SkippedAvatarNow func() time.Time
 
 	// skipped is set by NewMux, shared by the image and settings handlers.
 	skipped *skippedAvatars
@@ -290,7 +293,11 @@ type ServerGitHubApp struct {
 //
 //nolint:funlen // a route table: one statement per route, which splitting would only scatter
 func NewMux(deps Deps) http.Handler {
-	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, time.Now)
+	skippedNow := deps.SkippedAvatarNow
+	if skippedNow == nil {
+		skippedNow = time.Now
+	}
+	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
 	deps.manifests = newManifestStates(deps.ManifestNow)

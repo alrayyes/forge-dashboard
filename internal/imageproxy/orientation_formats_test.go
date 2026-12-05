@@ -99,7 +99,7 @@ func chunkRIFF(kind string, body []byte) []byte {
 
 func TestResize_ReturnsTheOriginalForARotatedPNG(t *testing.T) {
 	t.Parallel()
-	plain := encodePNG(t, noisy(1200, 900))
+	plain := encodePNG(t, noisy(640, 480))
 
 	for _, o := range []uint16{2, 3, 6, 8} {
 		for name, order := range map[string]binary.AppendByteOrder{"MM": binary.BigEndian, "II": binary.LittleEndian} {
@@ -116,7 +116,7 @@ func TestResize_ReturnsTheOriginalForARotatedPNG(t *testing.T) {
 
 func TestResize_ScalesAnUprightPNGOrOneWithoutOrientation(t *testing.T) {
 	t.Parallel()
-	plain := encodePNG(t, noisy(1200, 900))
+	plain := encodePNG(t, noisy(640, 480))
 	other := pngWithChunk(t, plain, "tEXt", []byte("Comment\x00hi"), false)
 
 	for name, src := range map[string]imageproxy.Image{
@@ -159,7 +159,7 @@ func TestResize_ReturnsTheOriginalForARotatedWebP(t *testing.T) {
 
 func TestResize_ReturnsTheOriginalForAnOutOfRangeTag(t *testing.T) {
 	t.Parallel()
-	plain := encodePNG(t, noisy(1200, 900))
+	plain := encodePNG(t, noisy(640, 480))
 	still := stillWebP(t)
 
 	for _, o := range []uint16{9, 255, 0xffff} {
@@ -224,7 +224,7 @@ func TestResize_ScalesAnUprightWebPOrOneWithoutOrientation(t *testing.T) {
 
 func TestResize_MalformedPNGOrWebPMetadataReturnsTheOriginal(t *testing.T) {
 	t.Parallel()
-	plain := encodePNG(t, noisy(1200, 900))
+	plain := encodePNG(t, noisy(640, 480))
 	still := stillWebP(t)
 	good := tiffOrientation(6, binary.BigEndian)
 
