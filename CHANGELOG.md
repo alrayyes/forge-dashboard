@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.1.0](https://github.com/alrayyes/forge-dashboard/compare/v13.0.0...v13.1.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** show the GitHub App on the Connections card ([#5832](https://github.com/alrayyes/forge-dashboard/issues/5832)) ([c66e7bf](https://github.com/alrayyes/forge-dashboard/commit/c66e7bfd0f93b9696f1455b5c75edb3b32b08c94))
+
 ## [13.0.0](https://github.com/alrayyes/forge-dashboard/compare/v12.8.0...v13.0.0) (2026-12-05)
 
 
