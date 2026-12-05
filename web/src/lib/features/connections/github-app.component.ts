@@ -468,3 +468,18 @@ test('removing the last app leaves a confirmation and the way to create another'
     .toBeVisible();
   await expect.element(field(screen, 'App ID')).toBeVisible();
 });
+
+test('tells the page which app is in effect, on the read and after a save', async () => {
+  const seen: (string | undefined)[] = [];
+  server(status({ app: null }), {
+    body: change(status({ app })),
+  });
+  const screen = await render(GitHubAppCard, {
+    onapp: (v: { app: { name: string } | null }) => seen.push(v.app?.name),
+  });
+  await expect.poll(() => seen).toEqual([undefined]);
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect.poll(() => seen).toEqual([undefined, 'demo-forge-board']);
+});

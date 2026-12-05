@@ -29,10 +29,14 @@
   let {
     blocked = false,
     onbusy,
+    onapp,
   }: {
     // The page is writing, so nothing may be removed meanwhile.
     blocked?: boolean;
     onbusy?: (busy: boolean) => void;
+    // The app in effect, whenever the card learns it: on the read and after a
+    // save or removal, so the page's wording about it stays true.
+    onapp?: (view: CardView) => void;
   } = $props();
 
   const GUIDE =
@@ -65,6 +69,7 @@
     }
     if (read.kind === "read") {
       view = read.view;
+      onapp?.(read.view);
     } else readFailed = true;
   });
 
@@ -137,6 +142,7 @@
     if (result.kind === "saved") {
       fields = empty();
       view = result.view;
+      onapp?.(result.view);
       error = "";
       done = savedNotice(result.view.app?.name ?? "the app", result);
       // The form is gone with the need for it.
@@ -209,6 +215,7 @@
     }
     const was = confirmation.heading;
     view = result.view;
+    onapp?.(result.view);
     done = removedNotice(result, was.startsWith("Reset"));
     // The button that asked is gone with the saved app.
     await tick();
