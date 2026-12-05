@@ -196,6 +196,11 @@ action outcomes keep their own age limit. What outlives the row has a bound:
 - Checks held for an unknown head are dropped once a complete read of the
   repository that started after they arrived does not name that commit, and
   after a day at the latest.
+- At most 512 facts are held at once, so a busy repository whose pull requests
+  aren't stored can't grow the list until the next full read. The oldest is
+  dropped first; that loses only a shortcut, as a full read names the row
+  itself. Holding a fact is amortised constant time: those already held are copied
+  only when one is removed or the list outgrows its array.
 - The log of recent facts and the disagreement records are capped by age and
   count.
 - A repository that is no longer tracked takes its rows and held facts with it.
