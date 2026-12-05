@@ -1,5 +1,17 @@
 # Changelog
 
+## [13.8.0](https://github.com/alrayyes/forge-dashboard/compare/v13.7.0...v13.8.0) (2026-12-05)
+
+
+### Features
+
+* **dashboard:** compare a Dependabot alert's severity with the next read ([#5924](https://github.com/alrayyes/forge-dashboard/issues/5924)) ([9ab03c3](https://github.com/alrayyes/forge-dashboard/commit/9ab03c3ce85ae08c4fa23aaea10604cfebffc8e4))
+
+
+### Bug Fixes
+
+* **dashboard:** age a restarted forge from its last full read, and log slow first reads ([#5919](https://github.com/alrayyes/forge-dashboard/issues/5919)) ([eaaa09e](https://github.com/alrayyes/forge-dashboard/commit/eaaa09e6bf0241d5ebb32a9aeb8433e21fe1e434))
+
 ## [13.7.0](https://github.com/alrayyes/forge-dashboard/compare/v13.6.0...v13.7.0) (2026-12-05)
 
 
