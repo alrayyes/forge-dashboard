@@ -16,14 +16,14 @@ import (
 const pendingLife = 24 * time.Hour
 
 // maxPendingFacts bounds what is remembered of each class, pushes, releases,
-// advisory alerts and conversation facts (reviews and comments) apiece, so a burst of one never
+// advisory alerts, branch rules and conversation facts (reviews and comments) apiece, so a burst of one never
 // evicts another. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease, FactAdvisory:
+	case FactPush, FactRelease, FactAdvisory, FactBranchRule:
 		return kind
 	default:
 		return FactComment
@@ -145,6 +145,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 			b.rememberComparedRelease(p, at)
 		case p.fact.Kind == FactAdvisory && len(compared) > 0:
 			b.rememberComparedAlert(p, at)
+		case p.fact.Kind == FactBranchRule && len(compared) > 0:
+			b.rememberComparedRule(p, at)
 		}
 
 		return true
@@ -157,16 +159,24 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // request's base says nothing of the commit, and a fork's head branch is
 // another repository's, so neither is compared.
 func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
-	f := p.fact
-	switch f.Kind {
+	switch p.fact.Kind {
 	case FactPush:
+		return p.comparePush(prs, mains)
 	case FactRelease:
 		return p.compareRelease(mains)
 	case FactAdvisory:
 		return p.compareAdvisory(mains)
+	case FactBranchRule:
+		return p.compareRule(prs)
 	default:
 		return p.compareConversation(prs)
 	}
+}
+
+// comparePush sets the push against the heads and the default branch a read
+// has at the pushed branch.
+func (p pendingFact) comparePush(prs []PullRequest, mains []MainBranch) []Comparison {
+	f := p.fact
 	var out []Comparison
 	for _, pr := range prs {
 		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.HeadBranch == f.Branch && !pr.CrossRepository && pr.HeadSHA != "" {
@@ -216,7 +226,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,

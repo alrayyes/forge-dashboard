@@ -64,9 +64,18 @@ One Go binary serves all of it. `web/` builds to static files that
   to order a late opening, and compares nothing; a read with no advisories, or
   only a partial none, says nothing to compare. The statement compared last per
   alert is kept a day so a redelivery isn't counted again.
-  Not proven, so not shown. Pushes, releases, advisory alerts and conversation
-  facts each keep at most a thousand pending, so a burst of one never evicts
-  another. Branch rule and repository deliveries reach their rows but state
+  A GitHub branch protection rule states its name, when it changed and, while
+  its required checks are enforced, whether it asks for a branch up to date
+  with its base. That is compared with what the pull requests based on that
+  branch say in the next complete read (`BaseRequiresUpToDate`,
+  `internal/dashboard/fact_rule.go`). A deleted rule, one whose checks are
+  not enforced, a name with a wildcard, and a read that has no answer (only a
+  pull request that is behind carries one) say nothing to compare. One
+  statement per rule is remembered and kept a day once compared, as for alerts.
+  A ruleset or repository delivery states nothing to compare.
+  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
+  and conversation facts each keep at most a thousand pending, so a burst of
+  one never evicts another. Repository deliveries reach their rows but state
   nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge

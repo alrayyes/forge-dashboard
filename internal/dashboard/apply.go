@@ -78,6 +78,8 @@ type board struct {
 	// comparedAdvisories is the alert statement compared last for each alert,
 	// in a room of its own too.
 	comparedAdvisories []pendingFact
+	// comparedRules is the rule statement compared last for each rule.
+	comparedRules []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck

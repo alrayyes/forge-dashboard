@@ -33,6 +33,12 @@ func TestWebhookChange(t *testing.T) {
 	draft.UnlistedTag = "v2"
 	fork := change(fact(dashboard.FactCheck, "", sha))
 	fork.Unfiltered = true
+	ruled := func(branch, rule string) dashboard.RepoChange {
+		f := fact(dashboard.FactBranchRule, branch, "")
+		f.Rule = rule
+
+		return change(f)
+	}
 	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
 	run := func(status, conclusion, head string) string {
@@ -54,9 +60,9 @@ func TestWebhookChange(t *testing.T) {
 		"pre-release":            {`{"action":"published","release":{"tag_name":"v2","prerelease":true},` + repo + `}`, draft},
 		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(dashboard.Fact{Kind: dashboard.FactAdvisory, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1})},
 		"advisory assigned":      {`{"action":"assignees_changed","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change()},
-		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "main", ""))},
+		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, ruled("main", "main")},
 		// GitHub doesn't say what an edited rule covered before, so none is named.
-		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "", ""))},
+		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, ruled("", "scratch")},
 		"repository renamed":     {`{"action":"renamed","changes":{},"sender":{},"organization":{},"installation":{},"enterprise":{},` + repo + `}`, relisted},
 		"repository transferred": {`{"action":"transferred",` + repo + `}`, relisted},
 		"repository archived":    {`{"action":"archived",` + repo + `}`, relisted},

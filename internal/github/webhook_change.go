@@ -49,7 +49,10 @@ type webhookBody struct {
 		Vulnerability json.RawMessage `json:"security_vulnerability"`
 	} `json:"alert"`
 	Rule *struct {
-		Name string `json:"name"`
+		Name        string `json:"name"`
+		UpdatedAt   string `json:"updated_at"`
+		Enforcement string `json:"required_status_checks_enforcement_level"`
+		Strict      *bool  `json:"strict_required_status_checks_policy"`
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
@@ -184,6 +187,15 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 		name = ""
 	}
 	addFact(c, dashboard.FactBranchRule, name, "")
+	last := &c.Facts[len(c.Facts)-1]
+	last.Rule, last.At = p.Rule.Name, unixOf(p.Rule.UpdatedAt)
+	// A deleted rule asks for nothing, whatever it held.
+	if p.Action != "deleted" && (p.Rule.Enforcement == "non_admins" || p.Rule.Enforcement == "everyone") && p.Rule.Strict != nil {
+		last.UpToDate = dashboard.UpToDateNotRequired
+		if *p.Rule.Strict {
+			last.UpToDate = dashboard.UpToDateRequired
+		}
+	}
 }
 
 // pullRequestActions are the actions of a pull_request delivery that change the
