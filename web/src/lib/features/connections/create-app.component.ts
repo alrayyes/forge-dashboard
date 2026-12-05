@@ -262,6 +262,35 @@ test('a sign-in error with an app in effect is left to the sign-in', async () =>
   expect(claims).not.toContain(true);
 });
 
+test("the app flow's own codes are the card's even with an app in effect", async () => {
+  history.replaceState(null, '', '?error=app_save_failed&forge=github');
+  const claims: boolean[] = [];
+  answer(none({ app: server }));
+  const screen = await render(GitHubAppCard, {
+    onclaim: (c: boolean) => claims.push(c),
+  });
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/Delete the app on GitHub/);
+  await vi.waitFor(() => expect(claims).toContain(true));
+});
+
+test('a sign-in error beside a saved app that cannot be read is left to the sign-in', async () => {
+  history.replaceState(null, '', '?error=invalid_state&forge=github');
+  const claims: boolean[] = [];
+  answer(none({ savedUnreadable: true }));
+  const screen = await render(GitHubAppCard, {
+    onclaim: (c: boolean) => claims.push(c),
+  });
+
+  await expect
+    .element(screen.getByText(/this server can't open it/))
+    .toBeVisible();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(claims).not.toContain(true);
+});
+
 test('a created app whose webhook could not be set says so', async () => {
   history.replaceState(null, '', '?webhook=not_set&forge=github');
   answer(none({ app: server }));

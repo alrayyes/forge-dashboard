@@ -258,6 +258,17 @@ describe('appReturn', () => {
     expect(r.claims).toBe(true);
   });
 
+  test("app_save_failed and app_invalid_state are always this card's", () => {
+    for (const hasApp of [true, false]) {
+      const saved = appReturn('?error=app_save_failed&forge=github', hasApp);
+      expect(saved.message).toMatch(/Delete the app on GitHub/);
+      expect(saved.claims).toBe(true);
+      const state = appReturn('?error=app_invalid_state&forge=github', hasApp);
+      expect(state.message).toMatch(/Start again/);
+      expect(state.claims).toBe(true);
+    }
+  });
+
   test('a forgejo return is not ours', () => {
     expect(
       appReturn('?error=app_creation_failed&forge=forgejo', false).claims,

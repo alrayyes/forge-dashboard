@@ -60,7 +60,10 @@
     }
     if (read.kind === "read") {
       view = read.view;
-      back = appReturn(returnSearch(), read.view.app !== null);
+      back = appReturn(
+        returnSearch(),
+        read.view.app !== null || read.view.unreadable,
+      );
       if (back.claims) onclaim?.(true);
     } else readFailed = true;
   });

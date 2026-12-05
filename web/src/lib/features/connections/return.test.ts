@@ -30,8 +30,22 @@ describe('parseSignInReturn', () => {
   });
 
   test('a failed app creation is left to the app card, which says what to do', () => {
-    for (const code of ['app_creation_failed', 'apply_failed']) {
+    for (const code of [
+      'app_creation_failed',
+      'apply_failed',
+      'app_save_failed',
+      'app_invalid_state',
+    ]) {
       expect(parseSignInReturn(`?error=${code}&forge=github`).message).toBe('');
+    }
+  });
+
+  test('a failed app creation that names Forgejo is not left to the app card', () => {
+    // The app card ignores a Forgejo return, so the sign-in must still speak.
+    for (const code of ['app_creation_failed', 'apply_failed']) {
+      expect(
+        parseSignInReturn(`?error=${code}&forge=forgejo`).message,
+      ).not.toBe('');
     }
   });
 

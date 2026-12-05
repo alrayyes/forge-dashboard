@@ -14,14 +14,22 @@ export type SignInReturn = {
 
 // Failures of creating the app. The app card says what each means, and the
 // sign-in's catch-all line ("nothing was saved") would be wrong for apply_failed.
-const APP_CREATION_ERRORS = ['app_creation_failed', 'apply_failed'];
+// A Forgejo return is not the app's, and the app card ignores it, so the
+// sign-in keeps its own line there and a return never shows nothing.
+const APP_CREATION_ERRORS = [
+  'app_creation_failed',
+  'apply_failed',
+  'app_save_failed',
+  'app_invalid_state',
+];
 
 export function parseSignInReturn(search: string): SignInReturn {
   const { error, installRequested } = parseSetupQuery(search);
   const forge = new URLSearchParams(search).get('forge');
   const installationsUnreadable = error === 'installations_unavailable';
   const leftToCard =
-    installationsUnreadable || APP_CREATION_ERRORS.includes(error);
+    installationsUnreadable ||
+    (forge !== 'forgejo' && APP_CREATION_ERRORS.includes(error));
   return {
     forge: forge === 'forgejo' ? 'forgejo' : 'github',
     message: error && !leftToCard ? setupErrorMessage(error) : '',
