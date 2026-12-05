@@ -439,6 +439,27 @@ request title. A name that fits has no hover text, since it would only repeat
 what the row already shows. Clicking the name opens the pull request, like a
 click anywhere else on the row.
 
+## Fields the filters have settled
+
+A row leaves out a field that the filters have already made the same on every
+row, so the list shows what differs and the title keeps the room. This holds on
+the Pull requests, Issues, Releases and Bots lists, and for a group's heading.
+
+- **Forge pill:** shown while the rows in the list come from more than one
+  forge. With one forge connected, or the Forge filter on one forge, the rows
+  have no pill. It comes back when the filter is cleared.
+- **Name of the repo:** left off when the repo filter has exactly one repo ticked.
+  Several repos, or none, and every row shows it. The repo's logo goes with the
+  name.
+- **Author:** left off when the author filter has exactly one author ticked.
+  Several, or none, and every row shows it.
+
+The decision counts values and never names a forge, a repo or a person. A field
+left off is not lost: the filter that settled it still shows the pick (the
+Forge pill pressed, the ticked box in the repo or author list), and that is
+where a screen reader finds it. The columns keep their width for now, so rows
+stay aligned.
+
 ## Releases
 
 Release pull requests have their own page, `/releases.html`, reached from the
