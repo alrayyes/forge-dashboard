@@ -155,9 +155,11 @@ commit-msg:
 # limits its CPUs (HOOK_CPUS, CONTRIBUTING.md). Jobs that run on the host
 # (bun, Storybook, the component tests) aren't limited.
 #
-# A job with a `glob` runs only when the push touches a matching file, so a
-# docs-only push skips the Go, Storybook and image jobs; `lefthook run
-# pre-push --verbose` lists each skip. The globs are each job's real inputs,
+# Every job here has a `glob` and runs only when the push touches a matching
+# file, so a docs-only push skips the Go, Storybook and image jobs, and a push
+# of only images under docs/design skips them all; `lefthook run pre-push
+# --verbose` lists each skip. A new job needs a glob too: a test fails without
+# one. Only the hook narrows. CI runs every check on every pull request. The globs are each job's real inputs,
 # and scripts/lefthook-globs.test.ts pins them to the Dockerfile's COPY
 # sources and the go:embed targets. A push that only edits this file runs
 # the Go tests, Storybook, component tests and image build, since it can change how they run.
@@ -248,24 +250,53 @@ pre-push:
           # because CI runs the same ones and a literal copied into two files drifts
           # the first time somebody edits one of them.
           - name: prettier
+            glob:
+              - "*.{md,yml,yaml,svelte}"
+              - "**/*.{md,yml,yaml,svelte}"
+              - ".prettierrc.json"
+              - ".prettierignore"
+              - "package.json"
+              - "bun.lock"
             run: bun run format:check
 
           - name: markdownlint
+            glob:
+              - "*.md"
+              - "**/*.md"
+              - ".markdownlint-cli2.yaml"
+              - "package.json"
+              - "bun.lock"
             run: bun run lint:md
 
           # Public docs say it in a sentence, not by ticket number; the script's
           # header has the why. Its own test runs in the unit job below.
           - name: doc ticket refs
+            glob:
+              - "*.md"
+              - "**/*.md"
+              - "scripts/check-doc-ticket-refs.ts"
             run: bun run lint:refs
 
           # A moved page or renamed heading must not leave a dead link or anchor;
           # the script's header has the rules. Its own test runs in the unit job.
+          # A link can point at an image, so a changed screenshot under
+          # docs/screenshots runs it; the design drafts under docs/design are
+          # linked from no page.
           - name: doc links
+            glob:
+              - "*.md"
+              - "**/*.md"
+              - "scripts/check-doc-links.ts"
+              - "docs/screenshots/**"
             run: bun run lint:links
 
           # Reads only: pre-commit already sorted what was staged, so this fails
           # only if that got bypassed.
           - name: sort-package-json
+            glob:
+              - "package.json"
+              - "web/package.json"
+              - "bun.lock"
             run: bun run lint:pkg
 
           # A spec naming an unversioned /api/ route stops matching its mock and
@@ -288,7 +319,45 @@ pre-push:
 
           # The unit tests under web/src, which run in milliseconds and in the CI
           # js job. Plain bun test, no browser and no server.
+          #
+          # The tests read files across the tree by name (the workflows, the
+          # Dockerfile, lefthook.yml, README.md, docs/e2e-audit) and scan tracked
+          # Go sources, so the glob is everything but media. A push of only
+          # images under docs/ runs none of it.
           - name: unit
+            glob:
+              - "web/**"
+              - "scripts/**"
+              - "tests/**"
+              - ".github/**"
+              - "*.md"
+              - "**/*.md"
+              - "docs/e2e-audit/**"
+              - "lefthook.yml"
+              - "Dockerfile"
+              - "Dockerfile.release"
+              - ".dockerignore"
+              - "package.json"
+              - "bun.lock"
+              - "bunfig.toml"
+              - "*.go"
+              - "**/*.go"
+              - "go.mod"
+              - "go.sum"
+              - "cmd/**"
+              - "internal/**"
+              - "api/**"
+              - ".golangci.yml"
+              - ".golangci.yaml"
+              - ".spectral.yaml"
+              - ".ltex.json"
+              - "eslint.config.mjs"
+              - "biome.json"
+              - "tsconfig.json"
+              - "playwright.config.ts"
+              - "redocly.yaml"
+              - "styles/**"
+              - ".semgrep/**"
             run: bun run test:unit
 
           # Every other linter here runs at commit, at push and in CI. Vale ran at
@@ -296,6 +365,15 @@ pre-push:
           # workflow as a block of bash with nothing a hook could reuse. It is a
           # script now, and this is the whole-tree run that was missing.
           - name: vale
+            glob:
+              - "*.md"
+              - "**/*.md"
+              - ".vale.ini"
+              - "styles/**"
+              - "scripts/vale.sh"
+              - "scripts/lint-prose.sh"
+              - "scripts/hook-docker.sh"
+              - ".github/vale/Dockerfile"
             run: bun run lint:prose
 
           # Grammar and spelling. Left out of pre-commit because it costs about
@@ -308,6 +386,7 @@ pre-push:
           - name: mechanics
             glob:
               - "*.md"
+              - "**/*.md"
               - ".ltex.json"
               - "scripts/lint-mechanics.sh"
               - "scripts/hook-docker.sh"
@@ -315,6 +394,12 @@ pre-push:
             run: ./scripts/lint-mechanics.sh {push_files}
 
           - name: redocly
+            glob:
+              - "api/**"
+              - "redocly.yaml"
+              - ".redocly.lint-ignore.yaml"
+              - "package.json"
+              - "bun.lock"
             run: bun run lint:api
 
           # OWASP's API security rules over the same spec. Whole-spec, like redocly
@@ -325,25 +410,60 @@ pre-push:
               - ".spectral.yaml"
             run: bun run lint:api:security
 
+          # Every file type Biome reads (biome.json leaves out HTML, SVG, Svelte
+          # and Markdown), plus its config, the ignore file it follows and the
+          # package that pins its version.
           - name: biome
+            glob:
+              - "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
+              - "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
+              - "biome.json"
+              - ".editorconfig"
+              - ".gitignore"
+              - "bun.lock"
             run: bun run lint:js
 
           # ESLint, for the layer imports only (eslint.config.mjs). The rules'
           # own test runs in the unit job.
           - name: import layers
+            glob:
+              - "web/**"
+              - "eslint.config.mjs"
+              - "package.json"
+              - "bun.lock"
             run: bun run lint:layers
 
           - name: forge names
+            glob:
+              - "web/**"
+              - "scripts/check-forge-names.ts"
+              - "scripts/forge-names-baseline.json"
             run: bun run lint:forges
 
           # Biome excludes .svelte entirely (biome.json) -- this is that file
           # type's own check, same reasoning ci.yml's svelte-check job comment
           # gives.
           - name: svelte-check
+            glob:
+              - "web/**"
+              - "api/openapi.yaml"
+              - "package.json"
+              - "bun.lock"
             run: bun run check:web
 
           # Playwright runs TypeScript without checking it — this is the check.
+          # tsconfig.json includes tests, scripts and playwright.config.ts; the
+          # specs also import the web app's types and the generated API types.
           - name: tests-types
+            glob:
+              - "tests/**"
+              - "scripts/**"
+              - "web/**"
+              - "api/openapi.yaml"
+              - "playwright.config.ts"
+              - "tsconfig.json"
+              - "package.json"
+              - "bun.lock"
             run: bun run check:tests
 
     # The three heavy jobs, one after another once the group above is done.
