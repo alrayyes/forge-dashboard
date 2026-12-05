@@ -7361,6 +7361,29 @@ components:
             webhook path configured). For Forgejo, or any forge reached
             through GenericSource, this is the only budget there is to
             report — GenericSource makes exclusively REST-style calls.
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code:
+                type: string
+                description: |
+                  The same codes as `AllowedAction.blocked.code`. A client
+                  should show `message` for a code it doesn't know.
+              message:
+                type: string
+                description: Plain words, safe to show a person.
+          description: >-
+            What this forge's credential can't do, whether or not a pull
+            request is on the board. `dependabot_unavailable` is listed when a
+            "@dependabot" comment sent through the credential would be refused
+            (a GitHub App with no personal access token saved), with the same
+            `message` as the block on a pull request's `dependabot_rebase` and
+            `dependabot_recreate`. Each host carries its own, and it reflects
+            the credential, not whether the forge answered. Omitted when
+            there is none.
         dependabotCommandsBlocked:
           type: string
           deprecated: true
