@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import {
   appBody,
   appFormProblems,
+  appPossessive,
   viewOf as parse,
+  readAppOwner,
   readGitHubApp,
   removeConfirmation,
   removedNotice,
@@ -504,5 +506,38 @@ describe('savedNotice', () => {
     expect(
       savedNotice('a', { signInRemoved: true, revoked: 'not-revoked' }),
     ).toContain('did not confirm');
+  });
+});
+
+describe('appPossessive', () => {
+  test('names the app when the server knows its name', () => {
+    expect(appPossessive(parse(status()))).toBe("demo-forge-board's");
+  });
+
+  test('uses the slug when there is no name', () => {
+    const v = parse(status({ app: { ...savedApp, name: '' } }));
+    expect(appPossessive(v)).toBe("demo-forge-board's");
+  });
+
+  test('says "your GitHub App" when the name is not known', () => {
+    expect(appPossessive(parse(status({ app: serverApp })))).toBe(
+      "your GitHub App's",
+    );
+  });
+
+  test('says "your GitHub App" before the app has been read', () => {
+    expect(appPossessive(null)).toBe("your GitHub App's");
+  });
+});
+
+describe('readAppOwner', () => {
+  test('reads the name from the server', async () => {
+    const f = async () => json(status());
+    expect(await readAppOwner(f)).toBe("demo-forge-board's");
+  });
+
+  test('falls back to "your GitHub App" when the read fails', async () => {
+    const f = async () => json({}, 500);
+    expect(await readAppOwner(f)).toBe("your GitHub App's");
   });
 });
