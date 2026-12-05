@@ -81,12 +81,28 @@ func (b *board) notePush(c factArrived, at time.Time) {
 func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) bool) {
 	f := c.fact
 	ofClass := func(p pendingFact) bool { return pendingClass(p.fact.Kind) == pendingClass(f.Kind) }
-	rest := slices.DeleteFunc(slices.Clone(b.pending), same)
-	for n := len(slices.DeleteFunc(slices.Clone(rest), func(p pendingFact) bool { return !ofClass(p) })); n >= maxPendingFacts; n-- {
-		i := slices.IndexFunc(rest, ofClass)
-		rest = slices.Delete(rest, i, i+1)
+	kept := 0
+	for _, p := range b.pending {
+		if !same(p) && ofClass(p) {
+			kept++
+		}
 	}
-	b.pending = slices.Concat(rest, []pendingFact{{fact: f, seq: c.seq, at: at}})
+	// Dropping the oldest of the class takes room for the new fact.
+	drop := max(kept-maxPendingFacts+1, 0)
+	next := make([]pendingFact, 0, len(b.pending)+1)
+	for _, p := range b.pending {
+		if same(p) {
+			continue
+		}
+		if drop > 0 && ofClass(p) {
+			drop--
+
+			continue
+		}
+		next = append(next, p)
+	}
+	next = append(next, pendingFact{fact: f, seq: c.seq, at: at})
+	b.pending = next
 }
 
 // compareFactsWith compares the pushes to the repository c read with what c
