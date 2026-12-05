@@ -76,7 +76,7 @@ const isGitHubPost = (v: unknown): v is string => {
   if (typeof v !== 'string') return false;
   try {
     const url = new URL(v);
-    return url.protocol === 'https:' && url.hostname === 'github.com';
+    return url.origin === 'https://github.com';
   } catch {
     return false;
   }
@@ -111,7 +111,7 @@ export async function startManifest(
   if (res.status === 409) {
     return {
       kind: 'failed',
-      message: `This board can't create the app yet: it has no encryption key to keep the app's secrets with, or no public address for GitHub to send you back to. ${NOTHING} Set both in the server's configuration, then try again.`,
+      message: `This board can't create the app yet: it has no encryption key to keep the app's secrets with. ${NOTHING} Set the key in the server's configuration, then try again.`,
     };
   }
   if (res.status === 400) {

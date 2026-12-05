@@ -88,13 +88,32 @@ describe('startManifest', () => {
     expect(body).toEqual({ webhook: false, returnTo: 'settings' });
   });
 
-  test('a postUrl that is not GitHub is not followed', async () => {
+  test.each([
+    'https://evil.example/?state=x',
+    'http://github.com/settings/apps/new',
+    'https://github.com.evil.example/settings/apps/new',
+    'https://github.com@evil.example/settings/apps/new',
+    '//github.com/settings/apps/new',
+    'https://github.com:8443/settings/apps/new',
+    'javascript:alert(1)',
+    '',
+  ])('a postUrl of %p is not followed', async (postUrl) => {
     const result = await startManifest(
       { owner: '', webhook: false },
-      async () =>
-        json({ ...started, postUrl: 'https://evil.example/?state=x' }),
+      async () => json({ ...started, postUrl }),
     );
     expect(result.kind).toBe('failed');
+  });
+
+  test.each([
+    'https://github.com/settings/apps/new?state=abc',
+    'https://github.com/organizations/octo-demo/settings/apps/new?state=abc',
+  ])('a postUrl of %p is followed', async (postUrl) => {
+    const result = await startManifest(
+      { owner: '', webhook: false },
+      async () => json({ ...started, postUrl }),
+    );
+    expect(result.kind).toBe('started');
   });
 
   test('a manifest that is not an object is not posted', async () => {
@@ -105,7 +124,7 @@ describe('startManifest', () => {
     expect(result.kind).toBe('failed');
   });
 
-  test('409 says what the server lacks, and that nothing changed', async () => {
+  test('409 says the encryption key is missing, and that nothing changed', async () => {
     const result = await startManifest(
       { owner: '', webhook: false },
       async () => json({ error: 'x' }, 409),
@@ -113,7 +132,7 @@ describe('startManifest', () => {
     expect(result).toMatchObject({ kind: 'failed' });
     if (result.kind === 'failed') {
       expect(result.message).toMatch(/encryption key/);
-      expect(result.message).toMatch(/public address/);
+      expect(result.message).not.toMatch(/public address/);
       expect(result.message).toMatch(/Nothing was changed on GitHub/);
     }
   });
