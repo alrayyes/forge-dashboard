@@ -17,7 +17,7 @@
   "web/src/lib/features/filters/persistence.ts": 1,
   "web/src/lib/features/forge-health/earlier-data-notice.component.ts": 15,
   "web/src/lib/features/forge-health/forge-health-bar.component.ts": 12,
-  "web/src/lib/features/forge-health/ForgeHealth.svelte": 2,
+  "web/src/lib/features/forge-health/ForgeHealth.svelte": 1,
   "web/src/lib/features/forge-health/rate-limit-banner.component.ts": 4,
   "web/src/lib/features/forge-health/rate-limit-banner.ts": 1,
   "web/src/lib/features/forge-health/unreachable-banner.component.ts": 25,
