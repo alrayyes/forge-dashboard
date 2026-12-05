@@ -408,12 +408,15 @@ Webhooks can also refresh single repositories later, so some rows can be newer.
 The age on an unreachable forge's rows is worked out the same way.
 
 After a restart the age is whichever is newer of two times: the newest fetch
-time among the saved rows, and the time of the forge's last full read, which is
-saved on every refresh that read the forge in full, even when no row changed. On
-a quiet account the second is the recent one, so the page doesn't say "48
-minutes ago" over a read that finished seconds before the shutdown. Each row
-keeps its own fetch time, so a repository that last changed an hour ago is still
-not shown as newer than that.
+time among the saved rows, and the time of the forge's last full read. That time
+is saved on every refresh that read the forge in full, even when no row changed.
+A refresh that held the old rows (a 5xx, a missed deadline, a spent rate-limit
+budget) or could not read every repository leaves it as it was. It is the time
+the pass finished, which can be up to a deadline later than the read itself, the
+same as a row's fetch time. On a quiet account the second is the recent one, so
+the page doesn't say "48 minutes ago" over a read that finished seconds before
+the shutdown. Each row keeps its own fetch time, so a repository that last
+changed an hour ago is still not shown as newer than that.
 
 After a restart the saved rows carry `cause: "starting"` (the same fact as
 `starting`) and the page reads "Starting up". A first fetch that hits its

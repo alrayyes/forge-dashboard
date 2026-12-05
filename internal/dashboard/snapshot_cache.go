@@ -114,8 +114,9 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 //
 // A repo that did not change keeps the fetch time it was stored with, so its
 // rows never look newer than they are. The forge's own time of its last full
-// read is stored on every pass, so after a restart the forge's age is that, not
-// the age of the last change.
+// read is stored on every pass that made one, so after a restart the forge's
+// age is that, not the age of the last change. A pass that held the old rows, or
+// could not read every repo, leaves the stored time as it was.
 func (a *Aggregator) saveSnapshot(ctx context.Context, snap Snapshot) {
 	if a.snapCache == nil || a.retired.Load() {
 		return
@@ -128,13 +129,21 @@ func (a *Aggregator) saveSnapshot(ctx context.Context, snap Snapshot) {
 		changed, removed := a.savedDiff(h.Forge, rows)
 		// Written even with no row to change: the forge's last full read is a
 		// fact the rows of a quiet account do not carry.
-		if err := a.snapCache.SaveSnapshotChanges(ctx, h.Forge, a.credentialFor(h.Forge), changed, removed, snap.GeneratedAt); err != nil {
+		if err := a.snapCache.SaveSnapshotChanges(ctx, h.Forge, a.credentialFor(h.Forge), changed, removed, a.fullReadOf(h.Forge)); err != nil {
 			slog.Warn("could not save the snapshot", "forge", h.Forge, "error", err)
 
 			continue
 		}
 		a.rememberSaved(h.Forge, rows)
 	}
+}
+
+// fullReadOf is when forge was last read in full, zero if it has not been.
+func (a *Aggregator) fullReadOf(forge Forge) time.Time {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	return a.fullRead[forge]
 }
 
 // rememberSaved notes the payload stored for each of forge's repos, replacing

@@ -300,7 +300,8 @@ func (s *Store) LoadETag(ctx context.Context, forge, credential, url, accept str
 // SaveSnapshotChanges writes the repos in changed, replacing a stored row of
 // the same name, and deletes the ones named in removed. Every other row stored
 // for forge under credential is left alone, so an unchanged repo costs no write.
-// It always stores readAt, the time of the forge's last full read: one small row.
+// It stores readAt, the time of the forge's last full read, on every call: one
+// small row. A zero readAt leaves the stored time as it was.
 func (s *Store) SaveSnapshotChanges(ctx context.Context, forge dashboard.Forge, credential string, changed []dashboard.CachedRepo, removed []string, readAt time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -321,11 +322,13 @@ func (s *Store) SaveSnapshotChanges(ctx context.Context, forge dashboard.Forge, 
 			return fmt.Errorf("settings: save snapshot repo: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO snapshot_reads (forge, credential, read_at) VALUES (?, ?, ?)
-		 ON CONFLICT (forge, credential) DO UPDATE SET read_at = excluded.read_at`,
-		string(forge), credential, readAt.UTC()); err != nil {
-		return fmt.Errorf("settings: save snapshot read time: %w", err)
+	if !readAt.IsZero() {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO snapshot_reads (forge, credential, read_at) VALUES (?, ?, ?)
+			 ON CONFLICT (forge, credential) DO UPDATE SET read_at = excluded.read_at`,
+			string(forge), credential, readAt.UTC()); err != nil {
+			return fmt.Errorf("settings: save snapshot read time: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("settings: commit snapshot save: %w", err)

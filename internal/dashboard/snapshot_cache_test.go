@@ -47,7 +47,9 @@ func (m *memSnapshotCache) SaveSnapshotChanges(_ context.Context, forge dashboar
 		m.readAt = map[string]time.Time{}
 	}
 	key := string(forge) + "|" + credential
-	m.readAt[key] = readAt
+	if !readAt.IsZero() {
+		m.readAt[key] = readAt
+	}
 	var kept []dashboard.CachedRepo
 	for _, r := range m.rows[key] {
 		if !slices.Contains(removed, r.Repo) && !slices.ContainsFunc(changed, func(c dashboard.CachedRepo) bool { return c.Repo == r.Repo }) {

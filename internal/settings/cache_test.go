@@ -120,6 +120,20 @@ func TestStore_SnapshotRead_AdvancesWithNothingElseToSave(t *testing.T) {
 	assert.True(t, got.Equal(later), "got %s", got)
 }
 
+func TestStore_SnapshotRead_AZeroTimeLeavesTheStoredOne(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	first := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+
+	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c1", nil, nil, first))
+	require.NoError(t, store.SaveSnapshotChanges(ctx, dashboard.ForgeGitHub, "c1", nil, nil, time.Time{}))
+
+	got, err := store.LoadSnapshotRead(ctx, dashboard.ForgeGitHub, "c1")
+	require.NoError(t, err)
+	assert.True(t, got.Equal(first), "got %s", got)
+}
+
 func TestStore_HookChecks_RoundTripAndReplace(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
