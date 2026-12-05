@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { routeImage } from './proxied-image';
@@ -59,14 +60,16 @@ async function open(page: Page, width: number, scheme: 'light' | 'dark') {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: PRS,
-        issues: [],
-        openIssueCount: 0,
-        navCounts: navCountsFor(PRS, 0),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: PRS,
+          issues: [],
+          openIssueCount: 0,
+          navCounts: navCountsFor(PRS, 0),
+        }),
+      ),
     }),
   );
   await page.goto('/bots.html');

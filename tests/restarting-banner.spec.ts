@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import {
   closeStream,
   installFakeStream,
@@ -18,7 +19,7 @@ async function open(page: Page, state = { failing: false }) {
     state.failing
       ? route.fulfill({ status: 503, body: 'restarting' })
       : route.fulfill({
-          json: {
+          json: dashboardBody({
             readIntervalSeconds: 1,
             generatedAt: new Date().toISOString(),
             forges: [forgeHealth('github')],
@@ -26,7 +27,7 @@ async function open(page: Page, state = { failing: false }) {
             issues: [],
             repos: [],
             hiddenDrafts: 0,
-          },
+          }),
         }),
   );
   await page.goto('/pull-requests.html');

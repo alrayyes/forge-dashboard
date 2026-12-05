@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { choicesOf, pickedValues, pickOnly } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -40,12 +41,13 @@ function pr(number: number, author: string, title = `Pull request ${number}`) {
 const ONE = [pr(1, 'alrayyes')];
 const TWO = [...ONE, pr(2, 'claude')];
 
-const snapshot = (prs: unknown[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: prs,
-  issues: [],
-});
+const snapshot = (prs: unknown[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: prs,
+    issues: [],
+  });
 
 async function open(page: Page, initial: unknown[] = ONE) {
   await page.addInitScript(() => {

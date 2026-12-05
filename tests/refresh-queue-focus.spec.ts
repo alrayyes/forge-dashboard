@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -55,13 +56,15 @@ function gate() {
 }
 
 const snapshot = (queued: unknown = null) =>
-  JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    forges: [limited],
-    pullRequests: [{ ...pr, queued }],
-    issues: [],
-    queuedActions: queued ? [queued] : [],
-  });
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [limited],
+      pullRequests: [{ ...pr, queued }],
+      issues: [],
+      queuedActions: queued ? [queued] : [],
+    }),
+  );
 
 test.describe('Refresh now keeps focus (#3289)', () => {
   for (const retryAfter of [undefined, 2]) {

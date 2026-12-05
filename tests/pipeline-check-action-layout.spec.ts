@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { checkLinkName } from './check-link-name-helper';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -35,28 +36,30 @@ async function open(page: Page, holdLog?: Promise<void>) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/forge-dashboard',
-            number: 42,
-            title: 'Add structured logging',
-            url: 'https://example.com/42',
-            author: 'ryankes',
-            draft: false,
-            ci: 'failure',
-            labels: [],
-            createdAt: now,
-            updatedAt: now,
-            mergeStatus: 'mergeable',
-            behind: false,
-          },
-        ],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/forge-dashboard',
+              number: 42,
+              title: 'Add structured logging',
+              url: 'https://example.com/42',
+              author: 'ryankes',
+              draft: false,
+              ci: 'failure',
+              labels: [],
+              createdAt: now,
+              updatedAt: now,
+              mergeStatus: 'mergeable',
+              behind: false,
+            },
+          ],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/checks/log*', async (route: Route) => {

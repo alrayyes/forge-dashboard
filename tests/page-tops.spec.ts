@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -51,16 +52,18 @@ async function serve(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: Object.entries(repoCounts).map(([forge, repoCount]) =>
-          forgeHealth(forge as Forge, { repoCount }),
-        ),
-        pullRequests,
-        issues,
-        openIssueCount: issues.length,
-        navCounts: navCountsFor(pullRequests, issues.length),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: Object.entries(repoCounts).map(([forge, repoCount]) =>
+            forgeHealth(forge as Forge, { repoCount }),
+          ),
+          pullRequests,
+          issues,
+          openIssueCount: issues.length,
+          navCounts: navCountsFor(pullRequests, issues.length),
+        }),
+      ),
     });
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', answer);
@@ -116,19 +119,21 @@ test.describe('the banners sit above the filter bar (#1325)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              reachable: false,
-              errorKind: 'unreachable',
-              staleSince: new Date(Date.now() - 5 * 60_000).toISOString(),
-            }),
-          ],
-          pullRequests: [makePR(1)],
-          issues: [],
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                reachable: false,
+                errorKind: 'unreachable',
+                staleSince: new Date(Date.now() - 5 * 60_000).toISOString(),
+              }),
+            ],
+            pullRequests: [makePR(1)],
+            issues: [],
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       });
     await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
     await page.route('**/api/v1/dashboard*', answer);

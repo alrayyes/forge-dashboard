@@ -58,7 +58,7 @@ func (r *githubAppRuntime) Current() api.GitHubAppInUse {
 
 	return api.GitHubAppInUse{
 		Configured: cur.ID != 0, Source: cur.Source, ID: cur.ID, ClientID: cur.ClientID, Slug: cur.Slug,
-		Server: api.ServerGitHubApp{ID: r.server.ID, ClientID: r.server.ClientID, Slug: r.server.Slug},
+		Server: api.ServerGitHubApp{ID: r.server.ID, ClientID: r.server.ClientID, Slug: r.server.Slug, PrivateKeyPEM: string(r.server.PrivateKeyPEM)},
 	}
 }
 

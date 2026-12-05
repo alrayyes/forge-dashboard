@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -35,16 +36,18 @@ function mockExhausted(page: Page, resetsAt: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: NOW.toISOString(),
-        forges: [
-          forgeHealth('github', {
-            restBudget: rateLimit(5000, 0, resetsAt),
-          }),
-        ],
-        pullRequests: [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: NOW.toISOString(),
+          forges: [
+            forgeHealth('github', {
+              restBudget: rateLimit(5000, 0, resetsAt),
+            }),
+          ],
+          pullRequests: [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }

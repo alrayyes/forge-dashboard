@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { linkedSetupFacts } from './fixtures';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -193,12 +194,14 @@ test.describe('the Branches filter follows the account (#1620)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr(1), pr(2)],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr(1), pr(2)],
+            issues: [],
+          }),
+        ),
       }),
     );
     await other.goto('/pull-requests.html');

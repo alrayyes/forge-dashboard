@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -75,12 +76,13 @@ const issue = (
 // Issue 5 links pull request 1, which closes issue 7; issue 7 links pull
 // request 4, which closes issue 8. That is the four pop-ups of a chain. Issue 9
 // is the only one ryankes filed, so a filter on someone-else leaves it out.
-const snapshot = (issues: unknown[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: [pullRequest(1, [closing(7)]), pullRequest(4, [closing(8)])],
-  issues,
-});
+const snapshot = (issues: unknown[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: [pullRequest(1, [closing(7)]), pullRequest(4, [closing(8)])],
+    issues,
+  });
 const everyIssue = () => [
   issue(5, [linked(1)]),
   issue(6),

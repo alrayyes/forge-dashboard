@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -36,15 +37,17 @@ async function open(
   hidden = 0,
 ) {
   const snapshot = () =>
-    JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github')],
-      pullRequests: rows,
-      issues: [],
-      repos: [],
-      hiddenDrafts: 0,
-      hiddenPullRequests: hidden,
-    });
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: rows,
+        issues: [],
+        repos: [],
+        hiddenDrafts: 0,
+        hiddenPullRequests: hidden,
+      }),
+    );
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/, (r: Route) =>
     r.fulfill({

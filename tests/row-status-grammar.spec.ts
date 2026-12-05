@@ -5,6 +5,7 @@ import {
   kindFor,
   statusFor,
 } from './allowed-actions-stand-in';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -43,7 +44,7 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
 }
 
 function snapshot(prs: MockPR[]) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github'), forgeHealth('forgejo')],
     pullRequests: prs.map((pr) => ({
@@ -54,7 +55,7 @@ function snapshot(prs: MockPR[]) {
     })),
     issues: [],
     openIssueCount: 0,
-  };
+  });
 }
 
 async function open(page: Page, prs: MockPR[], url = '/pull-requests.html') {
