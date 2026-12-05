@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.6.0](https://github.com/alrayyes/forge-dashboard/compare/v13.5.0...v13.6.0) (2026-12-05)
+
+
+### Features
+
+* **web:** leave a field off the rows when the filters have settled it ([#5880](https://github.com/alrayyes/forge-dashboard/issues/5880)) ([2cbea8b](https://github.com/alrayyes/forge-dashboard/commit/2cbea8b92a8ed6ef20902439c6cc4598158a4229))
+
 ## [13.5.0](https://github.com/alrayyes/forge-dashboard/compare/v13.4.0...v13.5.0) (2026-12-05)
 
 
