@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // A check whose conclusion the page was not written for is shown as unknown,
@@ -56,20 +57,22 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 0,
-          passed: 0,
-          running: 0,
-          unknown: 1,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 1,
-        },
-        branches: [ROW],
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 0,
+            passed: 0,
+            running: 0,
+            unknown: 1,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 1,
+          },
+          branches: [ROW],
+        }),
+      ),
     }),
   );
   await serveChecks(page, () => JOBS as CheckRow[]);

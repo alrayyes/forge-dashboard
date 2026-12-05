@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
 
@@ -305,19 +306,21 @@ test(`Main branches pills have no axe violations in both themes`, async ({
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            counts: {
-              failed: 3,
-              passed: 4,
-              running: 1,
-              cancelled: 1,
-              awaitingApproval: 0,
-              none: 1,
-              total: BRANCHES.length,
-            },
-            branches: BRANCHES,
-          }),
+          body: JSON.stringify(
+            mainBranchesBody({
+              generatedAt: new Date().toISOString(),
+              counts: {
+                failed: 3,
+                passed: 4,
+                running: 1,
+                cancelled: 1,
+                awaitingApproval: 0,
+                none: 1,
+                total: BRANCHES.length,
+              },
+              branches: BRANCHES,
+            }),
+          ),
         }),
       );
 

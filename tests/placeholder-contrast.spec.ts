@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The hint text in the Issues "hide title regex" field and the Branches search
@@ -79,39 +80,41 @@ for (const scheme of ['light', 'dark'] as const) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          counts: {
-            failed: 0,
-            passed: 1,
-            running: 0,
-            cancelled: 0,
-            awaitingApproval: 0,
-            none: 0,
-            total: 1,
-          },
-          branches: [
-            {
-              forge: 'github',
-              fullName: 'acme/auth-service',
-              url: 'https://example.com/acme/auth-service',
-              branch: 'main',
-              status: 'passed',
-              commit: {
-                sha: 'd98f3c2',
-                subject: 'fix: change',
-                author: 'sre-dev',
-                committedAt: new Date().toISOString(),
-              },
-              failingJobs: [],
-              finishedAt: null,
-              durationSeconds: null,
-              runUrl: 'https://example.com/acme/auth-service/actions/runs/1',
-              checks: { passed: 2, running: 0, waiting: 0, failed: 0 },
-              staleSince: null,
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: new Date().toISOString(),
+            counts: {
+              failed: 0,
+              passed: 1,
+              running: 0,
+              cancelled: 0,
+              awaitingApproval: 0,
+              none: 0,
+              total: 1,
             },
-          ],
-        }),
+            branches: [
+              {
+                forge: 'github',
+                fullName: 'acme/auth-service',
+                url: 'https://example.com/acme/auth-service',
+                branch: 'main',
+                status: 'passed',
+                commit: {
+                  sha: 'd98f3c2',
+                  subject: 'fix: change',
+                  author: 'sre-dev',
+                  committedAt: new Date().toISOString(),
+                },
+                failingJobs: [],
+                finishedAt: null,
+                durationSeconds: null,
+                runUrl: 'https://example.com/acme/auth-service/actions/runs/1',
+                checks: { passed: 2, running: 0, waiting: 0, failed: 0 },
+                staleSince: null,
+              },
+            ],
+          }),
+        ),
       }),
     );
     await page.goto('/');

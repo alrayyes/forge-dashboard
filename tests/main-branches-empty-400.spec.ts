@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The Branches empty states ("No repositories are tracked yet." and "Nothing
@@ -64,11 +65,13 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {},
-        branches: tracked ? [branch('acme/a')] : [],
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {},
+          branches: tracked ? [branch('acme/a')] : [],
+        }),
+      ),
     }),
   );
   await page.goto('/');
