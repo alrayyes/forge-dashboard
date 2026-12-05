@@ -251,6 +251,23 @@ export const APP_FIELDS: readonly AppField[] = [
   'privateKey',
 ];
 
+// The names the form shows, for the API's field names.
+const LABELS: Record<AppField, string> = {
+  appId: 'App ID',
+  clientId: 'Client ID',
+  clientSecret: 'Client secret',
+  privateKey: 'Private key',
+};
+
+// A server message may name a field by its API name; the page says it by its
+// label.
+function labelled(message: string): string {
+  return message.replace(
+    /\b(appId|clientId|clientSecret|privateKey)\b/g,
+    (name) => LABELS[name as AppField],
+  );
+}
+
 const isField = (v: unknown): v is AppField =>
   APP_FIELDS.includes(v as AppField);
 
@@ -359,7 +376,9 @@ export async function saveGitHubApp(
     return {
       kind: 'invalid',
       field: isObject(body) && isField(body.field) ? body.field : null,
-      message: message || `The server did not accept these details. ${NOTHING}`,
+      message:
+        labelled(message) ||
+        `The server did not accept these details. ${NOTHING}`,
     };
   }
   if (res?.status === 409) {

@@ -281,6 +281,38 @@ test('a lost or failed save says it may already be in effect', async () => {
   await expect.element(screen.getByRole('alert')).toHaveFocus();
 });
 
+test('the secrets are not offered to a password manager', async () => {
+  server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(field(screen, 'Client secret'))
+    .toHaveAttribute('autocomplete', 'new-password');
+  await expect
+    .element(field(screen, 'Private key'))
+    .toHaveAttribute('autocomplete', 'new-password');
+});
+
+test('a failed save that may have applied forgets the secrets, a refusal keeps them', async () => {
+  server(status({ app: null }), { status: 500, body: { error: 'x' } });
+  const lost = await render(GitHubAppCard, {});
+  await fill(lost);
+  await button(lost, 'Save GitHub App').click();
+  await expect.element(lost.getByRole('alert')).toBeVisible();
+  await expect.element(field(lost, 'Client secret')).toHaveValue('');
+  await expect.element(field(lost, 'Private key')).toHaveValue('');
+  await expect.element(field(lost, 'App ID')).toHaveValue('42');
+  await lost.unmount();
+
+  server(status({ app: null }), { status: 502, body: { error: 'x' } });
+  const refused = await render(GitHubAppCard, {});
+  await fill(refused);
+  await button(refused, 'Save GitHub App').click();
+  await expect.element(refused.getByRole('alert')).toBeVisible();
+  await expect.element(field(refused, 'Client secret')).toHaveValue('shh');
+  await expect.element(field(refused, 'Private key')).toHaveValue(PEM);
+});
+
 test('GitHub being unreachable says nothing was saved', async () => {
   server(status({ app: null }), { status: 502, body: { error: 'x' } });
   const screen = await render(GitHubAppCard, {});

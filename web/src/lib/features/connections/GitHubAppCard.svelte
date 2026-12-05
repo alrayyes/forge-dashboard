@@ -151,6 +151,12 @@
       return;
     }
     formError = result.message;
+    // The app may be in effect already, so the secrets have no business
+    // staying in the page. A refusal keeps them, so they can be corrected.
+    if (result.kind === "failed" && result.applied) {
+      fields.clientSecret = "";
+      fields.privateKey = "";
+    }
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -223,7 +229,7 @@
         id={`github-app-${name}`}
         class="masked"
         rows="4"
-        autocomplete="off"
+        autocomplete="new-password"
         autocapitalize="off"
         spellcheck="false"
         aria-invalid={fieldErrors[name] ? "true" : undefined}
@@ -237,7 +243,7 @@
         id={`github-app-${name}`}
         type={kind}
         inputmode={name === "appId" ? "numeric" : undefined}
-        autocomplete="off"
+        autocomplete={kind === "password" ? "new-password" : "off"}
         autocapitalize="off"
         spellcheck="false"
         aria-invalid={fieldErrors[name] ? "true" : undefined}

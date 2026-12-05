@@ -408,6 +408,25 @@ describe('saveGitHubApp', () => {
     });
   });
 
+  test('a 400 shows the form labels, not the API names', async () => {
+    const r = await saveGitHubApp(fields, async () =>
+      json(
+        {
+          error:
+            'privateKey is not a private key; check appId, clientId and clientSecret',
+          field: 'privateKey',
+        },
+        400,
+      ),
+    );
+    expect(r).toEqual({
+      kind: 'invalid',
+      field: 'privateKey',
+      message:
+        'Private key is not a private key; check App ID, Client ID and Client secret',
+    });
+  });
+
   test('a 400 for a field this page does not have is a form-wide message', async () => {
     const r = await saveGitHubApp(fields, async () =>
       json({ error: 'nope', field: 'webhook' }, 400),
