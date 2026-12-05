@@ -1,5 +1,17 @@
 # Changelog
 
+## [13.10.0](https://github.com/alrayyes/forge-dashboard/compare/v13.9.0...v13.10.0) (2026-12-05)
+
+
+### Features
+
+* **api:** send each forge's short label with its capabilities ([#5939](https://github.com/alrayyes/forge-dashboard/issues/5939)) ([d220a77](https://github.com/alrayyes/forge-dashboard/commit/d220a7750fb12a0e528a5093a53ac6630fd44bf1))
+
+
+### Bug Fixes
+
+* **api:** log refused images quietly and let the browser cache the refusal ([#5940](https://github.com/alrayyes/forge-dashboard/issues/5940)) ([80c0fee](https://github.com/alrayyes/forge-dashboard/commit/80c0fee3a580632d84ec4f1a9d871c162bbafedc)), closes [#5934](https://github.com/alrayyes/forge-dashboard/issues/5934)
+
 ## [13.9.0](https://github.com/alrayyes/forge-dashboard/compare/v13.8.0...v13.9.0) (2026-12-05)
 
 
