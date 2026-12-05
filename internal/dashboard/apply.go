@@ -65,6 +65,9 @@ type board struct {
 	held []heldFact
 	// pushes is the pushes waiting to be compared with a later read.
 	pushes []pendingPush
+	// compared is the push last compared for each branch, so a late or repeated
+	// delivery of it is not compared again.
+	compared []pendingPush
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck

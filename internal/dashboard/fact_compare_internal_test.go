@@ -192,3 +192,64 @@ func TestApply_APushIsNotComparedWithAForksHeadBranch(t *testing.T) {
 	require.Len(t, eff.compared, 1, "only the pull request from a branch of the repository")
 	assert.Equal(t, 1, eff.compared[0].Number)
 }
+
+// Whatever order and however often a branch's pushes arrive, the board and
+// what a read compares are those of one delivery of each in order.
+func TestApply_PushDeliveriesInAnyOrderAndRepeatCompareAsOnceInOrder(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	read := completeRead(7, func(r *Result) { r.PullRequests[0].HeadSHA = factOtherSHA })
+
+	run := func(arrives []Fact, readAfter int) ([]Comparison, board) {
+		b := factBoard()
+		var got []Comparison
+		for i, f := range arrives {
+			if i == readAfter {
+				var eff effects
+				b, eff = apply(b, read, applyNow)
+				got = append(got, eff.compared...)
+			}
+			b, _ = apply(b, factArrived{fact: f, seq: uint64(5 + i)}, applyNow)
+		}
+		if readAfter >= len(arrives) {
+			var eff effects
+			b, eff = apply(b, completeRead(99, func(r *Result) { r.PullRequests[0].HeadSHA = factOtherSHA }), applyNow)
+			got = append(got, eff.compared...)
+		}
+
+		return got, b
+	}
+	want, wantBoard := run([]Fact{first, second}, 2)
+	require.Len(t, want, 1)
+	require.False(t, want[0].Differs)
+
+	for name, tc := range map[string]struct {
+		arrives []Fact
+		readAt  int
+	}{
+		"reversed":                   {[]Fact{second, first}, 2},
+		"repeated":                   {[]Fact{first, second, second, first}, 4},
+		"older replayed after read":  {[]Fact{first, second, first}, 3},
+		"newer replayed after read":  {[]Fact{second, second}, 2},
+		"older arrives after a read": {[]Fact{second, first}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, b := run(tc.arrives, tc.readAt)
+
+			assert.Equal(t, want, got)
+			assert.Equal(t, wantBoard.snap, b.snap)
+			assert.Empty(t, b.pushes)
+		})
+	}
+}
+
+func TestApply_AReplayedPushKeepsItsFirstArrival(t *testing.T) {
+	f := push("feature", factSHA, "base")
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: f, seq: 5}, applyNow)
+	b, _ = apply(b, factArrived{fact: f, seq: 6}, applyNow.Add(time.Minute))
+
+	require.Len(t, b.pushes, 1)
+	assert.Equal(t, uint64(5), b.pushes[0].seq)
+	assert.Equal(t, applyNow, b.pushes[0].at)
+}

@@ -53,7 +53,10 @@ func (b *board) notePush(c factArrived, at time.Time) {
 	same := func(p pendingPush) bool {
 		return p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
 	}
-	if i := slices.IndexFunc(b.pushes, same); i >= 0 && sameCommit(b.pushes[i].fact.Previous, f.Commit) {
+	if i := slices.IndexFunc(b.pushes, same); i >= 0 && (sameCommit(b.pushes[i].fact.Previous, f.Commit) || b.pushes[i].fact == f) {
+		return
+	}
+	if b.alreadyCompared(f, at) {
 		return
 	}
 	pushes := slices.DeleteFunc(slices.Clone(b.pushes), same)
@@ -111,6 +114,7 @@ func (b *board) comparePushes(at time.Time, answer func(pendingPush) (pushAnswer
 			return false
 		}
 		out = append(out, p.compare(a.prs, a.mains)...)
+		b.rememberCompared(p)
 
 		return true
 	})
