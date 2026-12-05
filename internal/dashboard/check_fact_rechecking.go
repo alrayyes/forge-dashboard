@@ -74,6 +74,8 @@ func (b *board) settleRechecking(at time.Time) {
 	for i := range next {
 		_, next[i].Rechecking = b.rechecking[pullRequestKey(next[i].Forge, next[i].Repo, next[i].Number)]
 	}
+	// A stack's counts are only as reliable as every member's, so they follow.
+	b.stacks = b.stacks.Annotate(next)
 	b.snap.PullRequests = next
 }
 

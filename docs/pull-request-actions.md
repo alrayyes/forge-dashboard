@@ -233,6 +233,17 @@ under the title, the chip is short, and the title is what gets cut. The server
 works out stacks from the branches (`stack`, `stackedOn` and `stackChildren` on
 each pull request).
 
+`stack` also says what the stack is as a whole, and says it the same on every
+member. `id`, `members` (the open pull requests, bottom to top) and `state` (the
+worst CI state among them) are always there, since a stack that exists always
+has them. `checks` (their counts added up) is optional: it is left out while
+any member's counts aren't reliable yet, a recheck included. `total` and
+`merged` are optional too and count the pull requests that merged out of the
+stack while a child stayed open. The server
+keeps that in memory only, from merges it saw, so after a restart, or when
+nothing is known to have merged, both are absent and a client says how many are
+open. Neither is ever sent alone.
+
 On Forgejo, while a run that is still going has jobs the counts leave out (it
 has none yet, or no status points at it), the server sets `checksIncomplete` on
 the pull request. The CI pill on the row, the pop-up header and the Bots page

@@ -112,9 +112,13 @@ func TestAggregator_EverythingALateReadDoesToTheSnapshot(t *testing.T) {
 		pr.ClosesIssues, pr.MentionsIssues, pr.RefsIssues = []dashboard.IssueRef{}, []dashboard.IssueRef{}, []dashboard.IssueRef{}
 		pr.StackChildren = []int{}
 	}
-	bottom.Stack = &dashboard.StackPosition{Position: 1, Size: 2}
+	shape := dashboard.StackPosition{Size: 2, ID: "forgejo:o/r#11", Members: []int{11, 12}, State: dashboard.CINone, Checks: &dashboard.CheckCounts{}}
+	bottom.Stack = &shape
+	bottom.Stack.Position = 1
 	bottom.StackChildren = []int{12}
-	top.Stack = &dashboard.StackPosition{Position: 2, Size: 2}
+	topShape := shape
+	top.Stack = &topShape
+	top.Stack.Position = 2
 	top.StackedOn = &dashboard.StackRef{Number: 11}
 	require.Len(t, pending.PullRequests, 2)
 	for _, pr := range pending.PullRequests {

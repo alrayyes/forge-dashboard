@@ -51,7 +51,13 @@ func TestDashboard_StackedPullRequestsSaySoInTheResponse(t *testing.T) {
 		pr := p.(map[string]any)
 		byNumber[pr["number"].(float64)] = pr
 	}
-	assert.Equal(t, map[string]any{"position": float64(2), "size": float64(2)}, byNumber[2]["stack"])
+	stack := byNumber[2]["stack"].(map[string]any)
+	assert.InDelta(t, 2, stack["position"], 0)
+	assert.InDelta(t, 2, stack["size"], 0)
+	assert.Equal(t, []any{float64(1), float64(2)}, stack["members"])
+	assert.Equal(t, byNumber[1]["stack"].(map[string]any)["id"], stack["id"], "one id for the whole stack")
+	assert.NotContains(t, stack, "total", "absent, never zero or null, where unknown")
+	assert.NotContains(t, stack, "merged")
 	assert.Equal(t, map[string]any{"number": float64(1), "url": "https://github.com/alrayyes/a/pull/1"}, byNumber[2]["stackedOn"])
 	assert.Equal(t, []any{float64(2)}, byNumber[1]["stackChildren"])
 	assert.Nil(t, byNumber[3]["stack"], "an unrelated pull request has none, as null")

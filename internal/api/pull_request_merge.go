@@ -60,7 +60,7 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		deps.Service.MarkSettled(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+		deps.Service.MarkMerged(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
 		if !req.DeleteBranch {
 			w.WriteHeader(http.StatusNoContent)
 

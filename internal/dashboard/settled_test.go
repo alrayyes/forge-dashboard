@@ -173,7 +173,7 @@ func TestAggregator_Stacks(t *testing.T) {
 		for _, pr := range agg.Get().PullRequests {
 			got[pr.Number] = pr
 		}
-		assert.Equal(t, &dashboard.StackPosition{Position: 2, Size: 2}, got[2].Stack)
+		assert.Equal(t, [2]int{2, 2}, [2]int{got[2].Stack.Position, got[2].Stack.Size})
 	})
 
 	t.Run("a scoped refresh marks them too", func(t *testing.T) {

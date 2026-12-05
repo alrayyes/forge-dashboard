@@ -47,9 +47,9 @@ func TestAnnotateStacks(t *testing.T) {
 		dashboard.AnnotateStacks(prs)
 		got := byNumber(prs)
 
-		assert.Equal(t, &dashboard.StackPosition{Position: 1, Size: 3}, got[1].Stack)
-		assert.Equal(t, &dashboard.StackPosition{Position: 2, Size: 3}, got[2].Stack)
-		assert.Equal(t, &dashboard.StackPosition{Position: 3, Size: 3}, got[3].Stack)
+		assert.Equal(t, [2]int{1, 3}, [2]int{got[1].Stack.Position, got[1].Stack.Size})
+		assert.Equal(t, [2]int{2, 3}, [2]int{got[2].Stack.Position, got[2].Stack.Size})
+		assert.Equal(t, [2]int{3, 3}, [2]int{got[3].Stack.Position, got[3].Stack.Size})
 		assert.Nil(t, got[1].StackedOn)
 		require.NotNil(t, got[2].StackedOn)
 		assert.Equal(t, 1, got[2].StackedOn.Number)
@@ -85,8 +85,8 @@ func TestAnnotateStacks(t *testing.T) {
 		got := byNumber(prs)
 
 		assert.Equal(t, []int{2, 3}, got[1].StackChildren, "sorted by number")
-		assert.Equal(t, &dashboard.StackPosition{Position: 2, Size: 3}, got[2].Stack)
-		assert.Equal(t, &dashboard.StackPosition{Position: 2, Size: 3}, got[3].Stack)
+		assert.Equal(t, [2]int{2, 3}, [2]int{got[2].Stack.Position, got[2].Stack.Size})
+		assert.Equal(t, [2]int{2, 3}, [2]int{got[3].Stack.Position, got[3].Stack.Size})
 	})
 
 	t.Run("a fork is never stacked, nor a parent to a stack", func(t *testing.T) {

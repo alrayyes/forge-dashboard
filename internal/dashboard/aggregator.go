@@ -320,8 +320,18 @@ func settledKey(forge Forge, repo string, number int) string {
 // lists it as open. The server knows the action worked, so it decides what is
 // listed instead of leaving every client to wait for the forge to catch up.
 func (a *Aggregator) MarkSettled(forge Forge, repo string, number int) {
+	a.markRemoved(forge, repo, number, false)
+}
+
+// MarkMerged is MarkSettled for a merge, so a stack the pull request was in
+// counts it as merged.
+func (a *Aggregator) MarkMerged(forge Forge, repo string, number int) {
+	a.markRemoved(forge, repo, number, true)
+}
+
+func (a *Aggregator) markRemoved(forge Forge, repo string, number int, merged bool) {
 	a.mu.Lock()
-	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, seq: a.currentSeq()}, time.Now())
+	next, _ := apply(a.board, removal{forge: forge, repo: repo, number: number, merged: merged, seq: a.currentSeq()}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -1840,7 +1850,7 @@ func (b board) keepNewerScopedRepos(snap, current Snapshot, seq uint64, gone fun
 	for key := range newer {
 		snap.Forges, _ = clearMarkWhenFresh(snap.Forges, snap.Repos, key.forge)
 	}
-	AnnotateStacks(snap.PullRequests)
+	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
