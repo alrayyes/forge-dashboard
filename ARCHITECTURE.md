@@ -56,9 +56,17 @@ One Go binary serves all of it. `web/` builds to static files that
   The release compared last per repository is kept a day, so GitHub's
   second delivery of one publish, or an older release, isn't counted again;
   a copy after that day is compared as new.
-  Not proven, so not shown. Pushes, releases and conversation facts each keep
-  at most a thousand pending, so a burst of one never evicts another.
-  Advisory, branch rule and repository deliveries reach their rows but state
+  A GitHub Dependabot alert states its number, when it changed and, when just
+  opened, its severity. One statement per alert is remembered, the later time
+  winning, and compared with the next complete read: at least one open
+  advisory, the worst no milder than the alert
+  (`internal/dashboard/fact_advisory.go`). A closed alert is remembered only
+  to order a late opening, and compares nothing; a read with no advisories, or
+  only a partial none, says nothing to compare. The statement compared last per
+  alert is kept a day so a redelivery isn't counted again.
+  Not proven, so not shown. Pushes, releases, advisory alerts and conversation
+  facts each keep at most a thousand pending, so a burst of one never evicts
+  another. Branch rule and repository deliveries reach their rows but state
   nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge

@@ -154,6 +154,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.notePush(c, at)
 	b.noteConversation(c, at)
 	b.noteRelease(c, at)
+	b.noteAdvisory(c, at)
 
 	var eff effects
 	switch f.Kind {

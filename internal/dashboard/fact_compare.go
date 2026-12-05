@@ -15,15 +15,15 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class, pushes, releases and
-// conversation facts (reviews and comments) apiece, so a burst of one never
+// maxPendingFacts bounds what is remembered of each class, pushes, releases,
+// advisory alerts and conversation facts (reviews and comments) apiece, so a burst of one never
 // evicts another. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease:
+	case FactPush, FactRelease, FactAdvisory:
 		return kind
 	default:
 		return FactComment
@@ -143,6 +143,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 			b.rememberCompared(p, at)
 		case p.fact.Kind == FactRelease && len(compared) > 0:
 			b.rememberComparedRelease(p, at)
+		case p.fact.Kind == FactAdvisory && len(compared) > 0:
+			b.rememberComparedAlert(p, at)
 		}
 
 		return true
@@ -160,6 +162,8 @@ func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison
 	case FactPush:
 	case FactRelease:
 		return p.compareRelease(mains)
+	case FactAdvisory:
+		return p.compareAdvisory(mains)
 	default:
 		return p.compareConversation(prs)
 	}
@@ -212,7 +216,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
