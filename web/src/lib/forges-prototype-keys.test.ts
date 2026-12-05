@@ -6,9 +6,7 @@ import {
   autoMergeManagerOf,
   forgeLabelOf,
   forgeToneClassOf,
-  imagePolicyOf,
   registerForgeCapabilities,
-  registerImagePolicy,
   resetForgeCapabilities,
   statusPageUrlOf,
 } from './forges';
@@ -91,13 +89,11 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
         },
       },
     ]);
-    registerImagePolicy(forge, { hosts: ['img.example'] });
 
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
     expect(autoMergeManagerOf(forge)).toBe('app');
-    expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
   });
 
   test('leaves other forges and the prototype alone', () => {

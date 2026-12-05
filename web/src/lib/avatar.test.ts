@@ -1,7 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { avatarSrc, FAILED_IMAGE_MS, noteImageFailed } from './avatar';
-import { registerImagePolicy } from './forges';
 
 // An avatar or logo is the forge's own https URL, but the page never loads it
 // from there: it asks the image proxy, so the Content-Security-Policy can
@@ -21,15 +20,10 @@ describe('avatarSrc', () => {
     expect(avatarSrc('github', other)).toBe(proxied('github', other));
   });
 
-  test('follows a forge registered with an image policy, with no other edit', () => {
-    registerImagePolicy('thirdforge', { hosts: [] });
+  test('names any forge: the server refuses one it does not know', () => {
     const url = 'https://third.example/a.png';
     expect(avatarSrc('thirdforge', url)).toBe(proxied('thirdforge', url));
-  });
-
-  test('refuses a forge nobody described', () => {
-    expect(avatarSrc('mystery', 'https://x.example/a.png')).toBeNull();
-    expect(avatarSrc('constructor', 'https://x.example/a.png')).toBeNull();
+    expect(avatarSrc('a b', url)).toBe(proxied('a%20b', url));
   });
 
   test.each([

@@ -1,7 +1,7 @@
 // A Svelte action for a rendered Markdown container (#3405). The server can
 // refuse or fail an embedded image (a private repository the token can't read,
 // a file that isn't an image, a forge that is down). The browser would then
-// draw a broken-image icon; this swaps in a line of text instead.
+// draw a broken-image icon; this swaps in a link to the original address (#5240).
 // `error` doesn't bubble, so the listener sits on the capture phase.
 export function imageFallback(node: HTMLElement): { destroy(): void } {
   const onError = (event: Event) => {
@@ -12,11 +12,24 @@ export function imageFallback(node: HTMLElement): { destroy(): void } {
     ) {
       return;
     }
-    const note = document.createElement('span');
-    note.className = 'md-image-missing';
-    note.textContent = img.alt
+    const text = img.alt
       ? `Image not available: ${img.alt}`
       : 'Image not available';
+    // The page asks the server for every image and learns of a refusal only
+    // here (#5240), so give the original address back as a link. Markdown
+    // leaves the address off an image already inside a user's link.
+    const original = img.dataset.original;
+    let note: HTMLElement;
+    if (original) {
+      note = document.createElement('a');
+      note.setAttribute('href', original);
+      note.setAttribute('target', '_blank');
+      note.setAttribute('rel', 'noopener noreferrer');
+    } else {
+      note = document.createElement('span');
+    }
+    note.className = 'md-image-missing';
+    note.textContent = text;
     const link = img.parentElement;
     // Drop the link around it too: it points at the same image.
     (link instanceof HTMLAnchorElement && link.childNodes.length === 1
