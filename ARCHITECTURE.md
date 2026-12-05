@@ -254,6 +254,14 @@ One Go binary serves all of it. `web/` builds to static files that
   on the same path saves an app entered by hand: the server checks it with
   `GET /app` (the key signs a short-lived token, and the key itself never
   leaves the process) before anything is stored, then applies it as above.
+  The board can also create the app with GitHub's manifest flow. `POST
+.../github/app/manifest` builds the manifest from `RP_ORIGIN` alone and
+  keeps a random, single-use, session-bound, one-hour state in memory (a
+  restart costs one click). GitHub redirects the browser to `GET
+.../github/app/created`, where the server exchanges the temporary code for
+  the app, seals and saves it, and applies it as above. A webhook asked for
+  on a public address gets the board's own secret afterwards, signed as the
+  app; if that step fails the app stays and the redirect says `webhook=not_set`.
 
 ## Where logic lives
 
