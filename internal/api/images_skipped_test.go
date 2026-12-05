@@ -71,6 +71,33 @@ func TestSettings_SkippedAvatarHosts_ListsEachHostOnceInOrder(t *testing.T) {
 	assert.Equal(t, []string{"a.example", "b.example"}, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
 }
 
+// The saved instance is read over http here, so an https URL has the wrong
+// scheme. On a host that isn't the instance's it is still a host the proxy
+// doesn't serve, and Settings names it.
+func TestSettings_SkippedAvatarHosts_NamesTheHostOfAWrongSchemeAvatarOnAnUnlistedHost(t *testing.T) {
+	t.Parallel()
+	srv, cookie := skippedServer(t)
+
+	refuseAvatar(t, srv, cookie, "forgejo", "https://gravatar.example/avatar/abc?s=64", "avatar")
+
+	assert.Equal(t, []string{"gravatar.example"}, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
+}
+
+// On the instance's own host a wrong scheme is a mislinked avatar, not one the
+// instance doesn't serve, so nothing is recorded.
+func TestSettings_SkippedAvatarHosts_IgnoresAWrongSchemeAvatarOnAListedHost(t *testing.T) {
+	t.Parallel()
+	forge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(imagesPNG) }))
+	t.Cleanup(forge.Close)
+	srv, cookie := imagesServer(t, forge)
+	u, err := url.Parse(forge.URL)
+	require.NoError(t, err)
+
+	refuseAvatar(t, srv, cookie, "forgejo", "https://"+u.Host+"/a.png", "avatar")
+
+	assert.Empty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
+}
+
 func TestSettings_SkippedAvatarHosts_IgnoresWhatIsNotAForgejoAvatar(t *testing.T) {
 	t.Parallel()
 	srv, cookie := skippedServer(t)
