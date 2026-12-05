@@ -84,7 +84,8 @@ One Go binary serves all of it. `web/` builds to static files that
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
-  spells an issue reference, its label, which badge tone it takes
+  spells an issue reference, its label and short label (`shortLabel`, empty
+  when unknown), which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
   it has none), and (server-side only, not in the
