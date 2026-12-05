@@ -10,6 +10,7 @@ import {
   kindFor,
   statusFor,
 } from './allowed-actions-stand-in';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { togglePicks } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -64,7 +65,7 @@ function makePR(number: number, overrides: Partial<MockPR> = {}): MockPR {
 }
 
 function snapshot(prs: MockPR[]) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github', { repoCount: 2 })],
     // This spec stubs the whole stream, so the stand-in can't enrich what it
@@ -79,7 +80,7 @@ function snapshot(prs: MockPR[]) {
       kind: kindFor(pr),
     })),
     issues: [],
-  };
+  });
 }
 
 async function push(page: Page, prs: MockPR[]) {

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -39,17 +40,19 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github', forge)],
-        // A second behind pull request keeps the Update all bar above the
-        // list once the first is on its way, as a real list does. The spec
-        // is about the Activity control, not that bar (#4532).
-        pullRequests: [pr(BEHIND), pr({ ...BEHIND, number: 8 })],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github', forge)],
+          // A second behind pull request keeps the Update all bar above the
+          // list once the first is on its way, as a real list does. The spec
+          // is about the Activity control, not that bar (#4532).
+          pullRequests: [pr(BEHIND), pr({ ...BEHIND, number: 8 })],
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/update-branch', (route) =>
@@ -88,20 +91,22 @@ async function dropForge(page: Page) {
       for (const stream of w.__streams)
         stream.onmessage?.(new MessageEvent('message', { data }));
     },
-    JSON.stringify({
-      generatedAt: new Date(Date.now() + 1000).toISOString(),
-      forges: [
-        forgeHealth('github', {
-          reachable: false,
-          errorKind: 'unreachable',
-          staleSince: new Date(Date.now() - 5 * 60_000).toISOString(),
-        }),
-      ],
-      pullRequests: [pr(BEHIND)],
-      issues: [],
-      repos: [],
-      hiddenDrafts: 0,
-    }),
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date(Date.now() + 1000).toISOString(),
+        forges: [
+          forgeHealth('github', {
+            reachable: false,
+            errorKind: 'unreachable',
+            staleSince: new Date(Date.now() - 5 * 60_000).toISOString(),
+          }),
+        ],
+        pullRequests: [pr(BEHIND)],
+        issues: [],
+        repos: [],
+        hiddenDrafts: 0,
+      }),
+    ),
   );
 }
 

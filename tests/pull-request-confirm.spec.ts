@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { flushRequests } from './flush-requests-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -38,12 +39,12 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
 }
 
 function snapshot(prs: unknown[]) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: prs,
     issues: [],
-  };
+  });
 }
 
 function mockDashboard(page: Page, prs: unknown[]) {

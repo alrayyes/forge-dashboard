@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -127,12 +128,13 @@ declare global {
   }
 }
 
-const snapshot = (item: ReturnType<typeof pr>) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: [item],
-  issues: [],
-});
+const snapshot = (item: ReturnType<typeof pr>) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: [item],
+    issues: [],
+  });
 
 async function open(
   page: Page,
@@ -165,12 +167,14 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [item],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [item],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/checks/cancel-run', async (route: Route) => {

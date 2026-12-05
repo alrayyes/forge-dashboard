@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -57,12 +58,14 @@ async function mockBoard(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [pullRequest(12), pullRequest(13, 'someone-else')],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [pullRequest(12), pullRequest(13, 'someone-else')],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>

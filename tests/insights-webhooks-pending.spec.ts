@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -11,14 +12,14 @@ import { test } from './server-fixture';
 
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
 
-const EMPTY = {
+const EMPTY = dashboardBody({
   readIntervalSeconds: 600,
   firstRefreshDone: true,
   forges: [forgeHealth('github', { repoCount: 0 })],
   repos: [],
   pullRequests: [],
   issues: [],
-};
+});
 
 const FULL = {
   ...EMPTY,

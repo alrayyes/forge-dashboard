@@ -1,4 +1,5 @@
 import { expect, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { flushRequests } from './flush-requests-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -11,13 +12,13 @@ import { settle } from './settle-helper';
 const now = new Date().toISOString();
 
 function snapshot(extra: Record<string, unknown> = {}) {
-  return {
+  return dashboardBody({
     generatedAt: now,
     forges: [forgeHealth('github')],
     pullRequests: [],
     issues: [],
     ...extra,
-  };
+  });
 }
 
 test.describe('refresh follows the server (#809)', () => {

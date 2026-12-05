@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -39,28 +40,30 @@ async function seedPulls(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [true, false].map((on, i) => ({
-          forge: 'github',
-          repo: 'acme/app',
-          number: i + 1,
-          title: `A pull request ${i + 1}`,
-          url: `https://example.com/${i + 1}`,
-          author: 'someone',
-          draft: false,
-          ci: 'success',
-          mergeStatus: 'mergeable',
-          autoMergeEnabled: on,
-          labels: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        })),
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [true, false].map((on, i) => ({
+            forge: 'github',
+            repo: 'acme/app',
+            number: i + 1,
+            title: `A pull request ${i + 1}`,
+            url: `https://example.com/${i + 1}`,
+            author: 'someone',
+            draft: false,
+            ci: 'success',
+            mergeStatus: 'mergeable',
+            autoMergeEnabled: on,
+            labels: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }

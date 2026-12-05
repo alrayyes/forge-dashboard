@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, pickOnly } from './label-filter-helper';
 import { navCountsFor } from './nav-counts-helper';
@@ -50,21 +51,23 @@ async function standIn(page: Page, init: Partial<Stand> = {}) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: stand.pullRequests,
-        issues,
-        openIssueCount: issues.length,
-        navCounts: navCountsFor(stand.pullRequests, issues.length),
-        hideDependencyDashboard: stand.hideDependencyDashboard,
-        ignoredTitlesSet: stand.ignoredTitles.length > 0,
-        ...(stand.hidden === undefined
-          ? {}
-          : { settingsHiddenIssueCount: stand.hidden }),
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: stand.pullRequests,
+          issues,
+          openIssueCount: issues.length,
+          navCounts: navCountsFor(stand.pullRequests, issues.length),
+          hideDependencyDashboard: stand.hideDependencyDashboard,
+          ignoredTitlesSet: stand.ignoredTitles.length > 0,
+          ...(stand.hidden === undefined
+            ? {}
+            : { settingsHiddenIssueCount: stand.hidden }),
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     });
   });
   return stand;
@@ -116,13 +119,15 @@ test.describe('Issues page follows the settings (#1630)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [],
-          pullRequests: [],
-          issues: [issue(1, 'Fix the login page')],
-          repos: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [],
+            pullRequests: [],
+            issues: [issue(1, 'Fix the login page')],
+            repos: [],
+          }),
+        ),
       }),
     );
     await page.goto('/issues.html');

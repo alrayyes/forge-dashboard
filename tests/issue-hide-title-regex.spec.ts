@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { choicesOf } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -51,15 +52,17 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github', { repoCount: 2 })],
-        pullRequests: [],
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github', { repoCount: 2 })],
+          pullRequests: [],
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/issues.html');
@@ -126,15 +129,17 @@ test.describe('hide titles matching a pattern (#1593)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: many,
-          openIssueCount: many.length,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: many,
+            openIssueCount: many.length,
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
       }),
     );
     await page.reload();

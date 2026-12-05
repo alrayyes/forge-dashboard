@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { proxiedImage, routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -71,12 +72,14 @@ async function mockDashboard(page: Page, issue: object = ISSUE) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [issue],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [issue],
+        }),
+      ),
     }),
   );
 }
@@ -294,15 +297,17 @@ test.describe('an issue row opens its dialog', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues:
-            forgeState === 'open'
-              ? [{ ...ISSUE, updatedAt: new Date().toISOString() }]
-              : [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues:
+              forgeState === 'open'
+                ? [{ ...ISSUE, updatedAt: new Date().toISOString() }]
+                : [],
+          }),
+        ),
       });
     await page.route('**/api/v1/dashboard/refresh', snapshot);
     await page.route('**/api/v1/dashboard*', snapshot);

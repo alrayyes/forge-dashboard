@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge as ForgeName, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -15,18 +16,19 @@ const down = (forge: ForgeName, minutes: number) =>
   });
 const up = (forge: ForgeName) => forgeHealth(forge);
 
-const snapshot = (forges: unknown[]) => ({
-  generatedAt: new Date().toISOString(),
-  // Long enough that only the stream can change the page during a test.
-  readIntervalSeconds: 600,
-  forges,
-  pullRequests: [],
-  issues: [],
-  openIssueCount: 0,
-  repos: [],
-  hiddenDrafts: 0,
-  firstRefreshDone: true,
-});
+const snapshot = (forges: unknown[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    // Long enough that only the stream can change the page during a test.
+    readIntervalSeconds: 600,
+    forges,
+    pullRequests: [],
+    issues: [],
+    openIssueCount: 0,
+    repos: [],
+    hiddenDrafts: 0,
+    firstRefreshDone: true,
+  });
 
 // Opens the page with both forges down on the read, and holds the stream's
 // answer until the returned function says what it delivers.
