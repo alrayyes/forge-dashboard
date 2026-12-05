@@ -50,7 +50,24 @@ export const test = base.extend({
     );
     await context.route(
       (url) => url.pathname === '/api/v1/setup',
-      (route) => route.fulfill({ json: linkedSetupFacts }),
+      async (route) => {
+        try {
+          await route.fulfill({ json: linkedSetupFacts });
+        } catch (error) {
+          // `page.unrouteAll({ behavior: 'wait' })` turns the page's request
+          // interception off, and the browser lets a request in flight go
+          // through on its own before this answer lands (#5932). The test is
+          // over by then, so there is nothing left to answer.
+          if (
+            !(
+              error instanceof Error &&
+              error.message.includes('already handled')
+            )
+          ) {
+            throw error;
+          }
+        }
+      },
     );
     await use(context);
   },

@@ -7,6 +7,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 const singleUserSpecs = [
   '**/behind-chip.spec.ts',
   '**/first-login-setup.spec.ts',
+  '**/route-teardown.spec.ts',
   '**/locked-note-align.spec.ts',
   '**/main-branches-header-400.spec.ts',
   '**/main-branches-live-pill-gap.spec.ts',
