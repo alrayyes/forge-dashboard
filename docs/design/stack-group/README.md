@@ -1,7 +1,7 @@
 # Stack group sketches
 
 Sketches for how stacked pull requests show on the Pull requests and Bots
-lists. Both are hand-written HTML renders, not Stitch screens.
+lists. Both are handwritten HTML renders, not Stitch screens.
 
 - `stack-group-agreed.png`: the agreed design. Two stacks with single rows
   between them, a failed bottom step, one header row per stack with the worst
