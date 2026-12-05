@@ -164,3 +164,30 @@ func TestAggregator_Delivered_ReportsOnlyKindsItCompares(t *testing.T) {
 
 	assert.Len(t, agg.Get().PullRequests, 1, "a merge is not applied from a delivery here")
 }
+
+// A review's verdict is set against the next read and shown nowhere, and the
+// delivery still has the repository fetched.
+func TestAggregator_Delivered_ComparesAReviewWithTheNextRead(t *testing.T) {
+	t.Parallel()
+
+	src := shownRepoSource()
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	before := agg.Get()
+
+	moved := agg.Delivered(dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
+		Facts: []dashboard.Fact{{
+			Kind: dashboard.FactReview, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1,
+			Verdict: dashboard.VerdictApproved, At: 1,
+		}},
+	})
+
+	assert.True(t, moved, "an unproven kind is fetched as before")
+	assert.Equal(t, before, agg.Get(), "a review shows nothing by itself")
+
+	src.result.PullRequests[0].Review = &dashboard.ReviewState{Decision: dashboard.ReviewRequired}
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, dashboard.FactComparisonCount{Differed: 1}, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactReview))
+}

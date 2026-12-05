@@ -67,7 +67,24 @@ type Fact struct {
 	// Previous is the commit a pushed branch pointed at before. It tells a push
 	// that arrives late from the newest one.
 	Previous string `json:"previous,omitempty"`
+	// Verdict is what a submitted review decided, empty for any other review
+	// event and for a review that only commented.
+	Verdict ReviewVerdict `json:"verdict,omitempty"`
+	// At is when the review or comment this fact is about was written, in Unix
+	// seconds, or 0 when the delivery doesn't say or the event is not the
+	// writing of one (an edit, a deletion).
+	At int64 `json:"at,omitempty"`
 }
+
+// ReviewVerdict is what a review decided, in no forge's words.
+type ReviewVerdict string
+
+const (
+	// VerdictApproved is a review that approved the pull request.
+	VerdictApproved ReviewVerdict = "approved"
+	// VerdictChangesRequested is a review that asked for changes.
+	VerdictChangesRequested ReviewVerdict = "changesRequested"
+)
 
 // ItemKindRow says which kind of row an Item names.
 type ItemKindRow string
@@ -129,6 +146,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	matched := len(reached) > 0
 
 	b.notePush(c, at)
+	b.noteConversation(c, at)
 
 	var eff effects
 	switch f.Kind {

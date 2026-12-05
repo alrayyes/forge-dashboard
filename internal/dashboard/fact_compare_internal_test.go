@@ -37,8 +37,8 @@ func TestApply_APushDoesNotChangeWhatItFetches(t *testing.T) {
 }
 
 func TestApply_APushRemembersItsTipOnlyWhenItStatesOne(t *testing.T) {
-	assert.Len(t, pushed(t, push("feature", factSHA, "")).pushes, 1)
-	assert.Empty(t, pushed(t, push("feature", "", "")).pushes, "a push that names no commit has nothing to compare")
+	assert.Len(t, pushed(t, push("feature", factSHA, "")).pending, 1)
+	assert.Empty(t, pushed(t, push("feature", "", "")).pending, "a push that names no commit has nothing to compare")
 }
 
 func TestApply_APushIsComparedWithALaterCompleteRead(t *testing.T) {
@@ -70,7 +70,7 @@ func TestApply_APushIsComparedWithALaterCompleteRead(t *testing.T) {
 			got, eff := apply(pushed(t, tc.fact), completeRead(6, nil), applyNow)
 
 			assert.Equal(t, tc.want, eff.compared)
-			assert.Empty(t, got.pushes, "a push is compared once")
+			assert.Empty(t, got.pending, "a push is compared once")
 		})
 	}
 }
@@ -108,7 +108,7 @@ func TestApply_APushWaitsForARead_ThatCanAnswerForIt(t *testing.T) {
 			got, eff := apply(pushed(t, push("feature", factOtherSHA, "")), read, applyNow)
 
 			assert.Empty(t, eff.compared)
-			assert.Len(t, got.pushes, 1)
+			assert.Len(t, got.pending, 1)
 		})
 	}
 }
@@ -119,13 +119,13 @@ func TestApply_APushIsForgottenWhenTheRepoIsNoLongerListed(t *testing.T) {
 	}), applyNow)
 
 	assert.Empty(t, eff.compared)
-	assert.Empty(t, got.pushes)
+	assert.Empty(t, got.pending)
 }
 
 func TestApply_APushIsForgottenAfterADay(t *testing.T) {
 	got, _ := apply(pushed(t, push("feature", factSHA, "")), pollRead{forge: ForgeGitHub, seq: 6}, applyNow.Add(24*time.Hour))
 
-	assert.Empty(t, got.pushes)
+	assert.Empty(t, got.pending)
 }
 
 func TestApply_PushesToOneBranchKeepTheNewest(t *testing.T) {
@@ -146,8 +146,8 @@ func TestApply_PushesToOneBranchKeepTheNewest(t *testing.T) {
 				b, _ = apply(b, factArrived{fact: f, seq: uint64(5 + i)}, applyNow)
 			}
 
-			require.Len(t, b.pushes, 1)
-			assert.Equal(t, tc.want, b.pushes[0].fact.Commit)
+			require.Len(t, b.pending, 1)
+			assert.Equal(t, tc.want, b.pending[0].fact.Commit)
 		})
 	}
 }
@@ -158,18 +158,18 @@ func TestApply_APushToAnotherBranchOrRepoIsKept(t *testing.T) {
 		b, _ = apply(b, factArrived{fact: f}, applyNow)
 	}
 
-	assert.Len(t, b.pushes, 3)
+	assert.Len(t, b.pending, 3)
 }
 
 func TestApply_APushesPendingListIsBounded(t *testing.T) {
 	b := factBoard()
-	for i := range maxPendingPushes + 5 {
+	for i := range maxPendingFacts + 5 {
 		f := push("feature", factSHA, "")
 		f.Repo = fmt.Sprintf("o/many%d", i)
 		b, _ = apply(b, factArrived{fact: f}, applyNow)
 	}
 
-	assert.Len(t, b.pushes, maxPendingPushes)
+	assert.Len(t, b.pending, maxPendingFacts)
 }
 
 func TestApply_LeavesTheGivenBoardsPushesAlone(t *testing.T) {
@@ -177,7 +177,7 @@ func TestApply_LeavesTheGivenBoardsPushesAlone(t *testing.T) {
 
 	apply(b, factArrived{fact: push("feature", factSHA, "")}, applyNow)
 
-	assert.Empty(t, b.pushes)
+	assert.Empty(t, b.pending)
 }
 
 func TestApply_APushIsNotComparedWithAForksHeadBranch(t *testing.T) {

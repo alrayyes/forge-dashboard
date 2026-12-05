@@ -41,6 +41,10 @@ func TestReadDelivery_ReviewsAndComments(t *testing.T) {
 			d := forgejo.ReadDelivery(h, []byte(`{"action":"`+tc.action+`",`+tc.subject+`,`+repo+`}`))
 
 			assert.Nil(t, d.Unknown)
+			// What a delivery states is pinned in webhook_conversation_test.go.
+			for i := range d.Change.Facts {
+				d.Change.Facts[i].Verdict = ""
+			}
 			assert.Equal(t, &dashboard.RepoChange{
 				Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main",
 				Facts: []dashboard.Fact{{Kind: tc.kind, Forge: dashboard.ForgeForgejo, Repo: "o/r", Number: tc.number}},
