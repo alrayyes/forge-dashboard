@@ -12,13 +12,29 @@ export type SignInReturn = {
   installationsUnreadable: boolean;
 };
 
+// Failures of creating the app that come back to Settings with their own
+// codes. app_invalid_state is not one: the state is unknown, so the board
+// cannot tell where to return and sends it to the setup page. The app card says
+// what each means, and the sign-in's catch-all line ("nothing was saved")
+// would be wrong for apply_failed.
+// A Forgejo return is not the app's, and the app card ignores it, so the
+// sign-in keeps its own line there and a return never shows nothing.
+const APP_CREATION_ERRORS = [
+  'app_creation_failed',
+  'apply_failed',
+  'app_save_failed',
+];
+
 export function parseSignInReturn(search: string): SignInReturn {
   const { error, installRequested } = parseSetupQuery(search);
   const forge = new URLSearchParams(search).get('forge');
   const installationsUnreadable = error === 'installations_unavailable';
+  const leftToCard =
+    installationsUnreadable ||
+    (forge !== 'forgejo' && APP_CREATION_ERRORS.includes(error));
   return {
     forge: forge === 'forgejo' ? 'forgejo' : 'github',
-    message: error && !installationsUnreadable ? setupErrorMessage(error) : '',
+    message: error && !leftToCard ? setupErrorMessage(error) : '',
     installRequested,
     installationsUnreadable,
   };
@@ -104,4 +120,21 @@ export function takeInstallReturn(
   if (installRequested) query.set('install', 'requested');
   const tail = query.size > 0 ? `?${query}` : '';
   return `/settings.html${tail}#connections`;
+}
+
+// The page reads its way back once and then drops the query, so a reload does
+// not repeat an old failure. The app card mounts later, once its own facts are
+// in, and would find nothing. So the query is also kept from when this module
+// loaded, for the page it was loaded on.
+const landed =
+  typeof window === 'undefined'
+    ? null
+    : { path: window.location.pathname, search: window.location.search };
+
+export function returnSearch(): string {
+  if (typeof window === 'undefined') return '';
+  if (window.location.search) return window.location.search;
+  return landed && landed.path === window.location.pathname
+    ? landed.search
+    : '';
 }
