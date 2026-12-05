@@ -30,6 +30,8 @@ type GitHubAppIdentity struct {
 	Slug     string
 	Name     string
 	Owner    string
+	// Permissions are the levels GitHub says the App has, by its own names.
+	Permissions map[string]string
 }
 
 // GitHubAppVerifier asks GitHub who an App is, signing as appID with the key.

@@ -39,6 +39,17 @@ func TestAppVerifier_ReadsTheAppFromGetApp(t *testing.T) {
 	assert.Equal(t, github.AppIdentity{ID: 222, Slug: "my-app", Name: "My app", ClientID: "Iv1.abc", Owner: "octo"}, got)
 }
 
+func TestAppVerifier_ReadsTheGrantedPermissions(t *testing.T) {
+	t.Parallel()
+
+	srv := appServer(t, http.StatusOK, `{"id":222,"slug":"a","name":"A","client_id":"Iv1.a","owner":{"login":"o"},"permissions":{"metadata":"read","contents":"write"}}`)
+
+	got, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"metadata": "read", "contents": "write"}, got.Permissions)
+}
+
 func TestAppVerifier_Errors(t *testing.T) {
 	t.Parallel()
 

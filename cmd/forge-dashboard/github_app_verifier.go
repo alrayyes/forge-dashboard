@@ -27,5 +27,5 @@ func (v githubAppVerifier) Verify(ctx context.Context, appID int64, privateKeyPE
 		return api.GitHubAppIdentity{}, errors.Join(api.ErrGitHubAppUnreachable, err)
 	}
 
-	return api.GitHubAppIdentity{ID: got.ID, ClientID: got.ClientID, Slug: got.Slug, Name: got.Name, Owner: got.Owner}, nil
+	return api.GitHubAppIdentity{ID: got.ID, ClientID: got.ClientID, Slug: got.Slug, Name: got.Name, Owner: got.Owner, Permissions: got.Permissions}, nil
 }
