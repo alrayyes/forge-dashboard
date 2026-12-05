@@ -250,7 +250,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `github_app_binding` in that same transaction. At start-up
   `ReconcileGitHubApp` forgets them when the ID in effect differs, and on a
   first start keeps them and says so.
-  `GET /api/v1/connections/github/app` reports which is in use.
+  `GET /api/v1/connections/github/app` reports which is in use, and `PUT`
+  on the same path saves an app entered by hand: the server checks it with
+  `GET /app` (the key signs a short-lived token, and the key itself never
+  leaves the process) before anything is stored, then applies it as above.
 
 ## Where logic lives
 

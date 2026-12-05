@@ -266,6 +266,11 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		"internal/github/required_checks.go:getBranch:Do":         true,
 
 		"internal/github/hook_check_persist.go:restoreHookChecks:Do": true, // sync.Once, sends nothing
+
+		// The app's own identity, signed with its key, when an app is saved by
+		// hand. It needs the app transport, not the installation one, and a
+		// save is a user action, so it is never cached.
+		"internal/github/app_identity.go:Verify:Do": true,
 	}
 	allowedForgejo := map[string]bool{
 		"internal/forgejo/client.go:rawRequestMax:NewRequestWithContext": true,

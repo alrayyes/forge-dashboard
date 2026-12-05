@@ -1,0 +1,78 @@
+package github_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/github"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func appServer(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/app" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			http.Error(w, "unexpected request", http.StatusTeapot)
+
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv
+}
+
+func TestAppVerifier_ReadsTheAppFromGetApp(t *testing.T) {
+	t.Parallel()
+
+	srv := appServer(t, http.StatusOK, `{"id":222,"slug":"my-app","name":"My app","client_id":"Iv1.abc","owner":{"login":"octo"}}`)
+
+	got, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
+
+	require.NoError(t, err)
+	assert.Equal(t, github.AppIdentity{ID: 222, Slug: "my-app", Name: "My app", ClientID: "Iv1.abc", Owner: "octo"}, got)
+}
+
+func TestAppVerifier_Errors(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		status int
+		key    string
+		want   error
+	}{
+		{"a key GitHub refuses", http.StatusUnauthorized, string(testAppPrivateKeyPEM), github.ErrAppKeyRejected},
+		{"a key that is not a key", http.StatusOK, "not a pem", github.ErrAppKeyInvalid},
+		{"GitHub failing", http.StatusBadGateway, string(testAppPrivateKeyPEM), github.ErrAppUnreachable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := appServer(t, tc.status, `{}`)
+
+			_, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, tc.key)
+
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+func TestAppVerifier_NoAnswerIsUnreachable(t *testing.T) {
+	t.Parallel()
+
+	srv := appServer(t, http.StatusOK, `{}`)
+	srv.Close()
+
+	_, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
+
+	require.ErrorIs(t, err, github.ErrAppUnreachable)
+}

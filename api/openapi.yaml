@@ -1157,6 +1157,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+    put:
+      operationId: saveGitHubApp
+      x-mcp-excluded: "Carries the app's client secret and private key; the owner's own action in a browser session."
+      summary: Save a GitHub App entered by hand
+      description: |
+        Saves an app the owner already has on GitHub, with its App ID, client
+        ID, client secret and private key, and makes it the app in effect with
+        no restart. The three secrets are stored encrypted with
+        `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+        returns them.
+
+        Nothing changes unless the app checks out. The server asks GitHub for
+        the app the key signs for (`GET /app`) and takes the slug, name and
+        owner from the answer. A key that doesn't belong to `appId`, or a
+        `clientId` that is not the app's, is a 400 naming the field, and so is
+        a missing or malformed field. GitHub can't check the client secret
+        from here: a wrong one shows up at sign-in.
+
+        The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+        from the app in use, the linked GitHub sign-in and the installations
+        belonged to the old app and are removed with it, after GitHub is asked
+        to revoke the sign-in's grant with the old app's secret. A refused
+        revocation still makes the change (`revoked: false`). Saving the same
+        `appId` again, with a new secret or key, keeps the sign-in and the
+        installations. The webhook secret already saved for the same app is
+        kept.
+
+        A 500 means the change may already be applied: the app can be saved
+        and in effect while a later step failed. Read `GET` to see, and send
+        the same request again; a repeat is safe, but it reports
+        `signInRemoved: false` and `revoked: null` when the first attempt
+        already removed the sign-in.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitHubAppInput"
+      responses:
+        "200":
+          description: Saved, and in effect.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppChange"
+        "400":
+          description: |
+            Nothing was saved. A field is missing or malformed, the private key
+            does not belong to the App ID, or the client ID is not the app's;
+            `field` names the first one and the message names them all.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change may already be applied. Read `GET` and send the request again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: GitHub could not be reached or answered something unexpected, so the app was not checked. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/setup:
     get:
       operationId: getSetup
@@ -5458,6 +5547,30 @@ components:
           enum: [none, read]
         optional:
           type: boolean
+    GitHubAppInput:
+      type: object
+      required: [appId, clientId, clientSecret, privateKey]
+      additionalProperties: false
+      properties:
+        appId:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+          description: The numeric App ID from the app's settings page.
+        clientId:
+          type: string
+          maxLength: 255
+          description: The Client ID, which is not the App ID.
+        clientSecret:
+          type: string
+          maxLength: 1024
+          writeOnly: true
+        privateKey:
+          type: string
+          maxLength: 16384
+          writeOnly: true
+          description: The `.pem` file's text.
     GitHubAppChange:
       type: object
       required: [status, signInRemoved, revoked]

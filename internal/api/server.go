@@ -134,6 +134,9 @@ type Deps struct {
 	// saved or removed App changes with no restart (#5337). Nil means the App
 	// never changes while running, and the GitHubApp* fields below stand.
 	GitHubAppRuntime GitHubAppRuntime
+	// GitHubAppVerifier asks GitHub who an App entered by hand is, before it
+	// is saved.
+	GitHubAppVerifier GitHubAppVerifier
 
 	// GitHubAppConfigured is whether this deployment has a GitHub App set
 	// up at all (#620) — server-wide GITHUB_APP_ID/
@@ -326,6 +329,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))

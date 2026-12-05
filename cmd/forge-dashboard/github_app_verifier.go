@@ -1,0 +1,31 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/github"
+)
+
+// githubAppVerifier adapts the GitHub client's answer to what the API reads.
+type githubAppVerifier struct {
+	inner interface {
+		Verify(ctx context.Context, appID int64, privateKeyPEM string) (github.AppIdentity, error)
+	}
+}
+
+func (v githubAppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM string) (api.GitHubAppIdentity, error) {
+	got, err := v.inner.Verify(ctx, appID, privateKeyPEM)
+
+	switch {
+	case errors.Is(err, github.ErrAppKeyInvalid):
+		return api.GitHubAppIdentity{}, api.ErrGitHubAppKeyInvalid
+	case errors.Is(err, github.ErrAppKeyRejected):
+		return api.GitHubAppIdentity{}, api.ErrGitHubAppKeyRejected
+	case err != nil:
+		return api.GitHubAppIdentity{}, errors.Join(api.ErrGitHubAppUnreachable, err)
+	}
+
+	return api.GitHubAppIdentity{ID: got.ID, ClientID: got.ClientID, Slug: got.Slug, Name: got.Name, Owner: got.Owner}, nil
+}
