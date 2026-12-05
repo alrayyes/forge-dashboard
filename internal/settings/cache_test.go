@@ -2,12 +2,10 @@ package settings_test
 
 import (
 	"database/sql"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -180,9 +178,7 @@ func TestStore_WebhookSeen_RoundTripsPerClass(t *testing.T) {
 
 func openCacheTestDB(t *testing.T) (*sql.DB, *settings.Store) {
 	t.Helper()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "s.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
 	store := settings.NewStore(db, cipher)

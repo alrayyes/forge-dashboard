@@ -73,9 +73,20 @@ describe('error codes', () => {
       'not_connected',
       'installation_unverified',
       'installations_unavailable',
+      'app_creation_failed',
+      'app_invalid_state',
     ]) {
       expect(setupErrorMessage(code)).not.toBe(UNKNOWN_ERROR_MESSAGE);
     }
+  });
+
+  test('creating the app says nothing was saved and what to do next', () => {
+    const failed = setupErrorMessage('app_creation_failed');
+    expect(failed).toContain('could not finish creating the app');
+    expect(failed).toContain('nothing was saved');
+    const stale = setupErrorMessage('app_invalid_state');
+    expect(stale).toContain('nothing was saved');
+    expect(stale).toContain('Create a GitHub App');
   });
 
   test('a code the table has never heard of falls back, and so do prototype names', () => {
