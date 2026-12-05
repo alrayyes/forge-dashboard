@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.2.0](https://github.com/alrayyes/forge-dashboard/compare/v14.1.0...v14.2.0) (2026-12-05)
+
+
+### Features
+
+* **api:** name the permissions a saved GitHub App lacks ([#5962](https://github.com/alrayyes/forge-dashboard/issues/5962)) ([b4a7363](https://github.com/alrayyes/forge-dashboard/commit/b4a736397d0e253b94f94f052da574c35fbb0bb4))
+
 ## [14.1.0](https://github.com/alrayyes/forge-dashboard/compare/v14.0.1...v14.1.0) (2026-12-05)
 
 
