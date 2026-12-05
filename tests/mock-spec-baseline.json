@@ -1,0 +1,913 @@
+{
+  "tests/actions-dialog-helper.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/activity-persistence.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/address-open-focus.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/advisories-dialog-button-border.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/advisories-dialog-cached-list.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/advisories-dialog-close-position.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/advisory-chip-fit.spec.ts": ["GET /api/v1/main-branches 200 schema"],
+  "tests/advisory-detail-scroll-share.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/allowed-actions.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/ambiguous-action-outcome.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/armed-behind-status.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/armed-row-large-text.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/armed-update-branch-one-line.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/armed-wait-reason.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/author-choices-per-forge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/author-link-focus-ring.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/author-name-ellipsis.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/images 404 not-json"
+  ],
+  "tests/auto-merge-filter.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/auto-merge-focus.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/auto-merge/cancel 429 undocumented-status"
+  ],
+  "tests/avatar-placeholder-edge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/awaiting-approval.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/behind-chip.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/behind-fix-button.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/board-title-width.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/bot-rebase-all-left-out.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/bot-rebase-all.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/bot-rebase-pickup.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/bot-row-rebase.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/bots-page.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/bottom-nav-focus-order.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/bottom-nav-focus-padding.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/bottom-nav-labels.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/bottom-nav-text-size.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/branch-pill-dialog-agree.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/branch-pipeline-panel-live.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/branch-rerun-checks.spec.ts": [
+    "GET /api/v1/main-branches 200 schema",
+    "POST /api/v1/main-branches/rerun-checks 403 schema"
+  ],
+  "tests/branches-load-failure.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/bulk-actions-header.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/cancel-run.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/cancelled-only-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/cancelled-pill-counts.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/changelog-reference-dialogs.spec.ts": [
+    "GET /api/v1/issues/details 200 schema"
+  ],
+  "tests/changelog.spec.ts": ["GET /api/version 200 schema"],
+  "tests/checking-for-conflicts.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/checks-incomplete-pill.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/ci-pill-actions.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/ci-pill-counts.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/ci-pill-segment-tips.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/ci-pill-states-tap.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema"
+  ],
+  "tests/ci-pill-tap-opens.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/ci-status-pulldown-gone.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/close-neutral.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/closed-issue-pill.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/closing-issues.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/comment-pill-newest.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/conflict-not-confirmed-reason.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/conflict-not-confirmed.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/conflict-row-warning-only.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/conflicts-filter.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/copy-failure.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/pull-requests/auto-merge 403 schema",
+    "POST /api/v1/pull-requests/close 403 schema",
+    "POST /api/v1/pull-requests/dependabot-action 403 schema",
+    "POST /api/v1/pull-requests/merge 403 schema",
+    "POST /api/v1/pull-requests/renovate-rebase 403 schema",
+    "POST /api/v1/pull-requests/rerun-checks 403 schema",
+    "POST /api/v1/pull-requests/update-branch 403 schema"
+  ],
+  "tests/csp-img-src.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/dashboard-error-banner.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/dashboard.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/dashboard/stream 404 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/dependabot-ack.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/dependabot-recreate-menu.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/dependabot-stale-actions-layout.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/dialog-chain-close-focus.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/dialog-patches-in-place.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/earlier-data-once.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/failed-pills-clear-comment.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/failure-line-stays.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-bar-one-control.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-bar-overlap.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-bar-short-list.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/filter-bar-single-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-bar-widths.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-choices-board.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-choices-edges.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-choices-held.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-choices-pills.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-choices-static.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-control-border.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/filter-cookie-trimmed.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-dropped-pick-notice.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/filter-every-control.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-forge-pills.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-held-pick-note.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-hide-dependency-dashboard-restore.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/filter-options.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-persistence.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-pick-panel-focus.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-pill-count-contrast.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/filter-pill-shared.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/filter-save-refused.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-sheet-forced-colors.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/filter-sheet-layout.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-single-option.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/filter-stale-forge-pick.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/first-refresh-first-paint.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/first-refresh-loading.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/focusout-closers.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/footer-consistency.spec.ts": ["GET /api/version 200 schema"],
+  "tests/forced-colors-current-page.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/forced-colors-pressed-pills.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/forced-colors-pressed-toggles.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema",
+    "GET /api/v1/main-branches/advisories 200 schema"
+  ],
+  "tests/foreign-relation-pill.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/forge-cause.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/forge-filter-single-forge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/forge-health-budgets.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/forge-health-live-region.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/forge-odd-ids.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/forgejo-auto-merge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/forgejo-token-saved-hint.spec.ts": ["GET /api/v1/settings 200 schema"],
+  "tests/github-token-saved-hint.spec.ts": [
+    "GET /api/v1/settings 200 schema",
+    "PUT /api/v1/settings 200 schema"
+  ],
+  "tests/hide-pull-request.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/hit-areas.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/in-place-dialogs.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/inline-feedback.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/insights-chart-read-failure.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/insights-hide-title-regex.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/insights-webhooks-pending.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/insights-webhooks-read-failure.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/insights.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issue-author-avatar.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issue-close.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "POST /api/v1/issues/close 403 schema",
+    "POST /api/v1/issues/close 429 schema"
+  ],
+  "tests/issue-dialog-closing-pr.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/issue-dialog-live.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/issue-dialog-refresh-subject.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/issue-dialog.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/issue-hide-title-regex.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issue-rows-live.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issue-settings-effect.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issues-dialog-close-focus.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/issues-number-filter.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issues-page.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/issues-steady.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/label-chip-one-line.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/label-chip-pill-overlap.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/label-filter-chips.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/label-in-name.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/dashboard/stream 404 schema"
+  ],
+  "tests/label-multi-select.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/landscape-first-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/linked-pull-request-pipeline.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/linked-pull-requests.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/list-date-columns-root-font-size.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/live-control.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/locked-note-align.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/long-label-card.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/long-label-dialog.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/main-branch-advisories-dialog.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branch-advisories-forgejo-dialog.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branch-advisories.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branch-pill-counts.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branch-release-link.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branch-snapshot-runs.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-advisory-filter.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-choices.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-clear-filters.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-empty-400.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-header-400.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-live-pill-gap.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-page.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-refetch-on-flag.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-server-copy.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/main-branches-stream.spec.ts": [
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/mentioned-tickets.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/merge-wait-chip.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/merged-pr-pill.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/mobile-filters.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/mono-figures.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/nav-branches-pill-matches-page.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/nav-branches-pills.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav-count-reads.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav-empty-links.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/nav-pill-single-count.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav-pills-live.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav-pills.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/nav-public-pages.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav-telemetry-pills.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/nav.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/no-label-wait-title.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/one-line-wait.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/out-of-date-chip-fit.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/out-of-date-filter.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/overview-ci-filter-glyphs.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/page-tops.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/pager-stepper.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pagination-focus.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/phone-action-bar.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/phone-activity-no-push.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/phone-card-action-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/phone-row-gap.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/phone-row-status-gap.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pick-row-click.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pick-row-mouse.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pill-counts-add-up.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pill-groups-combine.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pill-prefetch.spec.ts": ["GET /api/v1/main-branches 200 schema"],
+  "tests/pill-titles.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pills-axe.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/pipeline-check-action-layout.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pipeline-check-states.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pipeline-check-waiting.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pipeline-dialog-footer.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pipeline-dialog-name.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pipeline-long-check-name.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pipeline-panel-live.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/pull-requests/rerun-checks 403 schema"
+  ],
+  "tests/pipeline-run-output.spec.ts": [
+    "GET /api/v1/checks/log 401 schema",
+    "GET /api/v1/checks/log 404 schema",
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/placeholder-contrast.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/polling-only.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/popup-focus-fallback-sites.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-author-avatar.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/images 404 not-json"
+  ],
+  "tests/pr-auto-update.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pr-details-cache.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-dependabot-description.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-description-scroll.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-dialog.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-images.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/images 403 schema",
+    "GET /api/v1/images 404 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-short-viewport.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-task-lists.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-details-title-code.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pr-dialog-actions.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pr-filter-pill.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pr-list-columns.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pr-repo-column-width.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pr-row-action-centre.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pr-row-centering.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pr-title-root-font-size-band.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/print-reason-once.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/profile-links.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/pull-request-action-refusals.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/auto-merge 409 undocumented-status",
+    "POST /api/v1/pull-requests/close 409 undocumented-status"
+  ],
+  "tests/pull-request-auto-merge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pull-request-checks.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 404 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/rerun-checks 403 schema"
+  ],
+  "tests/pull-request-close.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/close 409 undocumented-status",
+    "POST /api/v1/pull-requests/close 422 undocumented-status"
+  ],
+  "tests/pull-request-confirm.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pull-request-dependabot-action.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pull-request-merge-refusal.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pull-request-merge-states.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pull-request-merge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pull-request-number-filter.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pull-request-renovate-rebase.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pull-request-reopen.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pull-request-rows-live.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/pull-request-status-area.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/pull-request-update-branch.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/pulls-dialog-close-fallback.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/queued-action-feedback.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/queued-for-reset.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/rate-limit-actions.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/rate-limit-readonly.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/rate-limit-severity.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/rebase-requested-behind.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/rechecking-pill.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/redundant-row-fields.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/reference-links-open-dialog.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/reference-to-pull-request.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/refresh-interval.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/dashboard/stream 404 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/refresh-queue-focus.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/refs-issues-filter.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/refs-pills.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/related-band.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/issues/details 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/release-pr-behind.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/releases-page.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/renovate-rebase-requested.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/repo-author-multi-select.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/repo-logo.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/repo-name-hover.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/repositories-filter-box-fit.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/repositories-table-reflow.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/rerun-all.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/rerun-checks 409 schema"
+  ],
+  "tests/rerun-count.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/restarting-banner.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/result-bar.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/result-count.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/review-comments-pill.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/review-requested-pill.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/root-font-size.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/row-claim-state-pills.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/row-failure-lines.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/row-layout-fractional-width.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/row-opens-dialog.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/row-status-grammar.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/running-pill-counts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/search-box-clear.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/search-single-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/segment-single-choice.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/settings-avatar-skipped.spec.ts": ["GET /api/v1/settings 200 schema"],
+  "tests/settings-connect.spec.ts": ["GET /api/v1/settings 401 schema"],
+  "tests/settings-counts-after-save.spec.ts": [
+    "GET /api/v1/settings 200 schema",
+    "PUT /api/v1/settings 200 schema"
+  ],
+  "tests/settings-ignore-counts.spec.ts": [
+    "GET /api/v1/settings 200 schema",
+    "PUT /api/v1/settings 200 schema"
+  ],
+  "tests/settings-ignore-issues.spec.ts": [
+    "GET /api/v1/settings 200 schema",
+    "PUT /api/v1/settings 200 schema"
+  ],
+  "tests/settings-ignore-regex-colour.spec.ts": [
+    "GET /api/v1/settings 200 schema"
+  ],
+  "tests/settings-installation-previous.spec.ts": [
+    "GET /api/v1/settings 200 schema",
+    "PUT /api/v1/settings 200 schema"
+  ],
+  "tests/settings-repositories-auto-update-message.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/repos/auto-update-branch/enable 409 undocumented-status"
+  ],
+  "tests/settings-repositories-clear-filters.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-failing.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-ignore.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-offered-filters.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-one-line.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-rebase-bots.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-status-line.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories-toggle-filters.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/settings-repositories.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/settings.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/shared-dashboard-read.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/dashboard 401 schema"
+  ],
+  "tests/shared-failure-banner.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/show-drafts-by-page.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/show-drafts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/show-row-clears-filters.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/skipped-pill-counts.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/sort-select-arrow.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stable-rows.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/stack-note-width.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stacked-auto-merge-lock.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/pull-requests/auto-merge 409 undocumented-status"
+  ],
+  "tests/stacked-prs.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stale-dashboard-instance.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/stale-data-notice.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/startup-banner.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/startup-state.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/status-banner-400.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/status-block-height.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/status-pill-glyphs.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/stopped-auto-merge-chip.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stopped-blocked-reason.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stream-after-first-poll.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/stream-subject-events.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/timezone.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/title-filter-clear.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/title-hover-text.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema"
+  ],
+  "tests/transient-failure-clears.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/update-branch 403 schema"
+  ],
+  "tests/unknown-check-pill.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema"
+  ],
+  "tests/unreachable-age-tick.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/unreachable-banner-height.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/unreachable-forge.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/unreachable-incident.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/unreachable-once.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/unreachable-stream-fresh.spec.ts": [
+    "GET /api/v1/dashboard 200 schema"
+  ],
+  "tests/update-all.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema",
+    "POST /api/v1/pull-requests/update-branch 409 schema"
+  ],
+  "tests/update-branch-on-row.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/update-branch-request.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/upstream-error-banner.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/wait-chip-desktop.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/wait-chip.spec.ts": [
+    "GET /api/v1/dashboard 200 schema",
+    "POST /api/v1/dashboard/refresh 200 schema"
+  ],
+  "tests/waiting-for-ci-once.spec.ts": ["GET /api/v1/dashboard 200 schema"],
+  "tests/webmcp.spec.ts": [
+    "GET /api/v1/checks/log 200 schema",
+    "GET /api/v1/dashboard 200 schema",
+    "GET /api/v1/main-branches 200 schema",
+    "GET /api/v1/main-branches/advisories 200 schema",
+    "GET /api/v1/pull-requests/details 200 schema",
+    "GET /api/v1/settings/summary 200 schema"
+  ],
+  "tests/wide-screen-title.spec.ts": ["GET /api/v1/dashboard 200 schema"]
+}

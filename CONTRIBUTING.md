@@ -367,6 +367,20 @@ TestAllowedActionsFixture`; commit the result. A mock whose raw fields the table
 has no value for fails loudly: widen the axis in
 `allowed_actions_fixture_test.go`.
 
+A mock can't drift from `api/openapi.yaml` unnoticed. `tsconfig.json` maps
+`@playwright/test` to `tests/validated-playwright.ts`, so every spec's `test`
+checks each `route.fulfill` of a path under `/api/` (JSON, from `json`, `body` or
+`route.fetch()`) against the spec: the route and status must be documented and
+the body must match the schema. A mismatch fails the test, naming the
+operation. 5xx faults, images and event streams aren't checked. Mismatches that
+predate the check are listed per spec in `tests/mock-spec-baseline.json`; a new
+one is not allowed, so fix the mock (or the spec, if the API is meant to
+change). After fixing one, run `MOCK_SPEC_RECORD=1 bunx playwright test
+--reporter=json > report.json` on its spec and `bun scripts/mock-spec-baseline.ts
+update report.json` to shorten the list. Import `test` and `expect` from the
+fixtures as before; importing `playwright` or `playwright-core` directly skips
+the check, and `scripts/mock-spec-baseline.test.ts` fails on it.
+
 The nav badges work the same way. A mocked `/api/v1/dashboard` takes its
 `navCounts` from `navCountsFor` in `tests/nav-counts-helper.ts`, which adds up
 what `tests/generated/nav-counts.json` says each pull request contributes,

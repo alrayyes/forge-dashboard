@@ -425,3 +425,15 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+
+## Mocks match the spec
+
+Moving more checks under the browser only helps while the mocks the remaining
+specs use say what the API says. Every mocked `/api/` response is validated
+against `api/openapi.yaml` as the spec runs (`tests/mock-spec/`, wired in by
+`tests/validated-playwright.ts`), so the guarantee covers each mock a spec
+exercises and needs no change to a spec. It is a wrapper on `page.route` and
+`context.route`, not a static pass over the fixtures: specs build bodies inline
+and from helpers, so only the call knows the final body. The cost is that a mock
+no test reaches isn't checked. The mismatches found when it was added sit in
+`tests/mock-spec-baseline.json`, per spec file, and the list can only shrink.
