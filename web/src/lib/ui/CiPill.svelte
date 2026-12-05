@@ -53,7 +53,12 @@ tooltip, and for a screen reader in its name or after its words.
 
 <!-- No whitespace between the nodes: the pill's text and name are read from
      them. A badge's sighted word is hidden when a hidden line says it whole. -->
-{#snippet inside()}{#key model}{#if !segmented}{#if CHECK_GLYPHS[model.glyph]?.length}<CheckGlyphs
+{#snippet inside()}{#key model}{#if model.rechecking}<span
+        class="ci-recheck"
+        aria-hidden="true"
+      >
+        Rechecking
+      </span>{" "}{/if}{#if !segmented}{#if CHECK_GLYPHS[model.glyph]?.length}<CheckGlyphs
           state={model.glyph}
         />{:else}<span class="dot"></span>{/if}{model.word}{:else}<span
         class="ci-seg ci-seg-label"
@@ -328,6 +333,23 @@ tooltip, and for a screen reader in its name or after its words.
   :global(.ci-seg-notStarted),
   :global(.ci-seg-cancelled) {
     color: var(--ink-2);
+  }
+  /* The quiet cue for a pill whose values a finished check has outdated: its
+     word and counts stay, in their own colours, and this line of small italic
+     ink joins them. It is part of the pill, so a row never grows for it. It
+     says nothing about which way the checks went, so it takes the neutral ink
+     and not a state colour. */
+  :global(.ci-recheck) {
+    color: var(--ink-2);
+    font-size: 0.65625rem;
+    font-style: italic;
+    font-weight: 500;
+    padding-inline: 6px;
+    align-self: center;
+  }
+  :global(.ci-pill:not(.segmented) .ci-recheck) {
+    color: inherit;
+    padding-inline: 0;
   }
   :global(.ci-seg-held) {
     color: var(--queued);
