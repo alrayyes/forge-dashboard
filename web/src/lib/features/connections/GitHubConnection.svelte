@@ -4,6 +4,7 @@
   import { suspendedLabel } from "#lib/setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
+  import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { Disconnected } from "./disconnect.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import { rememberInstall } from "./return.js";
@@ -150,6 +151,9 @@
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
   );
 </script>
+
+<!-- The app the board signs in through, above the person's own sign-in. -->
+<GitHubAppCard blocked={blocked || disconnecting} onbusy={busyDisconnecting} />
 
 <!-- There while there is something to disconnect, so it is listening. -->
 {#if unconfirmed || revokeUnconfirmed || hasSaved("github", settings)}

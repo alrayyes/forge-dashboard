@@ -120,7 +120,7 @@
 />
 
 {#if view && (view.app || view.unreadable)}
-  <div class="connection github-app" bind:this={scope}>
+  <div class="github-app" bind:this={scope}>
     <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
 
     {#if view.unreadable}
@@ -226,7 +226,7 @@
     </p>
   </div>
 {:else if readFailed}
-  <p class="connection read-failed">
+  <p class="github-app read-failed">
     Which GitHub App the board uses could not be read just now. Reload the page
     to try again.
   </p>
@@ -266,6 +266,13 @@
     padding: 12px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
+  }
+  /* Inside the GitHub sign-in's .connection block, so it takes that block's
+     font and text rules; only the divider below it is its own. */
+  .github-app {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 16px;
   }
   .done:empty {
     margin: 0;
