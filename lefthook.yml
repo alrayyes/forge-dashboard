@@ -159,10 +159,11 @@ commit-msg:
 # file, so a docs-only push skips the Go, Storybook and image jobs, and a push
 # of only images under docs/design skips them all; `lefthook run pre-push
 # --verbose` lists each skip. A new job needs a glob too: a test fails without
-# one. Only the hook narrows. CI runs every check on every pull request. The globs are each job's real inputs,
-# and scripts/lefthook-globs.test.ts pins them to the Dockerfile's COPY
-# sources and the go:embed targets. A push that only edits this file runs
-# the Go tests, Storybook, component tests and image build, since it can change how they run.
+# one. Only the hook narrows. CI runs every check on every pull request. The
+# globs are each job's real inputs, and scripts/lefthook-globs.test.ts pins
+# them to the Dockerfile's COPY sources and the go:embed targets. A push that
+# only edits this file runs the Go tests, Storybook, component tests and image
+# build, since it can change how they run.
 pre-push:
   jobs:
     # Everything cheap, together: no job edits a file another one reads.
@@ -254,6 +255,8 @@ pre-push:
               - "*.{md,yml,yaml,svelte}"
               - "**/*.{md,yml,yaml,svelte}"
               - ".prettierrc.json"
+              - ".editorconfig"
+              - ".gitignore"
               - ".prettierignore"
               - "package.json"
               - "bun.lock"
@@ -274,20 +277,23 @@ pre-push:
             glob:
               - "*.md"
               - "**/*.md"
+              - "docs/**/*.txt"
               - "scripts/check-doc-ticket-refs.ts"
             run: bun run lint:refs
 
           # A moved page or renamed heading must not leave a dead link or anchor;
           # the script's header has the rules. Its own test runs in the unit job.
-          # A link can point at an image, so a changed screenshot under
-          # docs/screenshots runs it; the design drafts under docs/design are
-          # linked from no page.
+          # A link can point at any file, so a change to one a page links to
+          # runs it: the screenshots, the e2e audit data and scripts, and
+          # LICENSE. The design drafts under docs/design are linked from no page.
           - name: doc links
             glob:
               - "*.md"
               - "**/*.md"
               - "scripts/check-doc-links.ts"
               - "docs/screenshots/**"
+              - "docs/e2e-audit/**"
+              - "LICENSE"
             run: bun run lint:links
 
           # Reads only: pre-commit already sorted what was staged, so this fails
@@ -321,43 +327,14 @@ pre-push:
           # js job. Plain bun test, no browser and no server.
           #
           # The tests read files across the tree by name (the workflows, the
-          # Dockerfile, lefthook.yml, README.md, docs/e2e-audit) and scan tracked
-          # Go sources, so the glob is everything but media. A push of only
-          # images under docs/ runs none of it.
+          # Dockerfile, lefthook.yml, every linter's config, README.md,
+          # docs/e2e-audit) and scan tracked Go sources, so the glob is every
+          # file but the images under docs/. A push of only those runs none of
+          # it.
           - name: unit
-            glob:
-              - "web/**"
-              - "scripts/**"
-              - "tests/**"
-              - ".github/**"
-              - "*.md"
-              - "**/*.md"
-              - "docs/e2e-audit/**"
-              - "lefthook.yml"
-              - "Dockerfile"
-              - "Dockerfile.release"
-              - ".dockerignore"
-              - "package.json"
-              - "bun.lock"
-              - "bunfig.toml"
-              - "*.go"
-              - "**/*.go"
-              - "go.mod"
-              - "go.sum"
-              - "cmd/**"
-              - "internal/**"
-              - "api/**"
-              - ".golangci.yml"
-              - ".golangci.yaml"
-              - ".spectral.yaml"
-              - ".ltex.json"
-              - "eslint.config.mjs"
-              - "biome.json"
-              - "tsconfig.json"
-              - "playwright.config.ts"
-              - "redocly.yaml"
-              - "styles/**"
-              - ".semgrep/**"
+            glob: "**"
+            exclude:
+              - "docs/**/*.{png,jpg,jpeg,gif,webp}"
             run: bun run test:unit
 
           # Every other linter here runs at commit, at push and in CI. Vale ran at

@@ -17,6 +17,7 @@ const read = (p: string) => readFileSync(path.join(root, p), 'utf8');
 type Job = {
   name?: string;
   glob?: string | string[];
+  exclude?: string | string[];
   jobs?: Job[];
   group?: { jobs: Job[] };
 };
@@ -35,8 +36,13 @@ function globsOf(name: string): Bun.Glob[] {
   if (!job?.glob) throw new Error(`job ${name} has no glob`);
   return [job.glob].flat().map((g) => new Bun.Glob(g));
 }
-const matches = (name: string, file: string) =>
-  globsOf(name).some((g) => g.match(file));
+const matches = (name: string, file: string) => {
+  const job = jobs.find((j) => j.name === name);
+  const excluded = [job?.exclude ?? []]
+    .flat(2)
+    .some((g) => new Bun.Glob(g).match(file));
+  return !excluded && globsOf(name).some((g) => g.match(file));
+};
 
 // A source ending in / is a directory: any file in it must match.
 const probe = (p: string) => (p.endsWith('/') ? `${p}probe.file` : p);
@@ -419,6 +425,8 @@ test('a Markdown push runs the Markdown jobs', () => {
 // read keeps them running.
 const formerlyBare: Record<string, string[]> = {
   prettier: [
+    '.editorconfig',
+    '.gitignore',
     'README.md',
     'docs/running.md',
     'lefthook.yml',
@@ -437,11 +445,16 @@ const formerlyBare: Record<string, string[]> = {
     'bun.lock',
   ],
   'doc ticket refs': [
+    'docs/api/llms.txt',
     'README.md',
     'docs/running.md',
     'scripts/check-doc-ticket-refs.ts',
   ],
   'doc links': [
+    'LICENSE',
+    'docs/e2e-audit/classify.py',
+    'docs/e2e-audit/lower-annotations.json',
+    'docs/e2e-audit/spec-classes.csv',
     'README.md',
     'docs/running.md',
     'scripts/check-doc-links.ts',
@@ -449,6 +462,22 @@ const formerlyBare: Record<string, string[]> = {
   ],
   'sort-package-json': ['package.json', 'web/package.json', 'bun.lock'],
   unit: [
+    '.markdownlint-cli2.yaml',
+    '.prettierrc.json',
+    '.vale.ini',
+    '.goreleaser.yml',
+    '.hadolint.yaml',
+    '.gitleaks.toml',
+    '.commitlintrc.json',
+    'release-please-config.json',
+    'lighthouserc.json',
+    'codecov.yml',
+    '.editorconfig',
+    '.gitignore',
+    'openspec/config.yaml',
+    'openspec/specs/a/spec.md',
+    'docs/api/llms.txt',
+    'docs/api/index.html',
     'web/src/lib/a.ts',
     'scripts/a.test.ts',
     'tests/a.spec.ts',
@@ -550,4 +579,17 @@ test('unit runs for every file a unit test reads by name', () => {
   expect(named.size).toBeGreaterThan(3);
   for (const f of named)
     expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: true });
+});
+
+// What a push of images must not wake: a catch-all glob is only honest with
+// the media carved out.
+test('unit skips images under docs, and doc links still sees screenshots', () => {
+  for (const f of [
+    'docs/design/a.png',
+    'docs/design/github-app-setup/b.jpg',
+    'docs/ui-audit-2026-11/stitch/c.webp',
+    'docs/screenshots/d.png',
+  ])
+    expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
+  expect(matches('doc links', 'docs/screenshots/d.png')).toBe(true);
 });
