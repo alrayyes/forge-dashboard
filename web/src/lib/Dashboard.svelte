@@ -93,7 +93,7 @@
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import type { CheckCounts } from "#lib/check-counts.js";
-  import { ciPillModel } from "#lib/ui/ci-pill-model.js";
+  import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     AutoMergeSegment,
@@ -438,6 +438,7 @@
         | "conflictFiles"
         | "runAwaitingApproval"
         | "checksIncomplete"
+        | "rechecking"
         | "pendingChecks"
         | "status"
         | "reviewComments"
@@ -952,6 +953,9 @@
         // The dialog's own list is read in full, so only the snapshot's pill
         // can be counting.
         incomplete: !live && item.checksIncomplete === true,
+        // The server's fact, kept on the dialog's own list too: the row it
+        // opened from is still being read again.
+        rechecking: isRechecking(item),
         counts:
           SEGMENTED_CI.has(status) || status === "cancelled"
             ? (live?.counts ?? item.checks)

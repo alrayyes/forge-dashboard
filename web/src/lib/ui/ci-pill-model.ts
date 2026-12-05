@@ -31,6 +31,10 @@ export type CiPillInput = {
   // The server's fact that the forge hasn't listed every check yet, so the
   // counts are some of them. The pill says it is counting and keeps the counts.
   incomplete?: boolean;
+  // The server's fact that a finished check has moved what the counts, the word
+  // and the merge state were read from, and the pull request is being read
+  // again. The pill keeps all of it and says so; it never says which way.
+  rechecking?: boolean;
   counts?: CheckCounts;
   // False for a state that has its own word and no counts (held, a branch's
   // cancelled). A pull request's cancelled pill is the exception: it words its
@@ -48,6 +52,8 @@ export type CiPillModel = {
   // A failed pill whose pipeline has checks running or queued: the failure
   // stands, but the run can still change, so the pill says it is not over.
   live: boolean;
+  // Whether the pill carries the quiet "rechecking" cue.
+  rechecking: boolean;
   // Set on a Cancelled pill that says how far the run got (#3395): the checks
   // that passed before the stop, skipped ones included, and the ones it
   // cancelled. The pill draws and names every count it was sent.
@@ -83,6 +89,17 @@ function checkTotal(segments: CheckSegment[]): string {
 
 export const COUNTING = 'Counting checks…';
 export const COUNTING_NOTE = 'The list of checks is not complete yet.';
+export const RECHECKING = 'Rechecking';
+export const RECHECKING_NOTE = 'The checks are being read again.';
+
+/**
+ * The one reader of the server's `rechecking` flag: true is rechecking,
+ * anything else says nothing. A missing flag is not false, and neither is a
+ * claim about the checks, so no caller words it as passing or failing.
+ */
+export function isRechecking(item: { rechecking?: unknown }): boolean {
+  return item.rechecking === true;
+}
 
 export function ciPillModel(input: CiPillInput): CiPillModel {
   const awaiting = input.awaiting === true;
@@ -104,7 +121,8 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
   const held = awaiting ? ' awaiting' : '';
   // A fully skipped pass keeps its state class but must not read as a pass.
   const quiet = onlySkipped(input.cls, segments) ? ' all-skipped' : '';
-  const classes = `ci-pill ${input.cls}${held}${quiet}${segmented ? ' segmented' : ''}${counting ? ' counting' : ''}`;
+  const rechecking = input.rechecking === true;
+  const classes = `ci-pill ${input.cls}${held}${quiet}${segmented ? ' segmented' : ''}${counting ? ' counting' : ''}${rechecking ? ' rechecking' : ''}`;
 
   const base = cancelled
     ? // The visible word and counts first, as the neighbours' names lead
@@ -115,9 +133,13 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
       : word;
   // The name holds the visible words (WCAG 2.5.3) and says what the ellipsis
   // only hints at.
-  const name = counting
+  const counted = counting
     ? `${base}${base.endsWith('…') ? '' : '.'} ${COUNTING_NOTE}`
     : base;
+  // The visible cue leads the pill, so its word leads the name (WCAG 2.5.3).
+  const name = rechecking
+    ? `${RECHECKING} ${counted}${counted.endsWith('.') || counted.endsWith('…') ? '' : '.'} ${RECHECKING_NOTE}`
+    : counted;
 
   return {
     classes,
@@ -126,6 +148,7 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     segments,
     tips: segments.map(segmentTip),
     live,
+    rechecking,
     cancelled,
     name,
   };
