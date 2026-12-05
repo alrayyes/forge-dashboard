@@ -431,9 +431,12 @@ test('rows in a stack leave off the fields the list has settled', () => {
   }
 });
 
-test('a row with no fields given draws them all, and a heading too', () => {
+test('a row and a heading with no fields given draw them all', () => {
   const { el, draw } = setup();
   draw([heading(1), row(1)]);
+
+  expect(one(el, '.group-heading .forge-badge')).not.toBeNull();
+  expect(one(el, '.group-heading .group-name').textContent).toBe(REPO);
 
   const r = rowOf(el, 1);
   expect(r.querySelector('.forge-badge')).not.toBeNull();

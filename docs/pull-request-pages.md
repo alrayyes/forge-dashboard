@@ -442,8 +442,10 @@ click anywhere else on the row.
 ## Fields the filters have settled
 
 A row leaves out a field that the filters have already made the same on every
-row, so the list shows what differs and the title keeps the room. This holds on
-the Pull requests, Issues, Releases and Bots lists, and for a group's heading.
+row, so the list shows what differs. This holds on the Pull requests and Issues
+lists and for a group's heading. The Releases and Bots lists draw the same pull
+request row, so they follow it, but only the Pull requests and Issues lists have
+an end-to-end test.
 
 - **Forge pill:** shown while the rows drawn in the list come from more than one
   forge. The list counts the forges of its own rows, not the forges the server
