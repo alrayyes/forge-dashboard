@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // Forced-colors mode remaps colours, so a pressed filter pill can't rely on
@@ -37,33 +39,35 @@ async function seedPulls(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        // Two repos and authors, so those filters stay in the bar. One pull
-        // request fails and one passes, so the Failing CI pill changes the
-        // list and the quick pills are offered (#3669).
-        pullRequests: [
-          ['acme/app', 'someone'],
-          ['acme/lib', 'other'],
-        ].map(([repo, author], i) => ({
-          forge: 'github',
-          repo,
-          number: i + 1,
-          title: 'A pull request',
-          url: `https://example.com/${i + 1}`,
-          author,
-          draft: false,
-          ci: i === 0 ? 'failure' : 'success',
-          mergeStatus: 'blocked',
-          labels: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        })),
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          // Two repos and authors, so those filters stay in the bar. One pull
+          // request fails and one passes, so the Failing CI pill changes the
+          // list and the quick pills are offered (#3669).
+          pullRequests: [
+            ['acme/app', 'someone'],
+            ['acme/lib', 'other'],
+          ].map(([repo, author], i) => ({
+            forge: 'github',
+            repo,
+            number: i + 1,
+            title: 'A pull request',
+            url: `https://example.com/${i + 1}`,
+            author,
+            draft: false,
+            ci: i === 0 ? 'failure' : 'success',
+            mergeStatus: 'blocked',
+            labels: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
@@ -74,14 +78,16 @@ async function seedBranches(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   const branch = (name: string, status: string) => ({
@@ -106,19 +112,21 @@ async function seedBranches(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 1,
-          passed: 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 2,
-        },
-        branches: [branch('acme/a', 'passed'), branch('acme/b', 'failed')],
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 1,
+            passed: 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 2,
+          },
+          branches: [branch('acme/a', 'passed'), branch('acme/b', 'failed')],
+        }),
+      ),
     }),
   );
 }

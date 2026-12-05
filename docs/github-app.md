@@ -151,6 +151,11 @@ the table yourself. The board reads the App's own permissions from GitHub
 installation doesn't show. Workflows and Dependabot alerts are optional and
 aren't warnings. An App from the server's variables isn't checked.
 
+The name of an App from the server's variables is read from GitHub too, signed
+with that App's key, since the variables carry none. The read is kept for an
+hour, or a minute after a failure, and a failure leaves the name empty. The
+first read can make the status wait up to five seconds.
+
 ## Generate the secrets
 
 On the App's settings page:
@@ -384,6 +389,17 @@ once the app is saved, and nothing shows them again.
 - If the board answers with an error, the app may already be saved and in
   effect. Check the app the card shows, and save again if it isn't there: a
   repeat is safe.
+- **Set up instant updates** is empty to start with, and nothing changes on
+  GitHub unless you tick it. It is off and explained when GitHub can't reach the
+  board's address. Ticked, the form sends `webhook: true`.
+- The card says whether the webhook was set. If it couldn't be, the card says
+  so and offers **Try the webhook again**, which opens the same form with the
+  box ticked: enter the app's details again with the same App ID, and the
+  sign-in and installations stay. With an address GitHub can't reach there is
+  no retry to offer.
+- The card lists each permission the app has less of than the board needs, with
+  what it needs and what it has. Optional ones (Workflows, Dependabot alerts)
+  are not listed, and nothing is said when the permissions couldn't be checked.
 
 ### Creating the App from the board
 

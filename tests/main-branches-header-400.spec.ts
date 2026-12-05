@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // At 320px with the root font size at 400% the Branches page header (the h1
@@ -18,44 +20,48 @@ async function open(page: Page, width = 320, percent = 400) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {},
-        branches: [
-          {
-            forge: 'github',
-            fullName: 'acme/a',
-            url: 'https://example.com/acme/a',
-            branch: 'main',
-            status: 'passed',
-            commit: {
-              sha: 'd98f3c2',
-              subject: 'fix: a change',
-              author: 'dev',
-              committedAt: new Date().toISOString(),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {},
+          branches: [
+            {
+              forge: 'github',
+              fullName: 'acme/a',
+              url: 'https://example.com/acme/a',
+              branch: 'main',
+              status: 'passed',
+              commit: {
+                sha: 'd98f3c2',
+                subject: 'fix: a change',
+                author: 'dev',
+                committedAt: new Date().toISOString(),
+              },
+              failingJobs: [],
+              finishedAt: new Date().toISOString(),
+              durationSeconds: 60,
+              runUrl: 'https://example.com/acme/a/actions/runs/1',
+              staleSince: null,
             },
-            failingJobs: [],
-            finishedAt: new Date().toISOString(),
-            durationSeconds: 60,
-            runUrl: 'https://example.com/acme/a/actions/runs/1',
-            staleSince: null,
-          },
-        ],
-      }),
+          ],
+        }),
+      ),
     }),
   );
   await page.goto('/');
@@ -124,14 +130,16 @@ for (const path of [
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-          repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
-          firstRefreshDone: true,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+            repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
+            firstRefreshDone: true,
+          }),
+        ),
       }),
     );
     await page.goto(path);

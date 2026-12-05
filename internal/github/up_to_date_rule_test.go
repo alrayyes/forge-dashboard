@@ -25,6 +25,14 @@ func upToDateServer(t *testing.T, mergeState string, protection map[string]any, 
 func upToDateServerWith(t *testing.T, mergeState string, protection map[string]any, reads *atomic.Int32, onProtection func(*http.Request)) *httptest.Server {
 	t.Helper()
 
+	return upToDateServerRules(t, mergeState, protection, reads, onProtection, nil)
+}
+
+// upToDateServerRules is upToDateServerWith that also answers the branch's
+// rules read (rulesets) with onRules; without it that read is a 404.
+func upToDateServerRules(t *testing.T, mergeState string, protection map[string]any, reads *atomic.Int32, onProtection func(*http.Request), onRules http.HandlerFunc) *httptest.Server {
+	t.Helper()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{
@@ -66,10 +74,93 @@ func upToDateServerWith(t *testing.T, mergeState string, protection map[string]a
 		}
 		writeJSON(t, w, protection)
 	})
+	if onRules != nil {
+		mux.HandleFunc("/repos/alrayyes/a/rules/branches/main", onRules)
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
 	return srv
+}
+
+func strictRulesetHandler(t *testing.T, strict bool, rulesReads *atomic.Int32) http.HandlerFunc {
+	t.Helper()
+
+	return func(w http.ResponseWriter, _ *http.Request) {
+		rulesReads.Add(1)
+		writeJSON(t, w, []map[string]any{{
+			"type":                "required_status_checks",
+			"ruleset_id":          1,
+			"ruleset_source_type": "Repository",
+			"ruleset_source":      "alrayyes/a",
+			"parameters": map[string]any{
+				"strict_required_status_checks_policy": strict,
+				"required_status_checks":               []map[string]any{{"context": "ci"}},
+			},
+		}})
+	}
+}
+
+func TestFetch_RulesetRequiringUpToDateWithNoClassicProtection_SaysTheBranchMustBeUpToDate(t *testing.T) {
+	t.Parallel()
+	var reads, rulesReads atomic.Int32
+	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, true, &rulesReads))
+
+	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.PullRequests, 1)
+	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
+	assert.True(t, *result.PullRequests[0].BaseRequiresUpToDate)
+}
+
+func TestFetch_ClassicProtectionRequiringUpToDateAndANonStrictRuleset_StaysTrue(t *testing.T) {
+	t.Parallel()
+	var reads, rulesReads atomic.Int32
+	srv := upToDateServerRules(t, "BEHIND", map[string]any{"strict": true}, &reads, nil, strictRulesetHandler(t, false, &rulesReads))
+
+	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.PullRequests, 1)
+	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
+	assert.True(t, *result.PullRequests[0].BaseRequiresUpToDate)
+}
+
+func TestFetch_NeitherClassicNorRulesetRequiresUpToDate_SaysItDoesNot(t *testing.T) {
+	t.Parallel()
+	var reads, rulesReads atomic.Int32
+	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, false, &rulesReads))
+
+	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.PullRequests, 1)
+	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
+	assert.False(t, *result.PullRequests[0].BaseRequiresUpToDate)
+}
+
+func TestFetch_RulesReadFailing_StillReadsClassicProtection(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	srv := upToDateServerRules(t, "BEHIND", map[string]any{"strict": true}, &reads, nil, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"message":"nope"}`, http.StatusForbidden)
+	})
+
+	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.PullRequests, 1)
+	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
+	assert.True(t, *result.PullRequests[0].BaseRequiresUpToDate)
+}
+
+func TestFetch_RulesetRead_IsCachedWithTheClassicAnswer(t *testing.T) {
+	t.Parallel()
+	var reads, rulesReads atomic.Int32
+	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, true, &rulesReads))
+	client := github.NewClient("test-token", "", srv.URL)
+
+	client.Fetch(t.Context())
+	client.Fetch(t.Context())
+
+	assert.Equal(t, int32(1), rulesReads.Load())
 }
 
 func TestFetch_BehindPullRequestInAStrictRepo_SaysTheBranchMustBeUpToDate(t *testing.T) {

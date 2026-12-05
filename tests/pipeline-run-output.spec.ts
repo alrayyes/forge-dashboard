@@ -2,8 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 const pr = {
@@ -59,12 +61,14 @@ async function setup(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth(forge)],
-        pullRequests: [{ ...pr, forge }],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth(forge)],
+          pullRequests: [{ ...pr, forge }],
+          issues: [],
+        }),
+      ),
     }),
   );
   await serveChecks(page, () => checks);
@@ -762,19 +766,20 @@ async function openBranchFailure(
     },
   ];
   await serveChecks(page, list);
-  const body = () => ({
-    generatedAt: new Date().toISOString(),
-    counts: {
-      failed: 1,
-      passed: 0,
-      running: 0,
-      cancelled: 0,
-      awaitingApproval: 0,
-      none: 0,
-      total: 1,
-    },
-    branches: [row(state.failed)],
-  });
+  const body = () =>
+    mainBranchesBody({
+      generatedAt: new Date().toISOString(),
+      counts: {
+        failed: 1,
+        passed: 0,
+        running: 0,
+        cancelled: 0,
+        awaitingApproval: 0,
+        none: 0,
+        total: 1,
+      },
+      branches: [row(state.failed)],
+    });
   // A poll that moves the row also brings the new list, as the server sends it.
   const send = async () => {
     await pushStream(page, { mainBranchPage: body() });

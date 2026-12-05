@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -27,29 +28,31 @@ async function open(page: Page, text: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/forge-dashboard',
-            number: 42,
-            title: 'chore(deps): bump peter-evans/create-pull-request',
-            url: 'https://example.com/42',
-            author: 'dependabot',
-            draft: false,
-            ci: 'success',
-            labels: [],
-            createdAt: now,
-            updatedAt: now,
-            mergeStatus: 'mergeable',
-            behind: false,
-            kind: 'dependency',
-          },
-        ],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/forge-dashboard',
+              number: 42,
+              title: 'chore(deps): bump peter-evans/create-pull-request',
+              url: 'https://example.com/42',
+              author: 'dependabot',
+              draft: false,
+              ci: 'success',
+              labels: [],
+              createdAt: now,
+              updatedAt: now,
+              mergeStatus: 'mergeable',
+              behind: false,
+              kind: 'dependency',
+            },
+          ],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route) =>

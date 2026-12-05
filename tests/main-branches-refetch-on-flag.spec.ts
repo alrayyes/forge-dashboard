@@ -1,5 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
@@ -29,7 +31,7 @@ function row(fullName: string) {
 }
 
 function list(names: string[]) {
-  return {
+  return mainBranchesBody({
     generatedAt: new Date().toISOString(),
     counts: {
       failed: 0,
@@ -39,7 +41,7 @@ function list(names: string[]) {
       total: names.length,
     },
     branches: names.map(row),
-  };
+  });
 }
 
 type Server = {
@@ -58,17 +60,19 @@ async function serve(page: Page, server: Server) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        readIntervalSeconds: 1,
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-        firstRefreshDone: server.done,
-        navCounts: navCountsFor([], 0),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          readIntervalSeconds: 1,
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+          firstRefreshDone: server.done,
+          navCounts: navCountsFor([], 0),
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/main-branches', (route: Route) => {
