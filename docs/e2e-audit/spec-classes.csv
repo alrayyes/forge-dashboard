@@ -55,6 +55,7 @@ ci-pill-states-tap.spec.ts,4.584,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-tap-opens.spec.ts,6.639,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.7
 ci-status-pulldown-gone.spec.ts,0.673,3,0,C,,0.7
 close-neutral.spec.ts,4.489,6,5,A,,0.7
+closed-issue-pill.spec.ts,3,4,3,A,,0.8
 closing-issues.spec.ts,5.133,12,6,A,web/src/lib/closing-issues.test.ts,2.6
 comment-pill-newest.spec.ts,14.268,23,20,A,,1.9
 conflict-not-confirmed-reason.spec.ts,2.314,4,1,C,,1.7

@@ -21,6 +21,8 @@ type PillContent = {
   tail?: string;
   /** A last word drawn in the Merged colour. */
   merged?: string;
+  /** The word a closed issue's pill shows beside its struck-through text. */
+  closed?: string;
   /** A pipeline's CI pill, drawn after the text. */
   badge?: CiPillDraw;
 };
