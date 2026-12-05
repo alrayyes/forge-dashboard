@@ -30,6 +30,13 @@ const ERROR_MESSAGES: Record<string, string> = {
     'That installation could not be matched to your account, so it was not saved. Install the app on your own account or an organization you belong to.',
   installations_unavailable:
     'Your installations could not be read from GitHub just now. Use Check again in a moment.',
+  // The create-the-app redirect lands here when the board holds no app yet. The
+  // same codes on Settings are worded by create-app.ts, which knows an app may
+  // already be in use there.
+  app_creation_failed:
+    'The board could not finish creating the app, so nothing was saved here. GitHub may still have created it: check your GitHub Apps, delete it there or enter it by hand, then try again.',
+  app_invalid_state:
+    'That link to create the app had expired or was not started here, so nothing was saved. Start again with Create a GitHub App.',
 };
 
 export const UNKNOWN_ERROR_MESSAGE =
