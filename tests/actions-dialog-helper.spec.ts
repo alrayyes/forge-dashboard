@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -39,12 +40,14 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth('github')],
-        pullRequests: [makePR(42), makePR(43)],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('github')],
+          pullRequests: [makePR(42), makePR(43)],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>

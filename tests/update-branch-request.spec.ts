@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
@@ -64,12 +65,12 @@ function makePR(overrides: Partial<MockPR> = {}): MockPR {
 }
 
 function snapshot(pr: MockPR) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth(pr.forge)],
     pullRequests: [pr],
     issues: [],
-  };
+  });
 }
 
 const row = (page: Page) => page.locator('#pr-rows .row').first();

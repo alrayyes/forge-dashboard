@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -43,12 +44,14 @@ function mockDashboard(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges,
-        pullRequests,
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges,
+          pullRequests,
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -378,12 +381,14 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await page.clock.install();
     let failing = false;
     let failed = false;
-    const body = JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [github({ restBudget: spent(2), graphqlBudget: spent(20) })],
-      pullRequests: [makePR()],
-      issues: [],
-    });
+    const body = JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [github({ restBudget: spent(2), graphqlBudget: spent(20) })],
+        pullRequests: [makePR()],
+        issues: [],
+      }),
+    );
     await page.route('**/api/v1/dashboard*', (route: Route) => {
       // One read fails and later ones never answer, so nothing draws the
       // error banner again and the order seen is the rate limit banner's doing.

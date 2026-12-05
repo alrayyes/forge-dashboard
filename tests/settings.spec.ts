@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -20,19 +21,21 @@ test.describe('settings page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-          navCounts: {
-            pullRequests: { total: 27, failed: 5 },
-            issues: { total: 9 },
-            releases: { total: 2, failed: 0 },
-            bots: { total: 14, failed: 1 },
-          },
-          mainBranchPage: mainBranchPageFor(12, 3),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+            navCounts: {
+              pullRequests: { total: 27, failed: 5 },
+              issues: { total: 9 },
+              releases: { total: 2, failed: 0 },
+              bots: { total: 14, failed: 1 },
+            },
+            mainBranchPage: mainBranchPageFor(12, 3),
+          }),
+        ),
       }),
     );
     for (const group of [
@@ -1019,17 +1022,19 @@ test.describe('settings page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [],
-          pullRequests: [],
-          issues: [],
-          repos: [
-            { forge: 'github', fullName: 'alrayyes/a', hasWebhook: true },
-            { forge: 'github', fullName: 'alrayyes/b', hasWebhook: false },
-            { forge: 'forgejo', fullName: 'alrayyes/c', hasWebhook: false },
-          ],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [],
+            pullRequests: [],
+            issues: [],
+            repos: [
+              { forge: 'github', fullName: 'alrayyes/a', hasWebhook: true },
+              { forge: 'github', fullName: 'alrayyes/b', hasWebhook: false },
+              { forge: 'forgejo', fullName: 'alrayyes/c', hasWebhook: false },
+            ],
+          }),
+        ),
       }),
     );
     await page.goto('/settings.html#integrations');

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -57,14 +58,16 @@ function mockDashboard(
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: state.pullRequests,
-          issues: [],
-          openIssueCount: state.openIssueCount,
-          navCounts: navCountsFor(state.pullRequests, state.openIssueCount),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: state.pullRequests,
+            issues: [],
+            openIssueCount: state.openIssueCount,
+            navCounts: navCountsFor(state.pullRequests, state.openIssueCount),
+          }),
+        ),
       });
     },
   );
@@ -251,14 +254,16 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR(1)],
-          issues: [],
-          openIssueCount: 0,
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR(1)],
+            issues: [],
+            openIssueCount: 0,
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       });
     });
     await page.goto('/settings.html');
@@ -282,14 +287,16 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR(1)],
-          issues: [],
-          openIssueCount: 0,
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR(1)],
+            issues: [],
+            openIssueCount: 0,
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       });
     });
     await page.goto('/settings.html');
@@ -318,15 +325,17 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR(1)],
-          issues: [],
-          openIssueCount: 0,
-          readIntervalSeconds: 0.5,
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR(1)],
+            issues: [],
+            openIssueCount: 0,
+            readIntervalSeconds: 0.5,
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       });
     });
     await page.goto('/settings.html');
@@ -388,15 +397,17 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR(1)],
-          issues: [],
-          openIssueCount: 0,
-          firstRefreshDone: reads > 1,
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR(1)],
+            issues: [],
+            openIssueCount: 0,
+            firstRefreshDone: reads > 1,
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       });
     });
     await page.goto('/settings.html');
@@ -414,15 +425,17 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR(1)],
-          issues: [],
-          openIssueCount: 0,
-          firstRefreshDone: false,
-          navCounts: navCountsFor([makePR(1)], 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR(1)],
+            issues: [],
+            openIssueCount: 0,
+            firstRefreshDone: false,
+            navCounts: navCountsFor([makePR(1)], 0),
+          }),
+        ),
       }),
     );
     await page.goto('/releases.html');

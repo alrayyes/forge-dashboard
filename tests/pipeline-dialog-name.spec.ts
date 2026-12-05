@@ -1,38 +1,40 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The dialog takes its name from the visible heading, so the two can't drift
 // apart (#3880).
 
-const snapshot = () => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github', { capabilities: { label: 'GitHub' } })],
-  pullRequests: [
-    {
-      forge: 'github',
-      repo: 'example/app',
-      number: 42,
-      title: 'Add structured logging',
-      url: 'https://example.com/42',
-      author: 'claude',
-      draft: false,
-      ci: 'success',
-      checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
-      labels: [],
-      createdAt: new Date(Date.now() - 3600_000).toISOString(),
-      updatedAt: new Date(Date.now() - 60_000).toISOString(),
-      mergeStatus: 'blocked',
-      status: 'blocked',
-      kind: 'regular',
-      behind: false,
-      allowedActions: [],
-    },
-  ],
-  issues: [],
-});
+const snapshot = () =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github', { capabilities: { label: 'GitHub' } })],
+    pullRequests: [
+      {
+        forge: 'github',
+        repo: 'example/app',
+        number: 42,
+        title: 'Add structured logging',
+        url: 'https://example.com/42',
+        author: 'claude',
+        draft: false,
+        ci: 'success',
+        checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
+        labels: [],
+        createdAt: new Date(Date.now() - 3600_000).toISOString(),
+        updatedAt: new Date(Date.now() - 60_000).toISOString(),
+        mergeStatus: 'blocked',
+        status: 'blocked',
+        kind: 'regular',
+        behind: false,
+        allowedActions: [],
+      },
+    ],
+    issues: [],
+  });
 
 test.describe('pipeline dialog name', () => {
   test.beforeEach(async ({ page }) => {

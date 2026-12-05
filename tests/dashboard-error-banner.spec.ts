@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -8,14 +9,14 @@ import { test } from './server-fixture';
 
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
 
-const GOOD = {
+const GOOD = dashboardBody({
   readIntervalSeconds: 600,
   firstRefreshDone: true,
   forges: [forgeHealth('github')],
   repos: [{ forge: 'github', fullName: 'acme/web', hasWebhook: true }],
   pullRequests: [],
   issues: [],
-};
+});
 
 type Mode = 'http500' | 'abort' | 'ok';
 

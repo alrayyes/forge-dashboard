@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -37,7 +38,7 @@ type Answer = {
 
 function snapshot(a: Answer) {
   const prs = a.withItems ? [pr(1)] : [];
-  const body: Record<string, unknown> = {
+  const body: Record<string, unknown> = dashboardBody({
     generatedAt: a.generatedAt ?? new Date().toISOString(),
     readIntervalSeconds: a.readIntervalSeconds ?? 30,
     forges: [forgeHealth('github')],
@@ -46,7 +47,7 @@ function snapshot(a: Answer) {
     repos: [],
     hiddenDrafts: 0,
     navCounts: navCountsFor(prs, 0),
-  };
+  });
   if (a.done !== undefined) body.firstRefreshDone = a.done;
   return JSON.stringify(body);
 }

@@ -1,4 +1,5 @@
 import { expect, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -36,16 +37,18 @@ test('a saved title pattern does not change the Insights issue counts', async ({
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [
-          issue(1, 'Fix the login page'),
-          issue(2, 'Weekly report 1'),
-          issue(3, 'Weekly report 2'),
-        ],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [
+            issue(1, 'Fix the login page'),
+            issue(2, 'Weekly report 1'),
+            issue(3, 'Weekly report 2'),
+          ],
+        }),
+      ),
     }),
   );
 
