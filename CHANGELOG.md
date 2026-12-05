@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.3.4](https://github.com/alrayyes/forge-dashboard/compare/v13.3.3...v13.3.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** grade an unlisted check state as unknown, keep sub-second finish time ([#5889](https://github.com/alrayyes/forge-dashboard/issues/5889)) ([1b115d8](https://github.com/alrayyes/forge-dashboard/commit/1b115d87995f231abfd1de20e9d97fed46c8d300)), closes [#5715](https://github.com/alrayyes/forge-dashboard/issues/5715)
+
 ## [13.3.3](https://github.com/alrayyes/forge-dashboard/compare/v13.3.2...v13.3.3) (2026-12-05)
 
 
