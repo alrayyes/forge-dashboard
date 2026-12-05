@@ -185,8 +185,8 @@ on the row.
 
 Known limit: on a list 761px to 819px wide a waiting row that offers
 `Enable auto-merge` is 120px tall, not 85px, because the chip and the button do
-not fit side by side and the title cannot give up room. From 820px up it is no
-taller than before.
+not fit side by side and the title cannot give up room. From 820px up the row
+keeps its old height.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
