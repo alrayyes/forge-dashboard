@@ -99,6 +99,71 @@ describe('earlierDataNotice', () => {
     );
   });
 
+  test('says the dashboard is starting when every forge is saved rows from a restart', () => {
+    const notice = earlierDataNotice(
+      [
+        { label: 'GitHub', staleSince: '2026-01-01T10:00:00Z', starting: true },
+        { label: 'Forgejo', starting: true },
+      ],
+      ago,
+    );
+    expect(text(notice)).toBe(
+      'Forge Board is starting up, so rows marked Earlier data are saved from 10m ago until GitHub and Forgejo answer, and no action can run on them until then.',
+    );
+    expect(text(notice)).not.toContain('answering yet');
+    expect(notice.age?.since).toBe('2026-01-01T10:00:00Z');
+  });
+
+  test('says it for one starting forge, with no age when none is known', () => {
+    expect(
+      text(earlierDataNotice([{ label: 'Forgejo', starting: true }], ago)),
+    ).toBe(
+      'Forge Board is starting up, so rows marked Earlier data are saved until Forgejo answers, and no action can run on them until then.',
+    );
+  });
+
+  test('keeps "isn\'t answering yet" for the forge that was asked, and does not blame the starting one', () => {
+    const notice = earlierDataNotice(
+      [
+        { label: 'GitHub', staleSince: '2026-01-01T10:00:00Z' },
+        { label: 'Forgejo', starting: true },
+      ],
+      ago,
+    );
+    expect(text(notice)).toBe(
+      "GitHub isn't answering yet, and Forgejo is still starting up, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until they do.",
+    );
+  });
+
+  test('beside the banner, a starting forge is said to be starting', () => {
+    expect(
+      text(
+        earlierDataNotice(
+          [
+            {
+              label: 'Forgejo',
+              staleSince: '2026-01-01T10:00:00Z',
+              starting: true,
+            },
+          ],
+          ago,
+          true,
+        ),
+      ),
+    ).toBe('Forgejo is still starting up too, and its rows are from 10m ago.');
+    expect(
+      text(
+        earlierDataNotice(
+          [{ label: 'GitHub' }, { label: 'Forgejo', starting: true }],
+          ago,
+          true,
+        ),
+      ),
+    ).toBe(
+      "GitHub isn't answering yet either, and Forgejo is still starting up.",
+    );
+  });
+
   test("the banner's line does not repeat the forge or the age", () => {
     expect(EARLIER_DATA_BANNER_LINE).toBe(
       'Rows marked Earlier data may be an earlier answer, and no action can run on them while this lasts.',

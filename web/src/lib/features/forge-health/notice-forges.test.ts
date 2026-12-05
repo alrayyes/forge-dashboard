@@ -42,3 +42,21 @@ test('leaves a forge with no dated rows undated', () => {
 
   expect(forge.staleSince).toBeUndefined();
 });
+
+// A restart carries each saved forge as starting, and the notice words that
+// as the dashboard starting, not as the forge failing.
+test('marks a forge starting when every one of its hosts is', () => {
+  const [a, b, c] = noticeForges(
+    ['github', 'forgejo', 'gitea'],
+    [
+      { forge: 'github', cause: 'starting' },
+      { forge: 'forgejo', cause: 'starting' },
+      { forge: 'forgejo', cause: 'slow' },
+      { forge: 'gitea', starting: true },
+    ],
+  );
+
+  expect(a.starting).toBe(true);
+  expect(b.starting).toBeFalsy();
+  expect(c.starting).toBe(true);
+});
