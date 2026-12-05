@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.6.0](https://github.com/alrayyes/forge-dashboard/compare/v12.5.0...v12.6.0) (2026-12-05)
+
+
+### Features
+
+* **web:** show a calm Updating banner when the stream says it is restarting ([#5833](https://github.com/alrayyes/forge-dashboard/issues/5833)) ([db47ae0](https://github.com/alrayyes/forge-dashboard/commit/db47ae02b1d00883888c64f2b7808aee7e4fff3c))
+
 ## [12.5.0](https://github.com/alrayyes/forge-dashboard/compare/v12.4.0...v12.5.0) (2026-12-05)
 
 
