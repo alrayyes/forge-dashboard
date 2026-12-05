@@ -2,6 +2,8 @@
 //
 //   bun scripts/changed-stories.ts [--kind=stories|components] <changed file>...
 //
+// Prints a single `*` instead when a stylesheet under web/src changed.
+//
 // Prints one repo-relative path per line. A changed story is a target, and so
 // is the story beside a changed component, plus that component's
 // `*.component.ts` test when it has one. The hook runs the component tests
@@ -9,6 +11,12 @@
 import { existsSync } from 'node:fs';
 
 const LIB = 'web/src/lib/';
+
+// A stylesheet under web/src (the global styles and the tokens) reaches every
+// story, so the hook scans and tests them all. Other shared code, such as a
+// helper or a store, is a CI-only catch.
+export const scansAll = (changed: string[]) =>
+  changed.some((f) => f.startsWith('web/src/') && f.endsWith('.css'));
 
 export type Targets = { stories: string[]; components: string[] };
 
@@ -54,6 +62,11 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   const kind = args.find((a) => a.startsWith('--kind='))?.slice(7);
   const files = args.filter((a) => !a.startsWith('--'));
+  // `*` means every story: the callers drop their file filter.
+  if (scansAll(files)) {
+    console.log('*');
+    process.exit(0);
+  }
   const { stories, components } = storyTargets(files, existsSync);
   const out =
     kind === 'stories'

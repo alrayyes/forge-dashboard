@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { entriesFromFiles, storyTargets } from './changed-stories';
+import { entriesFromFiles, scansAll, storyTargets } from './changed-stories';
 
 // The pre-push hook runs the component tests and the axe scan for the stories
 // a push touched, and leaves the whole catalogue to CI. These pin which files
@@ -109,4 +109,13 @@ test('entriesFromFiles keeps the index entries that come from the files', () => 
     ),
   ).toEqual(['a--one', 'a--two']);
   expect(entriesFromFiles(entries, [])).toEqual([]);
+});
+
+// A custom property or a global rule can drop a button below contrast without
+// touching a story, so the stylesheets are inputs of every story.
+test('a changed stylesheet under web/src means every story is scanned', () => {
+  expect(scansAll(['web/src/style.css'])).toBe(true);
+  expect(scansAll(['web/src/lib/ui/tokens.css'])).toBe(true);
+  expect(scansAll(['README.md', 'web/src/lib/NavPills.svelte'])).toBe(false);
+  expect(scansAll(['web/static/robots.txt', 'docs/x.css'])).toBe(false);
 });

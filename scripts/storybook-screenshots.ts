@@ -451,11 +451,7 @@ async function main() {
   if (blank.length > 0)
     console.log(`renders nothing, not saved: ${blank.join(', ')}`);
   if (shots)
-    if (shots)
-      console.log(
-        `saved ${shot} screenshots to ${path.relative(ROOT, OUT_DIR)}`,
-      );
-    else console.log(`scanned ${jobs.length} story variants with axe`);
+    console.log(`saved ${shot} screenshots to ${path.relative(ROOT, OUT_DIR)}`);
   else console.log(`scanned ${jobs.length} story variants with axe`);
   if (failures.length > 0) {
     console.error(`\n${failures.length} problem(s):\n`);

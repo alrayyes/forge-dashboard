@@ -473,6 +473,7 @@ pre-push:
             run: |
               stories=$(bun scripts/changed-stories.ts --kind=stories {push_files} | paste -sd, -)
               if [ -z "$stories" ]; then echo "no story or component changed"; exit 0; fi
+              if [ "$stories" = "*" ]; then bun run storybook:screenshots --axe-only; exit; fi
               bun run storybook:screenshots --axe-only --files="$stories"
 
           # Runs the play functions of the changed stories and the changed
@@ -486,9 +487,12 @@ pre-push:
               - "bunfig.toml"
               - "lefthook.yml"
             run: |
-              # vitest runs in web/, so its filters are relative to it.
+              # vitest runs in web/, so its filters are relative to it. Paths
+              # here hold no spaces, so the unquoted list splits per file.
               targets=$(bun scripts/changed-stories.ts {push_files} | sed 's|^web/||')
               if [ -z "$targets" ]; then echo "no story or component changed"; exit 0; fi
+              if [ "$targets" = "*" ]; then bun run test:components; exit; fi
+              # shellcheck disable=SC2086
               bun run test:components $targets
 
           # Proves the image still builds before anyone pushes, without publishing

@@ -97,8 +97,8 @@ Three jobs, so a pull request doesn't wait for pictures it didn't ask for.
 - **`storybook`** (CI, every pull request and push): builds the catalogue and
   runs `bun run storybook:screenshots --axe-only`. Every story, at all three
   sizes, goes through the same axe rules. No PNGs.
-- **`component-tests`** (CI, every pull request and push): `bun run
-test:components` on its own, with no catalogue build in front of it.
+- **`component-tests`** (CI, every pull request and push): `bun run test:components`
+  on its own, with no catalogue build in front of it.
 - **`storybook-screenshots`** (CI, pushes to `main` only): the full
   `bun run storybook:screenshots`, with the pictures.
 
@@ -118,3 +118,7 @@ those stories. `scripts/changed-stories.ts` picks them: a changed
 `Foo.svelte` selects `Foo.stories.svelte` and `Foo.component.ts` beside it. Any
 other push runs neither, and the whole catalogue stays with CI. The hook
 builds the catalogue first, which takes seconds, then scans only those stories.
+A change to a stylesheet under `web/src` (the global styles and the tokens)
+reaches every story, so it scans and tests all of them. A change to other shared
+TypeScript, such as a helper or a store, selects nothing and is caught by CI
+only.
