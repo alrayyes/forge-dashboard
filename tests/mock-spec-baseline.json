@@ -4741,30 +4741,6 @@
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
     "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
-  "tests/forgejo-token-saved-hint.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
-  "tests/github-token-saved-hint.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
   "tests/hide-pull-request.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
@@ -12871,84 +12847,8 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
-  "tests/settings-avatar-skipped.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
   "tests/settings-connect.spec.ts": [
     "GET /api/v1/settings 401 schema /error required"
-  ],
-  "tests/settings-counts-after-save.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
-  "tests/settings-ignore-counts.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-ignore-issues.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-ignore-regex-colour.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-installation-previous.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required"
   ],
   "tests/settings-repositories-auto-update-message.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -14904,22 +14804,7 @@
     "GET /api/v1/pull-requests/details 200 schema /description required",
     "GET /api/v1/pull-requests/details 200 schema /releaseNotes required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
-    "GET /api/v1/settings/summary 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings/summary 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings/summary 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings/summary 200 schema /forgejoUrl required",
-    "GET /api/v1/settings/summary 200 schema /forgejoUsername required",
-    "GET /api/v1/settings/summary 200 schema /githubAppConfigured required",
-    "GET /api/v1/settings/summary 200 schema /githubAppInstallationId required",
-    "GET /api/v1/settings/summary 200 schema /githubLogin required",
-    "GET /api/v1/settings/summary 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings/summary 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings/summary 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/settings/summary 200 schema /ignoredTitleCounts required",
-    "GET /api/v1/settings/summary 200 schema /renovateAuthors required",
-    "GET /api/v1/settings/summary 200 schema /renovateRebaseLabel required",
-    "GET /api/v1/settings/summary 200 schema /timezone required"
+    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
   ],
   "tests/wide-screen-title.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
