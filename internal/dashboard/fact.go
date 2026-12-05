@@ -57,7 +57,7 @@ type Fact struct {
 	Kind  FactKind `json:"kind"`
 	Forge Forge    `json:"forge"`
 	Repo  string   `json:"repo"`
-	// Number is the issue or pull request.
+	// Number is the issue or pull request, or the alert of an advisory fact.
 	Number int `json:"number,omitempty"`
 	// Branch is the branch pushed to, or the pattern of a branch rule.
 	Branch string `json:"branch,omitempty"`
@@ -70,13 +70,16 @@ type Fact struct {
 	// Verdict is what a submitted review decided, empty for any other review
 	// event and for a review that only commented.
 	Verdict ReviewVerdict `json:"verdict,omitempty"`
-	// At is when the review, comment or release this fact is about was written
-	// or published, in Unix seconds, or 0 when the delivery doesn't say or the
+	// At is when the review, comment release or alert this fact is about was written,
+	// published or updated, in Unix seconds, or 0 when the delivery doesn't say or the
 	// event is not the writing of one (an edit, a deletion).
 	At int64 `json:"at,omitempty"`
 	// Tag is the tag of a release just published as a full one: not a draft, a
 	// pre-release, an edit or a deletion.
 	Tag string `json:"tag,omitempty"`
+	// Severity is how serious an alert just opened is. It is empty for an alert
+	// that was closed, and for one whose severity is not one of the four.
+	Severity AdvisorySeverity `json:"severity,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
