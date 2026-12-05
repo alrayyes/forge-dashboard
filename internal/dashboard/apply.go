@@ -71,6 +71,9 @@ type board struct {
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck
+	// stacks is what merged out of stacks that still have an open pull request.
+	// Its slice is replaced, never edited, so clone needs no copy of it.
+	stacks StackHistory
 }
 
 func newBoard() board {
@@ -203,6 +206,9 @@ type removal struct {
 	number int
 	// issue says it is an issue that closed, not a pull request.
 	issue bool
+	// merged says a pull request merged, as opposed to closed, so the stack it
+	// was in counts it.
+	merged bool
 	// seq is the number of the newest fetch begun when the removal was learnt of.
 	seq uint64
 }
@@ -424,7 +430,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	}
 	snap.PullRequests, snap.Issues = b.withoutHeld(snap.PullRequests, snap.Issues, c.seq, listedBy(listed), c.behind, c.open, at)
 	asRead := slices.Clone(snap.PullRequests)
-	AnnotateStacks(snap.PullRequests)
+	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	gone := goneRepos(snap.Repos, readForges)
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
@@ -465,7 +471,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	asRead := slices.Clone(snap.PullRequests)
 	gone := goneRepos(snap.Repos, readForges)
 	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
-	AnnotateStacks(snap.PullRequests)
+	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
 	b.noteFullRead(c.seq, readForges, unread)
@@ -500,7 +506,7 @@ func (b board) keepNewerPolls(snap, current Snapshot, seq uint64, gone func(repo
 		}
 	}
 	snap.PullRequests = prs
-	AnnotateStacks(snap.PullRequests)
+	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
@@ -762,7 +768,7 @@ func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *
 		}
 	}
 	merged.Issues = append(merged.Issues, issues...)
-	AnnotateStacks(merged.PullRequests)
+	b.stacks = b.stacks.Annotate(merged.PullRequests)
 	sortByRecency(merged.PullRequests, merged.Issues)
 
 	b.snap = merged
@@ -795,11 +801,18 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 
 		return effects{wrote: true}
 	}
+	if c.merged {
+		for _, pr := range b.snap.PullRequests {
+			if settledKey(pr.Forge, pr.Repo, pr.Number) == key {
+				b.stacks = b.stacks.Remember(pr)
+			}
+		}
+	}
 	b.snap.PullRequests = slices.DeleteFunc(slices.Clone(b.snap.PullRequests), func(pr PullRequest) bool {
 		return settledKey(pr.Forge, pr.Repo, pr.Number) == key
 	})
 	// A child of the pull request that just left is no longer stacked.
-	AnnotateStacks(b.snap.PullRequests)
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 
 	return effects{wrote: true}
 }

@@ -177,7 +177,7 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 		slog.Warn("auto-merge: could not clear the intent", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 	}
 	a.autoMerge.recordMerged(AutoMerged{Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, At: a.now()}, a.now())
-	a.MarkSettled(pr.Forge, pr.Repo, pr.Number)
+	a.MarkMerged(pr.Forge, pr.Repo, pr.Number)
 }
 
 // dropIfFinished removes the intent of an armed pull request the board no
