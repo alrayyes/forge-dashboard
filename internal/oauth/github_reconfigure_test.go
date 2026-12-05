@@ -76,11 +76,9 @@ func TestGitHub_Reconfigure_RacingBeginsLeaveNoOldClientSignInAlive(t *testing.T
 	gh := newFakeGitHub(t)
 	conn := newGitHubConn(t, gh, &ghTokens{})
 
-	type begun struct{ state, client string }
-
 	var (
 		mu    sync.Mutex
-		seen  []begun
+		seen  []begunSignIn
 		wg    sync.WaitGroup
 		stop  = make(chan struct{})
 		ready = make(chan struct{}, 4)
@@ -102,7 +100,7 @@ func TestGitHub_Reconfigure_RacingBeginsLeaveNoOldClientSignInAlive(t *testing.T
 				}
 
 				mu.Lock()
-				seen = append(seen, begun{u.Query().Get("state"), u.Query().Get("client_id")})
+				seen = append(seen, begunSignIn{u.Query().Get("state"), u.Query().Get("client_id")})
 				mu.Unlock()
 			}
 		})
@@ -112,21 +110,41 @@ func TestGitHub_Reconfigure_RacingBeginsLeaveNoOldClientSignInAlive(t *testing.T
 		<-ready
 	}
 
+	// Some begin with the old client before it changes.
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+
+		return len(seen) >= 8
+	}, 5*time.Second, time.Millisecond)
+
 	conn.Reconfigure("other-id", "other-secret")
 	close(stop)
 	wg.Wait()
 
-	oldClient := 0
+	oldClient := finishOldClientSignIns(t, conn, seen)
+
+	assert.Positive(t, oldClient)
+}
+
+type begunSignIn struct{ state, client string }
+
+// finishOldClientSignIns tries each sign-in begun with the old client and
+// returns how many there were; none may finish.
+func finishOldClientSignIns(t *testing.T, conn *oauth.GitHub, seen []begunSignIn) int {
+	t.Helper()
+
+	var n int
 
 	for _, b := range seen {
 		if b.client == "other-id" {
 			continue
 		}
 
-		oldClient++
+		n++
 		_, err := conn.Finish(t.Context(), b.state, "good-code")
 		require.ErrorIs(t, err, oauth.ErrInvalidState, "a sign-in made with the old client")
 	}
 
-	assert.Positive(t, oldClient)
+	return n
 }

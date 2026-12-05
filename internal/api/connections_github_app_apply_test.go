@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"testing"
@@ -55,7 +56,7 @@ func (f *fakeAppRuntime) Remove(ctx context.Context) (api.GitHubAppApplied, erro
 		return api.GitHubAppApplied{}, f.err
 	}
 	if err := f.store.DeleteGitHubApp(ctx); err != nil {
-		return api.GitHubAppApplied{}, err
+		return api.GitHubAppApplied{}, fmt.Errorf("delete: %w", err)
 	}
 	f.now = f.next
 

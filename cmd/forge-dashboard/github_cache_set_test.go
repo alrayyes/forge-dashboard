@@ -1,11 +1,11 @@
 package main
 
 import (
-	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 )
 
