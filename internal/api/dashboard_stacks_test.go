@@ -52,8 +52,8 @@ func TestDashboard_StackedPullRequestsSaySoInTheResponse(t *testing.T) {
 		byNumber[pr["number"].(float64)] = pr
 	}
 	stack := byNumber[2]["stack"].(map[string]any)
-	assert.Equal(t, float64(2), stack["position"])
-	assert.Equal(t, float64(2), stack["size"])
+	assert.InDelta(t, 2, stack["position"], 0)
+	assert.InDelta(t, 2, stack["size"], 0)
 	assert.Equal(t, []any{float64(1), float64(2)}, stack["members"])
 	assert.Equal(t, byNumber[1]["stack"].(map[string]any)["id"], stack["id"], "one id for the whole stack")
 	assert.NotContains(t, stack, "total", "absent, never zero or null, where unknown")

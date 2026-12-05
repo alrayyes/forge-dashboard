@@ -118,16 +118,7 @@ func (h StackHistory) annotate(prs []PullRequest) StackHistory {
 		}
 	}
 
-	root := make([]int, len(prs))
-	depth := make([]int, len(prs))
-	for i := range prs {
-		r := i
-		for parent[r] >= 0 {
-			r = parent[r]
-			depth[i]++
-		}
-		root[i] = r
-	}
+	root, depth := rootsAndDepths(parent)
 
 	for i := range prs {
 		if p := parent[i]; p >= 0 {
@@ -149,9 +140,31 @@ func (h StackHistory) annotate(prs []PullRequest) StackHistory {
 		h.placeStack(prs, idx, depth)
 	}
 
-	// A merged pull request is kept while any pull request it had open children
-	// for is still open, wherever its base points: a child waits on its retarget
-	// after the parent merges, and is then in no stack for a moment.
+	return h.keep(prs)
+}
+
+// rootsAndDepths is, for each pull request, the index of the bottom of its
+// stack and how many pull requests lie below it.
+func rootsAndDepths(parent []int) (root, depth []int) {
+	root = make([]int, len(parent))
+	depth = make([]int, len(parent))
+	for i := range parent {
+		r := i
+		for parent[r] >= 0 {
+			r = parent[r]
+			depth[i]++
+		}
+		root[i] = r
+	}
+
+	return root, depth
+}
+
+// keep is h without the merged pull requests no open pull request reaches.
+// One is kept while any pull request it had open children for is still open,
+// wherever its base points: a child waits on its retarget after the parent
+// merges, and is then in no stack for a moment.
+func (h StackHistory) keep(prs []PullRequest) StackHistory {
 	type repoKey struct {
 		forge Forge
 		repo  string

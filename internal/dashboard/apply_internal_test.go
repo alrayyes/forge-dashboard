@@ -675,8 +675,10 @@ func TestApply_AMergedStackMemberStaysCountedAfterTheChildrenRetarget(t *testing
 	AnnotateStacks(b.snap.PullRequests)
 
 	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}, applyNow)
-	b, _ = apply(b, repoRead{forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
-		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
 
 	var got *StackPosition
 	for _, pr := range b.snap.PullRequests {
@@ -695,8 +697,10 @@ func TestApply_AClosedStackMemberIsNotCountedAsMerged(t *testing.T) {
 	AnnotateStacks(b.snap.PullRequests)
 
 	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1}, applyNow)
-	b, _ = apply(b, repoRead{forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
-		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
 
 	for _, pr := range b.snap.PullRequests {
 		if pr.Number == 3 {
