@@ -173,11 +173,22 @@ func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity 
 	if in.Webhook {
 		next.WebhookRequested = true
 		next.WebhookSecret = ""
-
-		if secret, ok := setHandWebhook(ctx, deps, next); ok {
-			next.WebhookSecret = secret
-		}
 	}
+
+	// The app is stored before GitHub is asked, so a failed save never leaves
+	// GitHub pointing at the board with nothing stored. If the second save fails
+	// after GitHub took the hook, the status reads not_set and a repeat retries;
+	// the board's webhook secret is its own and is kept either way.
+	if err := deps.SettingsStore.SaveGitHubApp(ctx, next); err != nil || !in.Webhook {
+		return err //nolint:wrapcheck // the caller logs it
+	}
+
+	secret, ok := setHandWebhook(ctx, deps, next)
+	if !ok {
+		return nil
+	}
+
+	next.WebhookSecret = secret
 
 	return deps.SettingsStore.SaveGitHubApp(ctx, next) //nolint:wrapcheck // the caller logs it
 }
