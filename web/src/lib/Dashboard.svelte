@@ -3100,8 +3100,10 @@
           release: view === "releases",
           // The style sheet lays an armed cell out by this and not by the
           // Cancel button, which the "Cancelling" chip replaces while the
-          // request runs.
-          armed,
+          // request runs. An unarmed wait with Enable auto-merge is laid out
+          // the same way: a chip and one secondary button share the CI
+          // pill's line, so the row is no taller than a chipless one (#5064).
+          armed: armed || rowEnable !== null,
           blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
@@ -4371,7 +4373,9 @@
 
       const enabling = entry.phase === "enabling";
       const button = buttonEl(
-        liveOnly ? "row-action row-action-secondary" : "row-action",
+        liveOnly
+          ? "row-action row-action-secondary row-action-enable"
+          : "row-action",
         enabling ? "Enabling…" : "Enable auto-merge",
       );
       if (liveOnly) {
