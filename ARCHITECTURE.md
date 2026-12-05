@@ -252,7 +252,10 @@ One Go binary serves all of it. `web/` builds to static files that
   first start keeps them and says so.
   `GET /api/v1/connections/github/app` reports which is in use. Settings shows
   it in `GitHubAppCard.svelte` (`web/src/lib/features/connections/`), which
-  reads that status itself and removes a saved app with `DELETE`.
+  reads that status itself, removes a saved app with `DELETE` and, with no app
+  in effect, saves one entered by hand with `PUT`. The form's checks and the
+  wording of every answer are pure functions in `github-app.ts`; the server's
+  answer decides which field to mark.
 
 ## Where logic lives
 

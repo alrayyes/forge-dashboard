@@ -40,8 +40,11 @@ const status = (over = {}) => ({
 });
 
 let restore = () => {};
+// What a PUT carried, in order.
+let sent: unknown[] = [];
 afterEach(() => {
   restore();
+  sent = [];
   vi.useRealTimers();
 });
 
@@ -65,7 +68,8 @@ function server(
       return original(input, init);
     const method = init?.method ?? 'GET';
     methods.push(method);
-    if (method === 'DELETE') {
+    if (method === 'PUT') sent.push(JSON.parse(String(init?.body)));
+    if (method === 'DELETE' || method === 'PUT') {
       if (del?.hang) return new Promise<Response>(() => {});
       return Promise.resolve(
         new Response(JSON.stringify(del?.body ?? {}), {
@@ -122,13 +126,183 @@ test('the server app is named and offers nothing to remove', async () => {
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
-test('with no app nothing is drawn', async () => {
+const PEM =
+  '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----';
+const field = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
+  screen.getByLabelText(name, { exact: true });
+
+async function fill(
+  screen: Awaited<ReturnType<typeof render>>,
+  over: Partial<Record<string, string>> = {},
+) {
+  const v = {
+    'App ID': '42',
+    'Client ID': 'Iv1.demo',
+    'Client secret': 'shh',
+    'Private key': PEM,
+    ...over,
+  };
+  for (const [name, value] of Object.entries(v)) {
+    if (value) await field(screen, name).fill(value);
+  }
+}
+
+test('with no app a form offers to enter the one the owner has', async () => {
   const methods = server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
 
-  await expect.poll(() => methods).toEqual(['GET']);
-  await expect.element(screen.getByRole('heading')).not.toBeInTheDocument();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  expect(methods).toEqual(['GET']);
+  await expect
+    .element(field(screen, 'Client secret'))
+    .toHaveAttribute('type', 'password');
+  // A key is several lines, which a one-line input would flatten.
+  await expect
+    .element(field(screen, 'Private key'))
+    .toHaveProperty('tagName', 'TEXTAREA');
+  await expect
+    .element(field(screen, 'Client secret'))
+    .toHaveAccessibleDescription(/only shows when you sign in/);
+  await expect.element(button(screen, 'Save GitHub App')).toBeEnabled();
+});
+
+test('a server that cannot store secrets offers no form', async () => {
+  server(status({ app: null, canSave: false }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(screen.getByText(/no encryption key/)).toBeVisible();
+  await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+});
+
+test('an empty form marks each field, sends nothing and focuses the first', async () => {
+  const methods = server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Save GitHub App').click();
+
+  const id = field(screen, 'App ID');
+  await expect.element(id).toHaveAttribute('aria-invalid', 'true');
+  await expect.element(id).toHaveAccessibleDescription(/Enter the App ID/);
+  await expect.element(id).toHaveFocus();
+  await expect
+    .element(field(screen, 'Client secret'))
+    .toHaveAccessibleDescription(/Enter the client secret/);
+  expect(methods).toEqual(['GET']);
+
+  await id.fill('4');
+  await expect.element(id).not.toHaveAttribute('aria-invalid');
+});
+
+test('Enter in a field saves the app and does not submit the page', async () => {
+  const submitted: Event[] = [];
+  const stop = (e: Event) => {
+    submitted.push(e);
+    e.preventDefault();
+  };
+  document.addEventListener('submit', stop);
+  try {
+    const methods = server(status({ app: null }), {
+      body: change(status({ app })),
+    });
+    const screen = await render(GitHubAppCard, {});
+    await fill(screen);
+    await field(screen, 'App ID').click();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => methods).toEqual(['GET', 'PUT']);
+    expect(submitted).toEqual([]);
+  } finally {
+    document.removeEventListener('submit', stop);
+  }
+});
+
+test('saving sends the details, shows the app and forgets the secrets', async () => {
+  const busy: boolean[] = [];
+  const methods = server(status({ app: null }), {
+    body: { ...change(status({ app })), signInRemoved: false },
+  });
+  const screen = await render(GitHubAppCard, {
+    onbusy: (b: boolean) => busy.push(b),
+  });
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect.poll(() => methods).toEqual(['GET', 'PUT']);
+  expect(sent).toEqual([
+    { appId: 42, clientId: 'Iv1.demo', clientSecret: 'shh', privateKey: PEM },
+  ]);
+  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText(/Saved demo-forge-board. It is in effect now/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('heading', { name: 'GitHub App' }))
+    .toHaveFocus();
+  expect(busy).toEqual([true, false]);
+  // Nothing typed is left in the page.
+  expect(document.body.innerHTML).not.toContain('shh');
+  expect(document.body.innerHTML).not.toContain('BEGIN RSA');
+  await expect
+    .element(screen.getByLabelText('Client secret'))
+    .not.toBeInTheDocument();
+});
+
+test('a refused field is marked beside it and what was typed stays', async () => {
+  server(status({ app: null }), {
+    status: 400,
+    body: {
+      error: 'The private key does not belong to this App ID.',
+      field: 'privateKey',
+    },
+  });
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  const key = field(screen, 'Private key');
+  await expect.element(key).toHaveAttribute('aria-invalid', 'true');
+  await expect
+    .element(key)
+    .toHaveAccessibleDescription(/does not belong to this App ID/);
+  await expect.element(key).toHaveFocus();
+  await expect.element(key).toHaveValue(PEM);
+  await expect.element(button(screen, 'Save GitHub App')).toBeEnabled();
+});
+
+test('a lost or failed save says it may already be in effect', async () => {
+  server(status({ app: null }), { status: 500, body: { error: 'x' } });
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/may already be saved and in effect/);
+  await expect.element(screen.getByRole('alert')).toHaveFocus();
+});
+
+test('GitHub being unreachable says nothing was saved', async () => {
+  server(status({ app: null }), { status: 502, body: { error: 'x' } });
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/Nothing was saved/);
+});
+
+test('while saving it stays busy, and a blocked page cannot save', async () => {
+  server(status({ app: null }), { hang: true });
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect
+    .element(button(screen, 'Saving…'))
+    .toHaveAttribute('aria-busy', 'true');
+  screen.unmount();
+
+  server(status({ app: null }));
+  const blocked = await render(GitHubAppCard, { blocked: true });
+  await expect.element(button(blocked, 'Save GitHub App')).toBeDisabled();
 });
 
 test('an unreadable saved app is announced and can be removed', async () => {
@@ -242,7 +416,7 @@ test('a refused removal says so and the button comes back', async () => {
   await expect.element(button(screen, 'Reset to default')).toBeEnabled();
 });
 
-test('removing the last app leaves a confirmation and nothing else', async () => {
+test('removing the last app leaves a confirmation and the form to enter another', async () => {
   server(status({ app: { ...app, fallback: null } }), {
     body: change(status({ app: null })),
   });
@@ -255,5 +429,5 @@ test('removing the last app leaves a confirmation and nothing else', async () =>
   await expect
     .element(screen.getByText('Removed the saved app.'))
     .toBeVisible();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
 });

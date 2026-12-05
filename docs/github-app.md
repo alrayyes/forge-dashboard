@@ -6,9 +6,10 @@ from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
 You make the App on GitHub and give its identity to the server in environment
-variables. The dashboard doesn't create the App for you and has no screen for
-pasting its ID or key, so every step below that touches the App happens on
-GitHub or in the server's environment.
+variables, or, for an App you already have, enter it under **Settings,
+Connections** (see [Enter an app you already have](#enter-an-app-you-already-have)).
+The dashboard doesn't create the App for you, so every other step below that
+touches the App happens on GitHub or in the server's environment.
 
 ## Before you start
 
@@ -218,6 +219,29 @@ sign-in was removed with the app and, if so, whether GitHub confirmed it
 revoked the access, so you know to revoke it in your GitHub settings when it
 didn't. When the server answers with an error, the card says to try again,
 and a retry is safe.
+
+### Enter an app you already have
+
+With no app in effect, the GitHub card shows **Use a GitHub App you already
+have**. Enter the **App ID**, the **Client ID** (not the App ID), the **Client
+secret** and the **Private key** (the whole text of the `.pem` file), then
+choose **Save GitHub App**. This needs `ENCRYPTION_KEY` on the server. Without
+one the card says so and shows no form, since the secrets couldn't be stored.
+
+The board asks GitHub, signing with the key, for the app that key belongs to
+(`GET /app`), and saves it only if that checks out. The call behind the form is
+`PUT /api/v1/connections/github/app`, for a browser session only. It applies at
+once, with no restart, and the secrets are stored encrypted and never shown
+again. The form clears once the app is saved.
+
+- A key that isn't this App ID's, or a Client ID that isn't the app's, is
+  marked beside that field. Nothing is saved.
+- GitHub can't check the client secret from here. A wrong one only shows when
+  you sign in, so the form says so next to the field.
+- If GitHub can't be reached, nothing is saved. Try again.
+- If the board answers with an error, the app may already be saved and in
+  effect. Check the app the card shows, and save again if it isn't there: a
+  repeat is safe.
 
 ### At start-up
 
