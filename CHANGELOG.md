@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.3.2](https://github.com/alrayyes/forge-dashboard/compare/v13.3.1...v13.3.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** keep a waiting row's chip to status and put Enable auto-merge in the action column ([#5536](https://github.com/alrayyes/forge-dashboard/issues/5536)) ([cc59761](https://github.com/alrayyes/forge-dashboard/commit/cc597618b8a63c446bade8daf2cb5c32323ff777))
+
 ## [13.3.1](https://github.com/alrayyes/forge-dashboard/compare/v13.3.0...v13.3.1) (2026-12-05)
 
 
