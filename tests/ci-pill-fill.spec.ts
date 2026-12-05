@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // The CI pill is one fixed-width fill pill. While a run goes it shows the word
@@ -102,14 +101,7 @@ async function open(page: Page, pullRequests: unknown[] = PRS) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests,
-        issues: [],
-        openIssueCount: 0,
-        navCounts: navCountsFor(pullRequests, 0),
-      }),
+      body: JSON.stringify(fullDashboard(pullRequests as never[])),
     }),
   );
   await page.goto('/pull-requests.html');

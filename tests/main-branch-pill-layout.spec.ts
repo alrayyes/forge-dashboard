@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The Main branches page draws the same fixed-width CI pill as the pull request
@@ -93,7 +94,9 @@ function row(fullName: string, status: Status, checks: Counts | undefined) {
     finishedAt: null,
     durationSeconds: null,
     runUrl: `https://example.com/${fullName}/actions/runs/1`,
-    ...(checks ? { checks } : {}),
+    // The server always sends the counts; a row with none says so with zeros.
+    checks: { ...none, skipped: 0, unknown: 0, ...checks },
+    latestRelease: null,
     staleSince: null,
   };
 }
@@ -130,15 +133,7 @@ async function open(page: Page, branches: unknown[] = BRANCHES) {
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 2,
-          passed: 2,
-          running: 1,
-          cancelled: 1,
-          awaitingApproval: 0,
-          none: 0,
-          total: branches.length,
-        },
+        forges: [forgeHealth('github')],
         branches,
       }),
     }),
