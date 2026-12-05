@@ -51,11 +51,17 @@ func (b *board) notePush(c factArrived, at time.Time) {
 		return
 	}
 	same := func(p pendingFact) bool {
-		return p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
+		return p.fact.Kind == FactPush && p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
 	}
 	if i := slices.IndexFunc(b.pending, same); i >= 0 && sameCommit(b.pending[i].fact.Previous, f.Commit) {
 		return
 	}
+	b.keepPending(c, at, same)
+}
+
+// keepPending remembers c in place of what same matches, and bounds the list.
+func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) bool) {
+	f := c.fact
 	pushes := slices.DeleteFunc(slices.Clone(b.pending), same)
 	if len(pushes) >= maxPendingFacts {
 		pushes = pushes[len(pushes)-maxPendingFacts+1:]
@@ -123,6 +129,9 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // another repository's, so neither is compared.
 func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
 	f := p.fact
+	if f.Kind != FactPush {
+		return p.compareConversation(prs)
+	}
 	var out []Comparison
 	for _, pr := range prs {
 		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.HeadBranch == f.Branch && !pr.CrossRepository && pr.HeadSHA != "" {
@@ -171,7 +180,9 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // comparedOnly says whether facts of kind are set against later reads and
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
-func comparedOnly(kind FactKind) bool { return kind == FactPush }
+func comparedOnly(kind FactKind) bool {
+	return kind == FactPush || kind == FactReview || kind == FactComment
+}
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
 // and how often it differed.
