@@ -44,14 +44,15 @@ func TestRateLimitBudgets_NoneWhenNoneReported(t *testing.T) {
 	assert.Equal(t, []dashboard.RateLimitBudget{}, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
 }
 
-func TestForgeHealth_SendsTheBudgetListAndKeepsTheOldFields(t *testing.T) {
+func TestForgeHealth_SendsTheBudgetListAndNotTheOldFields(t *testing.T) {
 	t.Parallel()
 
 	rest := &dashboard.RateLimit{Limit: 100, Remaining: 5, ResetsAt: time.Unix(0, 0).UTC()}
 	b, err := json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, RateLimitREST: rest})
 	require.NoError(t, err)
 	assert.Contains(t, string(b), `"rateLimits":[{"name":"rest","limit":100,"remaining":5`)
-	assert.Contains(t, string(b), `"rateLimitREST":{`)
+	assert.NotContains(t, string(b), "rateLimitREST")
+	assert.NotContains(t, string(b), "rateLimitGraphQL")
 
 	b, err = json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo})
 	require.NoError(t, err)

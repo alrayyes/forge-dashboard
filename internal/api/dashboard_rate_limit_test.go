@@ -50,11 +50,17 @@ func TestDashboard_RateLimitsCarryTheNumbersAndNoGrade(t *testing.T) {
 		}
 		forge, _ = forges[0].(map[string]any)
 
-		return forge["rateLimitGraphQL"] != nil
+		return forge["rateLimits"] != nil
 	}, pollBudget, 10*time.Millisecond, "the background refresh should have picked up the fixture")
 
-	graphql, _ := forge["rateLimitGraphQL"].(map[string]any)
-	rest, _ := forge["rateLimitREST"].(map[string]any)
+	budgets, _ := forge["rateLimits"].([]any)
+	require.Len(t, budgets, 2)
+	graphql, _ := budgets[0].(map[string]any)
+	rest, _ := budgets[1].(map[string]any)
+	assert.Equal(t, "graphql", graphql["name"])
+	assert.Equal(t, "rest", rest["name"])
+	assert.NotContains(t, forge, "rateLimitGraphQL")
+	assert.NotContains(t, forge, "rateLimitREST")
 	assert.InDelta(t, 0, graphql["remaining"], 0)
 	assert.InDelta(t, 100, rest["remaining"], 0)
 	assert.NotContains(t, graphql, "severity", "the page grades the numbers itself")

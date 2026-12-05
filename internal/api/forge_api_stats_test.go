@@ -31,13 +31,11 @@ type forgeAPIStatsBody struct {
 		NotModified int64  `json:"notModified"`
 	} `json:"buckets"`
 	Budgets []struct {
-		Forge            string `json:"forge"`
-		RateLimitGraphQL *struct {
-			Remaining int `json:"remaining"`
-		} `json:"rateLimitGraphQL"`
+		Forge      string `json:"forge"`
 		RateLimits []struct {
-			Name     string `json:"name"`
-			PollCost *struct {
+			Name      string `json:"name"`
+			Remaining int    `json:"remaining"`
+			PollCost  *struct {
 				State  string `json:"state"`
 				Points int    `json:"points"`
 			} `json:"pollCost"`
@@ -118,8 +116,8 @@ func TestContract_ForgeAPIStats(t *testing.T) {
 		t.Parallel()
 
 		require.Len(t, body.Budgets, 1)
-		require.NotNil(t, body.Budgets[0].RateLimitGraphQL)
-		assert.Equal(t, 4990, body.Budgets[0].RateLimitGraphQL.Remaining)
+		require.NotEmpty(t, body.Budgets[0].RateLimits)
+		assert.Equal(t, 4990, body.Budgets[0].RateLimits[0].Remaining)
 	})
 	t.Run("lists both budgets, the GraphQL one with its known cost and the REST one with none", func(t *testing.T) {
 		t.Parallel()

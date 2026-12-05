@@ -56,7 +56,6 @@ func TestCapabilitiesOf_AnEntryWithNoManagerIsUnknown(t *testing.T) {
 	c, ok := CapabilitiesOf(silent)
 	assert.True(t, ok)
 	assert.Equal(t, AutoMergeManagerUnknown, c.AutoMergeManager)
-	assert.False(t, c.AutoMergeHeldByApp)
 	assert.False(t, AppMergesArmed(silent))
 	assert.False(t, forgeMergesArmed(silent), "unknown is not the forge's")
 	assert.Empty(t, AutoMergeManagerOf(silent))

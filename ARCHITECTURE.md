@@ -42,7 +42,7 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
-  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  `unknown`, an open list), whether check
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
@@ -69,9 +69,9 @@ One Go binary serves all of it. `web/` builds to static files that
   remaining, reset time and the forge's help link, worked out by
   `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
   only that list, not `rateLimitModel` or the capability's docs link.
-  The Insights page reads the same list. `rateLimitGraphQL` and
-  `rateLimitREST` stay in the API, deprecated, with no reader left in the
-  web code, until a later change removes them. The GraphQL budget also
+  The Insights page reads the same list. The older `rateLimitGraphQL` and
+  `rateLimitREST` fields are gone from the API; the server keeps them
+  in memory only. The GraphQL budget also
   carries `pollCost`: `known` with the points the last call was charged, or
   `unknown` when no cost was read, never zero points. The forge-API stats
   `budgets` list the same `rateLimits` per forge.
