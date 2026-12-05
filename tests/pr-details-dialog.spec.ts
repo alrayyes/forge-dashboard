@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import {
   issueDetailsBody,
   pullRequestDetailsBody,
@@ -92,12 +93,14 @@ async function mockDashboard(page: Page, pullRequests: unknown[]) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests,
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests,
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -1493,19 +1496,17 @@ test.describe('pull request details dialog', () => {
 
         await mockDetails(
           page,
-          details(
-            issueDetailsBody({
-              description: body('d', {
-                reactions: {
-                  thumbsUp: { count: 2, logins: ['alice', 'bob'] },
-                  thumbsDown: { count: 1, logins: ['carol'] },
-                },
-              }),
-              comments: [comment('c1'), comment('c2', { author: null })],
-              commentCount: 80,
-              commentsTruncated: true,
+          details({
+            description: body('d', {
+              reactions: {
+                thumbsUp: { count: 2, logins: ['alice', 'bob'] },
+                thumbsDown: { count: 1, logins: ['carol'] },
+              },
             }),
-          ),
+            comments: [comment('c1'), comment('c2', { author: null })],
+            commentCount: 80,
+            commentsTruncated: true,
+          }),
         );
 
         await page.goto('/bots.html');

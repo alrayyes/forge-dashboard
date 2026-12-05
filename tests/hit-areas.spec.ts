@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -382,17 +383,19 @@ async function mockDashboard(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [
-          forgeHealth('github', { repoCount: 2 }),
-          forgeHealth('forgejo'),
-        ],
-        pullRequests,
-        issues: ISSUES,
-        repos,
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [
+            forgeHealth('github', { repoCount: 2 }),
+            forgeHealth('forgejo'),
+          ],
+          pullRequests,
+          issues: ISSUES,
+          repos,
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
@@ -769,22 +772,24 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              reachable: false,
-              starting: true,
-              errorKind: 'unreachable',
-              error: 'dial tcp: i/o timeout',
-              staleSince: ago(5),
-            }),
-          ],
-          pullRequests: PULL_REQUESTS,
-          issues: ISSUES,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                reachable: false,
+                starting: true,
+                errorKind: 'unreachable',
+                error: 'dial tcp: i/o timeout',
+                staleSince: ago(5),
+              }),
+            ],
+            pullRequests: PULL_REQUESTS,
+            issues: ISSUES,
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');

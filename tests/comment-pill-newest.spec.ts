@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -73,7 +74,7 @@ async function mockDashboard(
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
-      json: {
+      json: dashboardBody({
         generatedAt: new Date().toISOString(),
         ...(polls ? { readIntervalSeconds: 1 } : {}),
         forges: [forgeHealth(forge)],
@@ -97,7 +98,7 @@ async function mockDashboard(
           },
         ],
         issues: [],
-      },
+      }),
     }),
   );
   return {

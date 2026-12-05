@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { viaActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -57,14 +58,16 @@ async function open(page: Page, pullRequests: unknown[], forges?: unknown[]) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: forges ?? [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests,
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: forges ?? [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   for (const endpoint of ['dependabot-action', 'renovate-rebase']) {

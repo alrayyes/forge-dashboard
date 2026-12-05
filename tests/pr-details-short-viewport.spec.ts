@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import {
   issueDetailsBody,
   pullRequestDetailsBody,
@@ -52,14 +53,16 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth('github')],
-        pullRequests: [pr],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('github')],
+          pullRequests: [pr],
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
@@ -219,31 +222,33 @@ test('320x500 issue dialog: scrolled to the end, both actions are on screen', as
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: now,
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/a-very-long-repository-name-for-the-dialog',
-            number: 7,
-            title:
-              'The page loses its place when a long title wraps over several lines',
-            url: 'https://example.com/issues/7',
-            author: 'ryankes',
-            labels: [
-              { name: 'kind/bug', color: 'd73a4a' },
-              { name: 'topic/layout', color: 'cccccc' },
-              { name: 'a-rather-long-label-name', color: 'ffcc00' },
-            ],
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/a-very-long-repository-name-for-the-dialog',
+              number: 7,
+              title:
+                'The page loses its place when a long title wraps over several lines',
+              url: 'https://example.com/issues/7',
+              author: 'ryankes',
+              labels: [
+                { name: 'kind/bug', color: 'd73a4a' },
+                { name: 'topic/layout', color: 'cccccc' },
+                { name: 'a-rather-long-label-name', color: 'ffcc00' },
+              ],
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/issues/details*', (route: Route) =>

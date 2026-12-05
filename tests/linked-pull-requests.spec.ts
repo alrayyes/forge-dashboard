@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -91,12 +92,14 @@ async function mockBoard(page: Page, board: Board) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: all ? (board.everything ?? board.shown) : board.shown,
-        issues: board.issues ?? [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: all ? (board.everything ?? board.shown) : board.shown,
+          issues: board.issues ?? [],
+        }),
+      ),
     });
   });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>

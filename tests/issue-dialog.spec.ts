@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { proxiedImage, routeImage } from './proxied-image';
@@ -31,7 +32,7 @@ const noReactions = {
   thumbsDown: { count: 0, logins: [] },
 };
 
-const details = issueDetailsBody({
+const details = {
   description: {
     text: 'It **jumps** back to the top.',
     format: 'markdown',
@@ -54,7 +55,7 @@ const details = issueDetailsBody({
   ],
   commentCount: 1,
   commentsTruncated: false,
-});
+};
 
 const AVATAR = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="10" fill="#c0392b"/></svg>',
@@ -72,12 +73,14 @@ async function mockDashboard(page: Page, issue: object = ISSUE) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [issue],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [issue],
+        }),
+      ),
     }),
   );
 }
@@ -299,15 +302,17 @@ test.describe('an issue row opens its dialog', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues:
-            forgeState === 'open'
-              ? [{ ...ISSUE, updatedAt: new Date().toISOString() }]
-              : [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues:
+              forgeState === 'open'
+                ? [{ ...ISSUE, updatedAt: new Date().toISOString() }]
+                : [],
+          }),
+        ),
       });
     await page.route('**/api/v1/dashboard/refresh', snapshot);
     await page.route('**/api/v1/dashboard*', snapshot);

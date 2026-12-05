@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -112,17 +113,23 @@ for (const { name, url, shows, text } of FROM_READ) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          readIntervalSeconds: 30,
-          firstRefreshDone: true,
-          forges: [forgeHealth('github', { repoCount: 3 })],
-          repos: [
-            { forge: 'github', fullName: 'alrayyes/held', hasWebhook: true },
-            { forge: 'github', fullName: 'alrayyes/other', hasWebhook: false },
-          ],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            readIntervalSeconds: 30,
+            firstRefreshDone: true,
+            forges: [forgeHealth('github', { repoCount: 3 })],
+            repos: [
+              { forge: 'github', fullName: 'alrayyes/held', hasWebhook: true },
+              {
+                forge: 'github',
+                fullName: 'alrayyes/other',
+                hasWebhook: false,
+              },
+            ],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       });
     });
     const seen = trackReads(page);
@@ -167,14 +174,16 @@ for (const { name, url } of PAGES) {
           ? route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({
-                generatedAt: '0001-01-01T00:00:00Z',
-                readIntervalSeconds: 2,
-                firstRefreshDone: false,
-                forges: [],
-                pullRequests: [],
-                issues: [],
-              }),
+              body: JSON.stringify(
+                dashboardBody({
+                  generatedAt: '0001-01-01T00:00:00Z',
+                  readIntervalSeconds: 2,
+                  firstRefreshDone: false,
+                  forges: [],
+                  pullRequests: [],
+                  issues: [],
+                }),
+              ),
             })
           : route.fallback(),
       );
@@ -225,14 +234,16 @@ for (const { name, url } of PAGES) {
           ? route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({
-                readIntervalSeconds: 30,
-                firstRefreshDone: true,
-                forges: [],
-                repos: [],
-                pullRequests: [],
-                issues: [],
-              }),
+              body: JSON.stringify(
+                dashboardBody({
+                  readIntervalSeconds: 30,
+                  firstRefreshDone: true,
+                  forges: [],
+                  repos: [],
+                  pullRequests: [],
+                  issues: [],
+                }),
+              ),
             })
           : route.fallback(),
       );
@@ -264,11 +275,13 @@ for (const { name, url } of PAGES) {
           ? route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({
-                forges: [],
-                pullRequests: [],
-                issues: [],
-              }),
+              body: JSON.stringify(
+                dashboardBody({
+                  forges: [],
+                  pullRequests: [],
+                  issues: [],
+                }),
+              ),
             })
           : route.fallback(),
       );

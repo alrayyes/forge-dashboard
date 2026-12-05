@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { checkLinkName } from './check-link-name-helper';
 import { type Reply, serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -109,16 +110,18 @@ async function mock(
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          readIntervalSeconds: 60,
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-          firstRefreshDone: true,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            readIntervalSeconds: 60,
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+            firstRefreshDone: true,
+          }),
+        ),
       }),
     );
   });

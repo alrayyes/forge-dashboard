@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickButton, pickPanel } from './label-filter-helper';
@@ -81,15 +82,17 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: NOW,
-        forges: [forgeHealth('github', { repoCount: 2 })],
-        pullRequests: PRS,
-        issues: [],
-        openIssueCount: 0,
-        repos: [repo('alice', LOGO), repo('carol')],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: NOW,
+          forges: [forgeHealth('github', { repoCount: 2 })],
+          pullRequests: PRS,
+          issues: [],
+          openIssueCount: 0,
+          repos: [repo('alice', LOGO), repo('carol')],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>

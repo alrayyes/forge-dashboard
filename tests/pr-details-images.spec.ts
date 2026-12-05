@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -89,29 +90,31 @@ async function openDialog(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/forge-dashboard',
-            number: 42,
-            title: 'Add structured logging',
-            url: 'https://github.com/alrayyes/forge-dashboard/pull/42',
-            author: 'ryankes',
-            draft: false,
-            ci: 'success',
-            labels: [],
-            createdAt: new Date(Date.now() - 3_600_000).toISOString(),
-            updatedAt: new Date().toISOString(),
-            mergeStatus: 'mergeable',
-            behind: false,
-            kind: 'regular',
-          },
-        ],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/forge-dashboard',
+              number: 42,
+              title: 'Add structured logging',
+              url: 'https://github.com/alrayyes/forge-dashboard/pull/42',
+              author: 'ryankes',
+              draft: false,
+              ci: 'success',
+              labels: [],
+              createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+              updatedAt: new Date().toISOString(),
+              mergeStatus: 'mergeable',
+              behind: false,
+              kind: 'regular',
+            },
+          ],
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route) =>

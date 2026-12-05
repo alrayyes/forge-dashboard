@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { choicesOf, pickedValues, pickOnly } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -57,12 +58,13 @@ const ISSUES_NEWER = [
   issue(2, 'claude', 'alrayyes/lib', 'docs'),
 ];
 
-const snapshot = (prs: unknown[], issues: unknown[] = []) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github', { repoCount: 2 })],
-  pullRequests: prs,
-  issues,
-});
+const snapshot = (prs: unknown[], issues: unknown[] = []) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github', { repoCount: 2 })],
+    pullRequests: prs,
+    issues,
+  });
 
 async function open(
   page: Page,

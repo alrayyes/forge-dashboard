@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -193,35 +194,37 @@ test.describe('visible text is part of the accessible name (#1135)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: now,
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/app',
-              number: 1,
-              title: 'A pull request',
-              url: 'https://example.com/1',
-              author: 'ryan',
-              draft: false,
-              ci: 'failure',
-              mergeStatus: 'mergeable',
-              labels: [],
-              createdAt: now,
-              updatedAt: now,
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: now,
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/app',
+                number: 1,
+                title: 'A pull request',
+                url: 'https://example.com/1',
+                author: 'ryan',
+                draft: false,
+                ci: 'failure',
+                mergeStatus: 'mergeable',
+                labels: [],
+                createdAt: now,
+                updatedAt: now,
+              },
+            ],
+            issues: [issue(2), issue(3)],
+            openIssueCount: 2,
+            navCounts: {
+              pullRequests: { total: 1, failed: 1 },
+              issues: { total: 2 },
+              releases: { total: 0, failed: 0 },
+              bots: { total: 0, failed: 0 },
             },
-          ],
-          issues: [issue(2), issue(3)],
-          openIssueCount: 2,
-          navCounts: {
-            pullRequests: { total: 1, failed: 1 },
-            issues: { total: 2 },
-            releases: { total: 0, failed: 0 },
-            bots: { total: 0, failed: 0 },
-          },
-          mainBranchPage: mainBranchPageFor(0),
-        }),
+            mainBranchPage: mainBranchPageFor(0),
+          }),
+        ),
       }),
     );
   });

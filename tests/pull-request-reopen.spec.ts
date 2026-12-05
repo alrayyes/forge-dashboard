@@ -5,6 +5,7 @@ import {
   actionsFooter,
   openActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -64,14 +65,16 @@ async function start(
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: state.onBoard ? [pr] : [],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: state.onBoard ? [pr] : [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
       });
     });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>

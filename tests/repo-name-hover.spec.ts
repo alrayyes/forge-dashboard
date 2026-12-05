@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -36,12 +37,13 @@ function makePR(number: number, repo: string) {
   };
 }
 
-const snapshot = (pullRequests: unknown[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github', { repoCount: 2 })],
-  pullRequests,
-  issues: [],
-});
+const snapshot = (pullRequests: unknown[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github', { repoCount: 2 })],
+    pullRequests,
+    issues: [],
+  });
 
 async function mockDashboard(page: Page, pullRequests: unknown[]) {
   await page.addInitScript(() => {

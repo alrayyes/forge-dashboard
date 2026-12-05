@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
@@ -133,14 +134,16 @@ for (const sc of scenarios) {
           route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({
-              generatedAt: new Date().toISOString(),
-              forges: [forgeHealth('forgejo')],
-              pullRequests: [current],
-              issues: [],
-              openIssueCount: 0,
-              navCounts: navCountsFor([current], 0),
-            }),
+            body: JSON.stringify(
+              dashboardBody({
+                generatedAt: new Date().toISOString(),
+                forges: [forgeHealth('forgejo')],
+                pullRequests: [current],
+                issues: [],
+                openIssueCount: 0,
+                navCounts: navCountsFor([current], 0),
+              }),
+            ),
           }),
         );
       await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
@@ -303,14 +306,16 @@ for (const kind of ['merge', 'close'] as const) {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('forgejo')],
-            pullRequests: [current],
-            issues: [],
-            openIssueCount: 0,
-            navCounts: navCountsFor([current], 0),
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('forgejo')],
+              pullRequests: [current],
+              issues: [],
+              openIssueCount: 0,
+              navCounts: navCountsFor([current], 0),
+            }),
+          ),
         }),
       );
     await page.route(
@@ -381,14 +386,16 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: [current],
-        issues: [],
-        openIssueCount: 0,
-        navCounts: navCountsFor([current], 0),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('forgejo')],
+          pullRequests: [current],
+          issues: [],
+          openIssueCount: 0,
+          navCounts: navCountsFor([current], 0),
+        }),
+      ),
     });
   await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', snapshot);
