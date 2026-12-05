@@ -6436,12 +6436,24 @@ components:
         where a running job is `running`, a queued one `waiting`, and a blocked
         one `waiting` unless its run has failed. A run
         whose jobs can't be read counts as one check by its own status. Forgejo
-        answers one page of those statuses, and when its total says there are
-        more than the page holds a pull request's counts are all zero rather
-        than an undercount. When GitHub's rollup of a pull request is of an
+        answers the statuses a page at a time, and when the server can't read
+        them all (a page fails, or there are more pages than it will walk) a
+        pull request's counts start from zero rather than an undercount of the
+        statuses. Jobs of a running run that have no status are still added,
+        so the result can be zero or a small partial count. When GitHub's
+        rollup of a pull request is of an
         earlier commit than the head (a push still being processed), the counts
         are zero too. GitHub's unauthenticated fallback has no such counts, so
         there they are all zero.
+
+        So the total is not always the number of checks the head has. It can be
+        zero or too small while checks exist. It can also grow during a run,
+        on both forges, as checks that did not exist yet appear: GitHub's
+        rollup says nothing about checks still to be created. Only Forgejo
+        flags this, with `checksIncomplete`; GitHub's is always false. A
+        client shows the counts as numbers, such as "12 of 44 checks done",
+        and doesn't turn them into a percentage or a progress bar that could
+        move backwards or sit at zero.
       properties:
         passed:
           type: integer
