@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.3.0](https://github.com/alrayyes/forge-dashboard/compare/v12.2.0...v12.3.0) (2026-12-05)
+
+
+### Features
+
+* **api:** list a forge's blocks on its health ([#5825](https://github.com/alrayyes/forge-dashboard/issues/5825)) ([a4fc627](https://github.com/alrayyes/forge-dashboard/commit/a4fc627920c5da9772e0d27edf6a2413e1151db1)), closes [#5816](https://github.com/alrayyes/forge-dashboard/issues/5816)
+
 ## [12.2.0](https://github.com/alrayyes/forge-dashboard/compare/v12.1.0...v12.2.0) (2026-12-05)
 
 
