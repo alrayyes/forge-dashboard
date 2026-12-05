@@ -816,6 +816,18 @@ describe('images', () => {
     expect(html).toContain('>chart</a>');
   });
 
+  test('a drawn image keeps its own address, for a link if the proxy refuses it', async () => {
+    const html = await render('![chart](https://git.example/a.png)');
+    expect(html).toContain('data-original="https://git.example/a.png"');
+  });
+
+  test('an image already inside a link keeps no address of its own', async () => {
+    const html = await render(
+      '[![shot](https://git.example/a.png)](https://example.org/x)',
+    );
+    expect(html).not.toContain('data-original');
+  });
+
   test('without an imageSource no image is drawn', async () => {
     const html = await renderMarkdown('![x](https://git.example/a.png)');
     expect(html).not.toContain('<img');

@@ -777,7 +777,13 @@ function create(
         ? `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${label}</a>`
         : label;
     }
-    const img = `<img src="${esc(proxy)}" alt="${esc(alt)}" class="md-image" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+    // The original address rides along for a link, should the server refuse or
+    // fail the image (image-fallback). Not inside a link: a link can't nest.
+    const original =
+      inLink === 0 && /^https?:/i.test(src)
+        ? ` data-original="${esc(src)}"`
+        : '';
+    const img = `<img src="${esc(proxy)}" alt="${esc(alt)}"${original} class="md-image" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
     // A decorative image (no alt) or one already in a link gets no link of
     // its own: an empty link has no name for a screen reader.
     return alt && inLink === 0

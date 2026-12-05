@@ -62,6 +62,8 @@ const GIST_BROKEN =
 const GIST_LOOKALIKE =
   'https://gist.githubusercontent.com.evil.example/octo/0123abcd/raw/x/shot.png';
 const GIST_PAGE = 'https://gist.github.com/octo/0123abcd/raw/x/shot.png';
+// Hosts the server's proxy refuses to fetch (403).
+const REFUSED = new Set([STRANGER, GIST_LOOKALIKE, GIST_PAGE]);
 
 // WCAG contrast ratio of two opaque `rgb(r, g, b)` computed colors.
 function contrast(a: string, b: string): number {
@@ -145,6 +147,9 @@ async function openDialog(
     askedFor.push(params);
     if (target === BROKEN_IMAGE || target === GIST_BROKEN)
       return route.fulfill({ status: 404, body: '{}' });
+    // The server decides which hosts it will fetch; the page no longer keeps a
+    // list (#5240). It answers 403 for any other host, as the real proxy does.
+    if (REFUSED.has(target)) return route.fulfill({ status: 403, body: '{}' });
     if (target === SLOW_IMAGE) await gate;
     return route.fulfill({
       status: 200,
@@ -160,10 +165,14 @@ async function openDialog(
     });
   });
   const stranger: string[] = [];
-  await page.route(/tracker\.example\.net/, (route) => {
-    stranger.push(route.request().url());
-    return route.abort();
-  });
+  // By host, not by pattern: the proxy request carries the address in its query.
+  await page.route(
+    (url) => url.hostname === 'tracker.example.net',
+    (route) => {
+      stranger.push(route.request().url());
+      return route.abort();
+    },
+  );
   await page.goto('/pull-requests.html');
   await page
     .locator('#pr-rows .row')
@@ -215,14 +224,15 @@ for (const [scheme, width] of [
     await expect(text.getByRole('img', { name: 'gone' })).toHaveCount(0);
     await expect(text).toContainText('Image not available: gone');
 
-    // A stranger's image is never requested, by the page or by us.
-    await expect(text.locator('img')).toHaveCount(1);
+    // A stranger's image goes through our proxy only, which refuses it (403);
+    // the page then shows a link and never contacts the stranger's host.
     await expect(text.getByRole('link', { name: 'tracker' })).toHaveAttribute(
       'href',
       STRANGER,
     );
+    await expect(text.locator('img')).toHaveCount(1);
     expect(stranger).toEqual([]);
-    expect(asked).not.toContain(STRANGER);
+    expect(asked).toContain(STRANGER);
 
     // The image rules must not leak into the dialog's own links.
     const readLinks = () =>
@@ -296,8 +306,8 @@ for (const width of [390, 1280]) {
     await expect(text.getByRole('img', { name: 'gist gone' })).toHaveCount(0);
     await expect(text).toContainText('Image not available: gist gone');
 
-    // Only the exact host is taken: a lookalike and gist.github.com stay links.
-    await expect(text.locator('img')).toHaveCount(1);
+    // The server takes only the exact host and refuses the rest (403), so a
+    // lookalike and gist.github.com end as links.
     await expect(text.getByRole('link', { name: 'lookalike' })).toHaveAttribute(
       'href',
       GIST_LOOKALIKE,
@@ -306,8 +316,9 @@ for (const width of [390, 1280]) {
       'href',
       GIST_PAGE,
     );
-    expect(asked).not.toContain(GIST_LOOKALIKE);
-    expect(asked).not.toContain(GIST_PAGE);
+    await expect(text.locator('img')).toHaveCount(1);
+    expect(asked).toContain(GIST_LOOKALIKE);
+    expect(asked).toContain(GIST_PAGE);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

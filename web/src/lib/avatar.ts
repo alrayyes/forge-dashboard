@@ -2,13 +2,11 @@
 // never loads them from there: it asks the image proxy, which fetches them
 // server-side, so the Content-Security-Policy can name this server alone
 // (#3467). The caller says which forge the row belongs to and the proxy URL
-// names it; the server holds the host lists for that forge and enforces them.
-// A forge nobody described (no image policy) gets no image. Only https is
+// names it; the server holds the host lists for that forge and enforces them,
+// and refuses a forge it doesn't know (#5240). Only https is
 // loaded: javascript: or data: have no business in an <img>. `kind=avatar`
 // tells the server to apply the smaller avatar size cap (#3687). Anything else
 // shows the fallback.
-import { imagePolicyOf } from './forges';
-
 // A refused image carries no cache header, so a redrawn row would ask again.
 // A failed address is left alone for this long, then tried once more at the
 // next redraw: the proxy being busy passes, so this must not be for good
@@ -27,7 +25,7 @@ export function avatarSrc(
   url: string | undefined,
   now = Date.now(),
 ): string | null {
-  if (!url || !imagePolicyOf(forge)) return null;
+  if (!url) return null;
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password) return null;

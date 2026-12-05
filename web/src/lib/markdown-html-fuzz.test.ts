@@ -51,6 +51,8 @@ const ATTRIBUTES = new Set([
   'alt',
   'checked',
   'class',
+  // The address of an image, kept for a link if the proxy refuses it (#5240).
+  'data-original',
   'decoding',
   'disabled',
   'href',
@@ -170,6 +172,9 @@ function problems(html: string): string[] {
         !/^(https?:|mailto:|\/api\/image\?u=)/i.test(attr[2] ?? '')
       ) {
         found.push(`href ${attr[2]}`);
+      }
+      if (key === 'data-original' && !/^https?:/i.test(attr[2] ?? '')) {
+        found.push(`data-original ${attr[2]}`);
       }
     }
     if (VOID.has(tag)) continue;
