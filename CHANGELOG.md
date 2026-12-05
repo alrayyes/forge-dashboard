@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.9.0](https://github.com/alrayyes/forge-dashboard/compare/v13.8.0...v13.9.0) (2026-12-05)
+
+
+### Features
+
+* **dashboard:** compare a branch rule's up-to-date requirement with the next read ([#5927](https://github.com/alrayyes/forge-dashboard/issues/5927)) ([dc194e9](https://github.com/alrayyes/forge-dashboard/commit/dc194e9f07e4c881df81f361983494b17a591759))
+
 ## [13.8.0](https://github.com/alrayyes/forge-dashboard/compare/v13.7.0...v13.8.0) (2026-12-05)
 
 
