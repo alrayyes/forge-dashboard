@@ -301,16 +301,6 @@ test('a return from a failed creation says what happened and what to do', async 
   await expect.element(create(screen)).toBeVisible();
 });
 
-test('app_invalid_state says to start again', async () => {
-  history.replaceState(null, '', '?error=app_invalid_state&forge=github');
-  answer(none());
-  const screen = await render(GitHubAppCard, {});
-
-  await expect
-    .element(screen.getByRole('alert'))
-    .toMatchTextContent(/Start again/);
-});
-
 test('apply_failed says the app is saved and to check, never to start again', async () => {
   history.replaceState(null, '', '?error=apply_failed&forge=github');
   answer(none({ app: server }));

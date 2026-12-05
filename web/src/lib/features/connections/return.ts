@@ -12,7 +12,9 @@ export type SignInReturn = {
   installationsUnreadable: boolean;
 };
 
-// Failures of creating the app, which have their own codes. The app card says
+// Failures of creating the app that come back to Settings with their own
+// codes. app_invalid_state is not one: the state is unknown, so the board
+// cannot tell where to return and sends it to the setup page. The app card says
 // what each means, and the sign-in's catch-all line ("nothing was saved")
 // would be wrong for apply_failed.
 // A Forgejo return is not the app's, and the app card ignores it, so the
@@ -21,7 +23,6 @@ const APP_CREATION_ERRORS = [
   'app_creation_failed',
   'apply_failed',
   'app_save_failed',
-  'app_invalid_state',
 ];
 
 export function parseSignInReturn(search: string): SignInReturn {

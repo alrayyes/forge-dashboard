@@ -34,10 +34,13 @@ describe('parseSignInReturn', () => {
       'app_creation_failed',
       'apply_failed',
       'app_save_failed',
-      'app_invalid_state',
     ]) {
       expect(parseSignInReturn(`?error=${code}&forge=github`).message).toBe('');
     }
+  });
+
+  test("app_invalid_state is the setup page's, so Settings words it itself", () => {
+    expect(parseSignInReturn('?error=app_invalid_state').message).not.toBe('');
   });
 
   test('a failed app creation that names Forgejo is not left to the app card', () => {

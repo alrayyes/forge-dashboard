@@ -234,14 +234,13 @@ describe('appReturn', () => {
     expect(message).not.toMatch(/start again/i);
   });
 
-  test('app_invalid_state says the attempt expired, start again', () => {
-    const { message } = appReturn('?error=app_invalid_state&forge=github');
-    expect(message).toMatch(/expired|not started here/);
-    expect(message).toMatch(/Start again/);
-  });
-
   test("the sign-in's own codes are not this card's", () => {
-    for (const code of ['save_failed', 'invalid_state', 'access_denied']) {
+    for (const code of [
+      'save_failed',
+      'invalid_state',
+      'app_invalid_state',
+      'access_denied',
+    ]) {
       expect(appReturn(`?error=${code}&forge=github`).message).toBe('');
     }
   });
@@ -251,7 +250,6 @@ describe('appReturn', () => {
       'app_creation_failed',
       'apply_failed',
       'app_save_failed',
-      'app_invalid_state',
     ]) {
       expect(appReturn(`?error=${code}&forge=forgejo`).message).toBe('');
     }

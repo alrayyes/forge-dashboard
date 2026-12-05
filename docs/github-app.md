@@ -298,12 +298,15 @@ sends your choices to the route below, then leaves for GitHub in the same tab.
 Confirm the name there and press **Create GitHub App** within one hour. If you
 come back with an error, the section says what happened:
 
-| Error                 | What it means                                            | What to do                                   |
-| --------------------- | -------------------------------------------------------- | -------------------------------------------- |
-| `app_creation_failed` | GitHub did not create the app. Nothing was saved.        | Start again.                                 |
-| `app_save_failed`     | GitHub made the app but the board holds nothing.         | Delete the app on GitHub, then start again.  |
-| `apply_failed`        | The app is saved and may already be in effect.           | Check which app Settings shows, then repeat. |
-| `app_invalid_state`   | The attempt expired, or was not started in this browser. | Start again.                                 |
+| Error                 | What it means                                     | What to do                                   |
+| --------------------- | ------------------------------------------------- | -------------------------------------------- |
+| `app_creation_failed` | GitHub did not create the app. Nothing was saved. | Start again.                                 |
+| `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
+| `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
+
+An unknown, used or expired state cannot say where it came from, so
+`app_invalid_state` lands on the setup page, not on Settings. Start again from
+Settings, **Create a GitHub App**.
 
 `webhook=not_set` on the way back means the app is saved without its webhook, so
 instant updates are off. Nothing else is affected. No secret passes through the

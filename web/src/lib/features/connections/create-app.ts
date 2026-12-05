@@ -182,6 +182,7 @@ export type AppReturn = {
 
 // The app flow has its own redirect codes, so none is shared with the
 // sign-in's `save_failed` and `invalid_state`, which the sign-in still says.
+// Its `app_invalid_state` lands on the setup page, never here.
 const WORDS = {
   app_creation_failed:
     "GitHub did not create the app, so nothing was saved. Start again with Create a GitHub App. If it keeps failing, check that the board's address is right.",
@@ -189,8 +190,6 @@ const WORDS = {
     'The app was created and saved, but the board could not switch to it at once, and it may already be in use. Check which app is shown here, then repeat Create a GitHub App if it is not.',
   app_save_failed:
     'GitHub created the app but the board could not save it, so the board holds nothing. Delete the app on GitHub (its settings page has a Delete button), then start again with Create a GitHub App.',
-  app_invalid_state:
-    'That attempt expired or was not started here, so nothing was saved. Start again with Create a GitHub App, and finish on GitHub within one hour.',
 } as const;
 
 export function appReturn(search: string): AppReturn {
