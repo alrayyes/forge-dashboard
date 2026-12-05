@@ -8,8 +8,8 @@ it to check an App you already made.
 You make the App on GitHub and give its identity to the server in environment
 variables. The dashboard doesn't create the App for you, so every step below
 that touches the App happens on GitHub or in the server's environment. An App
-you already have can also be saved through the API (see
-[Saving an app you already have](#saving-an-app-you-already-have)).
+you already have can instead be entered under **Settings, Connections** (see
+[Enter an app you already have](#enter-an-app-you-already-have)).
 
 ## Before you start
 
@@ -221,6 +221,27 @@ sign-in was removed with the app and, if so, whether GitHub confirmed it
 revoked the access, so you know to revoke it in your GitHub settings when it
 didn't. When the server answers with an error, the card says to try again,
 and a retry is safe.
+
+### Enter an app you already have
+
+With no app in effect, the GitHub card shows **Use a GitHub App you already
+have**. Enter the **App ID**, the **Client ID** (not the App ID), the **Client
+secret** and the **Private key** (the whole text of the `.pem` file), then
+choose **Save GitHub App**. The form calls `PUT`, which is described in
+[Saving an app you already have](#saving-an-app-you-already-have), and the app
+is in effect at once. The secrets are write-only: the form clears once the app
+is saved, and nothing shows them again.
+
+- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
+  secrets couldn't be stored.
+- A key that isn't this App ID's, or a Client ID that isn't the app's, is
+  marked beside that field. Nothing is saved.
+- GitHub can't check the client secret, so the form says a wrong one only shows
+  when you sign in.
+- If GitHub can't be reached, nothing is saved. Try again.
+- If the board answers with an error, the app may already be saved and in
+  effect. Check the app the card shows, and save again if it isn't there: a
+  repeat is safe.
 
 ### At start-up
 

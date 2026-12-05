@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  appBody,
+  appFormProblems,
   viewOf as parse,
   readGitHubApp,
   removeConfirmation,
   removedNotice,
   removeGitHubApp,
+  savedNotice,
+  saveGitHubApp,
 } from './github-app';
 
 const savedApp = {
@@ -94,6 +98,7 @@ describe('viewOf', () => {
   test('no app and nothing saved is nothing to show', () => {
     expect(viewOf(status({ app: null }))).toEqual({
       app: null,
+      canSave: true,
       unreadable: false,
     });
   });
@@ -270,5 +275,208 @@ describe('removedNotice', () => {
     expect(
       removedNotice({ signInRemoved: true, revoked: 'not-tried' }, false),
     ).toContain('was not asked to revoke');
+  });
+});
+
+const PEM =
+  '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n';
+const fields = {
+  appId: '42',
+  clientId: 'Iv1.demo',
+  clientSecret: 'shh',
+  privateKey: PEM,
+};
+
+describe('appFormProblems', () => {
+  test('accepts a complete form', () => {
+    expect(appFormProblems(fields)).toEqual({});
+  });
+
+  test('names each empty field', () => {
+    const p = appFormProblems({
+      appId: ' ',
+      clientId: '',
+      clientSecret: '',
+      privateKey: '',
+    });
+    expect(Object.keys(p).sort((a, b) => a.localeCompare(b))).toEqual([
+      'appId',
+      'clientId',
+      'clientSecret',
+      'privateKey',
+    ]);
+  });
+
+  test('wants a whole number for the App ID, and says where to find it', () => {
+    for (const bad of [
+      'abc',
+      '4.2',
+      '-1',
+      '0',
+      '1e3',
+      '99999999999999999999',
+    ]) {
+      expect(appFormProblems({ ...fields, appId: bad }).appId).toContain(
+        'number',
+      );
+    }
+    expect(appFormProblems({ ...fields, appId: ' 42 ' })).toEqual({});
+  });
+
+  test('catches the Client ID pasted as the App ID', () => {
+    expect(appFormProblems({ ...fields, clientId: '42' }).clientId).toContain(
+      'That is the App ID',
+    );
+  });
+
+  test('wants a PEM private key, not a file name', () => {
+    expect(
+      appFormProblems({ ...fields, privateKey: 'my-app.private-key.pem' })
+        .privateKey,
+    ).toContain('.pem');
+  });
+
+  test('keeps the lengths the server accepts', () => {
+    expect(
+      appFormProblems({ ...fields, clientId: 'x'.repeat(256) }).clientId,
+    ).toBeDefined();
+    expect(
+      appFormProblems({ ...fields, clientSecret: 'x'.repeat(1025) })
+        .clientSecret,
+    ).toBeDefined();
+    expect(
+      appFormProblems({ ...fields, privateKey: PEM + 'x'.repeat(16384) })
+        .privateKey,
+    ).toBeDefined();
+  });
+});
+
+describe('appBody', () => {
+  test('sends the App ID as a number and trims the plain fields', () => {
+    expect(
+      appBody({ ...fields, appId: ' 42 ', clientId: ' Iv1.demo ' }),
+    ).toEqual({
+      appId: 42,
+      clientId: 'Iv1.demo',
+      clientSecret: 'shh',
+      privateKey: PEM.trim(),
+    });
+  });
+});
+
+describe('saveGitHubApp', () => {
+  const change = (over: Record<string, unknown> = {}) => ({
+    status: status({ app: savedApp }),
+    signInRemoved: false,
+    revoked: null,
+    ...over,
+  });
+
+  test('puts the body as JSON for the session', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const r = await saveGitHubApp(fields, async (url, init) => {
+      calls.push({ url, init });
+      return json(change({ signInRemoved: true, revoked: true }));
+    });
+    expect(calls[0]?.url).toBe('/api/v1/connections/github/app');
+    expect(calls[0]?.init?.method).toBe('PUT');
+    expect(calls[0]?.init?.credentials).toBe('same-origin');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(appBody(fields));
+    expect(r).toMatchObject({
+      kind: 'saved',
+      signInRemoved: true,
+      revoked: 'revoked',
+    });
+    if (r.kind === 'saved') expect(r.view.app?.name).toBe('demo-forge-board');
+  });
+
+  test('a 400 names the field it is about', async () => {
+    const r = await saveGitHubApp(fields, async () =>
+      json({ error: 'private key is not this app', field: 'privateKey' }, 400),
+    );
+    expect(r).toEqual({
+      kind: 'invalid',
+      field: 'privateKey',
+      message: 'private key is not this app',
+    });
+  });
+
+  test('a 400 for a field this page does not have is a form-wide message', async () => {
+    const r = await saveGitHubApp(fields, async () =>
+      json({ error: 'nope', field: 'webhook' }, 400),
+    );
+    expect(r).toEqual({ kind: 'invalid', field: null, message: 'nope' });
+  });
+
+  test('a 400 without a message still says nothing was saved', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 400));
+    expect(r.kind).toBe('invalid');
+    if (r.kind === 'invalid') expect(r.message).toContain('Nothing was saved');
+  });
+
+  test('409 says the server cannot store secrets', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 409));
+    expect(r).toMatchObject({ kind: 'failed', applied: false });
+    if (r.kind === 'failed') expect(r.message).toContain('encryption key');
+  });
+
+  test('502 says GitHub could not be asked and nothing was saved', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 502));
+    expect(r).toMatchObject({ kind: 'failed', applied: false });
+    if (r.kind === 'failed') {
+      expect(r.message).toContain('GitHub');
+      expect(r.message).toContain('Nothing was saved');
+    }
+  });
+
+  test('500 and a lost answer say it may already be in effect', async () => {
+    for (const answer of [
+      async () => json({}, 500),
+      async () => {
+        throw new TypeError('network');
+      },
+      async () => json({ hello: 1 }),
+    ]) {
+      const r = await saveGitHubApp(fields, answer);
+      expect(r).toMatchObject({ kind: 'failed', applied: true });
+      if (r.kind === 'failed') {
+        expect(r.message).toContain('may already');
+        expect(r.message).toContain('again');
+      }
+    }
+  });
+
+  test('401 sends the person to sign in', async () => {
+    expect((await saveGitHubApp(fields, async () => json({}, 401))).kind).toBe(
+      'signed-out',
+    );
+  });
+
+  test('never echoes a secret in a message', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 500));
+    expect(JSON.stringify(r)).not.toContain('shh');
+  });
+});
+
+describe('savedNotice', () => {
+  test('says the app is in effect and what GitHub cannot check', () => {
+    const n = savedNotice('demo-forge-board', {
+      signInRemoved: false,
+      revoked: 'not-tried',
+    });
+    expect(n).toContain('Saved demo-forge-board');
+    expect(n).toContain('in effect');
+    expect(n).toContain('client secret');
+    expect(n).toContain('sign in');
+    expect(n).not.toContain('revoke');
+  });
+
+  test('says what became of the sign-in of the app it replaced', () => {
+    expect(
+      savedNotice('a', { signInRemoved: true, revoked: 'revoked' }),
+    ).toContain('GitHub revoked its access');
+    expect(
+      savedNotice('a', { signInRemoved: true, revoked: 'not-revoked' }),
+    ).toContain('did not confirm');
   });
 });
