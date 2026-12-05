@@ -8756,14 +8756,15 @@ components:
           description: |
             Whether the base branch's protection requires a pull request to be
             up to date before it merges: GitHub's branch protection "Require
-            branches to be up to date before merging" (`strict`), Forgejo's
+            branches to be up to date before merging" (`strict`) or a ruleset's
+            required status checks rule asking for the same
+            (`strict_required_status_checks_policy`), Forgejo's
             "Block merge if the pull request is outdated"
             (`block_on_outdated_branch`). A fact about the branch, read once
             per repository and cached, and only for a pull request that is
             `behind`, since that is the only one it matters for. Omitted when
-            unknown (the protection can't be read with this token, GitHub's
-            branch has no classic rule so a ruleset may require it instead, or
-            the pull request isn't behind). A client must not guess it, and
+            unknown (neither the branch protection nor the rulesets can be read
+            with this token, or the pull request isn't behind). A client must not guess it, and
             must not blame being behind for a hold unless this is true.
         autoMergeAllowed:
           type: boolean
