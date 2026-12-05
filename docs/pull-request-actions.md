@@ -130,8 +130,7 @@ and in the pop-up. There is no locked Merge and no dashed placeholder. Where an
 armed chip is waiting on CI and Update branch is offered, the two share the chip's
 one slot: its label is the Update branch button. It reads "Auto-merge on" and
 swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
-no
-change in width. Enter, Space and a screen reader's click run it at once, a
+no change in width. Enter, Space and a screen reader's click run it at once, a
 second touch tap runs it, and a locked Update branch keeps `aria-disabled` and
 gives its reason as the button's description and title. An armed chip that can't
 be that button (a lock that offers Retry, review, a parent, a draft, a rate

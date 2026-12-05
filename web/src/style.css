@@ -1088,7 +1088,7 @@ section.board {
          title is as wide as a Merge row's (#4971). */
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
     }
-    /* #5064: a bot's split Rebase button (169px), Enable auto-merge (130px) and
+    /* #5064: a bot's split Rebase button (169px), Enable auto-merge (131px) and
        the chip (123px) are 434px with their gaps. They take 27.5rem on the
        line under the CI pill, which leaves the title its 200px at 1024px. */
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
