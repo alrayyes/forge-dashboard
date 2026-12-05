@@ -236,6 +236,7 @@ func (h StackHistory) placeStack(prs []PullRequest, idx []int, depth []int) {
 		pos.Merged = len(used)
 		pos.Total = pos.Size + len(used)
 	}
+	// Every member shares Members and Checks: read-only, never edited in place.
 	for _, i := range idx {
 		p := pos
 		p.Position = depth[i] + 1
