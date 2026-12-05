@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -67,14 +68,14 @@ function snapshot(
   issues: MockIssue[],
   pullRequests: ReturnType<typeof makePR>[] = [],
 ) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests,
     issues,
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 async function open(

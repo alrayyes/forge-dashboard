@@ -17,11 +17,13 @@ type RowStore interface {
 
 // Writer is the one place request-log rows are written from (#902). Each
 // outbound forge request used to write its own row inline, so a locked
-// database left one goroutine, and one OS thread, waiting per request for
-// the whole busy timeout (set in internal/dbdsn), and whether a cancelled
-// context ends that wait depends on the driver version. Now callers enqueue
-// and move on; a single goroutine does the writing, and a full queue drops
-// the row and counts it rather than blocking a request.
+// database left that request waiting for the whole busy timeout (set in
+// internal/dbdsn), and whether a cancelled context ends that wait depends on
+// the driver version. Callers now enqueue and move on; a single goroutine does
+// the writing, and a full queue drops the row and counts it rather than
+// blocking a request. It does not bound the process's OS threads: with the
+// current driver, writes waiting on a locked database were measured not to
+// raise the thread count.
 type Writer struct {
 	store   RowStore
 	queue   chan auth.RequestLogRow

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
@@ -39,12 +40,14 @@ async function mockDashboard(
   prs: Record<string, unknown>[] = [makePR()],
 ) {
   const body = () =>
-    JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github', { restBudget })],
-      pullRequests: prs,
-      issues: [],
-    });
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github', { restBudget })],
+        pullRequests: prs,
+        issues: [],
+      }),
+    );
   await page.route('**/api/v1/dashboard*', (route) =>
     route.fulfill({
       status: 200,

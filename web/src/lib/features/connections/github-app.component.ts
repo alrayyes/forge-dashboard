@@ -600,3 +600,18 @@ test('permissions that were not checked, or none missing, say nothing', async ()
     .element(screen.getByText(/needs (read|write) access/))
     .not.toBeInTheDocument();
 });
+
+test('tells the page which app is in effect, on the read and after a save', async () => {
+  const seen: (string | undefined)[] = [];
+  server(status({ app: null }), {
+    body: change(status({ app })),
+  });
+  const screen = await render(GitHubAppCard, {
+    onapp: (v: { app: { name: string } | null }) => seen.push(v.app?.name),
+  });
+  await expect.poll(() => seen).toEqual([undefined]);
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect.poll(() => seen).toEqual([undefined, 'demo-forge-board']);
+});

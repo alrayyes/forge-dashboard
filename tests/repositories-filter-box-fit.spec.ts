@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { test } from './server-fixture';
 
 // The Forge pills in Settings, Repositories are never clipped, and the Forge
@@ -34,21 +35,23 @@ async function open(page: Page, width: number, scheme: 'light' | 'dark') {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [],
-        pullRequests: [],
-        issues: [],
-        repos: [
-          // The values differ, so every group has something to offer.
-          repo('github', 'app', { autoUpdateBranch: true }),
-          repo('forgejo', 'wiki', { rebaseBots: true }),
-          repo('gitlab', 'tools'),
-          repo('gitea', 'docs'),
-          repo('gogs', 'site'),
-          repo('github', 'old', { ignored: true, ignoredPRs: true }),
-        ],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [],
+          pullRequests: [],
+          issues: [],
+          repos: [
+            // The values differ, so every group has something to offer.
+            repo('github', 'app', { autoUpdateBranch: true }),
+            repo('forgejo', 'wiki', { rebaseBots: true }),
+            repo('gitlab', 'tools'),
+            repo('gitea', 'docs'),
+            repo('gogs', 'site'),
+            repo('github', 'old', { ignored: true, ignoredPRs: true }),
+          ],
+        }),
+      ),
     }),
   );
   await page.goto('/settings.html#repositories');

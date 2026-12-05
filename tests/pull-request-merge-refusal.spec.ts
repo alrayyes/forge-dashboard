@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -59,12 +60,14 @@ function makePR(): MockPR {
 }
 
 function snapshot(prs: MockPR[]) {
-  return JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: prs,
-    issues: [],
-  });
+  return JSON.stringify(
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: prs,
+      issues: [],
+    }),
+  );
 }
 
 function mockBoard(page: Page, prs: MockPR[]) {

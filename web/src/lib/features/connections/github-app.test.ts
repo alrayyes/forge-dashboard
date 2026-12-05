@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   appBody,
   appFormProblems,
+  appPossessive,
   missingPermissionLines,
   viewOf as parse,
   readGitHubApp,
@@ -619,5 +620,26 @@ describe('savedNotice', () => {
     expect(
       savedNotice('a', { signInRemoved: true, revoked: 'not-revoked' }),
     ).toContain('did not confirm');
+  });
+});
+
+describe('appPossessive', () => {
+  test('names the app when the server knows its name', () => {
+    expect(appPossessive(parse(status()))).toBe("demo-forge-board's");
+  });
+
+  test('uses the slug when there is no name', () => {
+    const v = parse(status({ app: { ...savedApp, name: '' } }));
+    expect(appPossessive(v)).toBe("demo-forge-board's");
+  });
+
+  test('says "your GitHub App" when the name is not known', () => {
+    expect(appPossessive(parse(status({ app: serverApp })))).toBe(
+      "your GitHub App's",
+    );
+  });
+
+  test('says "your GitHub App" before the app has been read', () => {
+    expect(appPossessive(null)).toBe("your GitHub App's");
   });
 });

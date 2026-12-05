@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -191,12 +192,12 @@ test.describe('WebMCP tools', () => {
     // The page opens its stream once a forge is configured.
     await page.route('**/api/v1/dashboard', (route) =>
       route.fulfill({
-        json: {
+        json: dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('forgejo')],
           pullRequests: [],
           issues: [],
-        },
+        }),
       }),
     );
     const feed = await serveChecks(page, () => checks);

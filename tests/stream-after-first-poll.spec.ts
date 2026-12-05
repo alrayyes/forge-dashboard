@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -8,14 +9,14 @@ import { settle } from './settle-helper';
 // and opens it again when it closed.
 
 function snapshot(forge: Record<string, unknown> = {}) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github', forge)],
     pullRequests: [],
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 const isStream = (url: string) => url.includes('/api/v1/dashboard/stream');

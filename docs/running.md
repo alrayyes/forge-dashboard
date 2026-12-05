@@ -40,8 +40,10 @@ gets 2 seconds and its result is reused for about 3, so a stuck database answers
 server waits `SHUTDOWN_DRAIN` before it stops. A 200 also reports the
 `goroutines` and OS `threads` the process holds. The container's process limit
 counts threads, so watch `threads` to see growth before the healthcheck can no
-longer start. A refresh from six tabs peaks at about 20 threads, however many repos
-it covers, so `--pids-limit=64` leaves room. Read it with:
+longer start. A refresh from six tabs against a 20-repo test forge peaked at
+18 to 20 threads, the runtime baseline. Nothing in the code enforces that
+bound, so `--pids-limit=64` is margin over a measurement, not a guarantee.
+Read it with:
 
 ```sh
 docker inspect --format '{{.State.Health.Status}}' <container>

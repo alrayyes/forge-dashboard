@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -30,27 +31,29 @@ async function seed(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: SEEDS.map(([forge, repo, author, ci], i) => ({
-          forge,
-          repo,
-          number: i + 1,
-          title: `Pull request ${i + 1}`,
-          url: `https://example.com/${i + 1}`,
-          author,
-          draft: false,
-          ci,
-          mergeStatus: 'blocked',
-          labels: [{ name: i % 2 ? 'bug' : 'docs', color: 'ededed' }],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date(Date.now() - i * 1000).toISOString(),
-        })),
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: SEEDS.map(([forge, repo, author, ci], i) => ({
+            forge,
+            repo,
+            number: i + 1,
+            title: `Pull request ${i + 1}`,
+            url: `https://example.com/${i + 1}`,
+            author,
+            draft: false,
+            ci,
+            mergeStatus: 'blocked',
+            labels: [{ name: i % 2 ? 'bug' : 'docs', color: 'ededed' }],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date(Date.now() - i * 1000).toISOString(),
+          })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
