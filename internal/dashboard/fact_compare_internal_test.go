@@ -192,3 +192,105 @@ func TestApply_APushIsNotComparedWithAForksHeadBranch(t *testing.T) {
 	require.Len(t, eff.compared, 1, "only the pull request from a branch of the repository")
 	assert.Equal(t, 1, eff.compared[0].Number)
 }
+
+// headAt is a complete read, numbered seq, in which pull request #1 is at tip.
+func headAt(seq uint64, tip string) change {
+	return completeRead(seq, func(r *Result) { r.PullRequests[0].HeadSHA = tip })
+}
+
+// deliver takes each push in turn, each after read seq-1 began, and returns
+// the board.
+func deliver(b board, seq uint64, fs ...Fact) board {
+	for _, f := range fs {
+		b, _ = apply(b, factArrived{fact: f, seq: seq}, applyNow)
+		seq++
+	}
+
+	return b
+}
+
+// Pushes that arrive again or late, after a read compared them, are compared
+// no more than once: a delivery counts once, and an older tip is not set
+// against a read that has moved on.
+func TestApply_APushThatArrivesAgainAfterItWasComparedIsNotComparedAgain(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	for name, again := range map[string]Fact{
+		"the older push":            first,
+		"the newest push, repeated": second,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := deliver(factBoard(), 5, first, second)
+			b, eff := apply(b, headAt(7, factOtherSHA), applyNow)
+			require.Len(t, eff.compared, 1)
+
+			b = deliver(b, 8, again)
+			b, eff = apply(b, headAt(10, factOtherSHA), applyNow)
+
+			assert.Empty(t, eff.compared)
+			assert.Empty(t, b.pending)
+		})
+	}
+}
+
+// A push that moves a branch back to an earlier commit is newer than the one
+// before it, however alike their commits look.
+func TestApply_APushBackToAnEarlierTipIsStillCompared(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	for name, later := range map[string]Fact{
+		"a revert":                          push("feature", factSHA, factOtherSHA),
+		"a force-push to an older tip":      push("feature", factSHA, factOtherSHA),
+		"the branch deleted and made again": push("feature", factSHA, ""),
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := deliver(factBoard(), 5, first, second)
+			b, _ = apply(b, headAt(7, factOtherSHA), applyNow)
+
+			b = deliver(b, 8, later)
+			_, eff := apply(b, headAt(10, factSHA), applyNow)
+
+			require.Len(t, eff.compared, 1)
+			assert.False(t, eff.compared[0].Differs)
+		})
+	}
+
+	t.Run("while the newer push is still waiting", func(t *testing.T) {
+		b := deliver(factBoard(), 5, first, second, push("feature", factSHA, factOtherSHA))
+		_, eff := apply(b, headAt(10, factSHA), applyNow)
+
+		require.Len(t, eff.compared, 1)
+		assert.False(t, eff.compared[0].Differs)
+	})
+}
+
+// Reversed and repeated deliveries leave what one in-order delivery would.
+func TestApply_PushDeliveriesInAnyOrderLeaveWhatInOrderLeaves(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	second := push("feature", factOtherSHA, factSHA)
+	want := deliver(factBoard(), 5, first, second)
+
+	for name, arrives := range map[string][]Fact{
+		"reversed": {second, first},
+		"repeated": {first, second, second, first},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := deliver(factBoard(), 5, arrives...)
+
+			require.Len(t, got.pending, 1)
+			assert.Equal(t, want.pending[0].fact, got.pending[0].fact)
+			assert.Equal(t, want.snap, got.snap)
+		})
+	}
+}
+
+func TestApply_AReplayedPushKeepsItsFirstArrival(t *testing.T) {
+	f := push("feature", factSHA, "base")
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: f, seq: 5}, applyNow)
+	b, _ = apply(b, factArrived{fact: f, seq: 6}, applyNow.Add(time.Minute))
+
+	require.Len(t, b.pending, 1)
+	assert.Equal(t, uint64(5), b.pending[0].seq)
+	assert.Equal(t, applyNow, b.pending[0].at)
+}
