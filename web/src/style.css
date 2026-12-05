@@ -1050,14 +1050,16 @@ section.board {
 
 /* #5064: Enable auto-merge is a row action, 131px wide, and the 232px track
    holds the 123px chip beside it only 1px short of wrapping. A waiting row
-   that draws it takes a 262px track, so the chip and the button share the
-   line under the CI pill and the row is no taller than one with Merge. */
-@media (width > 760px) and (width <= 860px) {
+   that draws it takes a 282px track, so the chip (up to 139px) and the button
+   share the line under the CI pill and the row is no taller than one with
+   Merge. The title keeps its 160px from 820px; a narrower list has no room
+   to give. */
+@media (width >= 820px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
         .status-cell > .row-action-bar > .row-action-enable
       ) {
-      grid-template-columns: 240px minmax(0, 1fr) 262px 22px;
+      grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
     }
   }
 }

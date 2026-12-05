@@ -542,6 +542,43 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
   });
 }
 
+// The forge has not said whether it merges (#4666) and the server offers
+// Enable auto-merge. The row keeps the height it had before the verb left the
+// chip (#5064), at every width, with no tolerance beyond the 1px above.
+const UNKNOWN_BLOCK = {
+  code: 'status_unknown',
+  message: 'Merge status not known yet',
+};
+const UNKNOWN_STATUS = pr(60, 'Merge status not known yet', {
+  mergeStatus: 'unknown',
+  status: UNKNOWN_BLOCK,
+  allowedActions: [
+    { action: 'merge', blocked: UNKNOWN_BLOCK },
+    { action: 'auto_merge' },
+    { action: 'close' },
+  ],
+});
+const UNKNOWN_HEIGHTS = {
+  1280: 55,
+  1190: 85,
+  1024: 85,
+  861: 85,
+  860: 85,
+  820: 85,
+  390: 225,
+};
+
+for (const [width, before] of Object.entries(UNKNOWN_HEIGHTS)) {
+  test(`a row with an unknown merge status is no taller than before at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page, Number(width), [UNKNOWN_STATUS]);
+    await expect
+      .poll(async () => (await measure(page))[0].height)
+      .toBeLessThanOrEqual(before + 1);
+  });
+}
+
 function named(rows: Row[], title: string): Row {
   const row = rows.find((r) => r.title.replace(/^#\d+ /, '') === title);
   if (!row) throw new Error(`no row titled ${title}`);

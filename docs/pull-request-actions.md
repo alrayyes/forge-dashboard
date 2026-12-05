@@ -123,13 +123,14 @@ chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts".
 The chip reports status only. Where the server offers auto-merge (it does while
 CI runs), the `Enable auto-merge` button is the row's action, in the column
 Merge sits in, and focus moves to `Cancel` in the same place once it is armed
-(and back on cancel). Armed, the chip holds one short word, `Auto-merge on`, `Merging`
-or `Stopped`, and a `Cancel` button is the row's action, where Merge sits on
-other rows. What the pull request waits for is in the chip's tooltip and in the
-pop-up. There is no locked Merge and no dashed placeholder. Where an armed chip
-is waiting on CI and Update branch is offered, the two share the chip's one
-slot: its label is the Update branch button. It reads "Auto-merge on" and swaps
-to "Update branch" on mouse hover, keyboard focus or a first touch tap, with no
+(and back on cancel). Armed, the chip holds one short word, `Auto-merge on`,
+`Merging` or `Stopped`, and a `Cancel` button is the row's action, where Merge
+sits on other rows. What the pull request waits for is in the chip's tooltip
+and in the pop-up. There is no locked Merge and no dashed placeholder. Where an
+armed chip is waiting on CI and Update branch is offered, the two share the chip's
+one slot: its label is the Update branch button. It reads "Auto-merge on" and
+swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
+no
 change in width. Enter, Space and a screen reader's click run it at once, a
 second touch tap runs it, and a locked Update branch keeps `aria-disabled` and
 gives its reason as the button's description and title. An armed chip that can't
