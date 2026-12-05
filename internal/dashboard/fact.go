@@ -70,7 +70,7 @@ type Fact struct {
 	// Verdict is what a submitted review decided, empty for any other review
 	// event and for a review that only commented.
 	Verdict ReviewVerdict `json:"verdict,omitempty"`
-	// At is when the review, comment release or alert this fact is about was written,
+	// At is when the review, comment release, alert or branch rule this fact is about was written,
 	// published or updated, in Unix seconds, or 0 when the delivery doesn't say or the
 	// event is not the writing of one (an edit, a deletion).
 	At int64 `json:"at,omitempty"`
@@ -80,6 +80,12 @@ type Fact struct {
 	// Severity is how serious an alert just opened is. It is empty for an alert
 	// that was closed, and for one whose severity is not one of the four.
 	Severity AdvisorySeverity `json:"severity,omitempty"`
+	// Rule is the name of the branch rule a fact states something of, kept apart
+	// from Branch because an edited rule names no branch there.
+	Rule string `json:"rule,omitempty"`
+	// UpToDate is whether that rule asks for a branch up to date with its base,
+	// empty when the delivery doesn't say or the rule's checks are not enforced.
+	UpToDate UpToDateRule `json:"upToDate,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
@@ -155,6 +161,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteConversation(c, at)
 	b.noteRelease(c, at)
 	b.noteAdvisory(c, at)
+	b.noteRule(c, at)
 
 	var eff effects
 	switch f.Kind {
