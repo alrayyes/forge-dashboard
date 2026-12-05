@@ -186,3 +186,21 @@ func TestFetch_UsernameListing_WithoutVisibility_LeavesItUnset(t *testing.T) {
 	require.Len(t, result.Repos, 1)
 	assert.Empty(t, result.Repos[0].Visibility)
 }
+
+func TestAppFetch_Incremental_SkippedAndFetchedRepos_BothCarryVisibility(t *testing.T) {
+	t.Parallel()
+
+	s := newAppIncrementalServer(t, "a", "b")
+	s.visibility["a"], s.visibility["b"] = "private", "internal"
+	client := s.client()
+	full := client.Fetch(t.Context())
+	require.Equal(t, dashboard.VisibilityPrivate, visibilityOf(t, full.Repos, "alrayyes/a"), "the full pass")
+	s.reset()
+	s.pushedAt["a"] = "2026-02-01T00:00:00Z"
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	require.Equal(t, []string{"alrayyes/b"}, result.Unchanged, "b is skipped and a is fetched")
+	assert.Equal(t, dashboard.VisibilityPrivate, visibilityOf(t, result.Repos, "alrayyes/a"), "the fetched repo")
+	assert.Equal(t, dashboard.VisibilityInternal, visibilityOf(t, result.Repos, "alrayyes/b"), "the skipped repo")
+}

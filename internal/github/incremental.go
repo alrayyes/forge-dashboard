@@ -413,7 +413,7 @@ func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since 
 	roles := make(map[string]string, len(named))
 	for _, p := range named {
 		candidates = append(candidates, &ghsdk.Repository{
-			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL), Visibility: new(p.repo.Visibility),
+			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL),
 			Owner: &ghsdk.User{Login: new(p.repo.Owner.Login)},
 		})
 		roles[p.fullName()] = p.repo.ViewerPermission
