@@ -10,7 +10,7 @@ advisory-detail-scroll-share.spec.ts,6.014,1,1,A,,0.0
 allowed-actions.spec.ts,5.051,15,0,C,web/src/lib/allowed-actions.test.ts,5.1
 ambiguous-action-outcome.spec.ts,5.757,7,4,A,,2.5
 armed-behind-status.spec.ts,3.716,4,1,C,,2.8
-armed-row-large-text.spec.ts,,3,3,A,,0.0
+armed-row-large-text.spec.ts,4.548,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,9.546,12,9,A,,2.4
 armed-wait-reason.spec.ts,2.715,4,1,C,,2.0
 auth-single-user.spec.ts,8.352,13,1,C,,7.7
@@ -20,7 +20,7 @@ author-link-focus-ring.spec.ts,3.444,2,1,A,,1.7
 author-name-ellipsis.spec.ts,2.432,4,0,C,,2.4
 auto-merge-filter.spec.ts,4.715,9,4,C,,2.6
 auto-merge-focus.spec.ts,4.489,3,3,A,,0.0
-avatar-placeholder-edge.spec.ts,,7,2,C,web/src/lib/avatar.test.ts,0.0
+avatar-placeholder-edge.spec.ts,13.312,7,2,C,web/src/lib/avatar.test.ts,9.5
 awaiting-approval.spec.ts,4.468,5,3,A,,1.8
 behind-chip.spec.ts,8.891,9,3,C,,5.9
 behind-fix-button.spec.ts,4.379,6,2,C,,2.9
@@ -68,7 +68,7 @@ dependabot-recreate-menu.spec.ts,7.635,11,5,C,,4.2
 dependabot-stale-actions-layout.spec.ts,4.487,1,1,A,,0.0
 dialog-chain-close-focus.spec.ts,20.464,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,13.866,4,1,C,,10.4
-earlier-data-once.spec.ts,,9,5,A,web/src/lib/earlier-data.test.ts,0.0
+earlier-data-once.spec.ts,10.365,9,5,A,web/src/lib/earlier-data.test.ts,4.6
 error-pages.spec.ts,3.356,4,2,A,ErrorPage.stories.svelte (proven),1.7
 failed-pills-clear-comment.spec.ts,3.511,4,2,A,,1.8
 failure-line-stays.spec.ts,5.516,9,3,C,,3.7
@@ -110,7 +110,7 @@ forced-colors-current-page.spec.ts,3.438,2,2,A,,0.0
 forced-colors-pressed-pills.spec.ts,2.155,2,2,A,,0.0
 forced-colors-pressed-toggles.spec.ts,1.463,1,1,A,,0.0
 foreign-relation-pill.spec.ts,3.626,5,0,C,,3.6
-forge-cause.spec.ts,,6,2,C,,0.0
+forge-cause.spec.ts,7.861,6,2,C,,5.2
 forge-filter-single-forge.spec.ts,5.878,7,3,C,,3.4
 forge-health-budgets.spec.ts,3.007,5,2,C,ForgeHealth.stories.svelte (proven),1.8
 forge-health-live-region.spec.ts,6.359,8,0,C,,6.4
@@ -228,8 +228,8 @@ pr-details-task-lists.spec.ts,3.392,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.75,5,3,A,,1.9
 pr-dialog-actions.spec.ts,18.079,29,14,C,web/src/lib/footer-order.test.ts (proven),9.4
 pr-filter-pill.spec.ts,10.696,12,7,A,,4.5
-pr-list-columns.spec.ts,,21,13,A,,0.0
-pr-repo-column-width.spec.ts,,12,3,C,,0.0
+pr-list-columns.spec.ts,56.372,21,13,A,,21.5
+pr-repo-column-width.spec.ts,29.773,12,3,C,,22.3
 pr-row-action-centre.spec.ts,3.086,18,12,A,,1.0
 pr-row-centering.spec.ts,11.247,21,8,C,,7.0
 pr-title-root-font-size-band.spec.ts,15.883,6,2,C,,10.6
@@ -284,7 +284,7 @@ review-comments-pill.spec.ts,9.822,15,7,C,,5.2
 review-requested-pill.spec.ts,1.599,2,1,A,,0.8
 revoke-button-phone.spec.ts,2.962,5,3,A,,1.2
 root-font-size.spec.ts,11.12,7,7,A,,0.0
-route-teardown.spec.ts,,1,1,A,,0.0
+route-teardown.spec.ts,0.207,1,1,A,,0.0
 row-claim-state-pills.spec.ts,5.552,7,1,C,web/src/lib/row-claim.test.ts,4.8
 row-failure-lines.spec.ts,4.893,9,1,C,,4.3
 row-layout-fractional-width.spec.ts,1.291,3,2,A,,0.4
@@ -306,13 +306,13 @@ settings-hint-size.spec.ts,1.804,1,1,A,,0.0
 settings-ignore-counts.spec.ts,3.635,8,2,C,,2.7
 settings-ignore-issues.spec.ts,7.876,19,6,C,,5.4
 settings-ignore-regex-colour.spec.ts,3.077,3,3,A,,0.0
-settings-installation-previous.spec.ts,,4,0,C,,0.0
+settings-installation-previous.spec.ts,2.914,4,0,C,,2.9
 settings-mcp-help.spec.ts,5.183,3,2,A,,1.7
 settings-repositories-auto-update-message.spec.ts,17.766,10,2,C,,14.2
-settings-repositories-clear-filters.spec.ts,,4,4,A,,0.0
+settings-repositories-clear-filters.spec.ts,8.357,4,4,A,,0.0
 settings-repositories-failing.spec.ts,5.452,4,1,C,,4.1
 settings-repositories-ignore.spec.ts,26.281,5,2,C,,15.8
-settings-repositories-offered-filters.spec.ts,,14,11,A,,0.0
+settings-repositories-offered-filters.spec.ts,55.191,14,11,A,,11.8
 settings-repositories-one-line.spec.ts,16.232,11,8,A,,4.4
 settings-repositories-rebase-bots.spec.ts,4.093,7,0,C,,4.1
 settings-repositories-status-line.spec.ts,1.12,3,0,C,,1.1
@@ -352,7 +352,7 @@ unreachable-banner-height.spec.ts,3.47,1,1,A,web/src/lib/features/forge-health/u
 unreachable-forge.spec.ts,11.995,14,3,C,,9.4
 unreachable-incident.spec.ts,4.631,5,2,C,,2.8
 unreachable-once.spec.ts,18.981,1,1,A,,0.0
-unreachable-stream-fresh.spec.ts,,2,0,C,,0.0
+unreachable-stream-fresh.spec.ts,1.667,2,0,C,,1.7
 update-all.spec.ts,6.379,23,7,C,web/src/lib/update-all.test.ts,4.4
 update-branch-on-row.spec.ts,4.699,13,5,C,,2.9
 update-branch-request.spec.ts,3.929,8,0,C,,3.9
