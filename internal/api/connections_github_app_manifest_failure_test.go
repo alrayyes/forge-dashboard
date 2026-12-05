@@ -92,15 +92,14 @@ func TestGitHubAppManifest_Created_ConcurrentReplaysOfAStateExchangeOnce(t *test
 
 	var wg sync.WaitGroup
 	for range 16 {
-		wg.Go(func() {
-			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.srv+createdURL+"?code=c&state="+state, nil)
-			if !assert.NoError(t, err) {
-				return
-			}
-			req.AddCookie(f.cookie)
-			client := testClient(t)
-			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.srv+createdURL+"?code=c&state="+state, nil)
+		require.NoError(t, err)
+		req.AddCookie(f.cookie)
 
+		client := testClient(t)
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+		wg.Go(func() {
 			resp, err := client.Do(req)
 			if assert.NoError(t, err) {
 				_ = resp.Body.Close()
