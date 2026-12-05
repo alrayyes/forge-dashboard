@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +14,10 @@ import (
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )
+
+// maxManifestResponse bounds what Convert reads: the answer holds a PEM and a
+// few short fields, well under this.
+const maxManifestResponse = 1 << 20
 
 // ErrManifestCodeRejected is what Convert answers when GitHub refuses the
 // temporary code: unknown, already used or older than an hour (404 or 422).
@@ -91,7 +96,7 @@ func (m *AppManifests) Convert(ctx context.Context, code string) (CreatedApp, er
 		} `json:"owner"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxManifestResponse)).Decode(&body); err != nil {
 		return CreatedApp{}, ErrManifestUnreachable
 	}
 
