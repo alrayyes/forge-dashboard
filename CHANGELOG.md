@@ -1,5 +1,13 @@
 # Changelog
 
+## [12.1.0](https://github.com/alrayyes/forge-dashboard/compare/v12.0.0...v12.1.0) (2026-12-05)
+
+
+### Features
+
+* **api:** tell an open stream the server is restarting ([#5819](https://github.com/alrayyes/forge-dashboard/issues/5819)) ([f580cac](https://github.com/alrayyes/forge-dashboard/commit/f580cace2159bd5690a5db6183e751ab5211ace2))
+* apply a changed GitHub App without a restart ([#5808](https://github.com/alrayyes/forge-dashboard/issues/5808)) ([65a6611](https://github.com/alrayyes/forge-dashboard/commit/65a6611e5e30844cfd6e0a7db9a15c155ca0bdec))
+
 ## [12.0.0](https://github.com/alrayyes/forge-dashboard/compare/v11.3.1...v12.0.0) (2026-12-05)
 
 
