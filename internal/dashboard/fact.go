@@ -353,16 +353,36 @@ type heldFact struct {
 	at time.Time
 }
 
-// hold keeps c, once however often it is delivered.
+// maxHeldFacts is the most facts held at once. A busy repository whose pull
+// requests aren't stored would otherwise grow the list until the next full
+// read; past the cap the oldest goes. Dropping one costs only a shortcut: a
+// full read names the commit's row itself.
+const maxHeldFacts = 512
+
+// hold keeps c, once however often it is delivered, and the newest maxHeldFacts.
+// The facts already held are copied only when one is removed, and otherwise
+// when append outgrows the array, so an insert costs O(1) amortised. Append
+// writes into spare capacity beyond the length another board holds: only one
+// successor of a board may be kept, and the aggregator's Report always commits
+// the one it makes. Dropped entries stay in the array until append next grows
+// it, and that copy takes only the entries still held, so at most a few times
+// maxHeldFacts are referenced.
 func (b *board) hold(c factArrived, at time.Time) {
-	b.held = append(slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool { return h.fact == c.fact }), heldFact{c, at})
+	if slices.ContainsFunc(b.held, func(h heldFact) bool { return h.fact == c.fact }) {
+		b.held = slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool { return h.fact == c.fact })
+	}
+	b.held = append(b.held, heldFact{c, at})
+	if over := len(b.held) - maxHeldFacts; over > 0 {
+		b.held = b.held[over:]
+	}
 }
 
 // dropHeld forgets the held facts drop says to, and those a day old.
 func (b *board) dropHeld(at time.Time, drop func(heldFact) bool) {
-	b.held = slices.DeleteFunc(slices.Clone(b.held), func(h heldFact) bool {
-		return at.Sub(h.at) >= heldFactLife || drop(h)
-	})
+	gone := func(h heldFact) bool { return at.Sub(h.at) >= heldFactLife || drop(h) }
+	if slices.ContainsFunc(b.held, gone) {
+		b.held = slices.DeleteFunc(slices.Clone(b.held), gone)
+	}
 }
 
 // unnamed reports whether a complete read of h's repository that began after h
