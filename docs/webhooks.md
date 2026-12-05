@@ -236,9 +236,11 @@ Each adapter declares what every event and action of its forge does: it is read
 into what changed, fetched for, or ignored with a reason. A review, a review
 thread or a comment is read into a fact that names the pull request or issue it
 is on. Nothing shows that fact: what is shown still comes from a fetch, until
-the fact has proven it matches what a refresh reads. On GitHub, a review on a
-pull request the board holds fetches only that pull request. A comment, and
-anything on Forgejo, refreshes the whole repository. A delivery that names no
+the fact has proven it matches what a refresh reads. On GitHub, a review or a
+comment on a pull request the board holds fetches only that pull request. A
+comment on an issue, a comment or review on a number the board doesn't hold
+(an unknown number or a pull request not on the board), and anything on Forgejo,
+refresh the whole repository. A delivery that names no
 number is refreshed without one. A delivery of an event or action that isn't
 declared, one a forge has added since for instance, is not skipped or filtered
 because of what its body seems to say. It refreshes the

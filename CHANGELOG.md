@@ -1,5 +1,26 @@
 # Changelog
 
+## [13.3.2](https://github.com/alrayyes/forge-dashboard/compare/v13.3.1...v13.3.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** keep a waiting row's chip to status and put Enable auto-merge in the action column ([#5536](https://github.com/alrayyes/forge-dashboard/issues/5536)) ([cc59761](https://github.com/alrayyes/forge-dashboard/commit/cc597618b8a63c446bade8daf2cb5c32323ff777))
+
+## [13.3.1](https://github.com/alrayyes/forge-dashboard/compare/v13.3.0...v13.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** count a repeated or late push once in the comparison record ([#5864](https://github.com/alrayyes/forge-dashboard/issues/5864)) ([184b4a1](https://github.com/alrayyes/forge-dashboard/commit/184b4a1b31c3bc5b8c3d6092fba4b2ef724cf4f6))
+
+## [13.3.0](https://github.com/alrayyes/forge-dashboard/compare/v13.2.0...v13.3.0) (2026-12-05)
+
+
+### Features
+
+* create the GitHub App with GitHub's manifest flow ([#5852](https://github.com/alrayyes/forge-dashboard/issues/5852)) ([443af99](https://github.com/alrayyes/forge-dashboard/commit/443af99f0084ce832bb48076018900b7d3b19020))
+
 ## [13.2.0](https://github.com/alrayyes/forge-dashboard/compare/v13.1.0...v13.2.0) (2026-12-05)
 
 

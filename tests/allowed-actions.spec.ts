@@ -138,7 +138,7 @@ test.describe('the row draws one action (#943)', () => {
     await expect(row).toContainText('A required review is missing');
   });
 
-  test('with no primary and Merge only waiting on CI, the row shows the chip with Auto-merge, not a locked Merge (#4663)', async ({
+  test('with no primary and Merge only waiting on CI, the row shows the chip with Enable auto-merge, not a locked Merge (#4663)', async ({
     page,
   }) => {
     const row = await open(
@@ -149,7 +149,7 @@ test.describe('the row draws one action (#943)', () => {
         { action: 'close' },
       ]),
     );
-    expect(await rowActions(row)).toEqual(['Auto-merge']);
+    expect(await rowActions(row)).toEqual(['Enable auto-merge']);
     await expect(
       row.getByText('Waiting for CI', { exact: true }),
     ).toBeVisible();

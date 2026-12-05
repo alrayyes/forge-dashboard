@@ -1143,7 +1143,7 @@ test.describe('pull request details dialog', () => {
     await trigger(page).click();
     const status = dialog(page).locator('.details-status');
     const attributes = dialog(page).locator('.attr-cluster');
-    for (const text of ['Draft', 'Auto-merge', 'kind/chore', 'v1.2.0']) {
+    for (const text of ['Draft', 'Auto-merge on', 'kind/chore', 'v1.2.0']) {
       await expect(
         attributes.locator('.attr-chip', { hasText: text }),
       ).toBeVisible();

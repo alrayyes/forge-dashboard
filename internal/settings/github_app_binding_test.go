@@ -60,6 +60,26 @@ func TestStore_DeleteGitHubAppAndGrants_RecordsTheAppThatComesNext_AndNoneClears
 	assert.False(t, known)
 }
 
+func TestStore_ForgetGitHubAppGrants_WhenRecordingFails_LeavesEverything(t *testing.T) {
+	t.Parallel()
+	store, db := bothForgesSaved(t)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), sampleApp()))
+	_, err := db.ExecContext(t.Context(), `DROP TABLE github_app_binding`)
+	require.NoError(t, err)
+
+	require.Error(t, store.ForgetGitHubAppGrants(t.Context(), 111))
+
+	assert.True(t, signedIn(t, store), "the sign-in stays when the change fails")
+
+	rows, err := store.Installations(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, rows, 2, "the installations stay with the sign-in")
+
+	_, found, err := store.GitHubApp(t.Context())
+	require.NoError(t, err)
+	assert.True(t, found, "the saved app is untouched")
+}
+
 func TestStore_DeleteGitHubAppAndGrants_WhenRecordingFails_LeavesEverything(t *testing.T) {
 	t.Parallel()
 	store, db := bothForgesSaved(t)

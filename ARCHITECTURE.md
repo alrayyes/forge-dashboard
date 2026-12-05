@@ -267,6 +267,14 @@ One Go binary serves all of it. `web/` builds to static files that
   on the same path saves an app entered by hand: the server checks it with
   `GET /app` (the key signs a short-lived token, and the key itself never
   leaves the process) before anything is stored, then applies it as above.
+  The board can also create the app with GitHub's manifest flow. `POST
+.../github/app/manifest` builds the manifest from `RP_ORIGIN` alone and
+  keeps a random, single-use, session-bound, one-hour state in memory (a
+  restart costs one click). GitHub redirects the browser to `GET
+.../github/app/created`, where the server exchanges the temporary code for
+  the app, seals and saves it, and applies it as above. A webhook asked for
+  on a public address gets the board's own secret afterwards, signed as the
+  app; if that step fails the app stays and the redirect says `webhook=not_set`.
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved
@@ -604,6 +612,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   whether its block shows, its label, and whether it reads as pending or busy,
   moving focus off a button that hides under it. The page passes the document
   and its focus move. The confirm steps and the plans are still in `initDashboard`.
+  `web/src/lib/features/bulk-actions` draws the surrounding markup: `BulkButtons.svelte`
+  is the three header buttons and their hidden blocks, and `BulkDialogs.svelte`
+  is the three confirm steps, each with its status line. Which of them a page
+  draws follows its view. The page still finds each part by id, fills the lists
+  and wires the buttons.
 
 ### Which hosts a log download may reach
 

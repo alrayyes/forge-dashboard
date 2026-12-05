@@ -57,7 +57,10 @@ func (b *board) notePush(c factArrived, at time.Time) {
 	same := func(p pendingFact) bool {
 		return p.fact.Kind == FactPush && p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
 	}
-	if i := slices.IndexFunc(b.pending, same); i >= 0 && sameCommit(b.pending[i].fact.Previous, f.Commit) {
+	if i := slices.IndexFunc(b.pending, same); i >= 0 && (b.pending[i].fact.followed(f) || b.pending[i].fact == f) {
+		return
+	}
+	if b.alreadyCompared(f, at) {
 		return
 	}
 	b.keepPending(c, at, same)
@@ -125,6 +128,9 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 			return false
 		}
 		out = append(out, p.compare(a.prs, a.mains)...)
+		if p.fact.Kind == FactPush {
+			b.rememberCompared(p, at)
+		}
 
 		return true
 	})
