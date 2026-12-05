@@ -177,20 +177,27 @@ export function dependabotBlockedReason(
 }
 
 // The same block for a screen with no pull request of its own (the
-// repositories settings): the server sets it on every row of a kind alike, so
-// one row carrying it stands for the kind. With no Dependabot row of the kind
-// on the board there is nothing to read, and it blocks nothing.
-export function dependabotBlockedForKind(
-  items: readonly BlockableItem[] | undefined,
+// repositories settings): the forge's own entry lists it under `blocks`,
+// whether or not a Dependabot row is on the board and whether or not the forge
+// answers, because it follows the credential. `blocks` is read tolerantly:
+// absent or empty is no block, and a code this page doesn't know never locks.
+// Returns the server's message (possibly empty), or undefined for no block.
+export function dependabotBlockedForForge(
+  forges:
+    | readonly { forge: string; blocks?: readonly ForgeBlock[] }[]
+    | undefined,
   forge: string,
 ): string | undefined {
-  for (const item of items ?? []) {
-    if (item.forge !== forge) continue;
-    const reason = dependabotBlockedReason(item);
-    if (reason) return reason;
+  for (const entry of forges ?? []) {
+    if (entry.forge !== forge) continue;
+    for (const block of entry.blocks ?? []) {
+      if (block?.code === 'dependabot_unavailable') return block.message ?? '';
+    }
   }
   return undefined;
 }
+
+type ForgeBlock = { code: string; message?: string };
 
 // The lock for a rerun on a forge with no rerun route, or nothing. Not part of
 // forgeLockReason: only the rerun controls ask it.

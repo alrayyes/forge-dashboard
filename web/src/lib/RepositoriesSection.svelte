@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
-  import type { AllowedAction } from "./allowed-actions.js";
   import { dashboardRead } from "./dashboard-read.svelte.js";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
@@ -17,7 +16,7 @@
   import { firstRefresh } from "./first-refresh.svelte.js";
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
-  import { dependabotBlockedForKind } from "./forge-lock.js";
+  import { dependabotBlockedForForge } from "./forge-lock.js";
   import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
@@ -73,7 +72,9 @@
 
   let repos = $state<Repo[]>([]);
   // The pull requests, for the Dependabot block their actions carry.
-  let pulls = $state<{ forge: string; allowedActions?: AllowedAction[] }[]>([]);
+  let forges = $state<
+    { forge: string; blocks?: { code: string; message?: string }[] }[]
+  >([]);
   let loaded = $state(false);
   let originProblem = $state("");
   // Until the first read has an answer worth drawing, the list must not say
@@ -346,17 +347,17 @@
     if (state === "pending") return;
     untrack(() => {
       repos = (data?.repos as Repo[]) || [];
-      pulls = (data?.pullRequests as typeof pulls) || [];
+      forges = (data?.forges as typeof forges) || [];
       originProblem = data?.webhookOriginProblem ?? "";
       loaded = true;
     });
   });
 
   // Dependabot ignores a GitHub App, so the switch can't work on a repo whose
-  // forge has no personal access token. The server says so on the Dependabot
-  // actions of that forge's pull requests.
+  // forge has no personal access token. The server lists it under `blocks` on
+  // that forge's entry, so it holds with no Dependabot pull request on the board.
   function rebaseBotsLock(repo: Repo): string | null {
-    return dependabotBlockedForKind(pulls, repo.forge)
+    return dependabotBlockedForForge(forges, repo.forge) !== undefined
       ? appConnectionCopy(repo.forge).dependabotNeedsToken
       : null;
   }

@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { dependabotBlockedPR } from './dependabot-blocked-helper';
 import { test } from './server-fixture';
 
 // A repo row in Settings, Repositories is one line: forge marker, repo name
@@ -427,9 +426,14 @@ for (const width of [1280, 390]) {
         {
           forge: 'github',
           host: 'github.com',
+          blocks: [
+            {
+              code: 'dependabot_unavailable',
+              message: 'Dependabot ignores GitHub Apps',
+            },
+          ],
         },
       ],
-      [dependabotBlockedPR('github', 'Dependabot ignores GitHub Apps')],
     );
     for (const name of ['owner/app', 'owner/locked']) {
       const row = rowOf(page, name);

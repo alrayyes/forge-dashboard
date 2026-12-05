@@ -1668,14 +1668,15 @@ personal token, `dependabot_rebase` and `dependabot_recreate` are listed
 blocked with the code `dependabot_unavailable` and the reason as `message`,
 where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
 too. The page reads the entry's block, never the health field: the row's
-buttons, the bulk rebase and the repositories settings all lock from it. Settings
-has no pull request of its own, so it reads the block from any Dependabot row
-of that forge on the board, and a forge with no such row locks nothing there.
-The forge's health also lists the block as `blocks`, an array of `{code,
-message}` with the same `dependabot_unavailable` code and message, so a client
-with no Dependabot pull request on the board can still lock from it. Each host
+buttons and the bulk rebase lock from it. The repositories settings have no
+pull request of their own, so they read the forge's own entry in
+`GET /api/v1/dashboard`, whose `blocks` is an array of `{code, message}`
+carrying the same `dependabot_unavailable` code and message. The switch locks
+the same with or without a Dependabot pull request on the board. Each host
 carries its own, it follows the credential and not whether the forge answers,
-and it is omitted when commands work.
+so an unreachable forge still carries it, and it is omitted when commands work.
+The page reads an absent or empty `blocks` as no block and ignores a code it
+doesn't know, so a newer server never locks a switch by surprise.
 A click on a blocked host answers 409 with the same code. Like the
 rerun block, the board's block holds only when every host of the kind is
 blocked.

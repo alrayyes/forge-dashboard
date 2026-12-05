@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 const {
   carriedOverLock,
-  dependabotBlockedForKind,
+  dependabotBlockedForForge,
   dependabotBlockedReason,
   lockFromActionError,
   forgeLockReason,
@@ -212,18 +212,43 @@ describe('dependabotBlockedReason', () => {
   });
 });
 
-describe('dependabotBlockedForKind', () => {
-  test('a row of the kind carrying the block stands for the kind', () => {
-    const rows = [
-      row([{ action: 'dependabot_rebase' }]),
-      row([block('dependabot_recreate', 'dependabot_unavailable', 'a')]),
-      row([block('dependabot_rebase', 'dependabot_unavailable', 'b')], {
-        forge: 'forgejo',
-      }),
+describe('dependabotBlockedForForge', () => {
+  const dep = { code: 'dependabot_unavailable', message: 'needs a token' };
+
+  test('a forge entry listing the block carries its message', () => {
+    const forges = [host({ blocks: [dep] }), host({ forge: 'forgejo' })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
+    expect(dependabotBlockedForForge(forges, 'forgejo')).toBeUndefined();
+  });
+
+  test('absent, empty or no forges is no block', () => {
+    expect(dependabotBlockedForForge([host()], 'github')).toBeUndefined();
+    expect(
+      dependabotBlockedForForge([host({ blocks: [] })], 'github'),
+    ).toBeUndefined();
+    expect(dependabotBlockedForForge(undefined, 'github')).toBeUndefined();
+  });
+
+  test('a code it does not know never locks', () => {
+    const forges = [
+      host({ blocks: [{ code: 'something_new', message: 'x' }] }),
     ];
-    expect(dependabotBlockedForKind(rows, 'github')).toBe('a');
-    expect(dependabotBlockedForKind(rows, 'gitlab')).toBeUndefined();
-    expect(dependabotBlockedForKind(undefined, 'github')).toBeUndefined();
+    expect(dependabotBlockedForForge(forges, 'github')).toBeUndefined();
+  });
+
+  test('an unreachable forge still carries it', () => {
+    const forges = [host({ reachable: false, blocks: [dep] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
+  });
+
+  test('a known code with an empty message still locks', () => {
+    const forges = [host({ blocks: [{ code: dep.code, message: '' }] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('');
+  });
+
+  test('any host of the kind carrying it locks', () => {
+    const forges = [host(), host({ blocks: [dep] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
   });
 });
 
