@@ -60,8 +60,11 @@ func logAvailability(c Check, caps ForgeCapabilities, known bool) LogAvailabilit
 		return LogNo
 	case CheckSuccess, CheckFailure, CheckCancelled, CheckTimedOut:
 		return LogYes
-	default:
+	case CheckQueued, CheckSkipped, CheckAwaitingApproval:
 		return LogNo
+	default:
+		// A state added after this was written: say the server can't tell.
+		return LogUnknown
 	}
 }
 
@@ -87,7 +90,7 @@ func excerptURL(src LogSource, c Check, caps ForgeCapabilities, known bool) stri
 		if attempt > 0 {
 			q.Set("attempt", strconv.FormatInt(attempt, 10))
 		}
-		q.Set("finishedAt", c.CompletedAt.UTC().Format(time.RFC3339))
+		q.Set("finishedAt", c.CompletedAt.UTC().Format(time.RFC3339Nano))
 	}
 
 	return "/api/v1/checks/log?" + q.Encode()
