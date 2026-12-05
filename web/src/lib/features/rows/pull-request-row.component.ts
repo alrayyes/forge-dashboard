@@ -42,6 +42,7 @@ const closing = (number: number): ClosingIssue => ({
   number,
   url: `https://example.com/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${item.repo}/${number}`,
+  state: 'unknown',
 });
 
 const failed = () =>

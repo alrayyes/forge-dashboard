@@ -87,6 +87,8 @@ func linkedServer(t *testing.T) (srvURL string, cookie *http.Cookie) {
 				p.Checks = dashboard.CheckCounts{Passed: 3, Running: 2, Failed: 1}
 				p.AwaitingWorkflowApproval = true
 				closes("alrayyes/a", 1)(p)
+				p.RefsIssues = []dashboard.IssueRef{{Repo: "alrayyes/a", Number: 98}}
+				p.MentionsIssues = []dashboard.IssueRef{{Repo: "alrayyes/a", Number: 99}}
 			}),
 			pr(dashboard.ForgeGitHub, "alrayyes/a", 10, func(p *dashboard.PullRequest) { p.Draft = true; closes("alrayyes/a", 1)(p) }),
 			pr(dashboard.ForgeGitHub, "alrayyes/a", 11, func(p *dashboard.PullRequest) {

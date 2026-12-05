@@ -438,6 +438,7 @@ const closing = (number: number, over: Partial<ClosingIssue> = {}) => ({
   number,
   url: `https://example.com/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
+  state: 'unknown' as const,
   ...over,
 });
 const pull = (

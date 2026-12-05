@@ -6511,13 +6511,25 @@ components:
         in passing). A pull request holds an issue under one relation, closes
         first.
 
+    IssueState:
+      type: string
+      enum: [open, closed, unknown]
+      description: |
+        Whether the issue is open or closed on its forge. `unknown` means the
+        dashboard did not read it (Forgejo and text mentions carry no state in
+        the data already fetched, and an extra call per pull request is not
+        made). It is its own value: a client draws it as neither open nor
+        closed.
+
     ClosingIssue:
       type: object
-      required: [repo, number, url, pageUrl, relation]
+      required: [repo, number, url, pageUrl, relation, state]
       description: One issue a pull request will close when it merges.
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The issue's repository as `owner/name`, which is not always the pull request's own.
@@ -6549,7 +6561,7 @@ components:
 
     MentionedIssue:
       type: object
-      required: [repo, number, url, pageUrl, tracked, relation]
+      required: [repo, number, url, pageUrl, tracked, relation, state]
       description: |
         One issue or pull request a pull request mentions or references
         without closing it. The number is an issue's or a pull request's,
@@ -6557,6 +6569,8 @@ components:
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The repository as `owner/name`, which is not always the pull request's own.

@@ -14,6 +14,10 @@ const (
 	IssueStateOpen IssueState = "open"
 	// IssueStateClosed is an issue the forge has closed.
 	IssueStateClosed IssueState = "closed"
+	// IssueStateUnknown is an issue whose state wasn't read. A reference
+	// carries it when the data already fetched doesn't say; it is never
+	// folded into open or closed.
+	IssueStateUnknown IssueState = "unknown"
 )
 
 // ItemKind says what a number turned out to be. A forge shares one number

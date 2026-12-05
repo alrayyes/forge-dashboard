@@ -17,6 +17,7 @@ const issue = (over: Partial<ClosingIssue> = {}): ClosingIssue => ({
   number: 12,
   url: 'https://example.com/alrayyes/other/issues/12',
   pageUrl: '/issues.html?issue=github/alrayyes/other/12',
+  state: 'unknown',
   ...over,
 });
 const untracked = (repo: string) => repo === 'alrayyes/other';

@@ -14,6 +14,8 @@ type IssueRef struct {
 	Number int    `json:"number"`
 	// URL is the issue's page on its forge.
 	URL string `json:"url"`
+	// State is what the data already fetched says; empty when it says nothing.
+	State IssueState `json:"state,omitempty"`
 }
 
 // maxClosingRefs caps how many references one pull request lists. A
