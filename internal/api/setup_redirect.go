@@ -23,7 +23,9 @@ const (
 	setupErrNotConnected             = "not_connected"
 	setupErrInstallationUnverified   = "installation_unverified"
 	setupErrInstallationsUnavailable = "installations_unavailable"
+	setupErrAppInvalidState          = "app_invalid_state"
 	setupErrAppCreationFailed        = "app_creation_failed"
+	setupErrAppSaveFailed            = "app_save_failed"
 	setupErrApplyFailed              = "apply_failed"
 )
 
