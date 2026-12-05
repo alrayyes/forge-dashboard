@@ -183,6 +183,11 @@ forge instead. An armed row follows the pill the same way, whatever its status
 says, when the last refresh read CI as pending: the same chip, with Cancel still
 on the row.
 
+Known limit: on a list 761px to 819px wide a waiting row that offers
+`Enable auto-merge` is 120px tall, not 85px, because the chip and the button do
+not fit side by side and the title cannot give up room. From 820px up it is no
+taller than before.
+
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
 is the same action the server marks `primary`. The page draws that button inside

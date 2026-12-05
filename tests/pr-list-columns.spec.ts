@@ -579,6 +579,23 @@ for (const [width, before] of Object.entries(UNKNOWN_HEIGHTS)) {
   });
 }
 
+// Known limit: from 761px to 819px the status track is 232px and the chip
+// (139px) and Enable auto-merge (131px) do not fit side by side, so the button
+// wraps and the row is 120px, not the 85px it was with the verb in the chip.
+// A wider track would take the title under its 160px floor (it is 153px at
+// 761px already). The heights are recorded here so a change to them is
+// deliberate; #5064's "no taller than before" holds from 820px up only.
+for (const width of [761, 780, 800, 819]) {
+  test(`a row with an unknown merge status keeps its recorded height at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page, width, [UNKNOWN_STATUS]);
+    await expect
+      .poll(async () => (await measure(page))[0].height)
+      .toBeLessThanOrEqual(121);
+  });
+}
+
 function named(rows: Row[], title: string): Row {
   const row = rows.find((r) => r.title.replace(/^#\d+ /, '') === title);
   if (!row) throw new Error(`no row titled ${title}`);

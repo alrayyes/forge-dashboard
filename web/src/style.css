@@ -1053,7 +1053,9 @@ section.board {
    that draws it takes a 282px track, so the chip (up to 139px) and the button
    share the line under the CI pill and the row is no taller than one with
    Merge. The title keeps its 160px from 820px; a narrower list has no room
-   to give. */
+   to give. From 761px to 819px the 232px track stays and the button wraps
+   under the chip: the row is 120px, not 85px (limit, pinned in
+   tests/pr-list-columns.spec.ts). */
 @media (width >= 820px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
