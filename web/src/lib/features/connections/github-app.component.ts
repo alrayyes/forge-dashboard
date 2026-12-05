@@ -131,15 +131,6 @@ test('with no app nothing is drawn', async () => {
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
-test('a saved app that waits for a restart says so', async () => {
-  server(status({ app: { ...app, active: false } }));
-  const screen = await render(GitHubAppCard, {});
-
-  await expect
-    .element(screen.getByText(/starts using this app when it restarts/))
-    .toBeVisible();
-});
-
 test('an unreadable saved app is announced and can be removed', async () => {
   server(status({ savedUnreadable: true, app: serverApp }));
   const screen = await render(GitHubAppCard, {});

@@ -3,6 +3,7 @@ import {
   viewOf as parse,
   readGitHubApp,
   removeConfirmation,
+  removedNotice,
   removeGitHubApp,
 } from './github-app';
 
@@ -90,19 +91,6 @@ describe('viewOf', () => {
     expect(view.app?.name).toBe('a-slug');
   });
 
-  test('a saved app that applies at the next start says so', () => {
-    expect(
-      viewOf(status({ app: { ...savedApp, active: false } })).app
-        ?.pendingRestart,
-    ).toBe(true);
-    expect(viewOf(status()).app?.pendingRestart).toBe(false);
-    // A server app is whatever is running: nothing is waiting.
-    expect(
-      viewOf(status({ app: { ...serverApp, active: false } })).app
-        ?.pendingRestart,
-    ).toBe(false);
-  });
-
   test('no app and nothing saved is nothing to show', () => {
     expect(viewOf(status({ app: null }))).toEqual({
       app: null,
@@ -151,7 +139,8 @@ describe('removeConfirmation', () => {
     expect(text).toContain('goes back to demo-server-app');
     expect(text).toContain('including its secrets');
     expect(text).toContain('demo-forge-board stays on GitHub');
-    expect(text).toContain('until the board restarts');
+    expect(text).toContain('applies at once');
+    expect(text).not.toContain('until the board restarts');
     expect(c.confirm).toBe('Confirm reset');
   });
 
@@ -217,6 +206,30 @@ describe('removeGitHubApp', () => {
     if (r.kind === 'removed') expect(r.view.app?.source).toBe('server');
   });
 
+  test('reads what happened to the sign-in', async () => {
+    const answer = (signInRemoved: boolean, revoked: unknown) =>
+      removeGitHubApp(async () =>
+        json({ status: status({ app: serverApp }), signInRemoved, revoked }),
+      );
+    expect(await answer(true, true)).toMatchObject({
+      signInRemoved: true,
+      revoked: 'revoked',
+    });
+    expect(await answer(true, false)).toMatchObject({ revoked: 'not-revoked' });
+    expect(await answer(true, null)).toMatchObject({ revoked: 'not-tried' });
+    // A value this page does not know reads as not tried.
+    expect(await answer(true, 'maybe')).toMatchObject({ revoked: 'not-tried' });
+    expect(await answer(false, null)).toMatchObject({ signInRemoved: false });
+  });
+
+  test('a 500 says to try again', async () => {
+    const r = await removeGitHubApp(async () => json({}, 500));
+    expect(r).toEqual({
+      kind: 'failed',
+      message: 'Could not remove the saved app. Try again.',
+    });
+  });
+
   test('401 sends the person to sign in', async () => {
     expect((await removeGitHubApp(async () => json({}, 401))).kind).toBe(
       'signed-out',
@@ -242,5 +255,28 @@ describe('removeGitHubApp', () => {
   test('a 200 that is not a change says nothing is known', async () => {
     const r = await removeGitHubApp(async () => json({ hello: 1 }));
     expect(r.kind).toBe('failed');
+  });
+});
+
+describe('removedNotice', () => {
+  test('says nothing of a sign-in that was not linked', () => {
+    expect(
+      removedNotice({ signInRemoved: false, revoked: 'not-tried' }, false),
+    ).toBe('Removed the saved app.');
+    expect(
+      removedNotice({ signInRemoved: false, revoked: 'not-tried' }, true),
+    ).toBe("Reset to the server's app.");
+  });
+
+  test('says whether GitHub revoked the access', () => {
+    expect(
+      removedNotice({ signInRemoved: true, revoked: 'revoked' }, false),
+    ).toContain('GitHub revoked its access');
+    expect(
+      removedNotice({ signInRemoved: true, revoked: 'not-revoked' }, false),
+    ).toContain('did not confirm');
+    expect(
+      removedNotice({ signInRemoved: true, revoked: 'not-tried' }, false),
+    ).toContain('was not asked to revoke');
   });
 });

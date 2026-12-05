@@ -89,9 +89,6 @@ for (const [width, scheme] of [
     const section = page.locator('.github-app');
     await expect(section.getByText('demo-forge-board')).toBeVisible();
     await expect(section.getByText('Saved here')).toBeVisible();
-    await expect(
-      section.getByText(/starts using this app when it restarts/),
-    ).toBeVisible();
     await expectNoViolations(page);
 
     await section.getByRole('button', { name: 'Reset to default' }).click();

@@ -13,8 +13,6 @@ export type AppView = {
   name: string;
   // '' when the server named a source this page does not know.
   source: AppSource;
-  // A saved app applies at the next start, and until then another one reads.
-  pendingRestart: boolean;
   // '' when unknown, or when it is not an https link.
   settingsUrl: string;
   // What the person may do to a saved app; null for anything else.
@@ -66,7 +64,6 @@ function appOf(raw: unknown): AppView | null {
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     source,
-    pendingRestart: source === 'saved' && raw.active === false,
     settingsUrl: httpsOnly(raw.settingsUrl),
     remove,
   };
@@ -105,8 +102,17 @@ export async function readGitHubApp(
   }
 }
 
+// What happened to the sign-in the removed app had granted. 'not-tried' covers
+// a null and any value this page does not know.
+export type Revocation = 'revoked' | 'not-revoked' | 'not-tried';
+
 export type RemoveResult =
-  | { kind: 'removed'; view: CardView }
+  | {
+      kind: 'removed';
+      view: CardView;
+      signInRemoved: boolean;
+      revoked: Revocation;
+    }
   | { kind: 'failed'; message: string }
   | { kind: 'signed-out' };
 
@@ -128,7 +134,19 @@ export async function removeGitHubApp(
   if (res?.ok) {
     const body: unknown = await res.json().catch(() => null);
     const view = isObject(body) ? viewOf(body.status) : null;
-    if (view) return { kind: 'removed', view };
+    if (view && isObject(body)) {
+      return {
+        kind: 'removed',
+        view,
+        signInRemoved: body.signInRemoved === true,
+        revoked:
+          body.revoked === true
+            ? 'revoked'
+            : body.revoked === false
+              ? 'not-revoked'
+              : 'not-tried',
+      };
+    }
   }
   const refused =
     res !== null && res.status >= 400 && ![502, 503, 504].includes(res.status);
@@ -138,6 +156,24 @@ export async function removeGitHubApp(
       ? 'Could not remove the saved app. Try again.'
       : 'It is unknown whether the saved app was removed. Reload the page to see.',
   };
+}
+
+// The line announced after a removal. The sign-in is mentioned only when one
+// was linked and removed.
+export function removedNotice(
+  result: { signInRemoved: boolean; revoked: Revocation },
+  reset: boolean,
+): string {
+  const base = reset ? "Reset to the server's app." : 'Removed the saved app.';
+  if (!result.signInRemoved) return base;
+  const signIn = 'The GitHub sign-in it was linked to was removed';
+  if (result.revoked === 'revoked') {
+    return `${base} ${signIn}, and GitHub revoked its access.`;
+  }
+  if (result.revoked === 'not-revoked') {
+    return `${base} ${signIn}, but GitHub did not confirm it revoked the access. Revoke it in your GitHub settings.`;
+  }
+  return `${base} ${signIn}. GitHub was not asked to revoke the access, so revoke it in your GitHub settings.`;
 }
 
 export type Confirmation = {
@@ -152,8 +188,7 @@ export type Confirmation = {
 export type RemoveTarget = { name: string | null; fallback: string | null };
 
 export function removeConfirmation(app: RemoveTarget): Confirmation {
-  const restart =
-    'The running board keeps reading with the app it started with until the board restarts.';
+  const applies = 'The change applies at once, with no restart.';
   const stays = app.name
     ? `${app.name} stays on GitHub, installed. Delete it there if you no longer want it.`
     : 'The app stays on GitHub, installed. Delete it there if you no longer want it.';
@@ -163,7 +198,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
       heading: `Reset to ${fallback}?`,
       paragraphs: [
         `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets. A saved token and username stay.`,
-        restart,
+        applies,
         stays,
       ],
       confirm: 'Confirm reset',
@@ -174,7 +209,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
     heading: app.name ? `Remove ${app.name}?` : 'Remove the saved app?',
     paragraphs: [
       `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to. A saved token and username stay.`,
-      restart,
+      applies,
       stays,
     ],
     confirm: 'Confirm removal',

@@ -7,6 +7,7 @@
     type CardView,
     readGitHubApp,
     removeConfirmation,
+    removedNotice,
     removeGitHubApp,
   } from "./github-app.js";
 
@@ -103,9 +104,7 @@
     }
     const was = confirmation.heading;
     view = result.view;
-    done = was.startsWith("Reset")
-      ? "Reset to the server's app."
-      : "Removed the saved app.";
+    done = removedNotice(result, was.startsWith("Reset"));
     // The button that asked is gone with the saved app.
     await tick();
     (heading ?? doneLine)?.focus();
@@ -146,9 +145,6 @@
           <span class="badge">From the server's configuration</span>
         {/if}
       </p>
-      {#if view.app.pendingRestart}
-        <p>Saved. The board starts using this app when it restarts.</p>
-      {/if}
       {#if view.app.settingsUrl}
         <p>
           <a
