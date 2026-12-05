@@ -1,11 +1,8 @@
 package settings_test
 
 import (
-	"database/sql"
-	"path/filepath"
 	"testing"
 
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,9 +12,7 @@ import (
 func newTestStore(t *testing.T) *settings.Store {
 	t.Helper()
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
@@ -96,9 +91,7 @@ func TestStore_SetThenGet_RoundTripsGitHubAppInstallationID(t *testing.T) {
 func TestStore_GitHubAppInstallationID_StoredAsPlainInteger(t *testing.T) {
 	t.Parallel()
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
@@ -157,9 +150,7 @@ func TestStore_Set_Twice_ReplacesTheWholeRow(t *testing.T) {
 func TestStore_TokensAreEncryptedAtRest(t *testing.T) {
 	t.Parallel()
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
@@ -632,9 +623,7 @@ func TestStore_Get_CorruptIgnoredTitles_FallsBackToNoPatternsAndKeepsTheRest(t *
 	for _, bad := range []string{``, `{}`, `"x"`, `[1]`, `not json`} {
 		t.Run(bad, func(t *testing.T) {
 			t.Parallel()
-			db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = db.Close() })
+			db := openMigratedDB(t)
 			cipher, err := settings.NewCipher(randomKey(t))
 			require.NoError(t, err)
 			store := settings.NewStore(db, cipher)

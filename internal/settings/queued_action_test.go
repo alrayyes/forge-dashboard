@@ -156,9 +156,7 @@ func TestStore_QueuedActions_KeepWhenTheyFirstCameDue(t *testing.T) {
 // starts at the time they are waiting for.
 func TestStore_Init_AddsTheFirstDueTimeToAnOlderQueue(t *testing.T) {
 	t.Parallel()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
 	store := settings.NewStore(db, cipher)
