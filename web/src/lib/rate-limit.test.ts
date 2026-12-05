@@ -5,6 +5,7 @@ const {
   budgetNamed,
   isRateLimited,
   isRunningLow,
+  pollCostText,
   rateLimitResetText,
   rateLimitSeverity,
   rateLimitWhy,
@@ -170,5 +171,33 @@ describe('rateLimitResetText', () => {
   test('says nothing without a time it can read', () => {
     expect(rateLimitResetText('GitHub', undefined, now)).toBeNull();
     expect(rateLimitResetText('GitHub', 'soon', now)).toBeNull();
+  });
+});
+
+describe('pollCostText', () => {
+  const budget = {
+    name: 'graphql' as const,
+    limit: 5000,
+    remaining: 4000,
+    resetsAt: future,
+  };
+
+  test('says what the last poll cost when the server knows', () => {
+    expect(
+      pollCostText({ ...budget, pollCost: { state: 'known', points: 7 } }),
+    ).toBe('Last poll cost 7 points');
+    expect(
+      pollCostText({ ...budget, pollCost: { state: 'known', points: 1 } }),
+    ).toBe('Last poll cost 1 point');
+  });
+
+  test('says nothing for an unknown cost, never a zero', () => {
+    expect(
+      pollCostText({ ...budget, pollCost: { state: 'unknown' } }),
+    ).toBeNull();
+  });
+
+  test('says nothing for a budget that carries no cost', () => {
+    expect(pollCostText({ ...budget, name: 'rest' })).toBeNull();
   });
 });

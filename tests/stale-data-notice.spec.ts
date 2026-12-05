@@ -55,7 +55,7 @@ test.describe('stale data notice (#933)', () => {
       reachable: false,
       errorKind: 'rate_limited',
       error: 'rate limited',
-      rateLimitREST: rateLimit(
+      restBudget: rateLimit(
         5000,
         0,
         new Date(Date.now() + 600_000).toISOString(),

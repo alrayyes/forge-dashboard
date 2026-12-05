@@ -38,12 +38,12 @@ async function open(
       staleSince: minutesAgo(26),
     },
     'rate-limit': {
-      rateLimitREST: rateLimit(
+      restBudget: rateLimit(
         5000,
         0,
         new Date(Date.now() + 20 * 60_000).toISOString(),
       ),
-      rateLimitGraphQL: rateLimit(
+      graphqlBudget: rateLimit(
         5000,
         0,
         new Date(Date.now() + 20 * 60_000).toISOString(),

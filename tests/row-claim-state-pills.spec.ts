@@ -64,7 +64,7 @@ const starting = (forge: Forge) =>
   });
 const limited = (forge: Forge) =>
   forgeHealth(forge, {
-    rateLimitREST: rateLimit(
+    restBudget: rateLimit(
       5000,
       0,
       new Date(Date.now() + 20 * 60_000).toISOString(),

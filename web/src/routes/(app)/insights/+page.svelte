@@ -21,10 +21,17 @@
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
   import { AGE_BUCKETS, bucketAges, rankByRepo } from "#lib/insights.js";
-  import { rateLimitSeverity } from "#lib/rate-limit.js";
+  import {
+    budgetLabel,
+    budgetNamed,
+    pollCostText,
+    type RateLimitBudget,
+    rateLimitSeverity,
+  } from "#lib/rate-limit.js";
 
-  type RateLimit = Schema<"RateLimit">;
-  // GitHub tracks REST and GraphQL as two independent budgets (#361).
+  // GitHub tracks REST and GraphQL as two independent budgets (#361). The
+  // page draws one block for each, in this order, from the forge's list.
+  const BUDGET_NAMES: RateLimitBudget["name"][] = ["graphql", "rest"];
   type Forge = Schema<"ForgeHealth">;
 
   // ---- shared filter state — the same cookie/object app.js reads and
@@ -1090,7 +1097,7 @@
       failing. Not every forge reports one — Forgejo doesn't by default.
     </p>
 
-    {#snippet rateLimitBudget(kind: string, rl: RateLimit | undefined)}
+    {#snippet rateLimitBudget(kind: string, rl: RateLimitBudget | undefined)}
       {#if !rl}
         <div class="rate-limit-budget">
           <div class="rate-limit-head">
@@ -1124,12 +1131,8 @@
               rl.resetsAt,
             )}
           </p>
-          {#if rl.cost !== undefined}
-            <p class="rate-limit-cost">
-              Last poll cost {rl.cost.toLocaleString()} point{rl.cost === 1
-                ? ""
-                : "s"}
-            </p>
+          {#if pollCostText(rl)}
+            <p class="rate-limit-cost">{pollCostText(rl)}</p>
           {/if}
         </div>
       {/if}
@@ -1141,8 +1144,9 @@
         <div class="rate-limit-row" data-forge={f.forge}>
           <h3 class="rate-limit-forge-name">{label}</h3>
           <div class="rate-limit-budgets">
-            {@render rateLimitBudget("GraphQL", f.rateLimitGraphQL)}
-            {@render rateLimitBudget("REST", f.rateLimitREST)}
+            {#each BUDGET_NAMES as name (name)}
+              {@render rateLimitBudget(budgetLabel(name), budgetNamed(f, name))}
+            {/each}
           </div>
         </div>
       {/each}

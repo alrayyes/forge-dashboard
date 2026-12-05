@@ -54,8 +54,8 @@ function makePR(overrides: Record<string, unknown> = {}) {
 
 const limited = () =>
   forgeHealth('github', {
-    rateLimitREST: rateLimit(5000, 0, RESET),
-    rateLimitGraphQL: rateLimit(5000, 0, RESET),
+    restBudget: rateLimit(5000, 0, RESET),
+    graphqlBudget: rateLimit(5000, 0, RESET),
   });
 const healthy = () => forgeHealth('github');
 

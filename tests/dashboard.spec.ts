@@ -260,7 +260,7 @@ test.describe('dashboard page', () => {
           forges: [
             forgeHealth('github', {
               repoCount: 3,
-              rateLimitREST: rateLimit(5000, 4922, resetsAt),
+              restBudget: rateLimit(5000, 4922, resetsAt),
             }),
           ],
           pullRequests: [],
@@ -292,7 +292,7 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitREST: rateLimit(5000, 0, resetsAt),
+                restBudget: rateLimit(5000, 0, resetsAt),
               }),
             ],
             pullRequests: [],
@@ -338,8 +338,8 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitGraphQL: rateLimit(5000, 0, resetsAt),
-                rateLimitREST: rateLimit(5000, 0, resetsAt),
+                graphqlBudget: rateLimit(5000, 0, resetsAt),
+                restBudget: rateLimit(5000, 0, resetsAt),
               }),
             ],
             pullRequests: [],
@@ -368,7 +368,7 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitREST: rateLimit(5000, 0, resetsAt),
+                restBudget: rateLimit(5000, 0, resetsAt),
               }),
             ],
             pullRequests: [],
@@ -389,7 +389,7 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitREST: rateLimit(
+                restBudget: rateLimit(
                   5000,
                   5000,
                   new Date(Date.now() + 3600 * 1000).toISOString(),
@@ -419,7 +419,7 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitGraphQL: rateLimit(5000, 40, resetsAt),
+                graphqlBudget: rateLimit(5000, 40, resetsAt),
               }),
             ],
             pullRequests: [],
@@ -450,7 +450,7 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitGraphQL: rateLimit(5000, 250, resetsAt),
+                graphqlBudget: rateLimit(5000, 250, resetsAt),
               }),
             ],
             pullRequests: [],
@@ -477,8 +477,8 @@ test.describe('dashboard page', () => {
             forges: [
               forgeHealth('github', {
                 repoCount: 3,
-                rateLimitGraphQL: rateLimit(5000, 0, resetsAt),
-                rateLimitREST: rateLimit(5000, 40, resetsAt),
+                graphqlBudget: rateLimit(5000, 0, resetsAt),
+                restBudget: rateLimit(5000, 40, resetsAt),
               }),
             ],
             pullRequests: [],

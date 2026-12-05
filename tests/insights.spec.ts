@@ -9,7 +9,7 @@ interface RateLimit {
   limit: number;
   remaining: number;
   resetsAt: string;
-  cost?: number;
+  pollCost?: { state: 'known' | 'unknown'; points?: number };
 }
 
 interface PullRequestFixture {
@@ -353,8 +353,8 @@ test.describe('insights page', () => {
         forges: [
           forgeHealth('github', {
             repoCount: 3,
-            rateLimitGraphQL: { limit: 5000, remaining: 4321, resetsAt },
-            rateLimitREST: { limit: 5000, remaining: 4922, resetsAt },
+            graphqlBudget: { limit: 5000, remaining: 4321, resetsAt },
+            restBudget: { limit: 5000, remaining: 4922, resetsAt },
           }),
         ],
       });
@@ -378,13 +378,13 @@ test.describe('insights page', () => {
         forges: [
           forgeHealth('github', {
             repoCount: 3,
-            rateLimitGraphQL: {
+            graphqlBudget: {
               limit: 5000,
               remaining: 4321,
               resetsAt,
-              cost: 7,
+              pollCost: { state: 'known', points: 7 },
             },
-            rateLimitREST: { limit: 5000, remaining: 4922, resetsAt },
+            restBudget: { limit: 5000, remaining: 4922, resetsAt },
           }),
         ],
       });
@@ -399,10 +399,37 @@ test.describe('insights page', () => {
       await expect(restBudget).not.toContainText('Last poll cost');
     });
 
+    test('never words an unknown poll cost as zero points', async ({
+      page,
+    }) => {
+      const resetsAt = new Date(Date.now() + 41 * 60 * 1000).toISOString();
+      await mockDashboard(page, {
+        forges: [
+          forgeHealth('github', {
+            graphqlBudget: {
+              limit: 5000,
+              remaining: 4321,
+              resetsAt,
+              pollCost: { state: 'unknown' },
+            },
+          }),
+        ],
+      });
+
+      await page.goto('/insights.html');
+
+      const graphqlBudget = page.locator(
+        '[data-forge="github"] [data-rate-limit-kind="GraphQL"]',
+      );
+      await expect(graphqlBudget).toContainText('4,321');
+      await expect(graphqlBudget).not.toContainText('Last poll cost');
+      await expect(graphqlBudget).not.toContainText('0 points');
+    });
+
     test("says a budget isn't reported, rather than showing a broken or zero-looking bar", async ({
       page,
     }) => {
-      // Forgejo forges (GenericSource) only ever populate rateLimitREST —
+      // Forgejo forges (GenericSource) only ever report a REST budget —
       // they make no GraphQL calls (#361) — so GraphQL reads as "not
       // reported" here even though the forge itself is otherwise healthy.
       await mockDashboard(page, {
@@ -428,7 +455,7 @@ test.describe('insights page', () => {
         forges: [
           forgeHealth('github', {
             repoCount: 3,
-            rateLimitREST: { limit: 5000, remaining: 4922, resetsAt },
+            restBudget: { limit: 5000, remaining: 4922, resetsAt },
           }),
         ],
       });
@@ -461,7 +488,7 @@ test.describe('insights page', () => {
         forges: [
           forgeHealth('github', {
             repoCount: 3,
-            rateLimitREST: rateLimit(5000, 0, resetsAt),
+            restBudget: rateLimit(5000, 0, resetsAt),
           }),
         ],
       });
@@ -784,7 +811,7 @@ test.describe('insights page', () => {
       forges: [
         forgeHealth('github', {
           repoCount: 3,
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 4922,
             resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
@@ -823,7 +850,7 @@ test.describe('insights page', () => {
       forges: [
         forgeHealth('github', {
           repoCount: 3,
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 4922,
             resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),

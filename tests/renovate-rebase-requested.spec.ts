@@ -349,7 +349,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     await serve(
       page,
       { rebase: null },
-      { rateLimitREST: rateLimit(5000, 0, resetsAt) },
+      { restBudget: rateLimit(5000, 0, resetsAt) },
     );
     const row = await openRow(page);
     // The read-only controls are drawn, so a missing Renovate control is not
@@ -424,7 +424,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     await serve(
       page,
       { rebase: CANCEL, extra: { botRequest: BOT_REQUEST } },
-      { rateLimitREST: rateLimit(5000, 0, resetsAt) },
+      { restBudget: rateLimit(5000, 0, resetsAt) },
     );
     const row = await openRow(page);
     await expect(
