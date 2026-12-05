@@ -62,15 +62,16 @@ type ForgeCapabilities struct {
 	// ImageHosts are the fixed public hosts an image embedded in the forge's
 	// text may come from, matched by exact name over https and fetched without
 	// the token. Empty means the forge's own saved instance, the one place its
-	// token goes. Never nil, so the API sends a list.
-	ImageHosts []string `json:"imageHosts"`
+	// token goes. Server-side only: the image proxy applies it, so it is not in
+	// the API.
+	ImageHosts []string `json:"-"`
 	// AvatarHosts are further fixed hosts only avatars and repository logos
 	// load from. Empty for a forge whose avatars live on its own instance.
-	AvatarHosts []string `json:"avatarHosts"`
+	AvatarHosts []string `json:"-"`
 	// SignedAttachmentPrefix is the address prefix of an attachment the forge
 	// serves only at a signed link found in the item's rendered body, or empty
 	// when it has none. The server then looks that link up before fetching.
-	SignedAttachmentPrefix string `json:"signedAttachmentPrefix"`
+	SignedAttachmentPrefix string `json:"-"`
 	// BadgeTone is the tone the forge's badge takes: one of the BadgeTone
 	// constants. "none" is an answer (the forge has no tone); "unknown" is
 	// sent for a forge this build has no entry for. Never empty in a response.
