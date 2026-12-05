@@ -70,7 +70,7 @@ async function open(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         pullRequests: [CANCELLED, FAILED, FORGEJO_CANCELLED],
         issues: [],
         openIssueCount: 0,

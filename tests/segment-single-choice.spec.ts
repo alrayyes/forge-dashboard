@@ -96,7 +96,7 @@ async function open(
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         pullRequests: prs,
         issues,
         openIssueCount: issues.length,

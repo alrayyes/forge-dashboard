@@ -435,4 +435,30 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
       .analyze();
     expect(results.violations).toEqual([]);
   });
+
+  test('the Settings deep link lands on the card once a slow read draws it', async ({
+    page,
+  }) => {
+    // The card is drawn from what a read taught the page, so the link has to
+    // wait for it: the read here answers only when the test says so.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(snapshot(makePR())),
+      });
+    });
+    await page.goto('/settings.html#forgejo-auto-merge');
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+
+    release();
+
+    await expect(page.locator('#forgejo-auto-merge')).toBeVisible();
+    await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
+  });
 });

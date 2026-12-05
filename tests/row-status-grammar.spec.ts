@@ -45,7 +45,7 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
 function snapshot(prs: MockPR[]) {
   return {
     generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
+    forges: [forgeHealth('github'), forgeHealth('forgejo')],
     pullRequests: prs.map((pr) => ({
       allowedActions: allowedActionsFor(pr as never),
       status: statusFor(pr as never),

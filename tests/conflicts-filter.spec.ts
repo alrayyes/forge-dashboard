@@ -51,7 +51,7 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         pullRequests,
         issues: [],
       }),

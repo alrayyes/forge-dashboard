@@ -80,8 +80,9 @@ export type AdvisoryFacts = {
 };
 
 // Seeded, and overridden by what the API sends: the wording around an advisory
-// stays here until the advisories' own change. A forge in neither has no entry, so a page says nothing about its advisories rather than
-// guessing they read like GitHub's.
+// stays here until the advisories' own change. A forge in neither has no
+// entry, so a page says nothing about its advisories rather than guessing they
+// read like GitHub's.
 const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
   github: {
     source: 'dependabot',
@@ -127,8 +128,9 @@ export function forgeIds(): string[] {
   return [...FORGE_IDS];
 }
 
-// A forge id the server may send: lower-case words joined by - or _.
-const FORGE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
+// A forge id the server may send. The server's ids are lower case today, but
+// the page doesn't rely on it: any word-like id passes, nothing else.
+const FORGE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
 // Whether forge is one the server reports. Before the first read nothing is
 // reported, so a well-formed id passes: a saved filter or a link written for a

@@ -115,7 +115,7 @@ const ROWS = [
 function snapshot(pullRequests: unknown[]) {
   return {
     generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
+    forges: [forgeHealth('github'), forgeHealth('forgejo')],
     pullRequests,
     issues: [],
     openIssueCount: 0,

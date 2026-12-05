@@ -6,6 +6,7 @@ import {
   filtersAreDefault,
   releaseAllHeld,
 } from './filters';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
@@ -58,4 +59,38 @@ test('an unoffered forge pick does not enable Clear filters', () => {
   });
   expect(filtersAreDefault(state('gitea'), page)).toBe(true);
   expect(filtersAreDefault(state('forgejo'), page)).toBe(false);
+});
+
+// Before the first read no forge is listed, so nothing can vouch for a saved
+// pick: a well-formed one is kept, or Clear filters would hide and a save would
+// lose it.
+test('before the first read a saved forge pick still counts', () => {
+  resetForgeCapabilities();
+  expect(effectiveForge('forgejo')).toBe('forgejo');
+  expect(effectiveForge('Gitea')).toBe('Gitea');
+  expect(effectiveForge('not a forge')).toBe('');
+  const page = {
+    pullsView: true,
+    settingsHideDependencyDashboard: false,
+    settingsIgnoreTitles: false,
+  };
+  const state = {
+    shared: { forge: 'forgejo' },
+    pr: {},
+    issue: { hideDependencyDashboard: '1' },
+    view: {},
+  };
+  expect(filtersAreDefault(state, page)).toBe(false);
+});
+
+// The server lists the forges that are set up. One that isn't set up is not
+// listed, and its pick reads as All without being dropped from the saved state.
+test('a read that lists only github reads a forgejo pick as All', () => {
+  resetForgeCapabilities();
+  registerForgeCapabilities([{ forge: 'github' }]);
+  const state = { forge: 'forgejo' };
+  expect(effectiveForge(state.forge)).toBe('');
+  expect(state.forge).toBe('forgejo');
+  registerForgeCapabilities([{ forge: 'forgejo' }]);
+  expect(effectiveForge(state.forge)).toBe('forgejo');
 });

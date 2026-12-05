@@ -209,6 +209,13 @@ describe('the known forges', () => {
     expect(isKnownForge(undefined)).toBe(false);
   });
 
+  test('before a read an id the server may send later is let through, odd casing and dots included', () => {
+    expect(isKnownForge('GitLab')).toBe(true);
+    expect(isKnownForge('git.hub-2_x')).toBe(true);
+    expect(isKnownForge('-lead')).toBe(false);
+    expect(isKnownForge('x'.repeat(65))).toBe(false);
+  });
+
   test('once a read named the forges, only those are known', () => {
     registerForgeCapabilities([{ forge: 'github' }, { forge: 'forgejo' }]);
 
@@ -466,4 +473,34 @@ describe('autoMergeManagerOf', () => {
     expect(forgesManagedBy('app')).toEqual(['forgejo']);
     expect(forgesManagedBy('forge')).toEqual(['github']);
   });
+});
+
+// The page no longer holds these facts: it reads them from the capabilities the
+// server sends. This is what keeps that true. The Go test regenerates the JSON
+// from the server's own table and fails on drift, so a fact the page reads that
+// a shipped forge stops sending fails here, not as a blank in the browser.
+describe('the generated capabilities carry every fact the page reads', () => {
+  const shipped = Object.entries(
+    (
+      JSON.parse(
+        readFileSync(
+          `${import.meta.dir}/../../../tests/generated/forge-capabilities.json`,
+          'utf8',
+        ),
+      ) as { forges: Record<string, Record<string, unknown>> }
+    ).forges,
+  );
+
+  test('there is at least one shipped forge', () => {
+    expect(shipped.length).toBeGreaterThan(0);
+  });
+
+  for (const [forge, caps] of shipped) {
+    test(`${forge} has a label, a short label, a brand mark and an auto-merge manager`, () => {
+      expect(caps.label).toBeTruthy();
+      expect(caps.shortLabel).toBeTruthy();
+      expect(caps.brandMark).toBeTruthy();
+      expect(['app', 'forge']).toContain(caps.autoMergeManager as string);
+    });
+  }
 });
