@@ -23,6 +23,7 @@ const (
 	setupErrNotConnected             = "not_connected"
 	setupErrInstallationUnverified   = "installation_unverified"
 	setupErrInstallationsUnavailable = "installations_unavailable"
+	setupErrAppCreationFailed        = "app_creation_failed"
 )
 
 // redirectSetupError sends the browser back to the setup page with a code.
