@@ -1033,12 +1033,26 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 		// means no logo. The owner's avatar is a different field and is not
 		// a fallback.
 		LogoURL:           repoLogoURL(r.AvatarURL),
+		Visibility:        repoVisibility(r),
 		CanManageWebhooks: r.Permissions != nil && r.Permissions.Admin,
 		// Forgejo and Gitea set the permissions object on every repo they
 		// convert, anonymous callers included (all flags false), so a missing
 		// one says nothing about the user's role: don't blame it.
 		WebhookLockedByConnection: r.Permissions == nil,
 		DefaultBranch:             r.DefaultBranch,
+	}
+}
+
+// repoVisibility maps Forgejo's private and internal flags onto one value.
+// Both flags are always sent, so a repo that sets neither is public.
+func repoVisibility(r *gitea.Repository) dashboard.Visibility {
+	switch {
+	case r.Private:
+		return dashboard.VisibilityPrivate
+	case r.Internal:
+		return dashboard.VisibilityInternal
+	default:
+		return dashboard.VisibilityPublic
 	}
 }
 

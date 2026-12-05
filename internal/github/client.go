@@ -2211,10 +2211,13 @@ type graphqlIssue struct {
 }
 
 type graphqlRepo struct {
-	Name             string `json:"name"`
-	URL              string `json:"url"`
-	IsArchived       bool   `json:"isArchived"`
-	IsFork           bool   `json:"isFork"`
+	Name       string `json:"name"`
+	URL        string `json:"url"`
+	IsArchived bool   `json:"isArchived"`
+	IsFork     bool   `json:"isFork"`
+	// Visibility is GraphQL's PUBLIC, PRIVATE or INTERNAL; the REST-listed
+	// paths fill it from the listing instead (see restVisibility).
+	Visibility       string `json:"visibility"`
 	ViewerPermission string `json:"viewerPermission"`
 	// UsesCustomOpenGraphImage and OpenGraphImageURL are the repository's
 	// social preview: the URL is always present, a generated card when no
@@ -2315,6 +2318,7 @@ query($cursor: String, $since: DateTime) {
         url
         isArchived
         isFork
+        visibility
         viewerPermission
         usesCustomOpenGraphImage
         openGraphImageUrl
@@ -2640,6 +2644,7 @@ func decodeAppRepoBatch(data json.RawMessage, repos []*ghsdk.Repository) ([]grap
 		repo.Name = r.GetName()
 		repo.URL = r.GetHTMLURL()
 		repo.Owner.Login = r.GetOwner().GetLogin()
+		repo.Visibility = restVisibility(r)
 		// An installation token has no viewer, so there's no role to read:
 		// every repo in the listing is tracked at WRITE. Whether the Add
 		// button works comes from the hooks call instead (fetchViaGraphQL),
@@ -3132,6 +3137,7 @@ func repoFrom(fullName string, r graphqlRepo, probe hookProbe, appAuthenticated 
 		FullName:   fullName,
 		URL:        r.URL,
 		LogoURL:    repoLogoURL(r),
+		Visibility: graphqlVisibility(r.Visibility),
 		HasWebhook: probe.has,
 	}
 	if appAuthenticated {
@@ -3142,6 +3148,28 @@ func repoFrom(fullName string, r graphqlRepo, probe hookProbe, appAuthenticated 
 	}
 
 	return repo
+}
+
+// graphqlVisibility maps GraphQL's RepositoryVisibility (and REST's
+// lower-case equivalent) onto the dashboard's; a value it doesn't know stays
+// unset rather than guessed.
+func graphqlVisibility(v string) dashboard.Visibility {
+	switch dashboard.Visibility(strings.ToLower(v)) {
+	case dashboard.VisibilityPublic:
+		return dashboard.VisibilityPublic
+	case dashboard.VisibilityPrivate:
+		return dashboard.VisibilityPrivate
+	case dashboard.VisibilityInternal:
+		return dashboard.VisibilityInternal
+	default:
+		return ""
+	}
+}
+
+// restVisibility reads a REST repository's visibility, "" when the response
+// carries none.
+func restVisibility(r *ghsdk.Repository) string {
+	return r.GetVisibility()
 }
 
 // logoHost is the one host GitHub serves a custom social preview from (seen
@@ -4525,7 +4553,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		owner, name, fullName := repo.GetOwner().GetLogin(), repo.GetName(), repo.GetFullName()
 		// CanManageWebhooks stays false: an unauthenticated, username-only
 		// listing has no credential to manage anything with.
-		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL()})
+		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL(), Visibility: graphqlVisibility(restVisibility(repo))})
 		// A failed list is not an empty one: naming the repo lets the
 		// aggregator keep its earlier rows and mark it stale (#1194).
 		failed := dashboard.FailedRepo{FullName: fullName}

@@ -1,0 +1,117 @@
+package github_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/github"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestFetch_TokenPath_CarriesTheRepoVisibility(t *testing.T) {
+	t.Parallel()
+
+	for graphql, want := range map[string]dashboard.Visibility{
+		"PUBLIC":   dashboard.VisibilityPublic,
+		"PRIVATE":  dashboard.VisibilityPrivate,
+		"INTERNAL": dashboard.VisibilityInternal,
+	} {
+		t.Run(graphql, func(t *testing.T) {
+			t.Parallel()
+
+			result, _ := fetchTokenRepos(t, tokenRepoNode(map[string]any{"visibility": graphql}))
+
+			require.Len(t, result.Repos, 1)
+			assert.Equal(t, want, result.Repos[0].Visibility)
+		})
+	}
+}
+
+func TestFetch_TokenPath_AsksForTheVisibilityOfEachRepo(t *testing.T) {
+	t.Parallel()
+
+	_, query := fetchTokenRepos(t, tokenRepoNode(nil))
+
+	assert.Contains(t, query, "visibility")
+}
+
+func TestFetch_TokenPath_UnknownVisibility_IsLeftUnset(t *testing.T) {
+	t.Parallel()
+
+	result, _ := fetchTokenRepos(t, tokenRepoNode(map[string]any{"visibility": "SOMETHING_NEW"}))
+
+	require.Len(t, result.Repos, 1)
+	assert.Empty(t, result.Repos[0].Visibility)
+}
+
+func TestFetch_UsernameListing_CarriesTheRepoVisibility(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
+		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{
+			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}, "visibility": "public", "private": false},
+		})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
+	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
+
+	require.Len(t, result.Repos, 1)
+	assert.Equal(t, dashboard.VisibilityPublic, result.Repos[0].Visibility)
+}
+
+func TestAppClient_Fetch_CarriesTheVisibilityOfTheInstallationListing(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"token": "installation-token-value", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	})
+	mux.HandleFunc("/installation/repositories", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"total_count": 2,
+			"repositories": []map[string]any{
+				{"name": "a", "full_name": "alrayyes/a", "html_url": "https://github.com/alrayyes/a", "owner": map[string]any{"login": "alrayyes"}, "visibility": "private", "private": true},
+				{"name": "b", "full_name": "alrayyes/b", "html_url": "https://github.com/alrayyes/b", "owner": map[string]any{"login": "alrayyes"}, "visibility": "internal", "private": true},
+			},
+		})
+	})
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		node := func() map[string]any {
+			return map[string]any{
+				"pullRequests": map[string]any{"nodes": []map[string]any{}},
+				"issuesTotal":  map[string]any{"totalCount": 0},
+				"issues":       map[string]any{"nodes": []map[string]any{}},
+			}
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{
+			"rateLimit": map[string]any{"limit": 5000, "cost": 1, "remaining": 4999, "resetAt": "2026-09-14T16:00:00Z"},
+			"r0":        node(),
+			"r1":        node(),
+		}})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+
+	result := client.Fetch(t.Context())
+
+	require.Len(t, result.Repos, 2)
+	assert.Equal(t, dashboard.VisibilityPrivate, result.Repos[0].Visibility)
+	assert.Equal(t, dashboard.VisibilityInternal, result.Repos[1].Visibility)
+}
