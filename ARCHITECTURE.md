@@ -768,11 +768,11 @@ can't fire a tracking pixel when the dialog opens.
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. An avatar on any
   other third-party host shows the initial instead.
-- The page repeats the rules in `web/src/lib/image-source.ts` only to skip a
-  pointless request and show a link instead. It reads them from each forge's
-  image policy in `web/src/lib/forges.ts` (fixed hosts or the item's own
-  instance, and whether attachments are signed), not from a forge name. The
-  server is the one that enforces them.
+- The page holds none of these rules. `web/src/lib/image-source.ts` turns any
+  absolute web address into a request and names the item; the server decides
+  which hosts it fetches from and which links it signs. A refused or failed
+  image fires `error`, and `web/src/lib/image-fallback.ts` swaps in a link to
+  the original address, which Markdown rendering leaves on the image for that.
 - Every response carries `Content-Security-Policy: img-src 'self'`
   (`contentSecurityPolicy` in `internal/api/server.go`), so the browser itself
   refuses a direct image load from any other host. None of the hosts listed earlier
