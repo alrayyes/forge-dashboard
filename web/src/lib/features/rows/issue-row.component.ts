@@ -114,9 +114,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'linked-prs',
   ]);
   expect(shape(row.querySelector('.row-meta') as Element)).toEqual([
-    'author',
-    'created',
-    'updated',
+    'activity',
     'empty-cell',
   ]);
   expect(row.querySelector('.go')?.textContent).toBe('→');
@@ -176,9 +174,9 @@ test("a linked pill's CI badge shows its tip on a tap at once", () => {
   badge.dispatchEvent(new PointerEvent('pointerdown', at));
   badge.dispatchEvent(new PointerEvent('click', at));
 
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
-    '2 checks passed',
-  );
+  expect(
+    document.querySelector('[role="tooltip"]:not(.when-tip)')?.textContent,
+  ).toBe('2 checks passed');
   expect(linked).toEqual([]);
 });
 

@@ -98,9 +98,7 @@ test.describe('phone rows keep the pill close to the meta line (#3264)', () => {
           const box = (s: string) =>
             r.querySelector(s)?.getBoundingClientRect();
           const metaBottom = Math.max(
-            ...['.author', '.created', '.updated'].map(
-              (s) => box(s)?.bottom ?? 0,
-            ),
+            ...['.activity'].map((s) => box(s)?.bottom ?? 0),
           );
           const ci = box('.ci-slot');
           // An empty slot is not drawn (#4519); the cell keeps its room

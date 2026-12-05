@@ -210,6 +210,7 @@
   import {
     ALL_FIELDS,
     createRowCells,
+    datedBy,
     type IssuePart,
     type ListEntry,
     listEntries,
@@ -926,6 +927,8 @@
     const titleHover = createTitleHover();
     const rowCells = createRowCells({
       ago: relativeTime,
+      // The date a row shows follows the list's sort (#5868).
+      dated: () => datedBy(sharedState.view.sort),
       titleHover,
       prefetch: detailsPrefetcher,
     });

@@ -1,0 +1,106 @@
+<!--
+@component
+One dated line with its own word, "updated 6m ago": the age in a `<time>` that
+holds the exact value, and a tip with the exact times. The tip shows on hover
+and on keyboard focus, and Escape hides it for as long as the pointer or the
+focus stays (WCAG 1.4.13: dismissible, hoverable, persistent). The line is
+focusable so a keyboard reader gets the tip, and it is described by it, so the
+visible words stay the whole accessible name (WCAG 2.5.3).
+-->
+<script lang="ts">
+  interface Props {
+    /** "updated", "opened", "finished": what the time is. */
+    word: string;
+    /** The exact time, for `datetime`. */
+    iso: string;
+    /** The age, in the page's own words. */
+    age: string;
+    /** The exact times, one per line. */
+    tip: string;
+    /** Plain text after the age, inside the same line: " (ran 4m 12s)". */
+    after?: string;
+  }
+
+  let { word, iso, age, tip, after = "" }: Props = $props();
+
+  const uid = $props.id();
+  const tipId = `when-tip-${uid}`;
+
+  let hovered = $state(false);
+  let focused = $state(false);
+  let dismissed = $state(false);
+  const shown = $derived((hovered || focused) && !dismissed);
+
+  function leave() {
+    // A new visit asks for the tip again.
+    if (!hovered && !focused) dismissed = false;
+  }
+
+  function dismiss(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !shown) return;
+    dismissed = true;
+    // Escape closes the dialog the line may sit in; this press only closes the tip.
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  // A hover has no focus to carry the key, so Escape is listened for on the
+  // window for as long as the tip is up.
+  $effect(() => {
+    if (!shown) return;
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  });
+</script>
+
+<!-- Focusable on purpose: the tip has to be reachable without a pointer
+(WCAG 1.4.13), and the element has no action of its own. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
+<span
+  class="when-tip-host"
+  tabindex="0"
+  aria-describedby={tipId}
+  data-tip-shown={shown ? "" : undefined}
+  onmouseenter={() => (hovered = true)}
+  onmouseleave={() => {
+    hovered = false;
+    leave();
+  }}
+  onfocus={(e) => {
+    // Decided as focus lands: a key pressed later makes any focused element
+    // :focus-visible, which would show a tip nobody asked for.
+    focused = e.currentTarget.matches(":focus-visible");
+  }}
+  onblur={() => {
+    focused = false;
+    leave();
+  }}
+  onkeydown={dismiss}
+>
+  <span class="when-word">{word}</span>{" "}<time datetime={iso}>
+    {age}
+  </time>{after}<span class="pill-tip when-tip" id={tipId} role="tooltip">
+    {tip}
+  </span>
+</span>
+
+<style>
+  :global(.when-tip-host) {
+    position: relative;
+    /* Above .title::after's stretched overlay, as the other small controls. */
+    z-index: 1;
+    display: inline-block;
+    max-width: 100%;
+    border-radius: 4px;
+  }
+  :global(.when-tip-host:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  /* The tip is a child of the host, so the pointer can move onto it without
+     the host losing its hover. */
+  :global(.when-tip-host[data-tip-shown] > .when-tip) {
+    display: block;
+    pointer-events: auto;
+  }
+</style>

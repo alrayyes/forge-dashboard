@@ -8,11 +8,13 @@
 import type { ComponentProps } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
+import type { Dated } from './activity.js';
 import { createIssueList } from './issue-list.svelte.js';
 import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export { type Dated, datedBy } from './activity.js';
 export type { CloseOffer } from './CloseButton.svelte';
 export type {
   DependabotCommand,
@@ -44,9 +46,14 @@ type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
 
 export function createRowCells(
-  page: Pick<Props, 'ago' | 'titleHover'> & Pick<TitleProps, 'prefetch'>,
+  page: Pick<Props, 'ago' | 'titleHover'> &
+    Pick<TitleProps, 'prefetch'> & {
+      /** Which date the Activity cells show, asked at each draw: the list's
+       * sort. Last activity where it is not given. */
+      dated?: () => Dated;
+    },
 ) {
-  const { ago, titleHover, prefetch } = page;
+  const { ago, titleHover, prefetch, dated } = page;
   const pulls = createPullRows();
   const lists: { destroy(): void }[] = [];
 
@@ -69,7 +76,7 @@ export function createRowCells(
      * stacks, kept until `destroy`. */
     pullList<T>(list: HTMLElement) {
       const drawn = kept(
-        pulls.list<T>(list, { ago, titleHover, prefetch }, listenBadges),
+        pulls.list<T>(list, { ago, dated, titleHover, prefetch }, listenBadges),
       );
       return {
         draw(...args: Parameters<typeof drawn.draw>) {
@@ -88,10 +95,14 @@ export function createRowCells(
      * until `destroy`. */
     issueList<T>(list: HTMLElement) {
       return kept(
-        createIssueList<T>(list, { ago, titleHover, prefetch }, (drawn) => {
-          listenBadges(drawn);
-          titleHover.prune();
-        }),
+        createIssueList<T>(
+          list,
+          { ago, dated, titleHover, prefetch },
+          (drawn) => {
+            listenBadges(drawn);
+            titleHover.prune();
+          },
+        ),
       );
     },
     destroy() {

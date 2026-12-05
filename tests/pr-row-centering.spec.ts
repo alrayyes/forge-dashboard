@@ -174,9 +174,7 @@ async function measure(page: Page): Promise<Measure[]> {
         '.review-pill',
         '.merge-pill',
         '.row-action',
-        '.author',
-        '.created',
-        '.updated',
+        '.activity',
         '.go',
         '.repo',
       ]) {

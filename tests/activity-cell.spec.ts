@@ -1,0 +1,214 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, type Route } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
+import { navCountsFor } from './nav-counts-helper';
+import { test } from './server-fixture';
+
+// Pull requests, Bots and Issues rows show who it is from and one dated line
+// in one narrow Activity cell, where the author, Created and Updated were three
+// cells. https://github.com/alrayyes/forge-dashboard/issues/5868
+
+const ago = (seconds: number) =>
+  new Date(Date.now() - seconds * 1000).toISOString();
+
+const LONG =
+  'Keep the title wide: a long pull request title that has to be cut or wrapped somewhere along the row';
+
+function pr(number: number, over: Record<string, unknown> = {}) {
+  return {
+    forge: 'github',
+    repo: 'alrayyes/app',
+    number,
+    title: number === 1 ? LONG : `Pull request ${number}`,
+    url: `https://example.test/alrayyes/app/pull/${number}`,
+    author: 'demo-user',
+    authorUrl: 'https://example.test/demo-user',
+    draft: false,
+    ci: 'success',
+    checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
+    labels: [],
+    createdAt: ago(3 * 86400),
+    updatedAt: ago(6 * 60),
+    mergeStatus: 'mergeable',
+    kind: 'regular',
+    ...over,
+  };
+}
+
+const PULLS = [
+  pr(1),
+  pr(2),
+  pr(3, {
+    author: 'dependabot[bot]',
+    authorUrl: 'https://example.test/apps/dependabot',
+    kind: 'dependency',
+    title: 'Bump left-pad from 1.0.0 to 1.0.1',
+  }),
+];
+
+const ISSUES = [
+  {
+    forge: 'github',
+    repo: 'alrayyes/app',
+    number: 9,
+    title: LONG,
+    url: 'https://example.test/alrayyes/app/issues/9',
+    author: 'demo-user',
+    authorUrl: 'https://example.test/demo-user',
+    labels: [],
+    createdAt: ago(3 * 86400),
+    updatedAt: ago(6 * 60),
+  },
+];
+
+async function open(page: Page, url: string, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+    route.abort(),
+  );
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: PULLS,
+        issues: ISSUES,
+        openIssueCount: ISSUES.length,
+        navCounts: navCountsFor(PULLS, ISSUES.length),
+        repos: [],
+        hiddenDrafts: 0,
+        firstRefreshDone: true,
+      }),
+    }),
+  );
+  await page.goto(url);
+}
+
+const LISTS = [
+  { name: 'Pull requests', url: '/pull-requests.html', rows: '#pr-rows' },
+  { name: 'Bots', url: '/bots.html', rows: '#pr-rows' },
+  { name: 'Issues', url: '/issues.html', rows: '#issue-rows' },
+];
+const WIDTHS = [1280, 1920, 390];
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+for (const list of LISTS) {
+  for (const width of WIDTHS) {
+    test(`${list.name} at ${width}px: one Activity cell, a two-line row, a wide title, no axe violations`, async ({
+      page,
+    }) => {
+      await open(page, list.url, width);
+      const first = page.locator(`${list.rows} > .row`).first();
+      await expect(first).toBeVisible();
+
+      // One cell, not an author and two dates.
+      await expect(first.locator('.activity')).toHaveCount(1);
+      await expect(
+        first.locator('.created, .updated, .time-label'),
+      ).toHaveCount(0);
+      await expect(first.locator('.activity time')).toHaveCount(1);
+      await expect(first.locator('.activity .author-link')).toHaveCount(1);
+
+      const m = await first.evaluate((row) => {
+        const box = (sel: string) =>
+          (
+            row.querySelector(sel) as HTMLElement | null
+          )?.getBoundingClientRect();
+        return {
+          height: row.getBoundingClientRect().height,
+          title: box('.title-cell')?.width ?? 0,
+          activity: box('.activity')?.width ?? 0,
+          activityShown: getComputedStyle(
+            row.querySelector('.activity') as HTMLElement,
+          ).display,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect(m.overflow).toBeLessThanOrEqual(0);
+      if (width >= 1280) {
+        // The cell is 170px, the title keeps what the two dates gave back.
+        expect(m.activity).toBeGreaterThanOrEqual(168);
+        expect(m.activity).toBeLessThanOrEqual(172);
+        expect(m.title).toBeGreaterThanOrEqual(width === 1920 ? 600 : 300);
+        // Two lines of content, not three.
+        expect(m.height).toBeLessThanOrEqual(80);
+      } else {
+        // The phone card keeps the cell in its meta line.
+        expect(m.activityShown).not.toBe('none');
+      }
+
+      const axe = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(axe.violations).toEqual([]);
+    });
+  }
+}
+
+test('the line says updated by default and opened when sorted by Created', async ({
+  page,
+}) => {
+  await open(page, '/pull-requests.html', 1280);
+  const when = page
+    .locator('#pr-rows > .row')
+    .first()
+    .locator('.activity-when');
+  await expect(when).toContainText('updated 6m ago');
+  const updated = await when.locator('time').getAttribute('datetime');
+  expect(Date.now() - Date.parse(updated ?? '')).toBeLessThan(10 * 60_000);
+
+  await page.locator('#pr-sort-select').selectOption('created');
+  await expect(when).toContainText('opened 3d ago');
+  await expect(when.locator('time')).toHaveAttribute('datetime', /.+/);
+  const opened = await when.locator('time').getAttribute('datetime');
+  expect(Date.now() - Date.parse(opened ?? '')).toBeGreaterThan(2 * 86_400_000);
+});
+
+test('a bot shows a bot tag, and the link is named by the visible name', async ({
+  page,
+}) => {
+  await open(page, '/bots.html', 1280);
+  const link = page.locator('#pr-rows .author-link').first();
+  await expect(link).toContainText('dependabot');
+  await expect(link).not.toContainText('[bot]');
+  await expect(link.locator('.bot-tag')).toHaveText('bot');
+  await expect(link).not.toHaveAttribute('aria-label', /.+/);
+  await expect(link).toHaveAccessibleName('dependabot bot');
+});
+
+for (const list of LISTS) {
+  test(`${list.name}: the date's tip gives both exact times, by keyboard and by hover, and Escape dismisses it`, async ({
+    page,
+  }) => {
+    await open(page, list.url, 1280);
+    const when = page
+      .locator(`${list.rows} > .row`)
+      .first()
+      .locator('.when-tip-host');
+    const tip = when.locator('[role="tooltip"]');
+    await expect(tip).toBeHidden();
+
+    // Keyboard: Tab from the author link reaches the date.
+    await page.locator(`${list.rows} > .row .author-link`).first().focus();
+    await page.keyboard.press('Tab');
+    await expect(when).toBeFocused();
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Opened');
+    await expect(tip).toContainText('Updated');
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(when).toBeFocused();
+
+    // Hover, with the pointer able to move onto the tip itself.
+    await when.evaluate((el) => el.blur());
+    await when.hover();
+    await expect(tip).toBeVisible();
+    await tip.hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+
+    // No row dialog opened under the pointer or the key.
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  });
+}

@@ -133,9 +133,7 @@ async function measure(page: Page): Promise<Measure[]> {
       for (const s of [
         '.ci-pill',
         '.review-pill',
-        '.author',
-        '.created',
-        '.updated',
+        '.activity',
         '.wait-chip',
         '.row-action-bar button',
       ]) {

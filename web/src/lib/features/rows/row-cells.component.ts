@@ -69,11 +69,15 @@ function host(): HTMLElement {
   return el;
 }
 
-const drawTimes = (el: HTMLElement, fields?: { author: boolean }) =>
+const drawTimes = (
+  el: HTMLElement,
+  fields?: { author: boolean },
+  over: Partial<ComponentProps<typeof AuthorAndTimes>> = {},
+) =>
   part(
     mount(AuthorAndTimes, {
       target: el,
-      props: { ago, titleHover, item, fields },
+      props: { ago, titleHover, item, fields, ...over },
     }),
   );
 
@@ -117,20 +121,126 @@ afterEach(async () => {
   prefetched.length = 0;
 });
 
-test('draws the author and both times into the host at once', () => {
+test('draws one Activity cell: the author, then one dated line', () => {
   const el = host();
   drawTimes(el);
 
-  expect([...el.children].map((c) => c.textContent)).toEqual([
-    'demo-user',
-    'Createdat 01',
-    'Updatedat 02',
-  ]);
-  // The cells touch, as the hand-built ones did: no text between them.
-  expect(el.textContent).toBe('demo-userCreatedat 01Updatedat 02');
+  expect([...el.children].map((c) => c.classList[0])).toEqual(['activity']);
+  const cell = el.firstElementChild as HTMLElement;
+  expect(
+    [...cell.children].map((c) =>
+      c.classList.value
+        .split(' ')
+        .slice(0, 2)
+        .join(' ')
+        .replace(/ svelte-\S+/, ''),
+    ),
+  ).toEqual(['author has-avatar', 'activity-when']);
+  expect(cell.querySelector('.author')?.textContent?.trim()).toBe('demo-user');
+  // The word and the age, no caption.
+  expect(cell.querySelector('.activity-when')?.textContent).toContain(
+    'updated at 02',
+  );
+  expect(cell.querySelector('.time-label')).toBeNull();
   expect(el.querySelector('a.author-link')?.getAttribute('href')).toBe(
     item.authorUrl,
   );
+});
+
+test('the date is a time element holding the exact value', () => {
+  const el = host();
+  drawTimes(el);
+
+  const time = el.querySelector('time') as HTMLTimeElement;
+  expect(time.getAttribute('datetime')).toBe(item.updatedAt);
+  expect(time.textContent).toBe('at 02');
+});
+
+test('sorted by Created, the line says opened and holds the created time', () => {
+  const el = host();
+  drawTimes(el, undefined, { dated: 'created' });
+
+  expect(el.querySelector('.activity-when')?.textContent).toContain(
+    'opened at 01',
+  );
+  expect(el.querySelector('time')?.getAttribute('datetime')).toBe(
+    item.createdAt,
+  );
+});
+
+test('the link is named by the visible name, with a bot tag after a bot', () => {
+  const el = host();
+  drawTimes(el, undefined, {
+    item: { ...item, author: 'dependabot[bot]' },
+  });
+
+  const link = el.querySelector('a.author-link') as HTMLElement;
+  expect(link.hasAttribute('aria-label')).toBe(false);
+  expect(link.querySelector('.author-name')?.textContent?.trim()).toBe(
+    'dependabot',
+  );
+  expect(link.querySelector('.bot-tag')?.textContent).toBe('bot');
+  expect(link.textContent).not.toContain('[bot]');
+});
+
+test('an ordinary author has no bot tag', () => {
+  const el = host();
+  drawTimes(el);
+  expect(el.querySelector('.bot-tag')).toBeNull();
+});
+
+test('the tip holds both exact times and is described by the date', () => {
+  const el = host();
+  drawTimes(el);
+
+  const when = el.querySelector('.when-tip-host') as HTMLElement;
+  const tip = when.querySelector('[role="tooltip"]') as HTMLElement;
+  expect(when.getAttribute('aria-describedby')).toBe(tip.id);
+  expect(tip.textContent).toContain('Opened');
+  expect(tip.textContent).toContain('Updated');
+  expect(tip.textContent).toContain('Jan 1');
+  // Hidden until hover or focus, but in the page for a screen reader.
+  expect(when.hasAttribute('data-tip-shown')).toBe(false);
+});
+
+test('keyboard focus shows the tip and Escape dismisses it, keeping focus', async () => {
+  const el = host();
+  drawTimes(el);
+  const when = el.querySelector('.when-tip-host') as HTMLElement;
+
+  when.focus();
+  flushSync();
+  expect(when.hasAttribute('data-tip-shown')).toBe(true);
+
+  const pressed = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  });
+  when.dispatchEvent(pressed);
+  flushSync();
+  expect(when.hasAttribute('data-tip-shown')).toBe(false);
+  expect(pressed.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(when);
+});
+
+test('hovering shows the tip, Escape dismisses it, leaving brings it back', () => {
+  const el = host();
+  drawTimes(el);
+  const when = el.querySelector('.when-tip-host') as HTMLElement;
+
+  when.dispatchEvent(new MouseEvent('mouseenter'));
+  flushSync();
+  expect(when.hasAttribute('data-tip-shown')).toBe(true);
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  flushSync();
+  expect(when.hasAttribute('data-tip-shown')).toBe(false);
+
+  when.dispatchEvent(new MouseEvent('mouseleave'));
+  when.dispatchEvent(new MouseEvent('mouseenter'));
+  flushSync();
+  expect(when.hasAttribute('data-tip-shown')).toBe(true);
 });
 
 const repo = { forge: 'github', repo: 'demo-owner/demo-repo' };
@@ -1024,7 +1134,7 @@ test('the chips bring their own look, and go with their row', () => {
 });
 
 // A field the filters have settled is left off the row (#5857).
-test('a settled author leaves the cell empty and both times in place', () => {
+test('a settled author leaves the name out and the date in place', () => {
   const el = host();
   drawTimes(el, { author: false });
 
@@ -1032,7 +1142,9 @@ test('a settled author leaves the cell empty and both times in place', () => {
   const author = el.querySelector('.author') as HTMLElement;
   expect(author.textContent).toBe('');
   expect(author.classList.contains('has-avatar')).toBe(false);
-  expect(el.textContent).toBe('Createdat 01Updatedat 02');
+  expect(el.querySelector('.activity-when')?.textContent).toContain(
+    'updated at 02',
+  );
 });
 
 test('a settled forge and repo leave the repository cell empty', () => {

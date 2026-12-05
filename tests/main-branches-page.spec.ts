@@ -303,6 +303,34 @@ test.describe('Main branches page (#1224, #1279)', () => {
     );
   });
 
+  test('a row dates its run in a <time> with the same dismissible tip as the lists (#5868)', async ({
+    page,
+  }) => {
+    await mock(page, snapshot(MIXED));
+    await page.goto('/');
+    const first = rows(page).first();
+    const when = first.locator('.mb-when .when-tip-host');
+    await expect(when).toContainText('finished 12 min ago (ran 4m 12s)');
+    const stamp = await when.locator('time').getAttribute('datetime');
+    expect(Number.isNaN(Date.parse(stamp ?? ''))).toBe(false);
+
+    await when.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(when).toBeFocused();
+    const tip = when.locator('[role="tooltip"]');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Committed');
+    await expect(tip).toContainText('Finished');
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(when).toBeFocused();
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('a pill lists only its status, and the filter is remembered across a reload', async ({
     page,
   }) => {
