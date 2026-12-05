@@ -136,6 +136,21 @@ func TestFetch_ARedirectToAnUnlistedHostIsNotAPlainListMiss(t *testing.T) {
 	assert.NotErrorIs(t, err, imageproxy.ErrHostNotListed)
 }
 
+// A redirect that changes a listed host to the wrong scheme is a downgrade, not
+// the routine wrong-scheme embed, so it must not read as ErrSchemeMismatch.
+func TestFetch_ARedirectToTheWrongSchemeIsNotAPlainSchemeMismatch(t *testing.T) {
+	t.Parallel()
+	s := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://"+r.Host+"/x.png", http.StatusFound) //nolint:gosec // a test server downgrading its own scheme
+	})
+
+	_, err := instance(s, "").Fetch(t.Context(), s.URL+"/a")
+
+	require.ErrorIs(t, err, imageproxy.ErrRedirectedScheme)
+	require.ErrorIs(t, err, imageproxy.ErrHostNotAllowed)
+	assert.NotErrorIs(t, err, imageproxy.ErrSchemeMismatch)
+}
+
 func TestFetch_FollowsARedirectWithinTheAllowedSet(t *testing.T) {
 	t.Parallel()
 	allowed := serve(t, func(w http.ResponseWriter, r *http.Request) {
