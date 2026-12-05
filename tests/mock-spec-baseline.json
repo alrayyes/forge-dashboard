@@ -1397,8 +1397,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges/*/reachable required",
-    "POST /api/v1/main-branches/rerun-checks 403 schema /error required"
+    "GET /api/v1/main-branches 200 schema /forges/*/reachable required"
   ],
   "tests/branches-load-failure.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
@@ -2379,14 +2378,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "POST /api/v1/pull-requests/auto-merge 403 schema /message required",
-    "POST /api/v1/pull-requests/close 403 schema /message required",
-    "POST /api/v1/pull-requests/dependabot-action 403 schema /message required",
-    "POST /api/v1/pull-requests/merge 403 schema /message required",
-    "POST /api/v1/pull-requests/renovate-rebase 403 schema /message required",
-    "POST /api/v1/pull-requests/rerun-checks 403 schema /message required",
-    "POST /api/v1/pull-requests/update-branch 403 schema /message required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/csp-img-src.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5169,9 +5161,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "POST /api/v1/issues/close 403 schema /error required",
-    "POST /api/v1/issues/close 429 schema /error required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/issue-dialog-closing-pr.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8400,9 +8390,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "POST /api/v1/pull-requests/rerun-checks 403 schema /code required",
-    "POST /api/v1/pull-requests/rerun-checks 403 schema /message required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pipeline-run-output.spec.ts": [
     "GET /api/v1/checks/log 401 schema /error required",
@@ -9836,8 +9824,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/rerun-checks 403 schema /error required"
+    "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
   "tests/pull-request-close.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -9896,9 +9883,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/close 409 schema /code required",
-    "POST /api/v1/pull-requests/close 422 undocumented-status"
+    "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
   "tests/pull-request-confirm.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -11948,8 +11933,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /pullRequests/*/unresolvedThreads required",
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
-    "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/pull-requests/rerun-checks 409 schema /error required"
+    "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required"
   ],
   "tests/rerun-count.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12758,7 +12742,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
-    "POST /api/v1/repos/auto-update-branch/enable 409 undocumented-status"
+    "POST /api/v1/repos/auto-update-branch/enable 400 not-json"
   ],
   "tests/settings-repositories-clear-filters.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -13960,8 +13944,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "POST /api/v1/pull-requests/update-branch 403 schema /error required"
+    "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
   "tests/unknown-check-pill.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -14289,8 +14272,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /pullRequests/*/unresolvedThreads required",
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
-    "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/pull-requests/update-branch 409 schema /error required"
+    "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required"
   ],
   "tests/update-branch-on-row.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
