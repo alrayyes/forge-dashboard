@@ -212,9 +212,8 @@ export function registerForgeCapabilities(
   }
 }
 
-// Forgets what reads taught. For tests: the
-// registries are module state, and one test's forge must not leak into the
-// next.
+// Forgets what reads taught. For tests: the registries are module state, and
+// one test's forge must not leak into the next.
 export function resetForgeCapabilities() {
   FORGE_IDS = [];
   AUTO_MERGE_MANAGERS = {};

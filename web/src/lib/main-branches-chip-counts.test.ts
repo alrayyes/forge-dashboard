@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
   applyFilter,
@@ -11,6 +12,7 @@ import {
 } from './main-branches';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // Each filter group's chips count the rows the other filters keep, so a chip
 // reads what choosing it shows (#5540).

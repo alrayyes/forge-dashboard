@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -38,9 +39,11 @@ import {
   showBlockedChip,
   staleForgePick,
 } from './filters';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // Which fixed choices a set of items offers (#1427). Pure, so these run without
 // a browser; the pages' wiring is in filter-choices-static.spec.ts.
