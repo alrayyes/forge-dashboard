@@ -1,0 +1,207 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/settings"
+)
+
+// ErrGitHubAppKeyInvalid is what a GitHubAppVerifier answers for a private key
+// that can't be read as a key.
+var ErrGitHubAppKeyInvalid = errors.New("the private key could not be read")
+
+// ErrGitHubAppKeyRejected is what a GitHubAppVerifier answers when GitHub
+// refuses the key as the App ID's.
+var ErrGitHubAppKeyRejected = errors.New("GitHub refused the private key for this App ID")
+
+// ErrGitHubAppUnreachable is what a GitHubAppVerifier answers when GitHub
+// could not be asked, or answered something unexpected.
+var ErrGitHubAppUnreachable = errors.New("GitHub could not be reached")
+
+// GitHubAppIdentity is what GitHub says about an App, from `GET /app`.
+type GitHubAppIdentity struct {
+	ID       int64
+	ClientID string
+	Slug     string
+	Name     string
+	Owner    string
+}
+
+// GitHubAppVerifier asks GitHub who an App is, signing as appID with the key.
+type GitHubAppVerifier interface {
+	Verify(ctx context.Context, appID int64, privateKeyPEM string) (GitHubAppIdentity, error)
+}
+
+// GitHubAppInput matches components.schemas.GitHubAppInput.
+type GitHubAppInput struct {
+	AppID        int64  `json:"appId"`
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret"`
+	PrivateKey   string `json:"privateKey"`
+}
+
+const (
+	maxAppFieldBytes = 16384
+	messageSaveApp   = "could not save the GitHub App; try again"
+	messageApplyApp  = "the GitHub App may already be saved and in effect; check it and send the request again"
+)
+
+// missingFields names the inputs that are empty or out of range, in the order
+// the form shows them.
+func (in GitHubAppInput) missingFields() []string {
+	var fields []string
+
+	if in.AppID < 1 {
+		fields = append(fields, "appId")
+	}
+
+	if strings.TrimSpace(in.ClientID) == "" || len(in.ClientID) > 255 {
+		fields = append(fields, "clientId")
+	}
+
+	if strings.TrimSpace(in.ClientSecret) == "" || len(in.ClientSecret) > 1024 {
+		fields = append(fields, "clientSecret")
+	}
+
+	if strings.TrimSpace(in.PrivateKey) == "" || len(in.PrivateKey) > maxAppFieldBytes {
+		fields = append(fields, "privateKey")
+	}
+
+	return fields
+}
+
+// handleGitHubAppSave answers PUT /api/v1/connections/github/app.
+func handleGitHubAppSave(deps Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+
+		in, ok := readGitHubAppInput(w, r)
+		if !ok {
+			return
+		}
+
+		if !canSaveGitHubApp(w, deps) {
+			return
+		}
+
+		ctx := context.WithoutCancel(r.Context())
+
+		identity, ok := verifyGitHubApp(ctx, w, deps, in)
+		if !ok {
+			return
+		}
+
+		if err := storeGitHubApp(ctx, deps, in, identity); err != nil {
+			if errors.Is(err, settings.ErrEncryptionKeyMissing) {
+				writeJSON(w, http.StatusConflict, errorBody(err.Error()))
+
+				return
+			}
+
+			slog.Error("github app: could not save the app", "error", err)
+			writeJSON(w, http.StatusInternalServerError, errorBody(messageSaveApp))
+
+			return
+		}
+
+		applied, err := ApplyGitHubApp(ctx, deps)
+		if err != nil {
+			// The app is saved, and the switch may have happened before the
+			// step that failed.
+			slog.Error("github app: saved, but applying it failed", "error", err)
+			writeJSON(w, http.StatusInternalServerError, errorBody(messageApplyApp))
+
+			return
+		}
+
+		status, err := githubAppStatus(r, deps)
+		if err != nil {
+			slog.Error("github app: could not read the saved app")
+			writeJSON(w, http.StatusInternalServerError, errorBody(messageApplyApp))
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status, SignInRemoved: applied.SignInRemoved, Revoked: applied.Revoked})
+	}
+}
+
+// verifyGitHubApp checks the input against GitHub and writes the refusal when
+// it doesn't hold. It reports whether the caller may go on.
+func verifyGitHubApp(ctx context.Context, w http.ResponseWriter, deps Deps, in GitHubAppInput) (GitHubAppIdentity, bool) {
+	identity, err := deps.GitHubAppVerifier.Verify(ctx, in.AppID, in.PrivateKey)
+
+	switch {
+	case errors.Is(err, ErrGitHubAppKeyInvalid):
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("privateKey", "privateKey is not a private key: paste the whole .pem file"))
+	case errors.Is(err, ErrGitHubAppKeyRejected):
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("privateKey", "GitHub did not accept privateKey for this appId: check that the key belongs to this App"))
+	case err != nil:
+		slog.Warn("github app: could not check the app with GitHub", "error", err)
+		writeJSON(w, http.StatusBadGateway, errorBody("GitHub could not be reached to check the app, so nothing was saved; try again"))
+	case identity.ClientID != in.ClientID:
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("clientId", "clientId is not this App's client ID: GitHub says another one"))
+	default:
+		return identity, true
+	}
+
+	return GitHubAppIdentity{}, false
+}
+
+// storeGitHubApp saves the checked app. The same app keeps the webhook secret
+// it has.
+func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity GitHubAppIdentity) error {
+	next := settings.GitHubApp{
+		ID: in.AppID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
+		ClientSecret: in.ClientSecret, PrivateKeyPEM: in.PrivateKey,
+	}
+
+	if prev, found, err := deps.SettingsStore.GitHubApp(ctx); err == nil && found && prev.ID == in.AppID {
+		next.WebhookSecret = prev.WebhookSecret
+	}
+
+	return deps.SettingsStore.SaveGitHubApp(ctx, next) //nolint:wrapcheck // the caller logs it
+}
+
+// canSaveGitHubApp says whether this server can store secrets and check an
+// app, and writes why not.
+func canSaveGitHubApp(w http.ResponseWriter, deps Deps) bool {
+	switch {
+	case !deps.SettingsStore.CanSealSecrets():
+		writeJSON(w, http.StatusConflict, errorBody(settings.ErrEncryptionKeyMissing.Error()))
+	case deps.GitHubAppVerifier == nil:
+		writeJSON(w, http.StatusInternalServerError, errorBody("this server can't check a GitHub App"))
+	default:
+		return true
+	}
+
+	return false
+}
+
+// readGitHubAppInput reads and checks the request body, and writes the 400
+// when it is not usable.
+func readGitHubAppInput(w http.ResponseWriter, r *http.Request) (GitHubAppInput, bool) {
+	var in GitHubAppInput
+
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBodyBytes))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, errorBody("the request is not the GitHub App's details as JSON"))
+
+		return GitHubAppInput{}, false
+	}
+
+	if fields := in.missingFields(); len(fields) > 0 {
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody(fields[0], "check "+strings.Join(fields, ", ")+": each is required"))
+
+		return GitHubAppInput{}, false
+	}
+
+	return in, true
+}
