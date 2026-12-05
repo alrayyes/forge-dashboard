@@ -29,25 +29,25 @@ func (c *Client) annotateUpToDateRule(ctx context.Context, prs []dashboard.PullR
 	}
 }
 
-// requiresUpToDate reads the classic branch protection's "strict" flag: nil
-// when it can't be read (no admin scope) or the branch has no classic rule,
-// since a ruleset may require it instead and nothing is guessed.
+// requiresUpToDate answers whether the base branch must be up to date to
+// merge, from classic branch protection's "strict" flag and from the
+// rulesets' required_status_checks rules (strict_required_status_checks_policy),
+// either one being enough. It is nil only when neither source could be read,
+// since nothing is guessed. A branch with no classic rule and no strict
+// ruleset reads false. Both reads are cached together per branch.
 func (c *Client) requiresUpToDate(ctx context.Context, owner, name, base string) *bool {
 	key := owner + "/" + name + "@" + base
 	if cached, ok := c.upToDate.Cached(key); ok {
 		return cached
 	}
-	path := fmt.Sprintf("/repos/%s/%s/branches/%s/protection/required_status_checks", owner, name, base)
-	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	prot, resp, err := c.restClient.Repositories.GetRequiredStatusChecks(ctx, owner, name, base)
+	classic := c.classicUpToDate(ctx, owner, name, base)
+	strict, rulesRead := c.rulesetUpToDate(ctx, owner, name, base)
 	var required *bool
 	switch {
-	case err == nil:
-		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
-		required = new(prot.Strict)
-	case errors.Is(err, ghsdk.ErrBranchNotProtected):
-	default:
-		slog.Debug("github branch protection unreadable, up-to-date rule stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
+	case (classic != nil && *classic) || strict:
+		required = new(true)
+	case classic != nil || rulesRead:
+		required = new(false)
 	}
 	if ctx.Err() != nil {
 		return nil
@@ -55,4 +55,45 @@ func (c *Client) requiresUpToDate(ctx context.Context, owner, name, base string)
 	c.upToDate.Store(key, required)
 
 	return required
+}
+
+// rulesetUpToDate reads the rules that apply to a branch and reports whether
+// a required_status_checks rule asks for it to be up to date, and whether the
+// read gave an answer at all.
+func (c *Client) rulesetUpToDate(ctx context.Context, owner, name, base string) (strict, read bool) {
+	path := fmt.Sprintf("/repos/%s/%s/rules/branches/%s", owner, name, base)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	rules, resp, err := c.restClient.Repositories.GetRulesForBranch(ctx, owner, name, base, nil)
+	if err != nil {
+		slog.Debug("github rulesets unreadable, up-to-date rule comes from branch protection alone", "repo", owner+"/"+name, "branch", base, "error", err)
+
+		return false, false
+	}
+	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+	for _, rule := range rules.RequiredStatusChecks {
+		if rule.Parameters.StrictRequiredStatusChecksPolicy {
+			return true, true
+		}
+	}
+
+	return false, true
+}
+
+// classicUpToDate reads the classic branch protection's "strict" flag: nil
+// when it can't be read (no admin scope) or the branch has no classic rule.
+func (c *Client) classicUpToDate(ctx context.Context, owner, name, base string) *bool {
+	path := fmt.Sprintf("/repos/%s/%s/branches/%s/protection/required_status_checks", owner, name, base)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	prot, resp, err := c.restClient.Repositories.GetRequiredStatusChecks(ctx, owner, name, base)
+	switch {
+	case err == nil:
+		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+
+		return new(prot.Strict)
+	case errors.Is(err, ghsdk.ErrBranchNotProtected):
+	default:
+		slog.Debug("github branch protection unreadable, up-to-date rule stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
+	}
+
+	return nil
 }
