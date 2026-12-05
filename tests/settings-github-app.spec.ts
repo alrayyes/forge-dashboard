@@ -221,3 +221,108 @@ for (const [width, scheme] of [
     await expectNoViolations(page);
   });
 }
+
+const missingPermissions = [
+  {
+    name: 'pull_requests',
+    required: 'write',
+    granted: 'read',
+    optional: false,
+  },
+  { name: 'checks', required: 'read', granted: 'none', optional: false },
+  { name: 'workflows', required: 'write', granted: 'none', optional: true },
+];
+
+for (const [width, scheme] of [
+  [390, 'light'],
+  [1280, 'dark'],
+] as const) {
+  test(`a webhook that was not set and missing permissions are explained, then retried, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const notSet = { ...saved, webhook: 'not_set', missingPermissions };
+    const put: string[] = [];
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/github/app',
+      (route) => {
+        if (route.request().method() === 'PUT') {
+          put.push(route.request().postData() ?? '');
+          return route.fulfill({
+            json: {
+              status: status({ app: { ...saved, webhook: 'set' } }),
+              signInRemoved: false,
+              revoked: null,
+            },
+          });
+        }
+        return route.fulfill({ json: status({ app: notSet }) });
+      },
+    );
+    await page.goto('/settings.html#connections');
+
+    const section = page.locator('.github-app');
+    await expect(
+      section.getByText('Pull requests: needs write access, has read access'),
+    ).toBeVisible();
+    await expect(
+      section.getByText('Checks: needs read access, has no access'),
+    ).toBeVisible();
+    // Optional permissions are not warned about.
+    await expect(section.getByText(/Workflows/)).toHaveCount(0);
+    await expect(
+      section.getByText(/The webhook could not be set/),
+    ).toBeVisible();
+    await expectNoViolations(page);
+
+    await section
+      .getByRole('button', { name: 'Try the webhook again' })
+      .click();
+    const box = section.getByRole('checkbox', {
+      name: 'Set up instant updates',
+    });
+    await expect(box).toBeChecked();
+    await expect(section.getByLabel('App ID')).toBeFocused();
+    await expectNoViolations(page);
+
+    await section.getByLabel('App ID').fill('42');
+    await section.getByLabel('Client ID').fill('Iv1.demo');
+    await section.getByLabel('Client secret').fill('shh');
+    await section
+      .getByLabel('Private key')
+      .fill(
+        '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----',
+      );
+    await section.getByRole('button', { name: 'Save GitHub App' }).click();
+    await expect(section.getByText(/Instant updates are on/)).toBeVisible();
+    expect(JSON.parse(put[0] ?? '{}')).toMatchObject({
+      appId: 42,
+      webhook: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await expectNoViolations(page);
+  });
+
+  test(`the webhook box on the by-hand form is off by default and disabled for a private address, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await answerApp(page, status({ app: null, publicAddress: false }));
+    await page.goto('/settings.html#connections');
+
+    const section = page.locator('.github-app');
+    const box = section.getByRole('checkbox', {
+      name: 'Set up instant updates',
+    });
+    await expect(box).toBeDisabled();
+    await expect(box).not.toBeChecked();
+    await expect(box).toHaveAccessibleDescription(/GitHub can't reach/);
+    await expectNoViolations(page);
+  });
+}
