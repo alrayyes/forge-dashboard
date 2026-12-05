@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
 import { factsOf } from './check-facts';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -84,15 +85,17 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests,
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests,
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');

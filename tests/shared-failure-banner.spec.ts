@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -23,13 +24,15 @@ test.describe('a shared local failure banner (#4977)', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [down('github'), down('forgejo')],
-            sharedFailure: { looksLocal: true, signals: ['timeout'] },
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [down('github'), down('forgejo')],
+              sharedFailure: { looksLocal: true, signals: ['timeout'] },
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         });
       },
     );

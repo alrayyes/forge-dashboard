@@ -7,6 +7,7 @@ import {
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
@@ -34,12 +35,14 @@ const PR = {
 };
 
 const snapshot = () =>
-  JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: [PR],
-    issues: [],
-  });
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: [PR],
+      issues: [],
+    }),
+  );
 
 // Counts the forced refreshes, which is how a row is read again.
 async function setup(page: Page) {

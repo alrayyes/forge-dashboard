@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -62,18 +63,20 @@ async function mockDashboard(page: Page, body: Record<string, unknown>) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: IDS.map((id) =>
-          unlabelled(id, { restBudget: rateLimit(5000, 10, inMinutes(30)) }),
-        ),
-        pullRequests: [],
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-        ...body,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: IDS.map((id) =>
+            unlabelled(id, { restBudget: rateLimit(5000, 10, inMinutes(30)) }),
+          ),
+          pullRequests: [],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+          ...body,
+        }),
+      ),
     }),
   );
 }

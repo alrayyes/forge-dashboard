@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { test } from './server-fixture';
 
 // The Repositories filter box gains Auto-update and Rebase bots (All, On, Off),
@@ -37,13 +38,15 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [],
-        pullRequests: [],
-        issues: [],
-        repos,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [],
+          pullRequests: [],
+          issues: [],
+          repos,
+        }),
+      ),
     }),
   );
   await page.goto('/settings.html#repositories');

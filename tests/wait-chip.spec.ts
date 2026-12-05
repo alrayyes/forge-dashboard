@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -40,12 +41,12 @@ const botPR = (author: string) =>
   makePR({ author, behind: true, mergeStatus: 'blocked' });
 
 function snapshot(pr: MockPR) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth(pr.forge as Forge)],
     pullRequests: [pr],
     issues: [],
-  };
+  });
 }
 
 function botRequest(phase: string, requestedAgoMs = 0) {
