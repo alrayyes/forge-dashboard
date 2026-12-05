@@ -1,6 +1,7 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
 actions-dialog-helper.spec.ts,1.349,4,3,A,,0.3
-activity-persistence.spec.ts,1.502,2,0,C,,1.5
+activity-cell.spec.ts,15.0,4,2,A,web/src/lib/features/rows/activity.test.ts,7.5
+activity-persistence.spec.ts,1.502,2,0,C,web/src/lib/features/rows/activity.test.ts,1.5
 address-open-focus.spec.ts,1.314,3,3,A,,0.0
 advisories-dialog-button-border.spec.ts,6.024,5,5,A,web/src/lib/advisories-dialog.test.ts,0.0
 advisories-dialog-cached-list.spec.ts,23.334,8,4,A,web/src/lib/advisories-dialog.test.ts,11.7
@@ -169,7 +170,7 @@ main-branches-clear-filters.spec.ts,8.038,9,6,A,,2.7
 main-branches-empty-400.spec.ts,10.546,3,3,A,,0.0
 main-branches-header-400.spec.ts,6.327,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,10.577,1,1,A,,0.0
-main-branches-page.spec.ts,27.529,41,19,C,,14.8
+main-branches-page.spec.ts,27.529,42,20,C,,14.4
 main-branches-refetch-on-flag.spec.ts,6.421,4,0,C,,6.4
 main-branches-server-copy.spec.ts,4.18,7,0,B,,4.2
 main-branches-stream.spec.ts,0.663,4,0,C,,0.7
