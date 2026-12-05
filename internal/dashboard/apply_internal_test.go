@@ -709,3 +709,37 @@ func TestApply_AClosedStackMemberIsNotCountedAsMerged(t *testing.T) {
 		}
 	}
 }
+
+// stackAfterBottomLeaves is the stack of the top pull request once the bottom
+// one has gone by fact and the children have moved to the base.
+func stackAfterBottomLeaves(t *testing.T, kind FactKind) *StackPosition {
+	t.Helper()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+
+	b, _ = apply(b, factArrived{fact: Fact{Kind: kind, Forge: ForgeGitHub, Repo: "o/a", Number: 1}, seq: 1}, applyNow)
+	b, _ = apply(b, repoRead{forge: ForgeGitHub, seq: 2, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			return pr.Stack
+		}
+	}
+	t.Fatal("pull request 3 is gone")
+
+	return nil
+}
+
+func TestApply_AMergedFactCountsInTheStackAndAClosedOneDoesNot(t *testing.T) {
+	t.Parallel()
+
+	merged := stackAfterBottomLeaves(t, FactPullRequestMerged)
+	closed := stackAfterBottomLeaves(t, FactPullRequestClosed)
+
+	require.NotNil(t, merged)
+	require.NotNil(t, closed)
+	assert.Equal(t, [2]int{1, 3}, [2]int{merged.Merged, merged.Total})
+	assert.Zero(t, closed.Merged)
+}
