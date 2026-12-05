@@ -25,8 +25,11 @@ You need:
   their organization.
 - A way to set environment variables and restart the dashboard. In Docker
   Compose that is the `environment:` list of the service, or a file named in `env_file`.
-- For the Settings way, `ENCRYPTION_KEY` set on the dashboard, because the board
-  stores the App's secrets encrypted with it. See [Configuration](configuration.md).
+- `ENCRYPTION_KEY` set on the dashboard. Every board needs it, and the Settings
+  way stores the App's secrets encrypted with it. Without one, Settings says
+  "This board can't keep an app's secrets, because it has no encryption key, so
+  it can't create or save a GitHub App. Set one in the server's configuration,
+  then reload this page." See [Configuration](configuration.md).
 
 Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 `https://dash.example.com`, with no trailing slash.
@@ -190,8 +193,9 @@ instead of failing on your first save. See [Errors](#errors).
 
 ## Connect and install
 
-1. Open the dashboard and sign in with your passkey. The setup page shows on
-   your first login only; after that, use **Settings, Connections**.
+1. Open the dashboard and sign in with your passkey. While nothing is linked,
+   every page sends you to the setup page; once something is, use **Settings,
+   Connections** as well.
 2. Authorize the App. On the first-login setup page, choose **Authorize with
    GitHub**. Under **Settings, Connections**, choose **Connect GitHub**. GitHub
    asks you to authorize the App. Approve it.
@@ -215,8 +219,9 @@ You can skip sign-in and paste an installation ID instead.
 1. Choose **Install App** on the App's own settings page and install it.
 2. Copy the number at the end of the address of the installation's settings page
    on GitHub.
-3. Paste it into **GitHub App installation ID** under **Settings, Connections**
-   (a separate field from the GitHub App card, below the token) and save. The
+3. Paste it into **GitHub App installation ID (optional, takes precedence over
+   the token above)** under **Settings, Connections** (a separate field from
+   the GitHub App card, below the token) and save. The
    field says "Not available" when the server has no App.
 
 This way holds one installation: saving another ID replaces it. For a second
