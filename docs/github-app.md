@@ -88,11 +88,13 @@ change until the owner accepts it on the installation's page. Until then the App
 has the old permissions, and a refused action says "Resource not accessible by
 integration".
 
-For an App saved in the board, Settings names each permission from this table
-that the App lacks, with the level it has. It reads the App's own permissions
-from GitHub (`GET /app`), so a change still waiting for the owner's acceptance
-on an installation doesn't show. Workflows and Dependabot alerts are optional
-and aren't warnings. An App from the server's variables isn't checked.
+For an App saved in the board, the answer from `GET /api/v1/connections/github/app`
+names each permission from this table that the App lacks, with the level it
+has. Settings doesn't show that list yet, so compare your App's permissions to
+the table yourself. The board reads the App's own permissions from GitHub
+(`GET /app`), so a change still waiting for the owner's acceptance on an
+installation doesn't show. Workflows and Dependabot alerts are optional and
+aren't warnings. An App from the server's variables isn't checked.
 
 ## Generate the secrets
 
@@ -459,7 +461,7 @@ Rotate one secret at a time and check the board after each.
 | "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
 | "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
 | "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
-| "Waiting for owner approval"                                                                                            | An organization owner has to approve the installation. Press **Check again** after.                             |
+| "Waiting for an organization owner to approve the install."                                                             | An organization owner has to approve the installation. Press **Check again** after.                             |
 | "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
 | "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
 | "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
