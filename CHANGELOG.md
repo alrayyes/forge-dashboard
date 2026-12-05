@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.0.1](https://github.com/alrayyes/forge-dashboard/compare/v14.0.0...v14.0.1) (2026-12-05)
+
+
+### Performance Improvements
+
+* **dashboard:** bound a class of pending facts in one pass ([#5947](https://github.com/alrayyes/forge-dashboard/issues/5947)) ([af7ce52](https://github.com/alrayyes/forge-dashboard/commit/af7ce52d3383fbe720cb031f27761a23cc684f42))
+
 ## [14.0.0](https://github.com/alrayyes/forge-dashboard/compare/v13.10.0...v14.0.0) (2026-12-05)
 
 
