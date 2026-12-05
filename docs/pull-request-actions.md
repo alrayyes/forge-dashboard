@@ -235,13 +235,16 @@ name says the list isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
 
-The check total is not always right. It is zero when the server couldn't read
-the whole list: on Forgejo when a later page of statuses fails or there are
-more pages than the server walks, on GitHub when the rollup is of an earlier
-commit than the head (a push still being processed), and on the unauthenticated
-fallback, which has no counts. On Forgejo it can also grow while a run goes, as
-jobs without a status yet show up. So the UI shows a count, such as "12 of 44
-checks done", and never a percentage or a progress bar.
+The check total is not always right. It can be zero or too small when the
+server couldn't read the whole list: on Forgejo when a page of statuses fails
+or there are more pages than the server walks (a job with no status yet is
+still counted, so the result can be a small partial count), on
+GitHub when the rollup is of an earlier commit than the head (a push still
+being processed), and on the unauthenticated fallback, which has no counts. It
+can also grow while a run goes, on both forges, as checks that didn't exist yet
+appear. Only Forgejo flags it, with `checksIncomplete`; GitHub's is always
+false. So the UI shows a count, such as "12 of 44 checks done", and never a
+percentage or a progress bar.
 
 A pull request whose workflow runs are held until someone approves them (the
 server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
