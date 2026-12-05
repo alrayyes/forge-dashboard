@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.3.1](https://github.com/alrayyes/forge-dashboard/compare/v14.3.0...v14.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **setup:** word the app_creation_failed and app_invalid_state errors ([9a629b0](https://github.com/alrayyes/forge-dashboard/commit/9a629b07bd2500096ec0e0801b63c1199b046d64)), closes [#5339](https://github.com/alrayyes/forge-dashboard/issues/5339)
+
 ## [14.3.0](https://github.com/alrayyes/forge-dashboard/compare/v14.2.1...v14.3.0) (2026-12-05)
 
 
