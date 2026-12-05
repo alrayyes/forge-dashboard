@@ -1,0 +1,129 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { test } from './server-fixture';
+
+// Creating the GitHub App from Settings -> Connections (#5342). Why no lower
+// layer proves it: the form is posted to another origin by the browser itself,
+// from inside the settings page's own form, under the app's real CSP. What the
+// form checks and every message is web/src/lib/features/connections/
+// create-app.test.ts and create-app.component.ts. GitHub is never contacted:
+// its address is answered here.
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
+const none = {
+  app: null,
+  canSave: true,
+  savedUnreadable: false,
+  publicAddress: true,
+  urls: { homepage: '', callback: '', setup: '' },
+};
+
+const manifest = { name: 'forge-board-1', public: false };
+
+async function answer(page: Page) {
+  const asked: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github/app',
+    (route) => route.fulfill({ json: none }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github/app/manifest',
+    (route) => {
+      asked.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: {
+          postUrl: 'https://github.com/settings/apps/new?state=abc',
+          manifest,
+          expiresAt: '2026-12-05T13:45:00Z',
+        },
+      });
+    },
+  );
+  return asked;
+}
+
+async function expectNoViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+}
+
+test('with no app the form posts the manifest to GitHub in the same tab', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  const asked = await answer(page);
+  let posted: { method: string; body: string | null } | null = null;
+  await page.route('https://github.com/**', (route) => {
+    posted = {
+      method: route.request().method(),
+      body: route.request().postData(),
+    };
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>GitHub</title><h1>Register new GitHub App</h1>',
+    });
+  });
+  await page.goto('/settings.html#connections');
+
+  const section = page.locator('.github-app');
+  await expect(
+    section.getByRole('button', { name: 'Create a GitHub App' }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+
+  // Enter in the field creates the app: it neither saves the page nor leaves.
+  await section.getByRole('radio', { name: 'An organization' }).check();
+  await section.getByRole('button', { name: 'Create a GitHub App' }).click();
+  await expect(section.getByRole('alert')).toContainText(
+    'Enter the organization',
+  );
+  await expectNoViolations(page);
+  expect(asked).toEqual([]);
+
+  await section.getByLabel('Organization name').fill('octo-demo');
+  await section.getByLabel('Organization name').press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Register new' }),
+  ).toBeVisible();
+
+  expect(asked).toEqual([
+    { owner: 'octo-demo', webhook: true, returnTo: 'settings' },
+  ]);
+  expect(posted).not.toBeNull();
+  const sent = posted as unknown as { method: string; body: string | null };
+  expect(sent.method).toBe('POST');
+  expect(new URLSearchParams(sent.body ?? '').get('manifest')).toBe(
+    JSON.stringify(manifest),
+  );
+});
+
+test('a way back from GitHub with each error says what to do and passes axe', async ({
+  page,
+}) => {
+  await answer(page);
+  let scanned = false;
+  for (const [code, words] of [
+    ['app_creation_failed', /nothing was saved/],
+    ['save_failed', /Delete the app on GitHub/],
+    ['apply_failed', /created and saved/],
+    ['invalid_state', /Start again/],
+  ] as const) {
+    await page.goto(`/settings.html?error=${code}&forge=github#connections`);
+    const section = page.locator('.github-app');
+    await expect(section.getByRole('alert')).toContainText(words);
+    // The sign-in's own catch-all line does not say the opposite beside it.
+    await expect(
+      page.getByText(/Something went wrong (and nothing|saving the link)/),
+    ).toHaveCount(0);
+    if (!scanned) {
+      await expectNoViolations(page);
+      scanned = true;
+    }
+  }
+});

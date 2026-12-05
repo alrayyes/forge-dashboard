@@ -29,6 +29,12 @@ describe('parseSignInReturn', () => {
     });
   });
 
+  test('a failed app creation is left to the app card, which says what to do', () => {
+    for (const code of ['app_creation_failed', 'apply_failed']) {
+      expect(parseSignInReturn(`?error=${code}&forge=github`).message).toBe('');
+    }
+  });
+
   test('unreadable installations are left to the card, which can check again', () => {
     expect(
       parseSignInReturn('?error=installations_unavailable&forge=github'),

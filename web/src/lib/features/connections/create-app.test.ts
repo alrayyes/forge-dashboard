@@ -59,7 +59,7 @@ test('the permissions asked for are listed in words', () => {
 
 describe('startManifest', () => {
   test('posts the choices and returns what to send to GitHub', async () => {
-    let seen: { url: string; body: unknown; method?: string } | null = null;
+    let seen: unknown = null;
     const result = await startManifest(
       { owner: ' octo-demo ', webhook: true },
       async (url, init) => {

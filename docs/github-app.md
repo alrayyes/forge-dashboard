@@ -290,6 +290,25 @@ don't fill in the form above. This follows
 It needs `ENCRYPTION_KEY` and `RP_ORIGIN`, and a browser session like the other
 routes.
 
+In Settings, **Connections**, with no app in effect, the GitHub App section
+offers **Create a GitHub App**. Choose **My account** or **An organization**
+(then give its name), decide on instant updates (on only when GitHub can reach
+the board, and the page says why when not), and press the button. The page
+sends your choices to the route below, then leaves for GitHub in the same tab.
+Confirm the name there and press **Create GitHub App** within one hour. If you
+come back with an error, the section says what happened:
+
+| Error                 | What it means                                            | What to do                                   |
+| --------------------- | -------------------------------------------------------- | -------------------------------------------- |
+| `app_creation_failed` | GitHub did not create the app. Nothing was saved.        | Start again.                                 |
+| `save_failed`         | GitHub made the app but the board holds nothing.         | Delete the app on GitHub, then start again.  |
+| `apply_failed`        | The app is saved and may already be in effect.           | Check which app Settings shows, then repeat. |
+| `invalid_state`       | The attempt expired, or was not started in this browser. | Start again.                                 |
+
+`webhook=not_set` on the way back means the app is saved without its webhook, so
+instant updates are off. Nothing else is affected. No secret passes through the
+page: the manifest holds addresses and permissions only.
+
 1. `POST /api/v1/connections/github/app/manifest` takes `webhook` (whether the
    App gets a webhook), and optionally `owner` (an organization's login; left
    out, the App belongs to your account) and `returnTo` (`setup` or

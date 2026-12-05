@@ -297,6 +297,7 @@
   "settings-field-buttons-inside.spec.ts": 70.579,
   "settings-field-errors.spec.ts": 1.48,
   "settings-github-app.spec.ts": 4.5,
+  "settings-github-app-create.spec.ts": 5,
   "settings-groups.spec.ts": 35.654,
   "settings-hint-size.spec.ts": 1.804,
   "settings-ignore-counts.spec.ts": 3.635,
