@@ -70,6 +70,29 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	return pickGitHubApp(server, saved, found), nil
 }
 
+// githubAppStarter is what startGitHubApp needs: the saved app, and the
+// reconcile of what is stored against the app picked.
+type githubAppStarter interface {
+	githubAppStore
+	githubAppReconciler
+}
+
+// startGitHubApp picks the app the board runs as and then reconciles what is
+// stored against it, in that order. main calls this one function, so a test
+// can fail when the reconcile is skipped or run against the wrong app.
+func startGitHubApp(ctx context.Context, store githubAppStarter, server githubAppIdentity) (githubAppIdentity, error) {
+	picked, err := loadGitHubApp(ctx, store, server)
+	if err != nil {
+		return githubAppIdentity{}, err
+	}
+
+	if err := reconcileGitHubApp(ctx, store, picked); err != nil {
+		return githubAppIdentity{}, err
+	}
+
+	return picked, nil
+}
+
 // githubAppReconciler is what reconcileGitHubApp asks the store to do.
 type githubAppReconciler interface {
 	ReconcileGitHubApp(ctx context.Context, appID int64) (settings.GitHubAppReconcile, error)
