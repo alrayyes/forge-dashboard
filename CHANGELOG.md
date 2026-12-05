@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.3.1](https://github.com/alrayyes/forge-dashboard/compare/v13.3.0...v13.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** count a repeated or late push once in the comparison record ([#5864](https://github.com/alrayyes/forge-dashboard/issues/5864)) ([184b4a1](https://github.com/alrayyes/forge-dashboard/commit/184b4a1b31c3bc5b8c3d6092fba4b2ef724cf4f6))
+
 ## [13.3.0](https://github.com/alrayyes/forge-dashboard/compare/v13.2.0...v13.3.0) (2026-12-05)
 
 
