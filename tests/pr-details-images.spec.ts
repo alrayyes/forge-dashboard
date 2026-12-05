@@ -661,7 +661,17 @@ for (const [width, height] of [
         v.nodes.length === 1 &&
         v.nodes[0].target.join(' ') === merge,
     );
-    expect(misread).toHaveLength(1);
+    // At 360px the status pill and the filer no longer share a line, the
+    // header grows, and axe can't tell what overlaps the button: it files the
+    // same misread under `incomplete` ("overlapped by another element")
+    // instead of `violations`. Either way it is that one node; any other
+    // finding still fails below.
+    const undecided = forced.incomplete.filter(
+      (v) =>
+        v.id === 'color-contrast' &&
+        v.nodes.some((n) => n.target.join(' ') === merge),
+    );
+    expect(misread.length + undecided.length).toBe(1);
     expect(forced.violations.filter((v) => !misread.includes(v))).toEqual([]);
     await expect
       .poll(async () => {
