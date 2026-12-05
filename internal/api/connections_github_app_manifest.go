@@ -229,6 +229,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 		app := settings.GitHubApp{
 			ID: created.ID, ClientID: created.ClientID, Slug: created.Slug, Name: created.Name, Owner: created.Owner,
 			ClientSecret: created.ClientSecret, PrivateKeyPEM: created.PrivateKeyPEM,
+			WebhookRequested: attempt.webhook,
 		}
 
 		hookSet := true

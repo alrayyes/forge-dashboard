@@ -284,6 +284,13 @@ the webhook secret; a different App ID removes the sign-in and installations as
 described above. The answer is the same as for `DELETE`: `signInRemoved` and
 `revoked`, with the status of the app now in effect.
 
+Send `webhook: true` and the board also points the app's webhook at itself,
+with the same secret the other webhooks use. This needs `RP_ORIGIN` to be an
+address GitHub can reach. If it isn't, or GitHub refuses, the app is still
+saved and in effect, and the status reports `webhook: "not_set"`. Send the same
+request again to retry, or set the webhook under the app's settings. Saving
+again without `webhook` keeps what the app has.
+
 A 500 means the change may already be applied: the app can be saved and in
 effect while a later step failed. Read `GET` to see, and send the same request
 again. A repeat is safe, but it may report `signInRemoved: false` and
