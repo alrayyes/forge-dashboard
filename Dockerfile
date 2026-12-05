@@ -82,9 +82,10 @@ EXPOSE 8080
 #
 # Resource note: a container's pids limit counts OS threads, and the
 # healthcheck is a second process that needs one more. A refresh from
-# six tabs peaks at about 20 threads, however many repos it covers, so a
-# limit of 64 leaves room. /readyz reports the live
-# `threads` and `goroutines`; alert on `threads` well before the limit (#902).
+# six tabs against a 20-repo stub peaked at 18 to 20 threads, the runtime and
+# SQLite baseline, and the code does not enforce that bound. A limit of 64 is
+# margin over what was measured. /readyz reports the live `threads` and
+# `goroutines`; alert on `threads` well before the limit (#902).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["/forge-dashboard", "healthcheck"]
 
