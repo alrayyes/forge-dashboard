@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The edge of a filter text field or dropdown is the part of it that
@@ -82,31 +84,33 @@ async function seed(page: Page, path: string) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github', { repoCount: 2 })],
-          pullRequests:
-            path === '/issues.html' ? [] : [pr(1, 'acme/a'), pr(2, 'acme/b')],
-          issues:
-            path === '/issues.html'
-              ? [pr(1, 'acme/a'), pr(2, 'acme/b')].map(
-                  ({ number, repo, title, url, author, createdAt }) => ({
-                    forge: 'github',
-                    repo,
-                    number,
-                    title,
-                    url,
-                    author,
-                    labels: [],
-                    createdAt,
-                    updatedAt: createdAt,
-                  }),
-                )
-              : [],
-          repos: [],
-          hiddenDrafts: 0,
-          firstRefreshDone: true,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github', { repoCount: 2 })],
+            pullRequests:
+              path === '/issues.html' ? [] : [pr(1, 'acme/a'), pr(2, 'acme/b')],
+            issues:
+              path === '/issues.html'
+                ? [pr(1, 'acme/a'), pr(2, 'acme/b')].map(
+                    ({ number, repo, title, url, author, createdAt }) => ({
+                      forge: 'github',
+                      repo,
+                      number,
+                      title,
+                      url,
+                      author,
+                      labels: [],
+                      createdAt,
+                      updatedAt: createdAt,
+                    }),
+                  )
+                : [],
+            repos: [],
+            hiddenDrafts: 0,
+            firstRefreshDone: true,
+          }),
+        ),
       }),
     );
     return;
@@ -117,52 +121,56 @@ async function seed(page: Page, path: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 0,
-          passed: 1,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 1,
-        },
-        branches: [
-          {
-            forge: 'github',
-            fullName: 'acme/a',
-            url: 'https://example.com/acme/a',
-            branch: 'main',
-            status: 'passed',
-            commit: {
-              sha: 'd98f3c2',
-              subject: 'fix: a change',
-              author: 'dev',
-              committedAt: new Date().toISOString(),
-            },
-            failingJobs: [],
-            finishedAt: new Date().toISOString(),
-            durationSeconds: 60,
-            runUrl: 'https://example.com/acme/a/actions/runs/1',
-            staleSince: null,
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 0,
+            passed: 1,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 1,
           },
-        ],
-      }),
+          branches: [
+            {
+              forge: 'github',
+              fullName: 'acme/a',
+              url: 'https://example.com/acme/a',
+              branch: 'main',
+              status: 'passed',
+              commit: {
+                sha: 'd98f3c2',
+                subject: 'fix: a change',
+                author: 'dev',
+                committedAt: new Date().toISOString(),
+              },
+              failingJobs: [],
+              finishedAt: new Date().toISOString(),
+              durationSeconds: 60,
+              runUrl: 'https://example.com/acme/a/actions/runs/1',
+              staleSince: null,
+            },
+          ],
+        }),
+      ),
     }),
   );
 }

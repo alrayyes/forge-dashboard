@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
@@ -66,20 +68,22 @@ async function openInsights(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: [
-          pr(1, 'github'),
-          pr(2, 'github'),
-          pr(3, 'forgejo'),
-          pr(4, 'forgejo'),
-        ],
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: [
+            pr(1, 'github'),
+            pr(2, 'github'),
+            pr(3, 'forgejo'),
+            pr(4, 'forgejo'),
+          ],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/insights.html');
@@ -92,19 +96,21 @@ async function openBranches(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 0,
-          passed: BRANCHES.length,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: BRANCHES.length,
-        },
-        branches: BRANCHES,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 0,
+            passed: BRANCHES.length,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: BRANCHES.length,
+          },
+          branches: BRANCHES,
+        }),
+      ),
     }),
   );
   await page.goto('/');

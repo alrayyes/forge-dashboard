@@ -1,4 +1,5 @@
 import { expect, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -49,14 +50,16 @@ test('the pull request page stays free of release pull requests after leaving Re
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date(Date.now() + polls * 1000).toISOString(),
-          readIntervalSeconds: 1,
-          forges: [forgeHealth('github')],
-          pullRequests: SNAPSHOT,
-          issues: [],
-          navCounts: navCountsFor(SNAPSHOT, 0),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date(Date.now() + polls * 1000).toISOString(),
+            readIntervalSeconds: 1,
+            forges: [forgeHealth('github')],
+            pullRequests: SNAPSHOT,
+            issues: [],
+            navCounts: navCountsFor(SNAPSHOT, 0),
+          }),
+        ),
       });
     },
   );

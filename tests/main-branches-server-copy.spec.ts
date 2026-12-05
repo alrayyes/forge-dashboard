@@ -1,6 +1,8 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { linkedSetupFacts } from './fixtures';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // #1620: the Branches filter (status, forge, search) follows the account like
@@ -45,11 +47,13 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: { failed: 2, passed: 2, running: 0, none: 0, total: 4 },
-        branches: BRANCHES,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: { failed: 2, passed: 2, running: 0, none: 0, total: 4 },
+          branches: BRANCHES,
+        }),
+      ),
     }),
   );
 }
@@ -192,12 +196,14 @@ test.describe('the Branches filter follows the account (#1620)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr(1), pr(2)],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr(1), pr(2)],
+            issues: [],
+          }),
+        ),
       }),
     );
     await other.goto('/pull-requests.html');

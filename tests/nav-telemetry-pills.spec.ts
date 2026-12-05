@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -38,22 +39,24 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        openIssueCount: 4,
-        repos: [],
-        hiddenDrafts: 0,
-        navCounts: {
-          pullRequests: counts.pullRequests ?? MIXED,
-          issues: { total: 4 },
-          releases: counts.releases ?? NONE,
-          bots: counts.bots ?? NONE,
-        },
-        mainBranchPage: mainBranchPageFor(3),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          openIssueCount: 4,
+          repos: [],
+          hiddenDrafts: 0,
+          navCounts: {
+            pullRequests: counts.pullRequests ?? MIXED,
+            issues: { total: 4 },
+            releases: counts.releases ?? NONE,
+            bots: counts.bots ?? NONE,
+          },
+          mainBranchPage: mainBranchPageFor(3),
+        }),
+      ),
     }),
   );
   await page.goto(path);

@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -46,14 +47,15 @@ function pr(number: number, over: Record<string, unknown> = {}) {
   };
 }
 
-const snapshot = (prs: Record<string, unknown>[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: prs,
-  issues: [],
-  repos: [],
-  hiddenDrafts: 0,
-});
+const snapshot = (prs: Record<string, unknown>[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: prs,
+    issues: [],
+    repos: [],
+    hiddenDrafts: 0,
+  });
 
 async function open(page: Page, prs: Record<string, unknown>[]) {
   await page.clock.install();

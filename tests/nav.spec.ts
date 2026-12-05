@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -92,26 +93,28 @@ test.describe('persistent top nav', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            pr(1, 'regular'),
-            pr(2, 'release'),
-            pr(3, 'dependency'),
-          ],
-          issues: [],
-          openIssueCount: 1,
-          // With counts, every name opens with its numbers (#1944), so the
-          // checks below must not lean on the name starting with the page.
-          navCounts: {
-            pullRequests: { total: 15, failed: 2, passed: 10, running: 3 },
-            issues: { total: 1 },
-            releases: { total: 1, failed: 0, passed: 1 },
-            bots: { total: 1, failed: 0, passed: 1 },
-          },
-          mainBranchPage: mainBranchPageFor(12, 3),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              pr(1, 'regular'),
+              pr(2, 'release'),
+              pr(3, 'dependency'),
+            ],
+            issues: [],
+            openIssueCount: 1,
+            // With counts, every name opens with its numbers (#1944), so the
+            // checks below must not lean on the name starting with the page.
+            navCounts: {
+              pullRequests: { total: 15, failed: 2, passed: 10, running: 3 },
+              issues: { total: 1 },
+              releases: { total: 1, failed: 0, passed: 1 },
+              bots: { total: 1, failed: 0, passed: 1 },
+            },
+            mainBranchPage: mainBranchPageFor(12, 3),
+          }),
+        ),
       }),
     );
   }

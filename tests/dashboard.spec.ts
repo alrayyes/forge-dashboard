@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   clearLabels,
@@ -143,19 +144,21 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              reachable: false,
-              repoCount: 0,
-              error: 'github: GET /user/repos: 401 Bad credentials',
-              errorKind: 'unauthorized',
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                reachable: false,
+                repoCount: 0,
+                error: 'github: GET /user/repos: 401 Bad credentials',
+                errorKind: 'unauthorized',
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
 
@@ -187,20 +190,22 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              reachable: false,
-              repoCount: 0,
-              error:
-                'github: GET /user/repos: API rate limit exceeded for user ID 511318. (resets 2026-09-14T14:00:00Z)',
-              errorKind: 'rate_limited',
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                reachable: false,
+                repoCount: 0,
+                error:
+                  'github: GET /user/repos: API rate limit exceeded for user ID 511318. (resets 2026-09-14T14:00:00Z)',
+                errorKind: 'rate_limited',
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
 
@@ -223,19 +228,21 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('forgejo', {
-              reachable: false,
-              repoCount: 0,
-              error: 'forgejo: GET /user/repos: unexpected EOF',
-              errorKind: 'unknown',
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('forgejo', {
+                reachable: false,
+                repoCount: 0,
+                error: 'forgejo: GET /user/repos: unexpected EOF',
+                errorKind: 'unknown',
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
 
@@ -255,17 +262,19 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              repoCount: 3,
-              restBudget: rateLimit(5000, 4922, resetsAt),
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                repoCount: 3,
+                restBudget: rateLimit(5000, 4922, resetsAt),
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
 
@@ -287,17 +296,19 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                restBudget: rateLimit(5000, 0, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  restBudget: rateLimit(5000, 0, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -333,18 +344,20 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                graphqlBudget: rateLimit(5000, 0, resetsAt),
-                restBudget: rateLimit(5000, 0, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  graphqlBudget: rateLimit(5000, 0, resetsAt),
+                  restBudget: rateLimit(5000, 0, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -363,17 +376,19 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                restBudget: rateLimit(5000, 0, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  restBudget: rateLimit(5000, 0, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -384,21 +399,23 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                restBudget: rateLimit(
-                  5000,
-                  5000,
-                  new Date(Date.now() + 3600 * 1000).toISOString(),
-                ),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  restBudget: rateLimit(
+                    5000,
+                    5000,
+                    new Date(Date.now() + 3600 * 1000).toISOString(),
+                  ),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.click('#force-refresh-button');
@@ -414,17 +431,19 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                graphqlBudget: rateLimit(5000, 40, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  graphqlBudget: rateLimit(5000, 40, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -445,17 +464,19 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                graphqlBudget: rateLimit(5000, 250, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  graphqlBudget: rateLimit(5000, 250, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -472,18 +493,20 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', {
-                repoCount: 3,
-                graphqlBudget: rateLimit(5000, 0, resetsAt),
-                restBudget: rateLimit(5000, 40, resetsAt),
-              }),
-            ],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', {
+                  repoCount: 3,
+                  graphqlBudget: rateLimit(5000, 0, resetsAt),
+                  restBudget: rateLimit(5000, 40, resetsAt),
+                }),
+              ],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
 
@@ -542,29 +565,31 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/forge-dashboard',
-              number: 233,
-              title:
-                'Wire Uptime Kuma down-alerts to auto-file Forgejo issues so an outage always leaves a ticket trail',
-              url: 'https://example.com/233',
-              author: 'claude',
-              labels: [
-                { name: 'blocked/needs-you', color: 'd93f0b' },
-                { name: 'kind/feature', color: 'a2eeef' },
-                { name: 'topic/infrastructure', color: '5319e7' },
-              ],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/forge-dashboard',
+                number: 233,
+                title:
+                  'Wire Uptime Kuma down-alerts to auto-file Forgejo issues so an outage always leaves a ticket trail',
+                url: 'https://example.com/233',
+                author: 'claude',
+                labels: [
+                  { name: 'blocked/needs-you', color: 'd93f0b' },
+                  { name: 'kind/feature', color: 'a2eeef' },
+                  { name: 'topic/infrastructure', color: '5319e7' },
+                ],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ),
       }),
     );
 
@@ -599,24 +624,26 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/an-unusually-long-repository-name-that-gets-truncated',
-              number: 233,
-              title: 'An issue',
-              url: 'https://example.com/233',
-              author: 'claude',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/an-unusually-long-repository-name-that-gets-truncated',
+                number: 233,
+                title: 'An issue',
+                url: 'https://example.com/233',
+                author: 'claude',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ),
       }),
     );
     await page.goto('/issues.html');
@@ -638,24 +665,26 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/backup-git-repos',
-              number: 212,
-              title: 'An issue',
-              url: 'https://example.com/212',
-              author: 'claude',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/backup-git-repos',
+                number: 212,
+                title: 'An issue',
+                url: 'https://example.com/212',
+                author: 'claude',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ),
       }),
     );
     await page.goto('/issues.html');
@@ -674,37 +703,39 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/forge-dashboard',
-              number: 1,
-              title: 'A GitHub PR',
-              url: 'https://example.com/1',
-              author: 'claude',
-              ci: 'success',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-            {
-              forge: 'forgejo',
-              repo: 'homelab/vps-docker',
-              number: 2,
-              title: 'A Forgejo PR',
-              url: 'https://example.com/2',
-              author: 'claude',
-              ci: 'success',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/forge-dashboard',
+                number: 1,
+                title: 'A GitHub PR',
+                url: 'https://example.com/1',
+                author: 'claude',
+                ci: 'success',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              {
+                forge: 'forgejo',
+                repo: 'homelab/vps-docker',
+                number: 2,
+                title: 'A Forgejo PR',
+                url: 'https://example.com/2',
+                author: 'claude',
+                ci: 'success',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     await landOnPullRequests(page);
@@ -725,37 +756,39 @@ test.describe('dashboard page', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [
-            {
-              forge: 'github',
-              repo: 'alrayyes/forge-dashboard',
-              number: 1,
-              title: 'A GitHub PR',
-              url: 'https://example.com/1',
-              author: 'claude',
-              ci: 'success',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-            {
-              forge: 'forgejo',
-              repo: 'homelab/vps-docker',
-              number: 2,
-              title: 'A Forgejo PR',
-              url: 'https://example.com/2',
-              author: 'claude',
-              ci: 'success',
-              labels: [],
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: [
+              {
+                forge: 'github',
+                repo: 'alrayyes/forge-dashboard',
+                number: 1,
+                title: 'A GitHub PR',
+                url: 'https://example.com/1',
+                author: 'claude',
+                ci: 'success',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              {
+                forge: 'forgejo',
+                repo: 'homelab/vps-docker',
+                number: 2,
+                title: 'A Forgejo PR',
+                url: 'https://example.com/2',
+                author: 'claude',
+                ci: 'success',
+                labels: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     await landOnPullRequests(page);
@@ -781,37 +814,39 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github'), forgeHealth('forgejo')],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A GitHub PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'forgejo',
-                repo: 'homelab/vps-docker',
-                number: 2,
-                title: 'A Forgejo PR',
-                url: 'https://example.com/2',
-                author: 'ryan',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github'), forgeHealth('forgejo')],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A GitHub PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'forgejo',
+                  repo: 'homelab/vps-docker',
+                  number: 2,
+                  title: 'A Forgejo PR',
+                  url: 'https://example.com/2',
+                  author: 'ryan',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -825,60 +860,62 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github'), forgeHealth('forgejo')],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A GitHub PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'failure',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'forgejo',
-                repo: 'homelab/vps-docker',
-                number: 2,
-                title: 'A Forgejo PR',
-                url: 'https://example.com/2',
-                author: 'ryan',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 3,
-                title: 'A GitHub issue',
-                url: 'https://example.com/3',
-                author: 'claude',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'forgejo',
-                repo: 'homelab/vps-docker',
-                number: 4,
-                title: 'A Forgejo issue',
-                url: 'https://example.com/4',
-                author: 'ryan',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github'), forgeHealth('forgejo')],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A GitHub PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'failure',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'forgejo',
+                  repo: 'homelab/vps-docker',
+                  number: 2,
+                  title: 'A Forgejo PR',
+                  url: 'https://example.com/2',
+                  author: 'ryan',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 3,
+                  title: 'A GitHub issue',
+                  url: 'https://example.com/3',
+                  author: 'claude',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'forgejo',
+                  repo: 'homelab/vps-docker',
+                  number: 4,
+                  title: 'A Forgejo issue',
+                  url: 'https://example.com/4',
+                  author: 'ryan',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ),
         }),
       );
       await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -1039,49 +1076,51 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/wiki',
-                number: 1,
-                title: 'Wiki PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'Dashboard PR one',
-                url: 'https://example.com/2',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 3,
-                title: 'Dashboard PR two',
-                url: 'https://example.com/3',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/wiki',
+                  number: 1,
+                  title: 'Wiki PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'Dashboard PR one',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 3,
+                  title: 'Dashboard PR two',
+                  url: 'https://example.com/3',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1142,49 +1181,51 @@ test.describe('dashboard page', () => {
           route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({
-              generatedAt: new Date().toISOString(),
-              forges: [forgeHealth('github'), forgeHealth('forgejo')],
-              pullRequests: [
-                {
-                  forge: 'github',
-                  repo: 'alrayyes/forge-dashboard',
-                  number: 1,
-                  title: 'A GitHub PR',
-                  url: 'https://example.com/1',
-                  author: 'claude',
-                  ci: 'success',
-                  labels: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-                {
-                  forge: 'forgejo',
-                  repo: 'homelab/vps-docker',
-                  number: 2,
-                  title: 'A Forgejo PR one',
-                  url: 'https://example.com/2',
-                  author: 'claude',
-                  ci: 'success',
-                  labels: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-                {
-                  forge: 'forgejo',
-                  repo: 'homelab/vps-docker',
-                  number: 3,
-                  title: 'A Forgejo PR two',
-                  url: 'https://example.com/3',
-                  author: 'claude',
-                  ci: 'success',
-                  labels: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-              ],
-              issues: [],
-            }),
+            body: JSON.stringify(
+              dashboardBody({
+                generatedAt: new Date().toISOString(),
+                forges: [forgeHealth('github'), forgeHealth('forgejo')],
+                pullRequests: [
+                  {
+                    forge: 'github',
+                    repo: 'alrayyes/forge-dashboard',
+                    number: 1,
+                    title: 'A GitHub PR',
+                    url: 'https://example.com/1',
+                    author: 'claude',
+                    ci: 'success',
+                    labels: [],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  },
+                  {
+                    forge: 'forgejo',
+                    repo: 'homelab/vps-docker',
+                    number: 2,
+                    title: 'A Forgejo PR one',
+                    url: 'https://example.com/2',
+                    author: 'claude',
+                    ci: 'success',
+                    labels: [],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  },
+                  {
+                    forge: 'forgejo',
+                    repo: 'homelab/vps-docker',
+                    number: 3,
+                    title: 'A Forgejo PR two',
+                    url: 'https://example.com/3',
+                    author: 'claude',
+                    ci: 'success',
+                    labels: [],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  },
+                ],
+                issues: [],
+              }),
+            ),
           }),
         );
         await page.goto('/pull-requests.html');
@@ -1235,37 +1276,39 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'One',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/wiki',
-                number: 2,
-                title: 'Two',
-                url: 'https://example.com/2',
-                author: 'ryan',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'One',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/wiki',
+                  number: 2,
+                  title: 'Two',
+                  url: 'https://example.com/2',
+                  author: 'ryan',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1330,52 +1373,54 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', { repoCount: 2 }),
-              forgeHealth('forgejo'),
-            ],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'shared/tools',
-                number: 1,
-                title: 'GitHub A',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [{ name: 'bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'forgejo',
-                repo: 'shared/tools',
-                number: 2,
-                title: 'Forgejo A',
-                url: 'https://example.com/2',
-                author: 'ryan',
-                ci: 'success',
-                labels: [{ name: 'enhancement', color: 'a2eeef' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/only-here',
-                number: 3,
-                title: 'GitHub only',
-                url: 'https://example.com/3',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', { repoCount: 2 }),
+                forgeHealth('forgejo'),
+              ],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'shared/tools',
+                  number: 1,
+                  title: 'GitHub A',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [{ name: 'bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'forgejo',
+                  repo: 'shared/tools',
+                  number: 2,
+                  title: 'Forgejo A',
+                  url: 'https://example.com/2',
+                  author: 'ryan',
+                  ci: 'success',
+                  labels: [{ name: 'enhancement', color: 'a2eeef' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/only-here',
+                  number: 3,
+                  title: 'GitHub only',
+                  url: 'https://example.com/3',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1592,20 +1637,22 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', { repoCount: 2 }),
-              forgeHealth('forgejo'),
-            ],
-            pullRequests: [
-              pr(1, 'github', 'shared/tools', 'claude'),
-              pr(2, 'forgejo', 'shared/tools', 'ryan'),
-              pr(3, 'github', 'alrayyes/only-here', 'claude'),
-              pr(4, 'forgejo', 'shared/tools', 'zed'),
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', { repoCount: 2 }),
+                forgeHealth('forgejo'),
+              ],
+              pullRequests: [
+                pr(1, 'github', 'shared/tools', 'claude'),
+                pr(2, 'forgejo', 'shared/tools', 'ryan'),
+                pr(3, 'github', 'alrayyes/only-here', 'claude'),
+                pr(4, 'forgejo', 'shared/tools', 'zed'),
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.reload();
@@ -1630,52 +1677,54 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [
-              forgeHealth('github', { repoCount: 2 }),
-              forgeHealth('forgejo'),
-            ],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'shared/tools',
-                number: 1,
-                title: 'GitHub A',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [{ name: 'bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'forgejo',
-                repo: 'shared/tools',
-                number: 2,
-                title: 'Forgejo A, reassigned',
-                url: 'https://example.com/2',
-                author: 'someone-else',
-                ci: 'success',
-                labels: [{ name: 'enhancement', color: 'a2eeef' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/only-here',
-                number: 3,
-                title: 'GitHub only',
-                url: 'https://example.com/3',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [
+                forgeHealth('github', { repoCount: 2 }),
+                forgeHealth('forgejo'),
+              ],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'shared/tools',
+                  number: 1,
+                  title: 'GitHub A',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [{ name: 'bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'forgejo',
+                  repo: 'shared/tools',
+                  number: 2,
+                  title: 'Forgejo A, reassigned',
+                  url: 'https://example.com/2',
+                  author: 'someone-else',
+                  ci: 'success',
+                  labels: [{ name: 'enhancement', color: 'a2eeef' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/only-here',
+                  number: 3,
+                  title: 'GitHub only',
+                  url: 'https://example.com/3',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.click('#force-refresh-button');
@@ -1692,37 +1741,39 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'team/one',
-                number: 1,
-                title: 'Passing PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [{ name: 'bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'team/two',
-                number: 2,
-                title: 'Failing PR',
-                url: 'https://example.com/2',
-                author: 'ryan',
-                ci: 'failure',
-                labels: [{ name: 'enhancement', color: 'a2eeef' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'team/one',
+                  number: 1,
+                  title: 'Passing PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [{ name: 'bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'team/two',
+                  number: 2,
+                  title: 'Failing PR',
+                  url: 'https://example.com/2',
+                  author: 'ryan',
+                  ci: 'failure',
+                  labels: [{ name: 'enhancement', color: 'a2eeef' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       // The describe's own mock has already loaded; this test needs the
@@ -1769,12 +1820,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [makePR(1), makePR(2)],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [makePR(1), makePR(2)],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1793,12 +1846,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: prs,
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: prs,
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1841,12 +1896,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: prs,
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: prs,
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1867,37 +1924,39 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A passing PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'A failing PR',
-                url: 'https://example.com/2',
-                author: 'claude',
-                ci: 'failure',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A passing PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'A failing PR',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  ci: 'failure',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -1967,12 +2026,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github'), forgeHealth('forgejo')],
-            pullRequests,
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github'), forgeHealth('forgejo')],
+              pullRequests,
+              issues: [],
+            }),
+          ),
         }),
       );
     }
@@ -2207,12 +2268,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.goto('/pull-requests.html');
@@ -2226,25 +2289,27 @@ test.describe('dashboard page', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A fresh PR',
-                url: 'https://example.com/1',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A fresh PR',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [],
+            }),
+          ),
         });
       });
 
@@ -2273,12 +2338,14 @@ test.describe('dashboard page', () => {
           status: 200,
           contentType: 'application/json',
           headers: { 'Retry-After': '2' },
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         });
       });
 
@@ -2345,35 +2412,37 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A bug report',
-                url: 'https://example.com/1',
-                author: 'claude',
-                labels: [{ name: 'kind/bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'A feature request',
-                url: 'https://example.com/2',
-                author: 'claude',
-                labels: [{ name: 'kind/feature', color: 'a2eeef' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A bug report',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  labels: [{ name: 'kind/bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'A feature request',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  labels: [{ name: 'kind/feature', color: 'a2eeef' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ),
         }),
       );
       await page.goto('/issues.html');
@@ -2433,60 +2502,62 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 3,
-                title: 'A PR fixing a bug',
-                url: 'https://example.com/3',
-                author: 'claude',
-                ci: 'success',
-                labels: [{ name: 'kind/bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 4,
-                title: 'An unrelated PR',
-                url: 'https://example.com/4',
-                author: 'claude',
-                ci: 'success',
-                labels: [],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            issues: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A bug report',
-                url: 'https://example.com/1',
-                author: 'claude',
-                labels: [{ name: 'kind/bug', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'A feature request',
-                url: 'https://example.com/2',
-                author: 'claude',
-                labels: [{ name: 'kind/feature', color: 'a2eeef' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 3,
+                  title: 'A PR fixing a bug',
+                  url: 'https://example.com/3',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [{ name: 'kind/bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 4,
+                  title: 'An unrelated PR',
+                  url: 'https://example.com/4',
+                  author: 'claude',
+                  ci: 'success',
+                  labels: [],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+              issues: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A bug report',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  labels: [{ name: 'kind/bug', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'A feature request',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  labels: [{ name: 'kind/feature', color: 'a2eeef' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ),
         }),
       );
       await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -2559,41 +2630,43 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'Many labels',
-                url: 'https://example.com/1',
-                author: 'claude',
-                labels: [
-                  { name: 'a', color: 'd73a4a' },
-                  { name: 'b', color: 'a2eeef' },
-                  { name: 'c', color: '7057ff' },
-                  { name: 'kind/buried', color: '008672' },
-                ],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              // A second row, so the filter bar is drawn (#3670).
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'Another issue',
-                url: 'https://example.com/2',
-                author: 'claude',
-                labels: [{ name: 'a', color: 'd73a4a' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'Many labels',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  labels: [
+                    { name: 'a', color: 'd73a4a' },
+                    { name: 'b', color: 'a2eeef' },
+                    { name: 'c', color: '7057ff' },
+                    { name: 'kind/buried', color: '008672' },
+                  ],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                // A second row, so the filter bar is drawn (#3670).
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'Another issue',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  labels: [{ name: 'a', color: 'd73a4a' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ),
         }),
       );
       await page.goto('/issues.html');
@@ -2621,35 +2694,37 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 1,
-                title: 'A dark-label issue',
-                url: 'https://example.com/1',
-                author: 'claude',
-                labels: [{ name: 'kind/bug', color: '5319e7' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-              {
-                forge: 'github',
-                repo: 'alrayyes/forge-dashboard',
-                number: 2,
-                title: 'A light-label issue',
-                url: 'https://example.com/2',
-                author: 'claude',
-                labels: [{ name: 'kind/docs', color: 'fef2c0' }],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 1,
+                  title: 'A dark-label issue',
+                  url: 'https://example.com/1',
+                  author: 'claude',
+                  labels: [{ name: 'kind/bug', color: '5319e7' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+                {
+                  forge: 'github',
+                  repo: 'alrayyes/forge-dashboard',
+                  number: 2,
+                  title: 'A light-label issue',
+                  url: 'https://example.com/2',
+                  author: 'claude',
+                  labels: [{ name: 'kind/docs', color: 'fef2c0' }],
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ),
         }),
       );
       await page.goto('/issues.html');
@@ -2707,12 +2782,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests,
-            issues,
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests,
+              issues,
+            }),
+          ),
         }),
       );
     }
@@ -2847,12 +2924,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [PR_ONE, PR_TWO],
-            issues: [DEPENDENCY_DASHBOARD_ISSUE],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [PR_ONE, PR_TWO],
+              issues: [DEPENDENCY_DASHBOARD_ISSUE],
+            }),
+          ),
         }),
       );
     }
@@ -2903,12 +2982,14 @@ test.describe('dashboard page', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [PR_ONE, PR_TWO, PR_THREE],
-            issues: [DEPENDENCY_DASHBOARD_ISSUE],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [PR_ONE, PR_TWO, PR_THREE],
+              issues: [DEPENDENCY_DASHBOARD_ISSUE],
+            }),
+          ),
         }),
       );
       await page.reload();
@@ -3150,12 +3231,14 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: now,
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: PRS,
-          issues: ISSUES,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: now,
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: PRS,
+            issues: ISSUES,
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -3380,16 +3463,18 @@ test.describe('repo group headers: host and sync status (#679)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: now,
-          forges: [
-            forgeHealth('github', { repoCount: 2 }),
-            forgeHealth('forgejo'),
-          ],
-          repos: REPOS,
-          pullRequests: PRS,
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: now,
+            forges: [
+              forgeHealth('github', { repoCount: 2 }),
+              forgeHealth('forgejo'),
+            ],
+            repos: REPOS,
+            pullRequests: PRS,
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -3498,14 +3583,21 @@ test.describe('time cells say what they are (#1109)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date(now).toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            { ...item, draft: false, ci: 'success', mergeStatus: 'mergeable' },
-          ],
-          issues: [{ ...item, number: 2 }],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date(now).toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              {
+                ...item,
+                draft: false,
+                ci: 'success',
+                mergeStatus: 'mergeable',
+              },
+            ],
+            issues: [{ ...item, number: 2 }],
+          }),
+        ),
       }),
     );
   });

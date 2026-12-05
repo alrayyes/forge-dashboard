@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -47,11 +48,13 @@ function standIn(page: Page, initial: Record<number, Hidden> = {}) {
   );
   const posts: { path: string; body: Record<string, unknown> }[] = [];
 
-  const dashboard = (includeHidden: boolean) => ({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: PRS.filter((p) => includeHidden || !hidden.has(p.number)).map(
-      (p) => {
+  const dashboard = (includeHidden: boolean) =>
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: PRS.filter(
+        (p) => includeHidden || !hidden.has(p.number),
+      ).map((p) => {
         const h = hidden.get(p.number);
         if (!h) return p;
         return {
@@ -59,11 +62,10 @@ function standIn(page: Page, initial: Record<number, Hidden> = {}) {
           hidden: true,
           ...(h.until ? { hiddenUntil: h.until } : {}),
         };
-      },
-    ),
-    issues: [],
-    hiddenPullRequests: hidden.size,
-  });
+      }),
+      issues: [],
+      hiddenPullRequests: hidden.size,
+    });
 
   const answer = (route: Route) => {
     const url = new URL(route.request().url());

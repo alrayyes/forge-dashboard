@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -90,14 +91,16 @@ async function open(page: Page, size = { width: 1280, height: 900 }) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: PRS,
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: PRS,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');
@@ -315,14 +318,16 @@ test.describe('two stacks under each other (#5737)', () => {
             route.fulfill({
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({
-                generatedAt: new Date().toISOString(),
-                forges: [forgeHealth('github')],
-                pullRequests: TWO,
-                issues: [],
-                repos: [],
-                hiddenDrafts: 0,
-              }),
+              body: JSON.stringify(
+                dashboardBody({
+                  generatedAt: new Date().toISOString(),
+                  forges: [forgeHealth('github')],
+                  pullRequests: TWO,
+                  issues: [],
+                  repos: [],
+                  hiddenDrafts: 0,
+                }),
+              ),
             }),
           );
           await page.goto('/pull-requests.html');

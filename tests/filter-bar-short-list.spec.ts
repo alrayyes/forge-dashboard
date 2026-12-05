@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -53,14 +54,16 @@ async function serve(
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: now.prs,
-        issues: now.issues,
-        openIssueCount: now.issues.length,
-        navCounts: navCountsFor(now.prs, now.issues.length),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: now.prs,
+          issues: now.issues,
+          openIssueCount: now.issues.length,
+          navCounts: navCountsFor(now.prs, now.issues.length),
+        }),
+      ),
     });
   };
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
@@ -306,14 +309,14 @@ for (const p of PAGES) {
     });
     const snap = (n: number) => {
       const { prs, issues } = data(p, n);
-      return {
+      return dashboardBody({
         generatedAt: new Date().toISOString(),
         forges: [forgeHealth('github')],
         pullRequests: prs,
         issues,
         openIssueCount: issues.length,
         navCounts: navCountsFor(prs, issues.length),
-      };
+      });
     };
     await page.route('**/api/v1/dashboard', (route: Route) =>
       route.fulfill({
@@ -363,14 +366,16 @@ for (const p of PAGES) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: prs,
-          issues,
-          openIssueCount: issues.length,
-          navCounts: navCountsFor(prs, issues.length),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: prs,
+            issues,
+            openIssueCount: issues.length,
+            navCounts: navCountsFor(prs, issues.length),
+          }),
+        ),
       });
     });
     await page.goto(p.path);

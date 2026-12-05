@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, togglePicks } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -40,14 +41,14 @@ const PRS = [
 ];
 
 function snapshot() {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github', { repoCount: 2 }), forgeHealth('forgejo')],
     pullRequests: PRS,
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 async function open(page: Page, size: { width: number; height: number }) {

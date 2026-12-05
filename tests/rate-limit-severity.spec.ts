@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -21,14 +22,16 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github', health)],
-        pullRequests: prs,
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github', health)],
+          pullRequests: prs,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');
@@ -110,22 +113,24 @@ test.describe('a low rate limit banner stays put while the count moves (#1791)',
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [
-            forgeHealth('github', {
-              restBudget: rateLimit(
-                5000,
-                state.exhausted ? 0 : state.remaining,
-                resetsAt,
-              ),
-            }),
-          ],
-          pullRequests: [],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [
+              forgeHealth('github', {
+                restBudget: rateLimit(
+                  5000,
+                  state.exhausted ? 0 : state.remaining,
+                  resetsAt,
+                ),
+              }),
+            ],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
       });
     });
     await page.goto('/pull-requests.html');

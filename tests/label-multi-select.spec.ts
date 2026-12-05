@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   clearLabels,
@@ -78,15 +79,17 @@ async function mock(page: Page, prs: Record<string, unknown>[] = PRS) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: NOW,
-        forges: [forgeHealth('github')],
-        pullRequests: prs,
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: NOW,
+          forges: [forgeHealth('github')],
+          pullRequests: prs,
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
