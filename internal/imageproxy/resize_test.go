@@ -75,7 +75,7 @@ func TestResize_ShrinksAPNGKeepingTheAspectRatio(t *testing.T) {
 
 func TestResize_ShrinksAJPEGAndStaysAJPEG(t *testing.T) {
 	t.Parallel()
-	src := encodeJPEG(t, noisy(1200, 900))
+	src := encodeJPEG(t, noisy(640, 480))
 
 	out, err := imageproxy.Resize(t.Context(), src, 320)
 
@@ -289,7 +289,7 @@ func withOrientation(t *testing.T, jpg imageproxy.Image, orientation uint16) ima
 
 func TestResize_ReturnsTheOriginalForARotatedJPEG(t *testing.T) {
 	t.Parallel()
-	plain := encodeJPEG(t, noisy(1200, 900))
+	plain := encodeJPEG(t, noisy(640, 480))
 
 	for _, o := range []uint16{2, 3, 6, 8} {
 		src := withOrientation(t, plain, o)
@@ -302,7 +302,7 @@ func TestResize_ReturnsTheOriginalForARotatedJPEG(t *testing.T) {
 
 func TestResize_ScalesAnUprightJPEGEvenWithAnEXIFTag(t *testing.T) {
 	t.Parallel()
-	src := withOrientation(t, encodeJPEG(t, noisy(1200, 900)), 1)
+	src := withOrientation(t, encodeJPEG(t, noisy(640, 480)), 1)
 
 	out, err := imageproxy.Resize(t.Context(), src, 320)
 
@@ -342,7 +342,7 @@ func segment(marker byte, body []byte) []byte {
 
 func TestResize_FindsTheOrientationBehindOtherMarkerSegments(t *testing.T) {
 	t.Parallel()
-	rotated := withOrientation(t, encodeJPEG(t, noisy(1200, 900)), 6)
+	rotated := withOrientation(t, encodeJPEG(t, noisy(640, 480)), 6)
 	jfif := segment(0xE0, []byte("JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"))
 	xmp := segment(0xE1, []byte("http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta/>"))
 
@@ -350,7 +350,7 @@ func TestResize_FindsTheOrientationBehindOtherMarkerSegments(t *testing.T) {
 		"after JFIF":       insertAfterSOI(rotated, jfif),
 		"after XMP":        insertAfterSOI(rotated, xmp),
 		"after both":       insertAfterSOI(insertAfterSOI(rotated, xmp), jfif),
-		"little endian II": insertAfterSOI(encodeJPEG(t, noisy(1200, 900)), littleEndianOrientation(8)),
+		"little endian II": insertAfterSOI(encodeJPEG(t, noisy(640, 480)), littleEndianOrientation(8)),
 	} {
 		out, err := imageproxy.Resize(t.Context(), src, 320)
 
@@ -458,19 +458,19 @@ func TestResize_EncodesAJPEGAtQuality85(t *testing.T) {
 	t.Parallel()
 	// A smooth picture with some texture, so the quality setting shows in the
 	// size. The expected bytes are the same scale and encode done here.
-	img := image.NewRGBA(image.Rect(0, 0, 1280, 960))
-	for y := range 960 {
-		for x := range 1280 {
+	img := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	for y := range 480 {
+		for x := range 640 {
 			img.Set(x, y, color.RGBA{uint8(x / 5), uint8(y / 4), uint8((x * y) >> 7 & 0xff), 255})
 		}
 	}
 	src := encodeJPEG(t, img)
-	ref := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	ref := image.NewRGBA(image.Rect(0, 0, 320, 240))
 	draw.CatmullRom.Scale(ref, ref.Bounds(), decodeJPEG(t, src), img.Bounds(), draw.Src, nil)
 	var want bytes.Buffer
 	require.NoError(t, jpeg.Encode(&want, ref, &jpeg.Options{Quality: 85}))
 
-	out, err := imageproxy.Resize(t.Context(), src, 640)
+	out, err := imageproxy.Resize(t.Context(), src, 320)
 
 	require.NoError(t, err)
 	assert.Equal(t, want.Bytes(), out.Data)
