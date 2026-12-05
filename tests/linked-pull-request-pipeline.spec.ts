@@ -154,7 +154,7 @@ test.describe('the pipeline on an issue row pill', () => {
     await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
   });
 
-  test('a cancelled, an all-skipped and an unknown pipeline keep their words', async ({
+  test('a cancelled and an all-skipped pipeline keep their words', async ({
     page,
   }) => {
     await mockBoard(page, [
@@ -170,12 +170,6 @@ test.describe('the pipeline on an issue row pill', () => {
           checks: { ...none, passed: 3, skipped: 3 },
         }),
       ]),
-      issue(3, [
-        linked(14, {
-          ci: 'unknown',
-          checks: { ...none, passed: 1, unknown: 2 },
-        }),
-      ]),
     ]);
     await page.goto('/issues.html');
 
@@ -184,10 +178,6 @@ test.describe('the pipeline on an issue row pill', () => {
       /^closes #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
     );
     await expect(pill(page, 2)).toHaveText('closes #13 Skipped');
-    await expect(pill(page, 3)).toHaveText('closes #14 unknown');
-    await expect(pill(page, 3)).toHaveAccessibleName(
-      'closes #14 unknown. 2 unknown, pull request, closes this issue',
-    );
   });
 
   test('keeps the plain pill when the pull request has no checks', async ({

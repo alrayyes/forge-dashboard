@@ -234,6 +234,20 @@ describe('ciPillModel', () => {
     expect(m.detail).toBe('4 passed, 9 cancelled');
   });
 
+  test('an unknown pipeline keeps its word, draws no fill and names its unknown checks', () => {
+    const m = ciPillModel({
+      cls: 'unknown',
+      glyph: 'unknown',
+      word: 'unknown',
+      counts: { passed: 1, running: 0, waiting: 0, failed: 0, unknown: 2 },
+    });
+
+    expect(m.word).toBe('unknown');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('2 unknown');
+  });
+
   test('awaiting approval shows the short word and keeps the full phrase in its name', () => {
     const m = ciPillModel({
       cls: 'pending',
