@@ -1,15 +1,19 @@
 package api_test
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func permissionsFixture(t *testing.T, verifier *fakeAppVerifier) (string, *http.Cookie) {
+func permissionsFixture(t *testing.T, verifier api.GitHubAppVerifier) (string, *http.Cookie) {
 	t.Helper()
 
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
@@ -65,4 +69,145 @@ func TestGitHubApp_WhenGitHubCannotBeAsked_PermissionsAreUnchecked(t *testing.T)
 
 	require.NotNil(t, got.App)
 	assert.Nil(t, got.App.MissingPermissions)
+}
+
+// hangingVerifier answers nothing until the context it is handed is done, like
+// a GitHub that never replies.
+type hangingVerifier struct{}
+
+func (hangingVerifier) Verify(ctx context.Context, _ int64, _ string) (api.GitHubAppIdentity, error) {
+	<-ctx.Done()
+
+	return api.GitHubAppIdentity{}, api.ErrGitHubAppUnreachable
+}
+
+func TestGitHubApp_WhenGitHubIsSlow_PermissionsAreUncheckedWithinTheBound(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie := permissionsFixture(t, hangingVerifier{})
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv+appURL, nil)
+	require.NoError(t, err)
+	req.AddCookie(cookie)
+
+	client := &http.Client{Timeout: 9 * time.Second}
+	started := time.Now()
+
+	resp, err := client.Do(req)
+	require.NoError(t, err, "the status read is answered, not held on GitHub")
+
+	defer func() { _ = resp.Body.Close() }()
+
+	var got api.GitHubAppStatus
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+	require.NotNil(t, got.App)
+	assert.Nil(t, got.App.MissingPermissions)
+	assert.Less(t, time.Since(started), 8*time.Second)
+}
+
+func TestGitHubApp_TheServersOwnApp_HasNoPermissionCheck(t *testing.T) {
+	t.Parallel()
+
+	// An app with no permissions at all would list every one as missing if it
+	// were checked.
+	srv, _, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(&fakeAppVerifier{}))
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+
+	got, raw := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	assert.Equal(t, "server", got.App.Source)
+	assert.Contains(t, raw, `"missingPermissions":null`)
+}
+
+func TestGitHubApp_Put_AnswersWithTheMissingPermissions(t *testing.T) {
+	t.Parallel()
+
+	verifier := &fakeAppVerifier{identity: enteredIdentity()}
+	runtime := &fakeAppRuntime{}
+	f := newSaveFixture(t, verifier, runtime)
+	runtime.store = f.store
+
+	resp := doJSON(t, http.MethodPut, f.srv+appURL, saveBody, f.cookie)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var got api.GitHubAppChange
+
+	require.NoError(t, json.Unmarshal([]byte(readAll(t, resp)), &got))
+	require.NotNil(t, got.Status.App)
+	assert.NotEmpty(t, got.Status.App.MissingPermissions, "an app granted nothing is told what it lacks")
+}
+
+func TestGitHubApp_Delete_AnswersWithTheServersAppUnchecked(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(&fakeAppVerifier{}))
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+
+	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	raw := readAll(t, resp)
+
+	var got api.GitHubAppChange
+
+	require.NoError(t, json.Unmarshal([]byte(raw), &got))
+	require.NotNil(t, got.Status.App)
+	assert.Equal(t, "server", got.Status.App.Source)
+	assert.Contains(t, raw, `"missingPermissions":null`)
+}
+
+func TestGitHubApp_AnAdminGrantSatisfiesReadAndWrite(t *testing.T) {
+	t.Parallel()
+
+	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
+		"contents": "admin", "issues": "admin", "pull_requests": "admin", "repository_hooks": "admin",
+		"actions": "admin", "workflows": "admin", "checks": "admin", "statuses": "admin",
+		"administration": "admin", "vulnerability_alerts": "admin", "metadata": "admin",
+	}}}
+	srv, cookie := permissionsFixture(t, verifier)
+
+	_, raw := getApp(t, srv, cookie)
+
+	assert.Contains(t, raw, `"missingPermissions":[]`)
+}
+
+func TestGitHubApp_WhenGitHubIsDownForSeveralReads_ThePermissionWarningIsLoggedOnce(t *testing.T) {
+	srv, cookie := permissionsFixture(t, &fakeAppVerifier{err: api.ErrGitHubAppUnreachable})
+
+	logs := logsOf(t, func() {
+		for range 3 {
+			getApp(t, srv, cookie)
+		}
+	})
+
+	assert.Equal(t, 1, strings.Count(logs, "could not read the app's permissions"))
+}
+
+func TestGitHubApp_WhenGitHubRecovers_ANewOutageWarnsAgain(t *testing.T) {
+	verifier := &fakeAppVerifier{err: api.ErrGitHubAppUnreachable}
+	srv, cookie := permissionsFixture(t, verifier)
+
+	logs := logsOf(t, func() {
+		getApp(t, srv, cookie)
+
+		verifier.mu.Lock()
+		verifier.err = nil
+		verifier.mu.Unlock()
+		getApp(t, srv, cookie)
+
+		verifier.mu.Lock()
+		verifier.err = api.ErrGitHubAppUnreachable
+		verifier.mu.Unlock()
+		getApp(t, srv, cookie)
+	})
+
+	assert.Equal(t, 2, strings.Count(logs, "could not read the app's permissions"))
 }
