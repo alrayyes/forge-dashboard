@@ -5,7 +5,13 @@ import path from 'node:path';
 // Guards where Lighthouse runs in ci.yml. Every assertion in lighthouserc.json
 // is `warn`, so a pull request run could never fail on it: the job runs on a
 // push to main, where `pages` publishes its report, and not on a pull request.
-type Job = { name?: string; needs?: string | string[]; if?: string };
+type Step = { uses?: string; with?: Record<string, string> };
+type Job = {
+  name?: string;
+  needs?: string | string[];
+  if?: string;
+  steps?: Step[];
+};
 const doc = Bun.YAML.parse(
   readFileSync(
     path.join(import.meta.dir, '..', '.github', 'workflows', 'ci.yml'),
@@ -13,7 +19,7 @@ const doc = Bun.YAML.parse(
   ),
 ) as {
   on: Record<string, unknown>;
-  jobs: Record<string, Job & { steps?: { with?: Record<string, string> }[] }>;
+  jobs: Record<string, Job>;
 };
 const rc = JSON.parse(
   readFileSync(path.join(import.meta.dir, '..', 'lighthouserc.json'), 'utf8'),
@@ -23,20 +29,17 @@ const needs = (job: Job): string[] =>
   Array.isArray(job.needs) ? job.needs : job.needs ? [job.needs] : [];
 
 describe('lighthouse job placement', () => {
-  test('runs only on a push, never on a pull request', () => {
-    expect(doc.jobs.lighthouse.if).toContain("github.event_name == 'push'");
-  });
-
-  test('still needs the e2e area filter', () => {
-    expect(doc.jobs.lighthouse.if).toContain(
-      "needs.changes.outputs.e2e == 'true'",
+  test('runs only on a push, never on a pull request, and keeps the e2e area filter', () => {
+    expect(doc.jobs.lighthouse.if).toBe(
+      "github.event_name == 'push' && needs.changes.outputs.e2e == 'true'",
     );
   });
 
   test('pages still waits for it and is main only', () => {
     expect(needs(doc.jobs.pages)).toContain('lighthouse');
-    expect(doc.jobs.pages.if).toContain("github.event_name == 'push'");
-    expect(doc.jobs.pages.if).toContain("github.ref == 'refs/heads/main'");
+    expect(doc.jobs.pages.if).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    );
   });
 
   test('pages downloads the report lighthouse uploads', () => {
@@ -59,11 +62,11 @@ describe('ci result', () => {
 
   test('waits for lighthouse and accepts it skipped', () => {
     expect(needs(result)).toContain('lighthouse');
-    const text = readFileSync(
-      path.join(import.meta.dir, '..', '.github', 'workflows', 'ci.yml'),
-      'utf8',
+    const allGreen = result.steps?.find((s) =>
+      s.uses?.startsWith('re-actors/alls-green@'),
     );
-    expect(text).toContain('allowed-skips: ${{ toJSON(needs) }}');
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: an Actions expression, not a template
+    expect(allGreen?.with?.['allowed-skips']).toBe('${{ toJSON(needs) }}');
   });
 });
 

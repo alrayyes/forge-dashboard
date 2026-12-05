@@ -7,8 +7,9 @@
 # CI-only, on purpose: `go build` (the pre-push test run compiles everything it
 # tests), `go test -race` (about three times slower than the plain run),
 # container-integration (needs Docker and several minutes), e2e and
-# Lighthouse, on main only (need a built image and a browser), the axe scan over the whole
-# Storybook catalog, its screenshots (on main) and every component test: the
+# Lighthouse, on main only (need a built image and a browser), the axe scan
+# over the whole Storybook catalog, its screenshots (on main) and every
+# component test: the
 # pre-push hook runs those two for the stories a push changed (docs/storybook.md).
 # Everything else CI runs has a hook above or below.
 
