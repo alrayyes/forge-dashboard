@@ -11,6 +11,8 @@ export type AppSource = 'saved' | 'server' | '';
 export type AppView = {
   // Never empty: the name, else the slug, else the App ID.
   name: string;
+  // The server gave a name or slug, so `name` is not just the App ID.
+  named: boolean;
   // '' when the server named a source this page does not know.
   source: AppSource;
   // '' when unknown, or when it is not an https link.
@@ -67,6 +69,7 @@ function appOf(raw: unknown): AppView | null {
   }
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
+    named: text(raw.name) !== '' || text(raw.slug) !== '',
     source,
     settingsUrl: httpsOnly(raw.settingsUrl),
     remove,
@@ -86,6 +89,13 @@ export function viewOf(body: unknown): CardView | null {
     canSave: body.canSave === true,
     publicAddress: body.publicAddress === true,
   };
+}
+
+// Whose rate-limit pool a hint speaks of: the app by name when the server
+// knows it, else "your GitHub App". Never the App ID, which is no name.
+export function appPossessive(view: CardView | null): string {
+  const app = view?.app;
+  return app?.named ? `${app.name}'s` : "your GitHub App's";
 }
 
 export type ReadResult =

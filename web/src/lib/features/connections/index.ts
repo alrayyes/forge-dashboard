@@ -7,6 +7,7 @@ export { default as ForgejoSignIn } from './ForgejoSignIn.svelte';
 export { default as GitHubAppCard } from './GitHubAppCard.svelte';
 export { default as GitHubConnection } from './GitHubConnection.svelte';
 export { default as GitHubSignIn } from './GitHubSignIn.svelte';
+export { appPossessive } from './github-app.js';
 export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
   forgetInstall,
