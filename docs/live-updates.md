@@ -177,6 +177,11 @@ can redraw only that:
   forge health, the counts, repositories, rate limits, queued actions or
   auto-merged pull requests.
 
+- A `restarting` event, once, when the server starts shutting down. It is the
+  last thing on the connection: the stream ends right after it. A page shows
+  "restarting" instead of a lost connection, then reconnects as usual. A client
+  that doesn't know the event can ignore it.
+
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
 lets in arrives as changed. The server compares each snapshot with what that

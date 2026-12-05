@@ -1236,6 +1236,10 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 		case <-ctx.Done():
 			return
 		case <-stopped:
+			// Say so before the connection closes, so the page shows
+			// "restarting" instead of a lost connection.
+			writeEvent(w, flusher, "event: restarting\n", []byte(`{"restarting":true}`))
+
 			return
 		case data := <-checkEvents:
 			if !writeEvent(w, flusher, "event: run\n", data) {

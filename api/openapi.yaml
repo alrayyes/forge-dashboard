@@ -3633,7 +3633,9 @@ paths:
             snapshot, identical in shape to GET /api/v1/dashboard's
             response body. A named `subject` event carries a
             `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
-            `RunEvent` instead.
+            `RunEvent` instead. A named `restarting` event carries a
+            `RestartingEvent`: the server is shutting down, it is sent once,
+            and the stream ends right after it.
           content:
             text/event-stream:
               schema:
@@ -3642,6 +3644,7 @@ paths:
                   - $ref: "#/components/schemas/SubjectEvent"
                   - $ref: "#/components/schemas/BoardFacts"
                   - $ref: "#/components/schemas/RunEvent"
+                  - $ref: "#/components/schemas/RestartingEvent"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -7018,6 +7021,19 @@ components:
           description: |
             List every subject again, including the ones already watched.
             A client sends it after an action that changes the jobs.
+
+    RestartingEvent:
+      description: |
+        The `data` of a `restarting` event on the dashboard stream. The
+        server sends it once to every open stream when it starts shutting
+        down, just before it closes the connection. A client that doesn't
+        know the event can ignore it.
+      type: object
+      required: [restarting]
+      properties:
+        restarting:
+          type: boolean
+          enum: [true]
 
     RunEvent:
       description: |
