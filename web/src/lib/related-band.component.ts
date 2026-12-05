@@ -42,6 +42,7 @@ const ticket = (
   number,
   url: `https://example.com/${REPO}/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
+  state: 'unknown',
   ...over,
 });
 

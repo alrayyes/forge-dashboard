@@ -1,5 +1,47 @@
 # Changelog
 
+## [12.8.0](https://github.com/alrayyes/forge-dashboard/compare/v12.7.0...v12.8.0) (2026-12-05)
+
+
+### Features
+
+* **api:** say whether each issue a pull request names is open or closed ([#5840](https://github.com/alrayyes/forge-dashboard/issues/5840)) ([3a4c187](https://github.com/alrayyes/forge-dashboard/commit/3a4c187083d2f213887a77be841b9e0cc1e76047))
+
+## [12.7.0](https://github.com/alrayyes/forge-dashboard/compare/v12.6.0...v12.7.0) (2026-12-05)
+
+
+### Features
+
+* **api:** save a GitHub App entered by hand, applied live ([#5843](https://github.com/alrayyes/forge-dashboard/issues/5843)) ([7982d9a](https://github.com/alrayyes/forge-dashboard/commit/7982d9adb124abdefd1fb19d770d60ca94a84568))
+
+## [12.6.0](https://github.com/alrayyes/forge-dashboard/compare/v12.5.0...v12.6.0) (2026-12-05)
+
+
+### Features
+
+* **web:** show a calm Updating banner when the stream says it is restarting ([#5833](https://github.com/alrayyes/forge-dashboard/issues/5833)) ([db47ae0](https://github.com/alrayyes/forge-dashboard/commit/db47ae02b1d00883888c64f2b7808aee7e4fff3c))
+
+## [12.5.0](https://github.com/alrayyes/forge-dashboard/compare/v12.4.0...v12.5.0) (2026-12-05)
+
+
+### Features
+
+* **web:** lock the rebase-bots switch from the forge's blocks ([#5836](https://github.com/alrayyes/forge-dashboard/issues/5836)) ([79afde2](https://github.com/alrayyes/forge-dashboard/commit/79afde2396c9b9317aa9a6d31e6831e61f15e480))
+
+## [12.4.0](https://github.com/alrayyes/forge-dashboard/compare/v12.3.0...v12.4.0) (2026-12-05)
+
+
+### Features
+
+* forget the old GitHub App's grants at start-up and record the app in use ([#5805](https://github.com/alrayyes/forge-dashboard/issues/5805)) ([bb0e179](https://github.com/alrayyes/forge-dashboard/commit/bb0e17928a64cdba37ea1bab6f00f3b846c67d97)), closes [#5340](https://github.com/alrayyes/forge-dashboard/issues/5340)
+
+## [12.3.0](https://github.com/alrayyes/forge-dashboard/compare/v12.2.0...v12.3.0) (2026-12-05)
+
+
+### Features
+
+* **api:** list a forge's blocks on its health ([#5825](https://github.com/alrayyes/forge-dashboard/issues/5825)) ([a4fc627](https://github.com/alrayyes/forge-dashboard/commit/a4fc627920c5da9772e0d27edf6a2413e1151db1)), closes [#5816](https://github.com/alrayyes/forge-dashboard/issues/5816)
+
 ## [12.2.0](https://github.com/alrayyes/forge-dashboard/compare/v12.1.0...v12.2.0) (2026-12-05)
 
 

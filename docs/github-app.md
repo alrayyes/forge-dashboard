@@ -6,9 +6,10 @@ from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
 You make the App on GitHub and give its identity to the server in environment
-variables. The dashboard doesn't create the App for you and has no screen for
-pasting its ID or key, so every step below that touches the App happens on
-GitHub or in the server's environment.
+variables. The dashboard doesn't create the App for you, so every step below
+that touches the App happens on GitHub or in the server's environment. An App
+you already have can also be saved through the API (see
+[Saving an app you already have](#saving-an-app-you-already-have)).
 
 ## Before you start
 
@@ -189,8 +190,10 @@ One app is in effect at a time:
 
 `GET /api/v1/connections/github/app` reports which one applies (`saved` or
 `server`) and, for a saved app, the server's app it would fall back to.
-`DELETE` on the same path removes the saved app, so the server's applies
-again. Both need a browser session; a personal API token is refused. The board
+`PUT` on the same path saves an app you already have, from its App ID, client
+ID, client secret and private key (the whole `.pem` text). `DELETE` removes
+the saved app, so the server's applies again. All three need a browser
+session; a personal API token is refused. The board
 applies a saved or removed app at once, with no restart: the next read,
 installation token and sign-in uses it, and nothing cached for the old app is
 used again. A refresh that was running when the app changed is dropped, so it
@@ -208,8 +211,53 @@ place and can be repeated. Changing only the secrets or the private key of
 the same app keeps the sign-in and the installations. Environment variables
 are still read only when the board starts.
 
+### At start-up
+
+The sign-in and installations belong to one App ID, which the board records
+every time it applies a change, in the same step. At start-up it compares that
+ID with the App now in effect. When `GITHUB_APP_ID` changed while a sign-in for
+another App is stored, the board forgets what the old App granted, the same as
+a live change, and keeps your personal access token, the per-repository
+choices, the webhook token and secret, and your passkeys. Nothing is deleted or
+uninstalled on GitHub.
+
+The old App's secret is gone by then, so the grant can't be revoked and the log
+says to do it by hand: under GitHub's **Settings, Applications, Authorized
+GitHub Apps**, revoke the old App.
+
+Two cases keep the sign-in. The first start after the board began recording the
+ID can't tell which App the sign-in belongs to, so it keeps it, records the ID
+and logs that it was kept unchecked. And with no App in effect, or a saved app
+that can't be opened with the current `ENCRYPTION_KEY`, the start changes
+nothing and never records "no app", so a key that is missing for now doesn't
+cost the sign-in.
+
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
-Without one, saving fails and the message says what to set.
+Without one, saving fails with a 409 and the message says what to set.
+
+### Saving an app you already have
+
+Before anything is stored, the board asks GitHub for the app the key signs for
+(`GET /app`) and takes the slug, name and owner from the answer. Nothing
+changes, and the answer names the field, when:
+
+- the private key isn't a key, or GitHub doesn't accept it for that App ID
+  (`privateKey`, 400);
+- the client ID isn't the one GitHub reports for the app (`clientId`, 400);
+- a field is missing (400);
+- GitHub can't be reached (502).
+
+GitHub can't check the client secret from here, so a wrong one shows up at
+sign-in, and the fix is to save the app again with the right one. Saving the
+same App ID with a new secret or key keeps the sign-in, the installations and
+the webhook secret; a different App ID removes the sign-in and installations as
+described above. The answer is the same as for `DELETE`: `signInRemoved` and
+`revoked`, with the status of the app now in effect.
+
+A 500 means the change may already be applied: the app can be saved and in
+effect while a later step failed. Read `GET` to see, and send the same request
+again. A repeat is safe, but it may report `signInRemoved: false` and
+`revoked: null`, since the first attempt already removed the sign-in.
 
 ### If the saved app can't be opened
 

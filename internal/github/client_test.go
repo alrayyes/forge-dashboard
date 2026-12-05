@@ -5043,8 +5043,8 @@ func TestFetch_MapsTheClosingIssueReferences(t *testing.T) {
 	node := pullRequestNode("CLEAN")
 	pr := node["pullRequests"].(map[string]any)["nodes"].([]map[string]any)[0]
 	pr["closingIssuesReferences"] = map[string]any{"nodes": []map[string]any{
-		{"number": 12, "url": "https://github.com/alrayyes/a/issues/12", "repository": map[string]any{"nameWithOwner": "alrayyes/a"}},
-		{"number": 3, "url": "https://github.com/alrayyes/other/issues/3", "repository": map[string]any{"nameWithOwner": "alrayyes/other"}},
+		{"number": 12, "url": "https://github.com/alrayyes/a/issues/12", "state": "OPEN", "repository": map[string]any{"nameWithOwner": "alrayyes/a"}},
+		{"number": 3, "url": "https://github.com/alrayyes/other/issues/3", "state": "CLOSED", "repository": map[string]any{"nameWithOwner": "alrayyes/other"}},
 	}}
 
 	var seenQuery string
@@ -5062,8 +5062,8 @@ func TestFetch_MapsTheClosingIssueReferences(t *testing.T) {
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, []dashboard.IssueRef{
-		{Repo: "alrayyes/a", Number: 12, URL: "https://github.com/alrayyes/a/issues/12"},
-		{Repo: "alrayyes/other", Number: 3, URL: "https://github.com/alrayyes/other/issues/3"},
+		{Repo: "alrayyes/a", Number: 12, URL: "https://github.com/alrayyes/a/issues/12", State: dashboard.IssueStateOpen},
+		{Repo: "alrayyes/other", Number: 3, URL: "https://github.com/alrayyes/other/issues/3", State: dashboard.IssueStateClosed},
 	}, result.PullRequests[0].ClosesIssues)
 	assert.Contains(t, seenQuery, "closingIssuesReferences")
 }

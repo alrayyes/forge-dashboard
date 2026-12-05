@@ -14,7 +14,7 @@ func TestStore_ForgetGitHubAppGrants_RemovesTheSignInAndInstallationsOnly(t *tes
 	t.Parallel()
 	store, db := bothForgesSaved(t)
 
-	require.NoError(t, store.ForgetGitHubAppGrants(t.Context()))
+	require.NoError(t, store.ForgetGitHubAppGrants(t.Context(), 0))
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
@@ -47,7 +47,7 @@ func TestStore_ForgetGitHubAppGrants_ForgetsTheGitHubClientIDAndStampsTheChange(
 	_, err = db.ExecContext(t.Context(), `UPDATE settings SET updated_at = '2000-01-01 00:00:00'`)
 	require.NoError(t, err)
 
-	require.NoError(t, store.ForgetGitHubAppGrants(t.Context()))
+	require.NoError(t, store.ForgetGitHubAppGrants(t.Context(), 0))
 
 	id, err := store.OAuthClientID(t.Context(), "github")
 	require.NoError(t, err)
@@ -67,7 +67,7 @@ func TestStore_DeleteGitHubAppAndGrants_RemovesBothTogether(t *testing.T) {
 	store, _ := bothForgesSaved(t)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), settings.GitHubApp{ID: 2, ClientID: "c2", ClientSecret: "s", PrivateKeyPEM: "k", Slug: "x", Name: "X", Owner: "o", WebhookSecret: "w"}))
 
-	require.NoError(t, store.DeleteGitHubAppAndGrants(t.Context()))
+	require.NoError(t, store.DeleteGitHubAppAndGrants(t.Context(), 0))
 
 	_, found, err := store.GitHubApp(t.Context())
 	require.NoError(t, err)

@@ -25,6 +25,7 @@ const gone: MentionedIssue = {
   number: 4,
   url: 'https://example.com/alrayyes/app/issues/4',
   pageUrl: '/issues.html?issue=github/alrayyes/app/4',
+  state: 'unknown',
   tracked: false,
 };
 
