@@ -78,7 +78,10 @@ each; their specs are written when the ticket starts.
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted. Left: show a tip from a push once the
       comparison record proves it reliable, and mark what a push doesn't state
-      doubtful.
+      doubtful. A repeated push, or one that follows the push just before the one
+      compared, is not compared again, so a delivery counts once. A push two
+      or more back is taken as new, and so is a branch made again at an
+      earlier commit.
 - [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
       #5249).
 
