@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.2.0](https://github.com/alrayyes/forge-dashboard/compare/v12.1.0...v12.2.0) (2026-12-05)
+
+
+### Features
+
+* **web:** show a rechecking cue on the CI pill ([#5821](https://github.com/alrayyes/forge-dashboard/issues/5821)) ([589a9b5](https://github.com/alrayyes/forge-dashboard/commit/589a9b5678002c2ac3cf3d1189e3d0b00a779c53))
+
 ## [12.1.0](https://github.com/alrayyes/forge-dashboard/compare/v12.0.0...v12.1.0) (2026-12-05)
 
 
