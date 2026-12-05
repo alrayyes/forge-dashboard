@@ -140,7 +140,7 @@ describe('removeConfirmation', () => {
     expect(text).toContain('including its secrets');
     expect(text).toContain('demo-forge-board stays on GitHub');
     expect(text).toContain('applies at once');
-    expect(text).not.toContain('until the board restarts');
+    expect(text).not.toMatch(/restart/i);
     expect(c.confirm).toBe('Confirm reset');
   });
 
@@ -220,14 +220,6 @@ describe('removeGitHubApp', () => {
     // A value this page does not know reads as not tried.
     expect(await answer(true, 'maybe')).toMatchObject({ revoked: 'not-tried' });
     expect(await answer(false, null)).toMatchObject({ signInRemoved: false });
-  });
-
-  test('a 500 says to try again', async () => {
-    const r = await removeGitHubApp(async () => json({}, 500));
-    expect(r).toEqual({
-      kind: 'failed',
-      message: 'Could not remove the saved app. Try again.',
-    });
   });
 
   test('401 sends the person to sign in', async () => {

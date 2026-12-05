@@ -188,7 +188,7 @@ export type Confirmation = {
 export type RemoveTarget = { name: string | null; fallback: string | null };
 
 export function removeConfirmation(app: RemoveTarget): Confirmation {
-  const applies = 'The change applies at once, with no restart.';
+  const applies = 'The change applies at once.';
   const stays = app.name
     ? `${app.name} stays on GitHub, installed. Delete it there if you no longer want it.`
     : 'The app stays on GitHub, installed. Delete it there if you no longer want it.';
