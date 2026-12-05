@@ -42,7 +42,7 @@ func TestReconcileGitHubApp_ASavedAppThatCannotBeOpenedChangesNothing(t *testing
 	assert.Empty(t, store.calls, "a key that is missing for now must not cost the sign-in")
 }
 
-func TestReconcileGitHubApp_AFailureStopsTheStartWithoutDetail(t *testing.T) {
+func TestReconcileGitHubApp_AFailureStopsTheStartAndKeepsTheCause(t *testing.T) {
 	t.Parallel()
 
 	store := &fakeReconciler{err: errors.New("disk full")}
