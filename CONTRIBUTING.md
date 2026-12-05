@@ -66,9 +66,10 @@ The pre-push hook runs in two steps. The quick lint and test jobs go first, in
 parallel. Then the three heavy ones run one at a time: the Storybook
 screenshots, the component tests and the image build. Side by side, and beside
 other pushes from the same machine, they starved each other into timeouts. A
-job with a file filter runs only when the push touches a matching file, so a
+job has a file filter and runs only when the push touches a matching file, so a
 docs-only push skips the Go tests, Go lint, Storybook, component tests and
-image build. `lefthook run pre-push --verbose` lists each skip. The filters
+image build, and a push of only images under `docs/design/` runs nothing at
+all. `lefthook run pre-push --verbose` lists each skip. The filters
 are each job's inputs (the Dockerfile's `COPY` sources, the `go:embed` targets,
 the build scripts), and `scripts/lefthook-globs.test.ts` fails when one drifts.
 A push that only edits `lefthook.yml` runs the Go tests, Storybook, the
