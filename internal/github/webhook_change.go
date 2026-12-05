@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -195,16 +196,63 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 // its issue, as a comment. It reports false for one that names no number: that
 // is fetched as before.
 func (p *webhookBody) addConversation(c *dashboard.RepoChange) bool {
+	var kind dashboard.FactKind
+	var number int
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
-		addNumbered(c, dashboard.FactReview, p.PullRequest.Number)
+		kind, number = dashboard.FactReview, p.PullRequest.Number
 	case p.Issue != nil && p.Issue.Number > 0 && p.Comment != nil:
-		addNumbered(c, dashboard.FactComment, p.Issue.Number)
+		kind, number = dashboard.FactComment, p.Issue.Number
 	default:
 		return false
 	}
+	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
+	p.state(&f)
+	c.Facts = append(c.Facts, f)
 
 	return true
+}
+
+// state adds to f what the body says of the review or comment being written:
+// a submitted review's verdict and time, and a new comment's time. An edit, a
+// deletion, a dismissal or a thread states nothing a row holds.
+func (p *webhookBody) state(f *dashboard.Fact) {
+	var review struct {
+		State       string `json:"state"`
+		SubmittedAt string `json:"submitted_at"`
+	}
+	var comment struct {
+		CreatedAt string `json:"created_at"`
+	}
+	switch {
+	case p.Review != nil && p.Action == "submitted":
+		if json.Unmarshal(p.Review, &review) != nil {
+			return
+		}
+		switch strings.ToLower(review.State) {
+		case "approved":
+			f.Verdict = dashboard.VerdictApproved
+		case "changes_requested":
+			f.Verdict = dashboard.VerdictChangesRequested
+		default:
+			return
+		}
+		f.At = unixOf(review.SubmittedAt)
+	case p.Comment != nil && p.Action == "created":
+		if json.Unmarshal(p.Comment, &comment) == nil {
+			f.At = unixOf(comment.CreatedAt)
+		}
+	}
+}
+
+// unixOf is the Unix second of an RFC 3339 time, or 0 for any other text.
+func unixOf(s string) int64 {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return 0
+	}
+
+	return t.Unix()
 }
 
 // pullRequestKind is what an action did to a pull request, empty for one

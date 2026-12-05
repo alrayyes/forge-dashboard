@@ -14,22 +14,22 @@ import (
 const maxComparedPushes = 1000
 
 // rememberCompared keeps p, the newest per branch.
-func (b *board) rememberCompared(p pendingPush) {
+func (b *board) rememberCompared(p pendingFact) {
 	f := p.fact
-	kept := slices.DeleteFunc(slices.Clone(b.compared), func(o pendingPush) bool {
+	kept := slices.DeleteFunc(slices.Clone(b.compared), func(o pendingFact) bool {
 		return o.fact.Forge == f.Forge && o.fact.Repo == f.Repo && o.fact.Branch == f.Branch
 	})
 	if len(kept) >= maxComparedPushes {
 		kept = kept[len(kept)-maxComparedPushes+1:]
 	}
-	b.compared = slices.Concat(kept, []pendingPush{p})
+	b.compared = slices.Concat(kept, []pendingFact{p})
 }
 
 // alreadyCompared says whether f is a push that was compared, or one the
 // compared push of its branch followed.
 func (b *board) alreadyCompared(f Fact, at time.Time) bool {
-	return slices.ContainsFunc(b.compared, func(o pendingPush) bool {
-		return at.Sub(o.at) < pushLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo && o.fact.Branch == f.Branch &&
+	return slices.ContainsFunc(b.compared, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo && o.fact.Branch == f.Branch &&
 			(o.fact == f || sameCommit(o.fact.Previous, f.Commit))
 	})
 }
