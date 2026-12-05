@@ -137,7 +137,11 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // another repository's, so neither is compared.
 func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
 	f := p.fact
-	if f.Kind != FactPush {
+	switch f.Kind {
+	case FactPush:
+	case FactRelease:
+		return p.compareRelease(mains)
+	default:
 		return p.compareConversation(prs)
 	}
 	var out []Comparison
@@ -189,7 +193,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
