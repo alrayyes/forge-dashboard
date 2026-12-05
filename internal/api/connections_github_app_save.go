@@ -45,6 +45,8 @@ type GitHubAppInput struct {
 	ClientID     string `json:"clientId"`
 	ClientSecret string `json:"clientSecret"`
 	PrivateKey   string `json:"privateKey"`
+	// Webhook asks the board to point the App's webhook at itself.
+	Webhook bool `json:"webhook"`
 }
 
 const (
@@ -165,9 +167,44 @@ func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity 
 
 	if prev, found, err := deps.SettingsStore.GitHubApp(ctx); err == nil && found && prev.ID == in.AppID {
 		next.WebhookSecret = prev.WebhookSecret
+		next.WebhookRequested = prev.WebhookRequested
+	}
+
+	if in.Webhook {
+		next.WebhookRequested = true
+		next.WebhookSecret = ""
+
+		if secret, ok := setHandWebhook(ctx, deps, next); ok {
+			next.WebhookSecret = secret
+		}
 	}
 
 	return deps.SettingsStore.SaveGitHubApp(ctx, next) //nolint:wrapcheck // the caller logs it
+}
+
+// setHandWebhook points the app's webhook at this board with the board's own
+// secret, so deliveries verify like every other forge's. It answers the secret
+// and true when GitHub took it. A board GitHub can't reach is not asked.
+func setHandWebhook(ctx context.Context, deps Deps, app settings.GitHubApp) (string, bool) {
+	origin := strings.TrimSuffix(deps.PublicOrigin, "/")
+	if deps.GitHubAppCreator == nil || !publicAddress(origin) {
+		return "", false
+	}
+
+	token, secret, err := deps.SettingsStore.EnsureWebhookCredentials(ctx)
+	if err != nil {
+		slog.Error("github app: could not read the webhook credentials", "error", err)
+
+		return "", false
+	}
+
+	if err := deps.GitHubAppCreator.SetHookConfig(ctx, app.ID, app.PrivateKeyPEM, origin+githubWebhookPathStart+token, secret); err != nil {
+		slog.Warn("github app: could not set the webhook address on the app")
+
+		return "", false
+	}
+
+	return secret, true
 }
 
 // canSaveGitHubApp says whether this server can store secrets and check an
