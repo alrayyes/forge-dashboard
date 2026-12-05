@@ -81,3 +81,31 @@ func TestReconcileGitHubApp_WhenNothingHappened_LogsNothing(t *testing.T) {
 
 	assert.Empty(t, logged.String())
 }
+
+type fakeStartStore struct {
+	fakeAppStore
+	fakeReconciler
+}
+
+func TestStartGitHubApp_ReconcilesAgainstTheAppItLoaded(t *testing.T) {
+	t.Parallel()
+
+	store := &fakeStartStore{app: settings.GitHubApp{ID: 42}, found: true}
+
+	got, err := startGitHubApp(t.Context(), store, githubAppIdentity{ID: 7})
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(42), got.ID, "the saved app wins over the server's")
+	assert.Equal(t, []int64{42}, store.calls, "the start reconciles against the app it loaded, not the server's")
+}
+
+func TestStartGitHubApp_ALoadFailureReconcilesNothing(t *testing.T) {
+	t.Parallel()
+
+	store := &fakeStartStore{fakeAppStore: fakeAppStore{err: errors.New("disk full")}}
+
+	_, err := startGitHubApp(t.Context(), store, githubAppIdentity{ID: 7})
+
+	require.Error(t, err)
+	assert.Empty(t, store.calls)
+}
