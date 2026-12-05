@@ -7854,9 +7854,6 @@ components:
         - pullRequestPathSegment
         - label
         - brandMark
-        - imageHosts
-        - avatarHosts
-        - signedAttachmentPrefix
         - badgeTone
       properties:
         autoMergeManager:
@@ -7945,30 +7942,6 @@ components:
             slug it doesn't know. Null when the forge has no known mark. It is
             a different fact from the forge's name, so a client keys its logo
             by this value, not by the forge's id or `label`.
-        imageHosts:
-          type: array
-          items:
-            type: string
-          description: >-
-            The fixed public hosts an image embedded in the forge's text may
-            come from, each matched by its exact name, over https on the default
-            port. Empty means the forge's own saved instance. See
-            `GET /api/v1/images`.
-        avatarHosts:
-          type: array
-          items:
-            type: string
-          description: >-
-            Further fixed hosts that only avatars and repository logos load
-            from. Empty when they live on the forge's own instance.
-        signedAttachmentPrefix:
-          type: string
-          description: >-
-            The address prefix of an attachment the forge serves only at a
-            signed link found in the item's rendered body, such as
-            `https://github.com/user-attachments/`. Empty when the forge has no
-            such links. Passing `fullName` with the item then lets the server
-            find the signed link.
         badgeTone:
           type: string
           enum: [slate, orange, none, unknown]
