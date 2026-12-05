@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.4.0](https://github.com/alrayyes/forge-dashboard/compare/v12.3.0...v12.4.0) (2026-12-05)
+
+
+### Features
+
+* forget the old GitHub App's grants at start-up and record the app in use ([#5805](https://github.com/alrayyes/forge-dashboard/issues/5805)) ([bb0e179](https://github.com/alrayyes/forge-dashboard/commit/bb0e17928a64cdba37ea1bab6f00f3b846c67d97)), closes [#5340](https://github.com/alrayyes/forge-dashboard/issues/5340)
+
 ## [12.3.0](https://github.com/alrayyes/forge-dashboard/compare/v12.2.0...v12.3.0) (2026-12-05)
 
 
