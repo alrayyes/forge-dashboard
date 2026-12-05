@@ -14,6 +14,11 @@ import (
 // redirect. It matches how long GitHub keeps the temporary code.
 const manifestStateTTL = time.Hour
 
+// manifestMaxPending bounds the states held at once. A signed-in owner starts
+// them, so the bound only guards memory against a loop: past it the oldest is
+// dropped, and its owner starts again.
+const manifestMaxPending = 32
+
 // manifestAttempt is what the board remembers about one started creation. It
 // lives on the server only: nothing in the callback's query says where to go
 // back to or whether the webhook was asked for.
@@ -22,6 +27,7 @@ type manifestAttempt struct {
 	to      oauth.ReturnTo
 	webhook bool
 	expires time.Time
+	seq     uint64
 }
 
 // manifestStates holds the pending creations in memory. A state is random,
@@ -32,6 +38,7 @@ type manifestStates struct {
 
 	mu      sync.Mutex
 	pending map[string]manifestAttempt
+	seq     uint64
 }
 
 func newManifestStates(now func() time.Time) *manifestStates {
@@ -56,8 +63,13 @@ func (m *manifestStates) begin(sessionToken string, to oauth.ReturnTo, webhook b
 		}
 	}
 
+	for len(m.pending) >= manifestMaxPending {
+		m.dropOldest()
+	}
+
+	m.seq++
 	expires := now.Add(manifestStateTTL)
-	m.pending[state] = manifestAttempt{session: sha256.Sum256([]byte(sessionToken)), to: to, webhook: webhook, expires: expires}
+	m.pending[state] = manifestAttempt{session: sha256.Sum256([]byte(sessionToken)), to: to, webhook: webhook, expires: expires, seq: m.seq}
 
 	return state, expires
 }
@@ -100,4 +112,20 @@ func (m *manifestStates) take(sessionToken, state string) (manifestAttempt, bool
 	delete(m.pending, key)
 
 	return found, true
+}
+
+// dropOldest forgets the pending state begun first. The caller holds the lock.
+func (m *manifestStates) dropOldest() {
+	var (
+		oldest string
+		first  uint64
+	)
+
+	for key, a := range m.pending {
+		if oldest == "" || a.seq < first {
+			oldest, first = key, a.seq
+		}
+	}
+
+	delete(m.pending, oldest)
 }

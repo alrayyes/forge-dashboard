@@ -1305,7 +1305,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/GitHubAppManifestStart"
         "400":
-          description: The body isn't JSON, `owner` isn't a GitHub login, or `returnTo` isn't one of `SignInReturnTo`.
+          description: The body isn't JSON, `webhook` is missing, `owner` isn't a GitHub login, or `returnTo` isn't one of `SignInReturnTo`.
           content:
             application/json:
               schema:
@@ -1329,7 +1329,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The webhook address could not be prepared.
+          description: The webhook address could not be prepared, or this server was built without a way to create a GitHub App.
           content:
             application/json:
               schema:
@@ -1363,13 +1363,18 @@ paths:
         goes to `/setup`, a `settings` one to `/settings.html#connections`.
         A state that is missing, unknown, used, expired or another session's
         goes to `/setup?error=invalid_state`, and the app is not touched. Any
-        other failure (GitHub refuses the code with 404 or 422, cannot be
-        reached, or the app could not be stored) stores nothing and goes to the
-        page the attempt started from with `error=app_creation_failed`
-        (`error=save_failed` when the exchange worked but the app could not be
-        stored), and for `settings` also `forge=github`. When the person
-        leaves GitHub without creating the app this endpoint is never called,
-        so nothing changes.
+        other failure stores nothing and goes to the page the attempt started
+        from with `error=app_creation_failed` (GitHub refuses the code with
+        404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+        worked but the app could not be stored; it exists on GitHub only, so
+        delete it there and start again). `error=apply_failed` is different:
+        the app is stored and may already be in effect, so check
+        `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+        `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+        on GitHub in that case. For `settings` every error also carries
+        `forge=github`. When the person leaves GitHub without creating the app
+        this endpoint is never called, so nothing changes. A session that
+        expires mid-flow answers 401 here, and the person starts again.
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -5784,7 +5789,9 @@ components:
         Why a sign-in or an install came back with something not stored, as the
         `error` query of the redirect to `/setup`, or to `/settings.html` for a
         sign-in started there. Nothing was stored, except that a sign-in ending
-        in `installations_unavailable` did link the account. A client treats a
+        in `installations_unavailable` did link the account, and one ending in
+        `apply_failed` (from creating the GitHub App) did store the app, which
+        may already be in effect. A client treats a
         value it doesn't know as a generic failure.
       x-extensible-enum:
         - access_denied
@@ -5796,6 +5803,7 @@ components:
         - installation_unverified
         - installations_unavailable
         - app_creation_failed
+        - apply_failed
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]

@@ -302,12 +302,21 @@ If saving fails after GitHub created the App (`error=save_failed`), the App
 exists on GitHub but the board holds nothing. The code works once, so delete
 that App under its GitHub settings and start again.
 
-The webhook is on only when you ask for it and `RP_ORIGIN` is a public HTTPS
-address. Then the manifest points it at the board's own webhook address, and
-after creating the App the board sets the same secret the other webhooks use
-(`PATCH /app/hook/config`, signed as the App), so its deliveries verify. If
-that step fails the App is still saved and in effect, and the redirect adds
-`webhook=not_set`: set the webhook under the App's settings, or leave it off.
+`error=apply_failed` is the other way round: the App is saved, and it may
+already be in effect. Don't delete it. Check the App's status in Settings, and
+if it isn't in use, save it again from there or restart the board.
+
+If your session ends partway, GitHub's redirect lands on a sign-in and the
+board stores nothing. Sign in and start again.
+
+The webhook is on only when you ask for it and `RP_ORIGIN` is an address
+GitHub can reach: not localhost, a loopback, private or link-local address, or
+a name with no dot. The board doesn't check the scheme. Then the manifest
+points it at the board's own webhook address, and after creating the App the
+board sets the same secret the other webhooks use (`PATCH /app/hook/config`,
+signed as the App), so its deliveries verify. If that step fails the App
+is still saved and in effect, and the redirect adds `webhook=not_set`: set
+the webhook under the App's settings, or leave it off.
 
 ### If the saved app can't be opened
 

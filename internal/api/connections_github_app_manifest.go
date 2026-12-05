@@ -245,7 +245,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		if _, err := ApplyGitHubApp(ctx, deps); err != nil {
 			slog.Error("github app: saved, but applying it failed", "error", err)
-			redirectSignInError(w, r, attempt.to, githubForge, setupErrSaveFailed)
+			redirectSignInError(w, r, attempt.to, githubForge, setupErrApplyFailed)
 
 			return
 		}

@@ -78,6 +78,7 @@ type manifestFixture struct {
 	srv       string
 	cookie    *http.Cookie
 	store     *settingspkg.Store
+	db        *sql.DB
 	authStore *authpkg.Store
 	creator   *fakeAppCreator
 	runtime   *fakeAppRuntime
@@ -112,7 +113,7 @@ func newManifestFixture(t *testing.T, origin string) manifestFixture {
 	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 333, ClientID: "Iv1.made", Slug: "made-app"}}
 	clock := &manifestClock{now: time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)}
 
-	srv, _, authStore, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
+	srv, _, authStore, store, db, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.GitHubAppRuntime = runtime
 		d.GitHubAppCreator = creator
 		d.PublicOrigin = origin
@@ -120,7 +121,7 @@ func newManifestFixture(t *testing.T, origin string) manifestFixture {
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	return manifestFixture{srv: srv.URL, cookie: cookie, store: store, authStore: authStore, creator: creator, runtime: runtime, clock: clock}
+	return manifestFixture{srv: srv.URL, cookie: cookie, db: db, store: store, authStore: authStore, creator: creator, runtime: runtime, clock: clock}
 }
 
 type startedManifest struct {
