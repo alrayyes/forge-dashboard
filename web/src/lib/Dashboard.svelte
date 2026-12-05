@@ -686,6 +686,9 @@
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   let errorBanner = $state.raw<BannerError | null>(null);
+  // The calm banner the server's restarting event put up (#5739), if it is up.
+  let restartingBanner: BannerError | null = null;
+  const RESTARTING_MESSAGE = "Updating. Back in a moment.";
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
@@ -756,7 +759,23 @@
         // No answer means no flag: show the real state, not a skeleton that
         // would never end.
         settleFirstRefresh();
+        // The server said it is restarting: its calm banner stays, a failed
+        // read is what a restart looks like.
+        if (restartingBanner !== null && errorBanner === restartingBanner)
+          return;
         showError(dashboardReadFailureMessage(err, timedOut), retry);
+      },
+      restarting: (on) => {
+        if (on) {
+          restartingBanner = { message: RESTARTING_MESSAGE, calm: true };
+          errorBanner = restartingBanner;
+          drawNow();
+        } else if (errorBanner === restartingBanner) {
+          restartingBanner = null;
+          clearError();
+        } else {
+          restartingBanner = null;
+        }
       },
       sessionExpired: () => {
         window.location.href = "/login.html";
