@@ -283,6 +283,7 @@ const (
 func closingIssues(pr dashboard.PullRequest) []closingIssue {
 	out := make([]closingIssue, 0, len(pr.ClosesIssues))
 	for _, ref := range pr.ClosesIssues {
+		ref.State = stateOrUnknown(ref.State)
 		out = append(out, closingIssue{
 			IssueRef: ref,
 			PageURL:  dashboard.IssuePageURL(pr.Forge, ref.Repo, ref.Number),
@@ -291,6 +292,16 @@ func closingIssues(pr dashboard.PullRequest) []closingIssue {
 	}
 
 	return out
+}
+
+// stateOrUnknown names a state nobody read as unknown, so the field is always
+// set and unknown is never mistaken for open or closed.
+func stateOrUnknown(s dashboard.IssueState) dashboard.IssueState {
+	if s == "" {
+		return dashboard.IssueStateUnknown
+	}
+
+	return s
 }
 
 // mentionedIssue is one issue or pull request a pull request mentions without
@@ -317,6 +328,7 @@ func referencedIssues(pr dashboard.PullRequest) []mentionedIssue {
 func withRelation(pr dashboard.PullRequest, refs []dashboard.IssueRef, relation string) []mentionedIssue {
 	out := make([]mentionedIssue, 0, len(refs))
 	for _, ref := range refs {
+		ref.State = stateOrUnknown(ref.State)
 		link := closingIssue{
 			IssueRef: ref,
 			PageURL:  dashboard.IssuePageURL(pr.Forge, ref.Repo, ref.Number),
@@ -1236,6 +1248,10 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 		case <-ctx.Done():
 			return
 		case <-stopped:
+			// Say so before the connection closes, so the page shows
+			// "restarting" instead of a lost connection.
+			writeEvent(w, flusher, "event: restarting\n", []byte(`{"restarting":true}`))
+
 			return
 		case data := <-checkEvents:
 			if !writeEvent(w, flusher, "event: run\n", data) {

@@ -16,7 +16,7 @@
   import { firstRefresh } from "./first-refresh.svelte.js";
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
-  import { dependabotBlockedReason } from "./forge-lock.js";
+  import { dependabotBlockedForForge } from "./forge-lock.js";
   import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
@@ -53,7 +53,6 @@
   } from "./repositories.js";
 
   type Repo = Schema<"RepoStatus">;
-  type ForgeHealthEntry = Schema<"ForgeHealth">;
 
   // The three scopes POST /api/v1/repos/ignore takes.
   type IgnoreScope = "prs" | "issues" | "both";
@@ -72,7 +71,10 @@
     `${repo.forge}:${repo.fullName}`;
 
   let repos = $state<Repo[]>([]);
-  let forges = $state<ForgeHealthEntry[]>([]);
+  // The pull requests, for the Dependabot block their actions carry.
+  let forges = $state<
+    { forge: string; blocks?: { code: string; message?: string }[] }[]
+  >([]);
   let loaded = $state(false);
   let originProblem = $state("");
   // Until the first read has an answer worth drawing, the list must not say
@@ -345,16 +347,17 @@
     if (state === "pending") return;
     untrack(() => {
       repos = (data?.repos as Repo[]) || [];
-      forges = (data?.forges as ForgeHealthEntry[]) || [];
+      forges = (data?.forges as typeof forges) || [];
       originProblem = data?.webhookOriginProblem ?? "";
       loaded = true;
     });
   });
 
   // Dependabot ignores a GitHub App, so the switch can't work on a repo whose
-  // forge has no personal access token. The server says so per forge.
+  // forge has no personal access token. The server lists it under `blocks` on
+  // that forge's entry, so it holds with no Dependabot pull request on the board.
   function rebaseBotsLock(repo: Repo): string | null {
-    return dependabotBlockedReason(forges, repo.forge)
+    return dependabotBlockedForForge(forges, repo.forge) !== undefined
       ? appConnectionCopy(repo.forge).dependabotNeedsToken
       : null;
   }

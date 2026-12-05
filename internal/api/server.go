@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/netip"
@@ -129,6 +130,14 @@ type Deps struct {
 	// ever compares by path.
 	PublicOrigin string
 
+	// GitHubAppRuntime is the GitHub App the running board acts as, which a
+	// saved or removed App changes with no restart (#5337). Nil means the App
+	// never changes while running, and the GitHubApp* fields below stand.
+	GitHubAppRuntime GitHubAppRuntime
+	// GitHubAppVerifier asks GitHub who an App entered by hand is, before it
+	// is saved.
+	GitHubAppVerifier GitHubAppVerifier
+
 	// GitHubAppConfigured is whether this deployment has a GitHub App set
 	// up at all (#620) — server-wide GITHUB_APP_ID/
 	// GITHUB_APP_PRIVATE_KEY_BASE64, read once at startup, never a
@@ -159,6 +168,100 @@ type Deps struct {
 	// in the *http.Request context that dies the moment that handler
 	// returns.
 	AppContext context.Context
+}
+
+// GitHubAppInUse is the App the running board reads and signs in with.
+type GitHubAppInUse struct {
+	// Configured is whether there is an App at all.
+	Configured bool
+	// Source is "saved", "server" or "" for none.
+	Source   string
+	ID       int64
+	ClientID string
+	Slug     string
+	// Server is the App the server's variables describe, saved one or not.
+	Server ServerGitHubApp
+}
+
+// GitHubAppApplied is what making a changed App take effect did besides
+// switching to it.
+type GitHubAppApplied struct {
+	// SignInRemoved is true when the App ID changed, so the linked sign-in and
+	// the installations, which belong to the old App, were removed.
+	SignInRemoved bool
+	// Revoked is whether GitHub confirmed revoking the old grant; nil when
+	// there was none to revoke.
+	Revoked *bool
+}
+
+// GitHubAppRuntime is the board's live GitHub App.
+type GitHubAppRuntime interface {
+	// Current is the App in use now.
+	Current() GitHubAppInUse
+	// Apply reads the saved App and the server's variables again and switches
+	// reads, installation tokens and sign-ins to the App they pick. It leaves
+	// everything as it was on an error.
+	Apply(ctx context.Context) (GitHubAppApplied, error)
+	// Remove deletes the saved App and switches to the server's, or none. A
+	// different App ends the sign-in and installations in the same
+	// transaction. Removing nothing succeeds, so a failure can be retried.
+	Remove(ctx context.Context) (GitHubAppApplied, error)
+}
+
+// githubAppInUse is the App in use now: the runtime's, or the one the start-up
+// fields describe when nothing changes it.
+func (d Deps) githubAppInUse() GitHubAppInUse {
+	if d.GitHubAppRuntime != nil {
+		return d.GitHubAppRuntime.Current()
+	}
+
+	return GitHubAppInUse{
+		Configured: d.GitHubAppConfigured, Source: d.GitHubAppSource, ID: d.GitHubAppID,
+		ClientID: d.GitHubAppClientID, Slug: d.GitHubAppSlug, Server: d.GitHubServerApp,
+	}
+}
+
+// ApplyGitHubApp makes a changed GitHub App take effect with no restart: the
+// runtime switches to it, then the sources are rebuilt so the next read uses it.
+// A caller that saved or removed an App calls it once the store holds the change.
+func ApplyGitHubApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
+	if deps.GitHubAppRuntime == nil {
+		return GitHubAppApplied{}, nil
+	}
+
+	applied, err := deps.GitHubAppRuntime.Apply(ctx)
+	if err != nil {
+		return GitHubAppApplied{}, fmt.Errorf("apply the GitHub App: %w", err)
+	}
+
+	if err := rebuildSources(ctx, deps); err != nil {
+		return applied, fmt.Errorf("rebuild the sources: %w", err)
+	}
+
+	return applied, nil
+}
+
+// RemoveGitHubApp deletes the saved GitHub App and switches the running board
+// to what is left. Without a runtime it only deletes.
+func RemoveGitHubApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
+	if deps.GitHubAppRuntime == nil {
+		if err := deps.SettingsStore.DeleteGitHubApp(ctx); err != nil {
+			return GitHubAppApplied{}, fmt.Errorf("delete the GitHub App: %w", err)
+		}
+
+		return GitHubAppApplied{}, nil
+	}
+
+	applied, err := deps.GitHubAppRuntime.Remove(ctx)
+	if err != nil {
+		return GitHubAppApplied{}, fmt.Errorf("remove the GitHub App: %w", err)
+	}
+
+	if err := rebuildSources(ctx, deps); err != nil {
+		return applied, fmt.Errorf("rebuild the sources: %w", err)
+	}
+
+	return applied, nil
 }
 
 // ServerGitHubApp is the GitHub App the server's variables describe. A zero ID
@@ -226,6 +329,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))

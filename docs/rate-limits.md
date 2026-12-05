@@ -522,6 +522,7 @@ a new read can't skip the question of whether it can be conditional.
 
 | File                                       | Calls | Reads                                                                                                                                                                                                                                                                                                                                                         | Conditional                       |
 | ------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `internal/github/app_identity.go`          | 1     | The app itself (`GET /app`), signed with its private key, once per save of a GitHub App entered by hand                                                                                                                                                                                                                                                       | No, a user action                 |
 | `internal/github/cancel_run.go`            | 3     | The queued and the running workflow runs of a commit, then the jobs of each, only while a check is running, and the completed runs, only when a finished job names a run not yet known                                                                                                                                                                        | Yes                               |
 | `internal/github/client.go`                | 21    | Hooks, repository, pull requests, files, issues, commits, check runs, statuses, runs, branch protection and rules, jobs, and installation and user repository lists                                                                                                                                                                                           | Yes, all but the job log download |
 | `internal/github/commit_statuses.go`       | 1     | The commit statuses of a commit, for the checks list                                                                                                                                                                                                                                                                                                          | Yes                               |
@@ -685,7 +686,7 @@ A few things to know when you read the numbers:
   `forges` on `GET /api/v1/dashboard`. Each entry has a `rateLimits` list (one
   item per budget, `graphql` or `rest`); the GraphQL item has a `pollCost`,
   either `known` with `points` or `unknown`, which is not zero. The older
-  `rateLimitGraphQL` and `rateLimitREST` fields stay, deprecated.
+  `rateLimitGraphQL` and `rateLimitREST` fields are gone.
 
 ## Baseline: what each kind of refresh costs today
 

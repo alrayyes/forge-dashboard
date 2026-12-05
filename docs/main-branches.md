@@ -522,12 +522,14 @@ queued note stays, with the reason after it on the same line. A failure line
 from an outage or a spent rate limit is dropped when the lock comes, since it
 is stale once the forge is back; a refusal (a missing permission, say) is kept,
 and still shows after the button returns. A Forgejo older than version 17 has
-no rerun route either, so its panel draws no button and says so. With several
-hosts of one forge kind, the button is held back only when every one of them
-would refuse it, because a row names its forge kind and not its host. The
-response carries each forge's health in `forges`, the same entries the
-dashboard serves. A branch with nothing left to rerun answers "no failed job to
-rerun on this branch" with a 409.
+no rerun route either. A branch row carries no allowed actions to say so, so the
+button shows until it is clicked: the 409 answers with the code
+`rerun_unsupported` and a plain sentence, and the panel then shows the sentence
+and draws no button. With several hosts of one forge kind, the up-front lock
+holds only when every one of them would refuse it, because a row names its
+forge kind and not its host. The response carries each forge's health in
+`forges`, the same entries the dashboard serves. A branch with nothing left to
+rerun answers "no failed job to rerun on this branch" with a 409.
 
 The pipeline panel of a running row offers `Cancel run: <workflow>` for each
 workflow run with a queued or running job, or a queued Forgejo run that has no

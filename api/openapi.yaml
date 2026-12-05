@@ -1055,9 +1055,12 @@ paths:
         leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
         server has no app either.
 
-        `app.active` is whether the running board reads with that app. An app
-        saved after the board started applies at the next start, so it reads
-        `false` until then; `source` alone doesn't say it is in use.
+        `app.active` is whether the running board reads with that app. A saved
+        or removed app applies at once, with no restart: the reads, installation
+        tokens and sign-ins after the change use the app now in effect, and
+        nothing cached for the old one is used again. `active` is `false` for
+        an app that is not in effect, such as a saved app whose secrets could
+        not be opened.
 
         A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
         or another one than the key it was saved with) is not an error here:
@@ -1111,10 +1114,19 @@ paths:
         app if there are none. With no saved app it changes nothing and
         answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 
-        The answer is `GitHubAppChange`. `signInRemoved` and `revoked` stay
-        `false` and `null` here: the linked sign-in and the installations are
-        not touched by this call yet. The running board keeps reading with the
-        app it started with until it restarts.
+        The answer is `GitHubAppChange`, and the app it reports is in effect
+        already: no restart. When the app's ID changes (the server's app is a
+        different one, or there is none), or the saved app could not be read,
+        the linked GitHub sign-in and the installations belonged to the old
+        app and are removed together with it, in one step. `signInRemoved` is
+        `true` when a sign-in was linked and is now gone. `revoked` says
+        whether GitHub confirmed revoking the sign-in's grant (`false` when it
+        refused or could not be reached, so the grant may still be live and is
+        worth checking on GitHub; `null` when no revocation was tried: there
+        was no sign-in, or no app in effect to revoke it as). Removing a saved
+        app that has the server's own ID keeps both, and `signInRemoved` is
+        `false`. If the answer is a 500, nothing was half done: send the
+        request again.
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -1141,6 +1153,95 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The saved app could not be removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: saveGitHubApp
+      x-mcp-excluded: "Carries the app's client secret and private key; the owner's own action in a browser session."
+      summary: Save a GitHub App entered by hand
+      description: |
+        Saves an app the owner already has on GitHub, with its App ID, client
+        ID, client secret and private key, and makes it the app in effect with
+        no restart. The three secrets are stored encrypted with
+        `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+        returns them.
+
+        Nothing changes unless the app checks out. The server asks GitHub for
+        the app the key signs for (`GET /app`) and takes the slug, name and
+        owner from the answer. A key that doesn't belong to `appId`, or a
+        `clientId` that is not the app's, is a 400 naming the field, and so is
+        a missing or malformed field. GitHub can't check the client secret
+        from here: a wrong one shows up at sign-in.
+
+        The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+        from the app in use, the linked GitHub sign-in and the installations
+        belonged to the old app and are removed with it, after GitHub is asked
+        to revoke the sign-in's grant with the old app's secret. A refused
+        revocation still makes the change (`revoked: false`). Saving the same
+        `appId` again, with a new secret or key, keeps the sign-in and the
+        installations. The webhook secret already saved for the same app is
+        kept.
+
+        A 500 means the change may already be applied: the app can be saved
+        and in effect while a later step failed. Read `GET` to see, and send
+        the same request again; a repeat is safe, but it reports
+        `signInRemoved: false` and `revoked: null` when the first attempt
+        already removed the sign-in.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitHubAppInput"
+      responses:
+        "200":
+          description: Saved, and in effect.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppChange"
+        "400":
+          description: |
+            Nothing was saved. A field is missing or malformed, the private key
+            does not belong to the App ID, or the client ID is not the app's;
+            `field` names the first one and the message names them all.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change may already be applied. Read `GET` and send the request again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: GitHub could not be reached or answered something unexpected, so the app was not checked. Nothing was saved.
           content:
             application/json:
               schema:
@@ -2042,11 +2143,10 @@ paths:
         goes again too. Forgejo gained the rerun routes in version 17; an
         older instance answers 409 with a plain sentence and sends no rerun
         request to the forge (the version is checked before the pull request
-        or its runs are looked up), and says so up front in
-        `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
-        appears in `allowedActions` for such a Forgejo, listed blocked with
-        `rerun_unsupported`: a caller learns of the block from that entry
-        or from the 409. The block is per forge kind,
+        or its runs are looked up), and says so up front:
+        `rerun_checks` still appears in `allowedActions` for such a Forgejo,
+        listed blocked with `rerun_unsupported`. A caller learns of the block
+        from that entry or from the 409. The block is per forge kind,
         so with an old and a new Forgejo side by side the 409 answers a
         click on the old one.
 
@@ -3321,8 +3421,8 @@ paths:
         the limit lifts, use the forge's own auto-merge.
 
         The forge must be rate limited right now (a spent budget in
-        `forges[].rateLimitRest` or `rateLimitGraphql` whose `resetsAt` is
-        ahead), otherwise there is nothing to wait for and the action
+        a `forges[].rateLimits` entry with none remaining and a `resetsAt`
+        that is ahead), otherwise there is nothing to wait for and the action
         should be taken directly: 409 `not_rate_limited`. The pull request
         must be on the signed-in user's board and offer the action
         (`allowedActions`) and be behind its base branch, with the same
@@ -3633,7 +3733,9 @@ paths:
             snapshot, identical in shape to GET /api/v1/dashboard's
             response body. A named `subject` event carries a
             `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
-            `RunEvent` instead.
+            `RunEvent` instead. A named `restarting` event carries a
+            `RestartingEvent`: the server is shutting down, it is sent once,
+            and the stream ends right after it.
           content:
             text/event-stream:
               schema:
@@ -3642,6 +3744,7 @@ paths:
                   - $ref: "#/components/schemas/SubjectEvent"
                   - $ref: "#/components/schemas/BoardFacts"
                   - $ref: "#/components/schemas/RunEvent"
+                  - $ref: "#/components/schemas/RestartingEvent"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -4347,7 +4450,7 @@ paths:
         legacy status, an external CI) can't be rerun here and is skipped.
         Refusals are an `ActionError`; a 409 means the branch has no failed job
         to rerun, or that the forge is a Forgejo older than version 17, which
-        has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+        has no rerun route (the `rerun_unsupported` block on `allowedActions`
         says so beforehand). On Forgejo the version is checked before the runs are
         looked up, as for a pull request, and a refusal that comes after some
         jobs restarted ends with which jobs restarted and which did not.
@@ -5381,7 +5484,7 @@ components:
           enum: [saved, server]
         active:
           type: boolean
-          description: Whether the running board reads with this app. A saved app applies at the next start, so it is false until then.
+          description: Whether the running board reads with this app now. Saving or removing an app applies at once, so a saved app is active as soon as it is saved.
         appId:
           type: integer
           format: int64
@@ -5443,6 +5546,30 @@ components:
           enum: [none, read]
         optional:
           type: boolean
+    GitHubAppInput:
+      type: object
+      required: [appId, clientId, clientSecret, privateKey]
+      additionalProperties: false
+      properties:
+        appId:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+          description: The numeric App ID from the app's settings page.
+        clientId:
+          type: string
+          maxLength: 255
+          description: The Client ID, which is not the App ID.
+        clientSecret:
+          type: string
+          maxLength: 1024
+          writeOnly: true
+        privateKey:
+          type: string
+          maxLength: 16384
+          writeOnly: true
+          description: The `.pem` file's text.
     GitHubAppChange:
       type: object
       required: [status, signInRemoved, revoked]
@@ -5451,10 +5578,10 @@ components:
           $ref: "#/components/schemas/GitHubAppStatus"
         signInRemoved:
           type: boolean
-          description: The app ID changed, so the linked sign-in and installations were removed.
+          description: A linked sign-in existed and was removed with the old app's installations.
         revoked:
           type: [boolean, "null"]
-          description: Whether the old grant was revoked; null when there was nothing to revoke.
+          description: Whether the old grant was revoked; null when no revocation was tried.
     VerifyForgejoInstanceRequest:
       type: object
       required: [instanceUrl]
@@ -6383,13 +6510,25 @@ components:
         in passing). A pull request holds an issue under one relation, closes
         first.
 
+    IssueState:
+      type: string
+      enum: [open, closed, unknown]
+      description: |
+        Whether the issue is open or closed on its forge. `unknown` means the
+        dashboard did not read it (Forgejo and text mentions carry no state in
+        the data already fetched, and an extra call per pull request is not
+        made). It is its own value: a client draws it as neither open nor
+        closed.
+
     ClosingIssue:
       type: object
-      required: [repo, number, url, pageUrl, relation]
+      required: [repo, number, url, pageUrl, relation, state]
       description: One issue a pull request will close when it merges.
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The issue's repository as `owner/name`, which is not always the pull request's own.
@@ -6421,7 +6560,7 @@ components:
 
     MentionedIssue:
       type: object
-      required: [repo, number, url, pageUrl, tracked, relation]
+      required: [repo, number, url, pageUrl, tracked, relation, state]
       description: |
         One issue or pull request a pull request mentions or references
         without closing it. The number is an issue's or a pull request's,
@@ -6429,6 +6568,8 @@ components:
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The repository as `owner/name`, which is not always the pull request's own.
@@ -7019,6 +7160,19 @@ components:
             List every subject again, including the ones already watched.
             A client sends it after an action that changes the jobs.
 
+    RestartingEvent:
+      description: |
+        The `data` of a `restarting` event on the dashboard stream. The
+        server sends it once to every open stream when it starts shutting
+        down, just before it closes the connection. A client that doesn't
+        know the event can ignore it.
+      type: object
+      required: [restarting]
+      properties:
+        restarting:
+          type: boolean
+          enum: [true]
+
     RunEvent:
       description: |
         The `data` of a `run` event on the dashboard stream: the jobs of
@@ -7309,59 +7463,30 @@ components:
           description: >-
             The request budgets this forge reported on the last refresh, each
             named, so the page shows one entry per budget without knowing which
-            forge has which. Omitted when none was reported. Replaces
-            `rateLimitGraphQL` and `rateLimitREST`, which stay for now.
-        rateLimitGraphQL:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
+            forge has which. Omitted when none was reported.
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code:
+                type: string
+                description: |
+                  The same codes as `AllowedAction.blocked.code`. A client
+                  should show `message` for a code it doesn't know.
+              message:
+                type: string
+                description: Plain words, safe to show a person.
           description: >-
-            Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate
-            5000/hour allowance from rateLimitREST, populated from the
-            rateLimit block GitHub embeds in every GraphQL response.
-            Never set for a forge with no GraphQL API (Forgejo).
-        rateLimitREST:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response
-            headers. For GitHub, this is checkWebhooks and every write
-            action (merge, update branch, comment, label) — a different
-            5000/hour allowance from rateLimitGraphQL, not a duplicate of
-            it. Omitted on a poll that made no REST call at all (no
-            webhook path configured). For Forgejo, or any forge reached
-            through GenericSource, this is the only budget there is to
-            report — GenericSource makes exclusively REST-style calls.
-        dependabotCommandsBlocked:
-          type: string
-          deprecated: true
-          description: >-
-            Deprecated: read the `dependabot_unavailable` block on a pull
-            request's `dependabot_rebase` and `dependabot_recreate` in
-            `allowedActions`. Why a "@dependabot" comment sent through this forge's credential
-            would be refused. Dependabot only honours commands from a
-            user with push access and ignores GitHub App accounts whatever
-            permissions the App holds. Set only for GitHub when the
-            connected credential is an App with no personal access token
-            saved to send commands as. The Dependabot buttons lock with this
-            text, auto-update-branch skips Dependabot pull requests, and the
-            dependabot-action endpoint answers 409 with it. Omitted when
-            commands work.
-        rerunChecksBlocked:
-          type: string
-          deprecated: true
-          description: >-
-            Deprecated: read the `rerun_unsupported` block on a pull
-            request's `rerun_checks` in `allowedActions`. Why this forge can't rerun checks. Set only for a Forgejo whose
-            version is 7 to 16, which has no API route for it. A version
-            below 7 is left to the forge, because a Gitea numbers itself that
-            way. The version is read in the background, read again after an
-            hour while it blocks, and retried after a failed read or one that
-            gives no number. A block that has gone stale is dropped when the
-            read fails. Rerun failed checks is not offered for the forge, and
-            the page shows this text where the button would be. Omitted when
-            rerunning works or the version could not be read.
+            What this forge's credential can't do, whether or not a pull
+            request is on the board. `dependabot_unavailable` is listed when a
+            "@dependabot" comment sent through the credential would be refused
+            (a GitHub App with no personal access token saved), with the same
+            `message` as the block on a pull request's `dependabot_rebase` and
+            `dependabot_recreate`. Each host carries its own, and it reflects
+            the credential, not whether the forge answered. Omitted when
+            there is none.
         providerStatus:
           allOf:
             - $ref: "#/components/schemas/ProviderStatus"
@@ -7497,10 +7622,7 @@ components:
         forge's name. A forge this service learns to talk to is one more set of
         values here, so a client that reads these needs no change for it.
       required:
-        - autoMergeHeldByApp
         - autoMergeManager
-        - servesRunningLog
-        - serverLogExcerpts
         - approvalGatedRuns
         - advisorySource
         - advisorySourceLabel
@@ -7517,14 +7639,6 @@ components:
         - signedAttachmentPrefix
         - badgeTone
       properties:
-        autoMergeHeldByApp:
-          type: boolean
-          deprecated: true
-          description: >-
-            True when this app holds an armed auto-merge and merges the pull
-            request itself once its checks pass. False when the forge holds it
-            and merges on its own. Deprecated: read `autoMergeManager`, which
-            can also say it doesn't know, where this flag can only say no.
         autoMergeManager:
           type: string
           x-extensible-enum: ["app", "forge", "unknown"]
@@ -7538,14 +7652,6 @@ components:
             auto-merge is unavailable, and doesn't guess from the forge's
             identifier. A client treats a value it doesn't know like
             `unknown`. For one pull request, read its `autoMergeManager`.
-        servesRunningLog:
-          type: boolean
-          description: True when a job's log can be read while the job runs.
-        serverLogExcerpts:
-          type: boolean
-          description: >-
-            True when a failed job's excerpt is read from the log endpoint
-            (`excerpt=true`). False when the check list already carries it.
         approvalGatedRuns:
           type: boolean
           description: True when a run can be held until a person approves it.
@@ -7754,20 +7860,6 @@ components:
             Empty when the forge has no readable budget; nothing is guessed.
           items:
             $ref: "#/components/schemas/RateLimitBudget"
-        rateLimitGraphQL:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read the `graphql` entry of `rateLimits`. The forge's
-            GraphQL budget as last reported; absent when it has none.
-        rateLimitREST:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read the `rest` entry of `rateLimits`. The forge's REST
-            budget as last reported; absent when not reported.
 
     PollCost:
       type: object
@@ -7820,36 +7912,6 @@ components:
           description: >-
             What one poll of this budget costs. Sent for the `graphql` budget
             only; a `rest` request is one point and carries none.
-
-    RateLimit:
-      type: object
-      required: [limit, remaining, resetsAt]
-      description: >-
-        One of a forge API's own request budgets for the credential the
-        last refresh used — see ForgeHealth.rateLimitGraphQL/rateLimitREST
-        for which budget this is and when each is (or isn't) reported.
-      properties:
-        limit:
-          type: integer
-          minimum: 0
-          description: Requests allowed per window.
-        remaining:
-          type: integer
-          minimum: 0
-          description: Requests left in the current window.
-        resetsAt:
-          type: string
-          format: date-time
-          description: When the window resets and remaining goes back to limit.
-        cost:
-          type: integer
-          minimum: 0
-          description: >-
-            The point price the most recent call was actually charged —
-            GraphQL-specific, since a REST request has no
-            separate cost concept beyond the flat one-request-one-point
-            REST's own budget already counts. Omitted for a REST-sourced
-            RateLimit.
 
     PullRequest:
       type: object

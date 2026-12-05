@@ -18,6 +18,7 @@ const singleUserSpecs = [
   '**/ci-pill-tap-opens.spec.ts',
   '**/ci-pill-states-tap.spec.ts',
   '**/checks-incomplete-pill.spec.ts',
+  '**/rechecking-pill.spec.ts',
   '**/pill-counts-add-up.spec.ts',
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',
@@ -311,6 +312,7 @@ const singleUserSpecs = [
   '**/pr-auto-update.spec.ts',
   '**/skipped-pill-counts.spec.ts',
   '**/closing-issues.spec.ts',
+  '**/closed-issue-pill.spec.ts',
   '**/address-open-focus.spec.ts',
   '**/refs-pills.spec.ts',
   '**/pill-titles.spec.ts',
@@ -367,6 +369,7 @@ const singleUserSpecs = [
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
   '**/armed-row-large-text.spec.ts',
+  '**/restarting-banner.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

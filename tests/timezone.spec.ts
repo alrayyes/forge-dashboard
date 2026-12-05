@@ -39,7 +39,7 @@ function mockExhausted(page: Page, resetsAt: string) {
         generatedAt: NOW.toISOString(),
         forges: [
           forgeHealth('github', {
-            rateLimitREST: rateLimit(5000, 0, resetsAt),
+            restBudget: rateLimit(5000, 0, resetsAt),
           }),
         ],
         pullRequests: [],
@@ -52,6 +52,14 @@ function mockExhausted(page: Page, resetsAt: string) {
 async function showResetOnDashboard(page: Page, resetsAt: string) {
   await page.clock.setFixedTime(NOW);
   await mockExhausted(page, resetsAt);
+  // The page opens the dashboard stream once its first read answers, and the
+  // real server sends the board it has, which has no forge, as a whole
+  // snapshot. That replaces the mocked one and empties the header, as soon as
+  // the server has one to send (a save just made can bring it). Without a
+  // stream, only the mocked read draws.
+  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+    route.abort(),
+  );
   await page.goto('/pull-requests.html');
 }
 

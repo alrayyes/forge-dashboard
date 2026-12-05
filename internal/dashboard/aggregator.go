@@ -19,6 +19,11 @@ import (
 type Aggregator struct {
 	sources []Source
 
+	// retired is set once the Service has replaced this Aggregator. What a
+	// refresh still running reads then was read with the old sources' credentials
+	// (an earlier GitHub App), so it is neither saved, published nor acted on.
+	retired atomic.Bool
+
 	// comparisons is what reads said of the facts set against them.
 	comparisons comparisonLog
 
@@ -685,7 +690,9 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
 	}
-	if !eff.wrote {
+	// A read that lands after the sources were replaced was made with the old
+	// ones: nobody is told about it.
+	if !eff.wrote || a.retired.Load() {
 		return
 	}
 
@@ -715,6 +722,10 @@ type queuedWrite struct {
 // a budget of its own. Only the newest waiting snapshot is kept, since it holds
 // everything an older one did.
 func (a *Aggregator) runWrites(ctx context.Context, snap Snapshot) {
+	if a.retired.Load() {
+		return
+	}
+
 	a.writeMu.Lock()
 	if a.writing {
 		n := 1
@@ -773,8 +784,11 @@ func (a *Aggregator) finishWrites() {
 	a.writeMu.Lock()
 	queued := a.queuedWrites
 	a.queuedWrites = nil
-	if queued == nil {
+	// A pass queued for the sources that were replaced is dropped: its snapshot
+	// came from the old GitHub App.
+	if queued == nil || a.retired.Load() {
 		a.writing = false
+		queued = nil
 	}
 	a.writeMu.Unlock()
 
@@ -1410,8 +1424,16 @@ func rowsRead(results []sourceResult) readRows {
 	return onlyRead(read)
 }
 
+// retire marks the Aggregator as replaced: a refresh that finishes after this
+// saves and publishes nothing.
+func (a *Aggregator) retire() { a.retired.Store(true) }
+
 // publish tells the subscribers about snap and saves it for the next start.
 func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {
+	if a.retired.Load() {
+		return
+	}
+
 	a.notify(snap)
 	a.saveSnapshot(ctx, snap)
 }

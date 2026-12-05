@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
+  type AutoMergeManager,
   advisoryFactsOf,
+  autoMergeManagerOf,
   FORGE_LABELS,
   forgeBrandMarkOf,
-  forgeCan,
   forgeIds,
   forgeLabelOf,
   forgeListText,
+  forgesManagedBy,
   forgeToneClassOf,
   imagePolicyOf,
   isKnownForge,
+  parseAutoMergeManager,
   registerForgeCapabilities,
   resetForgeCapabilities,
   statusPageUrlOf,
@@ -102,7 +105,7 @@ describe('advisoryFactsOf', () => {
     expect(advisoryFactsOf('nowhere')).toBeUndefined();
   });
 });
-describe('forgeCan', () => {
+describe('the shipped forges', () => {
   test('the shipped forges answer as the generated Go table does', () => {
     const fixture = JSON.parse(
       readFileSync(
@@ -115,9 +118,9 @@ describe('forgeCan', () => {
     ) as { forges: Record<string, Record<string, unknown>> };
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
-      for (const flag of ['autoMergeHeldByApp'] as const) {
-        expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
-      }
+      expect(autoMergeManagerOf(forge)).toBe(
+        caps.autoMergeManager as AutoMergeManager,
+      );
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
       expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
       expect(statusPageUrlOf(forge)).toBe(caps.statusPageUrl as string);
@@ -163,31 +166,6 @@ describe('forgeCan', () => {
 
     expect(imagePolicyOf('github')?.hosts).toContain('github.com');
   });
-
-  test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'autoMergeHeldByApp')).toBe(false);
-    expect(forgeCan(undefined, 'autoMergeHeldByApp')).toBe(false);
-  });
-
-  test('a registered third forge says whether the app holds its auto-merge', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
-      { forge: 'other', capabilities: { autoMergeHeldByApp: false } },
-    ]);
-
-    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
-    expect(forgeCan('other', 'autoMergeHeldByApp')).toBe(false);
-    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
-  });
-
-  test('a read teaches the flags a forge sent', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
-    ]);
-
-    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
-    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
-  });
 });
 
 describe('statusPageUrlOf', () => {
@@ -227,7 +205,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          autoMergeHeldByApp: true,
+          autoMergeManager: 'app',
           advisorySource: 'osv',
         },
       },
@@ -235,7 +213,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          autoMergeHeldByApp: false,
+          autoMergeManager: 'unknown',
           advisorySource: 'other',
         },
       },
@@ -243,10 +221,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
+    expect(autoMergeManagerOf('gitea')).toBe('unknown');
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'autoMergeHeldByApp')).toBe(true);
+    expect(autoMergeManagerOf('forgejo')).toBe('app');
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -393,14 +371,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          autoMergeHeldByApp: true,
+          autoMergeManager: 'app',
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'autoMergeHeldByApp')).toBe(true);
+    expect(autoMergeManagerOf(id)).toBe('app');
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
@@ -442,5 +420,51 @@ describe('forgeBrandMarkOf', () => {
     ]);
 
     expect(forgeBrandMarkOf('github')).toBe('github');
+  });
+});
+
+describe('autoMergeManagerOf', () => {
+  test('a forge nobody described is unknown, not the forge', () => {
+    expect(autoMergeManagerOf('nowhere')).toBe('unknown');
+    expect(autoMergeManagerOf(undefined)).toBe('unknown');
+  });
+
+  test('a read teaches app, forge and unknown', () => {
+    registerForgeCapabilities([
+      { forge: 'a', capabilities: { autoMergeManager: 'app' } },
+      { forge: 'b', capabilities: { autoMergeManager: 'forge' } },
+      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(autoMergeManagerOf('a')).toBe('app');
+    expect(autoMergeManagerOf('b')).toBe('forge');
+    expect(autoMergeManagerOf('c')).toBe('unknown');
+  });
+
+  test('a token this page has never heard of reads unknown', () => {
+    expect(parseAutoMergeManager('someone-else')).toBe('unknown');
+    expect(parseAutoMergeManager(undefined)).toBe('unknown');
+    expect(parseAutoMergeManager(42)).toBe('unknown');
+    registerForgeCapabilities([
+      {
+        forge: 'd',
+        capabilities: { autoMergeManager: 'robot' as 'app' },
+      },
+    ]);
+    expect(autoMergeManagerOf('d')).toBe('unknown');
+  });
+
+  test('a later read replaces the answer, even with unknown', () => {
+    registerForgeCapabilities([
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(autoMergeManagerOf('forgejo')).toBe('unknown');
+  });
+
+  test('forgesManagedBy lists only the forges that said so', () => {
+    registerForgeCapabilities([
+      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
+    ]);
+    expect(forgesManagedBy('app')).toEqual(['forgejo']);
+    expect(forgesManagedBy('forge')).toEqual(['github']);
   });
 });

@@ -10,7 +10,7 @@ import (
 )
 
 // ForgeHealth.rateLimits lists the named budgets (#5239); the spec and the Go
-// names must agree, and the old fields stay, marked deprecated.
+// names must agree, and the old fields are gone.
 func TestContract_ForgeHealthRateLimitsIsInTheSpec(t *testing.T) {
 	t.Parallel()
 
@@ -19,8 +19,8 @@ func TestContract_ForgeHealthRateLimitsIsInTheSpec(t *testing.T) {
 
 	health := doc.Components.Schemas["ForgeHealth"].Value
 	require.NotNil(t, health.Properties["rateLimits"])
-	assert.True(t, health.Properties["rateLimitGraphQL"].Value.Deprecated)
-	assert.True(t, health.Properties["rateLimitREST"].Value.Deprecated)
+	assert.NotContains(t, health.Properties, "rateLimitGraphQL")
+	assert.NotContains(t, health.Properties, "rateLimitREST")
 
 	var names []any
 	names = append(names, doc.Components.Schemas["RateLimitBudget"].Value.Properties["name"].Value.Enum...)
@@ -28,7 +28,7 @@ func TestContract_ForgeHealthRateLimitsIsInTheSpec(t *testing.T) {
 }
 
 // ForgeApiBudget.rateLimits lists the same budgets, each GraphQL one with a
-// poll cost; the old fields stay, deprecated.
+// poll cost; the old fields are gone.
 func TestContract_ForgeApiBudgetRateLimitsIsInTheSpec(t *testing.T) {
 	t.Parallel()
 
@@ -38,8 +38,8 @@ func TestContract_ForgeApiBudgetRateLimitsIsInTheSpec(t *testing.T) {
 	budget := doc.Components.Schemas["ForgeApiBudget"].Value
 	require.NotNil(t, budget.Properties["rateLimits"])
 	assert.Contains(t, budget.Required, "rateLimits")
-	assert.True(t, budget.Properties["rateLimitGraphQL"].Value.Deprecated)
-	assert.True(t, budget.Properties["rateLimitREST"].Value.Deprecated)
+	assert.NotContains(t, budget.Properties, "rateLimitGraphQL")
+	assert.NotContains(t, budget.Properties, "rateLimitREST")
 
 	cost := doc.Components.Schemas["PollCost"].Value
 	var states []any

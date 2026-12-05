@@ -346,19 +346,38 @@ test.describe('main branches rerun failed checks', () => {
     expect(results.violations).toEqual([]);
   });
 
-  test('a Forgejo with no rerun route gets no Rerun button, only the reason', async ({
+  test('a Forgejo with no rerun route answers the click with its reason and takes the button away', async ({
     page,
   }) => {
     const reason =
       'This Forgejo is older than version 17 and has no way to rerun checks. Rerun them on the forge.';
+    // A branch row has no allowed actions to carry the block, so the refusal
+    // is where its code arrives (#5241).
+    await page.route('**/api/v1/main-branches/rerun-checks', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'rerun_unsupported',
+          message: reason,
+          error: reason,
+        }),
+      }),
+    );
     const dialog = await openPanel(page, 'failed', {
       checks: failedCheck,
       row: { forge: 'forgejo' },
-      forges: [forgeHealth('forgejo', { rerunChecksBlocked: reason })],
+      forges: [forgeHealth('forgejo')],
     });
 
+    await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
+
+    await expect(dialog.getByRole('alert')).toContainText(reason);
     await expect(dialog.getByRole('button', { name: /rerun/i })).toHaveCount(0);
-    await expect(dialog.getByRole('status')).toHaveText(reason);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test('a forge out of REST budget gets no Rerun button and says when it resumes', async ({
@@ -369,7 +388,7 @@ test.describe('main branches rerun failed checks', () => {
       checks: failedCheck,
       forges: [
         forgeHealth('github', {
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 0,
             resetsAt,
@@ -414,7 +433,7 @@ test.describe('main branches rerun failed checks', () => {
       checks: failedCheck,
       forges: [
         forgeHealth('github', {
-          rateLimitREST: {
+          restBudget: {
             limit: 5000,
             remaining: 0,
             resetsAt,
@@ -489,15 +508,15 @@ test.describe('main branches rerun failed checks', () => {
     [
       'the later reset comes first',
       () => [
-        forgeHealth('github', { rateLimitREST: spentUntil(10) }),
-        forgeHealth('github', { rateLimitREST: spentUntil(5) }),
+        forgeHealth('github', { restBudget: spentUntil(10) }),
+        forgeHealth('github', { restBudget: spentUntil(5) }),
       ],
     ],
     [
       'the first host is unreachable',
       () => [
         forgeHealth('github', { reachable: false }),
-        forgeHealth('github', { rateLimitREST: spentUntil(5) }),
+        forgeHealth('github', { restBudget: spentUntil(5) }),
       ],
     ],
   ] as const) {
@@ -749,9 +768,7 @@ test.describe('main branches rerun failed checks', () => {
     await page.clock.install();
     const dialog = await openPanel(page, 'failed', {
       checks: failedCheck,
-      forges: [
-        forgeHealth('github', { rateLimitREST: spentUntil(60 * 24 * 40) }),
-      ],
+      forges: [forgeHealth('github', { restBudget: spentUntil(60 * 24 * 40) })],
     });
     await expect(dialog.getByRole('button', { name: /rerun/i })).toHaveCount(0);
 

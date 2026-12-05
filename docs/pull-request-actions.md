@@ -891,8 +891,8 @@ unavailable.
 
 Where there is no pull request at hand, each forge's capabilities carry the same
 fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
-forge this build doesn't know, and isn't a no. The older `autoMergeHeldByApp`
-flag is deprecated.
+forge this build doesn't know, and isn't a no. The older boolean
+`autoMergeHeldByApp` is gone from the API.
 
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
@@ -1654,17 +1654,30 @@ because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
 Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
-its `message`. The forge's health still carries the sentence as
-`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+its `message`. A click answers 409 with the same
 sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
 
+The page reads that block from the row's own `rerun_checks` entry, and no longer
+from forge health. A code it doesn't know, or `forge_unreachable`, is not this
+block. The Main branches page has no actions on its rows, so it learns of the
+block from the 409: the refusal's sentence shows and the button goes.
+
 The same holds for the Dependabot commands. On a GitHub App with no saved
 personal token, `dependabot_rebase` and `dependabot_recreate` are listed
-blocked with the code `dependabot_unavailable` and the reason as `message`,
-where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
-too. A click on a blocked host answers 409 with the same code. Like the
+blocked with the code `dependabot_unavailable` and the reason as `message`.
+The page reads the entry's block: the row's
+buttons and the bulk rebase lock from it. The repositories settings have no
+pull request of their own, so they read the forge's own entry in
+`GET /api/v1/dashboard`, whose `blocks` is an array of `{code, message}`
+carrying the same `dependabot_unavailable` code and message. The switch locks
+the same with or without a Dependabot pull request on the board. Each host
+carries its own, it follows the credential and not whether the forge answers,
+so an unreachable forge still carries it, and it is omitted when commands work.
+The page reads an absent or empty `blocks` as no block and ignores a code it
+doesn't know, so a newer server never locks a switch by surprise.
+A click on a blocked host answers 409 with the same code. Like the
 rerun block, the board's block holds only when every host of the kind is
 blocked.
 
@@ -1879,10 +1892,11 @@ of the snapshot or the stream.
 
 A pull request is left out, with its reason, and is never asked about, when:
 
-- the server doesn't offer `rerun_checks` for it, or blocks it;
+- the server doesn't offer `rerun_checks` for it, or blocks it (a Forgejo older
+  than 17 with no rerun route arrives as that block);
 - a rerun is already queued for it;
-- its forge is locked: unreachable, out of REST budget, or a Forgejo older than
-  17 with no rerun route (the same reasons the row's button shows).
+- its forge is locked: unreachable or out of REST budget (the same reasons the
+  row's button shows).
 
 It is also left out when the server answers that it fails on an external CI, or
 no job ran: "Failing on an external CI, or no job ran. It can't be rerun from

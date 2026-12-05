@@ -3,6 +3,11 @@
 // branches page lock a control on this, with the same wording, instead of
 // letting a click fail.
 
+import {
+  type ActionName,
+  type AllowedAction,
+  findAction,
+} from './allowed-actions';
 import type { Retyped, Schema } from './data/api.js';
 import { isUnreachable } from './forge-starting';
 import { forgeLabelOf } from './forges';
@@ -25,8 +30,6 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'rowsReadAt'
       | 'staleSince'
       | 'rateLimits'
-      | 'dependabotCommandsBlocked'
-      | 'rerunChecksBlocked'
       | 'capabilities'
     >
   > &
@@ -143,32 +146,73 @@ export function spentLimit(
   );
 }
 
-// Why Dependabot commands are refused through a kind's credential, or nothing.
-// Rows name the kind, so it holds only when there is a host and every host of
-// the kind is blocked; the first host's reason stands for them all.
-export function dependabotBlockedReason(
-  forges: readonly ForgeHealthEntry[] | undefined,
-  forge: string,
+// The forge-wide blocks the server writes onto a pull request's own actions
+// (#5241): the credential can't send Dependabot commands, or the forge has no
+// rerun route. Only these two codes count. A code this page doesn't know, or
+// `forge_unreachable` (which the forge-health lock above reports), is not one
+// of them, so an unknown answer blocks nothing.
+type BlockableItem = { forge: string; allowedActions?: AllowedAction[] };
+
+function blockMessage(
+  item: { allowedActions?: AllowedAction[] },
+  actions: readonly ActionName[],
+  code: string,
 ): string | undefined {
-  const hosts = (forges ?? []).filter((f) => f.forge === forge);
-  return hosts.length > 0 && hosts.every((f) => f.dependabotCommandsBlocked)
-    ? hosts[0].dependabotCommandsBlocked
-    : undefined;
+  for (const name of actions) {
+    const blocked = findAction(item, name)?.blocked;
+    if (blocked?.code === code) return blocked.message || undefined;
+  }
+  return undefined;
 }
 
-// The lock for a rerun on a kind whose every host has no rerun route, or
-// nothing. It is keyed by forge kind, not host: the pull request rows carry
-// the kind only, so with a Forgejo 16 and a Forgejo 17 side by side the
-// button stays until both lack the route, and the server's 409 answers a
-// click on the older one. Not part of forgeLockReason: only the rerun
-// controls ask it.
-export function rerunBlockedLock(
-  forges: readonly ForgeHealthEntry[] | undefined,
+// Why Dependabot commands are refused for this pull request, or nothing.
+export function dependabotBlockedReason(
+  item: BlockableItem,
+): string | undefined {
+  return blockMessage(
+    item,
+    ['dependabot_rebase', 'dependabot_recreate'],
+    'dependabot_unavailable',
+  );
+}
+
+// The same block for a screen with no pull request of its own (the
+// repositories settings): the forge's own entry lists it under `blocks`,
+// whether or not a Dependabot row is on the board and whether or not the forge
+// answers, because it follows the credential. `blocks` is read tolerantly:
+// absent or empty is no block, and a code this page doesn't know never locks.
+// Returns the server's message (possibly empty), or undefined for no block.
+export function dependabotBlockedForForge(
+  forges:
+    | readonly { forge: string; blocks?: readonly ForgeBlock[] }[]
+    | undefined,
   forge: string,
-): ForgeLock | null {
-  const hosts = (forges ?? []).filter((f) => f.forge === forge);
-  const reason = hosts[0]?.rerunChecksBlocked;
-  return reason && hosts.every((f) => f.rerunChecksBlocked)
-    ? { code: 'rerun_unsupported', reason }
+): string | undefined {
+  for (const entry of forges ?? []) {
+    if (entry.forge !== forge) continue;
+    for (const block of entry.blocks ?? []) {
+      if (block?.code === 'dependabot_unavailable') return block.message ?? '';
+    }
+  }
+  return undefined;
+}
+
+type ForgeBlock = { code: string; message?: string };
+
+// The lock for a rerun on a forge with no rerun route, or nothing. Not part of
+// forgeLockReason: only the rerun controls ask it.
+export function rerunBlockedLock(item: BlockableItem): ForgeLock | null {
+  const reason = blockMessage(item, ['rerun_checks'], 'rerun_unsupported');
+  return reason ? { code: 'rerun_unsupported', reason } : null;
+}
+
+// A refusal that carries the rerun block code, for a screen that has no pull
+// request to read the block from (the Main branches page).
+export function lockFromActionError(error: {
+  code?: string;
+  message: string;
+}): ForgeLock | null {
+  return error.code === 'rerun_unsupported' && error.message
+    ? { code: 'rerun_unsupported', reason: error.message }
     : null;
 }

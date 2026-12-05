@@ -140,3 +140,58 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 
 	return nil
 }
+
+// ForgetGitHubAppGrants removes what the saved App's owner granted it: the
+// linked GitHub account's token pair, the client id it was granted to and every
+// installation. None of it works with another App. A pasted token, the
+// username and the rest of the settings stay. nextAppID is the App the board
+// runs as from now on (0 for none): what is stored is recorded as belonging to
+// it, in the same transaction. One transaction, so a failure leaves it all in
+// place.
+func (s *Store) ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) error {
+	return s.inWriteTx(ctx, "forget github app grants", func(tx *sql.Tx) error {
+		if err := forgetGitHubAppGrants(ctx, tx); err != nil {
+			return err
+		}
+
+		return bindGitHubApp(ctx, tx, nextAppID)
+	})
+}
+
+// DeleteGitHubAppAndGrants forgets the saved App and what it granted in one
+// transaction, and records nextAppID as the App what is stored belongs to, as
+// ForgetGitHubAppGrants does. Revoke the sign-in at GitHub first: this drops
+// the token.
+func (s *Store) DeleteGitHubAppAndGrants(ctx context.Context, nextAppID int64) error {
+	return s.inWriteTx(ctx, "delete github app and its grants", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`); err != nil {
+			return err //nolint:wrapcheck // inWriteTx names the step
+		}
+
+		if err := forgetGitHubAppGrants(ctx, tx); err != nil {
+			return err
+		}
+
+		return bindGitHubApp(ctx, tx, nextAppID)
+	})
+}
+
+func forgetGitHubAppGrants(ctx context.Context, tx *sql.Tx) error {
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM oauth_tokens WHERE forge = 'github'`, nil},
+		{`DELETE FROM oauth_clients WHERE forge = 'github'`, nil},
+		{`UPDATE settings SET github_app_installation_id = 0, updated_at = ?`, []any{time.Now().UTC()}},
+		{`DELETE FROM github_app_installations`, nil},
+		{`DELETE FROM github_app_known_installations`, nil},
+		{`DELETE FROM github_app_listing`, nil},
+	} {
+		if _, err := tx.ExecContext(ctx, statement.sql, statement.args...); err != nil {
+			return err //nolint:wrapcheck // inWriteTx names the step
+		}
+	}
+
+	return nil
+}

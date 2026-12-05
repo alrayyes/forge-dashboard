@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -399,6 +400,10 @@ func run() error {
 		return err
 	}
 
+	if err := reconcileGitHubApp(ctx, settingsStore, githubApp); err != nil {
+		return err
+	}
+
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
 	defer service.Stop()
@@ -433,7 +438,6 @@ func run() error {
 		// Deps.PublicOrigin.
 		PublicOrigin: envOr("RP_ORIGIN", "http://localhost:8080"),
 	}
-	applyGitHubApp(&deps, githubApp, serverApp)
 	// Forgejo links with a public client the owner names on the setup page.
 	// A server-wide client from the environment still works and wins when the
 	// owner names none (see docs/configuration.md).
@@ -446,7 +450,10 @@ func run() error {
 	deps.GitHubOAuth = oauth.NewGitHub(ctx,
 		githubApp.ClientID, githubApp.ClientSecret,
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
-	deps.BuildSources = buildSources(authStore, requestLogWriter, githubApp.ID, githubApp.PrivateKeyPEM, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
+	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
+	deps.GitHubAppRuntime = appRuntime
+	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
+	deps.BuildSources = buildSourcesFor(authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
@@ -732,38 +739,92 @@ var githubStatusURL = githubstatus.BaseURL
 // buildSources returns the dashboard.Source builder Deps.BuildSources
 // needs, a closure over authStore so every forge client it builds records its
 // requests in the request log.
+//
+//nolint:unparam // the tests build with no request-log writer; main builds through buildSourcesFor.
 func buildSources(authStore *auth.Store, requestLogWriter *requestlog.Writer, githubAppID int64, githubAppPrivateKey []byte, stats *apistats.Counters, linked *oauth.Forgejo, linkedGitHub *oauth.GitHub) func(c settings.Credentials) []dashboard.Source {
+	return buildSourcesFor(authStore, requestLogWriter, func() (int64, []byte) { return githubAppID, githubAppPrivateKey }, stats, linked, linkedGitHub)
+}
+
+// githubCaches is everything the GitHub clients one closure builds share. It
+// belongs to one GitHub App: what another App's reads left in it must not be
+// served to this one.
+type githubCaches struct {
+	appID      int64
+	bodies     *github.RenderedBodyCache
+	advisories *github.AdvisoryCache
+	heads      *github.HeadChecksCache
+	statuses   *github.StatusPresenceCache
+	visible    *visibleRepos
+}
+
+// githubCacheSet hands out the caches of the GitHub App in use, and new ones
+// the moment the App's ID changes.
+type githubCacheSet struct {
+	linked *oauth.GitHub
+
+	mu     sync.Mutex
+	caches *githubCaches
+}
+
+func (c *githubCacheSet) forApp(appID int64) *githubCaches {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.caches != nil && c.caches.appID == appID {
+		return c.caches
+	}
+
+	c.caches = &githubCaches{
+		appID: appID,
+		// The GitHub bodies the image route reads: a client lives for one
+		// request, so a cache on it would never hit (#3682).
+		bodies: github.NewRenderedBodyCache(),
+		// The advisory counts and lists, so the advisories dialog finds the
+		// list a refresh had just read.
+		advisories: github.NewAdvisoryCache(),
+		// What each head commit's checks said, so a head is read once while
+		// its counts stand.
+		heads: github.NewHeadChecksCache(),
+		// Which commits have statuses: a poll's client learns it, and the
+		// checks list's client reads it (#5101).
+		statuses: github.NewStatusPresenceCache(),
+	}
+	// What the linked GitHub account can read, so a poll doesn't ask for it
+	// every few seconds.
+	if c.linked != nil {
+		c.caches.visible = newVisibleRepos(c.linked)
+	}
+
+	return c.caches
+}
+
+// buildSourcesFor is buildSources with the GitHub App read on every build, so
+// a saved or removed App applies to the next one with no restart. The caches
+// start over when the App's ID changes (#5337).
+func buildSourcesFor(authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, linkedGitHub *oauth.GitHub) func(c settings.Credentials) []dashboard.Source {
+	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked)
+}
+
+// buildSourcesWith is buildSourcesFor with the cache set it resets given, so a
+// test can watch it.
+func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo) func(c settings.Credentials) []dashboard.Source {
+	linkedGitHub := cacheSet.linked
 	scanner := newAdvisoryScanner(os.Getenv("OSV_ADVISORIES"), slog.Default())
 	// One cache for every client this closure builds: a login or a settings
 	// save builds new clients, and they pick up what the old ones learned.
 	advisoryCache := forgejo.NewAdvisoryCache()
-	// Likewise for the GitHub bodies the image route reads: a client lives for
-	// one request, so a cache on it would never hit (#3682).
-	renderedBodies := github.NewRenderedBodyCache()
-	// And the advisory counts and lists: a client lives for one request, so the
-	// advisories dialog would never find the list a refresh had just read.
-	githubAdvisories := github.NewAdvisoryCache()
-	// And what each head commit's checks said, so a head is read once while
-	// its counts stand.
-	headChecks := github.NewHeadChecksCache()
-	// And which commits have statuses: a poll's client learns it, and the
-	// checks list's client reads it (#5101).
-	statusPresence := github.NewStatusPresenceCache()
 	// One status page reader too, so a burst of failing clients makes one
 	// request (#3633).
 	status := githubstatus.New(githubStatusURL, nil)
-	// And what the linked GitHub account can read, so a poll doesn't ask for it
-	// every few seconds.
-	var visible *visibleRepos
-	if linkedGitHub != nil {
-		visible = newVisibleRepos(linkedGitHub)
-	}
 
 	return func(c settings.Credentials) []dashboard.Source {
 		var sources []dashboard.Source
 		recorder := requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter))
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: renderedBodies, advisories: githubAdvisories, heads: headChecks, statuses: statusPresence, status: status, linked: linkedGitHub, visible: visible}); src != nil {
+		githubAppID, githubAppPrivateKey := app()
+		gc := cacheSet.forApp(githubAppID)
+
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible}); src != nil {
 			sources = append(sources, src)
 		}
 

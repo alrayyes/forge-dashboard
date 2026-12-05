@@ -190,8 +190,8 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		Installations: []SetupInstallation{},
 	}
 
-	if deps.GitHubAppSlug != "" {
-		gh.InstallURL = (&url.URL{Scheme: "https", Host: "github.com", Path: "/apps/" + deps.GitHubAppSlug + "/installations/new"}).String()
+	if slug := deps.githubAppInUse().Slug; slug != "" {
+		gh.InstallURL = (&url.URL{Scheme: "https", Host: "github.com", Path: "/apps/" + slug + "/installations/new"}).String()
 	}
 
 	if h, ok := healthOf(snap, dashboard.ForgeGitHub); ok {

@@ -3,7 +3,9 @@ import { describe, expect, test } from 'bun:test';
 
 const {
   carriedOverLock,
+  dependabotBlockedForForge,
   dependabotBlockedReason,
+  lockFromActionError,
   forgeLockReason,
   rerunBlockedLock,
   spentLimit,
@@ -156,42 +158,151 @@ describe('spentLimit', () => {
   });
 });
 
-describe('dependabotBlockedReason', () => {
-  const blocked = (why: string) => host({ dependabotCommandsBlocked: why });
+const row = (actions: unknown[], over: Record<string, unknown> = {}) =>
+  ({ forge: 'github', allowedActions: actions, ...over }) as never;
+const block = (action: string, code: string, message = 'why') => ({
+  action,
+  blocked: { code, message },
+});
 
-  test('needs a host, and every host of the kind blocked', () => {
-    expect(dependabotBlockedReason([], 'github')).toBeUndefined();
-    expect(dependabotBlockedReason(undefined, 'github')).toBeUndefined();
-    expect(dependabotBlockedReason([blocked('a')], 'github')).toBe('a');
-    expect(
-      dependabotBlockedReason([blocked('a'), host()], 'github'),
-    ).toBeUndefined();
-    expect(
-      dependabotBlockedReason([blocked('a'), blocked('b')], 'github'),
-    ).toBe('a');
+describe('dependabotBlockedReason', () => {
+  test('reads the block on either Dependabot action', () => {
+    for (const action of ['dependabot_rebase', 'dependabot_recreate'])
+      expect(
+        dependabotBlockedReason(
+          row([block(action, 'dependabot_unavailable', 'no token')]),
+        ),
+      ).toBe('no token');
   });
 
-  test('ignores hosts of other kinds', () => {
-    const other = { ...host(), forge: 'forgejo' };
-    expect(dependabotBlockedReason([blocked('a'), other], 'github')).toBe('a');
+  test('an open action, an absent one and no list at all block nothing', () => {
+    expect(
+      dependabotBlockedReason(row([{ action: 'dependabot_rebase' }])),
+    ).toBeUndefined();
+    expect(dependabotBlockedReason(row([]))).toBeUndefined();
+    expect(
+      dependabotBlockedReason({ forge: 'github' } as never),
+    ).toBeUndefined();
+  });
+
+  test('a code it does not know, or another block, is not this block', () => {
+    expect(
+      dependabotBlockedReason(
+        row([block('dependabot_rebase', 'something_new')]),
+      ),
+    ).toBeUndefined();
+    expect(
+      dependabotBlockedReason(
+        row([block('dependabot_rebase', 'forge_unreachable')]),
+      ),
+    ).toBeUndefined();
+    expect(
+      dependabotBlockedReason(row([block('merge', 'dependabot_unavailable')])),
+    ).toBeUndefined();
+  });
+
+  test('does not read the deprecated forge flag', () => {
+    expect(
+      dependabotBlockedReason(
+        row([{ action: 'dependabot_rebase' }], {
+          forges: [host({ dependabotCommandsBlocked: 'old' })],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe('dependabotBlockedForForge', () => {
+  const dep = { code: 'dependabot_unavailable', message: 'needs a token' };
+
+  test('a forge entry listing the block carries its message', () => {
+    const forges = [host({ blocks: [dep] }), host({ forge: 'forgejo' })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
+    expect(dependabotBlockedForForge(forges, 'forgejo')).toBeUndefined();
+  });
+
+  test('absent, empty or no forges is no block', () => {
+    expect(dependabotBlockedForForge([host()], 'github')).toBeUndefined();
+    expect(
+      dependabotBlockedForForge([host({ blocks: [] })], 'github'),
+    ).toBeUndefined();
+    expect(dependabotBlockedForForge(undefined, 'github')).toBeUndefined();
+  });
+
+  test('a code it does not know never locks', () => {
+    const forges = [
+      host({ blocks: [{ code: 'something_new', message: 'x' }] }),
+    ];
+    expect(dependabotBlockedForForge(forges, 'github')).toBeUndefined();
+  });
+
+  test('an unreachable forge still carries it', () => {
+    const forges = [host({ reachable: false, blocks: [dep] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
+  });
+
+  test('a known code with an empty message still locks', () => {
+    const forges = [host({ blocks: [{ code: dep.code, message: '' }] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('');
+  });
+
+  test('any host of the kind carrying it locks', () => {
+    const forges = [host(), host({ blocks: [dep] })];
+    expect(dependabotBlockedForForge(forges, 'github')).toBe('needs a token');
   });
 });
 
 describe('rerunBlockedLock', () => {
-  const blocked = (why: string) => host({ rerunChecksBlocked: why });
-
-  test('needs a host, and every host of the kind without a rerun route', () => {
-    expect(rerunBlockedLock([], 'github')).toBeNull();
-    expect(rerunBlockedLock(undefined, 'github')).toBeNull();
-    expect(rerunBlockedLock([host()], 'github')).toBeNull();
-    expect(rerunBlockedLock([blocked('a'), host()], 'github')).toBeNull();
-    expect(rerunBlockedLock([blocked('a')], 'github')?.reason).toBe('a');
+  test('reads the block on rerun_checks as its own kind of lock', () => {
+    const lock = rerunBlockedLock(
+      row([block('rerun_checks', 'rerun_unsupported', 'no route')]),
+    );
+    expect(lock).toEqual({ code: 'rerun_unsupported', reason: 'no route' });
   });
 
-  test('is its own kind of lock, not a rate limit or an outage', () => {
-    expect(rerunBlockedLock([blocked('a')], 'github')?.code).toBe(
-      'rerun_unsupported',
-    );
+  test('an open or absent rerun, or another code, blocks nothing', () => {
+    expect(rerunBlockedLock(row([{ action: 'rerun_checks' }]))).toBeNull();
+    expect(rerunBlockedLock(row([]))).toBeNull();
+    expect(
+      rerunBlockedLock(row([block('rerun_checks', 'something_new')])),
+    ).toBeNull();
+  });
+
+  test('a forge that is unreachable keeps precedence', () => {
+    const item = row([block('rerun_checks', 'forge_unreachable')]);
+    expect(rerunBlockedLock(item)).toBeNull();
+    expect(
+      forgeLockReason([host({ reachable: false })], 'github', { now: NOW })
+        ?.code,
+    ).toBe('forge_unreachable');
+  });
+
+  test('does not read the deprecated forge flag', () => {
+    expect(
+      rerunBlockedLock(
+        row([{ action: 'rerun_checks' }], {
+          forges: [host({ rerunChecksBlocked: 'old' })],
+        }),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('lockFromActionError', () => {
+  test('turns the rerun block code into a lock with the server message', () => {
+    expect(
+      lockFromActionError({ code: 'rerun_unsupported', message: 'no route' }),
+    ).toEqual({ code: 'rerun_unsupported', reason: 'no route' });
+  });
+
+  test('anything else, known or not, is not a block', () => {
+    for (const code of [
+      'forge_unreachable',
+      'conflict',
+      'brand_new',
+      undefined,
+    ])
+      expect(lockFromActionError({ code, message: 'x' })).toBeNull();
   });
 });
 

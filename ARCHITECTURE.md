@@ -42,7 +42,7 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
-  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  `unknown`, an open list), whether check
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
@@ -69,11 +69,12 @@ One Go binary serves all of it. `web/` builds to static files that
   remaining, reset time and the forge's help link, worked out by
   `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
   only that list, not `rateLimitModel` or the capability's docs link.
-  `rateLimitGraphQL` and `rateLimitREST` stay in the API, deprecated, until a
-  later change removes them. The GraphQL budget also carries `pollCost`:
-  `known` with the points the last call was charged, or `unknown` when no cost
-  was read, never zero points. The forge-API stats `budgets` list the same
-  `rateLimits` per forge.
+  The Insights page reads the same list. The older `rateLimitGraphQL` and
+  `rateLimitREST` fields are gone from the API; the server keeps them
+  in memory only. The GraphQL budget also
+  carries `pollCost`: `known` with the points the last call was charged, or
+  `unknown` when no cost was read, never zero points. The forge-API stats
+  `budgets` list the same `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
@@ -111,6 +112,13 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
   until that record has proven it, and the fetch a push causes happens as
   before.
+  A check fact for a commit no row has yet is held, for a day at most and at
+  most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
+  aren't stored would otherwise grow the list until the next full read. Past
+  the cap the oldest goes, which costs only a shortcut, since a full read names
+  the commit's row itself. Holding one is amortised constant
+  time: the facts already held are copied only when one is removed or the
+  list outgrows its array.
   The domain package may not import a forge adapter or an HTTP package, and the
   linter fails the build if it does.
   A GitHub `check_run` delivery also gives a `CheckFact`
@@ -124,6 +132,13 @@ One Go binary serves all of it. `web/` builds to static files that
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
+  The CI pill draws the flag as a quiet cue and keeps its values
+  (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
+- **A linked issue's state** is a fact the server sends (`state` on each
+  closing and refs entry: `open`, `closed` or `unknown`) and the page decides
+  how to draw. `web/src/lib/issue-state.ts` holds that decision: only `closed`
+  strikes a pill through, adds the word "closed" and says it in the accessible
+  name. `unknown` means the state was not read, so it draws like `open`.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -136,7 +151,9 @@ One Go binary serves all of it. `web/` builds to static files that
   what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
   spent or low request budget, whose alerts and words are
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
-  read or write, told its words and what Retry does (`error-banner.ts`). The
+  read or write, told its words and what Retry does (`error-banner.ts`); a
+  `calm` message, such as the server's restarting event, draws as a status in
+  neutral colours. The
   timer that lifts the locks at the reset time is still the page's.
 - **The filter bar** is moving to `web/src/lib/features/filters/`. The note
   under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
@@ -227,8 +244,21 @@ One Go binary serves all of it. `web/` builds to static files that
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser. The GitHub App in effect is the one saved in the
   `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
-  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
-  start-up and `GET /api/v1/connections/github/app` reports which.
+  server's `GITHUB_APP_*` variables, else none. `cmd/forge-dashboard` picks it at
+  start-up and again whenever one is saved or removed, with no restart: the OAuth
+  client is reconfigured, the sources are rebuilt on fresh caches, and the
+  aggregator they replace is retired so a refresh still running writes nothing.
+  A different app ID, or removing a saved app that couldn't be read, also
+  revokes and forgets the old app's sign-in, client id and installations, in
+  the same transaction that deletes the saved app.
+  The sign-in and installations belong to one App ID, recorded in
+  `github_app_binding` in that same transaction. At start-up
+  `ReconcileGitHubApp` forgets them when the ID in effect differs, and on a
+  first start keeps them and says so.
+  `GET /api/v1/connections/github/app` reports which is in use, and `PUT`
+  on the same path saves an app entered by hand: the server checks it with
+  `GET /app` (the key signs a short-lived token, and the key itself never
+  leaves the process) before anything is stored, then applies it as above.
 
 ## Where logic lives
 
@@ -557,7 +587,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
   `createBulkRun` is the progress each button reads. The page passes the send
-  and the redraw. The buttons and their confirm steps are still in `initDashboard`.
+  and the redraw.
+  `web/src/lib/bulk-button.ts` draws one of those buttons (`drawBulkButton`):
+  whether its block shows, its label, and whether it reads as pending or busy,
+  moving focus off a button that hides under it. The page passes the document
+  and its focus move. The confirm steps and the plans are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 

@@ -24,6 +24,7 @@ function mockDashboard(
   page: Page,
   repos: Record<string, unknown>[],
   forges: Record<string, unknown>[] = [],
+  pullRequests: Record<string, unknown>[] = [],
 ) {
   void page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -35,7 +36,7 @@ function mockDashboard(
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         forges,
-        pullRequests: [],
+        pullRequests,
         issues: [],
         repos,
       }),
@@ -174,7 +175,12 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
       [repo('a'), repo('b', { forge: 'forgejo' })],
       [
         forgeHealth('github', {
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
+          blocks: [
+            {
+              code: 'dependabot_unavailable',
+              message: 'Dependabot ignores GitHub Apps',
+            },
+          ],
         }),
         forgeHealth('forgejo'),
       ],
@@ -204,7 +210,12 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
       [repo('a')],
       [
         forgeHealth('github', {
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
+          blocks: [
+            {
+              code: 'dependabot_unavailable',
+              message: 'Dependabot ignores GitHub Apps',
+            },
+          ],
         }),
       ],
     );
@@ -227,6 +238,38 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
     await expect(
       page.getByRole('button', { name: /^Rebase bots on for/ }),
     ).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('an unreachable forge still locks it, and an unknown code never does', async ({
+    page,
+  }) => {
+    await mockDashboard(
+      page,
+      [repo('a'), repo('b', { forge: 'forgejo' })],
+      [
+        forgeHealth('github', {
+          reachable: false,
+          blocks: [
+            {
+              code: 'dependabot_unavailable',
+              message: 'Dependabot ignores GitHub Apps',
+            },
+          ],
+        }),
+        forgeHealth('forgejo', {
+          blocks: [{ code: 'something_new', message: 'ignore me' }],
+        }),
+      ],
+    );
+    await page.goto('/settings.html#repositories');
+
+    await expect(
+      page.getByRole('button', { name: 'Rebase bots on alrayyes/a' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Rebase bots on alrayyes/b' }),
+    ).toBeEnabled();
     await expectNoAxeViolations(page);
   });
 });

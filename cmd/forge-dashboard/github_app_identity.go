@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -20,6 +19,10 @@ type githubAppIdentity struct {
 	ClientSecret  string
 	// Source is "saved", "server" or "" for none.
 	Source string
+	// SavedUnreadable is set when an App is saved but can't be opened, so the
+	// server's App, or none, stands in for it. What it granted may still be
+	// stored.
+	SavedUnreadable bool
 }
 
 // githubAppStore is what loadGitHubApp reads the saved app from.
@@ -54,7 +57,10 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
 		slog.Error("the GitHub App saved in the board can't be read with this ENCRYPTION_KEY, so it is ignored; set the key it was saved with, or remove it under Settings (DELETE /api/v1/connections/github/app)")
 
-		return pickGitHubApp(server, settings.GitHubApp{}, false), nil
+		picked := pickGitHubApp(server, settings.GitHubApp{}, false)
+		picked.SavedUnreadable = true
+
+		return picked, nil
 	}
 
 	if err != nil {
@@ -64,13 +70,36 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	return pickGitHubApp(server, saved, found), nil
 }
 
-// applyGitHubApp feeds the app the board picked, and the server's own, into
-// deps: what the setup page and the settings read the App from.
-func applyGitHubApp(d *api.Deps, picked, server githubAppIdentity) {
-	d.GitHubAppConfigured = picked.ID != 0
-	d.GitHubAppSlug = picked.Slug
-	d.GitHubAppID = picked.ID
-	d.GitHubAppClientID = picked.ClientID
-	d.GitHubAppSource = picked.Source
-	d.GitHubServerApp = api.ServerGitHubApp{ID: server.ID, ClientID: server.ClientID, Slug: server.Slug}
+// githubAppReconciler is what reconcileGitHubApp asks the store to do.
+type githubAppReconciler interface {
+	ReconcileGitHubApp(ctx context.Context, appID int64) (settings.GitHubAppReconcile, error)
+}
+
+// reconcileGitHubApp makes what is stored for GitHub match the app the board
+// starts as. A sign-in and installations recorded under another App ID are
+// forgotten, as when the app is changed in the board: the server's
+// GITHUB_APP_ID can change while a sign-in for the old app is stored, and the
+// new app can't use it. The old grant can't be revoked from here, since the old
+// client secret is gone, so the log says to revoke it by hand. With a saved app
+// that can't be opened nothing changes. The personal access token, the choices
+// and the webhook token and secret are never touched. The log names no secret.
+func reconcileGitHubApp(ctx context.Context, store githubAppReconciler, picked githubAppIdentity) error {
+	if picked.SavedUnreadable {
+		return nil
+	}
+
+	result, err := store.ReconcileGitHubApp(ctx, picked.ID)
+	if err != nil {
+		return fmt.Errorf("check the GitHub App against what is stored: %w", err)
+	}
+
+	if result.Unchecked {
+		slog.Warn("a GitHub sign-in is stored from before the board recorded which App it belongs to, so it could not be checked against the App now in use and was kept; if it belongs to another App, remove it with Disconnect under Settings")
+	}
+
+	if result.Forgot {
+		slog.Warn("the GitHub App changed since the last start, so the linked GitHub sign-in and the installations of the old app were removed; the old grant was not revoked, so revoke it under GitHub's Settings, Applications, Authorized GitHub Apps")
+	}
+
+	return nil
 }

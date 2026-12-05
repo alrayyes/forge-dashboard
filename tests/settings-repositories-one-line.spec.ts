@@ -30,6 +30,7 @@ async function open(
   scheme: 'light' | 'dark',
   repos = [repo('app'), repo(LONG, { forge: 'forgejo' })],
   forges: Record<string, unknown>[] = [],
+  pullRequests: Record<string, unknown>[] = [],
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
@@ -43,7 +44,7 @@ async function open(
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         forges,
-        pullRequests: [],
+        pullRequests,
         issues: [],
         repos,
       }),
@@ -425,7 +426,12 @@ for (const width of [1280, 390]) {
         {
           forge: 'github',
           host: 'github.com',
-          dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
+          blocks: [
+            {
+              code: 'dependabot_unavailable',
+              message: 'Dependabot ignores GitHub Apps',
+            },
+          ],
         },
       ],
     );

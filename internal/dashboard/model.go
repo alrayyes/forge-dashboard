@@ -670,22 +670,29 @@ type ForgeHealth struct {
 	// through GenericSource) never populates RateLimitGraphQL at all,
 	// and RateLimitREST stays nil on a poll that made no REST calls
 	// (no webhook path configured).
-	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
-	RateLimitREST    *RateLimit `json:"rateLimitREST,omitempty"`
+	//
+	// Server-side only: the API sends them as RateLimits.
+	RateLimitGraphQL *RateLimit `json:"-"`
+	RateLimitREST    *RateLimit `json:"-"`
 	// RateLimits is the same two budgets as a named list. It is never set by
-	// hand: MarshalJSON fills it from the two fields above, so it is only
-	// here to put it in the tool schemas.
+	// hand: MarshalJSON fills it from the two fields above, and it is what
+	// the API sends.
 	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
+	// Blocks is what this forge's credential can't do, whether or not a pull
+	// request is on the board. It carries the same dependabot_unavailable
+	// block as the Dependabot actions, from the credential and not from
+	// whether the forge answered. Omitted when empty.
+	Blocks []Blocked `json:"blocks,omitempty"`
 	// DependabotCommandsBlocked, when non-empty, is why a "@dependabot"
 	// comment sent through this forge's credential would be refused
-	// (#666): Dependabot ignores GitHub Apps. The frontend locks the
-	// Dependabot buttons with this exact text.
-	DependabotCommandsBlocked string `json:"dependabotCommandsBlocked,omitempty"`
+	// (#666): Dependabot ignores GitHub Apps. Server-side only: it reaches
+	// the page as the dependabot_unavailable block on each action.
+	DependabotCommandsBlocked string `json:"-"`
 	// RerunChecksBlocked, when non-empty, is why this forge can't rerun
-	// checks: a Forgejo older than version 17 has no route for it. The
-	// Rerun failed checks buttons are not drawn, and the page shows this
-	// text where they would be.
-	RerunChecksBlocked string `json:"rerunChecksBlocked,omitempty"`
+	// checks: a Forgejo older than version 17 has no route for it.
+	// Server-side only: it reaches the page as the rerun_unsupported block
+	// on each action.
+	RerunChecksBlocked string `json:"-"`
 	// ProviderStatus is what the forge's own status page reports, set only
 	// while the forge is unreachable and the page names an incident on
 	// something the dashboard uses (#3633). Absent otherwise.

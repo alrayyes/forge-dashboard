@@ -9,7 +9,10 @@ import { formatTime } from './time.svelte';
 
 // The budget as the server reports it: the numbers only. How worried to be
 // about them is graded by rateLimitSeverity below (#2929).
-export type RateLimit = Schema<'RateLimit'>;
+export type RateLimit = Pick<
+  Schema<'RateLimitBudget'>,
+  'limit' | 'remaining' | 'resetsAt'
+>;
 
 // One of a forge's named budgets, as the server lists them in `rateLimits`.
 export type RateLimitBudget = Schema<'RateLimitBudget'>;
@@ -31,6 +34,14 @@ const BUDGET_LABELS: Record<RateLimitBudget['name'], string> = {
 // How the page words a budget's identifier.
 export function budgetLabel(name: RateLimitBudget['name']): string {
   return BUDGET_LABELS[name];
+}
+
+// What the Insights page says about a budget's last poll, or null. A cost the
+// server doesn't know is left out, never worded as zero points.
+export function pollCostText(budget: RateLimitBudget): string | null {
+  const cost = budget.pollCost;
+  if (cost?.state !== 'known' || cost.points === undefined) return null;
+  return `Last poll cost ${cost.points.toLocaleString()} point${cost.points === 1 ? '' : 's'}`;
 }
 
 export type RateLimitSeverity = 'ok' | 'warning' | 'low' | 'exceeded';

@@ -36,7 +36,7 @@ bottom-nav-labels.spec.ts,1.783,1,1,A,,0.0
 bottom-nav-text-size.spec.ts,6.103,7,5,A,,1.7
 branch-pill-dialog-agree.spec.ts,2.554,3,2,A,,0.9
 branch-pipeline-panel-live.spec.ts,4.816,13,7,A,,2.2
-branch-rerun-checks.spec.ts,7.126,23,8,C,,4.6
+branch-rerun-checks.spec.ts,7.126,23,9,C,,4.3
 branches-load-failure.spec.ts,1.323,3,1,C,,0.9
 branches-skeleton-contrast.spec.ts,2.279,1,1,A,,0.0
 bulk-actions-header.spec.ts,15.928,9,9,A,,0.0
@@ -55,6 +55,7 @@ ci-pill-states-tap.spec.ts,4.584,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-tap-opens.spec.ts,6.639,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.7
 ci-status-pulldown-gone.spec.ts,0.673,3,0,C,,0.7
 close-neutral.spec.ts,4.489,6,5,A,,0.7
+closed-issue-pill.spec.ts,3,4,3,A,,0.8
 closing-issues.spec.ts,5.133,12,6,A,web/src/lib/closing-issues.test.ts,2.6
 comment-pill-newest.spec.ts,14.268,23,20,A,,1.9
 conflict-not-confirmed-reason.spec.ts,2.314,4,1,C,,1.7
@@ -128,7 +129,7 @@ insights-chart-read-failure.spec.ts,1.889,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.223,1,0,C,web/src/lib/insights.test.ts,0.2
 insights-webhooks-pending.spec.ts,3.786,6,3,A,web/src/lib/insights.test.ts,1.9
 insights-webhooks-read-failure.spec.ts,0.835,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),0.6
-insights.spec.ts,8.671,27,7,C,web/src/lib/insights.test.ts,6.4
+insights.spec.ts,8.671,28,7,C,web/src/lib/insights.test.ts,6.5
 issue-author-avatar.spec.ts,5.332,10,6,A,,2.1
 issue-close.spec.ts,10.697,15,6,C,,6.4
 issue-dialog-closing-pr.spec.ts,5.832,11,8,A,,1.6
@@ -261,6 +262,7 @@ rate-limit-actions.spec.ts,2.023,4,1,C,web/src/lib/rate-limit.test.ts,1.5
 rate-limit-readonly.spec.ts,4.019,11,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
 rebase-requested-behind.spec.ts,12.432,15,5,C,,8.3
+rechecking-pill.spec.ts,3.0,5,2,C,,1.8
 reference-links-open-dialog.spec.ts,11.348,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,13.303,19,8,C,,7.7
 refresh-interval.spec.ts,1.097,3,1,C,,0.7
@@ -278,6 +280,7 @@ repositories-filter-box-fit.spec.ts,19.896,2,2,A,web/src/lib/repositories.test.t
 repositories-table-reflow.spec.ts,16.013,1,1,A,web/src/lib/repositories.test.ts,0.0
 rerun-all.spec.ts,16.466,16,8,A,web/src/lib/rerun-all.test.ts,8.2
 rerun-count.spec.ts,11.848,9,2,C,,9.2
+restarting-banner.spec.ts,6.0,4,1,C,,4.5
 result-bar.spec.ts,7.988,10,6,A,web/src/lib/result-bar.test.ts,3.2
 result-count.spec.ts,6.954,9,7,A,,1.5
 review-comments-pill.spec.ts,9.822,15,7,C,,5.2
@@ -312,7 +315,7 @@ settings-repositories-failing.spec.ts,5.452,4,1,C,,4.1
 settings-repositories-ignore.spec.ts,26.281,5,2,C,,15.8
 settings-repositories-offered-filters.spec.ts,,14,11,A,,0.0
 settings-repositories-one-line.spec.ts,16.232,11,8,A,,4.4
-settings-repositories-rebase-bots.spec.ts,4.093,6,0,C,,4.1
+settings-repositories-rebase-bots.spec.ts,4.093,7,0,C,,4.1
 settings-repositories-status-line.spec.ts,1.12,3,0,C,,1.1
 settings-repositories-toggle-filters.spec.ts,10.904,5,2,C,,6.5
 settings-repositories.spec.ts,9.682,16,5,C,,6.7

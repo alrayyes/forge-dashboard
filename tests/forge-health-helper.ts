@@ -12,14 +12,14 @@ export type Forge = keyof typeof table.forges;
 
 type ForgeHealthOverrides = Record<string, unknown>;
 
-// The server lists the budgets a forge reported as `rateLimits`, worked out
-// from the two older fields. A spec still states a budget by those fields, so
-// the list is built here, the way the server builds it, unless it gives its own.
-const budgetsOf = (health: Record<string, unknown>) =>
+// A spec states a forge's budgets with `graphqlBudget` and `restBudget`, the
+// numbers only, and the helper builds the `rateLimits` list from them. A spec
+// that wants the list exactly as written gives `rateLimits` itself.
+const budgetsOf = (over: ForgeHealthOverrides) =>
   (
     [
-      ['graphql', health.rateLimitGraphQL],
-      ['rest', health.rateLimitREST],
+      ['graphql', over.graphqlBudget],
+      ['rest', over.restBudget],
     ] as const
   )
     .filter(([, limit]) => !!limit)
@@ -28,14 +28,15 @@ const budgetsOf = (health: Record<string, unknown>) =>
 // An up forge with one repository. `over` replaces any field, including
 // `capabilities` as a whole, for a spec that states exactly what was answered.
 export const forgeHealth = (forge: Forge, over: ForgeHealthOverrides = {}) => {
+  const { graphqlBudget: _g, restBudget: _r, ...rest } = over;
   const health = {
     forge,
     reachable: true,
     repoCount: 1,
     capabilities: { ...table.forges[forge] },
-    ...over,
+    ...rest,
   };
-  const rateLimits = budgetsOf(health);
+  const rateLimits = budgetsOf(over);
   return rateLimits.length > 0 && !('rateLimits' in over)
     ? {
         ...health,

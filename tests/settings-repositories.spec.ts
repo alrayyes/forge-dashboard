@@ -361,7 +361,12 @@ test.describe('settings, repositories', () => {
           generatedAt: new Date().toISOString(),
           forges: [
             forgeHealth('github', {
-              dependabotCommandsBlocked: 'Dependabot ignores GitHub Apps',
+              blocks: [
+                {
+                  code: 'dependabot_unavailable',
+                  message: 'Dependabot ignores GitHub Apps',
+                },
+              ],
             }),
           ],
           pullRequests: [],

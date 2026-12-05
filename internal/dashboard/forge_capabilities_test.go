@@ -18,7 +18,6 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 		want  dashboard.ForgeCapabilities
 	}{
 		{dashboard.ForgeGitHub, dashboard.ForgeCapabilities{
-			AutoMergeHeldByApp:         false,
 			AutoMergeManager:           "forge",
 			ChecksViaWebhook:           true,
 			ServesRunningLog:           false,
@@ -49,7 +48,6 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
 		}},
 		{dashboard.ForgeForgejo, dashboard.ForgeCapabilities{
-			AutoMergeHeldByApp:         true,
 			AutoMergeManager:           "app",
 			ChecksViaWebhook:           false,
 			ServesRunningLog:           true,
@@ -216,18 +214,6 @@ func TestCapabilitiesOf_ForgejoImagesComeFromItsOwnInstance(t *testing.T) {
 	assert.Empty(t, got.SignedAttachmentPrefix)
 }
 
-// Two flags for one fact would drift, so the deprecated flag is the manager
-// read as a bool, for every known forge.
-func TestCapabilitiesOf_DeprecatedFlagFollowsTheManager(t *testing.T) {
-	t.Parallel()
-
-	for _, forge := range dashboard.Forges() {
-		caps, ok := dashboard.CapabilitiesOf(forge)
-		require.True(t, ok)
-		assert.Equal(t, caps.AutoMergeManager == dashboard.AutoMergeManagerApp, caps.AutoMergeHeldByApp, forge)
-	}
-}
-
 // An unlisted forge says "unknown" on the wire, not an empty string or "forge".
 func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
 	t.Parallel()
@@ -239,5 +225,24 @@ func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
 	var fields map[string]any
 	require.NoError(t, json.Unmarshal(raw, &fields))
 	assert.Equal(t, "unknown", fields["autoMergeManager"])
-	assert.Equal(t, false, fields["autoMergeHeldByApp"])
+	assert.NotContains(t, fields, "autoMergeHeldByApp")
+}
+
+// The log flags steer the server's own log links. No client reads them, so
+// they stay out of the response.
+func TestForgeCapabilities_LogFlagsStayOutOfTheJSON(t *testing.T) {
+	t.Parallel()
+
+	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
+		caps, ok := dashboard.CapabilitiesOf(forge)
+		require.True(t, ok)
+
+		raw, err := json.Marshal(caps)
+		require.NoError(t, err)
+
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(raw, &fields))
+		assert.NotContains(t, fields, "servesRunningLog", forge)
+		assert.NotContains(t, fields, "serverLogExcerpts", forge)
+	}
 }

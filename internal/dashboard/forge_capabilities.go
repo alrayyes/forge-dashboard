@@ -5,11 +5,6 @@ package dashboard
 // entry in capabilitiesByForge and no new branches. Matches
 // components.schemas.ForgeCapabilities.
 type ForgeCapabilities struct {
-	// AutoMergeHeldByApp is true when this app, not the forge, holds an armed
-	// auto-merge and performs the merge once checks pass.
-	//
-	// Deprecated: clients read AutoMergeManager, which can also say unknown.
-	AutoMergeHeldByApp bool `json:"autoMergeHeldByApp"`
 	// AutoMergeManager says who manages auto-merge on this forge: one of the
 	// AutoMergeManager constants. "unknown" is sent for a forge this build has
 	// no entry for, and is never a "no". Never empty in a response.
@@ -19,16 +14,18 @@ type ForgeCapabilities struct {
 	// result must be polled for. Server-side only: the page never reads it.
 	ChecksViaWebhook bool `json:"-"`
 	// ServesRunningLog is true when a job's log can be read while it runs.
-	ServesRunningLog bool `json:"servesRunningLog"`
+	// Server-side only: the page reads each check's logAvailable instead.
+	ServesRunningLog bool `json:"-"`
 	// ServerLogExcerpts is true when the failed-job excerpt is read from the
-	// log endpoint, not carried on the check list.
-	ServerLogExcerpts bool `json:"serverLogExcerpts"`
+	// log endpoint, not carried on the check list. Server-side only: the page
+	// reads each check's excerptUrl instead.
+	ServerLogExcerpts bool `json:"-"`
 	// ApprovalGatedRuns is true when a run can be held until a person approves
 	// it.
 	ApprovalGatedRuns bool `json:"approvalGatedRuns"`
 	// DependabotCommands is true when a "@dependabot" comment does anything.
 	// Server-side only: the page reads a per-forge reason instead
-	// (ForgeHealth.dependabotCommandsBlocked).
+	// (the dependabot_unavailable action block).
 	DependabotCommands bool `json:"-"`
 	// AdvisorySource names where the repository advisories come from.
 	AdvisorySource string `json:"advisorySource"`
@@ -214,8 +211,6 @@ func CapabilitiesOf(forge Forge) (ForgeCapabilities, bool) {
 	if c.AutoMergeManager == "" {
 		c.AutoMergeManager = AutoMergeManagerUnknown
 	}
-	// The deprecated flag is the manager read as a bool, never a second fact.
-	c.AutoMergeHeldByApp = c.AutoMergeManager == AutoMergeManagerApp
 
 	return c, ok
 }
