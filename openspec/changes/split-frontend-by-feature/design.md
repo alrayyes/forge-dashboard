@@ -340,6 +340,11 @@ clear button and its list of titles, drawn as markup only while the page still
 fills and wires them. The bar's other controls follow, one part at a time;
 they are still the page's.
 
+The bulk actions (task 3.2) start the same way: `BulkButtons.svelte` is the header's
+Update all, Rebase all and Rerun failed checks, and `BulkDialogs.svelte` is the
+confirm dialogs behind them, drawn as markup only. The page still finds each part
+by id and keeps the plans, the confirm steps and the run (`bulk-run.ts`).
+
 ### Moves
 
 Two pull requests per area, as #5180 sets out: move the code with its old tests
