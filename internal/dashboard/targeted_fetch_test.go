@@ -3,6 +3,7 @@ package dashboard_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -330,4 +331,53 @@ func TestTargetedFetch_ARepositoryRefetchInTheSameBurstCoversTheTargets(t *testi
 
 	assert.Zero(t, f.src.batchCount())
 	assert.Equal(t, 1, f.src.repoFetchCallCount(tfRepo))
+}
+
+// trustChecks gives GitHub check facts the record they need, through the same
+// calls the webhook and the panel make: twenty facts, each met by a read that
+// says the same.
+func (f *targetFixture) trustChecks(t *testing.T) {
+	t.Helper()
+
+	var facts []dashboard.CheckFact
+	var reads []dashboard.Check
+	for i := range 20 {
+		name := fmt.Sprintf("job-%d", i)
+		facts = append(facts, dashboard.CheckFact{Forge: dashboard.ForgeGitHub, Repo: tfRepo, Commit: tfHeadSHA, Source: "workflow", Name: name, Status: dashboard.CheckStatusInProgress})
+		reads = append(reads, dashboard.Check{Name: name, Status: dashboard.CheckStatusInProgress})
+	}
+	f.agg.RecordCheckFacts(facts)
+	f.clock.Advance(time.Second)
+	f.agg.CompareChecks(dashboard.ForgeGitHub, tfRepo, 1, reads, f.clock.Now())
+	require.Empty(t, f.agg.CheckDisagreements())
+}
+
+func TestTargetedFetch_ATrustedCheckFactMarksTheRowAndTheReadThatFollowsEndsIt(t *testing.T) {
+	t.Parallel()
+	f := newTargetFixture(t)
+	f.trustChecks(t)
+	change := dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main",
+		Facts: []dashboard.Fact{{Kind: dashboard.FactCheck, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Commit: tfHeadSHA}},
+	}
+	rechecking := func() []int {
+		var out []int
+		for _, pr := range f.agg.Get().PullRequests {
+			if pr.Rechecking {
+				out = append(out, pr.Number)
+			}
+		}
+
+		return out
+	}
+
+	require.True(t, f.agg.RefreshTargetedDebounced(t.Context(), change, "o", "a"))
+	require.True(t, f.agg.RefreshTargetedDebounced(t.Context(), change, "o", "a"), "a delivery twice")
+	assert.Equal(t, []int{1}, rechecking(), "the row says so while the read is waited for")
+
+	f.clock.Advance(time.Minute)
+
+	assert.Equal(t, []int{1}, f.askedAbout(), "the pull request is queued as the target, not the repository")
+	assert.Zero(t, f.src.repoFetchCallCount(tfRepo))
+	assert.Empty(t, rechecking(), "the read that began after the fact answers it")
 }

@@ -65,6 +65,9 @@ type board struct {
 	held []heldFact
 	// pushes is the pushes waiting to be compared with a later read.
 	pushes []pendingPush
+	// rechecking is the pull requests a trusted check fact made doubtful, keyed
+	// by pullRequestKey, until a later read replaces them.
+	rechecking map[string]recheck
 }
 
 func newBoard() board {
@@ -80,6 +83,7 @@ func newBoard() board {
 		failStreak:   make(map[Forge]int),
 		settled:      make(map[string]settledRemoval),
 		settleWindow: defaultSettleWindow,
+		rechecking:   make(map[string]recheck),
 	}
 }
 
@@ -95,6 +99,7 @@ func (b board) clone() board {
 	b.freshest = maps.Clone(b.freshest)
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
+	b.rechecking = maps.Clone(b.rechecking)
 
 	return b
 }
@@ -314,6 +319,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	}
 	next.dropHeld(at, func(heldFact) bool { return false })
 	next.comparePushes(at, func(pendingPush) (pushAnswer, bool) { return pushAnswer{}, false })
+	next.settleRechecking(at)
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff

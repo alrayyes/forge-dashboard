@@ -166,8 +166,9 @@ func TestPullRequestDependabotAction_CommandsBlocked_Returns409WithReasonAndPost
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusConflict, resp.StatusCode)
-	var body struct{ Error string }
+	var body struct{ Error, Code string }
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
 	assert.Equal(t, "Dependabot ignores GitHub Apps", body.Error)
+	assert.Equal(t, "dependabot_unavailable", body.Code)
 	assert.Empty(t, source.lastBody)
 }

@@ -11,8 +11,6 @@ import {
   forgeToneClassOf,
   imagePolicyOf,
   isKnownForge,
-  rateLimitDocsUrlOf,
-  rateLimitModelOf,
   registerForgeCapabilities,
   resetForgeCapabilities,
   statusPageUrlOf,
@@ -117,19 +115,12 @@ describe('forgeCan', () => {
     ) as { forges: Record<string, Record<string, unknown>> };
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
-      for (const flag of [
-        'servesRunningLog',
-        'serverLogExcerpts',
-        'approvalGatedRuns',
-        'autoMergeHeldByApp',
-      ] as const) {
+      for (const flag of ['autoMergeHeldByApp'] as const) {
         expect(forgeCan(forge, flag)).toBe(caps[flag] as boolean);
       }
       expect(FORGE_LABELS[forge]).toBe(caps.label as string);
       expect(forgeBrandMarkOf(forge)).toBe(caps.brandMark as string);
-      expect(rateLimitModelOf(forge)).toBe(caps.rateLimitModel as string);
       expect(statusPageUrlOf(forge)).toBe(caps.statusPageUrl as string);
-      expect(rateLimitDocsUrlOf(forge)).toBe(caps.rateLimitDocsUrl as string);
       expect(advisoryFactsOf(forge)).toEqual({
         source: caps.advisorySource as string,
         label: caps.advisorySourceLabel as string,
@@ -173,94 +164,29 @@ describe('forgeCan', () => {
     expect(imagePolicyOf('github')?.hosts).toContain('github.com');
   });
 
-  test('a registered third forge brings its own rate limit model', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'graphql_and_rest' } },
-    ]);
-
-    expect(rateLimitModelOf('gitea')).toBe('graphql_and_rest');
-    expect(rateLimitModelOf('never-heard-of')).toBe('');
-  });
-
   test('a forge the page has not heard of can do nothing', () => {
-    expect(forgeCan('unknown', 'servesRunningLog')).toBe(false);
-    expect(forgeCan(undefined, 'servesRunningLog')).toBe(false);
+    expect(forgeCan('unknown', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan(undefined, 'autoMergeHeldByApp')).toBe(false);
   });
 
-  test('a registered third forge says whether it serves a running log', () => {
+  test('a registered third forge says whether the app holds its auto-merge', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
-      { forge: 'other', capabilities: { servesRunningLog: false } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
+      { forge: 'other', capabilities: { autoMergeHeldByApp: false } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('other', 'servesRunningLog')).toBe(false);
-    expect(forgeCan('never-heard-of', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('other', 'autoMergeHeldByApp')).toBe(false);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 
   test('a read teaches the flags a forge sent', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { servesRunningLog: true } },
+      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
     ]);
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(true);
-    expect(forgeCan('gitea', 'serverLogExcerpts')).toBe(false);
-  });
-});
-
-describe('rateLimitDocsUrlOf', () => {
-  test('a forge learns its rate limit docs from the capabilities the API sent', () => {
-    registerForgeCapabilities([
-      {
-        forge: 'gitea',
-        capabilities: { rateLimitDocsUrl: 'https://docs.example/limits' },
-      },
-    ]);
-
-    expect(rateLimitDocsUrlOf('gitea')).toBe('https://docs.example/limits');
-  });
-
-  test('a forge with none, or one never heard of, has no link', () => {
-    expect(rateLimitDocsUrlOf('forgejo')).toBe('');
-    expect(rateLimitDocsUrlOf('nowhere')).toBe('');
-  });
-
-  test('an empty answer clears the seeded link, and reset puts it back', () => {
-    registerForgeCapabilities([
-      { forge: 'github', capabilities: { rateLimitDocsUrl: '' } },
-    ]);
-    expect(rateLimitDocsUrlOf('github')).toBe('');
-
-    resetForgeCapabilities();
-
-    expect(rateLimitDocsUrlOf('github')).toContain('docs.github.com');
-  });
-});
-
-describe('rateLimitModelOf', () => {
-  // Kept on purpose, like the flags: a read that names the forge but not the
-  // model leaves what the page already learned. The API always sends the
-  // model, so this only shields a partial payload from erasing it.
-  test('a re-registration without a model keeps the one already learned', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'graphql_and_rest' } },
-    ]);
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { label: 'Gitea' } },
-    ]);
-
-    expect(rateLimitModelOf('gitea')).toBe('graphql_and_rest');
-  });
-
-  test('a re-registration with a new model replaces the old one', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'graphql_and_rest' } },
-    ]);
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { rateLimitModel: 'rest' } },
-    ]);
-
-    expect(rateLimitModelOf('gitea')).toBe('rest');
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(true);
+    expect(forgeCan('never-heard-of', 'autoMergeHeldByApp')).toBe(false);
   });
 });
 
@@ -301,7 +227,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'gitea',
         capabilities: {
           label: 'Gitea',
-          servesRunningLog: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'osv',
         },
       },
@@ -309,7 +235,7 @@ describe('resetForgeCapabilities', () => {
         forge: 'forgejo',
         capabilities: {
           label: 'Codeberg',
-          servesRunningLog: false,
+          autoMergeHeldByApp: false,
           advisorySource: 'other',
         },
       },
@@ -317,10 +243,10 @@ describe('resetForgeCapabilities', () => {
 
     resetForgeCapabilities();
 
-    expect(forgeCan('gitea', 'servesRunningLog')).toBe(false);
+    expect(forgeCan('gitea', 'autoMergeHeldByApp')).toBe(false);
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(forgeCan('forgejo', 'servesRunningLog')).toBe(true);
+    expect(forgeCan('forgejo', 'autoMergeHeldByApp')).toBe(true);
     expect(FORGE_LABELS.forgejo).toBe('Forgejo');
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
@@ -467,14 +393,14 @@ describe('registering a forge named like an inherited key', () => {
         forge: id,
         capabilities: {
           label: 'Odd',
-          servesRunningLog: true,
+          autoMergeHeldByApp: true,
           advisorySource: 'dependabot',
         },
       },
     ]);
 
     expect(forgeLabelOf(id)).toBe('Odd');
-    expect(forgeCan(id, 'servesRunningLog')).toBe(true);
+    expect(forgeCan(id, 'autoMergeHeldByApp')).toBe(true);
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(

@@ -72,6 +72,7 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
+  import { createBulkRun, runBulk } from "#lib/bulk-run.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
@@ -145,7 +146,11 @@
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
-  import { foldPullRequest, type PullRequestFold } from "#lib/pr-fold.js";
+  import {
+    foldPullRequest,
+    type PullRequestFold,
+    parseRunAwaitingApproval,
+  } from "#lib/pr-fold.js";
   import {
     linkedPullRequestsToWatch,
     pullRequestKey,
@@ -430,7 +435,7 @@
         | "authorUrl"
         | "conflictConfirmed"
         | "conflictFiles"
-        | "awaitingWorkflowApproval"
+        | "runAwaitingApproval"
         | "checksIncomplete"
         | "pendingChecks"
         | "status"
@@ -935,7 +940,7 @@
       const status = live ? live.ci : item.ci;
       const awaiting = live
         ? live.awaiting
-        : item.awaitingWorkflowApproval === true;
+        : parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting";
       const model = ciPillModel({
         cls: status,
         glyph: awaiting ? "awaiting_approval" : (CI_SLOT_GLYPHS[status] ?? ""),
@@ -1006,7 +1011,14 @@
     // same. Nothing for a pull request with no checks, which keeps the plain
     // pill.
     function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      const item = pr as unknown as PullRequestItem;
+      // A linked pull request carries only the older boolean, so it is mapped
+      // onto the answer the row reads.
+      const item = {
+        ...pr,
+        runAwaitingApproval: pr.awaitingWorkflowApproval
+          ? "waiting"
+          : "not_waiting",
+      } as unknown as PullRequestItem;
       const { awaiting, model } = ciModel(item);
       if (model.segments.length === 0 && !awaiting) return null;
       return {
@@ -1672,7 +1684,7 @@
       announce: boolean,
     ): Promise<string | null> {
       const key = prKey(item);
-      rerunAllRun?.sent.add(key);
+      rerunAllRun.markSent(key);
       rerunState[key] = { phase: "requesting" };
       const redraw = () => {
         if (pipelineRerun?.key === key) pipelineRerun.sync();
@@ -4937,7 +4949,7 @@
       { refresh = true }: { refresh?: boolean } = {},
     ): Promise<boolean> {
       const key = prKey(item);
-      updateAllRun?.sent.add(key);
+      updateAllRun.markSent(key);
       updateBranchState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -5171,7 +5183,7 @@
     ): Promise<boolean> {
       const key = dependabotActionKey(prKey(item), action);
       // Either command takes the row from a Rebase all still on its way.
-      rebaseAllRun?.sent.add(prKey(item));
+      rebaseAllRun.markSent(prKey(item));
       dependabotActionState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -6438,7 +6450,7 @@
       hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
-      rebaseAllRun?.sent.add(key);
+      rebaseAllRun.markSent(key);
       renovateRebaseState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -6521,10 +6533,7 @@
     // for nothing the rows don't already offer: each one goes through its own
     // Rebase action, so a failure shows on its row with that row's retry.
     let visibleBotRows: PullRequestItem[] = [];
-    // A bulk run's progress, and the rows asked for since it began, by the
-    // run or by hand, so the run asks for none of them again (#5134).
-    type BulkRun = { done: number; total: number; sent: Set<string> };
-    let rebaseAllRun: BulkRun | null = null;
+    const rebaseAllRun = createBulkRun();
 
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
@@ -6628,17 +6637,18 @@
       const asking = plan.eligible.length;
       const block = button.parentElement;
       if (block) {
-        const show = showRebaseAll(plan, rebaseAllRun !== null);
+        const show = showRebaseAll(plan, rebaseAllRun.active());
         // A button that vanishes under focus would drop it to the body.
         if (!show && !block.hidden && block.contains(document.activeElement))
           focusFilterBar();
         block.hidden = !show;
       }
-      button.textContent = rebaseAllRun
-        ? progressLabel(rebaseAllRun.done, rebaseAllRun.total)
+      const run = rebaseAllRun.current();
+      button.textContent = run
+        ? progressLabel(run.done, run.total)
         : rebaseAllLabel(asking);
-      markPending(button, rebaseAllRun !== null || asking === 0);
-      button.toggleAttribute("data-busy", rebaseAllRun !== null);
+      markPending(button, rebaseAllRun.active() || asking === 0);
+      button.toggleAttribute("data-busy", rebaseAllRun.active());
       const headline = summary.querySelector(".rebase-all-headline");
       const reason = summary.querySelector<HTMLElement>(".rebase-all-reason");
       const chips = document.querySelector<HTMLElement>(".rebase-all-chips");
@@ -6738,30 +6748,26 @@
 
     // One after another, so a forge sees a steady trickle and not a burst.
     async function runRebaseAll() {
-      if (rebaseAllRun) return;
+      if (rebaseAllRun.active()) return;
       const { eligible } = currentRebasePlan();
       if (eligible.length === 0) return;
       const status = document.getElementById("rebase-all-status");
-      rebaseAllRun = { done: 0, total: eligible.length, sent: new Set() };
-      let failed = 0;
-      let skipped = 0;
-      updateRebaseAll();
-      for (const { item, bot } of eligible) {
-        if (rebaseAllRun.sent.has(prKey(item))) skipped++;
-        else {
+      const run = await runBulk(rebaseAllRun, eligible, {
+        key: ({ item }) => prKey(item),
+        send: ({ item, bot }) => {
           const asked =
             bot === "dependabot"
               ? doDependabotAction(item, "rebase", buttonEl("row-action"))
               : doRenovateRebase(item);
           // The row and its dialog say it is being asked for.
           keepFocusAcross(renderPRBoard);
-          if (!(await asked)) failed++;
-        }
-        rebaseAllRun.done++;
-        updateRebaseAll();
-      }
-      const total = rebaseAllRun.total - skipped;
-      rebaseAllRun = null;
+          return asked;
+        },
+        changed: updateRebaseAll,
+      });
+      if (!run) return;
+      const { total } = run;
+      const failed = run.answers.filter((r) => !r.answer).length;
       updateRebaseAll();
       if (status)
         status.textContent =
@@ -6791,7 +6797,7 @@
     // branch a row has, so the server's own refusal shows on that row of the
     // board. Nothing shows while no listed row can be updated.
     let visiblePullRows: PullRequestItem[] = [];
-    let updateAllRun: BulkRun | null = null;
+    const updateAllRun = createBulkRun();
     let updateAllShown: {
       item: PullRequestItem;
       box: HTMLInputElement;
@@ -6814,17 +6820,18 @@
       const ready = plan.eligible.length;
       const block = button.parentElement;
       if (block) {
-        const show = showUpdateAll(plan, updateAllRun !== null);
+        const show = showUpdateAll(plan, updateAllRun.active());
         // A button that vanishes under focus would drop it to the body.
         if (!show && !block.hidden && block.contains(document.activeElement))
           focusFilterBar();
         block.hidden = !show;
       }
-      button.textContent = updateAllRun
-        ? updateProgressLabel(updateAllRun.done, updateAllRun.total)
+      const run = updateAllRun.current();
+      button.textContent = run
+        ? updateProgressLabel(run.done, run.total)
         : updateAllLabel(ready);
-      markPending(button, updateAllRun !== null);
-      button.toggleAttribute("data-busy", updateAllRun !== null);
+      markPending(button, updateAllRun.active());
+      button.toggleAttribute("data-busy", updateAllRun.active());
     }
 
     function updateAllDialog(): HTMLDialogElement | null {
@@ -6835,7 +6842,8 @@
     function openUpdateAll() {
       const dialog = updateAllDialog();
       const plan = currentUpdatePlan();
-      if (!dialog || updateAllRun || plan.eligible.length === 0) return;
+      if (!dialog || updateAllRun.active() || plan.eligible.length === 0)
+        return;
       const count = plan.eligible.length;
       const title = document.getElementById("update-all-title");
       if (title)
@@ -6876,7 +6884,7 @@
     // plan is read again here, so a row the server stopped offering since the
     // dialog opened is left alone.
     async function runUpdateAll() {
-      if (updateAllRun) return;
+      if (updateAllRun.active()) return;
       const left = new Set(
         updateAllShown.filter((r) => !r.box.checked).map((r) => prKey(r.item)),
       );
@@ -6895,25 +6903,21 @@
       // doUpdateBranch puts it. Closing hands focus back to the button.
       updateAllDialog()?.close();
       const status = document.getElementById("update-all-status");
-      updateAllRun = { done: 0, total: chosen.length, sent: new Set() };
-      let failed = 0;
-      let skipped = 0;
-      updateUpdateAll();
-      for (const item of chosen) {
-        if (updateAllRun.sent.has(prKey(item))) skipped++;
-        else {
+      const run = await runBulk(updateAllRun, chosen, {
+        key: prKey,
+        send: (item) => {
           const requested = doUpdateBranch(item, buttonEl("row-action"), {
             refresh: false,
           });
           // The row and its dialog say it is being asked for.
           keepFocusAcross(renderPRBoard);
-          if (!(await requested)) failed++;
-        }
-        updateAllRun.done++;
-        updateUpdateAll();
-      }
-      const total = updateAllRun.total - skipped;
-      updateAllRun = null;
+          return requested;
+        },
+        changed: updateUpdateAll,
+      });
+      if (!run) return;
+      const { total } = run;
+      const failed = run.answers.filter((r) => !r.answer).length;
       updateUpdateAll();
       // One catch-up for the whole run. The run is over, so nothing waits on it.
       if (failed < total) void refreshBoard();
@@ -6946,7 +6950,7 @@
     // a time, and remembers an answer until the row's updatedAt moves. Each
     // chosen row then goes through the same request as the row's own Rerun
     // failed checks.
-    let rerunAllRun: BulkRun | null = null;
+    const rerunAllRun = createBulkRun();
     // Bumped each time the dialog closes, so a probe pass stops with it.
     let rerunDialogRound = 0;
     const rerunProbes = new Map<string, RerunProbe>();
@@ -7001,18 +7005,19 @@
       if (block) {
         const show = showRerunAll(
           plan,
-          rerunAllRun !== null || rerunAllDialog()?.open === true,
+          rerunAllRun.active() || rerunAllDialog()?.open === true,
         );
         // A button that vanishes under focus would drop it to the body.
         if (!show && !block.hidden && block.contains(document.activeElement))
           focusFilterBar();
         block.hidden = !show;
       }
-      button.textContent = rerunAllRun
-        ? rerunProgressLabel(rerunAllRun.done, rerunAllRun.total)
+      const run = rerunAllRun.current();
+      button.textContent = run
+        ? rerunProgressLabel(run.done, run.total)
         : rerunAllLabel(ready);
-      markPending(button, rerunAllRun !== null);
-      button.toggleAttribute("data-busy", rerunAllRun !== null);
+      markPending(button, rerunAllRun.active());
+      button.toggleAttribute("data-busy", rerunAllRun.active());
     }
 
     function rerunAllDialog(): HTMLDialogElement | null {
@@ -7119,7 +7124,7 @@
 
     async function openRerunAll() {
       const dialog = rerunAllDialog();
-      if (!dialog || dialog.open || rerunAllRun) return;
+      if (!dialog || dialog.open || rerunAllRun.active()) return;
       const first = currentRerunPlan();
       // With nothing that can run the dialog still opens, to say why.
       if (first.failing === 0) return;
@@ -7156,28 +7161,22 @@
     // refusal is listed in the dialog with its row, and the row keeps its own
     // retry.
     async function runRerunAll() {
-      if (rerunAllRun) return;
+      if (rerunAllRun.active()) return;
       const { eligible } = currentRerunPlan();
       if (eligible.length === 0) return;
       const status = document.getElementById("rerun-all-status");
       const result = document.getElementById("rerun-all-result");
       result?.replaceChildren();
-      rerunAllRun = { done: 0, total: eligible.length, sent: new Set() };
-      let skipped = 0;
-      const refused: string[] = [];
-      updateRerunAll();
-      for (const item of eligible) {
-        if (rerunAllRun.sent.has(prKey(item))) skipped++;
-        else {
-          const message = await sendRerun(item, false);
-          if (message !== null)
-            refused.push(`${item.repo} #${item.number}: ${message}`);
-        }
-        rerunAllRun.done++;
-        updateRerunAll();
-      }
-      const total = rerunAllRun.total - skipped;
-      rerunAllRun = null;
+      const run = await runBulk(rerunAllRun, eligible, {
+        key: prKey,
+        send: (item) => sendRerun(item, false),
+        changed: updateRerunAll,
+      });
+      if (!run) return;
+      const { total } = run;
+      const refused = run.answers.flatMap(({ item, answer }) =>
+        answer === null ? [] : [`${item.repo} #${item.number}: ${answer}`],
+      );
       renderPRBoard();
       const queued = total - refused.length;
       const line =
@@ -7677,7 +7676,14 @@
       keyOf: pullRequestKey,
       onChecks(key, checks, runs) {
         const forge = watchedForge.get(key) ?? prItemFor(key)?.forge;
-        const fold = forge ? foldPullRequest(forge, checks, runs) : null;
+        // A pull request that is not on the board has no answer to read.
+        const fold = forge
+          ? foldPullRequest(
+              parseRunAwaitingApproval(prItemFor(key)?.runAwaitingApproval),
+              checks,
+              runs,
+            )
+          : null;
         if (!fold) {
           rowFolds.delete(key);
         } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {
@@ -7950,7 +7956,11 @@
       checks: Check[],
       runs: RunFacts[],
     ) {
-      const fold = foldPullRequest(item.forge, checks, runs);
+      const fold = foldPullRequest(
+        parseRunAwaitingApproval(item.runAwaitingApproval),
+        checks,
+        runs,
+      );
       const next = fold ? { key: prKey(item), fold } : null;
       if (JSON.stringify(next) === JSON.stringify(pipelineLive)) return;
       pipelineLive = next;
@@ -9670,7 +9680,7 @@
       rateLimitResetTimer = undefined;
       let soonest: number | null = null;
       for (const f of dashboard.forges) {
-        for (const limit of [f.rateLimitREST, f.rateLimitGraphQL]) {
+        for (const limit of f.rateLimits ?? []) {
           if (!isRateLimited(limit)) continue;
           const wait = msUntilReset(limit.resetsAt);
           if (wait !== null && (soonest === null || wait < soonest))

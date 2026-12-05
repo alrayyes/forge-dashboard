@@ -91,6 +91,7 @@ const linked = (forge: string, repo: string, number: number) => ({
   ci: 'success',
   checks: { passed: 3, running: 0, waiting: 0, failed: 0 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 });
 
 // The pull request REPO#1 mentions REPO#7 (an issue), while REPO#7 is a

@@ -34,6 +34,7 @@ const prLink = (number: number, draft = false) => ({
   ci: 'success',
   checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
   awaitingWorkflowApproval: false,
+  runAwaitingApproval: 'not_waiting',
 });
 
 function pr(

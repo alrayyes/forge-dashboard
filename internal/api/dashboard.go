@@ -932,7 +932,9 @@ func (idx snapshotIndex) closed(forge, repo string, number int) bool {
 // offer: auto-update skips it, so nothing else will bring it up to date
 // (#1104). Merge's "behind" reason then says who does.
 func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.ActionAvailability {
-	actions := dashboard.AllowedActionsOn(pr, b.renovateAuthors, dashboard.ForgeHealthOf(b.forges, pr.Forge))
+	actions := dashboard.BlockByForgeKind(
+		dashboard.AllowedActionsOn(pr, b.renovateAuthors, dashboard.ForgeHealthOf(b.forges, pr.Forge)),
+		b.forges, pr.Forge)
 	_, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]
 	if dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
 		if !repoAuto {

@@ -1,5 +1,60 @@
 # Changelog
 
+## [11.3.1](https://github.com/alrayyes/forge-dashboard/compare/v11.3.0...v11.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** count each bot pull request once in the Bots menu pill ([#5801](https://github.com/alrayyes/forge-dashboard/issues/5801)) ([ebc2097](https://github.com/alrayyes/forge-dashboard/commit/ebc20972a8e2e4315258545c014772ee6832473a))
+
+## [11.3.0](https://github.com/alrayyes/forge-dashboard/compare/v11.2.0...v11.3.0) (2026-12-04)
+
+
+### Features
+
+* **api:** list every rate limit budget with its poll cost ([#5788](https://github.com/alrayyes/forge-dashboard/issues/5788)) ([af688ee](https://github.com/alrayyes/forge-dashboard/commit/af688ee898eb3c1835fd2781ad2a3d477a8df8b1)), closes [#5755](https://github.com/alrayyes/forge-dashboard/issues/5755)
+* **api:** store a GitHub App saved in the UI ([#5789](https://github.com/alrayyes/forge-dashboard/issues/5789)) ([f097a87](https://github.com/alrayyes/forge-dashboard/commit/f097a87ebfefd9f7710a140e6bed3291d4e3e50a))
+
+## [11.2.0](https://github.com/alrayyes/forge-dashboard/compare/v11.1.0...v11.2.0) (2026-12-04)
+
+
+### Features
+
+* **api:** block actions per forge kind with typed codes ([#5775](https://github.com/alrayyes/forge-dashboard/issues/5775)) ([bf8b673](https://github.com/alrayyes/forge-dashboard/commit/bf8b673a18c5f55c341018898c6ba3da17ae4574))
+
+## [11.1.0](https://github.com/alrayyes/forge-dashboard/compare/v11.0.0...v11.1.0) (2026-12-04)
+
+
+### Features
+
+* **web:** draw rate limits from the list of named budgets ([#5754](https://github.com/alrayyes/forge-dashboard/issues/5754)) ([0d04d68](https://github.com/alrayyes/forge-dashboard/commit/0d04d6858a3073775fc81c0e47c638cc701a9de5))
+* **web:** read runAwaitingApproval instead of a forge capability ([#5763](https://github.com/alrayyes/forge-dashboard/issues/5763)) ([2067320](https://github.com/alrayyes/forge-dashboard/commit/2067320ac88c717c6a011ba9d475567046c4144d))
+
+## [11.0.0](https://github.com/alrayyes/forge-dashboard/compare/v10.3.0...v11.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785))
+
+### Features
+
+* **api:** stop sending reportsRepoPermissions ([#5785](https://github.com/alrayyes/forge-dashboard/issues/5785)) ([4de7e18](https://github.com/alrayyes/forge-dashboard/commit/4de7e1897626c16ea7cc26926a15f95c80b362d2))
+
+## [10.3.0](https://github.com/alrayyes/forge-dashboard/compare/v10.2.0...v10.3.0) (2026-12-04)
+
+
+### Features
+
+* mark pull requests as rechecking when trusted check facts arrive ([#5776](https://github.com/alrayyes/forge-dashboard/issues/5776)) ([df1835f](https://github.com/alrayyes/forge-dashboard/commit/df1835fc6810705e47601d102ca9f723ce233700))
+
+## [10.2.0](https://github.com/alrayyes/forge-dashboard/compare/v10.1.0...v10.2.0) (2026-12-04)
+
+
+### Features
+
+* **api:** send who manages auto-merge per forge in its capabilities ([#5771](https://github.com/alrayyes/forge-dashboard/issues/5771)) ([72d74fc](https://github.com/alrayyes/forge-dashboard/commit/72d74fc5d8db32a5292ea33a5afde1333496f2d8))
+
 ## [10.1.0](https://github.com/alrayyes/forge-dashboard/compare/v10.0.0...v10.1.0) (2026-12-04)
 
 

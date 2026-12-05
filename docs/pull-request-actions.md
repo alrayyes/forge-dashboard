@@ -237,12 +237,14 @@ name says the list isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
 
-On GitHub, a pull request whose workflow runs are held until someone approves
-them (`awaitingWorkflowApproval`) doesn't read "Failed". The CI pill says
-"Waiting for workflow approval" and still opens the pipeline panel. An "Approve
+A pull request whose workflow runs are held until someone approves them (the
+server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
+says "Waiting for workflow approval" and still opens the pipeline panel. An "Approve
 on GitHub" link beside it opens the pull request's checks page in a new tab,
 where GitHub's own button approves the runs. The dashboard doesn't approve
 anything itself. The locked Merge button says the runs are waiting for approval.
+Where the server can't tell (`unknown`), the row says neither that the runs wait
+nor that they were approved. The page reads the answer, never the forge's name.
 The pipeline panel lists each held workflow as "Waiting for approval", with an
 "Approve on {forge}" link (the forge's name) to that run's page, once per
 workflow even when a rerun left several held runs. Where a required check
@@ -337,7 +339,10 @@ stale pull request stands out. It is readable in both themes
 Next to Out of date in the Merge group, the Bots page draws a chip that reads
 `N behind the base branch` (the count first). It lists only the green bot pull
 requests that are behind with something left to merge, so its number is the one
-in the menu pill for the Bots page (`navCounts.bots.behind`). Both read one
+in the menu pill for the Bots page (`navCounts.bots.behind`). The pill draws a
+green bot pull request once: a behind one shows only as the up arrow, in the
+passing colour, and the check mark counts the passing ones that are not behind
+(`passed` minus `behind`, hidden at zero). Both read one
 rule on the server, sent on each pull request as `greenBehindBase`, so the page
 holds no copy of it. Drafts and hidden pull requests are left out of both, even
 while Show drafts or Show hidden lists them. Out of date stays wider and lists
@@ -622,8 +627,8 @@ works" disclosure under the banner lists the read-only actions: the pipeline
 panel, the link to the pull request on the forge, and browsing and filtering the
 last data. A "Why?" under the banner explains the limit in a few sentences, so
 it isn't taken for a fault in the dashboard. It links to the forge's own rate
-limit rules when the forge publishes them (the capability `rateLimitDocsUrl`;
-GitHub's is `docs.github.com`), and shows no link when it has none. For the
+limit rules when the forge publishes them (the budget's `helpUrl`; GitHub's is
+`docs.github.com`), and shows no link when it has none. For the
 full explanation, see [Rate limits](rate-limits.md). Other forges are
 unaffected. The controls come back by themselves at the reset
 time, with a polite "Rate limit reset, actions available again" toast. While the
@@ -1648,10 +1653,20 @@ Did not restart test." A refusal of the first job says nothing of the kind,
 because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
-Forgejo. The block shows in the forge's health as `rerunChecksBlocked`, and a
-click answers 409 with the same sentence. The block is per forge kind: with a
+Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
+its `message`. The forge's health still carries the sentence as
+`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
+
+The same holds for the Dependabot commands. On a GitHub App with no saved
+personal token, `dependabot_rebase` and `dependabot_recreate` are listed
+blocked with the code `dependabot_unavailable` and the reason as `message`,
+where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
+too. A click on a blocked host answers 409 with the same code. Like the
+rerun block, the board's block holds only when every host of the kind is
+blocked.
 
 While a pull request has a check running or waiting, even beside one that
 already failed, the same panel offers `Cancel run: <workflow>` for each workflow

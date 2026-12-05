@@ -49,8 +49,7 @@ One Go binary serves all of it. `web/` builds to static files that
   spells an issue reference, its label, which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
-  it has none), and `reportsRepoPermissions`, still sent but deprecated; the
-  page no longer reads it, and (server-side only, not in the
+  it has none), and (server-side only, not in the
   API) whether its check results arrive by webhook, whether a `@dependabot`
   comment does anything, how its bot logins are spelled and which bot profile
   pages exist, so
@@ -68,9 +67,13 @@ One Go binary serves all of it. `web/` builds to static files that
   The request budgets are also answered per forge: each forge's health carries
   `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
   remaining, reset time and the forge's help link, worked out by
-  `dashboard.RateLimitBudgets` when the health is marshalled, so a client
-  needn't read `rateLimitModel`. `rateLimitGraphQL` and `rateLimitREST` stay,
-  deprecated, until the page stops reading them.
+  `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
+  only that list, not `rateLimitModel` or the capability's docs link.
+  `rateLimitGraphQL` and `rateLimitREST` stay in the API, deprecated, until a
+  later change removes them. The GraphQL budget also carries `pollCost`:
+  `known` with the points the last call was charged, or `unknown` when no cost
+  was read, never zero points. The forge-API stats `budgets` list the same
+  `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
   them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
   `no` for an answer the server lacks) and, for a failed job whose list carries
@@ -83,10 +86,11 @@ One Go binary serves all of it. `web/` builds to static files that
   server's image checks stay as they are.
 - **A pull request says whether a run waits for approval** as
   `runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`,
-  `dashboard.ApprovalWait`), read from the forge's rollup for the head
-  commit. `unknown` is sent when the rollup was of an earlier commit or was
-  not read, and is never `not_waiting`; Forgejo, which has no held runs, says
-  `not_waiting`. The page reads it, not a capability flag.
+  `dashboard.ApprovalWait`), read from the forge's rollup for the head commit.
+  `unknown` is sent when the rollup was of an earlier commit or was not read,
+  and is never `not_waiting`; Forgejo, which has no held runs, says
+  `not_waiting`. The page reads it through one tolerant parser, not a
+  capability flag.
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
@@ -112,8 +116,14 @@ One Go binary serves all of it. `web/` builds to static files that
   A GitHub `check_run` delivery also gives a `CheckFact`
   (`internal/dashboard/check_fact.go`): the commit, who reports it, the check's
   name, the run and attempt and how far it got. The aggregator only keeps these
-  for a day, the newest state per check, and sets them against the next read
-  of that pull request's checks. It records each disagreement and shows nothing.
+  for a day, the newest state per check, and sets them against the next read of
+  that pull request's checks. It records each disagreement, and counts the reads
+  that agreed, once per fact. A forge's check facts are trusted once twenty
+  reads have agreed and none of the same attempt has differed, since the process
+  started. Until then, they show nothing. Once trusted, a fact that names a
+  stored pull request's head commit sets its `rechecking` flag and has that pull
+  request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
+  are never set from it, as a row holds counts and not the checks behind them.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -215,7 +225,10 @@ One Go binary serves all of it. `web/` builds to static files that
   from one that goes disabled or leaves.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
-  never reaches the browser.
+  never reaches the browser. The GitHub App in effect is the one saved in the
+  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
+  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
+  start-up and `GET /api/v1/connections/github/app` reports which.
 
 ## Where logic lives
 
@@ -540,6 +553,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   while the pointer is over the group or keyboard focus is in it
   (`watchConfirmPause`). It takes the document and the page's functions, and
   returns `read`, which the page calls after the rows are redrawn.
+  `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
+  (rebase all, update all and rerun all): `runBulk` asks for one row at
+  a time, skips a row asked for since the run began, and counts the rest, and
+  `createBulkRun` is the progress each button reads. The page passes the send
+  and the redraw. The buttons and their confirm steps are still in `initDashboard`.
 
 ### Which hosts a log download may reach
 

@@ -1,12 +1,13 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { type CheckCounts, checkSegments } from './check-counts';
 import { factsOf } from './check-facts-fixture';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import type { Check } from './pipeline-checks';
-import { foldPullRequest, type PullRequestFold } from './pr-fold';
-
-afterEach(resetForgeCapabilities);
+import {
+  foldPullRequest,
+  type PullRequestFold,
+  parseRunAwaitingApproval,
+} from './pr-fold';
 
 function jobs(...states: string[]): Check[] {
   return states.map((state, i) => ({
@@ -34,16 +35,16 @@ describe('foldPullRequest ci', () => {
 
   for (const [name, states, want] of cases) {
     test(name, () => {
-      expect(foldPullRequest('forgejo', jobs(...states))?.ci).toBe(want);
+      expect(foldPullRequest('not_waiting', jobs(...states))?.ci).toBe(want);
     });
   }
 });
 
 // GitHub counts a run held as action_required as a failure in the rollup and
-// sets awaitingWorkflowApproval beside it, whatever else the commit has: the
+// says runAwaitingApproval is waiting beside it, whatever else the commit has: the
 // flag survives a real failure, and a held run beside running jobs is still a
 // failure.
-describe('foldPullRequest on GitHub, held runs', () => {
+describe('foldPullRequest with a run waiting for approval', () => {
   const cases: [string, string[], string, boolean][] = [
     ['held alone', ['awaiting_approval'], 'failure', true],
     [
@@ -82,7 +83,7 @@ describe('foldPullRequest on GitHub, held runs', () => {
 
   for (const [name, states, ci, awaiting] of cases) {
     test(name, () => {
-      const fold = foldPullRequest('github', jobs(...states));
+      const fold = foldPullRequest('waiting', jobs(...states));
 
       expect(fold?.ci).toBe(ci as PullRequestFold['ci']);
       expect(fold?.awaiting).toBe(awaiting);
@@ -90,9 +91,9 @@ describe('foldPullRequest on GitHub, held runs', () => {
   }
 });
 
-// Forgejo never sets awaitingWorkflowApproval: a job waiting to be approved is
+// Where runAwaitingApproval is not_waiting, a job waiting to be approved is
 // a pending one, and the pill says so without the approval wording.
-describe('foldPullRequest on Forgejo, held runs', () => {
+describe('foldPullRequest with no run waiting for approval', () => {
   const cases: [string, string[], string][] = [
     ['held alone', ['awaiting_approval'], 'pending'],
     ['held beside a success', ['awaiting_approval', 'success'], 'pending'],
@@ -102,7 +103,7 @@ describe('foldPullRequest on Forgejo, held runs', () => {
 
   for (const [name, states, ci] of cases) {
     test(name, () => {
-      const fold = foldPullRequest('forgejo', jobs(...states));
+      const fold = foldPullRequest('not_waiting', jobs(...states));
 
       expect(fold?.ci).toBe(ci as PullRequestFold['ci']);
       expect(fold?.awaiting).toBe(false);
@@ -112,14 +113,14 @@ describe('foldPullRequest on Forgejo, held runs', () => {
 
 describe('foldPullRequest other jobs', () => {
   test('a failure beside a cancelled job is a failure', () => {
-    expect(foldPullRequest('github', jobs('failure', 'cancelled'))?.ci).toBe(
+    expect(foldPullRequest('waiting', jobs('failure', 'cancelled'))?.ci).toBe(
       'failure',
     );
   });
 
   test('a status the page does not know is unknown, and not a pass', () => {
     const odd: Check = { name: 'odd', url: '', status: 'pending' };
-    const fold = foldPullRequest('forgejo', [odd]);
+    const fold = foldPullRequest('not_waiting', [odd]);
 
     expect(fold?.ci).toBe('pending');
     expect(fold?.counts.unknown).toBe(1);
@@ -130,8 +131,8 @@ describe('foldPullRequest other jobs', () => {
 // the word the dialog lists the job with, and what both servers send.
 describe('foldPullRequest on a cancelled run', () => {
   test('cancelled alone', () => {
-    for (const forge of ['github', 'forgejo']) {
-      expect(foldPullRequest(forge, jobs('cancelled'))).toEqual({
+    for (const answer of ['waiting', 'not_waiting'] as const) {
+      expect(foldPullRequest(answer, jobs('cancelled'))).toEqual({
         ci: 'cancelled',
         awaiting: false,
         counts: {
@@ -150,15 +151,15 @@ describe('foldPullRequest on a cancelled run', () => {
   });
 
   test('cancelled beside a success', () => {
-    expect(foldPullRequest('forgejo', jobs('cancelled', 'success'))?.ci).toBe(
-      'cancelled',
-    );
+    expect(
+      foldPullRequest('not_waiting', jobs('cancelled', 'success'))?.ci,
+    ).toBe('cancelled');
   });
 });
 
 describe('foldPullRequest leaves to the server', () => {
   test('no jobs', () => {
-    expect(foldPullRequest('github', [])).toBeNull();
+    expect(foldPullRequest('waiting', [])).toBeNull();
   });
 });
 
@@ -166,7 +167,7 @@ describe('foldPullRequest counts', () => {
   test('are the branch fold counts', () => {
     expect(
       foldPullRequest(
-        'github',
+        'waiting',
         jobs('success', 'skipped', 'running', 'queued', 'failure'),
       )?.counts,
     ).toEqual({
@@ -209,8 +210,8 @@ describe('foldPullRequest counts add up to the jobs listed (#4064)', () => {
 
   for (const [name, states] of cases) {
     test(name, () => {
-      for (const forge of ['github', 'forgejo']) {
-        const fold = foldPullRequest(forge, jobs(...states));
+      for (const answer of ['waiting', 'not_waiting'] as const) {
+        const fold = foldPullRequest(answer, jobs(...states));
         expect(sum((fold as PullRequestFold).counts)).toBe(states.length);
       }
     });
@@ -218,7 +219,7 @@ describe('foldPullRequest counts add up to the jobs listed (#4064)', () => {
 
   test('a cancelled and a held job have their own counts', () => {
     const fold = foldPullRequest(
-      'github',
+      'waiting',
       jobs('success', 'cancelled', 'awaiting_approval'),
     );
 
@@ -247,8 +248,8 @@ describe('foldPullRequest counts add up to the jobs listed (#4064)', () => {
     }
 
     for (const mix of mixes.filter((m) => m.length > 0)) {
-      for (const forge of ['github', 'forgejo']) {
-        const fold = foldPullRequest(forge, jobs(...mix));
+      for (const answer of ['waiting', 'not_waiting'] as const) {
+        const fold = foldPullRequest(answer, jobs(...mix));
         expect(sum((fold as PullRequestFold).counts)).toBe(mix.length);
       }
     }
@@ -287,7 +288,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
       inRun(jobs('failure')[0]),
       inRun({ ...jobs('queued')[0], name: 'blocked' }),
     ];
-    const fold = foldPullRequest('forgejo', checks, [failedRun]);
+    const fold = foldPullRequest('not_waiting', checks, [failedRun]);
 
     expect(fold?.ci).toBe('failure');
     expect(fold?.counts.waiting).toBe(0);
@@ -300,7 +301,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
       inRun({ ...jobs('queued')[0], name: 'blocked' }),
       inRun({ ...jobs('queued')[0], name: 'blocked too' }),
     ];
-    const fold = foldPullRequest('forgejo', checks, [failedRun]);
+    const fold = foldPullRequest('not_waiting', checks, [failedRun]);
 
     expect(fold?.ci).toBe('failure');
     expect(fold?.counts.notStarted).toBe(2);
@@ -317,7 +318,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
       inRun(jobs('failure')[0]),
       inRun({ ...jobs('queued')[0], name: 'next' }),
     ];
-    const fold = foldPullRequest('forgejo', checks, [going]);
+    const fold = foldPullRequest('not_waiting', checks, [going]);
 
     expect(fold?.counts.waiting).toBe(1);
   });
@@ -327,7 +328,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
       inRun(jobs('failure')[0]),
       inRun({ ...jobs('queued')[0], name: 'rerun' }, 455, 2),
     ];
-    const fold = foldPullRequest('forgejo', checks, [failedRun]);
+    const fold = foldPullRequest('not_waiting', checks, [failedRun]);
 
     expect(fold?.counts.waiting).toBe(1);
   });
@@ -337,7 +338,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
       inRun(jobs('failure')[0]),
       inRun({ ...jobs('queued')[0], name: 'other' }, 456),
     ];
-    const fold = foldPullRequest('forgejo', checks, [failedRun]);
+    const fold = foldPullRequest('not_waiting', checks, [failedRun]);
 
     expect(fold?.counts.waiting).toBe(1);
   });
@@ -345,13 +346,13 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
   test('without run facts a queued job waits as before', () => {
     const checks = [inRun(jobs('failure')[0]), inRun(jobs('queued')[0])];
 
-    expect(foldPullRequest('forgejo', checks)?.counts.waiting).toBe(1);
+    expect(foldPullRequest('not_waiting', checks)?.counts.waiting).toBe(1);
   });
 
   test('a queued job with no run id is not matched by a run with none', () => {
     const noRun = { status: 'completed', conclusion: 'failure' };
     const checks = [jobs('failure')[0], jobs('queued')[0]];
-    const fold = foldPullRequest('forgejo', checks, [noRun]);
+    const fold = foldPullRequest('not_waiting', checks, [noRun]);
 
     expect(fold?.counts.waiting).toBe(1);
   });
@@ -360,7 +361,7 @@ describe('foldPullRequest, blocked jobs of a failed run', () => {
 describe('foldPullRequest cancelled count (#3395)', () => {
   test('counts the cancelled jobs beside the passed ones', () => {
     const fold = foldPullRequest(
-      'forgejo',
+      'not_waiting',
       jobs('success', 'success', 'cancelled', 'cancelled', 'cancelled'),
     );
 
@@ -370,22 +371,39 @@ describe('foldPullRequest cancelled count (#3395)', () => {
   });
 });
 
-describe('foldPullRequest by capability (#3974)', () => {
-  test('a forge that sets approvalGatedRuns reads a held run as GitHub does', () => {
-    registerForgeCapabilities([
-      { forge: 'gated', capabilities: { approvalGatedRuns: true } },
-    ]);
-
-    const fold = foldPullRequest('gated', jobs('awaiting_approval'));
+describe('foldPullRequest by the server answer (#5237)', () => {
+  test('waiting reads a held run as a failure waiting for approval', () => {
+    const fold = foldPullRequest('waiting', jobs('awaiting_approval'));
 
     expect(fold?.ci).toBe('failure');
     expect(fold?.awaiting).toBe(true);
   });
 
-  test('a forge the page has not heard of reads a held run as pending', () => {
-    const fold = foldPullRequest('nobody', jobs('awaiting_approval'));
+  test('not_waiting reads a held run as pending', () => {
+    const fold = foldPullRequest('not_waiting', jobs('awaiting_approval'));
 
     expect(fold?.ci).toBe('pending');
     expect(fold?.awaiting).toBe(false);
+  });
+
+  test('unknown is neither waiting nor approved', () => {
+    const fold = foldPullRequest('unknown', jobs('awaiting_approval'));
+
+    expect(fold?.ci).toBe('pending');
+    expect(fold?.awaiting).toBe(false);
+  });
+});
+
+describe('parseRunAwaitingApproval (#5237)', () => {
+  test('reads the three tokens the server sends', () => {
+    expect(parseRunAwaitingApproval('waiting')).toBe('waiting');
+    expect(parseRunAwaitingApproval('not_waiting')).toBe('not_waiting');
+    expect(parseRunAwaitingApproval('unknown')).toBe('unknown');
+  });
+
+  test('reads anything else as unknown', () => {
+    for (const odd of [undefined, null, '', 'yes', 'no', true, 'Waiting', 3]) {
+      expect(parseRunAwaitingApproval(odd)).toBe('unknown');
+    }
   });
 });
