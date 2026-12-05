@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   type AutoMergeManager,
@@ -18,6 +18,7 @@ import {
   statusPageUrlOf,
 } from './forges';
 
+beforeEach(resetForgeCapabilities);
 afterEach(resetForgeCapabilities);
 
 describe('registerForgeCapabilities', () => {
