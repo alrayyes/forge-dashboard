@@ -174,13 +174,15 @@ const WORDS_BY_SOURCE: Record<string, (sourceLabel: string) => SourceWords> = {
     patchedLabel: 'Fixed in',
     empty: `No known advisories. ${sourceNameOr(sourceLabel)} lists none for the packages in this repository’s lock files.`,
   }),
-  dependabot: () => ({
+  dependabot: (sourceLabel) => ({
     linkName: 'GitHub',
     foundIn: 'Detected in',
     fileLabel: 'Detected in',
     dateWord: 'Opened',
     patchedLabel: 'Patched in',
-    empty: 'No open advisories. Dependabot reports none for this repository.',
+    empty: sourceLabel
+      ? `No open advisories. ${sourceLabel} reports none for this repository.`
+      : 'No open advisories for this repository.',
   }),
 };
 
