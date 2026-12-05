@@ -9,7 +9,10 @@ import { formatTime } from './time.svelte';
 
 // The budget as the server reports it: the numbers only. How worried to be
 // about them is graded by rateLimitSeverity below (#2929).
-export type RateLimit = Schema<'RateLimit'>;
+export type RateLimit = Pick<
+  Schema<'RateLimitBudget'>,
+  'limit' | 'remaining' | 'resetsAt'
+>;
 
 // One of a forge's named budgets, as the server lists them in `rateLimits`.
 export type RateLimitBudget = Schema<'RateLimitBudget'>;

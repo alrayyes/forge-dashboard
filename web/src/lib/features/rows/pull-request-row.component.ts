@@ -42,6 +42,7 @@ const closing = (number: number): ClosingIssue => ({
   number,
   url: `https://example.com/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${item.repo}/${number}`,
+  state: 'unknown',
 });
 
 const failed = () =>
@@ -470,6 +471,36 @@ test('the title, a chip, a closing pill and the comment pill answer a click', ()
   expect(picked).toEqual(['Bug']);
   expect(linked.map(([number]) => number)).toEqual([21]);
   expect(comments).toEqual(['review-pill-x']);
+});
+
+test('a closed issue pill is struck through beside a closed word, an unknown one is plain', () => {
+  const { row } = draw({
+    pills: [
+      closingRow('x', item.repo, [
+        { ...closing(20), state: 'closed' },
+        { ...closing(21), state: 'unknown' },
+      ]),
+      closingRow('x:refs', item.repo, []),
+    ],
+  });
+  const [closed, unknown] =
+    row.querySelectorAll<HTMLElement>('button.linked-pr');
+
+  expect(closed.getAttribute('aria-label')).toBe(
+    'Closes #20, closed, opens the issue',
+  );
+  expect(at(closed, '.linked-pr-closed').textContent).toBe('closed');
+  expect(
+    getComputedStyle(at(closed, '.linked-pr-struck')).textDecorationLine,
+  ).toBe('line-through');
+  expect(
+    getComputedStyle(at(closed, '.linked-pr-closed')).textDecorationLine,
+  ).toBe('none');
+  expect(unknown.querySelector('.linked-pr-struck')).toBeNull();
+  expect(unknown.querySelector('.linked-pr-closed')).toBeNull();
+  expect(unknown.getAttribute('aria-label')).toBe(
+    'Closes #21, opens the issue',
+  );
 });
 
 // In the turn the row is drawn, not a flush later.

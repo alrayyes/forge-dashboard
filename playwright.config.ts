@@ -312,6 +312,7 @@ const singleUserSpecs = [
   '**/pr-auto-update.spec.ts',
   '**/skipped-pill-counts.spec.ts',
   '**/closing-issues.spec.ts',
+  '**/closed-issue-pill.spec.ts',
   '**/address-open-focus.spec.ts',
   '**/refs-pills.spec.ts',
   '**/pill-titles.spec.ts',
