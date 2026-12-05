@@ -462,23 +462,57 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     await expect(page.locator('#forgejo-auto-merge')).toBeVisible();
     await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
   });
-  test('a hash change after the read lands on the card at once', async ({
+  test('a link to a card the read did not draw does not scroll the page later', async ({
     page,
   }) => {
+    // The first read lists no Forgejo, so there is no card to land on. A
+    // later read that does list it must not drag the page back to a link that
+    // was followed before.
+    await page.addInitScript(() => {
+      const w = window as unknown as { scrolled: number };
+      w.scrolled = 0;
+      const real = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (...args) {
+        w.scrolled += 1;
+        return real.apply(this, args);
+      };
+    });
+    let forges = [forgeHealth('github')];
     await page.route('**/api/v1/dashboard*', async (route: Route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(snapshot(makePR())),
+        body: JSON.stringify(
+          snapshot(makePR(), { forges, firstRefreshDone: false }),
+        ),
       });
     });
     await page.goto('/settings.html');
-    await expect(page.locator('#forgejo-auto-merge')).toBeAttached();
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
 
     await page.evaluate(() => {
       window.location.hash = '#forgejo-auto-merge';
     });
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+    forges = [forgeHealth('github'), forgeHealth('forgejo')];
+    const read = page.waitForResponse('**/api/v1/dashboard*');
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await read;
 
-    await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
+    await expect(page.locator('#forgejo-auto-merge')).toBeAttached();
+    // A scroll would follow the draw by a tick: let two frames pass first.
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    );
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { scrolled: number }).scrolled,
+      ),
+    ).toBe(0);
   });
 });
