@@ -147,6 +147,21 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
       await pickOnly(page, 'author', '');
       await expect(authors(page)).toHaveCount(3);
     });
+
+    test('grouped by repo: the heading names the repo, so the rows do not', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo']);
+      await expect(names(page)).toHaveCount(3);
+
+      await page.selectOption('#shared-group-select', 'repo');
+      await expect(page.locator('.group-heading')).toHaveCount(3);
+      await expect(names(page)).toHaveCount(0);
+      await expect(page.locator('.group-name').first()).toHaveText(/\S/);
+
+      await page.selectOption('#shared-group-select', '');
+      await expect(names(page)).toHaveCount(3);
+    });
   });
 }
 

@@ -8629,11 +8629,11 @@
         const draw = (parts: Part[]) =>
           isPR ? drawPulls(parts) : drawIssues(parts);
 
-        const fields = rowFields(visible, sharedState.shared);
+        const groupBy = groupByFor(visible);
+        const fields = rowFields(visible, sharedState.shared, groupBy);
         if (isPR) pullFields = fields;
         else issueFields = fields;
 
-        const groupBy = groupByFor(visible);
         if (groupBy) {
           // Grouping and pagination stay mutually exclusive —
           // paginating grouped clusters coherently is a bigger problem

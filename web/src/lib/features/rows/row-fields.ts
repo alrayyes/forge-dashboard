@@ -16,9 +16,15 @@ export function showForgePill(rows: readonly { forge: string }[]): boolean {
   return new Set(rows.map((row) => row.forge)).size > 1;
 }
 
-/** The repo name, unless the repo filter picks exactly one repo. */
-export function showRepo(repoPick: string | undefined): boolean {
-  return parsePick(repoPick).length !== 1;
+/**
+ * The repo name, unless the repo filter picks exactly one repo or the list is
+ * grouped by repo, where the heading above the rows already states it.
+ */
+export function showRepo(
+  repoPick: string | undefined,
+  groupBy: '' | 'repo' | 'forge' = '',
+): boolean {
+  return groupBy !== 'repo' && parsePick(repoPick).length !== 1;
 }
 
 /** The author, unless the author filter picks exactly one author. */
@@ -29,10 +35,11 @@ export function showAuthor(authorPick: string | undefined): boolean {
 export function rowFields(
   rows: readonly { forge: string }[],
   picks: { repo?: string; author?: string },
+  groupBy: '' | 'repo' | 'forge' = '',
 ): RowFields {
   return {
     forge: showForgePill(rows),
-    repo: showRepo(picks.repo),
+    repo: showRepo(picks.repo, groupBy),
     author: showAuthor(picks.author),
   };
 }

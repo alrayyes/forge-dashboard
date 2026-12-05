@@ -46,3 +46,11 @@ test('rowFields reads all three decisions at once', () => {
     author: true,
   });
 });
+
+test('a list grouped by repo leaves the repo name to the heading', () => {
+  expect(showRepo('', 'repo')).toBe(false);
+  expect(showRepo('', 'forge')).toBe(true);
+  expect(showRepo('a\nb', 'repo')).toBe(false);
+  expect(rowFields(rows('a', 'b'), {}, 'repo').repo).toBe(false);
+  expect(rowFields(rows('a', 'b'), {}, 'forge').repo).toBe(true);
+});
