@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import {
   actionsFooter,
   closeActionsDialog,
@@ -344,10 +345,12 @@ test.describe('pull request close button', () => {
       route.fulfill({
         status: 409,
         contentType: 'application/json',
-        body: JSON.stringify({
-          error: 'github: PATCH .../pulls/42: pull request already merged',
-          message: 'pull request already merged',
-        }),
+        body: JSON.stringify(
+          actionError({
+            error: 'github: PATCH .../pulls/42: pull request already merged',
+            message: 'pull request already merged',
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
