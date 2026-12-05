@@ -103,6 +103,7 @@ async function openBranches(page: Page) {
           none: 0,
           total: BRANCHES.length,
         },
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         branches: BRANCHES,
       }),
     }),
