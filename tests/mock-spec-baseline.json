@@ -1390,8 +1390,7 @@
   "tests/branch-pipeline-panel-live.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/branch-rerun-checks.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -3920,8 +3919,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/filter-save-refused.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6301,8 +6299,7 @@
   ],
   "tests/main-branch-advisories-forgejo-dialog.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-advisories.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -6318,8 +6315,7 @@
   ],
   "tests/main-branch-release-link.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-snapshot-runs.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -6357,8 +6353,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard 200 schema /repos/*/url required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-empty-400.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6489,8 +6484,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-stream.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -6697,6 +6691,10 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
+  ],
+  "tests/mock-spec-guard.spec.ts": [
+    "GET /api/version 200 schema /apiVersion required",
+    "GET /api/version 200 schema /version type"
   ],
   "tests/mono-figures.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8496,8 +8494,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/advisories/highest enum",
     "GET /api/v1/main-branches 200 schema /branches/*/advisories/highest type",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/popup-focus-fallback-sites.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12573,8 +12570,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /forges required"
+    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/search-single-row.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
