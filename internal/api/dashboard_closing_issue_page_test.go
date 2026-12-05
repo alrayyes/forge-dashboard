@@ -31,3 +31,23 @@ func TestDashboard_ClosingIssuesCarryTheAddressThatOpensThem(t *testing.T) {
 	assert.Equal(t, "/issues.html?issue=forgejo/ryan/hush/3", pageURLs["forgejo:Ryan/Hush#7"],
 		"the issue's repo as the closing keyword wrote it, on the pull request's own forge")
 }
+
+// A reference whose state wasn't read goes out as unknown: the field is always
+// there, and unknown is never folded into open or closed.
+func TestDashboard_ClosingIssueWithoutAReadStateIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := linkedServer(t)
+	body := fetchDashboardWith(t, srvURL, cookie, "?includeDrafts=true")
+
+	states := map[string]bool{}
+	for _, raw := range body["pullRequests"].([]any) {
+		for _, c := range raw.(map[string]any)["closesIssues"].([]any) {
+			state, ok := c.(map[string]any)["state"].(string)
+			require.True(t, ok, "every closing issue carries a state")
+			states[state] = true
+		}
+	}
+
+	assert.Equal(t, map[string]bool{"unknown": true}, states)
+}
