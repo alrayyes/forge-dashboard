@@ -222,6 +222,23 @@ test('a failed attempt names the cause, an unknown code gets the fallback', asyn
   await expect(page.getByRole('alert')).toContainText('nothing was saved');
 });
 
+test('a failed app creation says so instead of the fallback and passes axe', async ({
+  page,
+}) => {
+  await answerWith(page, base);
+  for (const [code, words] of [
+    ['app_creation_failed', /could not finish creating the app/],
+    ['app_invalid_state', /Start again with Create a GitHub App/],
+  ] as const) {
+    await page.goto(`/setup?error=${code}`);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText(words);
+    await expect(alert).toContainText('nothing was saved');
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expectNoViolations(page);
+  }
+});
+
 test('installations_unavailable goes once Check again reads them', async ({
   page,
 }) => {

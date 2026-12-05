@@ -5,12 +5,13 @@ sign you in with GitHub and keep its installations current. This page takes you
 from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
-You can make the App on GitHub and give its identity to the server in
-environment variables, which is the path this page walks through. The dashboard
-can also create the App itself with GitHub's manifest flow (see
-[Creating the App from the board](#creating-the-app-from-the-board)), and save
-an App you already have, from Settings or through the API (see
-[Saving an app you already have](#saving-an-app-you-already-have) and
+There are two ways to get one. The easy way is to let the dashboard create the
+App for you from Settings, once you can open Settings: follow
+[Create the App from Settings](#create-the-app-from-settings). The other way is
+to make the App on GitHub yourself and give its identity to the server in
+environment variables: follow everything from
+[Create the App on GitHub](#create-the-app-on-github) on. You can also save an
+App you already have from Settings (see
 [Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings)).
 
 ## Before you start
@@ -22,18 +23,72 @@ You need:
 - A passkey registered on the dashboard. See [Accounts](accounts.md).
 - A GitHub account that owns the repositories you want to see, or is an owner of
   their organization.
-- A way to set environment variables and restart the dashboard.
+- A way to set environment variables and restart the dashboard. In Docker
+  Compose that is the `environment:` list of the service, or a file named in `env_file`.
+- `ENCRYPTION_KEY` set on the dashboard. Every board needs it, and the Settings
+  way stores the App's secrets encrypted with it. Without one, Settings says
+  "This board can't keep an app's secrets, because it has no encryption key, so
+  it can't create or save a GitHub App. Set one in the server's configuration,
+  then reload this page." See [Configuration](configuration.md).
 
 Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 `https://dash.example.com`, with no trailing slash.
 
+## Create the App from Settings
+
+Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
+`RP_ORIGIN` (see [Before you start](#before-you-start)).
+
+You have to be able to open Settings first, and a new board won't let you. A
+signed-in board with nothing linked sends every page, Settings included, to the
+setup page (see [First-login setup](accounts.md#first-login-setup)), and that
+page can't create an App. Without `GITHUB_APP_CLIENT_ID` and
+`GITHUB_APP_CLIENT_SECRET` set on the server, its GitHub block only says that
+sign-in with GitHub is not set up. So on a new board, do one of these first:
+
+- Link Forgejo on the setup page, which needs no GitHub App, then open Settings.
+  Once a forge is linked, the board is no longer sent back to the setup page.
+- Skip this section and make the App yourself, from
+  [Create the App on GitHub](#create-the-app-on-github). Setting the server
+  variables turns on **Authorize with GitHub** on the setup page.
+
+A board that already has a saved token, a username or an installation is never
+sent to the setup page, so Settings opens for it.
+
+1. Open **Settings**, then **Connections**, and find the **GitHub App** part of
+   the GitHub card. If it already names an App, you have one, and this way isn't
+   offered: use **Reset to default** or **Remove saved app** first, or skip to
+   [Connect and install](#connect-and-install).
+2. In the **Create a GitHub App** form, pick **My account** or **An
+   organization** (then type its name). Leave **Instant updates** on only if
+   GitHub can reach the board over the internet. It is greyed out, with the
+   reason, when it can't, and that is fine.
+3. Choose the **Create a GitHub App** button. Your browser goes to GitHub.
+   Confirm the name there and press GitHub's own **Create GitHub App** button
+   within one hour.
+4. GitHub sends you back to Settings.
+
+You should now see the card name your App and link to it on GitHub, with
+**Connect GitHub** available. If you cancel on GitHub or close the tab, the
+board never hears of it and nothing is saved: start again from step 2. If you
+confirm on GitHub after the hour is up, the board refuses the link and sends you
+to the setup page with `error=app_invalid_state`. Nothing is saved then either:
+open Settings and start again.
+Errors that appear instead are explained under
+[Creating the App from the board](#creating-the-app-from-the-board).
+
+Then go to [Connect and install](#connect-and-install).
+
 ## Create the App on GitHub
+
+Use this way to make the App by hand. If you used Settings above, skip to
+[Connect and install](#connect-and-install).
 
 1. Open [GitHub's new App page](https://github.com/settings/apps/new). For an
    organization, use **Settings, Developer settings, GitHub Apps** on the
    organization instead.
-2. Enter any **GitHub App name**. GitHub shows its URL name (the slug) after you
-   save. You need it later.
+2. Enter any **GitHub App name**. GitHub shows its URL name (the slug) after
+   step 12. You need it later.
 3. Set **Homepage URL** to `<origin>`. GitHub requires one.
 4. Under **Identifying and authorizing users**, set **Callback URL** to
    `<origin>/api/v1/connections/github/callback`. The match is exact: a
@@ -47,7 +102,8 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
    `<origin>/api/v1/connections/github/installed` and turn **Redirect on update**
    on. This sends you back to the dashboard after you install the App, so you
    never copy an installation ID.
-9. Under **Webhook**, clear **Active**. See [Webhooks](#webhooks) for why.
+9. Under **Webhook**, clear **Active**. See [Webhooks](#webhooks) for why. Leave
+   **SSL verification** on and subscribe to no events.
 10. Set the permissions in the [next section](#permissions).
 11. Under **Where can this GitHub App be installed?**, keep **Only on this
     account**. Choose **Any account** only to install the App on another account
@@ -87,11 +143,18 @@ change until the owner accepts it on the installation's page. Until then the App
 has the old permissions, and a refused action says "Resource not accessible by
 integration".
 
-For an App saved in the board, Settings names each permission from this table
-that the App lacks, with the level it has. It reads the App's own permissions
-from GitHub (`GET /app`), so a change still waiting for the owner's acceptance
-on an installation doesn't show. Workflows and Dependabot alerts are optional
-and aren't warnings. An App from the server's variables isn't checked.
+For an App saved in the board, the answer from `GET /api/v1/connections/github/app`
+names each permission from this table that the App lacks, with the level it
+has. Settings doesn't show that list yet, so compare your App's permissions to
+the table yourself. The board reads the App's own permissions from GitHub
+(`GET /app`), so a change still waiting for the owner's acceptance on an
+installation doesn't show. Workflows and Dependabot alerts are optional and
+aren't warnings. An App from the server's variables isn't checked.
+
+The name of an App from the server's variables is read from GitHub too, signed
+with that App's key, since the variables carry none. The read is kept for an
+hour, or a minute after a failure, and a failure leaves the name empty. The
+first read can make the status wait up to five seconds.
 
 ## Generate the secrets
 
@@ -107,6 +170,8 @@ On the App's settings page:
    base64 -w0 your-key.pem
    ```
 
+   On macOS, `base64` has no `-w` option: use `base64 -i your-key.pem | tr -d '\n'`.
+
 ## Set the server variables
 
 Set these on the dashboard and restart it:
@@ -119,6 +184,10 @@ Set these on the dashboard and restart it:
 | `GITHUB_APP_CLIENT_SECRET`      | The client secret you generated.                               |
 | `GITHUB_APP_SLUG`               | The App's URL name, the last part of `github.com/apps/<slug>`. |
 
+Restart the dashboard after setting them. You should then see **Connect GitHub**
+under **Settings, Connections**, and the GitHub card showing your App by its
+slug, or by its App ID when the server variables give no slug.
+
 The first two turn the App on. The client ID and secret turn on **Connect
 GitHub**, and you need both. The slug adds a link for installing the App to
 the setup page. Without it, you install from the App's own settings page. The
@@ -129,7 +198,9 @@ instead of failing on your first save. See [Errors](#errors).
 
 ## Connect and install
 
-1. Open the dashboard and sign in with your passkey.
+1. Open the dashboard and sign in with your passkey. While nothing is linked,
+   every page sends you to the setup page; once something is, use **Settings,
+   Connections** as well.
 2. Authorize the App. On the first-login setup page, choose **Authorize with
    GitHub**. Under **Settings, Connections**, choose **Connect GitHub**. GitHub
    asks you to authorize the App. Approve it.
@@ -153,8 +224,10 @@ You can skip sign-in and paste an installation ID instead.
 1. Choose **Install App** on the App's own settings page and install it.
 2. Copy the number at the end of the address of the installation's settings page
    on GitHub.
-3. Paste it into **GitHub App installation ID** under **Settings, Connections**
-   and save.
+3. Paste it into **GitHub App installation ID (optional, takes precedence over
+   the token above)** under **Settings, Connections** (a separate field from
+   the GitHub App card, below the token) and save. The
+   field says "Not available" when the server has no App.
 
 This way holds one installation: saving another ID replaces it. For a second
 account or organization, use sign-in. The field is greyed out when
@@ -458,7 +531,7 @@ Rotate one secret at a time and check the board after each.
 | "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
 | "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
 | "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
-| "Waiting for owner approval"                                                                                            | An organization owner has to approve the installation. Press **Check again** after.                             |
+| "Waiting for an organization owner to approve the install."                                                             | An organization owner has to approve the installation. Press **Check again** after.                             |
 | "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
 | "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
 | "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
