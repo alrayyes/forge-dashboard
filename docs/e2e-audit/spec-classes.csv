@@ -279,7 +279,7 @@ repositories-filter-box-fit.spec.ts,19.896,2,2,A,web/src/lib/repositories.test.t
 repositories-table-reflow.spec.ts,16.013,1,1,A,web/src/lib/repositories.test.ts,0.0
 rerun-all.spec.ts,16.466,16,8,A,web/src/lib/rerun-all.test.ts,8.2
 rerun-count.spec.ts,11.848,9,2,C,,9.2
-restarting-banner.spec.ts,6.0,3,1,C,,4.0
+restarting-banner.spec.ts,6.0,4,1,C,,4.5
 result-bar.spec.ts,7.988,10,6,A,web/src/lib/result-bar.test.ts,3.2
 result-count.spec.ts,6.954,9,7,A,,1.5
 review-comments-pill.spec.ts,9.822,15,7,C,,5.2

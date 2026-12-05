@@ -12,19 +12,22 @@ import { test } from './server-fixture';
 // before it closes it. The page says so calmly, names no forge, and clears the
 // words when the stream is back.
 
-async function open(page: Page) {
+async function open(page: Page, state = { failing: false }) {
   await installFakeStream(page);
   await page.route(/\/api\/v1\/dashboard(\?.*)?$/, (route) =>
-    route.fulfill({
-      json: {
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      },
-    }),
+    state.failing
+      ? route.fulfill({ status: 503, body: 'restarting' })
+      : route.fulfill({
+          json: {
+            readIntervalSeconds: 1,
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+          },
+        }),
   );
   await page.goto('/pull-requests.html');
 }
@@ -56,6 +59,23 @@ test.describe('the restarting event (#5739)', () => {
     // The server closes the stream; the page opens it again by itself.
     await closeStream(page);
     await expect(banner(page)).toHaveCount(0, { timeout: 10_000 });
+  });
+
+  test('a failed read does not replace the banner while it shows', async ({
+    page,
+  }) => {
+    const state = { failing: false };
+    await open(page, state);
+    await sayRestarting(page);
+    state.failing = true;
+    // The poll runs every second now and fails; give it a few rounds.
+    const failed = page.waitForResponse(
+      (r) => r.status() === 503 && !r.url().includes('/stream'),
+    );
+    await failed;
+    await page.waitForTimeout(300);
+    await expect(banner(page)).toHaveText(/Updating\./);
+    await expect(banner(page)).not.toContainText('Could not refresh');
   });
 
   test('ignores an event that is not exactly {"restarting":true}', async ({
