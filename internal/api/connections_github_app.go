@@ -111,6 +111,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 			Source: appSourceServer, Active: inUse.Source == appSourceServer,
 			AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug,
 			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
+			Name: deps.appNames.nameOf(r.Context(), deps, s.ID, s.PrivateKeyPEM),
 		}
 	}
 
