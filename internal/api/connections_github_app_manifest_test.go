@@ -373,7 +373,7 @@ func TestGitHubAppManifest_Created_AStateWorksOnce(t *testing.T) {
 	again := f.created(t, f.cookie, "code=c2&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
 	assert.Equal(t, "/setup", first.Header.Get("Location"))
-	assert.Equal(t, "/setup?error=invalid_state", again.Header.Get("Location"))
+	assert.Equal(t, "/setup?error=app_invalid_state", again.Header.Get("Location"))
 	assert.Equal(t, []string{"c1"}, f.creator.convertCalls())
 }
 
@@ -401,7 +401,7 @@ func TestGitHubAppManifest_Created_ARefusedStateChangesNothing(t *testing.T) {
 
 			resp := f.created(t, f.cookie, tc.query(f, state)) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
-			assert.Equal(t, "/setup?error=invalid_state", resp.Header.Get("Location"))
+			assert.Equal(t, "/setup?error=app_invalid_state", resp.Header.Get("Location"))
 			assert.Empty(t, f.creator.convertCalls())
 			assert.Equal(t, 0, f.runtime.callCount())
 
@@ -421,7 +421,7 @@ func TestGitHubAppManifest_Created_AStateStartedInAnotherSessionIsRefused(t *tes
 	require.NoError(t, err)
 
 	other := f.created(t, &http.Cookie{Name: authpkg.CookieName, Value: token}, "code=c&state="+state) //nolint:bodyclose,gosec // a fixture cookie; the helper closes the body
-	assert.Equal(t, "/setup?error=invalid_state", other.Header.Get("Location"))
+	assert.Equal(t, "/setup?error=app_invalid_state", other.Header.Get("Location"))
 	assert.Empty(t, f.creator.convertCalls())
 
 	// The other session did not use the state up: its owner can still finish.

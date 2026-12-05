@@ -202,7 +202,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		attempt, ok := deps.manifests.take(session, q.Get("state"))
 		if !ok {
-			redirectSetupError(w, r, setupErrInvalidState)
+			redirectSetupError(w, r, setupErrAppInvalidState)
 
 			return
 		}
@@ -238,7 +238,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
 			slog.Error("github app: created on GitHub, but could not be saved", "error", err)
-			redirectSignInError(w, r, attempt.to, githubForge, setupErrSaveFailed)
+			redirectSignInError(w, r, attempt.to, githubForge, setupErrAppSaveFailed)
 
 			return
 		}

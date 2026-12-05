@@ -29,7 +29,7 @@ func TestGitHubAppManifest_Start_HoldsAtMostThirtyTwoPendingStates(t *testing.T)
 	oldest := f.created(t, f.cookie, "code=c&state="+states[0])  //nolint:bodyclose // the helper closes the body in t.Cleanup
 	newest := f.created(t, f.cookie, "code=c&state="+states[32]) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
-	assert.Equal(t, "/setup?error=invalid_state", oldest.Header.Get("Location"))
+	assert.Equal(t, "/setup?error=app_invalid_state", oldest.Header.Get("Location"))
 	assert.Equal(t, "/setup", newest.Header.Get("Location"))
 }
 
@@ -79,7 +79,7 @@ func TestGitHubAppManifest_Created_AFailureToSaveStoresAndAppliesNothing(t *test
 
 	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
-	assert.Equal(t, "/setup?error=save_failed", resp.Header.Get("Location"))
+	assert.Equal(t, "/setup?error=app_save_failed", resp.Header.Get("Location"))
 	assert.Equal(t, 0, f.runtime.callCount())
 }
 

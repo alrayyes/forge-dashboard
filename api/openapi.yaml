@@ -1372,16 +1372,19 @@ paths:
         (`returnTo`); nothing in this request can change it. A `setup` attempt
         goes to `/setup`, a `settings` one to `/settings.html#connections`.
         A state that is missing, unknown, used, expired or another session's
-        goes to `/setup?error=invalid_state`, and the app is not touched. Any
-        other failure stores nothing and goes to the page the attempt started
-        from with `error=app_creation_failed` (GitHub refuses the code with
-        404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+        goes to `/setup?error=app_invalid_state`, and the app is not touched.
+        Any other failure stores nothing and goes to the page the attempt
+        started from with `error=app_creation_failed` (GitHub refuses the code
+        with 404 or 422, or cannot be reached), or `error=app_save_failed` (the exchange
         worked but the app could not be stored; it exists on GitHub only, so
         delete it there and start again). `error=apply_failed` is different:
         the app is stored and may already be in effect, so check
         `GET /api/v1/connections/github/app` and, if it is not in use, repeat
         `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
-        on GitHub in that case. For `settings` every error also carries
+        on GitHub in that case. These four codes (`app_invalid_state`,
+        `app_creation_failed`, `app_save_failed`, `apply_failed`) belong to
+        this flow only; sign-in and install use `invalid_state` and
+        `save_failed`. For `settings` every error also carries
         `forge=github`. When the person leaves GitHub without creating the app
         this endpoint is never called, so nothing changes. A session that
         expires mid-flow answers 401 here, and the person starts again.
@@ -5811,7 +5814,9 @@ components:
         - not_connected
         - installation_unverified
         - installations_unavailable
+        - app_invalid_state
         - app_creation_failed
+        - app_save_failed
         - apply_failed
     SetupInstallation:
       type: object
