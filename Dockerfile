@@ -81,9 +81,9 @@ EXPOSE 8080
 # has asked it, so a start-up gap is never shown as an outage.
 #
 # Resource note: a container's pids limit counts OS threads, and the
-# healthcheck is a second process that needs one more. A 50-repo refresh from
-# six tabs peaks at about 20 threads (internal/forgejo/thread_budget_test.go
-# holds it under 30), so a limit of 64 leaves room. /readyz reports the live
+# healthcheck is a second process that needs one more. A refresh from
+# six tabs peaks at about 20 threads, however many repos it covers, so a
+# limit of 64 leaves room. /readyz reports the live
 # `threads` and `goroutines`; alert on `threads` well before the limit (#902).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["/forge-dashboard", "healthcheck"]

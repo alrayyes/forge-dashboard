@@ -87,6 +87,12 @@ change until the owner accepts it on the installation's page. Until then the App
 has the old permissions, and a refused action says "Resource not accessible by
 integration".
 
+For an App saved in the board, Settings names each permission from this table
+that the App lacks, with the level it has. It reads the App's own permissions
+from GitHub (`GET /app`), so a change still waiting for the owner's acceptance
+on an installation doesn't show. Workflows and Dependabot alerts are optional
+and aren't warnings. An App from the server's variables isn't checked.
+
 ## Generate the secrets
 
 On the App's settings page:
@@ -277,6 +283,13 @@ same App ID with a new secret or key keeps the sign-in, the installations and
 the webhook secret; a different App ID removes the sign-in and installations as
 described above. The answer is the same as for `DELETE`: `signInRemoved` and
 `revoked`, with the status of the app now in effect.
+
+Send `webhook: true` and the board also points the app's webhook at itself,
+with the same secret the other webhooks use. This needs `RP_ORIGIN` to be an
+address GitHub can reach. If it isn't, or GitHub refuses, the app is still
+saved and in effect, and the status reports `webhook: "not_set"`. Send the same
+request again to retry, or set the webhook under the app's settings. Saving
+again without `webhook` keeps what the app has.
 
 A 500 means the change may already be applied: the app can be saved and in
 effect while a later step failed. Read `GET` to see, and send the same request
