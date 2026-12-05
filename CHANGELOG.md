@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.2.0](https://github.com/alrayyes/forge-dashboard/compare/v13.1.0...v13.2.0) (2026-12-05)
+
+
+### Features
+
+* compare a review's verdict and a comment's time with the next read ([#5860](https://github.com/alrayyes/forge-dashboard/issues/5860)) ([b1edd1b](https://github.com/alrayyes/forge-dashboard/commit/b1edd1b29db3bb90a26947a23da3fb7ff2522f5e))
+
 ## [13.1.0](https://github.com/alrayyes/forge-dashboard/compare/v13.0.0...v13.1.0) (2026-12-05)
 
 
