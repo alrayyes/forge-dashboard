@@ -181,6 +181,31 @@ describe('ciPillModel', () => {
     );
   });
 
+  test('an incomplete failure with checks still going says Failing and keeps its marker', () => {
+    const m = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: { passed: 1, running: 1, waiting: 1, failed: 1 },
+      incomplete: true,
+    });
+
+    expect(m.word).toBe('Failing');
+    expect(m.live).toBe(true);
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.name).toBe('Failing. The list of checks is not complete yet.');
+    const done = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: { passed: 1, running: 0, waiting: 0, failed: 1 },
+      incomplete: true,
+    });
+    expect(done.word).toBe('Failed');
+    expect(done.live).toBe(false);
+  });
+
   test('a fully skipped pass is Skipped and draws no fill', () => {
     const m = ciPillModel({
       cls: 'success',

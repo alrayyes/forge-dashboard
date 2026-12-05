@@ -181,7 +181,7 @@ test.describe('CI pill fill', () => {
     await expect(count(page, 'Cancelled')).toHaveText('');
     await expect(pill(page, 'Cancelled')).not.toHaveClass(/\bfilled\b/);
     await expect(pill(page, 'Cancelled')).toHaveAccessibleName(
-      /^Cancelled 4 passed, 9 cancelled/,
+      /^Cancelled 4 passed, 9 cancelled$/,
     );
   });
 

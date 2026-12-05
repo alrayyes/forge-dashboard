@@ -2,5 +2,5 @@
 // adds the detail; "Open pipeline" is its description. A button that opens the
 // pipeline is therefore found by the word it starts with.
 export const PIPELINE = {
-  name: /^(Running|Failing|Failed|Passed|Skipped|Queued|Cancelled|Approval|Unknown)\b/,
+  name: /^(Running|Failing|Failed|Passed|Skipped|Queued|Cancelled|Approval|Unknown)\b/i,
 } as const;

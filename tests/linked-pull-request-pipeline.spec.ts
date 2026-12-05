@@ -75,7 +75,9 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Running4/6');
+    await expect(pill(page, 1)).toHaveText('closes #12 Running', {
+      useInnerText: true,
+    });
     await expect(pill(page, 1)).toHaveAccessibleName(
       'closes #12 Running. 4 of 6 checks done, pull request, closes this issue',
     );
@@ -184,7 +186,7 @@ test.describe('the pipeline on an issue row pill', () => {
     await expect(pill(page, 2)).toHaveText('closes #13 Skipped');
     await expect(pill(page, 3)).toHaveText('closes #14 unknown');
     await expect(pill(page, 3)).toHaveAccessibleName(
-      /^closes #14 unknown 1 passed, 2 unknown|^closes #14 unknown.*2 unknown/,
+      'closes #14 unknown. 2 unknown, pull request, closes this issue',
     );
   });
 
@@ -252,7 +254,7 @@ test.describe('the pipeline on an issue row pill', () => {
       await expect(first).toBeVisible();
 
       // The visible text and the name still carry the whole repo.
-      await expect(first).toContainText(`${longRepo}#123 Running4/7`);
+      await expect(first).toContainText(`${longRepo}#123 Running`);
       await expect(first).toHaveAccessibleName(
         new RegExp(`^closes ${longRepo}#123 Running`),
       );

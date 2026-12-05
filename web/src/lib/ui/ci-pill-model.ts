@@ -148,8 +148,18 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   if (input.incomplete === true) {
     const said = input.counts ? aside(input.counts).slice(2) : '';
 
+    // The list is not final, so there is no fill and no count. A failure
+    // with checks still going is still Failing, with its live marker, as it is
+    // when the list is complete.
+    const going =
+      input.cls === 'failure' &&
+      !!input.counts &&
+      input.counts.running + input.counts.waiting > 0;
+
     return {
       ...plain,
+      word: going ? 'Failing' : plain.word,
+      live: going,
       detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
     };
   }
