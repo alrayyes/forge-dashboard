@@ -400,6 +400,10 @@ func run() error {
 		return err
 	}
 
+	if err := reconcileGitHubApp(ctx, settingsStore, githubApp); err != nil {
+		return err
+	}
+
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
 	defer service.Stop()
