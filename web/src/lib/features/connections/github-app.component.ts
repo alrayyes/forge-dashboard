@@ -468,3 +468,150 @@ test('removing the last app leaves a confirmation and the way to create another'
     .toBeVisible();
   await expect.element(field(screen, 'App ID')).toBeVisible();
 });
+
+const hookBox = (screen: Awaited<ReturnType<typeof render>>) =>
+  screen.getByRole('checkbox', { name: 'Set up instant updates' });
+
+test('the webhook box starts unticked and a plain save does not send it', async () => {
+  server(status({ app: null }), { body: change(status({ app })) });
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(hookBox(screen)).not.toBeChecked();
+  await expect.element(hookBox(screen)).toBeEnabled();
+  await expect
+    .element(hookBox(screen))
+    .toHaveAccessibleDescription(/nothing changes on GitHub/);
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).not.toHaveProperty('webhook');
+});
+
+test('ticking the webhook box sends webhook: true', async () => {
+  server(status({ app: null }), { body: change(status({ app })) });
+  const screen = await render(GitHubAppCard, {});
+  await hookBox(screen).click();
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ appId: 42, webhook: true });
+});
+
+test('with an address GitHub cannot reach the box is off and says why', async () => {
+  server(status({ app: null, publicAddress: false }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(hookBox(screen)).toBeDisabled();
+  await expect.element(hookBox(screen)).not.toBeChecked();
+  await expect
+    .element(hookBox(screen))
+    .toHaveAccessibleDescription(/GitHub can't reach/);
+});
+
+test('an app whose webhook is set says instant updates are on', async () => {
+  server(status({ app: { ...app, webhook: 'set' } }));
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByText(/Instant updates are on/))
+    .toBeVisible();
+  await expect
+    .element(button(screen, 'Try the webhook again'))
+    .not.toBeInTheDocument();
+});
+
+test('an app that was never asked says nothing about a webhook', async () => {
+  server(status());
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect.element(screen.getByText(/webhook/i)).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText(/Instant updates are on/))
+    .not.toBeInTheDocument();
+});
+
+test('a webhook that was not set can be retried through the form, box ticked', async () => {
+  server(status({ app: { ...app, webhook: 'not_set' } }), {
+    body: change(status({ app: { ...app, webhook: 'set' } })),
+  });
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByText(/The webhook could not be set/))
+    .toBeVisible();
+  await button(screen, 'Try the webhook again').click();
+
+  await expect.element(hookBox(screen)).toBeChecked();
+  await expect.element(field(screen, 'App ID')).toHaveFocus();
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ appId: 42, webhook: true });
+  await expect
+    .element(screen.getByText(/Instant updates are on/))
+    .toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+});
+
+test('a webhook not set on a private address offers no retry', async () => {
+  server(status({ app: { ...app, webhook: 'not_set' }, publicAddress: false }));
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByText(/GitHub can't reach this board's address/))
+    .toBeVisible();
+  await expect
+    .element(button(screen, 'Try the webhook again'))
+    .not.toBeInTheDocument();
+});
+
+test('missing permissions are named, optional ones are not', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [
+          {
+            name: 'pull_requests',
+            required: 'write',
+            granted: 'read',
+            optional: false,
+          },
+          {
+            name: 'workflows',
+            required: 'write',
+            granted: 'none',
+            optional: true,
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(
+      screen.getByText('Pull requests: needs write access, has read access'),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText(/Workflows/)).not.toBeInTheDocument();
+});
+
+test('permissions that were not checked, or none missing, say nothing', async () => {
+  server(status({ app: { ...app, missingPermissions: [] } }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText(/needs (read|write) access/))
+    .not.toBeInTheDocument();
+});
+
+test('tells the page which app is in effect, on the read and after a save', async () => {
+  const seen: (string | undefined)[] = [];
+  server(status({ app: null }), {
+    body: change(status({ app })),
+  });
+  const screen = await render(GitHubAppCard, {
+    onapp: (v: { app: { name: string } | null }) => seen.push(v.app?.name),
+  });
+  await expect.poll(() => seen).toEqual([undefined]);
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect.poll(() => seen).toEqual([undefined, 'demo-forge-board']);
+});

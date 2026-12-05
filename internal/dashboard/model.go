@@ -464,7 +464,7 @@ type PullRequest struct {
 	AutoMergeManager AutoMergeHolder `json:"autoMergeManager,omitempty"`
 	// BaseRequiresUpToDate is whether the base branch's protection requires a
 	// pull request to be up to date before it merges (GitHub branch protection
-	// "strict", Forgejo "block_on_outdated_branch", #3428). It is a fact about
+	// "strict" or a ruleset's strict_required_status_checks_policy, Forgejo "block_on_outdated_branch", #3428). It is a fact about
 	// the branch, read once per repo and cached. Only set on a behind pull
 	// request, since that is the only one it matters for. Nil when unknown (the
 	// protection can't be read, or no source reads it), so a client must not

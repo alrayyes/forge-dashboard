@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/3398
@@ -270,38 +271,40 @@ async function routeRich(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 1,
-          passed: 0,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: 1,
-        },
-        branches: [
-          {
-            forge: 'github',
-            fullName: 'acme/ingress-controller',
-            url: 'https://example.test/acme/ingress-controller',
-            branch: 'main',
-            status: 'failed',
-            commit: {
-              sha: 'd98f3c2',
-              subject: 'fix: change in the ingress controller',
-              author: 'sre-dev',
-              committedAt: ago(1800),
-            },
-            failingJobs: ['lint', 'e2e-playwright'],
-            finishedAt: ago(700),
-            durationSeconds: 252,
-            runUrl: 'https://example.test/acme/ingress-controller/runs/1',
-            staleSince: null,
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 1,
+            passed: 0,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: 1,
           },
-        ],
-      }),
+          branches: [
+            {
+              forge: 'github',
+              fullName: 'acme/ingress-controller',
+              url: 'https://example.test/acme/ingress-controller',
+              branch: 'main',
+              status: 'failed',
+              commit: {
+                sha: 'd98f3c2',
+                subject: 'fix: change in the ingress controller',
+                author: 'sre-dev',
+                committedAt: ago(1800),
+              },
+              failingJobs: ['lint', 'e2e-playwright'],
+              finishedAt: ago(700),
+              durationSeconds: 252,
+              runUrl: 'https://example.test/acme/ingress-controller/runs/1',
+              staleSince: null,
+            },
+          ],
+        }),
+      ),
     }),
   );
 }

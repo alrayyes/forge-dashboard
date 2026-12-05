@@ -1,5 +1,20 @@
 # Changelog
 
+## [14.5.0](https://github.com/alrayyes/forge-dashboard/compare/v14.4.1...v14.5.0) (2026-12-05)
+
+
+### Features
+
+* **github:** read ruleset up-to-date requirements into BaseRequiresUpToDate ([#6004](https://github.com/alrayyes/forge-dashboard/issues/6004)) ([9007c5e](https://github.com/alrayyes/forge-dashboard/commit/9007c5ef6563cd7c059f0905da0573a30154c74a)), closes [#5996](https://github.com/alrayyes/forge-dashboard/issues/5996)
+* **web:** show the webhook state and missing App permissions ([#5991](https://github.com/alrayyes/forge-dashboard/issues/5991)) ([3e6c8a3](https://github.com/alrayyes/forge-dashboard/commit/3e6c8a3f8957509a1e8f288a4b97ee14b1bb166f)), closes [#5338](https://github.com/alrayyes/forge-dashboard/issues/5338)
+
+## [14.4.1](https://github.com/alrayyes/forge-dashboard/compare/v14.4.0...v14.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **settings:** name the GitHub App in the rate-limit hint ([#5982](https://github.com/alrayyes/forge-dashboard/issues/5982)) ([705c4d9](https://github.com/alrayyes/forge-dashboard/commit/705c4d941f30bb81c43d240ea4237c703a0c3edd)), closes [#5345](https://github.com/alrayyes/forge-dashboard/issues/5345)
+
 ## [14.4.0](https://github.com/alrayyes/forge-dashboard/compare/v14.3.1...v14.4.0) (2026-12-05)
 
 

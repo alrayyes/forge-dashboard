@@ -6,6 +6,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
@@ -64,7 +65,7 @@ function snapshot(rows: ReturnType<typeof row>[]) {
       : b,
   );
   const count = (s: string) => branches.filter((b) => b.status === s).length;
-  return {
+  return mainBranchesBody({
     generatedAt: new Date().toISOString(),
     counts: {
       failed: count('failed'),
@@ -77,7 +78,7 @@ function snapshot(rows: ReturnType<typeof row>[]) {
       total: branches.length,
     },
     branches,
-  };
+  });
 }
 
 const MIXED = [
