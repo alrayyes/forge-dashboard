@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -105,7 +106,7 @@ async function open(
       return route.fulfill({
         status: 409,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 'unknown', message }),
+        body: JSON.stringify(actionError({ code: 'unknown', message })),
       });
     return route.fulfill({ status: 204 });
   });
@@ -329,7 +330,10 @@ test("a Forgejo with no rerun route goes under Can't rerun with its reason, unas
         allowedActions: [
           {
             action: 'rerun_checks',
-            blocked: { code: 'rerun_unsupported', message: reason },
+            blocked: actionError({
+              code: 'rerun_unsupported',
+              message: reason,
+            }),
           },
         ],
       }),

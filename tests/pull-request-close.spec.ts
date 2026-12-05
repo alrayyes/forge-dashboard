@@ -633,7 +633,7 @@ test.describe('pull request close button', () => {
     await mockDashboard(page, makePR());
     await page.route('**/api/v1/pull-requests/close', (route: Route) =>
       route.fulfill({
-        status: 422,
+        status: 409,
         contentType: 'application/json',
         body: JSON.stringify({
           error: 'close refused',

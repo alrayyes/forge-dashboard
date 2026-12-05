@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import {
   actionsFeedback,
   actionsFooter,
@@ -774,7 +775,10 @@ test.describe('pull request pipeline checks panel', () => {
         allowedActions: [
           {
             action: 'rerun_checks',
-            blocked: { code: 'rerun_unsupported', message: reason },
+            blocked: actionError({
+              code: 'rerun_unsupported',
+              message: reason,
+            }),
           },
           { action: 'close' },
         ],
@@ -829,7 +833,10 @@ test.describe('pull request pipeline checks panel', () => {
                 blocked
                   ? {
                       action: 'rerun_checks',
-                      blocked: { code: 'rerun_unsupported', message: reason },
+                      blocked: actionError({
+                        code: 'rerun_unsupported',
+                        message: reason,
+                      }),
                     }
                   : { action: 'rerun_checks' },
                 { action: 'close' },
@@ -1029,10 +1036,12 @@ test.describe('pull request pipeline checks panel', () => {
       route.fulfill({
         status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({
-          code: 'permission',
-          message: 'Missing permission',
-        }),
+        body: JSON.stringify(
+          actionError({
+            code: 'permission',
+            message: 'Missing permission',
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -1554,10 +1563,12 @@ test.describe('the held rerun: release, expiry and shared state (#1941)', () => 
         ? route.fulfill({
             status: 403,
             contentType: 'application/json',
-            body: JSON.stringify({
-              code: 'permission',
-              message: 'Missing permission',
-            }),
+            body: JSON.stringify(
+              actionError({
+                code: 'permission',
+                message: 'Missing permission',
+              }),
+            ),
           })
         : route.fulfill({ status: 204 });
     });

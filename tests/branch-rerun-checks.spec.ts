@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { factsOf } from './check-facts';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
@@ -594,10 +595,12 @@ test.describe('main branches rerun failed checks', () => {
       route.fulfill({
         status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({
-          code: 'permission',
-          message: 'The token cannot rerun workflows.',
-        }),
+        body: JSON.stringify(
+          actionError({
+            code: 'permission',
+            message: 'The token cannot rerun workflows.',
+          }),
+        ),
       }),
     );
     await page.clock.install();

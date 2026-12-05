@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -284,7 +285,10 @@ test('a comment that posted but a close that failed says which half happened and
 }) => {
   const { dialog, state } = await start(page, {
     close: [
-      { status: 502, body: { code: 'forge_error', message: 'Bad gateway.' } },
+      {
+        status: 502,
+        body: actionError({ code: 'forge_error', message: 'Bad gateway.' }),
+      },
     ],
   });
   await footer(dialog)
@@ -318,7 +322,10 @@ test('a comment that failed posts nothing and retries the comment', async ({
 }) => {
   const { dialog, state } = await start(page, {
     comment: [
-      { status: 502, body: { code: 'forge_error', message: 'Bad gateway.' } },
+      {
+        status: 502,
+        body: actionError({ code: 'forge_error', message: 'Bad gateway.' }),
+      },
     ],
   });
   await footer(dialog)
@@ -348,7 +355,12 @@ test('a refused permission locks the buttons and prints the reason', async ({
   const reason =
     'Changing an issue needs write access to issues: give the token Issues (Read and write).';
   const { dialog } = await start(page, {
-    close: [{ status: 403, body: { code: 'permission', message: reason } }],
+    close: [
+      {
+        status: 403,
+        body: actionError({ code: 'permission', message: reason }),
+      },
+    ],
   });
   await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
   await footer(dialog)
@@ -371,11 +383,11 @@ test('a spent rate limit locks the buttons with the reset time', async ({
     close: [
       {
         status: 429,
-        body: {
+        body: actionError({
           code: 'rate_limited',
           message: 'Limit reached.',
           resetsAt: new Date(Date.now() + 600_000).toISOString(),
-        },
+        }),
       },
     ],
   });
@@ -410,7 +422,10 @@ test('a refused Reopen says why, keeps the Closed state and offers Reopen again'
 }) => {
   const { dialog, state } = await start(page, {
     reopen: [
-      { status: 502, body: { code: 'forge_error', message: 'Bad gateway.' } },
+      {
+        status: 502,
+        body: actionError({ code: 'forge_error', message: 'Bad gateway.' }),
+      },
     ],
   });
   await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
@@ -437,7 +452,10 @@ test('a comment dropped after a half-done close is not reused for the next one',
 }) => {
   const { dialog, state } = await start(page, {
     close: [
-      { status: 502, body: { code: 'forge_error', message: 'Bad gateway.' } },
+      {
+        status: 502,
+        body: actionError({ code: 'forge_error', message: 'Bad gateway.' }),
+      },
     ],
   });
   await footer(dialog)

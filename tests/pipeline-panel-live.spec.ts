@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { factsOf } from './check-facts';
 import { checkLinkName } from './check-link-name-helper';
 import { pushChecks, serveChecks } from './checks-feed-helper';
@@ -618,7 +619,7 @@ test.describe('pipeline panel rerun control through a live redraw', () => {
       route.fulfill({
         status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'refused' }),
+        body: JSON.stringify(actionError({ error: 'refused' })),
       }),
     );
     await dialog(page)
