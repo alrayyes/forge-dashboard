@@ -28,6 +28,7 @@
     number,
     url: `https://example.com/${repo}/issues/${number}`,
     pageUrl: `/issues.html?issue=github/${repo}/${number}`,
+    state: "unknown" as const,
     tracked: true,
     ...over,
   });
