@@ -59,6 +59,7 @@ async function open(
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         generatedAt: new Date().toISOString(),
         counts: {},
         branches: [

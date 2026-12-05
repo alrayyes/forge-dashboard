@@ -2,6 +2,8 @@
   import { defineMeta } from "@storybook/addon-svelte-csf";
   import { expect, within } from "storybook/test";
   import AdvisoriesNotice from "./AdvisoriesNotice.svelte";
+  import { teachShippedForges } from "./forges-fixture";
+  teachShippedForges();
 
   const { Story } = defineMeta({
     title: "AdvisoriesNotice",

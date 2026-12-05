@@ -23,6 +23,9 @@ import {
   type SharedFilterState,
   saveState,
 } from './filters';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 // Each control marks the key it changed as touched, so a saved copy still
 // loading cannot overwrite it (#1713). Every test changes one control, then

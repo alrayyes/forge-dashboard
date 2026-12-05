@@ -11,6 +11,9 @@ import {
   saveState,
   setPill,
 } from './filters';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 // Every remembered control is saved to the filter cookie and read back by the
 // next page. The journey spec used to prove that for each control in a browser;

@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { teachShippedForges } from './forges-fixture';
 import {
   applyFilter,
   chipCounts,
@@ -8,6 +9,8 @@ import {
   type MainBranchFilter,
   statusCount,
 } from './main-branches';
+
+beforeEach(teachShippedForges);
 
 // Each filter group's chips count the rows the other filters keep, so a chip
 // reads what choosing it shows (#5540).

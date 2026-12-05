@@ -1,8 +1,11 @@
 import { type ComponentProps, mount, unmount } from 'svelte';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { teachShippedForges } from '../../forges-fixture';
 import StatusCell from './StatusCell.svelte';
+
+beforeEach(teachShippedForges);
 
 // The board still builds the row's actions and wait chip by hand, and they are
 // put into the status cell's slots.

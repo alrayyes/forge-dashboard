@@ -418,6 +418,8 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
   test('Settings explains Forgejo auto-merge in plain words, with no axe-core violations', async ({
     page,
   }) => {
+    // The card is drawn from what a read of the dashboard taught the page.
+    await mockDashboard(page, snapshot(makePR()));
     await page.goto('/settings.html#forgejo-auto-merge');
 
     const section = page.locator('#forgejo-auto-merge');

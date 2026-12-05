@@ -43,9 +43,11 @@ function row(fullName: string, status: Status, forge = 'github') {
   };
 }
 
+const BOTH = [forgeHealth('github'), forgeHealth('forgejo')];
+
 function snapshot(
   branches: ReturnType<typeof row>[],
-  forges: ReturnType<typeof forgeHealth>[] = [],
+  forges: ReturnType<typeof forgeHealth>[] = BOTH,
 ) {
   const count = (s: string) => branches.filter((b) => b.status === s).length;
   return {
@@ -66,7 +68,7 @@ let current: ReturnType<typeof snapshot>;
 
 async function open(
   branches: ReturnType<typeof row>[],
-  forges: ReturnType<typeof forgeHealth>[] = [],
+  forges: ReturnType<typeof forgeHealth>[] = BOTH,
 ) {
   current = snapshot(branches, forges);
 }

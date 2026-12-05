@@ -35,7 +35,7 @@ async function open(
   page: Page,
   path: string,
   pullRequests: unknown[],
-  forges: unknown[] = [forgeHealth('github')],
+  forges: unknown[] = [forgeHealth('github'), forgeHealth('forgejo')],
 ) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -246,7 +246,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests: [pr(1)],
           issues: [],
           openIssueCount: 0,

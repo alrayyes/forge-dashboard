@@ -6,6 +6,9 @@ import {
   filtersAreDefault,
   releaseAllHeld,
 } from './filters';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 // filtersAreDefault also reads the module-wide held picks, so start and leave
 // them empty.

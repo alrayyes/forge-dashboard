@@ -36,22 +36,19 @@ describe('registerForgeCapabilities', () => {
     expect(FORGE_LABELS.plain).toBeUndefined();
   });
 
-  test('the shipped forges are named before any read, and capabilities override', () => {
-    expect(FORGE_LABELS.github).toBe('GitHub');
-    expect(FORGE_LABELS.forgejo).toBe('Forgejo');
+  test('no forge is named before a read: the page holds no table of them', () => {
+    expect(FORGE_LABELS).toEqual({});
+    expect(forgeIds()).toEqual([]);
+  });
 
-    try {
-      registerForgeCapabilities([
-        { forge: 'forgejo', capabilities: { label: 'Codeberg' } },
-      ]);
-      expect(FORGE_LABELS.forgejo).toBe('Codeberg');
-    } finally {
-      // Put the seed back even when the assertion fails, so a failure here
-      // doesn't leak a label into later tests in the same process.
-      registerForgeCapabilities([
-        { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
-      ]);
-    }
+  test('a later read replaces the label a forge had', () => {
+    registerForgeCapabilities([
+      { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+    ]);
+    registerForgeCapabilities([
+      { forge: 'forgejo', capabilities: { label: 'Codeberg' } },
+    ]);
+    expect(FORGE_LABELS.forgejo).toBe('Codeberg');
   });
 });
 
@@ -105,7 +102,7 @@ describe('advisoryFactsOf', () => {
   });
 });
 describe('the shipped forges', () => {
-  test('the shipped forges answer as the generated Go table does', () => {
+  test('a read of the generated Go table teaches every fact the page reads', () => {
     const fixture = JSON.parse(
       readFileSync(
         new URL(
@@ -115,6 +112,13 @@ describe('the shipped forges', () => {
         'utf8',
       ),
     ) as { forges: Record<string, Record<string, unknown>> };
+
+    registerForgeCapabilities(
+      Object.entries(fixture.forges).map(([forge, caps]) => ({
+        forge,
+        capabilities: caps as never,
+      })),
+    );
 
     for (const [forge, caps] of Object.entries(fixture.forges)) {
       expect(autoMergeManagerOf(forge)).toBe(
@@ -163,7 +167,7 @@ describe('statusPageUrlOf', () => {
 });
 
 describe('resetForgeCapabilities', () => {
-  test('forgets what reads taught and restores the seed', () => {
+  test('forgets what reads taught', () => {
     registerForgeCapabilities([
       {
         forge: 'gitea',
@@ -188,21 +192,34 @@ describe('resetForgeCapabilities', () => {
     expect(autoMergeManagerOf('gitea')).toBe('unknown');
     expect(FORGE_LABELS.gitea).toBeUndefined();
     expect(advisoryFactsOf('gitea')).toBeUndefined();
-    expect(autoMergeManagerOf('forgejo')).toBe('app');
-    expect(FORGE_LABELS.forgejo).toBe('Forgejo');
+    expect(forgeIds()).toEqual([]);
+    expect(autoMergeManagerOf('forgejo')).toBe('unknown');
+    expect(forgeBrandMarkOf('forgejo')).toBeNull();
+    expect(FORGE_LABELS).toEqual({});
     expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
   });
 });
 
 describe('the known forges', () => {
-  test('the shipped forges are known before any read', () => {
-    expect(forgeIds()).toEqual(['github', 'forgejo']);
+  test('before a read no forge is listed, and a well-formed id is let through', () => {
+    expect(forgeIds()).toEqual([]);
+    expect(isKnownForge('github')).toBe(true);
+    expect(isKnownForge('Bad Id')).toBe(false);
+    expect(isKnownForge('')).toBe(false);
+    expect(isKnownForge(undefined)).toBe(false);
+  });
+
+  test('once a read named the forges, only those are known', () => {
+    registerForgeCapabilities([{ forge: 'github' }, { forge: 'forgejo' }]);
+
     expect(isKnownForge('github')).toBe(true);
     expect(isKnownForge('gitlab')).toBe(false);
   });
 
-  test('a forge the server reports joins the list once, after the shipped ones', () => {
+  test('a forge the server reports joins the list once, in the order sent', () => {
     registerForgeCapabilities([
+      { forge: 'github' },
+      { forge: 'forgejo' },
       { forge: 'gitea', capabilities: { label: 'Gitea' } },
       { forge: 'github' },
       { forge: 'gitea' },
@@ -213,14 +230,16 @@ describe('the known forges', () => {
   });
 
   test('a forge id is matched exactly, case included', () => {
+    registerForgeCapabilities([{ forge: 'github' }]);
     expect(isKnownForge('GitHub')).toBe(false);
     expect(isKnownForge('github ')).toBe(false);
   });
 
   test('the list handed out is a copy', () => {
+    registerForgeCapabilities([{ forge: 'github' }]);
     forgeIds().push('gitlab');
 
-    expect(forgeIds()).toEqual(['github', 'forgejo']);
+    expect(forgeIds()).toEqual(['github']);
     expect(isKnownForge('gitlab')).toBe(false);
   });
 
@@ -228,10 +247,12 @@ describe('the known forges', () => {
     registerForgeCapabilities([{ forge: 'gitea' }]);
     resetForgeCapabilities();
 
-    expect(isKnownForge('gitea')).toBe(false);
+    expect(forgeIds()).toEqual([]);
   });
 
-  test('the list reads as prose, quoted', () => {
+  test('the list reads as prose, quoted, and as nothing before a read', () => {
+    expect(forgeListText()).toBe('');
+    registerForgeCapabilities([{ forge: 'github' }, { forge: 'forgejo' }]);
     expect(forgeListText()).toBe('"github" or "forgejo"');
     registerForgeCapabilities([{ forge: 'gitea' }]);
     expect(forgeListText()).toBe('"github", "forgejo" or "gitea"');
@@ -371,6 +392,9 @@ describe('forgeBrandMarkOf', () => {
 
   test('a null mark clears what was known, and a forge never described has none', () => {
     registerForgeCapabilities([
+      { forge: 'github', capabilities: { brandMark: 'github' } },
+    ]);
+    registerForgeCapabilities([
       { forge: 'github', capabilities: { brandMark: null } },
     ]);
 
@@ -378,7 +402,11 @@ describe('forgeBrandMarkOf', () => {
     expect(forgeBrandMarkOf('nowhere')).toBeNull();
   });
 
-  test('a read without the field keeps what the page knew', () => {
+  test('no mark is shown before a read, and a read without the field keeps what the page knew', () => {
+    expect(forgeBrandMarkOf('github')).toBeNull();
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { brandMark: 'github' } },
+    ]);
     registerForgeCapabilities([
       { forge: 'github', capabilities: { label: 'GitHub' } },
     ]);
@@ -388,7 +416,9 @@ describe('forgeBrandMarkOf', () => {
 });
 
 describe('autoMergeManagerOf', () => {
-  test('a forge nobody described is unknown, not the forge', () => {
+  test('a forge nobody described is unknown, not the forge, before the first read too', () => {
+    expect(autoMergeManagerOf('github')).toBe('unknown');
+    expect(autoMergeManagerOf('forgejo')).toBe('unknown');
     expect(autoMergeManagerOf('nowhere')).toBe('unknown');
     expect(autoMergeManagerOf(undefined)).toBe('unknown');
   });
@@ -419,6 +449,9 @@ describe('autoMergeManagerOf', () => {
 
   test('a later read replaces the answer, even with unknown', () => {
     registerForgeCapabilities([
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'app' } },
+    ]);
+    registerForgeCapabilities([
       { forge: 'forgejo', capabilities: { autoMergeManager: 'unknown' } },
     ]);
     expect(autoMergeManagerOf('forgejo')).toBe('unknown');
@@ -426,6 +459,8 @@ describe('autoMergeManagerOf', () => {
 
   test('forgesManagedBy lists only the forges that said so', () => {
     registerForgeCapabilities([
+      { forge: 'github', capabilities: { autoMergeManager: 'forge' } },
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'app' } },
       { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
     ]);
     expect(forgesManagedBy('app')).toEqual(['forgejo']);

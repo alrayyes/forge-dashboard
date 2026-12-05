@@ -23,9 +23,10 @@
   import type { Schema } from "#lib/data/api.js";
 
   type Forge = StartingHealth &
-    Partial<
-      Pick<Schema<"ForgeHealth">, "error" | "rateLimits" | "capabilities">
-    >;
+    Partial<Pick<Schema<"ForgeHealth">, "error" | "rateLimits">> & {
+      // Only the label and its abbreviation are read here.
+      capabilities?: Partial<Schema<"ForgeCapabilities">>;
+    };
 
   let {
     forges,
