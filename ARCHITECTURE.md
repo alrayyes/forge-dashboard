@@ -134,6 +134,11 @@ One Go binary serves all of it. `web/` builds to static files that
   are never set from it, as a row holds counts and not the checks behind them.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
+- **A linked issue's state** is a fact the server sends (`state` on each
+  closing and refs entry: `open`, `closed` or `unknown`) and the page decides
+  how to draw. `web/src/lib/issue-state.ts` holds that decision: only `closed`
+  strikes a pill through, adds the word "closed" and says it in the accessible
+  name. `unknown` means the state was not read, so it draws like `open`.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.

@@ -4,11 +4,13 @@ import {
   type ClosingIssue,
   closingDialogName,
   closingDialogText,
+  closingFold,
   closingPillClass,
   closingPillId,
   closingPillName,
   closingPillText,
   closingPillTitle,
+  closingRow,
   findAddressedIssue,
   missingIssueNote,
   parseIssueAddress,
@@ -242,5 +244,54 @@ describe('the pill in the Related band', () => {
     expect(
       closingDialogName(issue({ repo: 'alrayyes/lib' }), 'alrayyes/app'),
     ).toBe('Closes: alrayyes/lib#12, opens the issue');
+  });
+});
+
+describe('a closed issue', () => {
+  const closed = (overrides: Partial<ClosingIssue> = {}) =>
+    issue({ state: 'closed', ...overrides });
+
+  test('says closed in the row pill name, after the text it contains', () => {
+    expect(closingPillName(closed(), 'alrayyes/app')).toBe(
+      'Closes #12, closed, opens the issue',
+    );
+    expect(closingPillName(closed({ relation: 'refs' }), 'alrayyes/app')).toBe(
+      'Refs #12, closed, references, does not close, opens the issue',
+    );
+  });
+
+  test('says closed in the band pill name', () => {
+    expect(closingDialogName(closed(), 'alrayyes/app')).toBe(
+      'Closes: #12, closed, opens the issue',
+    );
+    expect(closingDialogName(closed(), 'alrayyes/app', true)).toBe(
+      'Closes: #12, closed, opens on the forge in a new tab',
+    );
+  });
+
+  test('draws the row pill struck with a visible closed cue', () => {
+    const pill = closingRow('k', 'alrayyes/app', [closed()]).pill(closed());
+    expect(pill.closed).toBe('closed');
+    expect(pill.text).toBe('Closes #12');
+  });
+
+  test('draws the band pill struck with a visible closed cue', () => {
+    const fold = closingFold('k', 'alrayyes/app', [closed()]);
+    expect(fold?.pills[0].closed).toBe('closed');
+  });
+});
+
+describe('an open or unknown issue', () => {
+  test.each(['open', 'unknown'] as const)('%s is drawn plain', (state) => {
+    const it = issue({ state });
+    const pill = closingRow('k', 'alrayyes/app', [it]).pill(it);
+    expect(pill.closed).toBeUndefined();
+    expect(pill.name).toBe('Closes #12, opens the issue');
+    expect(
+      closingFold('k', 'alrayyes/app', [it])?.pills[0].closed,
+    ).toBeUndefined();
+    expect(closingDialogName(it, 'alrayyes/app')).toBe(
+      'Closes: #12, opens the issue',
+    );
   });
 });

@@ -1,5 +1,6 @@
 import type { Schema } from './data/api.js';
 import { isKnownForge } from './forges';
+import { closedCue, stateClause } from './issue-state.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { refContent } from './related-band.js';
@@ -51,12 +52,13 @@ export function closingDialogName(
   external = false,
 ) {
   const number = issueNumber(issue, prRepo);
+  const closed = stateClause(issue.state);
   const where = external
     ? 'opens on the forge in a new tab'
     : 'opens the issue';
   return issue.relation === 'refs'
-    ? `Refs: ${number}, does not close, ${where}`
-    : `Closes: ${number}, ${where}`;
+    ? `Refs: ${number}${closed}, does not close, ${where}`
+    : `Closes: ${number}${closed}, ${where}`;
 }
 
 /** The pill's class: it marks which relation, and both are drawn alike. */
@@ -68,9 +70,10 @@ export const closingPillClass = (issue: ClosingIssue) =>
 /** The pill's accessible name. It contains the visible text (WCAG 2.5.3). */
 export function closingPillName(issue: ClosingIssue, prRepo: string) {
   const text = closingPillText(issue, prRepo);
+  const closed = stateClause(issue.state);
   return issue.relation === 'refs'
-    ? `${text}, references, does not close, opens the issue`
-    : `${text}, opens the issue`;
+    ? `${text}${closed}, references, does not close, opens the issue`
+    : `${text}${closed}, opens the issue`;
 }
 
 /** The pill's tooltip: the issue's title when known, then what the pill does to it, in a whole sentence. */
@@ -158,6 +161,7 @@ export function closingRow(
     title: closingPillTitle(issue),
     tipped: closingPillTipped(issue),
     text: closingPillText(issue, prRepo),
+    closed: closedCue(issue.state),
   });
   return {
     items,
@@ -203,6 +207,7 @@ export function closingFold(
       name: closingDialogName(issue, prRepo, external),
       title: closingPillTitle(issue),
       tipped: closingPillTipped(issue),
+      closed: closedCue(issue.state),
       ...refContent(
         issue,
         sameRepo(issue.repo, prRepo),
