@@ -889,8 +889,8 @@ unavailable.
 
 Where there is no pull request at hand, each forge's capabilities carry the same
 fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
-forge this build doesn't know, and isn't a no. The older `autoMergeHeldByApp`
-flag is deprecated.
+forge this build doesn't know, and isn't a no. The older boolean
+`autoMergeHeldByApp` is gone from the API.
 
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
@@ -1652,8 +1652,7 @@ because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
 Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
-its `message`. The forge's health still carries the sentence as
-`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+its `message`. A click answers 409 with the same
 sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
@@ -1665,9 +1664,8 @@ block from the 409: the refusal's sentence shows and the button goes.
 
 The same holds for the Dependabot commands. On a GitHub App with no saved
 personal token, `dependabot_rebase` and `dependabot_recreate` are listed
-blocked with the code `dependabot_unavailable` and the reason as `message`,
-where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
-too. The page reads the entry's block, never the health field: the row's
+blocked with the code `dependabot_unavailable` and the reason as `message`.
+The page reads the entry's block: the row's
 buttons, the bulk rebase and the repositories settings all lock from it. Settings
 has no pull request of its own, so it reads the block from any Dependabot row
 of that forge on the board, and a forge with no such row locks nothing there.

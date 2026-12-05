@@ -164,7 +164,7 @@ func TestForgeCapabilitiesSpec_AutoMergeManagerIsExtensible(t *testing.T) {
 	assert.Contains(t, schema.Required, "autoMergeManager")
 	assert.Empty(t, prop.Enum, "a closed enum would make every new manager a major release")
 	assert.ElementsMatch(t, []string{"app", "forge", "unknown"}, extensibleEnum(t, prop))
-	assert.True(t, schema.Properties["autoMergeHeldByApp"].Value.Deprecated, "the flag gives way to autoMergeManager")
+	assert.NotContains(t, schema.Properties, "autoMergeHeldByApp", "the flag gave way to autoMergeManager")
 }
 
 func TestActionErrorSpec_CodeIsExtensible(t *testing.T) {

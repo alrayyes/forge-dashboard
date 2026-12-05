@@ -685,8 +685,7 @@ A few things to know when you read the numbers:
   `forges` on `GET /api/v1/dashboard`. Each entry has a `rateLimits` list (one
   item per budget, `graphql` or `rest`); the GraphQL item has a `pollCost`,
   either `known` with `points` or `unknown`, which is not zero. The older
-  `rateLimitGraphQL` and `rateLimitREST` fields stay, deprecated; the web
-  pages no longer read them.
+  `rateLimitGraphQL` and `rateLimitREST` fields are gone.
 
 ## Baseline: what each kind of refresh costs today
 
