@@ -30,8 +30,6 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'rowsReadAt'
       | 'staleSince'
       | 'rateLimits'
-      | 'dependabotCommandsBlocked'
-      | 'rerunChecksBlocked'
       | 'capabilities'
     >
   > &

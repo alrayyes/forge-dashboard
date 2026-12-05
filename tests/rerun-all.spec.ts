@@ -30,9 +30,6 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
-const bot = (number: number, overrides: Record<string, unknown> = {}) =>
-  pr(number, { author: 'dependabot[bot]', ...overrides });
-
 // What GET .../rerunnable answers per pull request number.
 type Probes = Record<number, { rerunnable: boolean; reason?: string }>;
 

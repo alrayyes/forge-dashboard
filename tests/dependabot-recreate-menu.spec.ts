@@ -1,10 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import {
-  actionsFooter,
-  closeActionsDialog,
-  openActionsDialog,
-} from './actions-dialog-helper';
+import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { waitOutConfirmGuard } from './confirm-guard-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
