@@ -15,9 +15,6 @@
       "label": "Forgejo",
       "shortLabel": "FJ",
       "brandMark": "forgejo",
-      "imageHosts": [],
-      "avatarHosts": [],
-      "signedAttachmentPrefix": "",
       "badgeTone": "orange"
     },
     "github": {
@@ -34,18 +31,6 @@
       "label": "GitHub",
       "shortLabel": "GH",
       "brandMark": "github",
-      "imageHosts": [
-        "github.com",
-        "user-images.githubusercontent.com",
-        "private-user-images.githubusercontent.com",
-        "raw.githubusercontent.com",
-        "gist.githubusercontent.com"
-      ],
-      "avatarHosts": [
-        "avatars.githubusercontent.com",
-        "repository-images.githubusercontent.com"
-      ],
-      "signedAttachmentPrefix": "https://github.com/user-attachments/",
       "badgeTone": "slate"
     }
   }

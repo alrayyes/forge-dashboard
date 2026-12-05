@@ -265,3 +265,22 @@ func TestForgeCapabilities_LogFlagsStayOutOfTheJSON(t *testing.T) {
 		assert.NotContains(t, fields, "serverLogExcerpts", forge)
 	}
 }
+
+// The server reads the image rules itself and no client does, so they stay out
+// of the response while CapabilitiesOf still returns them.
+func TestForgeCapabilities_ImageRulesStayOutOfTheJSONButStayEnforced(t *testing.T) {
+	t.Parallel()
+
+	caps, ok := dashboard.CapabilitiesOf(dashboard.ForgeGitHub)
+	require.True(t, ok)
+	require.NotEmpty(t, caps.ImageHosts)
+
+	raw, err := json.Marshal(caps)
+	require.NoError(t, err)
+
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(raw, &fields))
+	assert.NotContains(t, fields, "imageHosts")
+	assert.NotContains(t, fields, "avatarHosts")
+	assert.NotContains(t, fields, "signedAttachmentPrefix")
+}

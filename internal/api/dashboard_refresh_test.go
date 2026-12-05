@@ -95,6 +95,9 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities.ChecksViaWebhook = false
 	wantHealth.Capabilities.DependabotCommands = false
 	wantHealth.Capabilities.BotProfilePages = nil
+	wantHealth.Capabilities.ImageHosts = nil
+	wantHealth.Capabilities.AvatarHosts = nil
+	wantHealth.Capabilities.SignedAttachmentPrefix = ""
 	assert.Equal(t, wantHealth, snap.Forges[0])
 }
 
