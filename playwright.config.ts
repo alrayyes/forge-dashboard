@@ -369,6 +369,7 @@ const singleUserSpecs = [
   '**/settings-connect.spec.ts',
   '**/settings-github-app.spec.ts',
   '**/armed-row-large-text.spec.ts',
+  '**/restarting-banner.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

@@ -69,3 +69,37 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 
 	return pickGitHubApp(server, saved, found), nil
 }
+
+// githubAppReconciler is what reconcileGitHubApp asks the store to do.
+type githubAppReconciler interface {
+	ReconcileGitHubApp(ctx context.Context, appID int64) (settings.GitHubAppReconcile, error)
+}
+
+// reconcileGitHubApp makes what is stored for GitHub match the app the board
+// starts as. A sign-in and installations recorded under another App ID are
+// forgotten, as when the app is changed in the board: the server's
+// GITHUB_APP_ID can change while a sign-in for the old app is stored, and the
+// new app can't use it. The old grant can't be revoked from here, since the old
+// client secret is gone, so the log says to revoke it by hand. With a saved app
+// that can't be opened nothing changes. The personal access token, the choices
+// and the webhook token and secret are never touched. The log names no secret.
+func reconcileGitHubApp(ctx context.Context, store githubAppReconciler, picked githubAppIdentity) error {
+	if picked.SavedUnreadable {
+		return nil
+	}
+
+	result, err := store.ReconcileGitHubApp(ctx, picked.ID)
+	if err != nil {
+		return fmt.Errorf("check the GitHub App against what is stored: %w", err)
+	}
+
+	if result.Unchecked {
+		slog.Warn("a GitHub sign-in is stored from before the board recorded which App it belongs to, so it could not be checked against the App now in use and was kept; if it belongs to another App, remove it with Disconnect under Settings")
+	}
+
+	if result.Forgot {
+		slog.Warn("the GitHub App changed since the last start, so the linked GitHub sign-in and the installations of the old app were removed; the old grant was not revoked, so revoke it under GitHub's Settings, Applications, Authorized GitHub Apps")
+	}
+
+	return nil
+}

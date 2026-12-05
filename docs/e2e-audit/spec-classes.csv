@@ -279,6 +279,7 @@ repositories-filter-box-fit.spec.ts,19.896,2,2,A,web/src/lib/repositories.test.t
 repositories-table-reflow.spec.ts,16.013,1,1,A,web/src/lib/repositories.test.ts,0.0
 rerun-all.spec.ts,16.466,16,8,A,web/src/lib/rerun-all.test.ts,8.2
 rerun-count.spec.ts,11.848,9,2,C,,9.2
+restarting-banner.spec.ts,6.0,4,1,C,,4.5
 result-bar.spec.ts,7.988,10,6,A,web/src/lib/result-bar.test.ts,3.2
 result-count.spec.ts,6.954,9,7,A,,1.5
 review-comments-pill.spec.ts,9.822,15,7,C,,5.2
@@ -314,7 +315,7 @@ settings-repositories-failing.spec.ts,5.452,4,1,C,,4.1
 settings-repositories-ignore.spec.ts,26.281,5,2,C,,15.8
 settings-repositories-offered-filters.spec.ts,,14,11,A,,0.0
 settings-repositories-one-line.spec.ts,16.232,11,8,A,,4.4
-settings-repositories-rebase-bots.spec.ts,4.093,6,0,C,,4.1
+settings-repositories-rebase-bots.spec.ts,4.093,7,0,C,,4.1
 settings-repositories-status-line.spec.ts,1.12,3,0,C,,1.1
 settings-repositories-toggle-filters.spec.ts,10.904,5,2,C,,6.5
 settings-repositories.spec.ts,9.682,16,5,C,,6.7

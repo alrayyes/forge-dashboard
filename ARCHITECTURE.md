@@ -146,7 +146,9 @@ One Go binary serves all of it. `web/` builds to static files that
   what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
   spent or low request budget, whose alerts and words are
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
-  read or write, told its words and what Retry does (`error-banner.ts`). The
+  read or write, told its words and what Retry does (`error-banner.ts`); a
+  `calm` message, such as the server's restarting event, draws as a status in
+  neutral colours. The
   timer that lifts the locks at the reset time is still the page's.
 - **The filter bar** is moving to `web/src/lib/features/filters/`. The note
   under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
@@ -244,6 +246,10 @@ One Go binary serves all of it. `web/` builds to static files that
   A different app ID, or removing a saved app that couldn't be read, also
   revokes and forgets the old app's sign-in, client id and installations, in
   the same transaction that deletes the saved app.
+  The sign-in and installations belong to one App ID, recorded in
+  `github_app_binding` in that same transaction. At start-up
+  `ReconcileGitHubApp` forgets them when the ID in effect differs, and on a
+  first start keeps them and says so.
   `GET /api/v1/connections/github/app` reports which is in use. Settings shows
   it in `GitHubAppCard.svelte` (`web/src/lib/features/connections/`), which
   reads that status itself and removes a saved app with `DELETE`.

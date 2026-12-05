@@ -208,6 +208,27 @@ place and can be repeated. Changing only the secrets or the private key of
 the same app keeps the sign-in and the installations. Environment variables
 are still read only when the board starts.
 
+### At start-up
+
+The sign-in and installations belong to one App ID, which the board records
+every time it applies a change, in the same step. At start-up it compares that
+ID with the App now in effect. When `GITHUB_APP_ID` changed while a sign-in for
+another App is stored, the board forgets what the old App granted, the same as
+a live change, and keeps your personal access token, the per-repository
+choices, the webhook token and secret, and your passkeys. Nothing is deleted or
+uninstalled on GitHub.
+
+The old App's secret is gone by then, so the grant can't be revoked and the log
+says to do it by hand: under GitHub's **Settings, Applications, Authorized
+GitHub Apps**, revoke the old App.
+
+Two cases keep the sign-in. The first start after the board began recording the
+ID can't tell which App the sign-in belongs to, so it keeps it, records the ID
+and logs that it was kept unchecked. And with no App in effect, or a saved app
+that can't be opened with the current `ENCRYPTION_KEY`, the start changes
+nothing and never records "no app", so a key that is missing for now doesn't
+cost the sign-in.
+
 **Settings, Connections** names the app in effect at the top of the GitHub card,
 says whether it was saved there or comes from the server's configuration, and
 links to its page on GitHub. For a saved app, **Reset to default** (or **Remove

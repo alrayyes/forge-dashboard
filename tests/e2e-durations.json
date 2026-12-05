@@ -273,6 +273,7 @@
   "repositories-table-reflow.spec.ts": 16.013,
   "rerun-all.spec.ts": 16.466,
   "rerun-count.spec.ts": 11.848,
+  "restarting-banner.spec.ts": 6.0,
   "result-bar.spec.ts": 7.988,
   "result-count.spec.ts": 6.954,
   "review-comments-pill.spec.ts": 9.822,

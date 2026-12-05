@@ -1,5 +1,33 @@
 # Changelog
 
+## [12.5.0](https://github.com/alrayyes/forge-dashboard/compare/v12.4.0...v12.5.0) (2026-12-05)
+
+
+### Features
+
+* **web:** lock the rebase-bots switch from the forge's blocks ([#5836](https://github.com/alrayyes/forge-dashboard/issues/5836)) ([79afde2](https://github.com/alrayyes/forge-dashboard/commit/79afde2396c9b9317aa9a6d31e6831e61f15e480))
+
+## [12.4.0](https://github.com/alrayyes/forge-dashboard/compare/v12.3.0...v12.4.0) (2026-12-05)
+
+
+### Features
+
+* forget the old GitHub App's grants at start-up and record the app in use ([#5805](https://github.com/alrayyes/forge-dashboard/issues/5805)) ([bb0e179](https://github.com/alrayyes/forge-dashboard/commit/bb0e17928a64cdba37ea1bab6f00f3b846c67d97)), closes [#5340](https://github.com/alrayyes/forge-dashboard/issues/5340)
+
+## [12.3.0](https://github.com/alrayyes/forge-dashboard/compare/v12.2.0...v12.3.0) (2026-12-05)
+
+
+### Features
+
+* **api:** list a forge's blocks on its health ([#5825](https://github.com/alrayyes/forge-dashboard/issues/5825)) ([a4fc627](https://github.com/alrayyes/forge-dashboard/commit/a4fc627920c5da9772e0d27edf6a2413e1151db1)), closes [#5816](https://github.com/alrayyes/forge-dashboard/issues/5816)
+
+## [12.2.0](https://github.com/alrayyes/forge-dashboard/compare/v12.1.0...v12.2.0) (2026-12-05)
+
+
+### Features
+
+* **web:** show a rechecking cue on the CI pill ([#5821](https://github.com/alrayyes/forge-dashboard/issues/5821)) ([589a9b5](https://github.com/alrayyes/forge-dashboard/commit/589a9b5678002c2ac3cf3d1189e3d0b00a779c53))
+
 ## [12.1.0](https://github.com/alrayyes/forge-dashboard/compare/v12.0.0...v12.1.0) (2026-12-05)
 
 

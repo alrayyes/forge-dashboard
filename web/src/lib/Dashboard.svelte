@@ -73,6 +73,13 @@
     showsBehindStatus,
   } from "#lib/behind-signals.js";
   import { drawBulkButton } from "#lib/bulk-button.js";
+  import {
+    bulkConfirmTitle,
+    bulkItemText,
+    bulkRefusalLine,
+    bulkRerunSummary,
+    bulkRequestSummary,
+  } from "#lib/bulk-copy.js";
   import { createBulkRun, runBulk } from "#lib/bulk-run.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
@@ -679,6 +686,9 @@
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   let errorBanner = $state.raw<BannerError | null>(null);
+  // The calm banner the server's restarting event put up (#5739), if it is up.
+  let restartingBanner: BannerError | null = null;
+  const RESTARTING_MESSAGE = "Updating. Back in a moment.";
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
@@ -749,7 +759,23 @@
         // No answer means no flag: show the real state, not a skeleton that
         // would never end.
         settleFirstRefresh();
+        // The server said it is restarting: its calm banner stays, a failed
+        // read is what a restart looks like.
+        if (restartingBanner !== null && errorBanner === restartingBanner)
+          return;
         showError(dashboardReadFailureMessage(err, timedOut), retry);
+      },
+      restarting: (on) => {
+        if (on) {
+          restartingBanner = { message: RESTARTING_MESSAGE, calm: true };
+          errorBanner = restartingBanner;
+          drawNow();
+        } else if (errorBanner === restartingBanner) {
+          restartingBanner = null;
+          clearError();
+        } else {
+          restartingBanner = null;
+        }
       },
       sessionExpired: () => {
         window.location.href = "/login.html";
@@ -6678,8 +6704,7 @@
       if (!dialog || plan.eligible.length === 0) return;
       const count = plan.eligible.length;
       const title = document.getElementById("rebase-all-title");
-      if (title)
-        title.textContent = `Rebase ${count} pull request${count === 1 ? "" : "s"}?`;
+      if (title) title.textContent = bulkConfirmTitle("Rebase", count);
       const list = document.getElementById("rebase-all-list");
       const rebaseAllItem = (item: PullRequestItem, why?: string) => {
         const li = el("li", "rebase-all-item");
@@ -6687,11 +6712,7 @@
         badge.appendChild(el("span", "dot"));
         badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
         li.appendChild(badge);
-        li.appendChild(
-          document.createTextNode(
-            ` ${item.repo} #${item.number} \u00b7 ${item.title}`,
-          ),
-        );
+        li.appendChild(document.createTextNode(bulkItemText(item)));
         if (why) li.appendChild(el("span", "rebase-all-why", why));
         return li;
       };
@@ -6755,10 +6776,7 @@
       const failed = run.answers.filter((r) => !r.answer).length;
       updateRebaseAll();
       if (status)
-        status.textContent =
-          failed === 0
-            ? `Rebase requested for ${total}.`
-            : `Rebase requested for ${total - failed} of ${total}. ${failed} failed.`;
+        status.textContent = bulkRequestSummary("Rebase", total, failed);
     }
 
     document
@@ -6830,8 +6848,7 @@
         return;
       const count = plan.eligible.length;
       const title = document.getElementById("update-all-title");
-      if (title)
-        title.textContent = `Update ${count} pull request${count === 1 ? "" : "s"}?`;
+      if (title) title.textContent = bulkConfirmTitle("Update", count);
       updateAllShown = plan.eligible.map((item) => {
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -6851,11 +6868,7 @@
           badge.appendChild(el("span", "dot"));
           badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
           text.appendChild(badge);
-          text.appendChild(
-            document.createTextNode(
-              ` ${item.repo} #${item.number} · ${item.title}`,
-            ),
-          );
+          text.appendChild(document.createTextNode(bulkItemText(item)));
           label.appendChild(text);
           li.appendChild(label);
           return li;
@@ -6905,11 +6918,8 @@
       updateUpdateAll();
       // One catch-up for the whole run. The run is over, so nothing waits on it.
       if (failed < total) void refreshBoard();
-      const summary =
-        failed === 0
-          ? `Update requested for ${total}.`
-          : `Update requested for ${total - failed} of ${total}. ${failed} failed.`;
-      if (status) status.textContent = summary;
+      if (status)
+        status.textContent = bulkRequestSummary("Update", total, failed);
     }
 
     document
@@ -7158,14 +7168,10 @@
       if (!run) return;
       const { total } = run;
       const refused = run.answers.flatMap(({ item, answer }) =>
-        answer === null ? [] : [`${item.repo} #${item.number}: ${answer}`],
+        answer === null ? [] : [bulkRefusalLine(item, answer)],
       );
       renderPRBoard();
-      const queued = total - refused.length;
-      const line =
-        refused.length === 0
-          ? `Rerun queued for ${total}.`
-          : `Rerun queued for ${queued} of ${total}. ${refused.length} refused.`;
+      const line = bulkRerunSummary(total, refused.length);
       if (status) status.textContent = line;
       const dialog = rerunAllDialog();
       if (result && dialog && refused.length > 0) {

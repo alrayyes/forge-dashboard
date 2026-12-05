@@ -68,11 +68,13 @@ func TestLoadGitHubApp_UnreadableSavedAppFallsBackToTheServerAndStarts(t *testin
 		require.NoError(t, err, name)
 		assert.Equal(t, int64(1), got.ID, name)
 		assert.Equal(t, "server", got.Source, name)
+		assert.True(t, got.SavedUnreadable, name, "start-up must not reconcile against an app it can't see")
 
 		none, err := loadGitHubApp(t.Context(), store, githubAppIdentity{})
 		require.NoError(t, err, name)
 		assert.Zero(t, none.ID, name)
 		assert.Empty(t, none.Source, name)
+		assert.True(t, none.SavedUnreadable, name)
 	}
 }
 
