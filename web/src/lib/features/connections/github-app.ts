@@ -98,13 +98,6 @@ export function appPossessive(view: CardView | null): string {
   return app?.named ? `${app.name}'s` : "your GitHub App's";
 }
 
-// The possessive for the hint, read from the server. Anything but a good read
-// leaves the unnamed wording.
-export async function readAppOwner(fetcher: Fetcher = fetch): Promise<string> {
-  const read = await readGitHubApp(fetcher);
-  return appPossessive(read.kind === 'read' ? read.view : null);
-}
-
 export type ReadResult =
   | { kind: 'read'; view: CardView }
   | { kind: 'failed' }

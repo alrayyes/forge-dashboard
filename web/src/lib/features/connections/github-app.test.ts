@@ -4,7 +4,6 @@ import {
   appFormProblems,
   appPossessive,
   viewOf as parse,
-  readAppOwner,
   readGitHubApp,
   removeConfirmation,
   removedNotice,
@@ -527,17 +526,5 @@ describe('appPossessive', () => {
 
   test('says "your GitHub App" before the app has been read', () => {
     expect(appPossessive(null)).toBe("your GitHub App's");
-  });
-});
-
-describe('readAppOwner', () => {
-  test('reads the name from the server', async () => {
-    const f = async () => json(status());
-    expect(await readAppOwner(f)).toBe("demo-forge-board's");
-  });
-
-  test('falls back to "your GitHub App" when the read fails', async () => {
-    const f = async () => json({}, 500);
-    expect(await readAppOwner(f)).toBe("your GitHub App's");
   });
 });

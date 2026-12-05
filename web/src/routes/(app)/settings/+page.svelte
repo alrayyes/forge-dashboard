@@ -31,7 +31,6 @@
   import type { Loose, Schema } from "#lib/data/api.js";
   import {
     appPossessive,
-    readAppOwner,
     type Disconnected,
     ForgejoConnection,
     GitHubConnection,
@@ -1302,7 +1301,6 @@
 
   onMount(() => {
     mcpUrl = `${window.location.origin}/api/v1/mcp`;
-    void readAppOwner().then((owner) => (appOwner = owner));
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
     // Read once, then dropped, so a reload doesn't repeat an old failure.
@@ -2165,6 +2163,7 @@
             {#if savedSettings}
               <div class="connection">
                 <GitHubConnection
+                  onapp={(view) => (appOwner = appPossessive(view))}
                   settings={savedSettings}
                   facts={setupFacts}
                   factsFailed={setupFactsFailed}
