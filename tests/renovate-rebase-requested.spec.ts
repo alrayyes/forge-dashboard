@@ -354,9 +354,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     const row = await openRow(page);
     // The read-only controls are drawn, so a missing Renovate control is not
     // just a row that had not rendered.
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeVisible();
+    await expect(row.locator('button.ci-pill')).toBeVisible();
 
     await expect(row.getByRole('button', { name: REQUEST_NAME })).toHaveCount(
       0,
@@ -427,9 +425,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       { restBudget: rateLimit(5000, 0, resetsAt) },
     );
     const row = await openRow(page);
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeVisible();
+    await expect(row.locator('button.ci-pill')).toBeVisible();
 
     await expect(row.getByRole('button', { name: CANCEL_NAME })).toHaveCount(0);
   });

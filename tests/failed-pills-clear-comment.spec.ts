@@ -89,7 +89,6 @@ async function boxes(page: Page) {
       const out: Record<string, number[]> = {};
       for (const sel of [
         '.ci-pill',
-        '.ci-seg-failed',
         '.review-pill',
         '.merge-pill',
         '.row-action',
@@ -124,21 +123,12 @@ for (const width of [1440, 1280, 1186, 1124, 1000, 800]) {
       .poll(async () => {
         const found: string[] = [];
         for (const row of await boxes(page)) {
-          const names = Object.keys(row.out).filter(
-            // The count lives inside the CI pill, so the two overlap by design.
-            (n) => !n.startsWith('.ci-seg-failed'),
-          );
+          const names = Object.keys(row.out);
           for (const [i, a] of names.entries()) {
             for (const b of names.slice(i + 1)) {
               if (crossing(row.out[a], row.out[b])) {
                 found.push(`${row.title}: ${a} crosses ${b}`);
               }
-            }
-          }
-          const failed = row.out['.ci-seg-failed#0'];
-          for (const n of names.filter((x) => !x.startsWith('.ci-pill'))) {
-            if (failed && crossing(failed, row.out[n])) {
-              found.push(`${row.title}: the failed count is under ${n}`);
             }
           }
         }

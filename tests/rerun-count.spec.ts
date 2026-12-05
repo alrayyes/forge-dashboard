@@ -50,11 +50,7 @@ async function open(
   );
   await serveChecks(page, () => checks);
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
   return page.getByRole('dialog', { name: 'Pipeline checks' });
 }
 

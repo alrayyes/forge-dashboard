@@ -100,10 +100,7 @@ async function openPanel(
     return state.checks;
   });
   await page.goto('/');
-  await page
-    .getByRole('button', { name: /open pipeline/i })
-    .first()
-    .click();
+  await page.locator('button.ci-pill').first().click();
   const dialog = page.getByRole('dialog', { name: /pipeline/i });
   await expect(dialog.getByRole('listitem')).toHaveCount(state.checks.length);
   // Mounted empty so it can be announced, and must not show until it speaks.

@@ -77,11 +77,7 @@ async function setup(
     });
   });
   await page.goto('/pull-requests.html');
-  await page
-    .locator('#pr-rows .row')
-    .first()
-    .getByRole('button', { name: 'Open pipeline' })
-    .click();
+  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
 
   return asked;
 }
@@ -803,10 +799,7 @@ async function openBranchFailure(
     });
   });
   await page.goto('/');
-  await page
-    .getByRole('button', { name: /open pipeline/i })
-    .first()
-    .click();
+  await page.locator('button.ci-pill').first().click();
 
   return {
     dialog: page.getByRole('dialog', { name: /pipeline/i }),

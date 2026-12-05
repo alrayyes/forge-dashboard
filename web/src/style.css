@@ -47,6 +47,8 @@
   --neutral: #7d8a9a;
   --neutral-bg: #eef1f5;
   --queued: #1d5fa8;
+  /* The ink drawn over a CI pill's fill (#5877), per theme. */
+  --ci-ink-on-fill: #ffffff;
   --queued-bg: #e4eefa;
   /* A merged pull request (#4406): the purple GitHub and Forgejo draw it in.
      Word 5.74:1 on its fill, glyph and edge 6.73:1 on --surface. */
@@ -107,6 +109,7 @@
     --neutral: #8592a3;
     --neutral-bg: #1a212b;
     --queued: #7db4f5;
+    --ci-ink-on-fill: #0b1020;
     --queued-bg: #14263d;
     --merged: #b79bf0;
     --merged-bg: #241a3a;
@@ -147,6 +150,7 @@
   --neutral: #8592a3;
   --neutral-bg: #1a212b;
   --queued: #7db4f5;
+  --ci-ink-on-fill: #0b1020;
   --queued-bg: #14263d;
   --merged: #b79bf0;
   --merged-bg: #241a3a;

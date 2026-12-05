@@ -656,7 +656,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
     await page
       .locator('#pr-rows .row')
       .nth(1)
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check').first()).toBeVisible();
@@ -737,7 +737,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
     await page
       .locator('#pr-rows .row')
       .nth(1)
-      .getByRole('button', { name: 'Open pipeline' })
+      .locator('button.ci-pill')
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check').first()).toBeVisible();

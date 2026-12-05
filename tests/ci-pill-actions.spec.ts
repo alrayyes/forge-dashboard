@@ -67,7 +67,7 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const pill = row.getByRole('button', { name: 'Failed. Open pipeline' });
+    const pill = row.locator('button.ci-pill');
     await expect(pill).toBeVisible();
     await expect(pill).toContainText('Failed');
     await expect(
@@ -92,7 +92,7 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
     const pill = page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: /Open pipeline/ });
+      .locator('button.ci-pill');
     await pill.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });

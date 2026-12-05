@@ -1176,7 +1176,9 @@ test.describe('pull request details dialog', () => {
       await mockDetails(page, details());
       await page.goto('/pull-requests.html');
       const rowPill = page.locator('#pr-rows .row').first().locator('.ci-pill');
-      const rowText = (await rowPill.textContent())?.trim();
+      const rowText = (
+        await rowPill.locator('.ci-word').first().textContent()
+      )?.trim();
       const rowGlyph = await rowPill
         .locator('[data-glyph]')
         .first()
@@ -1184,7 +1186,9 @@ test.describe('pull request details dialog', () => {
       await trigger(page).click();
       const d = dialog(page);
       const slot = d.locator('.details-status .ci-slot');
-      await expect(slot.locator('.ci-pill')).toHaveText(rowText ?? '');
+      await expect(slot.locator('.ci-pill .ci-word').first()).toHaveText(
+        rowText ?? '',
+      );
       await expect(slot.locator('[data-glyph]').first()).toHaveAttribute(
         'data-glyph',
         rowGlyph ?? '',

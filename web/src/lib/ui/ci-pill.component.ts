@@ -10,18 +10,30 @@ import { createDrawnParts, createHeaderParts } from './drawn-parts.js';
 // The CI pill's markup. Its words and classes are the model's, tested in
 // ci-pill-model.test.ts.
 
-const counts = { passed: 8, running: 1, waiting: 2, failed: 3 };
+const counts = { passed: 8, running: 0, waiting: 0, failed: 3 };
 const failed = () =>
   ciPillModel({ cls: 'failure', glyph: 'failure', word: 'Failed', counts });
-const cancelled = () =>
+const failing = () =>
   ciPillModel({
-    cls: 'cancelled',
-    glyph: 'cancelled',
-    word: 'Cancelled',
-    counts: { passed: 4, running: 0, waiting: 0, failed: 0, cancelled: 9 },
+    cls: 'failure',
+    glyph: 'failure',
+    word: 'Failed',
+    counts: { passed: 10, running: 3, waiting: 28, failed: 3 },
+  });
+const running = (done = 12) =>
+  ciPillModel({
+    cls: 'pending',
+    glyph: 'running',
+    word: 'Running',
+    counts: { passed: done, running: 2, waiting: 30, failed: 0 },
   });
 const passed = () =>
-  ciPillModel({ cls: 'success', glyph: 'success', word: 'Passed' });
+  ciPillModel({
+    cls: 'success',
+    glyph: 'success',
+    word: 'Passed',
+    counts: { passed: 44, running: 0, waiting: 0, failed: 0 },
+  });
 
 const parts = createDrawnParts();
 afterEach(() => {
@@ -45,76 +57,95 @@ const one = (root: Element, selector: string) => {
 const glyphNames = (root: Element) =>
   [...root.querySelectorAll('svg')].map((s) => s.getAttribute('data-glyph'));
 
-test('a badge adds a hidden line saying the name and hides the sighted word', () => {
-  const pill = draw({ model: failed() });
+const sr = (pill: Element) =>
+  [...pill.querySelectorAll('.sr-only')].map((e) => e.textContent);
+const words = (pill: Element) =>
+  [...pill.querySelectorAll('.ci-word')].map(
+    (e) => e.textContent || e.getAttribute('data-word'),
+  );
+
+test('a badge is one track with a fill, a word twice and its own hidden line', () => {
+  const pill = draw({ model: running() });
 
   expect(pill.tagName).toBe('SPAN');
   // Specs pin class strings whole, so no scoping class may join them.
-  expect(pill.getAttribute('class')).toBe(failed().classes);
-  expect(one(pill, '.sr-only').textContent).toBe(failed().name);
-  expect(one(pill, '.ci-seg-label').getAttribute('aria-hidden')).toBe('true');
+  expect(pill.getAttribute('class')).toBe(running().classes);
+  expect(pill.style.getPropertyValue('--fill')).toBe('27.3%');
+  expect(one(pill, '.ci-track .ci-fill').getAttribute('aria-hidden')).toBe(
+    'true',
+  );
+  // The second copy is the ink on the fill, for the eye only: drawn by the
+  // style from an attribute, so the pill's text holds the word once.
+  expect(words(pill)).toEqual(['Running', 'Running']);
+  expect(one(pill, '.ci-label-over .ci-word').textContent).toBe('');
+  expect(one(pill, '.ci-label-over').getAttribute('aria-hidden')).toBe('true');
+  expect(one(pill, '.ci-label').hasAttribute('aria-hidden')).toBe(false);
+  expect(sr(pill)).toEqual(['12 of 44 checks done']);
   expect(pill.hasAttribute('aria-label')).toBe(false);
+  expect(pill.hasAttribute('aria-describedby')).toBe(false);
   expect(pill.hasAttribute('title')).toBe(false);
 });
 
-test('announce false leaves the badge without the hidden line', () => {
-  const pill = draw({ model: failed(), announce: false });
+test('the count is always there, hidden from a screen reader, empty when there is none', () => {
+  const going = one(draw({ model: running() }), '.ci-count');
+  const done = one(draw({ model: passed() }), '.ci-count');
 
-  expect(pill.querySelector('.sr-only')).toBeNull();
-  expect(one(pill, '.ci-seg-label').hasAttribute('aria-hidden')).toBe(false);
+  expect(going.textContent).toBe('12/44');
+  expect(going.getAttribute('aria-hidden')).toBe('true');
+  expect(done.textContent).toBe('');
 });
 
-test('a button is named by its model and opens the pipeline', () => {
+test('a pill with no counts draws no fill', () => {
+  const pill = draw({
+    model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }),
+  });
+
+  expect(pill.style.getPropertyValue('--fill')).toBe('');
+  expect(pill.querySelector('.dot')).not.toBeNull();
+});
+
+test('announce false leaves the badge without the hidden line', () => {
+  expect(
+    draw({ model: running(), announce: false }).querySelector('.sr-only'),
+  ).toBeNull();
+});
+
+test('a button is named by its content and described by Open pipeline', () => {
   const opened: HTMLElement[] = [];
   const pill = draw({
-    model: failed(),
+    model: running(),
     id: 'p-1',
     onopen: (button) => opened.push(button),
   }) as HTMLButtonElement;
+  const note = one(pill, '[hidden]');
 
   expect(pill.tagName).toBe('BUTTON');
   expect(pill.type).toBe('button');
   expect(pill.id).toBe('p-1');
-  expect(pill.getAttribute('aria-label')).toBe(
-    `${failed().name}. Open pipeline`,
-  );
-  expect(pill.querySelector('.sr-only')).toBeNull();
+  expect(pill.hasAttribute('aria-label')).toBe(false);
+  expect(note.textContent).toBe('Open pipeline');
+  expect(pill.getAttribute('aria-describedby')).toBe(note.id);
+  expect(sr(pill)).toEqual(['12 of 44 checks done']);
+  // The visible word leads the name (WCAG 2.5.3).
+  expect(one(pill, '.ci-label').textContent).toBe('Running');
   // Listening in the turn it is drawn.
   pill.click();
   expect(opened).toEqual([pill]);
 });
 
-// The segment tips' click listener goes on first, so a tip is already gone
-// when the pipeline opens, and a tap they keep never opens it.
-test('the open click runs after the segment tips have had the click', () => {
-  const seen: (string | null)[] = [];
-  const pill = draw({
-    model: failed(),
-    onopen: (button) => seen.push(button.getAttribute('aria-describedby')),
-  });
+test('a button shows no tooltip of its own on hover or focus', () => {
+  const pill = draw({ model: running(), onopen: () => {} });
+
   pill.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
   );
-  expect(pill.getAttribute('aria-describedby')).toBe('ci-pill-tip');
 
-  pill.click();
-
-  expect(seen).toEqual([null]);
+  expect(document.querySelector('#ci-pill-tip')).toBeNull();
+  expect(pill.hasAttribute('title')).toBe(false);
 });
 
 test('a badge never takes the id', () => {
   expect(draw({ model: failed(), id: 'p-1' }).id).toBe('');
-});
-
-test('the segment tips listen in the turn the pill is drawn', () => {
-  const pill = draw({ model: failed(), onopen: () => {} });
-
-  pill.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
-  );
-
-  expect(pill.getAttribute('aria-describedby')).toBe('ci-pill-tip');
-  expect(one(document.body, '#ci-pill-tip').textContent).toBe(failed().tips[0]);
 });
 
 // The board draws rows in the middle of applying a read. Flushing there runs
@@ -136,7 +167,8 @@ test('drawing a pill runs no update that is waiting elsewhere', async () => {
 
   expect(target.textContent).toContain('Failed');
   await tick();
-  expect(target.textContent).toBe('Passed');
+  expect(target.textContent).toContain('Passed');
+  expect(target.textContent).not.toContain('Failed');
   await unmount(other);
 });
 
@@ -146,121 +178,55 @@ test('a plain pill draws its glyph and word, or a dot when it has none', () => {
     model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }),
   });
 
-  expect(plain.firstElementChild?.tagName).toBe('svg');
-  expect(plain.textContent).toBe('Passed');
-  expect(bare.firstElementChild?.getAttribute('class')).toBe('dot');
-  expect(bare.textContent).toBe('No checks');
-});
-
-test('the text reads the word and each count after a space', () => {
-  const pill = draw({ model: failed(), onopen: () => {} });
-
-  expect(pill.textContent).toBe(
-    `Failed ${failed()
-      .segments.map((s) => s.n)
-      .join(' ')}`,
+  expect(one(plain, '.ci-label').firstElementChild?.tagName).toBe('svg');
+  expect(one(plain, '.ci-label').textContent).toBe('Passed');
+  expect(one(bare, '.ci-label').firstElementChild?.getAttribute('class')).toBe(
+    'dot',
   );
-});
-
-test('every count carries its glyph and is hidden from a screen reader', () => {
-  const seg = one(draw({ model: failed() }), '.ci-seg-waiting');
-
-  expect(seg.getAttribute('class')).toBe('ci-seg ci-seg-waiting');
-  expect(seg.getAttribute('aria-hidden')).toBe('true');
-  expect(glyphNames(seg)).toHaveLength(1);
-  expect(seg.textContent).toBe('2');
+  expect(one(bare, '.ci-label').textContent).toBe('No checks');
 });
 
 test('a live pill draws the running glyphs inside its label, hidden from a screen reader', () => {
-  const live = one(draw({ model: failed() }), '.ci-seg-label .ci-live');
+  const live = one(
+    draw({ model: failing() }),
+    '.ci-label:not(.ci-label-over) .ci-live',
+  );
 
-  expect(live.getAttribute('aria-hidden')).toBe('true');
-  expect(glyphNames(live).sort()).toEqual(['arc', 'clock']);
-});
-
-test('the label wraps its word apart from the marker, so a phone can drop the word alone', () => {
-  const word = one(draw({ model: failed() }), '.ci-seg-label .ci-word');
-
-  expect(word.textContent).toBe('Failed');
-  expect(word.querySelector('.ci-live')).toBeNull();
+  expect(
+    glyphNames(live).sort((a, b) => (a ?? '').localeCompare(b ?? '')),
+  ).toEqual(['arc', 'clock']);
+  expect(one(live, 'svg').getAttribute('aria-hidden')).toBe('true');
 });
 
 test('a pill that is not live draws no marker', () => {
-  const done = ciPillModel({
-    cls: 'failure',
-    glyph: 'failure',
-    word: 'Failed',
-    counts: { passed: 4, running: 0, waiting: 0, failed: 1 },
-  });
-
-  expect(draw({ model: done }).querySelector('.ci-live')).toBeNull();
+  expect(draw({ model: failed() }).querySelector('.ci-live')).toBeNull();
 });
 
-test('a cancelled pill with counts draws the segmented parts, not one text run (#4323)', () => {
-  const pill = draw({ model: cancelled(), onopen: () => {} });
-  const kept = one(pill, '.ci-seg-passed');
-  const stopped = one(pill, '.ci-seg-cancelled');
-
-  expect(pill.querySelector('.ci-cancel')).toBeNull();
-  expect(one(pill, '.ci-word').textContent).toBe('Cancelled');
-  expect(kept.textContent).toBe('4');
-  expect(kept.getAttribute('aria-hidden')).toBe('true');
-  expect(glyphNames(stopped)).toEqual(['stop']);
-  expect(stopped.textContent).toBe('9');
-  // One tooltip pattern everywhere (#4422): no native title.
-  expect(pill.hasAttribute('title')).toBe(false);
-  expect(kept.getAttribute('data-tip')).toBe('4 checks passed');
-  expect(stopped.getAttribute('data-tip')).toBe('9 checks cancelled');
-  expect(pill.getAttribute('aria-label')).toBe(
-    `${cancelled().name} Open pipeline`,
-  );
-});
-
-test('a cancelled badge says its name in the hidden line', () => {
-  const pill = draw({ model: cancelled() });
-
-  expect(one(pill, '.sr-only').textContent).toBe(cancelled().name);
-});
-
-test('an unknown check is drawn with its own glyph', () => {
+test('an unknown check does not break the pill', () => {
   const pill = draw({
     model: ciPillModel({
       cls: 'pending',
       glyph: 'running',
       word: 'Running',
-      counts: { passed: 2, running: 0, waiting: 0, failed: 0, unknown: 1 },
-      segmented: true,
+      counts: { passed: 2, running: 1, waiting: 0, failed: 0, unknown: 1 },
     }),
   });
 
-  expect(glyphNames(one(pill, '.ci-seg-unknown'))).toEqual(['question']);
+  expect(one(pill, '.ci-count').textContent).toBe('2/3');
 });
 
 const EARLIER = 'This may be an earlier answer.';
 
-test('an earlier answer marks a button and joins its name', () => {
-  const pill = draw({ model: failed(), onopen: () => {}, earlier: EARLIER });
+test('an earlier answer marks a button, says it after the name and is its tooltip', () => {
+  const pill = draw({ model: running(), onopen: () => {}, earlier: EARLIER });
 
   expect(pill.dataset.claim).toBe('carried_over');
   expect(pill.title).toBe(EARLIER);
-  expect(pill.getAttribute('aria-label')).toBe(
-    `${failed().name}. Open pipeline ${EARLIER}`,
-  );
-  expect(pill.querySelector('.sr-only')).toBeNull();
-});
-
-test('an earlier answer on a badge is said after its own hidden line', () => {
-  const pill = draw({ model: failed(), earlier: EARLIER });
-  const lines = [...pill.querySelectorAll('.sr-only')].map(
-    (e) => e.textContent,
-  );
-
-  expect(lines).toEqual([failed().name, ` ${EARLIER}`]);
-  expect(pill.lastElementChild?.textContent).toBe(` ${EARLIER}`);
+  expect(sr(pill)).toEqual(['12 of 44 checks done', ` ${EARLIER}`]);
 });
 
 test('an earlier answer on a badge nothing announces is the tooltip alone', () => {
-  const pill = draw({ model: failed(), announce: false, earlier: EARLIER });
+  const pill = draw({ model: running(), announce: false, earlier: EARLIER });
 
   expect(pill.title).toBe(EARLIER);
   expect(pill.dataset.claim).toBe('carried_over');
@@ -272,44 +238,44 @@ test('a confirmed answer marks nothing', () => {
 
   expect(pill.hasAttribute('data-claim')).toBe(false);
   expect(pill.hasAttribute('title')).toBe(false);
-  expect(pill.querySelector('.sr-only')).toBeNull();
+  expect(sr(pill)).toEqual(['44 checks passed']);
 });
 
 // The Main branches page redraws a pill under the reader's hands.
-test('a new model keeps the button and replaces what is in it', async () => {
+test('a new model keeps every node and moves the fill and the count in place', async () => {
   const wired: Element[] = [];
   const opened: string[] = [];
   const wire = (el: HTMLElement) => wired.push(el);
   const screen = await render(CiPill, {
-    model: failed(),
+    model: running(12),
     onopen: () => opened.push('first'),
     wire,
   });
   const button = one(screen.container, 'button') as HTMLButtonElement;
+  const fill = one(button, '.ci-fill');
+  const count = one(button, '.ci-count');
   button.focus();
-  button.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
-  );
-  const segment = one(button, '.ci-seg-passed');
 
   await screen.rerender({
-    model: failed(),
+    model: running(20),
     onopen: () => opened.push('latest'),
     wire,
   });
 
   expect(screen.container.querySelector('button')).toBe(button);
+  expect(one(button, '.ci-fill')).toBe(fill);
+  expect(one(button, '.ci-count')).toBe(count);
+  expect(count.textContent).toBe('20/52');
+  expect(button.style.getPropertyValue('--fill')).toBe('38.5%');
   expect(document.activeElement).toBe(button);
-  // A tip follows its segment only once the old node has gone.
-  expect(segment.isConnected).toBe(false);
-  expect(button.getAttribute('aria-describedby')).toBe('ci-pill-tip');
   button.click();
   expect(opened).toEqual(['latest']);
 
   await screen.rerender({ model: passed(), onopen: () => {}, wire });
-  expect(button.getAttribute('class')).toBe('ci-pill success');
-  expect(button.textContent).toBe('Passed');
-  expect(button.getAttribute('aria-label')).toBe('Passed. Open pipeline');
+  expect(button.getAttribute('class')).toBe('ci-pill success filled');
+  expect(one(button, '.ci-label').textContent).toBe('Passed');
+  expect(count.textContent).toBe('');
+  expect(button.style.getPropertyValue('--fill')).toBe('100%');
   expect(wired).toEqual([button]);
 });
 
@@ -317,7 +283,7 @@ test('a header releases the pill it was built with once it is not adopted', asyn
   const header = createHeaderParts();
   const el = document.createElement('div');
   header.drawCi(el, { model: passed() });
-  expect(el.textContent).toBe('Passed');
+  expect(one(el, '.ci-label').textContent).toBe('Passed');
 
   await new Promise((resolve) => setTimeout(resolve));
 
@@ -343,9 +309,9 @@ test('the glyphs are hidden svgs, and an unknown state has none', async () => {
 });
 
 // While the server says a finished check has outdated the counts, the pill
-// keeps its word and counts and adds a quiet cue. The cue says nothing about
-// which way the checks went.
-test('a rechecking pill keeps its word and counts and adds the cue', () => {
+// keeps its word and count and says so to a screen reader alone: nothing is
+// drawn for the eye.
+test('a rechecking pill keeps its word and adds a line to its name', () => {
   const model = ciPillModel({
     cls: 'failure',
     glyph: 'failure',
@@ -355,40 +321,20 @@ test('a rechecking pill keeps its word and counts and adds the cue', () => {
   });
   const pill = draw({ model, onopen: () => {} });
 
-  expect(one(pill, '.ci-word').textContent).toBe('Failed');
-  expect(pill.querySelectorAll('.ci-seg:not(.ci-seg-label)')).toHaveLength(4);
-  const cue = one(pill, '.ci-recheck');
-  expect(cue.textContent).toBe('Rechecking');
-  expect(cue.getAttribute('aria-hidden')).toBe('true');
-  expect(pill.getAttribute('aria-label')).toContain('Rechecking');
-  expect(pill.getAttribute('aria-label')).toContain('Failed');
+  expect(words(pill)).toEqual(['Failed', 'Failed']);
+  expect(pill.getAttribute('class')).toContain('rechecking');
+  expect(pill.querySelector('.ci-recheck')).toBeNull();
+  expect(sr(pill)[0]).toContain('The checks are being read again.');
 });
 
-test('a plain pill with no counts shows the cue too, a pill without it none', () => {
-  const plain = draw({
-    model: ciPillModel({
-      cls: 'success',
-      glyph: 'success',
-      word: 'Passed',
-      rechecking: true,
-    }),
+test('the line goes when a later model drops the flag', async () => {
+  const again = ciPillModel({
+    cls: 'success',
+    glyph: 'success',
+    word: 'Passed',
+    rechecking: true,
   });
-  expect(plain.querySelector('.ci-recheck')?.textContent).toBe('Rechecking');
-  expect(draw({ model: passed() }).querySelector('.ci-recheck')).toBeNull();
-});
-
-test('the cue goes when a later model drops the flag', async () => {
-  const box = new SvelteMap([
-    [
-      'model',
-      ciPillModel({
-        cls: 'success',
-        glyph: 'success',
-        word: 'Passed',
-        rechecking: true,
-      }),
-    ],
-  ]);
+  const box = new SvelteMap([['model', again]]);
   const target = document.createElement('div');
   const shown = mount(CiPill, {
     target,
@@ -398,11 +344,13 @@ test('the cue goes when a later model drops the flag', async () => {
       },
     },
   });
-  expect(target.querySelector('.ci-recheck')).not.toBeNull();
+  expect(target.querySelector('.sr-only')?.textContent).toContain('read again');
 
   box.set('model', passed());
   await tick();
 
-  expect(target.querySelector('.ci-recheck')).toBeNull();
+  expect(target.querySelector('.sr-only')?.textContent).not.toContain(
+    'read again',
+  );
   await unmount(shown);
 });

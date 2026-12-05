@@ -248,7 +248,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.getByRole('button', { name: /open pipeline/i });
+    const pills = page.locator('button.ci-pill');
     await expect(pills).toHaveCount(ROWS);
     await stream.idle();
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
@@ -303,7 +303,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.getByRole('button', { name: /open pipeline/i });
+    const pills = page.locator('button.ci-pill');
     await expect(pills).toHaveCount(ROWS);
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
     await freeze(page);

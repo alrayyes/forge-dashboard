@@ -675,7 +675,7 @@ test('an open pipeline dialog follows the run asking for its row', async ({
   const { sent, release } = await holdReruns(page);
   await startRerunAll(page, 2);
   await expect.poll(() => sent).toEqual([1]);
-  await rowOf(page, 2).getByRole('button', { name: 'Open pipeline' }).click();
+  await rowOf(page, 2).locator('button.ci-pill').click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   const button = dialog.locator('.pipeline-rerun button');
   await expect(button).toHaveText('Rerun failed checks (1)');

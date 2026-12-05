@@ -113,9 +113,7 @@ test.describe('a cancelled-only pull request (3301)', () => {
   test('the dialog lists the same cancelled check', async ({ page }) => {
     await open(page);
 
-    await row(page, 'Only cancelled')
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await row(page, 'Only cancelled').locator('button.ci-pill').click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check')).toHaveCount(JOBS.length);
     await expect(

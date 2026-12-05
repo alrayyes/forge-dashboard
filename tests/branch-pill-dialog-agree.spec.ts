@@ -80,7 +80,7 @@ async function open(
   );
   await serveChecks(page, () => jobs as CheckRow[]);
   await page.goto('/');
-  const pill = page.getByRole('button', { name: /open pipeline/i }).first();
+  const pill = page.locator('button.ci-pill').first();
   await expect(pill).toBeVisible();
   await pill.click();
 }
@@ -93,7 +93,7 @@ test.describe('the Branches pill and its dialog agree', () => {
     const items = panel(page).getByRole('listitem');
     await expect(items).toHaveCount(JOBS.length);
 
-    const pill = page.getByRole('button', { name: /open pipeline/i }).first();
+    const pill = page.locator('button.ci-pill').first();
     const label = (await pill.getAttribute('aria-label')) ?? '';
     expect(label).not.toMatch(/running|waiting/i);
     await expect(panel(page).getByText(/running/i)).toHaveCount(0);
@@ -162,10 +162,9 @@ test.describe('the Branches pill and its dialog agree during a rerun', () => {
     await expect(items.filter({ hasText: 'Queued' })).toHaveCount(1);
     await expect(panel(page).getByText(/failed/i)).toHaveCount(0);
 
-    const pill = page.getByRole('button', { name: /open pipeline/i }).first();
-    const label = (await pill.getAttribute('aria-label')) ?? '';
-    expect(label).toContain('1 passed, 1 running, 1 waiting');
-    expect(label).not.toMatch(/failed/i);
+    const pill = page.locator('button.ci-pill').first();
+    await expect(pill).toHaveAccessibleName(/1 of 3 checks done/);
+    await expect(pill).not.toHaveAccessibleName(/failed/i);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

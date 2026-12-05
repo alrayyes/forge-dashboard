@@ -383,7 +383,7 @@ test.describe('Copy error details on a failed Rerun failed checks (#1323)', () =
         allowedActions: [{ action: 'merge' }, { action: 'rerun_checks' }],
       }),
     );
-    await row.getByRole('button', { name: /Open pipeline/ }).click();
+    await row.locator('button.ci-pill').click();
     return page.getByRole('dialog', { name: 'Pipeline checks' });
   }
 
