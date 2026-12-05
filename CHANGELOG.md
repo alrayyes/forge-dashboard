@@ -1,5 +1,19 @@
 # Changelog
 
+## [13.5.0](https://github.com/alrayyes/forge-dashboard/compare/v13.4.0...v13.5.0) (2026-12-05)
+
+
+### Features
+
+* compare a published release's tag with the next read ([#5884](https://github.com/alrayyes/forge-dashboard/issues/5884)) ([ef955a7](https://github.com/alrayyes/forge-dashboard/commit/ef955a7d79a6365998bdf3c8585d52511f813a8d))
+
+## [13.4.0](https://github.com/alrayyes/forge-dashboard/compare/v13.3.4...v13.4.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** create the GitHub App from Settings with the manifest flow ([#5904](https://github.com/alrayyes/forge-dashboard/issues/5904)) ([5cc5545](https://github.com/alrayyes/forge-dashboard/commit/5cc5545acc6a715f9d8c6fd30fe5b00f31eed75a))
+
 ## [13.3.4](https://github.com/alrayyes/forge-dashboard/compare/v13.3.3...v13.3.4) (2026-12-05)
 
 

@@ -15,10 +15,20 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class, pushes and
+// maxPendingFacts bounds what is remembered of each class, pushes, releases and
 // conversation facts (reviews and comments) apiece, so a burst of one never
-// evicts the other. A fact beyond it takes the place of the oldest of its class.
+// evicts another. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
+
+// pendingClass is the room a fact of kind is kept in.
+func pendingClass(kind FactKind) FactKind {
+	switch kind {
+	case FactPush, FactRelease:
+		return kind
+	default:
+		return FactComment
+	}
+}
 
 // pendingFact is a fact waiting for a read to be compared with.
 type pendingFact struct {
@@ -70,8 +80,7 @@ func (b *board) notePush(c factArrived, at time.Time) {
 // by class, dropping the oldest of c's own class beyond the limit.
 func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) bool) {
 	f := c.fact
-	push := f.Kind == FactPush
-	ofClass := func(p pendingFact) bool { return (p.fact.Kind == FactPush) == push }
+	ofClass := func(p pendingFact) bool { return pendingClass(p.fact.Kind) == pendingClass(f.Kind) }
 	rest := slices.DeleteFunc(slices.Clone(b.pending), same)
 	for n := len(slices.DeleteFunc(slices.Clone(rest), func(p pendingFact) bool { return !ofClass(p) })); n >= maxPendingFacts; n-- {
 		i := slices.IndexFunc(rest, ofClass)
@@ -127,9 +136,13 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		if !a.complete {
 			return false
 		}
-		out = append(out, p.compare(a.prs, a.mains)...)
-		if p.fact.Kind == FactPush {
+		compared := p.compare(a.prs, a.mains)
+		out = append(out, compared...)
+		switch {
+		case p.fact.Kind == FactPush:
 			b.rememberCompared(p, at)
+		case p.fact.Kind == FactRelease && len(compared) > 0:
+			b.rememberComparedRelease(p, at)
 		}
 
 		return true
@@ -143,7 +156,11 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // another repository's, so neither is compared.
 func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
 	f := p.fact
-	if f.Kind != FactPush {
+	switch f.Kind {
+	case FactPush:
+	case FactRelease:
+		return p.compareRelease(mains)
+	default:
 		return p.compareConversation(prs)
 	}
 	var out []Comparison
@@ -195,7 +212,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
