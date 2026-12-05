@@ -208,6 +208,17 @@ place and can be repeated. Changing only the secrets or the private key of
 the same app keeps the sign-in and the installations. Environment variables
 are still read only when the board starts.
 
+**Settings, Connections** names the app in effect at the top of the GitHub card,
+says whether it was saved there or comes from the server's configuration, and
+links to its page on GitHub. For a saved app, **Reset to default** (or **Remove
+saved app**, when the server has no app of its own) asks first, then calls
+`DELETE`. It forgets the app and its secrets and leaves the app installed on
+GitHub. The change applies at once. The card then says whether a linked GitHub
+sign-in was removed with the app and, if so, whether GitHub confirmed it
+revoked the access, so you know to revoke it in your GitHub settings when it
+didn't. When the server answers with an error, the card says to try again,
+and a retry is safe.
+
 ### At start-up
 
 The sign-in and installations belong to one App ID, which the board records
@@ -228,17 +239,6 @@ and logs that it was kept unchecked. And with no App in effect, or a saved app
 that can't be opened with the current `ENCRYPTION_KEY`, the start changes
 nothing and never records "no app", so a key that is missing for now doesn't
 cost the sign-in.
-
-**Settings, Connections** names the app in effect at the top of the GitHub card,
-says whether it was saved there or comes from the server's configuration, and
-links to its page on GitHub. For a saved app, **Reset to default** (or **Remove
-saved app**, when the server has no app of its own) asks first, then calls
-`DELETE`. It forgets the app and its secrets and leaves the app installed on
-GitHub. The change applies at once. The card then says whether a linked GitHub
-sign-in was removed with the app and, if so, whether GitHub confirmed it
-revoked the access, so you know to revoke it in your GitHub settings when it
-didn't. When the server answers with an error, the card says to try again,
-and a retry is safe.
 
 Saving an app needs `ENCRYPTION_KEY`, since its secrets are stored encrypted.
 Without one, saving fails and the message says what to set.
