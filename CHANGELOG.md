@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.3.1](https://github.com/alrayyes/forge-dashboard/compare/v14.3.0...v14.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **setup:** word the app_creation_failed and app_invalid_state errors ([9a629b0](https://github.com/alrayyes/forge-dashboard/commit/9a629b07bd2500096ec0e0801b63c1199b046d64)), closes [#5339](https://github.com/alrayyes/forge-dashboard/issues/5339)
+
+## [14.3.0](https://github.com/alrayyes/forge-dashboard/compare/v14.2.1...v14.3.0) (2026-12-05)
+
+
+### Features
+
+* **api:** set the webhook on a GitHub App entered by hand ([#5968](https://github.com/alrayyes/forge-dashboard/issues/5968)) ([6c77245](https://github.com/alrayyes/forge-dashboard/commit/6c77245c015b19ac2e92ac4a2bea471dc6da9da7))
+
+## [14.2.1](https://github.com/alrayyes/forge-dashboard/compare/v14.2.0...v14.2.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **imageproxy:** log a redirect to the wrong scheme at warn ([#5965](https://github.com/alrayyes/forge-dashboard/issues/5965)) ([8fadd64](https://github.com/alrayyes/forge-dashboard/commit/8fadd64f05c3ff86e97d66ad1c14f289833fca3f)), closes [#5943](https://github.com/alrayyes/forge-dashboard/issues/5943)
+
 ## [14.2.0](https://github.com/alrayyes/forge-dashboard/compare/v14.1.0...v14.2.0) (2026-12-05)
 
 

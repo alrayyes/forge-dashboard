@@ -132,11 +132,11 @@ func writeImageFailure(w http.ResponseWriter, err error) {
 }
 
 // imageRefusalLevel is how loudly a failed fetch is logged. A host that is
-// simply not on the list, or listed but linked over the wrong scheme (an
+// simply not on the list, or listed but embedded over the wrong scheme (an
 // http:// image), is expected for an avatar the saved Forgejo instance
 // doesn't serve (another site's, say), and the page asks again on every render, so
 // it is debug. Anything else, user info or a blocked address included, is a
-// probe worth seeing.
+// probe worth seeing, and so is a redirect that changes the scheme.
 func imageRefusalLevel(err error) slog.Level {
 	if errors.Is(err, imageproxy.ErrHostNotListed) || errors.Is(err, imageproxy.ErrSchemeMismatch) {
 		return slog.LevelDebug

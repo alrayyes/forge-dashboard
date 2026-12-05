@@ -1077,7 +1077,7 @@ paths:
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: for the server's own app, or when GitHub could not be asked.
-        `webhook` is `unmanaged`: the board has not been asked to set one.
+        `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -1188,6 +1188,12 @@ paths:
         `clientId` that is not the app's, is a 400 naming the field, and so is
         a missing or malformed field. GitHub can't check the client secret
         from here: a wrong one shows up at sign-in.
+
+        With `webhook: true` and a public board address, the server then
+        sends the webhook URL, its secret and `content_type: json` to
+        `PATCH /app/hook/config`. If that fails the app stays saved and in
+        effect, and the answer reports `webhook: not_set` until a repeat
+        request succeeds.
 
         The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
         from the app in use, the linked GitHub sign-in and the installations
@@ -1784,6 +1790,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/repos/auto-update-branch/disable:
     post:
@@ -1812,6 +1824,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -1853,6 +1871,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/repos/rebase-bots/disable:
     post:
@@ -1880,6 +1904,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -1984,6 +2014,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`.
           content:
@@ -2071,12 +2107,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            The pull request can't have auto-merge armed. When it is on the
+            signed-in user's board and its `allowedActions` has no `auto_merge`
+            entry, this server answers with the code the board already shows and
+            never asks the forge: `auto_merge_not_allowed`, `already_up_to_date`,
+            `conflict`, `stacked`, `ready_to_merge` or `not_mergeable`. Otherwise
+            the forge refused and the re-read says why: `already_merged`,
+            `already_closed` or a code for the forge's own reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
         "429":
           description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically — including the repo rejecting auto-merge for a reason this app has no more specific status for.
           content:
@@ -2124,14 +2179,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          description: GitHub only. The pull request has no auto-merge armed, so there is nothing to cancel.
+        "403":
+          description: The forge rejected the request as unauthorized. `code` is `permission`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: The pull request has no auto-merge armed (GitHub, where there is nothing to cancel), the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`), on either forge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
-          description: GitHub was unreachable or refused the request.
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
             application/json:
               schema:
@@ -2193,12 +2272,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            Forge refused as a conflict, or the pull request is already
+            merged or already closed. `code` is `already_merged`, `already_closed`
+            or a code for the forge's own reason, such as `conflict`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
         "429":
           description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2279,6 +2373,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2387,6 +2487,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2529,6 +2635,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/pull-requests/auto-update:
     post:
@@ -2578,6 +2690,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/pull-requests/unhide:
     post:
@@ -2607,6 +2725,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2692,6 +2816,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2781,6 +2911,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2875,6 +3011,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2953,6 +3095,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -5691,7 +5839,18 @@ components:
         webhook:
           type: string
           enum: [unmanaged, set, not_set]
-          description: "`unmanaged`: the board was not asked to set it."
+          description: |
+            `unmanaged`: the board was never asked to set it. `set`: it was
+            asked, and GitHub took the address and secret; `set` can now appear
+            on `GET`, for an app entered by hand as well as one the board
+            created. `not_set`: it was asked and could not: GitHub refused or
+            could not be reached, or the board's address is not public.
+            `not_set` comes from a `PUT` with `webhook: true` that failed or
+            was sent with a non-public address, and from the manifest flow's
+            redirect when its webhook failed (`?webhook=not_set`). Both leave
+            the app saved and in effect, and a repeat `PUT` with
+            `webhook: true` retries. Saving the same app again without
+            `webhook` keeps the state.
     GitHubAppFallback:
       type: object
       required: [source, appId, name]
@@ -5725,6 +5884,16 @@ components:
       required: [appId, clientId, clientSecret, privateKey]
       additionalProperties: false
       properties:
+        webhook:
+          type: boolean
+          default: false
+          description: |
+            Whether to point the app's webhook at this board
+            (`PATCH /app/hook/config`) with the board's own webhook secret.
+            Left out or false, nothing changes on GitHub. With a board
+            address GitHub can't reach (`publicAddress` false) nothing is
+            sent and the app reports `webhook: not_set`. The app's "Active"
+            switch is not part of that API: the person ticks it on GitHub.
         appId:
           type: integer
           format: int64
