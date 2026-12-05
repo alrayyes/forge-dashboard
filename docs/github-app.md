@@ -56,18 +56,21 @@ sent to the setup page, so Settings opens for it.
    the GitHub card. If it already names an App, you have one, and this way isn't
    offered: use **Reset to default** or **Remove saved app** first, or skip to
    [Connect and install](#connect-and-install).
-2. Choose **Create a GitHub App**. Pick **My account** or **An organization**
-   (then type its name). Leave **Instant updates** on only if GitHub can reach
-   the board over the internet. It is greyed out, with the reason, when it
-   can't, and that is fine.
+2. In the **Create a GitHub App** form, pick **My account** or **An
+   organization** (then type its name). Leave **Instant updates** on only if
+   GitHub can reach the board over the internet. It is greyed out, with the
+   reason, when it can't, and that is fine.
 3. Choose the **Create a GitHub App** button. Your browser goes to GitHub.
    Confirm the name there and press GitHub's own **Create GitHub App** button
    within one hour.
 4. GitHub sends you back to Settings.
 
 You should now see the card name your App and link to it on GitHub, with
-**Connect GitHub** available. If you cancel on GitHub, close the tab or wait too
-long, you land back on Settings with nothing changed: start again from step 2.
+**Connect GitHub** available. If you cancel on GitHub or close the tab, the
+board never hears of it and nothing is saved: start again from step 2. If you
+confirm on GitHub after the hour is up, the board refuses the link and sends you
+to the setup page with `error=app_invalid_state`. Nothing is saved then either:
+open Settings and start again.
 Errors that appear instead are explained under
 [Creating the App from the board](#creating-the-app-from-the-board).
 
