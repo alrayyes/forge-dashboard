@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -44,7 +45,7 @@ function makePR(number = 42) {
 }
 
 function details(text: string) {
-  return {
+  return pullRequestDetailsBody({
     description: {
       text,
       format: 'markdown',
@@ -56,7 +57,7 @@ function details(text: string) {
     commentCount: 0,
     commentsTruncated: false,
     releaseNotes: null,
-  };
+  });
 }
 
 async function open(page: Page, texts: Record<number, string>, delayMs = 0) {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -56,19 +57,21 @@ async function open(page: Page, text: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text,
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
   await page.goto('/bots.html');

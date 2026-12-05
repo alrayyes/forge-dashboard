@@ -1,5 +1,9 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -62,29 +66,31 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: long,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: Array.from({ length: 12 }, (_, i) => ({
-          id: `c${i}`,
-          author: { login: 'alice', avatarUrl: '' },
-          createdAt: now,
-          updatedAt: null,
-          edited: false,
-          text: `Comment ${i}`,
-          format: 'markdown',
-          truncated: false,
-          reactions: noReactions,
-        })),
-        commentCount: 12,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: long,
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: Array.from({ length: 12 }, (_, i) => ({
+            id: `c${i}`,
+            author: { login: 'alice', avatarUrl: '' },
+            createdAt: now,
+            updatedAt: null,
+            edited: false,
+            text: `Comment ${i}`,
+            format: 'markdown',
+            truncated: false,
+            reactions: noReactions,
+          })),
+          commentCount: 12,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');
@@ -244,18 +250,20 @@ test('320x500 issue dialog: scrolled to the end, both actions are on screen', as
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: long,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-      }),
+      body: JSON.stringify(
+        issueDetailsBody({
+          description: {
+            text: long,
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+        }),
+      ),
     }),
   );
   await page.goto('/issues.html');

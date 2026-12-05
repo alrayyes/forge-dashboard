@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -85,45 +86,49 @@ async function mockBoard(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'The pull request text.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: {
-            thumbsUp: { count: 0, logins: [] },
-            thumbsDown: { count: 0, logins: [] },
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: 'The pull request text.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: {
+              thumbsUp: { count: 0, logins: [] },
+              thumbsDown: { count: 0, logins: [] },
+            },
           },
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/issues/details*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'The issue text.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: {
-            thumbsUp: { count: 0, logins: [] },
-            thumbsDown: { count: 0, logins: [] },
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: 'The issue text.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: {
+              thumbsUp: { count: 0, logins: [] },
+              thumbsDown: { count: 0, logins: [] },
+            },
           },
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-        releaseNotes: null,
-        state: 'open',
-      }),
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+          releaseNotes: null,
+          state: 'open',
+        }),
+      ),
     }),
   );
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -35,7 +36,7 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
-const DETAILS = {
+const DETAILS = pullRequestDetailsBody({
   description: {
     text: 'The description.',
     format: 'markdown',
@@ -52,7 +53,7 @@ const DETAILS = {
   releaseNotes: null,
   state: 'open',
   references: [],
-};
+});
 
 async function serve(
   page: Page,

@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -51,19 +52,21 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'The description.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: 'The description.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');

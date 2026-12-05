@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -28,12 +29,13 @@ const comment = (text: string) => ({
   updatedAt: null,
   ...body(text),
 });
-const thread = (text: string, comments: string[] = []) => ({
-  description: body(text),
-  comments: comments.map(comment),
-  commentCount: comments.length,
-  commentsTruncated: false,
-});
+const thread = (text: string, comments: string[] = []) =>
+  issueDetailsBody({
+    description: body(text),
+    comments: comments.map(comment),
+    commentCount: comments.length,
+    commentsTruncated: false,
+  });
 
 const now = new Date().toISOString();
 const pullRequest = {

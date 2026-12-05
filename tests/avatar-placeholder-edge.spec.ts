@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickButton, pickPanel } from './label-filter-helper';
 import { routeImage } from './proxied-image';
@@ -95,22 +96,27 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'A change.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: {
-            thumbsUp: { count: 0, logins: [] },
-            thumbsDown: { count: 0, logins: [] },
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: 'A change.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: {
+              thumbsUp: { count: 0, logins: [] },
+              thumbsDown: { count: 0, logins: [] },
+            },
           },
-        },
-        comments: [comment('c1', 'alice', AVATAR), comment('c2', 'carol', '')],
-        commentCount: 2,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+          comments: [
+            comment('c1', 'alice', AVATAR),
+            comment('c2', 'carol', ''),
+          ],
+          commentCount: 2,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { proxiedImage, routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -30,7 +31,7 @@ const noReactions = {
   thumbsDown: { count: 0, logins: [] },
 };
 
-const details = {
+const details = issueDetailsBody({
   description: {
     text: 'It **jumps** back to the top.',
     format: 'markdown',
@@ -53,7 +54,7 @@ const details = {
   ],
   commentCount: 1,
   commentsTruncated: false,
-};
+});
 
 const AVATAR = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="10" fill="#c0392b"/></svg>',
@@ -204,12 +205,16 @@ test.describe('an issue row opens its dialog', () => {
     page,
   }) => {
     await mockDashboard(page);
-    await mockDetails(page, 200, {
-      ...details,
-      description: { ...details.description, text: '' },
-      comments: [],
-      commentCount: 0,
-    });
+    await mockDetails(
+      page,
+      200,
+      issueDetailsBody({
+        ...details,
+        description: { ...details.description, text: '' },
+        comments: [],
+        commentCount: 0,
+      }),
+    );
     await page.goto('/issues.html');
     await titleButton(page).click();
 

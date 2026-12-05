@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -75,7 +76,7 @@ const reactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const details = {
+const details = pullRequestDetailsBody({
   description: {
     text: 'The text.',
     format: 'markdown',
@@ -87,7 +88,7 @@ const details = {
   commentCount: 0,
   commentsTruncated: false,
   releaseNotes: null,
-};
+});
 
 // Pull request 1 closes issue 5, which pull request 2 closes. Issue 5 also
 // links pull request 9, which the board does not hold. Issue 6 is the second

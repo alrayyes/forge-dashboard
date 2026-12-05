@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -37,7 +38,7 @@ const reactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const details = {
+const details = pullRequestDetailsBody({
   description: {
     text: 'The text.',
     format: 'markdown',
@@ -49,7 +50,7 @@ const details = {
   commentCount: 0,
   commentsTruncated: false,
   releaseNotes: null,
-};
+});
 
 async function mockBoard(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());

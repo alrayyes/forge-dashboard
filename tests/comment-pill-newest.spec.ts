@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -36,7 +37,7 @@ function comments(n: number) {
 }
 
 function details(n: number, total = n, lineComments = 0) {
-  return {
+  return pullRequestDetailsBody({
     reviewCommentCount: lineComments,
     reviewCommentsTruncated: false,
     description: body('A description.\n\n'.repeat(20)),
@@ -44,7 +45,7 @@ function details(n: number, total = n, lineComments = 0) {
     commentCount: total,
     commentsTruncated: total > n,
     releaseNotes: null,
-  };
+  });
 }
 
 const LONG_TITLE =

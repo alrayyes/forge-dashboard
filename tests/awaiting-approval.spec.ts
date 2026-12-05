@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -92,13 +93,15 @@ test.describe('Awaiting workflow approval (#1280)', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            description: null,
-            comments: [],
-            commentCount: 0,
-            commentsTruncated: false,
-            releaseNotes: null,
-          }),
+          body: JSON.stringify(
+            pullRequestDetailsBody({
+              description: null,
+              comments: [],
+              commentCount: 0,
+              commentsTruncated: false,
+              releaseNotes: null,
+            }),
+          ),
         }),
       );
       await open(page);
@@ -129,13 +132,15 @@ test.describe('Awaiting workflow approval (#1280)', () => {
           route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({
-              description: null,
-              comments: [],
-              commentCount: 0,
-              commentsTruncated: false,
-              releaseNotes: null,
-            }),
+            body: JSON.stringify(
+              pullRequestDetailsBody({
+                description: null,
+                comments: [],
+                commentCount: 0,
+                commentsTruncated: false,
+                releaseNotes: null,
+              }),
+            ),
           }),
         );
 

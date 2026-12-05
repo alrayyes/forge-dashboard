@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -119,20 +120,22 @@ async function mockBoard(page: Page) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          description: {
-            text: 'See #2 and #6 for the background.',
-            format: 'markdown',
-            truncated: false,
-            edited: false,
-            reactions,
-          },
-          comments: [],
-          commentCount: 0,
-          commentsTruncated: false,
-          releaseNotes: null,
-          state: 'open',
-        }),
+        body: JSON.stringify(
+          pullRequestDetailsBody({
+            description: {
+              text: 'See #2 and #6 for the background.',
+              format: 'markdown',
+              truncated: false,
+              edited: false,
+              reactions,
+            },
+            comments: [],
+            commentCount: 0,
+            commentsTruncated: false,
+            releaseNotes: null,
+            state: 'open',
+          }),
+        ),
       }),
     );
 }
