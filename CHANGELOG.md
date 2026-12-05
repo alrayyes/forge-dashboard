@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.2.1](https://github.com/alrayyes/forge-dashboard/compare/v14.2.0...v14.2.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **imageproxy:** log a redirect to the wrong scheme at warn ([#5965](https://github.com/alrayyes/forge-dashboard/issues/5965)) ([8fadd64](https://github.com/alrayyes/forge-dashboard/commit/8fadd64f05c3ff86e97d66ad1c14f289833fca3f)), closes [#5943](https://github.com/alrayyes/forge-dashboard/issues/5943)
+
 ## [14.2.0](https://github.com/alrayyes/forge-dashboard/compare/v14.1.0...v14.2.0) (2026-12-05)
 
 
