@@ -337,7 +337,10 @@ stale pull request stands out. It is readable in both themes
 Next to Out of date in the Merge group, the Bots page draws a chip that reads
 `N behind the base branch` (the count first). It lists only the green bot pull
 requests that are behind with something left to merge, so its number is the one
-in the menu pill for the Bots page (`navCounts.bots.behind`). Both read one
+in the menu pill for the Bots page (`navCounts.bots.behind`). The pill draws a
+green bot pull request once: a behind one shows only as the up arrow, in the
+passing colour, and the check mark counts the passing ones that are not behind
+(`passed` minus `behind`, hidden at zero). Both read one
 rule on the server, sent on each pull request as `greenBehindBase`, so the page
 holds no copy of it. Drafts and hidden pull requests are left out of both, even
 while Show drafts or Show hidden lists them. Out of date stays wider and lists
@@ -1648,10 +1651,29 @@ Did not restart test." A refusal of the first job says nothing of the kind,
 because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
-Forgejo. The block shows in the forge's health as `rerunChecksBlocked`, and a
-click answers 409 with the same sentence. The block is per forge kind: with a
+Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
+its `message`. The forge's health still carries the sentence as
+`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
+
+The page reads that block from the row's own `rerun_checks` entry, and no longer
+from forge health. A code it doesn't know, or `forge_unreachable`, is not this
+block. The Main branches page has no actions on its rows, so it learns of the
+block from the 409: the refusal's sentence shows and the button goes.
+
+The same holds for the Dependabot commands. On a GitHub App with no saved
+personal token, `dependabot_rebase` and `dependabot_recreate` are listed
+blocked with the code `dependabot_unavailable` and the reason as `message`,
+where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
+too. The page reads the entry's block, never the health field: the row's
+buttons, the bulk rebase and the repositories settings all lock from it. Settings
+has no pull request of its own, so it reads the block from any Dependabot row
+of that forge on the board, and a forge with no such row locks nothing there.
+A click on a blocked host answers 409 with the same code. Like the
+rerun block, the board's block holds only when every host of the kind is
+blocked.
 
 While a pull request has a check running or waiting, even beside one that
 already failed, the same panel offers `Cancel run: <workflow>` for each workflow
@@ -1864,10 +1886,11 @@ of the snapshot or the stream.
 
 A pull request is left out, with its reason, and is never asked about, when:
 
-- the server doesn't offer `rerun_checks` for it, or blocks it;
+- the server doesn't offer `rerun_checks` for it, or blocks it (a Forgejo older
+  than 17 with no rerun route arrives as that block);
 - a rerun is already queued for it;
-- its forge is locked: unreachable, out of REST budget, or a Forgejo older than
-  17 with no rerun route (the same reasons the row's button shows).
+- its forge is locked: unreachable or out of REST budget (the same reasons the
+  row's button shows).
 
 It is also left out when the server answers that it fails on an external CI, or
 no job ran: "Failing on an external CI, or no job ran. It can't be rerun from

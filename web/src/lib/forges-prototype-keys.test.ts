@@ -3,8 +3,7 @@ import { forgeWords, unreadableText } from './advisories-dialog';
 import { approveLinkCopy } from './forge-copy';
 import {
   advisoryFactsOf,
-  forgeCan,
-  forgeFlag,
+  autoMergeManagerOf,
   forgeLabelOf,
   forgeToneClassOf,
   imagePolicyOf,
@@ -30,9 +29,8 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
     expect(statusPageUrlOf(forge)).toBe('');
   });
 
-  test('has no flags', () => {
-    expect(forgeCan(forge, 'servesRunningLog')).toBe(false);
-    expect(forgeFlag(forge, 'servesRunningLog')).toBeUndefined();
+  test('has an unknown auto-merge manager', () => {
+    expect(autoMergeManagerOf(forge)).toBe('unknown');
   });
 
   test('is labelled by its own name', () => {
@@ -89,7 +87,7 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
           label: 'Odd',
           statusPageUrl: 'https://status.example/',
           advisorySource: 'osv',
-          servesRunningLog: true,
+          autoMergeManager: 'app',
         },
       },
     ]);
@@ -98,7 +96,7 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
     expect(forgeLabelOf(forge)).toBe('Odd');
     expect(statusPageUrlOf(forge)).toBe('https://status.example/');
     expect(advisoryFactsOf(forge)?.source).toBe('osv');
-    expect(forgeCan(forge, 'servesRunningLog')).toBe(true);
+    expect(autoMergeManagerOf(forge)).toBe('app');
     expect(imagePolicyOf(forge)).toEqual({ hosts: ['img.example'] });
   });
 

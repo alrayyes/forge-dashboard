@@ -110,6 +110,10 @@ type Deps struct {
 	// DisconnectTimeout is how long a disconnect's removal, and any rebuild
 	// of the sources, may each take; zero means the default. Only tests set it.
 	DisconnectTimeout time.Duration
+	// BeforeSetupRebuild, when set, is called with the setup read's request
+	// context after it saved the account's installations and before it
+	// rebuilds the sources. Only tests set it.
+	BeforeSetupRebuild func(ctx context.Context)
 	// FirstLoadWait is how long a read waits for the first refresh; zero
 	// means the default. Only tests set it.
 	FirstLoadWait time.Duration
@@ -133,6 +137,17 @@ type Deps struct {
 	// on a server with no App configured.
 	GitHubAppConfigured bool
 
+	// GitHubAppSource, GitHubAppID and GitHubAppClientID describe the App the
+	// running board picked at start-up: "saved", "server", or "" for none. A
+	// change to the saved App applies at the next start (#5337).
+	GitHubAppSource   string
+	GitHubAppID       int64
+	GitHubAppClientID string
+
+	// GitHubServerApp is the App GITHUB_APP_* describe, whether or not a saved
+	// one took over. It is what removing the saved App falls back to.
+	GitHubServerApp ServerGitHubApp
+
 	// GitHubAppSlug is the App's URL name (GITHUB_APP_SLUG), which the setup
 	// page needs to link to its install page. Empty means the page has no
 	// install link to offer.
@@ -144,6 +159,14 @@ type Deps struct {
 	// in the *http.Request context that dies the moment that handler
 	// returns.
 	AppContext context.Context
+}
+
+// ServerGitHubApp is the GitHub App the server's variables describe. A zero ID
+// means there is none.
+type ServerGitHubApp struct {
+	ID       int64
+	ClientID string
+	Slug     string
 }
 
 // NewMux wires the handlers registered against api/openapi.yaml: liveness, readiness,
@@ -202,6 +225,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))

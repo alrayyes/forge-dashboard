@@ -35,21 +35,26 @@ describe('checkControl', () => {
     }
   });
 
-  // GitHub serves a job's log only once the job has finished: the endpoint
-  // answers 404 while it runs. Forgejo streams a running job's log.
-  test('a running GitHub job links to the forge, which shows it live', () => {
-    expect(checkControl({ status: 'in_progress', url, jobId: 7 }, repo)).toBe(
-      'open-on-forge',
-    );
-  });
-
-  test('a running job on a repository that is not on Forgejo links to the forge', () => {
+  // The server says whether a running job's log can be read yet (#5236).
+  test('a running job whose log is not available links to the forge', () => {
     expect(
       checkControl(
-        { status: 'in_progress', url, jobId: 7 },
-        { forge: '', fullName: 'a/b' },
+        { status: 'in_progress', url, jobId: 7, logAvailable: 'no' },
+        repo,
       ),
     ).toBe('open-on-forge');
+  });
+
+  test('a running job whose log is available or unknown opens its output', () => {
+    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+      expect(
+        checkControl(
+          { status: 'in_progress', url, jobId: 7, logAvailable },
+          repo,
+        ),
+        String(logAvailable),
+      ).toBe('output');
+    }
   });
 
   test('a job with no id, or no checks address, gets the plain link', () => {
@@ -117,7 +122,7 @@ describe('checkLinkText', () => {
   test('a job going from queued to running changes its words', () => {
     const queued = checkControl({ status: 'queued', url, jobId: 7 }, repo);
     const running = checkControl(
-      { status: 'in_progress', url, jobId: 7 },
+      { status: 'in_progress', url, jobId: 7, logAvailable: 'no' },
       repo,
     );
     expect(checkLinkText(queued, 'queued', 'GitHub')).toBe('Open on GitHub');
@@ -143,64 +148,74 @@ describe('checkLinkText', () => {
 describe('checkHint', () => {
   test('a workflow that never started says it ran no jobs', () => {
     expect(
-      checkHint(
-        { status: 'completed', conclusion: 'startup_failure', url },
-        repo,
-      ),
+      checkHint({ status: 'completed', conclusion: 'startup_failure', url }),
     ).toBe("The workflow didn't start, so it ran no jobs.");
   });
 
   test('a required check nothing reported names itself', () => {
     expect(
-      checkHint(
-        { status: 'queued', notReported: true, name: 'check', url: '' },
-        repo,
-      ),
+      checkHint({
+        status: 'queued',
+        notReported: true,
+        name: 'check',
+        url: '',
+      }),
     ).toBe("Required check check hasn't reported.");
   });
 
   test('a skipped check says nothing, its chip already does', () => {
     expect(
-      checkHint({ status: 'completed', conclusion: 'skipped', url }, repo),
+      checkHint({ status: 'completed', conclusion: 'skipped', url }),
     ).toBeNull();
     expect(
-      checkHint({ status: 'completed', conclusion: 'skipped' }, repo),
+      checkHint({ status: 'completed', conclusion: 'skipped' }),
     ).toBeNull();
   });
 
   test('a queued check has not started, with or without a page', () => {
-    expect(checkHint({ status: 'queued', url }, repo)).toBe('Not started yet.');
-    expect(checkHint({ status: 'queued' }, repo)).toBe('Not started yet.');
+    expect(checkHint({ status: 'queued', url })).toBe('Not started yet.');
+    expect(checkHint({ status: 'queued' })).toBe('Not started yet.');
   });
 
   test('a queued Forgejo job says what it waits for (#3634)', () => {
-    expect(checkHint({ status: 'queued', waitingFor: 'jobs', url }, repo)).toBe(
+    expect(checkHint({ status: 'queued', waitingFor: 'jobs', url })).toBe(
       'Waiting on earlier jobs.',
     );
-    expect(
-      checkHint({ status: 'queued', waitingFor: 'runner', url }, repo),
-    ).toBe('Queued for a runner.');
+    expect(checkHint({ status: 'queued', waitingFor: 'runner', url })).toBe(
+      'Queued for a runner.',
+    );
   });
 
   test('a waitingFor on a job that is not queued is ignored', () => {
     expect(
-      checkHint(
-        { status: 'in_progress', waitingFor: 'jobs', url, jobId: 7 },
-        repo,
-      ),
+      checkHint({
+        status: 'in_progress',
+        waitingFor: 'jobs',
+        url,
+        jobId: 7,
+        logAvailable: 'no',
+      }),
     ).toBe('Output is available when it finishes.');
   });
 
-  test('a running GitHub job with a page says its output waits for the end', () => {
-    expect(checkHint({ status: 'in_progress', url, jobId: 7 }, repo)).toBe(
-      'Output is available when it finishes.',
-    );
+  test('a running job whose log is not available says its output waits for the end', () => {
+    expect(
+      checkHint({
+        status: 'in_progress',
+        url,
+        jobId: 7,
+        logAvailable: 'no',
+      }),
+    ).toBe('Output is available when it finishes.');
   });
 
-  test('a running Forgejo job streams its log and needs no line', () => {
-    expect(
-      checkHint({ status: 'in_progress', url, jobId: 7 }, forgejo),
-    ).toBeNull();
+  test('a running job whose log is available or unknown needs no line', () => {
+    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+      expect(
+        checkHint({ status: 'in_progress', url, jobId: 7, logAvailable }),
+        String(logAvailable),
+      ).toBeNull();
+    }
   });
 
   test('any other state with no page says there is none', () => {
@@ -212,18 +227,18 @@ describe('checkHint', () => {
       'timed_out',
       'awaiting_approval',
     ]) {
-      expect(checkHint({ ...factsOf(state), url: '' }, repo), state).toBe(
+      expect(checkHint({ ...factsOf(state), url: '' }), state).toBe(
         'No page for this check.',
       );
     }
-    expect(checkHint({ status: 'in_progress', jobId: 7 }, repo)).toBe(
+    expect(checkHint({ status: 'in_progress', jobId: 7 })).toBe(
       'No page for this check.',
     );
   });
 
   test('a check with a page and its own control needs no line', () => {
     for (const state of ['failure', 'success', 'awaiting_approval']) {
-      expect(checkHint({ ...factsOf(state), url, jobId: 7 }, repo)).toBeNull();
+      expect(checkHint({ ...factsOf(state), url, jobId: 7 })).toBeNull();
     }
   });
 });

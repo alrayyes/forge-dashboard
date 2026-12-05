@@ -36,7 +36,7 @@ bottom-nav-labels.spec.ts,1.783,1,1,A,,0.0
 bottom-nav-text-size.spec.ts,6.103,7,5,A,,1.7
 branch-pill-dialog-agree.spec.ts,2.554,3,2,A,,0.9
 branch-pipeline-panel-live.spec.ts,4.816,13,7,A,,2.2
-branch-rerun-checks.spec.ts,7.126,23,8,C,,4.6
+branch-rerun-checks.spec.ts,7.126,23,9,C,,4.3
 branches-load-failure.spec.ts,1.323,3,1,C,,0.9
 branches-skeleton-contrast.spec.ts,2.279,1,1,A,,0.0
 bulk-actions-header.spec.ts,15.928,9,9,A,,0.0
@@ -185,7 +185,7 @@ nav-pill-single-count.spec.ts,3.616,4,4,A,,0.0
 nav-pills-live.spec.ts,2.5,4,1,C,,1.9
 nav-pills.spec.ts,4.858,20,7,C,,3.2
 nav-public-pages.spec.ts,2.077,3,1,C,,1.4
-nav-telemetry-pills.spec.ts,3.572,15,6,C,,2.1
+nav-telemetry-pills.spec.ts,3.572,16,7,C,,2.0
 nav.spec.ts,5.98,12,7,A,web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,2.5
 no-label-wait-title.spec.ts,35.139,1,1,A,,0.0
 one-line-wait.spec.ts,12.869,4,2,A,,6.4

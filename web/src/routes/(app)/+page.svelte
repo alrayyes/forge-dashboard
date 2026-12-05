@@ -15,7 +15,7 @@
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
-  import { forgeLockReason, rerunBlockedLock } from "#lib/forge-lock.js";
+  import { forgeLockReason } from "#lib/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     branchesAwaitingFlag,
@@ -289,11 +289,7 @@
       const row = rowOfKey(key);
       if (!row) return undefined;
       const repo = { forge: row.forge, fullName: row.fullName };
-      const warm = warmChecks(
-        { kind: "main_branch", ...repo },
-        repo,
-        checkFeed,
-      );
+      const warm = warmChecks({ kind: "main_branch", ...repo }, checkFeed);
       warmed.set(key, warm);
       return () => {
         warmed.delete(key);
@@ -339,9 +335,7 @@
           rerun.control(
             openRow,
             () => branchSignature(latest(openRow ?? b)),
-            () =>
-              forgeLockReason(data?.forges, b.forge) ??
-              rerunBlockedLock(data?.forges, b.forge),
+            () => forgeLockReason(data?.forges, b.forge),
           ),
           note,
         );

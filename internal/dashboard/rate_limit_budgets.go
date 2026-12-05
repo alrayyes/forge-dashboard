@@ -17,6 +17,22 @@ const (
 	BudgetREST    BudgetName = "rest"
 )
 
+// PollCostState says whether the backend knows what a poll costs. Matches
+// components.schemas.PollCost.state.
+type PollCostState string
+
+// The states a poll cost can be in. Unknown is never sent as zero points.
+const (
+	PollCostKnown   PollCostState = "known"
+	PollCostUnknown PollCostState = "unknown"
+)
+
+// PollCost matches components.schemas.PollCost.
+type PollCost struct {
+	State  PollCostState `json:"state"`
+	Points int           `json:"points,omitempty"`
+}
+
 // RateLimitBudget matches components.schemas.RateLimitBudget: one named
 // request budget, with the forge's own page about it when it has one.
 type RateLimitBudget struct {
@@ -25,6 +41,8 @@ type RateLimitBudget struct {
 	Remaining int        `json:"remaining"`
 	ResetsAt  time.Time  `json:"resetsAt"`
 	HelpURL   string     `json:"helpUrl,omitempty"`
+	// PollCost is set on the GraphQL budget only.
+	PollCost *PollCost `json:"pollCost,omitempty"`
 }
 
 // RateLimitBudgets lists the budgets h reported, so the page draws one entry
@@ -42,10 +60,15 @@ func RateLimitBudgets(h ForgeHealth) []RateLimitBudget {
 			continue
 		}
 
-		out = append(out, RateLimitBudget{
+		budget := RateLimitBudget{
 			Name: b.name, Limit: b.rl.Limit, Remaining: b.rl.Remaining,
 			ResetsAt: b.rl.ResetsAt, HelpURL: caps.RateLimitDocsURL,
-		})
+		}
+		if b.name == BudgetGraphQL {
+			budget.PollCost = pollCostOf(b.rl)
+		}
+
+		out = append(out, budget)
 	}
 
 	return out
@@ -64,4 +87,15 @@ func (h ForgeHealth) MarshalJSON() ([]byte, error) {
 	}
 
 	return b, nil
+}
+
+// pollCostOf reads the cost the last GraphQL call was charged. A call whose
+// cost wasn't read (a mutation, or a forge that doesn't say) is unknown, never
+// zero points.
+func pollCostOf(rl *RateLimit) *PollCost {
+	if rl.Cost <= 0 {
+		return &PollCost{State: PollCostUnknown}
+	}
+
+	return &PollCost{State: PollCostKnown, Points: rl.Cost}
 }

@@ -13,7 +13,7 @@ import {
 } from './forge-copy';
 import {
   FORGE_LABELS,
-  forgesWhere,
+  forgesManagedBy,
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges';
@@ -158,38 +158,42 @@ describe('settings copy with fewer forges', () => {
   });
 });
 
-describe('forgesWhere', () => {
-  test('is empty when no forge has the flag', () => {
+describe('forgesManagedBy', () => {
+  test('is empty when no forge is managed that way', () => {
     registerForgeCapabilities([
-      { forge: 'forgejo', capabilities: { autoMergeHeldByApp: false } },
+      { forge: 'forgejo', capabilities: { autoMergeManager: 'forge' } },
     ]);
-    expect(forgesWhere('autoMergeHeldByApp')).toEqual([]);
+    expect(forgesManagedBy('app')).toEqual([]);
   });
 
   test('lists several forges in registered order', () => {
     registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { autoMergeHeldByApp: true } },
+      { forge: 'gitea', capabilities: { autoMergeManager: 'app' } },
     ]);
-    expect(forgesWhere('autoMergeHeldByApp')).toEqual(['forgejo', 'gitea']);
+    expect(forgesManagedBy('app')).toEqual(['forgejo', 'gitea']);
   });
 
-  test('an unknown forge never has a flag', () => {
-    expect(forgesWhere('autoMergeHeldByApp')).not.toContain('mystery');
+  test('an unknown forge is never managed by the app', () => {
+    expect(forgesManagedBy('app')).not.toContain('mystery');
   });
 
-  test('lists the forges that hold auto-merge in the app', () => {
-    expect(forgesWhere('autoMergeHeldByApp')).toEqual(['forgejo']);
+  test('lists the forges whose app holds auto-merge', () => {
+    expect(forgesManagedBy('app')).toEqual(['forgejo']);
   });
 });
 
-test('one auto-merge card per forge that holds the merge', () => {
+test('one auto-merge card per forge whose app holds the merge, none for an unknown one', () => {
   registerForgeCapabilities([
     {
       forge: 'gitea',
-      capabilities: { label: 'Gitea', autoMergeHeldByApp: true },
+      capabilities: { label: 'Gitea', autoMergeManager: 'app' },
+    },
+    {
+      forge: 'mystery',
+      capabilities: { label: 'Mystery', autoMergeManager: 'unknown' },
     },
   ]);
-  const headings = forgesWhere('autoMergeHeldByApp').map(
+  const headings = forgesManagedBy('app').map(
     (f) => appHeldAutoMergeCopy(f).heading,
   );
   expect(headings).toEqual(['Forgejo auto-merge', 'Gitea auto-merge']);

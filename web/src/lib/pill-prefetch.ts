@@ -70,7 +70,6 @@ export type WarmedChecks = {
 // stream's cap; any other takes one until released.
 export function warmChecks(
   subject: Subject,
-  repo: RepoRef,
   feed: Feed,
   fetcher: typeof fetch = fetch,
   wait?: (ms: number) => Promise<void>,
@@ -84,7 +83,6 @@ export function warmChecks(
     if (!picks.length) return;
     void fillExcerpts(
       picks,
-      repo,
       (check, text) => {
         filled[excerptKey(check)] = text;
       },

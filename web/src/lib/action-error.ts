@@ -37,6 +37,8 @@ export type ActionCode =
   | 'not_rate_limited'
   | 'not_open'
   | 'stacked'
+  | 'dependabot_unavailable'
+  | 'rerun_unsupported'
   | 'unknown';
 
 export type ActionFailure = {
@@ -95,6 +97,8 @@ const CODES: ReadonlySet<string> = new Set<ActionCode>([
   'not_rate_limited',
   'not_open',
   'stacked',
+  'dependabot_unavailable',
+  'rerun_unsupported',
   'unknown',
 ]);
 

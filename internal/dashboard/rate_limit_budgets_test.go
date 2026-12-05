@@ -20,7 +20,10 @@ func TestRateLimitBudgets_ListEachReportedBudgetByName(t *testing.T) {
 
 	got := dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, RateLimitGraphQL: gql, RateLimitREST: rest})
 	assert.Equal(t, []dashboard.RateLimitBudget{
-		{Name: dashboard.BudgetGraphQL, Limit: 5000, Remaining: 4000, ResetsAt: reset, HelpURL: caps.RateLimitDocsURL},
+		{
+			Name: dashboard.BudgetGraphQL, Limit: 5000, Remaining: 4000, ResetsAt: reset, HelpURL: caps.RateLimitDocsURL,
+			PollCost: &dashboard.PollCost{State: dashboard.PollCostKnown, Points: 1},
+		},
 		{Name: dashboard.BudgetREST, Limit: 5000, Remaining: 10, ResetsAt: reset, HelpURL: caps.RateLimitDocsURL},
 	}, got)
 }
@@ -38,7 +41,7 @@ func TestRateLimitBudgets_OneBudgetForAForgeWithOne(t *testing.T) {
 func TestRateLimitBudgets_NoneWhenNoneReported(t *testing.T) {
 	t.Parallel()
 
-	assert.Empty(t, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
+	assert.Equal(t, []dashboard.RateLimitBudget{}, dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
 }
 
 func TestForgeHealth_SendsTheBudgetListAndKeepsTheOldFields(t *testing.T) {
@@ -53,4 +56,27 @@ func TestForgeHealth_SendsTheBudgetListAndKeepsTheOldFields(t *testing.T) {
 	b, err = json.Marshal(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo})
 	require.NoError(t, err)
 	assert.NotContains(t, string(b), "rateLimits")
+}
+
+func TestRateLimitBudgets_AGraphQLCostTheBackendLacksIsUnknownNotZero(t *testing.T) {
+	t.Parallel()
+
+	gql := &dashboard.RateLimit{Limit: 5000, Remaining: 4000, ResetsAt: time.Unix(0, 0).UTC()}
+	got := dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, RateLimitGraphQL: gql})
+	require.Len(t, got, 1)
+	require.NotNil(t, got[0].PollCost)
+	assert.Equal(t, dashboard.PollCostUnknown, got[0].PollCost.State)
+
+	b, err := json.Marshal(got[0].PollCost)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"state":"unknown"}`, string(b))
+}
+
+func TestRateLimitBudgets_ARESTBudgetHasNoPollCost(t *testing.T) {
+	t.Parallel()
+
+	rest := &dashboard.RateLimit{Limit: 100, Remaining: 5, ResetsAt: time.Unix(0, 0).UTC()}
+	got := dashboard.RateLimitBudgets(dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, RateLimitREST: rest})
+	require.Len(t, got, 1)
+	assert.Nil(t, got[0].PollCost)
 }
