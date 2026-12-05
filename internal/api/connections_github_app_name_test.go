@@ -47,11 +47,12 @@ func (n *namesVerifier) Verify(_ context.Context, appID int64, key string) (api.
 	return api.GitHubAppIdentity{ID: appID, Name: n.names[appID]}, nil
 }
 
-func (n *namesVerifier) askedFor(appID int64) int {
+// askedForServerApp is how many times GitHub was asked about app 111.
+func (n *namesVerifier) askedForServerApp() int {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	return n.asked[appID]
+	return n.asked[111]
 }
 
 func (n *namesVerifier) keyFor(appID int64) string {
@@ -131,7 +132,7 @@ func TestGitHubApp_ServerAppName_IsAskedForOncePerApp(t *testing.T) {
 	getApp(t, srv.URL, cookie)
 	getApp(t, srv.URL, cookie)
 
-	assert.Equal(t, 1, verifier.askedFor(111))
+	assert.Equal(t, 1, verifier.askedForServerApp())
 }
 
 func TestGitHubApp_ServerAppName_WhenGitHubFails_IsNotAskedAgainForAMinute(t *testing.T) {
@@ -147,15 +148,15 @@ func TestGitHubApp_ServerAppName_WhenGitHubFails_IsNotAskedAgainForAMinute(t *te
 
 	getApp(t, srv.URL, cookie)
 	getApp(t, srv.URL, cookie)
-	assert.Equal(t, 1, verifier.askedFor(111), "a failure is remembered, so no GET waits on GitHub again")
+	assert.Equal(t, 1, verifier.askedForServerApp(), "a failure is remembered, so no GET waits on GitHub again")
 
 	clock.Add(59)
 	getApp(t, srv.URL, cookie)
-	assert.Equal(t, 1, verifier.askedFor(111), "still inside the minute")
+	assert.Equal(t, 1, verifier.askedForServerApp(), "still inside the minute")
 
 	clock.Add(2)
 	getApp(t, srv.URL, cookie)
-	assert.Equal(t, 2, verifier.askedFor(111), "asked again once the minute has passed")
+	assert.Equal(t, 2, verifier.askedForServerApp(), "asked again once the minute has passed")
 }
 
 func TestGitHubApp_ServerAppName_IsKeptForAnHour(t *testing.T) {
@@ -172,11 +173,11 @@ func TestGitHubApp_ServerAppName_IsKeptForAnHour(t *testing.T) {
 	getApp(t, srv.URL, cookie)
 	clock.Add(3599)
 	getApp(t, srv.URL, cookie)
-	assert.Equal(t, 1, verifier.askedFor(111), "inside the hour")
+	assert.Equal(t, 1, verifier.askedForServerApp(), "inside the hour")
 
 	clock.Add(2)
 	getApp(t, srv.URL, cookie)
-	assert.Equal(t, 2, verifier.askedFor(111), "asked again after the hour")
+	assert.Equal(t, 2, verifier.askedForServerApp(), "asked again after the hour")
 }
 
 func TestGitHubApp_ServerAppName_ConcurrentReadsMakeOneCall(t *testing.T) {
@@ -194,7 +195,7 @@ func TestGitHubApp_ServerAppName_ConcurrentReadsMakeOneCall(t *testing.T) {
 
 	wg.Wait()
 
-	assert.Equal(t, 1, verifier.askedFor(111))
+	assert.Equal(t, 1, verifier.askedForServerApp())
 }
 
 // logsOf runs fn with the default logger writing to a buffer and answers what
