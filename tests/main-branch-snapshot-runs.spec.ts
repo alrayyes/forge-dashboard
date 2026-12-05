@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // A Forgejo row carries the runs of its newest commit, and the page folds them
@@ -77,19 +78,21 @@ async function open(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 2,
-          passed: 0,
-          running: 0,
-          cancelled: 0,
-          awaitingApproval: 0,
-          none: 0,
-          total: BRANCHES.length,
-        },
-        branches: BRANCHES,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 2,
+            passed: 0,
+            running: 0,
+            cancelled: 0,
+            awaitingApproval: 0,
+            none: 0,
+            total: BRANCHES.length,
+          },
+          branches: BRANCHES,
+        }),
+      ),
     }),
   );
   await page.goto('/');

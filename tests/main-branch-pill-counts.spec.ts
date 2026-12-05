@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // The pills on the Main branches page say how far a default branch's pipeline
@@ -121,19 +122,21 @@ async function open(page: Page, branches: unknown[] = BRANCHES) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        counts: {
-          failed: 2,
-          passed: 2,
-          running: 1,
-          cancelled: 1,
-          awaitingApproval: 0,
-          none: 0,
-          total: branches.length,
-        },
-        branches,
-      }),
+      body: JSON.stringify(
+        mainBranchesBody({
+          generatedAt: new Date().toISOString(),
+          counts: {
+            failed: 2,
+            passed: 2,
+            running: 1,
+            cancelled: 1,
+            awaitingApproval: 0,
+            none: 0,
+            total: branches.length,
+          },
+          branches,
+        }),
+      ),
     }),
   );
   await page.goto('/');
