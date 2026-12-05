@@ -407,6 +407,17 @@ it's the time of the last of those, so rows refreshed before it are older.
 Webhooks can also refresh single repositories later, so some rows can be newer.
 The age on an unreachable forge's rows is worked out the same way.
 
+After a restart the age is whichever is newer of two times: the newest fetch
+time among the saved rows, and the time of the forge's last full read. That time
+is saved on every refresh that read the forge in full, even when no row changed.
+A refresh that held the old rows (a 5xx, a missed deadline, a spent rate-limit
+budget) or could not read every repository leaves it as it was. It is the time
+the pass finished, which can be up to a deadline later than the read itself, the
+same as a row's fetch time. On a quiet account the second is the recent one, so
+the page doesn't say "48 minutes ago" over a read that finished seconds before
+the shutdown. Each row keeps its own fetch time, so a repository that last
+changed an hour ago is still not shown as newer than that.
+
 After a restart the saved rows carry `cause: "starting"` (the same fact as
 `starting`) and the page reads "Starting up". A first fetch that hits its
 three minutes, and a pass skipped behind it, don't change that at first: no error
@@ -416,7 +427,15 @@ the forge is always slower than the deadline, it stops being "Starting up": its
 health carries `errorKind: "unreachable"` and no cause, and the unreachable
 banner shows over the saved rows. In the first five minutes after the start that
 banner still says the forge is starting up (`recentlyStarted`). The next good
-read clears the error. The log has the deadline and skipped lines for it. While
+read clears the error. The log has the deadline and skipped lines for it. Each of
+those lines, and the `fetch finished` line of a failed or late read, says
+`since_start` (how long after the process started) and `pass` (which pass of
+that forge it was, counting skipped ones). The first full read of each forge
+after the start logs `first full read since start` with the same two fields and
+its `duration`, so how long a forge's first read takes on your account is in
+the log rather than a guess. A read that fails with an error rather than a
+deadline is shown as an error at once, not held for three passes, but it counts
+toward the same three in a row. While
 the forge is starting up there is no `full refresh failed` line; once it is shown
 as down, a pass that hits its deadline logs one.
 

@@ -57,6 +57,10 @@ chip for each forge, until a fetch from the forge has answered in time. A forge
 is drawn as unreachable when a fetch fails, or when three passes in a row have
 gone unanswered.
 
+How long each forge's first read takes is logged at the start, as `first full
+read since start` with its `duration` and `since_start`. A pass that misses its
+deadline logs the pass number and time since start as well.
+
 `starting` is normal for up to 30 seconds after boot, then `healthy`. A
 healthy container stays healthy when a forge goes unreachable. That shows
 on the dashboard, not here. `GET /healthz` stays the cheap liveness answer

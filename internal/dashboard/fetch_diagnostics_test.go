@@ -88,3 +88,36 @@ func TestAggregator_LogsTheKindOfAFailedFetch(t *testing.T) {
 		}
 	}
 }
+
+// The first read of a forge after the start is the heaviest one, so a banner
+// shown over it has to be explained by the log: which pass it was, how long
+// after the process started, and how long the read ran.
+func TestAggregator_LogsTheFirstFullReadAfterTheStart(t *testing.T) {
+	logs := captureLogs(t)
+	timers := newFakeTimers()
+	agg := dashboard.NewAggregator(
+		[]dashboard.Source{&flakySource{forge: dashboard.ForgeForgejo, prs: []int{1}}},
+		dashboard.WithClock(timers.Now),
+	)
+	timers.Advance(90 * time.Second)
+
+	agg.Refresh(t.Context())
+	agg.Refresh(t.Context())
+
+	assert.Contains(t, logs.String(), `level=INFO msg="first full read since start" forge=forgejo since_start=1m30s pass=1`)
+	assert.Equal(t, 1, strings.Count(logs.String(), `msg="first full read since start"`), "only the first read of a forge says so")
+}
+
+func TestAggregator_LogsThePassAndTimeSinceStartOfAFailedFirstRead(t *testing.T) {
+	logs := captureLogs(t)
+	timers := newFakeTimers()
+	agg := dashboard.NewAggregator(
+		[]dashboard.Source{failingSource{dashboard.ForgeForgejo, dashboard.ForgeErrorUpstream}},
+		dashboard.WithClock(timers.Now),
+	)
+	timers.Advance(90 * time.Second)
+
+	agg.Refresh(t.Context())
+
+	assert.Contains(t, logs.String(), `msg="fetch finished" forge=forgejo duration=0s outcome=error path=error error_kind=upstream_error since_start=1m30s pass=1`)
+}
