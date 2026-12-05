@@ -383,6 +383,10 @@ func pathOf(r forgeRead) FetchPath {
 func noted(res Result, notes healthNotes) Result {
 	res.Health.DependabotCommandsBlocked = notes.dependabotBlocked
 	res.Health.RerunChecksBlocked = notes.rerunBlocked
+	res.Health.Blocks = nil
+	if notes.dependabotBlocked != "" {
+		res.Health.Blocks = []Blocked{{Code: ActionDependabotUnavailable, Message: notes.dependabotBlocked}}
+	}
 	if notes.providerAsked && providerCouldBeBehind(res.Health) {
 		res.Health.ProviderStatus = notes.providerStatus
 	}
