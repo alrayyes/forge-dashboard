@@ -9,8 +9,9 @@ You can make the App on GitHub and give its identity to the server in
 environment variables, which is the path this page walks through. The dashboard
 can also create the App itself with GitHub's manifest flow (see
 [Creating the App from the board](#creating-the-app-from-the-board)), and save
-an App you already have through the API (see
-[Saving an app you already have](#saving-an-app-you-already-have)).
+an App you already have, from Settings or through the API (see
+[Saving an app you already have](#saving-an-app-you-already-have) and
+[Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings)).
 
 ## Before you start
 
@@ -281,6 +282,27 @@ A 500 means the change may already be applied: the app can be saved and in
 effect while a later step failed. Read `GET` to see, and send the same request
 again. A repeat is safe, but it may report `signInRemoved: false` and
 `revoked: null`, since the first attempt already removed the sign-in.
+
+### Enter an app you already have in Settings
+
+With no app in effect, the GitHub card shows **Use a GitHub App you already
+have**, under **Create a GitHub App**. Enter the **App ID**, the **Client ID**
+(not the App ID), the **Client secret** and the **Private key** (the whole text
+of the `.pem` file), then choose **Save GitHub App**. The form calls `PUT`,
+described in [Saving an app you already have](#saving-an-app-you-already-have),
+and the app is in effect at once. The secrets are write-only: the form clears
+once the app is saved, and nothing shows them again.
+
+- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
+  secrets couldn't be stored.
+- A key that isn't this App ID's, or a Client ID that isn't the app's, is
+  marked beside that field. Nothing is saved.
+- GitHub can't check the client secret, so the form says a wrong one only shows
+  when you sign in.
+- If GitHub can't be reached, nothing is saved. Try again.
+- If the board answers with an error, the app may already be saved and in
+  effect. Check the app the card shows, and save again if it isn't there: a
+  repeat is safe.
 
 ### Creating the App from the board
 

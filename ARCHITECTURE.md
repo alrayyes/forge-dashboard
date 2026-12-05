@@ -312,7 +312,10 @@ One Go binary serves all of it. `web/` builds to static files that
   app with `DELETE`. With no app, `GitHubAppCreate.svelte` asks the board for
   the manifest (`POST .../github/app/manifest`) and posts it to GitHub from a
   form it builds on the document, since the card sits inside the settings
-  form. It follows only an address on `https://github.com`. The card also
+  form. Under it the card also offers the form that sends the `PUT` for an app
+  entered by hand. Its checks and the wording of every answer are pure functions
+  in `github-app.ts`; the server's answer decides which field to mark.
+  The create flow follows only an address on `https://github.com`. The card also
   reads the way back's `error` and `webhook` query (`create-app.ts`). It reads
   `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
   app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to

@@ -167,6 +167,23 @@ export async function removeGitHubApp(
   };
 }
 
+// What became of the sign-in of the app that was replaced or removed, or ''
+// when none was linked.
+function signInSentence(result: {
+  signInRemoved: boolean;
+  revoked: Revocation;
+}): string {
+  if (!result.signInRemoved) return '';
+  const signIn = 'The GitHub sign-in it was linked to was removed';
+  if (result.revoked === 'revoked') {
+    return `${signIn}, and GitHub revoked its access.`;
+  }
+  if (result.revoked === 'not-revoked') {
+    return `${signIn}, but GitHub did not confirm it revoked the access. Revoke it in your GitHub settings.`;
+  }
+  return `${signIn}. GitHub was not asked to revoke the access, so revoke it in your GitHub settings.`;
+}
+
 // The line announced after a removal. The sign-in is mentioned only when one
 // was linked and removed.
 export function removedNotice(
@@ -174,15 +191,7 @@ export function removedNotice(
   reset: boolean,
 ): string {
   const base = reset ? "Reset to the server's app." : 'Removed the saved app.';
-  if (!result.signInRemoved) return base;
-  const signIn = 'The GitHub sign-in it was linked to was removed';
-  if (result.revoked === 'revoked') {
-    return `${base} ${signIn}, and GitHub revoked its access.`;
-  }
-  if (result.revoked === 'not-revoked') {
-    return `${base} ${signIn}, but GitHub did not confirm it revoked the access. Revoke it in your GitHub settings.`;
-  }
-  return `${base} ${signIn}. GitHub was not asked to revoke the access, so revoke it in your GitHub settings.`;
+  return [base, signInSentence(result)].filter(Boolean).join(' ');
 }
 
 export type Confirmation = {
@@ -224,4 +233,199 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
     confirm: 'Confirm removal',
     busy: 'Removing…',
   };
+}
+
+// Saving an app entered by hand (#5338). The form holds text; the server's
+// limits are the OpenAPI ones (GitHubAppInput).
+export type AppFields = {
+  appId: string;
+  clientId: string;
+  clientSecret: string;
+  privateKey: string;
+};
+export type AppField = keyof AppFields;
+export const APP_FIELDS: readonly AppField[] = [
+  'appId',
+  'clientId',
+  'clientSecret',
+  'privateKey',
+];
+
+// The names the form shows, for the API's field names.
+const LABELS: Record<AppField, string> = {
+  appId: 'App ID',
+  clientId: 'Client ID',
+  clientSecret: 'Client secret',
+  privateKey: 'Private key',
+};
+
+// A server message may name a field by its API name; the page says it by its
+// label.
+function labelled(message: string): string {
+  return message.replace(
+    /\b(appId|clientId|clientSecret|privateKey)\b/g,
+    (name) => LABELS[name as AppField],
+  );
+}
+
+const isField = (v: unknown): v is AppField =>
+  APP_FIELDS.includes(v as AppField);
+
+// What is wrong with the form before anything is sent, per field. GitHub's own
+// answer settles the rest (a key that is not this app's, a wrong Client ID).
+export function appFormProblems(
+  f: AppFields,
+): Partial<Record<AppField, string>> {
+  const problems: Partial<Record<AppField, string>> = {};
+  const appId = f.appId.trim();
+  if (!appId) problems.appId = 'Enter the App ID.';
+  else if (
+    !/^\d+$/.test(appId) ||
+    !Number.isSafeInteger(Number(appId)) ||
+    Number(appId) < 1
+  ) {
+    problems.appId =
+      'The App ID is a whole number, such as 123456. The Client ID goes in its own field.';
+  }
+  const clientId = f.clientId.trim();
+  if (!clientId) problems.clientId = 'Enter the Client ID.';
+  else if (clientId === appId) {
+    problems.clientId =
+      'That is the App ID. The Client ID is a different value, such as Iv1.abc123.';
+  } else if (clientId.length > 255)
+    problems.clientId = 'The Client ID is too long.';
+  const secret = f.clientSecret.trim();
+  if (!secret) problems.clientSecret = 'Enter the client secret.';
+  else if (secret.length > 1024)
+    problems.clientSecret = 'The client secret is too long.';
+  const key = f.privateKey.trim();
+  if (!key) problems.privateKey = 'Paste the private key.';
+  else if (!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(key)) {
+    problems.privateKey =
+      "Paste the text of the .pem file, starting with -----BEGIN, not the file's name.";
+  } else if (key.length > 16384)
+    problems.privateKey = 'The private key is too long.';
+  return problems;
+}
+
+// The request body for a form that has no problems.
+export function appBody(f: AppFields) {
+  return {
+    appId: Number(f.appId.trim()),
+    clientId: f.clientId.trim(),
+    clientSecret: f.clientSecret.trim(),
+    privateKey: f.privateKey.trim(),
+  };
+}
+
+export type SaveResult =
+  | {
+      kind: 'saved';
+      view: CardView;
+      signInRemoved: boolean;
+      revoked: Revocation;
+    }
+  // The server refused the content; `field` is the input to mark, or null.
+  | { kind: 'invalid'; field: AppField | null; message: string }
+  // `applied` is whether the change may already be in effect.
+  | { kind: 'failed'; message: string; applied: boolean }
+  | { kind: 'signed-out' };
+
+const NOTHING = 'Nothing was saved.';
+
+// No timeout of its own: the server asks GitHub, and giving up would not stop
+// it. The body is never logged or put in a message.
+export async function saveGitHubApp(
+  f: AppFields,
+  fetcher: Fetcher = fetch,
+): Promise<SaveResult> {
+  let res: Response | null = null;
+  try {
+    res = await fetcher(URL_PATH, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(appBody(f)),
+    });
+  } catch {
+    // The answer was lost, which says nothing about what the server did.
+  }
+  if (res?.status === 401) return { kind: 'signed-out' };
+  const body: unknown = res ? await res.json().catch(() => null) : null;
+  if (res?.ok && isObject(body)) {
+    const view = viewOf(body.status);
+    if (view) {
+      return {
+        kind: 'saved',
+        view,
+        signInRemoved: body.signInRemoved === true,
+        revoked:
+          body.revoked === true
+            ? 'revoked'
+            : body.revoked === false
+              ? 'not-revoked'
+              : 'not-tried',
+      };
+    }
+  }
+  if (res?.status === 400) {
+    const message = isObject(body) ? text(body.error) : '';
+    return {
+      kind: 'invalid',
+      field: isObject(body) && isField(body.field) ? body.field : null,
+      message:
+        labelled(message) ||
+        `The server did not accept these details. ${NOTHING}`,
+    };
+  }
+  if (res?.status === 409) {
+    return {
+      kind: 'failed',
+      applied: false,
+      message: `This server has no encryption key, so the app's secrets can't be stored. ${NOTHING}`,
+    };
+  }
+  if (res?.status === 502) {
+    return {
+      kind: 'failed',
+      applied: false,
+      message: `GitHub could not be reached, so the app was not checked. ${NOTHING} Try again.`,
+    };
+  }
+  if (
+    res !== null &&
+    res.status >= 400 &&
+    res.status < 500 &&
+    res.status !== 408
+  ) {
+    return {
+      kind: 'failed',
+      applied: false,
+      message: `The server refused this change. ${NOTHING}`,
+    };
+  }
+  return {
+    kind: 'failed',
+    applied: true,
+    message:
+      'The app may already be saved and in effect. Check the app shown above, reload the page if it is not there, and save again if needed.',
+  };
+}
+
+// The line announced after a save. GitHub can't check the client secret, so a
+// wrong one is only found at sign-in, and this says so.
+export function savedNotice(
+  name: string,
+  result: { signInRemoved: boolean; revoked: Revocation },
+): string {
+  return [
+    `Saved ${name}. It is in effect now.`,
+    signInSentence(result),
+    "GitHub can't check the client secret, so a wrong one only shows when you sign in.",
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
