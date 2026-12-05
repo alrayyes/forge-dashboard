@@ -125,7 +125,7 @@ for (const width of [390, 1280]) {
     await expect(notice).toHaveCount(1);
     await expect(notice).toHaveAttribute('role', 'status');
     await expect(notice).toHaveText(
-      "GitHub isn't answering yet, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until it does.",
+      'Forge Board is starting up, so rows marked Earlier data are saved from 10m ago until GitHub answers, and no action can run on them until then.',
     );
     await expect(page.locator('#unreachable-banner')).toHaveCount(0);
 
@@ -309,7 +309,7 @@ test('a starting forge beside an unreachable one names each once', async ({
 
   await expect(page.locator('.unreachable-banner-earlier')).toHaveCount(1);
   await expect(page.locator('#earlier-data-notice')).toHaveText(
-    "Forgejo isn't answering yet either, and its rows are from 10m ago.",
+    'Forgejo is still starting up too, and its rows are from 10m ago.',
   );
 });
 
