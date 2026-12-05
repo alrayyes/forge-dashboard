@@ -169,3 +169,16 @@ test('a list drawn again holds only the new headings', () => {
 
   expect(order(list)).toEqual(['h3.group-heading', 'div.row']);
 });
+
+test('a heading leaves the forge badge off when one forge is in the rows', () => {
+  const { list } = draw(props({ fields: { forge: false } }));
+
+  const heading = list.querySelector('h3') as Element;
+  expect(heading.querySelector('.forge-badge')).toBeNull();
+  expect(parts(heading).map(([cls]) => cls)).toEqual([
+    'group-host',
+    'group-name',
+    'group-sync polling',
+    'group-count',
+  ]);
+});

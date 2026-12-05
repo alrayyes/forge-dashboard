@@ -410,3 +410,33 @@ test('the board is handed each row it drew, every time', () => {
   expect(handed).toEqual(['first 1', 'again 1', 'twin 1']);
   expect(el.querySelectorAll('.row')).toHaveLength(2);
 });
+
+// A field the filters have settled is left off every row, a stack's too (#5857).
+test('rows in a stack leave off the fields the list has settled', () => {
+  const none = { forge: false, repo: false, author: false };
+  const { el, draw } = setup();
+  draw([
+    row(1, { fields: none }),
+    stacked(row(2, { fields: none }), row(3, { fields: none })),
+  ]);
+
+  for (const n of [1, 2, 3]) {
+    const r = rowOf(el, n);
+    expect(r.querySelector('.forge-badge, .repo-name, .repo-logo')).toBeNull();
+    expect(r.querySelector('.author-name, .author-link')).toBeNull();
+    // The cells stay, so the row's grid holds.
+    expect(r.querySelector('.repo')).not.toBeNull();
+    expect(r.querySelector('.author')?.textContent).toBe('');
+    expect(r.querySelector('.created')).not.toBeNull();
+  }
+});
+
+test('a row with no fields given draws them all, and a heading too', () => {
+  const { el, draw } = setup();
+  draw([heading(1), row(1)]);
+
+  const r = rowOf(el, 1);
+  expect(r.querySelector('.forge-badge')).not.toBeNull();
+  expect(r.querySelector('.repo-name')).not.toBeNull();
+  expect(r.querySelector('.author-name')).not.toBeNull();
+});

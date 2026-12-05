@@ -573,9 +573,12 @@ const EMPTY_ROWS = [
   BARE,
   BARE_LONG_NAME,
   BARE_LONG_TITLE,
+  // The one row of another forge keeps the forge pill on every row (#5857),
+  // so the rows have the room they had when each drew its pill.
   pr(56, 'Another bare row', {
     allowedActions: [],
     repo: 'example-org/web',
+    forge: 'forgejo',
   }),
 ];
 
@@ -851,7 +854,12 @@ test('the repository column grows to the longest name and stops there', async ({
 test('the repository column is measured again once a font arrives late', async ({
   page,
 }) => {
-  await open(page, 1280, [BARE_LONG_NAME]);
+  // A second forge keeps the forge pill on the rows (#5857); the long name
+  // stays first, as repoRooms reads that row.
+  await open(page, 1280, [
+    BARE_LONG_NAME,
+    pr(55, 'Other forge', { allowedActions: [], forge: 'forgejo' }),
+  ]);
   // A wider face for the badge beside the name, which the page asks for only
   // now. Nothing in the list changes, nor its size.
   await page.route('**/late-badge.woff2', (route) =>
@@ -871,6 +879,7 @@ test('the repository column is measured again once a font arrives late', async (
     );
     for (const badge of document.querySelectorAll<HTMLElement>('.forge-badge'))
       badge.style.fontFamily = 'Late badge';
+    if (!document.querySelector('.forge-badge')) throw new Error('no badge');
   });
   await expect
     .poll(async () => {
