@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { appHoldsAutoMerge, forgeHoldsArmed } from './auto-merge-adapter';
-import { resetForgeCapabilities } from './forges';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 afterEach(resetForgeCapabilities);
 
@@ -9,6 +9,15 @@ describe('who holds an armed auto-merge', () => {
     expect(appHoldsAutoMerge('forgejo')).toBe(true);
     expect(appHoldsAutoMerge('github')).toBe(false);
     expect(appHoldsAutoMerge('nowhere')).toBe(false);
+  });
+
+  test('a forge whose manager is unknown or not understood is not the app', () => {
+    registerForgeCapabilities([
+      { forge: 'odd', capabilities: { autoMergeManager: 'unknown' } },
+      { forge: 'newer', capabilities: { autoMergeManager: 'x' as 'app' } },
+    ]);
+    expect(appHoldsAutoMerge('odd')).toBe(false);
+    expect(appHoldsAutoMerge('newer')).toBe(false);
   });
 
   test('a merge the forge holds is cancelled on the forge only where the app manages auto-merge', () => {

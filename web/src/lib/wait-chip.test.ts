@@ -524,7 +524,7 @@ describe('autoMergeChip by capability (#3973)', () => {
 
   test('the capability flag no longer words the chip', () => {
     registerForgeCapabilities([
-      { forge: 'flagged', capabilities: { autoMergeHeldByApp: false } },
+      { forge: 'flagged', capabilities: { autoMergeManager: 'forge' } },
     ]);
     expect(autoMergeChip(base('flagged'))?.label).toBe('Merging next');
   });
