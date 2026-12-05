@@ -1246,7 +1246,7 @@
           ...claimedChip("auto-merge", "Auto-merge on", pr),
           note: holderNote(pr),
         };
-      return claimedChip("auto-merge", "Auto-merge", pr);
+      return claimedChip("auto-merge", "Auto-merge on", pr);
     }
 
     // Marks a pull request whose automatic update is its own choice, not the
@@ -1493,20 +1493,28 @@
       return mergeWaitOf(pr);
     }
 
-    // The chip for a row that only waits, with Auto-merge inside it where the
-    // server offers it. The extra words are its tooltip, on hover and on
-    // keyboard focus, and its accessible description.
+    // The chip for a row that only waits. It reports status and holds no
+    // button: Enable auto-merge is the row's action (#5064). The extra words
+    // are its tooltip, on hover and on keyboard focus, and its accessible
+    // description.
+    function unarmedEnableCell(pr: PullRequestItem): HTMLElement | null {
+      return rowWaitOf(pr) ? autoMergeActionCell(pr, true) : null;
+    }
+
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
       const wait = rowWaitOf(pr);
       if (!wait) return null;
-      // The tooltip only suggests Auto-merge where the chip has the button.
-      const button = autoMergeActionCell(pr, true) ?? undefined;
+      // The tooltip only names Enable auto-merge where the row draws it.
       return buildWaitChip(
-        mergeWaitChip(wait, false, button !== undefined, pr.pendingChecks),
+        mergeWaitChip(
+          wait,
+          false,
+          unarmedEnableCell(pr) !== null,
+          pr.pendingChecks,
+        ),
         {
           source: "auto-merge",
           subject: `${pr.repo}#${pr.number}`,
-          button,
           tipId: waitChipTipId(pr),
         },
       );
@@ -3049,9 +3057,11 @@
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
       const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
-      const rowWait = stoppedYields
+      const heldWait = stoppedYields
         ? queuedWaitChip(pr)
-        : (autoMergeWaitChip(pr) ?? queuedWaitChip(pr) ?? unarmedWaitChip(pr));
+        : (autoMergeWaitChip(pr) ?? queuedWaitChip(pr));
+      const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
+      const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
       // or, while Merge is locked, the greyed Merge with its reason. Every
       // other action is in the details pop-up's footer, built by the same
@@ -3070,6 +3080,9 @@
         armed && cancelAutoMergeState[prKey(pr)]?.phase !== "requesting"
           ? cancelAutoMergeCell(pr, true)
           : null;
+      // An unarmed wait says its status in the chip and keeps the action out
+      // of it: Enable auto-merge sits in the action column (#5064).
+      const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
@@ -3080,7 +3093,7 @@
         !(mergeAction instanceof HTMLElement)
           ? mergeAction
           : null;
-      const controls = [merge ? null : rowAction, rowCancel, rebase];
+      const controls = [merge ? null : rowAction, rowCancel, rowEnable, rebase];
       const renovateAt = controls.findIndex(
         (control) => control !== null && !(control instanceof HTMLElement),
       );
@@ -3134,8 +3147,10 @@
           release: view === "releases",
           // The style sheet lays an armed cell out by this and not by the
           // Cancel button, which the "Cancelling" chip replaces while the
-          // request runs.
-          armed,
+          // request runs. An unarmed wait with Enable auto-merge is laid out
+          // the same way: a chip and one secondary button share the CI
+          // pill's line, so the row is no taller than a chipless one (#5064).
+          armed: armed || rowEnable !== null,
           blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
@@ -4377,17 +4392,17 @@
     // to arm either.
     function autoMergeActionCell(
       item: PullRequestItem,
-      inChip = false,
+      liveOnly = false,
     ): HTMLElement | null {
       if (!findAction(item, "auto_merge")) return null;
 
       const key = prKey(item);
       const entry = autoMergeState[key] || { phase: "idle" };
 
-      // A chip has room for a live button only: a locked one keeps its reason
-      // in the dialog's footer.
+      // The row draws a live button only: a locked one keeps its reason in
+      // the dialog's footer.
       if (entry.phase === "locked")
-        return inChip
+        return liveOnly
           ? null
           : lockedActionButton("Enable auto-merge", lockOf(entry));
 
@@ -4398,19 +4413,21 @@
         );
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
-          return inChip
+          return liveOnly
             ? null
             : lockedActionButton("Enable auto-merge", proactiveReason);
       }
 
       const enabling = entry.phase === "enabling";
       const button = buttonEl(
-        inChip ? "row-action wait-chip-action" : "row-action",
-        enabling ? "Enabling…" : inChip ? "Auto-merge" : "Enable auto-merge",
+        liveOnly
+          ? "row-action row-action-secondary row-action-enable"
+          : "row-action",
+        enabling ? "Enabling…" : "Enable auto-merge",
       );
-      if (inChip) {
-        // The visible word is Auto-merge, and the name still says what it
-        // does. Once armed, Cancel auto-merge takes the same place.
+      if (liveOnly) {
+        // Once armed, Cancel auto-merge takes the same place, and focus with
+        // it (#3279).
         button.setAttribute(
           "aria-label",
           enabling ? "Enabling auto-merge" : "Enable auto-merge",
