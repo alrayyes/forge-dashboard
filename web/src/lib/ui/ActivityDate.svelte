@@ -5,7 +5,9 @@ holds the exact value, and a tip with the exact times. The tip shows on hover
 and on keyboard focus, and Escape hides it for as long as the pointer or the
 focus stays (WCAG 1.4.13: dismissible, hoverable, persistent). The line is
 focusable so a keyboard reader gets the tip, and it is described by it, so the
-visible words stay the whole accessible name (WCAG 2.5.3).
+visible words stay the whole accessible name (WCAG 2.5.3). The tip has no
+`role="tooltip"` on purpose: every row carries one, and specs and readers that
+look for a row's tooltip mean the pills' own.
 -->
 <script lang="ts">
   interface Props {
@@ -79,7 +81,7 @@ visible words stay the whole accessible name (WCAG 2.5.3).
 >
   <span class="when-word">{word}</span>{" "}<time datetime={iso}>
     {age}
-  </time>{after}<span class="pill-tip when-tip" id={tipId} role="tooltip">
+  </time>{after}<span class="pill-tip when-tip" id={tipId}>
     {tip}
   </span>
 </span>

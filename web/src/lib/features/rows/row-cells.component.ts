@@ -194,7 +194,7 @@ test('the tip holds both exact times and is described by the date', () => {
   drawTimes(el);
 
   const when = el.querySelector('.when-tip-host') as HTMLElement;
-  const tip = when.querySelector('[role="tooltip"]') as HTMLElement;
+  const tip = when.querySelector('.when-tip') as HTMLElement;
   expect(when.getAttribute('aria-describedby')).toBe(tip.id);
   expect(tip.textContent).toContain('Opened');
   expect(tip.textContent).toContain('Updated');

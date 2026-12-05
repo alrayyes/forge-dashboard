@@ -318,7 +318,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(when).toBeFocused();
-    const tip = when.locator('[role="tooltip"]');
+    const tip = when.locator('.when-tip');
     await expect(tip).toBeVisible();
     await expect(tip).toContainText('Committed');
     await expect(tip).toContainText('Finished');
