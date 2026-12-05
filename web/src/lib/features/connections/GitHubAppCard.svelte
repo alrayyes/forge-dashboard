@@ -11,12 +11,14 @@
     type AppFields,
     appFormProblems,
     type CardView,
+    missingPermissionLines,
     readGitHubApp,
     removeConfirmation,
     removedNotice,
     removeGitHubApp,
     savedNotice,
     saveGitHubApp,
+    webhookNotice,
   } from "./github-app.js";
 
   // The GitHub App section of Settings → Connections (#5341): which app the
@@ -51,6 +53,7 @@
   let armedAt = 0;
   let confirmButton = $state<HTMLButtonElement>();
   let removeButton = $state<HTMLButtonElement>();
+  let retryButton = $state<HTMLButtonElement>();
   let heading = $state<HTMLElement>();
   let doneLine = $state<HTMLElement>();
   let scope = $state<HTMLElement>();
@@ -98,10 +101,13 @@
     clientId: "",
     clientSecret: "",
     privateKey: "",
+    webhook: false,
   });
   let fields = $state<AppFields>(empty());
   let fieldErrors = $state<Partial<Record<AppField, string>>>({});
   let saving = $state(false);
+  // The form is open on a saved app, to try its webhook again.
+  let retrying = $state(false);
   let formError = $state("");
   const inputs: Partial<Record<AppField, HTMLElement>> = {};
   const FIELD_ORDER: AppField[] = [
@@ -110,6 +116,30 @@
     "clientSecret",
     "privateKey",
   ];
+
+  const hookNotice = $derived(
+    view?.app ? webhookNotice(view.app, view.publicAddress) : null,
+  );
+  const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
+
+  async function retryHook() {
+    fields = { ...empty(), webhook: true };
+    fieldErrors = {};
+    formError = "";
+    done = "";
+    retrying = true;
+    await tick();
+    inputs.appId?.focus();
+  }
+
+  async function stopRetry() {
+    retrying = false;
+    fields = empty();
+    fieldErrors = {};
+    formError = "";
+    await tick();
+    retryButton?.focus();
+  }
 
   const describedby = (name: AppField, hint?: string) =>
     [hint, fieldErrors[name] ? `github-app-${name}-error` : ""]
@@ -132,7 +162,11 @@
     }
     saving = true;
     onbusy?.(true);
-    const result = await saveGitHubApp(fields);
+    // A box left ticked is not sent for an address GitHub can't reach.
+    const result = await saveGitHubApp({
+      ...fields,
+      webhook: fields.webhook && (view?.publicAddress ?? false),
+    });
     if (result.kind === "signed-out") {
       window.location.href = "/login.html";
       return;
@@ -141,6 +175,7 @@
     onbusy?.(false);
     if (result.kind === "saved") {
       fields = empty();
+      retrying = false;
       view = result.view;
       onapp?.(result.view);
       error = "";
@@ -272,7 +307,15 @@
 
 {#snippet form()}
   <div class="app-form" role="group" aria-labelledby="github-app-form-title">
-    <h4 id="github-app-form-title">Use a GitHub App you already have</h4>
+    <h4 id="github-app-form-title">
+      {retrying ? "Try the webhook again" : "Use a GitHub App you already have"}
+    </h4>
+    {#if retrying}
+      <p>
+        Enter the app's details again, with the same App ID. The board keeps the
+        app's sign-in and installations.
+      </p>
+    {/if}
     {@render input(
       "appId",
       "App ID",
@@ -297,6 +340,29 @@
       "Paste the whole text of the .pem file. Stored encrypted and never shown again.",
       "area",
     )}
+    <div class="choice-row">
+      <label class="choice">
+        <input
+          type="checkbox"
+          bind:checked={fields.webhook}
+          disabled={!view?.publicAddress}
+          aria-describedby="github-app-hook-hint"
+          {onkeydown}
+        />
+        Set up instant updates
+      </label>
+      <p class="field-hint" id="github-app-hook-hint">
+        {#if view?.publicAddress}
+          GitHub tells the board about changes as they happen. The board sets
+          the app's webhook for you. Leave this empty and nothing changes on
+          GitHub.
+        {:else}
+          This board's address is one GitHub can't reach, so instant updates are
+          off. The board checks for changes on its own schedule instead.
+          Everything else works.
+        {/if}
+      </p>
+    </div>
     {#if formError}
       <p
         class="problem"
@@ -317,6 +383,15 @@
         disabled={blocked && !saving}
         onclick={save}
       />
+      {#if retrying}
+        <ConnectionButton
+          label="Cancel"
+          busyLabel="Cancel"
+          name="Cancel: try the webhook again"
+          disabled={saving}
+          onclick={stopRetry}
+        />
+      {/if}
     </ConnectionActions>
   </div>
 {/snippet}
@@ -382,6 +457,40 @@
           Setup guide (opens in a new tab)
         </a>
       </p>
+      {#if missing.length > 0}
+        <div class="note" id="github-app-missing">
+          <p>
+            This app has less access on GitHub than the board needs, so some
+            things won't work yet:
+          </p>
+          <ul>
+            {#each missing as line (line)}
+              <li>{line}</li>
+            {/each}
+          </ul>
+          <p>
+            Change this in the app's settings on GitHub, then accept the new
+            permissions where the app is installed.
+          </p>
+        </div>
+      {/if}
+      {#if hookNotice}
+        <p class="note" id="github-app-webhook">{hookNotice.text}</p>
+        {#if hookNotice.retry && !retrying}
+          <ConnectionActions>
+            <ConnectionButton
+              label="Try the webhook again"
+              busyLabel="Try the webhook again"
+              disabled={blocked}
+              bind:element={retryButton}
+              onclick={retryHook}
+            />
+          </ConnectionActions>
+        {/if}
+      {/if}
+      {#if retrying}
+        {@render form()}
+      {/if}
     {/if}
 
     {#if confirming}
@@ -540,10 +649,22 @@
   .masked {
     -webkit-text-security: disc;
   }
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .note ul {
+    margin: 0;
+    padding-left: 20px;
+  }
   .done:empty {
     margin: 0;
   }
   @media (width <= 760px) {
+    .choice {
+      min-height: var(--tap);
+    }
     a {
       display: inline-flex;
       align-items: center;
