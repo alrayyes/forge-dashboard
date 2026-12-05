@@ -75,7 +75,7 @@ One Go binary serves all of it. `web/` builds to static files that
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
   A ruleset or repository delivery states nothing to compare: the row reads
-  only a branch's classic protection (a ruleset is never read into it), and no
+  a branch's classic protection and its rulesets' strict status checks, and no
   row holds a repository's settings or visibility, so there is nothing for
   such a statement to be set against yet.
   Not proven, so not shown. Pushes, releases, advisory alerts, branch rules

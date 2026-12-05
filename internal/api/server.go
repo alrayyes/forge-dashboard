@@ -95,6 +95,8 @@ type Deps struct {
 	manifests *manifestStates
 	// appNames keeps the names GitHub gave the apps, set by NewMux.
 	appNames *appNames
+	// appPermissionOutage thins the warning for a failed permission read, set by NewMux.
+	appPermissionOutage *permissionOutage
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -307,6 +309,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.installationsPending = &atomic.Bool{}
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
+	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", handleHealth)
