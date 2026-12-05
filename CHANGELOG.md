@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.7.0](https://github.com/alrayyes/forge-dashboard/compare/v12.6.0...v12.7.0) (2026-12-05)
+
+
+### Features
+
+* **api:** save a GitHub App entered by hand, applied live ([#5843](https://github.com/alrayyes/forge-dashboard/issues/5843)) ([7982d9a](https://github.com/alrayyes/forge-dashboard/commit/7982d9adb124abdefd1fb19d770d60ca94a84568))
+
 ## [12.6.0](https://github.com/alrayyes/forge-dashboard/compare/v12.5.0...v12.6.0) (2026-12-05)
 
 
