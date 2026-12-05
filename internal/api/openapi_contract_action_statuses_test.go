@@ -3,11 +3,8 @@ package api_test
 import (
 	"context"
 	"errors"
-	"io"
-	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -56,7 +53,7 @@ func TestContract_PullRequestActionRefusalsAreDocumented(t *testing.T) {
 				base := &refusalSource{forge: dashboard.ForgeGitHub, err: refusal}
 				srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, cancelRefusalSource{base})
 
-				req, got := postRecorded(t, srvURL, cookie, ep)
+				req, got := postActionRecorded(t, srvURL, cookie, ep, "github")
 
 				validateAgainstSpec(t, req, got)
 			})
@@ -64,31 +61,15 @@ func TestContract_PullRequestActionRefusalsAreDocumented(t *testing.T) {
 	}
 }
 
-func postRecorded(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpoint) (*http.Request, recorded) {
-	t.Helper()
-
-	extra := ""
-	if action, ok := ep.body["action"].(string); ok {
-		extra = `,"action":"` + action + `"`
-	}
-	req, err := http.NewRequest(http.MethodPost, srvURL+ep.path, strings.NewReader(`{"forge":"github","fullName":"alrayyes/a","number":1`+extra+`}`))
-	require.NoError(t, err)
-	req.AddCookie(cookie)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := testClient(t).Do(req)
-	require.NoError(t, err)
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
-
-	return req, recorded{status: resp.StatusCode, header: resp.Header, body: body}
-}
-
 // The error statuses each pull request action's handlers can write, and where.
 // A status the spec lacks fails here, and so does one no handler writes.
 //
+// The want-lists below are a hand transcription of the handlers: update them
+// when a handler gains or loses a status.
+//
 //   - 400: decodeActionBody, validateActionTarget, forgeSource and
-//     capabilityOf (pull_request_action.go).
+//     capabilityOf (pull_request_action.go), and the auto-merge pair's
+//     refuseUnknownAutoMergeManager.
 //   - 401: the session middleware.
 //   - 403, 404, 429, 502: writeActionRefusal through clientErrorStatus
 //     (action_error.go, repo_name.go).

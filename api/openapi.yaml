@@ -1785,7 +1785,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -1823,7 +1823,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -1866,7 +1866,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -1903,7 +1903,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2009,7 +2009,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2121,7 +2121,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2186,7 +2186,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "409":
-          description: GitHub only. The pull request has no auto-merge armed, so there is nothing to cancel, or the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`).
+          description: The pull request has no auto-merge armed (GitHub, where there is nothing to cancel), the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`), on either forge.
           content:
             application/json:
               schema:
@@ -2198,7 +2198,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2282,7 +2282,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2368,7 +2368,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2482,7 +2482,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2630,7 +2630,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2685,7 +2685,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2724,7 +2724,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2811,7 +2811,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -2906,7 +2906,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -3006,7 +3006,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
@@ -3090,7 +3090,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "500":
-          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
           content:
             application/json:
               schema:
