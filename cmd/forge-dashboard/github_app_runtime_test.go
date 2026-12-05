@@ -262,9 +262,13 @@ func TestGitHubAppRuntime_RemovingAnUnreadableSavedAppForgetsItsSignIn(t *testin
 
 type failingForget struct{ *settings.Store }
 
-func (failingForget) DeleteGitHubAppAndGrants(context.Context) error { return errors.New("disk full") }
+func (failingForget) DeleteGitHubAppAndGrants(context.Context, int64) error {
+	return errors.New("disk full")
+}
 
-func (failingForget) ForgetGitHubAppGrants(context.Context) error { return errors.New("disk full") }
+func (failingForget) ForgetGitHubAppGrants(context.Context, int64) error {
+	return errors.New("disk full")
+}
 
 // A store that fails after the revocation changes nothing in the running board,
 // and the same request can be made again.
@@ -289,4 +293,20 @@ func TestGitHubAppRuntime_AStoreFailureAfterTheRevocationLeavesTheAppInUse(t *te
 	retry, _ := newRuntime(t, store, urls, rt.identity())
 	_, err = retry.Remove(t.Context())
 	require.NoError(t, err)
+}
+
+func TestGitHubAppRuntime_ALiveChangeRecordsTheNewApp_SoTheNextStartFindsNothingToForget(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, _ := revokeServer(t, http.StatusNoContent)
+	rt, _ := newRuntime(t, store, urls, serverIdentity)
+	linkGitHub(t, store, urls.Web)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+
+	_, err := rt.Apply(t.Context())
+	require.NoError(t, err)
+
+	result, err := store.ReconcileGitHubApp(t.Context(), 2)
+	require.NoError(t, err)
+	assert.Equal(t, settings.GitHubAppReconcile{}, result)
 }

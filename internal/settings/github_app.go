@@ -144,23 +144,35 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 // ForgetGitHubAppGrants removes what the saved App's owner granted it: the
 // linked GitHub account's token pair, the client id it was granted to and every
 // installation. None of it works with another App. A pasted token, the
-// username and the rest of the settings stay. One transaction, so a failure
-// leaves it all in place.
-func (s *Store) ForgetGitHubAppGrants(ctx context.Context) error {
+// username and the rest of the settings stay. nextAppID is the App the board
+// runs as from now on (0 for none): what is stored is recorded as belonging to
+// it, in the same transaction. One transaction, so a failure leaves it all in
+// place.
+func (s *Store) ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) error {
 	return s.inWriteTx(ctx, "forget github app grants", func(tx *sql.Tx) error {
-		return forgetGitHubAppGrants(ctx, tx)
+		if err := forgetGitHubAppGrants(ctx, tx); err != nil {
+			return err
+		}
+
+		return bindGitHubApp(ctx, tx, nextAppID)
 	})
 }
 
 // DeleteGitHubAppAndGrants forgets the saved App and what it granted in one
-// transaction. Revoke the sign-in at GitHub first: this drops the token.
-func (s *Store) DeleteGitHubAppAndGrants(ctx context.Context) error {
+// transaction, and records nextAppID as the App what is stored belongs to, as
+// ForgetGitHubAppGrants does. Revoke the sign-in at GitHub first: this drops
+// the token.
+func (s *Store) DeleteGitHubAppAndGrants(ctx context.Context, nextAppID int64) error {
 	return s.inWriteTx(ctx, "delete github app and its grants", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step
 		}
 
-		return forgetGitHubAppGrants(ctx, tx)
+		if err := forgetGitHubAppGrants(ctx, tx); err != nil {
+			return err
+		}
+
+		return bindGitHubApp(ctx, tx, nextAppID)
 	})
 }
 

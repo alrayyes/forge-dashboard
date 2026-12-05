@@ -15,9 +15,9 @@ import (
 type githubAppRuntimeStore interface {
 	githubAppStore
 	HasOAuthToken(ctx context.Context, forge string) (bool, error)
-	ForgetGitHubAppGrants(ctx context.Context) error
+	ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) error
 	DeleteGitHubApp(ctx context.Context) error
-	DeleteGitHubAppAndGrants(ctx context.Context) error
+	DeleteGitHubAppAndGrants(ctx context.Context, nextAppID int64) error
 }
 
 // githubAppRuntime is the GitHub App the running board acts as. Saving or
@@ -76,7 +76,9 @@ func (r *githubAppRuntime) Apply(ctx context.Context) (api.GitHubAppApplied, err
 		return api.GitHubAppApplied{}, err
 	}
 
-	return r.switchTo(ctx, next, r.store.ForgetGitHubAppGrants, nil)
+	return r.switchTo(ctx, next, func(ctx context.Context) error {
+		return r.store.ForgetGitHubAppGrants(ctx, next.ID)
+	}, nil)
 }
 
 // Remove deletes the saved App and switches to what is left: the server's App,
@@ -88,7 +90,11 @@ func (r *githubAppRuntime) Remove(ctx context.Context) (api.GitHubAppApplied, er
 	r.applyMu.Lock()
 	defer r.applyMu.Unlock()
 
-	return r.switchTo(ctx, pickGitHubApp(r.server, settings.GitHubApp{}, false), r.store.DeleteGitHubAppAndGrants, r.store.DeleteGitHubApp)
+	next := pickGitHubApp(r.server, settings.GitHubApp{}, false)
+
+	return r.switchTo(ctx, next, func(ctx context.Context) error {
+		return r.store.DeleteGitHubAppAndGrants(ctx, next.ID)
+	}, r.store.DeleteGitHubApp)
 }
 
 // grantsEnd is whether going from prev to next leaves the sign-in and
