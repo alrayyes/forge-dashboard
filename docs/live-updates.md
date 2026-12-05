@@ -126,6 +126,14 @@ request read again. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery. A
 restart starts the count again. Forgejo deliveries are not read this way yet.
 
+The row's CI pill keeps its word and counts while the flag is set and adds a
+quiet "Rechecking" cue, with "Rechecking: the checks are being read again." in
+its accessible name. The page reads the flag in one place, `isRechecking` in
+`web/src/lib/ui/ci-pill-model.ts`: true shows the cue and anything else,
+including a missing flag, shows nothing. The cue never says the checks passed
+or failed, and when the next message leaves the flag out, the cue goes without a
+reload.
+
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
 ready and waits for a runner (`waiting`). The row says "Waiting on earlier

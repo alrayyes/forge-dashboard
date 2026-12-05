@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { ciPillModel } from './ci-pill-model';
+import { ciPillModel, isRechecking } from './ci-pill-model';
 
 const counts = { passed: 8, running: 1, waiting: 2, failed: 3 };
 
@@ -387,5 +387,68 @@ describe('a branch whose only odd job is unknown (#4063)', () => {
     expect(m.classes).toBe('ci-pill unknown segmented');
     expect(m.live).toBe(false);
     expect(m.name).toBe('Unknown 3 1: 3 passed, 1 unknown');
+  });
+
+  // The server's `rechecking` says the counts were read before a finished
+  // check moved them. Absent is not false: nothing is claimed about the
+  // checks either way, so the pill is drawn as it always was.
+  test('rechecking keeps the word and counts and adds a cue and a spoken line', () => {
+    const plain = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts,
+    });
+    const m = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts,
+      rechecking: true,
+    });
+
+    expect(m.word).toBe(plain.word);
+    expect(m.segments).toEqual(plain.segments);
+    expect(m.classes).toBe(`${plain.classes} rechecking`);
+    expect(m.rechecking).toBe(true);
+    expect(m.name).toBe(
+      `Rechecking ${plain.name}. The checks are being read again.`,
+    );
+  });
+
+  test('no rechecking leaves the model as it was', () => {
+    const base = { cls: 'success', glyph: 'success', word: 'Passed' };
+
+    for (const rechecking of [undefined, false]) {
+      const m = ciPillModel({ ...base, rechecking });
+      expect(m).toEqual(ciPillModel(base));
+      expect(m.rechecking).toBe(false);
+    }
+  });
+
+  test('a counting pill that is also rechecking says both', () => {
+    const m = ciPillModel({
+      cls: 'pending',
+      glyph: 'running',
+      word: 'Running',
+      incomplete: true,
+      rechecking: true,
+    });
+
+    expect(m.word).toBe('Counting checks…');
+    expect(m.name).toContain('The list of checks is not complete yet.');
+    expect(m.name.endsWith('The checks are being read again.')).toBe(true);
+  });
+});
+
+// The one place the flag is read: true is rechecking, anything else, a missing
+// field included, says nothing.
+describe('isRechecking', () => {
+  test('only true is rechecking', () => {
+    expect(isRechecking({ rechecking: true })).toBe(true);
+    for (const rechecking of [false, undefined, null, 'true', 1, {}, []]) {
+      expect(isRechecking({ rechecking })).toBe(false);
+    }
+    expect(isRechecking({})).toBe(false);
   });
 });

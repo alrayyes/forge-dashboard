@@ -18,6 +18,7 @@ const singleUserSpecs = [
   '**/ci-pill-tap-opens.spec.ts',
   '**/ci-pill-states-tap.spec.ts',
   '**/checks-incomplete-pill.spec.ts',
+  '**/rechecking-pill.spec.ts',
   '**/pill-counts-add-up.spec.ts',
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',

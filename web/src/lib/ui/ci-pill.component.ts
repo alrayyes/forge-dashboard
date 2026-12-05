@@ -341,3 +341,68 @@ test('the glyphs are hidden svgs, and an unknown state has none', async () => {
   const unknown = await render(CheckGlyphs, { state: 'nope' });
   expect(unknown.container.querySelector('svg')).toBeNull();
 });
+
+// While the server says a finished check has outdated the counts, the pill
+// keeps its word and counts and adds a quiet cue. The cue says nothing about
+// which way the checks went.
+test('a rechecking pill keeps its word and counts and adds the cue', () => {
+  const model = ciPillModel({
+    cls: 'failure',
+    glyph: 'failure',
+    word: 'Failed',
+    counts,
+    rechecking: true,
+  });
+  const pill = draw({ model, onopen: () => {} });
+
+  expect(one(pill, '.ci-word').textContent).toBe('Failed');
+  expect(pill.querySelectorAll('.ci-seg:not(.ci-seg-label)')).toHaveLength(4);
+  const cue = one(pill, '.ci-recheck');
+  expect(cue.textContent).toBe('Rechecking');
+  expect(cue.getAttribute('aria-hidden')).toBe('true');
+  expect(pill.getAttribute('aria-label')).toContain('Rechecking');
+  expect(pill.getAttribute('aria-label')).toContain('Failed');
+});
+
+test('a plain pill with no counts shows the cue too, a pill without it none', () => {
+  const plain = draw({
+    model: ciPillModel({
+      cls: 'success',
+      glyph: 'success',
+      word: 'Passed',
+      rechecking: true,
+    }),
+  });
+  expect(plain.querySelector('.ci-recheck')?.textContent).toBe('Rechecking');
+  expect(draw({ model: passed() }).querySelector('.ci-recheck')).toBeNull();
+});
+
+test('the cue goes when a later model drops the flag', async () => {
+  const box = new SvelteMap([
+    [
+      'model',
+      ciPillModel({
+        cls: 'success',
+        glyph: 'success',
+        word: 'Passed',
+        rechecking: true,
+      }),
+    ],
+  ]);
+  const target = document.createElement('div');
+  const shown = mount(CiPill, {
+    target,
+    props: {
+      get model() {
+        return box.get('model') ?? passed();
+      },
+    },
+  });
+  expect(target.querySelector('.ci-recheck')).not.toBeNull();
+
+  box.set('model', passed());
+  await tick();
+
+  expect(target.querySelector('.ci-recheck')).toBeNull();
+  await unmount(shown);
+});
