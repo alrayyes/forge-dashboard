@@ -31,6 +31,9 @@ throws, or any axe violation, fails the run after every story has been tried.
 It needs Playwright's Chromium. Run `bunx playwright install chromium` once.
 `--static-dir=<dir>` serves a build you already made instead of building one,
 and `--only=<text>` keeps the stories whose ID contains the text.
+`--axe-only` runs the same scan over the same pages and sizes and takes no
+pictures, and `--files=<story file>,...` keeps the stories from those
+repo-relative files (`web/src/lib/NavPills.stories.svelte`).
 
 To browse the catalogue instead, run `bunx storybook dev` in `web/`.
 
@@ -89,7 +92,29 @@ A dialog opens from a small button in the story, and a `play` function clicks it
 
 ## Where it runs
 
-The pre-push hook and the `storybook` CI job both run
-`bun run storybook:screenshots` and then `bun run test:components`, so they
-can't disagree. CI uploads the images as
-the `storybook-screenshots` artifact for a week.
+Three jobs, so a pull request doesn't wait for pictures it didn't ask for.
+
+- **`storybook`** (CI, every pull request and push): builds the catalogue and
+  runs `bun run storybook:screenshots --axe-only`. Every story, at all three
+  sizes, goes through the same axe rules. No PNGs.
+- **`component-tests`** (CI, every pull request and push): `bun run
+test:components` on its own, with no catalogue build in front of it.
+- **`storybook-screenshots`** (CI, pushes to `main` only): the full
+  `bun run storybook:screenshots`, with the pictures.
+
+### Finding the screenshots
+
+Open the latest `ci` run on `main` in the Actions tab and download the
+`storybook-screenshots` artifact. It is a zip of the PNGs and is kept for seven
+days, so every merge to `main` replaces it with a fresh set. To get them for a
+branch, run `bun run storybook:screenshots` locally; they land in
+`docs/storybook/`.
+
+### The pre-push hook
+
+A push that changes a story file, a component that has one, or a
+`*.component.ts` runs the component tests for those files and the axe scan for
+those stories. `scripts/changed-stories.ts` picks them: a changed
+`Foo.svelte` selects `Foo.stories.svelte` and `Foo.component.ts` beside it. Any
+other push runs neither, and the whole catalogue stays with CI. The hook
+builds the catalogue first, which takes seconds, then scans only those stories.
