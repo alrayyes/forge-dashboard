@@ -1,0 +1,48 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import { rowFields, showAuthor, showForgePill, showRepo } from './row-fields';
+
+const rows = (...forges: string[]) => forges.map((forge) => ({ forge }));
+
+describe('showForgePill', () => {
+  test('is off when the rows are of one forge', () => {
+    expect(showForgePill(rows('a', 'a', 'a'))).toBe(false);
+  });
+  test('is on when the rows are of several forges', () => {
+    expect(showForgePill(rows('a', 'b'))).toBe(true);
+  });
+  test('is off for no rows: there is no row to draw it on', () => {
+    expect(showForgePill([])).toBe(false);
+  });
+});
+
+describe('showRepo', () => {
+  test('is off when the filter picks exactly one repo', () => {
+    expect(showRepo('a:acme/one')).toBe(false);
+  });
+  test('is on with no pick', () => {
+    expect(showRepo(undefined)).toBe(true);
+    expect(showRepo('')).toBe(true);
+  });
+  test('is on with several repos picked', () => {
+    expect(showRepo('a:acme/one\na:acme/two')).toBe(true);
+  });
+});
+
+describe('showAuthor', () => {
+  test('is off when the filter picks exactly one author', () => {
+    expect(showAuthor('a:ann')).toBe(false);
+  });
+  test('is on with none or several picked', () => {
+    expect(showAuthor(undefined)).toBe(true);
+    expect(showAuthor('a:ann\na:bob')).toBe(true);
+  });
+});
+
+test('rowFields reads all three decisions at once', () => {
+  expect(rowFields(rows('a', 'b'), { repo: 'x', author: '' })).toEqual({
+    forge: true,
+    repo: false,
+    author: true,
+  });
+});
