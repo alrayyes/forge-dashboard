@@ -2482,6 +2482,14 @@ select.col-filter {
 .linked-pr-merged {
   color: var(--merged);
 }
+/* A closed issue: the text is struck through and a word says why. */
+.linked-pr-struck {
+  text-decoration: line-through;
+}
+.linked-pr-closed {
+  flex: none;
+  font-weight: 600;
+}
 @media (forced-colors: active) {
   .row-settled[data-state="merged"],
   .attr-chip.merged-pill {

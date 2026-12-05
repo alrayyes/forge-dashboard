@@ -54,6 +54,7 @@
   "ci-status-pulldown-gone.spec.ts": 0.673,
   "close-neutral.spec.ts": 4.489,
   "closing-issues.spec.ts": 5.133,
+  "closed-issue-pill.spec.ts": 3,
   "comment-pill-newest.spec.ts": 14.268,
   "conflict-not-confirmed-reason.spec.ts": 2.314,
   "conflict-not-confirmed.spec.ts": 9.833,
