@@ -1301,9 +1301,15 @@
     await scrollToAnchor();
   }
 
+  // Only the first read that arrives after the link counts: a card that isn't
+  // drawn by then (a forge the dashboard doesn't drive) never will be, and a
+  // later stream update must not scroll the page back.
   $effect(() => {
-    void dashboardRead.data;
-    untrack(scrollToAnchor);
+    if (!dashboardRead.data) return;
+    untrack(async () => {
+      await scrollToAnchor();
+      anchorWaiting = "";
+    });
   });
 
   // The forge registry is plain module state, so read it through the first
