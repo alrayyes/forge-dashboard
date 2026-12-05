@@ -7324,7 +7324,7 @@ components:
         forges:
           $ref: "#/components/schemas/Dashboard/properties/forges"
         sharedFailure:
-          $ref: "#/components/schemas/Dashboard/properties/sharedFailure"
+          $ref: "#/components/schemas/SharedFailure"
         firstRefreshDone:
           $ref: "#/components/schemas/Dashboard/properties/firstRefreshDone"
         openIssueCount:
