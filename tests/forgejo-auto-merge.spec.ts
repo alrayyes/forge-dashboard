@@ -43,6 +43,15 @@ function snapshot(
   });
 }
 
+// Two frames: what a read or a hash change sets going has run by then.
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+
 function mockDashboard(page: Page, body: unknown) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -487,13 +496,17 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
         ),
       });
     });
+    const first = page.waitForResponse('**/api/v1/dashboard*');
     await page.goto('/settings.html');
+    await first;
+    await settled(page);
     await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
 
     await page.evaluate(() => {
       window.location.hash = '#forgejo-auto-merge';
     });
     await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+    await settled(page);
     forges = [forgeHealth('github'), forgeHealth('forgejo')];
     const read = page.waitForResponse('**/api/v1/dashboard*');
     await page.evaluate(() => {
@@ -503,12 +516,7 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
 
     await expect(page.locator('#forgejo-auto-merge')).toBeAttached();
     // A scroll would follow the draw by a tick: let two frames pass first.
-    await page.evaluate(
-      () =>
-        new Promise<void>((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done())),
-        ),
-    );
+    await settled(page);
     expect(
       await page.evaluate(
         () => (window as unknown as { scrolled: number }).scrolled,
