@@ -2,11 +2,9 @@ package settings_test
 
 import (
 	"database/sql"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -17,9 +15,7 @@ import (
 func newTokenStore(t *testing.T) (*settings.Store, *sql.DB) {
 	t.Helper()
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 
 	cipher, err := settings.NewCipher(randomKey(t))
 	require.NoError(t, err)
