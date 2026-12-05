@@ -2,20 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { type Fetched, mockFromFulfill } from './mock-from-fulfill';
-import {
-  defaultSpecFile,
-  loadSpec,
-  SpecValidator,
-  type Verdict,
-} from './spec-validator';
+import { defaultSpecFile, loadSpec, SpecValidator } from './spec-validator';
 
 // Every route.fulfill a spec makes for an /api/ path is checked against
 // api/openapi.yaml (see docs/e2e-audit.md, "Mocks match the spec"). The check
 // wraps page.route and context.route, so a spec needs nothing of its own.
 
-export type Violation = Extract<Verdict, { kind: 'violation' }> & {
+export interface Problem {
+  key: string;
+  detail: string;
   url: string;
-};
+}
 
 const root = path.join(__dirname, '..', '..');
 export const BASELINE_FILE = path.join(
@@ -30,28 +27,61 @@ function specValidator(): SpecValidator {
   return validator;
 }
 
+let baseline: Record<string, string[]> | undefined;
 export function loadBaseline(): Record<string, string[]> {
-  return JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+  baseline ??= JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+  return baseline as Record<string, string[]>;
 }
 
 // Tests in one worker run one at a time, so one list is enough.
-let observed: { violations: Violation[]; checked: number } = {
-  violations: [],
-  checked: 0,
-};
+interface Observed {
+  problems: Problem[];
+  checked: number;
+  // Responses the check threw on and so left unchecked.
+  errors: number;
+}
+let observed: Observed = { problems: [], checked: 0, errors: 0 };
 
 export function startTest() {
-  observed = { violations: [], checked: 0 };
+  observed = { problems: [], checked: 0, errors: 0 };
 }
 
-export function finishTest() {
+export function finishTest(): Observed {
   return observed;
 }
 
-const patched = new WeakSet<object>();
-const wrapped = new WeakMap<object, object>();
+// The problems a spec file may not have: everything not in its baseline.
+export function freshProblems(
+  problems: Problem[],
+  allowed: readonly string[] = [],
+): Problem[] {
+  const ok = new Set(allowed);
+  const seen = new Map<string, Problem>();
+  for (const p of problems) {
+    if (!ok.has(p.key) && !seen.has(p.key)) seen.set(p.key, p);
+  }
+  return [...seen.values()];
+}
 
-async function check(route: Route, opts: Record<string, unknown>) {
+export function failureMessage(fresh: Problem[]): string {
+  const lines = fresh.map((p) => `  ${p.key}\n    ${p.detail}`);
+  return (
+    `A mock does not match api/openapi.yaml:\n${lines.join('\n')}\n` +
+    'Fix the mock, or the spec if the API is meant to change.'
+  );
+}
+
+const patched = new WeakSet<object>();
+
+// What the guard needs of a Playwright Route; tests pass a fake.
+export interface RouteLike {
+  request(): { method(): string; url(): string };
+}
+
+export async function checkFulfill(
+  route: RouteLike,
+  opts: Record<string, unknown>,
+) {
   const request = route.request();
   const response = opts.response as
     | {
@@ -76,7 +106,9 @@ async function check(route: Route, opts: Record<string, unknown>) {
   observed.checked++;
   const verdict = specValidator().validate(mock);
   if (verdict.kind === 'violation') {
-    observed.violations.push({ ...verdict, url: request.url() });
+    for (const p of verdict.problems) {
+      observed.problems.push({ ...p, url: request.url() });
+    }
   }
 }
 
@@ -86,9 +118,11 @@ function instrument(route: Route) {
   const fulfill = route.fulfill.bind(route);
   route.fulfill = async (opts = {}) => {
     try {
-      await check(route, opts as Record<string, unknown>);
+      await checkFulfill(route, opts as Record<string, unknown>);
     } catch (e) {
-      // Never let the check break the mock it is watching.
+      // Never let the check break the mock it is watching; the test carries
+      // a mock-spec-error annotation instead (tests/validated-playwright.ts).
+      observed.errors++;
       console.error('mock-spec check failed:', e);
     }
     return fulfill(opts);
@@ -97,9 +131,20 @@ function instrument(route: Route) {
 
 type Target = Page | BrowserContext;
 
+interface Registered {
+  url: unknown;
+  inner: unknown;
+}
+
+// What each target registered, per handler, so unroute(url, handler) removes
+// the wrapper made for that url on that target and no other.
+const registered = new WeakMap<object, Map<unknown, Registered[]>>();
+
 function wrapRoutes(target: Target) {
   if (patched.has(target)) return;
   patched.add(target);
+  const mine = new Map<unknown, Registered[]>();
+  registered.set(target, mine);
   const route = target.route.bind(target) as (
     ...a: unknown[]
   ) => Promise<unknown>;
@@ -115,17 +160,23 @@ function wrapRoutes(target: Target) {
       instrument(r);
       return handler(r, req);
     };
-    wrapped.set(handler, inner);
+    mine.set(handler, [...(mine.get(handler) ?? []), { url, inner }]);
     return route(url, inner, options);
   };
-  (target as { unroute: unknown }).unroute = (
+  (target as { unroute: unknown }).unroute = async (
     url: unknown,
     handler?: unknown,
-  ) =>
-    unroute(
-      url,
-      handler ? (wrapped.get(handler as object) ?? handler) : handler,
+  ) => {
+    if (!handler) return unroute(url, handler);
+    const all = mine.get(handler) ?? [];
+    const hits = all.filter((r) => r.url === url);
+    if (hits.length === 0) return unroute(url, handler);
+    mine.set(
+      handler,
+      all.filter((r) => !hits.includes(r)),
     );
+    await Promise.all(hits.map((r) => unroute(url, r.inner)));
+  };
 }
 
 export function guardContext(context: BrowserContext) {

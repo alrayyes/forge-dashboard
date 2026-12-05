@@ -6,7 +6,9 @@
 import path from 'node:path';
 import { test as base } from 'playwright/test';
 import {
+  failureMessage,
   finishTest,
+  freshProblems,
   guardContext,
   loadBaseline,
   startTest,
@@ -35,37 +37,38 @@ export const test = base.extend<{ mockSpecGuard: undefined }>({
   ],
   mockSpecGuard: [
     async ({ context }, use, testInfo) => {
+      if (process.env.MOCK_SPEC_RECORD && process.env.CI) {
+        throw new Error(
+          'MOCK_SPEC_RECORD turns the mock check off; it is not for CI.',
+        );
+      }
       guardContext(context);
       startTest();
       await use(undefined);
-      const { violations, checked } = finishTest();
+      const { problems, checked, errors } = finishTest();
       const file = path.relative(root, testInfo.file);
-      const allowed = new Set(loadBaseline()[file] ?? []);
-      const fresh = violations.filter((v) => !allowed.has(v.key));
-      for (const v of violations) {
-        testInfo.annotations.push({ type: 'mock-spec', description: v.key });
+      const fresh = freshProblems(problems, loadBaseline()[file]);
+      for (const p of problems) {
+        testInfo.annotations.push({ type: 'mock-spec', description: p.key });
         testInfo.annotations.push({
           type: 'mock-spec-detail',
-          description: `${v.key}: ${v.detail}`,
+          description: `${p.key}: ${p.detail}`,
         });
       }
       testInfo.annotations.push({
         type: 'mock-spec-checked',
         description: String(checked),
       });
-      if (process.env.MOCK_SPEC_RECORD) {
-        // Used by scripts/mock-spec-baseline.ts to write the baseline.
-        return;
+      if (errors > 0) {
+        testInfo.annotations.push({
+          type: 'mock-spec-error',
+          description: `${errors} response(s) left unchecked`,
+        });
       }
-      if (fresh.length > 0) {
-        const lines = [...new Map(fresh.map((v) => [v.key, v])).values()].map(
-          (v) => `  ${v.key}\n    ${v.detail}`,
-        );
-        throw new Error(
-          `A mock does not match api/openapi.yaml:\n${lines.join('\n')}\n` +
-            'Fix the mock, or the spec if the API is meant to change.',
-        );
-      }
+      // MOCK_SPEC_RECORD lets scripts/mock-spec-baseline.ts see every
+      // mismatch instead of failing on the first.
+      if (process.env.MOCK_SPEC_RECORD) return;
+      if (fresh.length > 0) throw new Error(failureMessage(fresh));
     },
     { auto: true },
   ],

@@ -25,10 +25,39 @@ describe('SpecValidator', () => {
     expect(verdict.kind).toBe('violation');
     if (verdict.kind === 'violation') {
       expect(verdict.code).toBe('schema');
-      expect(verdict.key).toBe(
-        'GET /api/v1/auth/registration-status 200 schema',
-      );
+      expect(verdict.problems.map((p) => p.key)).toEqual([
+        'GET /api/v1/auth/registration-status 200 schema /open type',
+      ]);
     }
+  });
+
+  test('names every problem, so a second one is not hidden behind a first', () => {
+    const verdict = ok('/api/version', 200, { version: 123 });
+    expect(verdict.kind).toBe('violation');
+    if (verdict.kind === 'violation') {
+      const keys = verdict.problems.map((p) => p.key);
+      expect(keys).toContain(
+        'GET /api/version 200 schema /apiVersion required',
+      );
+      expect(keys).toContain('GET /api/version 200 schema /version type');
+    }
+  });
+
+  test('a literal path without the method falls through to a templated one', () => {
+    const small = new SpecValidator({
+      paths: {
+        '/api/v1/things/all': { get: { responses: { '200': {} } } },
+        '/api/v1/things/{id}': { delete: { responses: { '204': {} } } },
+      },
+    });
+    expect(
+      small.validate({
+        method: 'DELETE',
+        path: '/api/v1/things/all',
+        status: 204,
+        hasBody: false,
+      }).kind,
+    ).toBe('ok');
   });
 
   test('rejects a route the spec does not have', () => {

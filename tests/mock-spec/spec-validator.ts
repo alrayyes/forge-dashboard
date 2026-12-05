@@ -17,10 +17,15 @@ export type Verdict =
   | {
       kind: 'violation';
       code: 'unknown-route' | 'undocumented-status' | 'not-json' | 'schema';
-      // "GET /api/v1/foo/{id} 200 schema": what the baseline lists.
-      key: string;
-      detail: string;
+      // One entry per distinct problem, so the baseline can name each one:
+      // "GET /api/v1/foo/{id} 200 schema /items/*/name required".
+      problems: Problem[];
     };
+
+export interface Problem {
+  key: string;
+  detail: string;
+}
 
 export interface Mock {
   method: string;
@@ -62,7 +67,7 @@ export class SpecValidator {
   }[] = [];
 
   constructor(private readonly doc: Json) {
-    this.ajv = new Ajv2020({ strict: false, allErrors: false });
+    this.ajv = new Ajv2020({ strict: false, allErrors: true });
     addFormats(this.ajv);
     this.ajv.addSchema(doc, SPEC_ID, true);
     const paths = (doc.paths ?? {}) as Record<string, Json>;
@@ -119,7 +124,10 @@ export class SpecValidator {
 
   validate(mock: Mock): Verdict {
     const method = mock.method.toUpperCase();
-    const hit = this.paths.find((p) => p.regex.test(mock.path));
+    // A literal path can match without having this method while a templated
+    // sibling has it, so take the first match that does.
+    const matches = this.paths.filter((p) => p.regex.test(mock.path));
+    const hit = matches.find((p) => p.ops.has(method)) ?? matches[0];
     const op = hit?.ops.get(method);
     if (!hit || !op) {
       return this.violation(
@@ -175,11 +183,23 @@ export class SpecValidator {
       );
     }
     if (validate(mock.body)) return { kind: 'ok' };
-    const errors = (validate.errors ?? [])
-      .slice(0, 3)
-      .map((e) => `${e.instancePath || '/'} ${e.message}`)
-      .join('; ');
-    return this.violation('schema', base, mock.status, errors);
+    const problems = new Map<string, string>();
+    for (const e of validate.errors ?? []) {
+      // The index of an array item is not part of the problem.
+      let at = e.instancePath.replace(/\/\d+(?=\/|$)/g, '/*');
+      const extra =
+        e.params.missingProperty ?? e.params.additionalProperty ?? undefined;
+      if (typeof extra === 'string') at = `${at}/${extra}`;
+      const key = `${base} ${mock.status} schema ${at || '/'} ${e.keyword}`;
+      if (!problems.has(key)) {
+        problems.set(key, `${e.instancePath || '/'} ${e.message}`);
+      }
+    }
+    return {
+      kind: 'violation',
+      code: 'schema',
+      problems: [...problems].map(([key, detail]) => ({ key, detail })),
+    };
   }
 
   private violation(
@@ -191,8 +211,7 @@ export class SpecValidator {
     return {
       kind: 'violation',
       code,
-      key: `${operation} ${status} ${code}`,
-      detail,
+      problems: [{ key: `${operation} ${status} ${code}`, detail }],
     };
   }
 }
