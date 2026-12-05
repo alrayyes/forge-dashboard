@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.8.0](https://github.com/alrayyes/forge-dashboard/compare/v12.7.0...v12.8.0) (2026-12-05)
+
+
+### Features
+
+* **api:** say whether each issue a pull request names is open or closed ([#5840](https://github.com/alrayyes/forge-dashboard/issues/5840)) ([3a4c187](https://github.com/alrayyes/forge-dashboard/commit/3a4c187083d2f213887a77be841b9e0cc1e76047))
+
 ## [12.7.0](https://github.com/alrayyes/forge-dashboard/compare/v12.6.0...v12.7.0) (2026-12-05)
 
 
