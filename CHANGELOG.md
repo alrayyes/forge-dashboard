@@ -1,5 +1,17 @@
 # Changelog
 
+## [13.7.0](https://github.com/alrayyes/forge-dashboard/compare/v13.6.0...v13.7.0) (2026-12-05)
+
+
+### Features
+
+* **api:** say what a stack is as a whole and how many of it merged ([#5913](https://github.com/alrayyes/forge-dashboard/issues/5913)) ([71c303e](https://github.com/alrayyes/forge-dashboard/commit/71c303e4f84ac1f5a20b08d409e1873dfc0a917d))
+
+
+### Bug Fixes
+
+* **web:** word the restart notice as the app starting, not the forges failing ([#5918](https://github.com/alrayyes/forge-dashboard/issues/5918)) ([eb5e13d](https://github.com/alrayyes/forge-dashboard/commit/eb5e13d2b6900b6e8d8419d2baa111e5dcff0263))
+
 ## [13.6.0](https://github.com/alrayyes/forge-dashboard/compare/v13.5.0...v13.6.0) (2026-12-05)
 
 
