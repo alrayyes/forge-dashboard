@@ -356,5 +356,6 @@
   "wait-chip.spec.ts": 20.85,
   "waiting-for-ci-once.spec.ts": 25.664,
   "webmcp.spec.ts": 2.497,
-  "wide-screen-title.spec.ts": 3.953
+  "wide-screen-title.spec.ts": 3.953,
+  "mock-spec-guard.spec.ts": 1.4
 }
