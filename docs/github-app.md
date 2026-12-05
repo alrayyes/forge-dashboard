@@ -47,7 +47,8 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
    `<origin>/api/v1/connections/github/installed` and turn **Redirect on update**
    on. This sends you back to the dashboard after you install the App, so you
    never copy an installation ID.
-9. Under **Webhook**, clear **Active**. See [Webhooks](#webhooks) for why.
+9. Under **Webhook**, clear **Active**. See [Webhooks](#webhooks) for why. Leave
+   **SSL verification** on and subscribe to no events.
 10. Set the permissions in the [next section](#permissions).
 11. Under **Where can this GitHub App be installed?**, keep **Only on this
     account**. Choose **Any account** only to install the App on another account
