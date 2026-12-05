@@ -259,6 +259,10 @@ One Go binary serves all of it. `web/` builds to static files that
   on the same path saves an app entered by hand: the server checks it with
   `GET /app` (the key signs a short-lived token, and the key itself never
   leaves the process) before anything is stored, then applies it as above.
+  Settings shows it in `GitHubAppCard.svelte`
+  (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
+  mounts above the sign-in. It reads that status itself and removes a saved
+  app with `DELETE`.
 
 ## Where logic lives
 
