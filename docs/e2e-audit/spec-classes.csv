@@ -288,6 +288,7 @@ review-comments-pill.spec.ts,9.822,15,7,C,,5.2
 review-requested-pill.spec.ts,1.599,2,1,A,,0.8
 revoke-button-phone.spec.ts,2.962,5,3,A,,1.2
 root-font-size.spec.ts,11.12,7,7,A,,0.0
+route-teardown.spec.ts,,1,1,A,,0.0
 row-claim-state-pills.spec.ts,5.552,7,1,C,web/src/lib/row-claim.test.ts,4.8
 row-failure-lines.spec.ts,4.893,9,1,C,,4.3
 row-layout-fractional-width.spec.ts,1.291,3,2,A,,0.4
