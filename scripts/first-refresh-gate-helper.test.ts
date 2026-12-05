@@ -9,53 +9,83 @@ import {
 // browser, so it does not need a server.
 
 const T = { startMs: 150, servedMs: 600 };
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const took = async (fn: () => Promise<unknown>) => {
-  const t = Date.now();
-  await fn();
-  return Date.now() - t;
+
+// A clock the test advances itself. A sleep only ends when the driver moves
+// time to its due point, so the elapsed time is counted in virtual
+// milliseconds and a loaded machine cannot change it.
+function fakeClock() {
+  let t = 0;
+  const timers: { due: number; fire: () => void }[] = [];
+  const flush = () => new Promise<void>((r) => setImmediate(r));
+  return {
+    now: () => t,
+    sleep: (ms: number) =>
+      new Promise<void>((fire) => timers.push({ due: t + ms, fire })),
+    // Runs `fn` to completion, firing timers in order, and returns how many
+    // virtual milliseconds it took.
+    async took(fn: () => Promise<unknown>) {
+      const start = t;
+      let settled = false;
+      const run = fn().finally(() => (settled = true));
+      run.catch(() => {});
+      for (;;) {
+        await flush();
+        if (settled) break;
+        if (timers.length === 0) throw new Error('stuck with no timer');
+        timers.sort((x, y) => x.due - y.due);
+        const next = timers.shift()!;
+        t = Math.max(t, next.due);
+        next.fire();
+      }
+      await run;
+      return t - start;
+    },
+  };
+}
+const setup = () => {
+  const clock = fakeClock();
+  return { clock, gate: createFirstRefreshGate(T, clock), took: clock.took };
 };
 
 describe('first-refresh gate (#2195)', () => {
   test('waits for the dashboard answer of the document', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
-    gate.trackDashboard(() => sleep(80));
+    gate.trackDashboard(() => clock.sleep(80));
     const ms = await took(() => gate.wait());
-    expect(ms).toBeGreaterThanOrEqual(70);
-    expect(ms).toBeLessThan(T.servedMs);
+    expect(ms).toBe(80);
   });
 
   test('a second list read in the same document waits again', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     gate.trackDashboard(async () => {});
-    await gate.wait();
+    await took(() => gate.wait());
     // The poll after the first answer starts another dashboard read.
-    gate.trackDashboard(() => sleep(80));
-    expect(await took(() => gate.wait())).toBeGreaterThanOrEqual(70);
+    gate.trackDashboard(() => clock.sleep(80));
+    expect(await took(() => gate.wait())).toBe(80);
   });
 
   test('a read from the previous document does not satisfy the next', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     gate.trackDashboard(async () => {});
     gate.newDocument();
-    gate.trackDashboard(() => sleep(80));
-    expect(await took(() => gate.wait())).toBeGreaterThanOrEqual(70);
+    gate.trackDashboard(() => clock.sleep(80));
+    expect(await took(() => gate.wait())).toBe(80);
   });
 
   test('a document that reuses a cached read does not pay the full wait', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     // It only pays the start wait, not the served wait.
     const ms = await took(() => gate.wait());
-    expect(ms).toBeGreaterThanOrEqual(T.startMs - 20);
-    expect(ms).toBeLessThan(T.startMs + 200);
+    expect(ms).toBeGreaterThanOrEqual(T.startMs);
+    expect(ms).toBeLessThan(T.startMs + 10);
   });
 
   test('a dashboard handler that throws still counts as answered', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     await gate
       .trackDashboard(async () => {
@@ -66,7 +96,7 @@ describe('first-refresh gate (#2195)', () => {
   });
 
   test('a late handler from the previous document leaves the new counters alone', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     let finish = () => {};
     const late = gate.trackDashboard(
@@ -77,16 +107,14 @@ describe('first-refresh gate (#2195)', () => {
     finish();
     await late;
     // The new document's read is still open, so the gate has to wait it out.
-    expect(await took(() => gate.wait())).toBeGreaterThanOrEqual(
-      T.servedMs - 50,
-    );
+    expect(await took(() => gate.wait())).toBeGreaterThanOrEqual(T.servedMs);
   });
 
   test('a dashboard read that is never answered gives up', async () => {
-    const gate = createFirstRefreshGate(T);
+    const { clock, gate, took } = setup();
     gate.newDocument();
     gate.trackDashboard(() => new Promise<void>(() => {}));
-    expect(await took(() => gate.wait())).toBeLessThan(T.servedMs + 300);
+    expect(await took(() => gate.wait())).toBeLessThan(T.servedMs + 10);
   });
 
   test('the frame wait times out on a page that never paints', async () => {
@@ -101,7 +129,8 @@ describe('first-refresh gate (#2195)', () => {
       },
     };
     try {
-      expect(await took(() => twoFrames(never, 200))).toBeLessThan(1000);
+      // Settling at all is the claim: the page's own 200 ms timer ends the wait.
+      await twoFrames(never, 200);
     } finally {
       if (had) g.requestAnimationFrame = original;
       else delete g.requestAnimationFrame;

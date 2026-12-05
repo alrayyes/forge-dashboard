@@ -24,10 +24,12 @@ export type AppView = {
 
 export type CardView = {
   app: AppView | null;
-  // False when the server has no encryption key, so no secret can be stored.
-  canSave: boolean;
   // A saved app exists that this server can't open.
   unreadable: boolean;
+  // The server can keep an app's secrets (it has an ENCRYPTION_KEY).
+  canSave: boolean;
+  // GitHub can reach the board, which instant updates need.
+  publicAddress: boolean;
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -80,8 +82,9 @@ export function viewOf(body: unknown): CardView | null {
   if (body.app !== null && app === null) return null;
   return {
     app,
-    canSave: body.canSave !== false,
     unreadable: body.savedUnreadable,
+    canSave: body.canSave === true,
+    publicAddress: body.publicAddress === true,
   };
 }
 

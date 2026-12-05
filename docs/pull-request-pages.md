@@ -282,6 +282,20 @@ request's pop-up lists them among the attributes too. The pop-up's Related band
 has no line of its own under the Refs or Mentions row: the row's label and the
 pill's name say it.
 
+Each of those entries also carries a `state`: `open`, `closed` or `unknown`.
+GitHub says whether a closing issue is open or closed, so those entries carry
+that. Forgejo entries, and every ref or mention read from the text of a pull
+request, have no state to read, so they say `unknown`. Asking the forge for one
+per entry would cost a request each. `unknown` is a value of its own: it never
+means open, and it never means closed, so a client that draws the state shows
+nothing for it rather than guessing.
+
+The dashboard draws a `closed` issue's pill, on a row and in the pop-up's
+Related band, with its text struck through and the word "closed" after it, so
+the state does not rest on the line alone. The accessible name says it too, as
+in `Closes #12, closed, opens the issue`. Pills for `open` and `unknown`
+look as they always did.
+
 ### What a pill points at
 
 Every entry in `closesIssues`, `refsIssues` and `mentionsIssues` can carry a
@@ -404,26 +418,53 @@ unauthenticated username-only listing carries no images, so it shows none.
 
 ## Long repository names
 
-On a one-line list the repository column grows with the list. It's 168px on
-pull request, Releases and Bots rows and 280px on issue rows while the list is
+On a one-line list the repository column grows with the list. It's 168px on pull
+request, Releases and Bots rows and 280px on issue rows while the list is
 narrow. On pull request, Releases and Bots rows the extra width goes to that
 column once the list is wider than 1438px (a 1600px window). Issue rows start
-wider, so theirs only grows past a list of about 1550px (a 1720px window).
-Both stop at 376px (23.5rem). That fits a repository name of 34 characters,
-owner included, beside the forge badge and the logo, so a 1920px window shows
-it whole. Rows with every column filled share one column width. A row that's
-missing its comment counts, its action or both can widen its repository column
-to fit the longest name in the list, up to the same cap, where there is room. A
-list with stacked pull requests makes the column 56px wider at every width, cap
-included, and takes that from the titles. A stacked row's indent comes out of
-that column, so even a row three steps deep shows as much of its repository
-name as a row in a list without stacks.
+wider, so theirs only grows past a list of about 1550px (a 1720px window). Both
+stop at 376px (23.5rem). That fits a repository name of 34 characters, owner
+included, beside the forge badge when several forges show, so a 1920px window
+shows it whole. Rows with every column filled share one column width. A row
+that's missing its comment counts, its action or both can widen its repository
+column to fit the longest name in the list, up to the same cap, where there is
+room. A list with stacked pull requests makes the column 56px wider at every
+width, cap included, and takes that from the titles. A stacked row's indent
+comes out of that column, so even a row three steps deep shows as much of its
+repository name as a row in a list without stacks.
 
 A repository name that is too long for its column is cut with an ellipsis. Hover
 it and the whole `owner/name` shows as hover text, the same as a cut pull
 request title. A name that fits has no hover text, since it would only repeat
 what the row already shows. Clicking the name opens the pull request, like a
 click anywhere else on the row.
+
+## Fields the filters have settled
+
+A row leaves out a field that the filters have already made the same on every
+row, so the list shows what differs. This holds on the Pull requests and Issues
+lists and for a group's heading. The Releases and Bots lists draw the same pull
+request row, so they follow it, but only the Pull requests and Issues lists have
+an end-to-end test.
+
+- **Forge pill:** shown while the rows drawn in the list come from more than one
+  forge. The list counts the forges of its own rows, not the forges the server
+  reports. With one forge in the rows, or the Forge filter on one forge, the rows
+  have no pill. It comes back when the filter is cleared. The Pull requests and
+  Issues lists count their own rows, so one can show the pill while the other
+  doesn't.
+- **Name of the repo:** left off when the repo filter has exactly one repo ticked,
+  and when the list is grouped by repo, since each heading already states it.
+  Several repos, or none, in a flat list, and every row shows it. The repo's
+  logo goes with the name.
+- **Author:** left off when the author filter has exactly one author ticked.
+  Several, or none, and every row shows it.
+
+The decision counts values and never names a forge, a repo or a person. A field
+left off is not lost: the filter that settled it still shows the pick (the
+ticked box in the repo or author list, the pressed Forge pill when there are
+several forges), and that is where a screen reader finds it. The columns keep
+their width for now, so rows stay aligned.
 
 ## Releases
 

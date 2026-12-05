@@ -330,3 +330,26 @@ func TestAutoMerge_StackedOnAnotherPullRequest_WaitsForTheParent(t *testing.T) {
 
 	assert.Empty(t, src.mergedPullRequests())
 }
+
+func TestAutoMerge_AMergedBottomCountsInItsStackOnceTheChildrenMoveToTheBase(t *testing.T) {
+	t.Parallel()
+	row := func(number int, base, head string) dashboard.PullRequest {
+		return amPR(func(pr *dashboard.PullRequest) {
+			pr.Number, pr.BaseBranch, pr.HeadBranch = number, base, head
+		})
+	}
+	store := armedStore(armedKey)
+	agg, src := autoMergeAggregator(t, store, row(1, "main", "a"), row(2, "a", "b"), row(3, "b", "c"))
+	agg.Refresh(t.Context())
+	require.Equal(t, []string{"alrayyes/a#1"}, src.mergedPullRequests())
+
+	src.result.PullRequests = []dashboard.PullRequest{row(2, "main", "b"), row(3, "b", "c")}
+	agg.Refresh(t.Context())
+
+	for _, pr := range agg.Get().PullRequests {
+		if pr.Number == 3 {
+			require.NotNil(t, pr.Stack)
+			assert.Equal(t, [2]int{1, 3}, [2]int{pr.Stack.Merged, pr.Stack.Total})
+		}
+	}
+}

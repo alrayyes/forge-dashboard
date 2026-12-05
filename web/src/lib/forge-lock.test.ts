@@ -200,16 +200,6 @@ describe('dependabotBlockedReason', () => {
       dependabotBlockedReason(row([block('merge', 'dependabot_unavailable')])),
     ).toBeUndefined();
   });
-
-  test('does not read the deprecated forge flag', () => {
-    expect(
-      dependabotBlockedReason(
-        row([{ action: 'dependabot_rebase' }], {
-          forges: [host({ dependabotCommandsBlocked: 'old' })],
-        }),
-      ),
-    ).toBeUndefined();
-  });
 });
 
 describe('dependabotBlockedForForge', () => {
@@ -275,16 +265,6 @@ describe('rerunBlockedLock', () => {
       forgeLockReason([host({ reachable: false })], 'github', { now: NOW })
         ?.code,
     ).toBe('forge_unreachable');
-  });
-
-  test('does not read the deprecated forge flag', () => {
-    expect(
-      rerunBlockedLock(
-        row([{ action: 'rerun_checks' }], {
-          forges: [host({ rerunChecksBlocked: 'old' })],
-        }),
-      ),
-    ).toBeNull();
   });
 });
 

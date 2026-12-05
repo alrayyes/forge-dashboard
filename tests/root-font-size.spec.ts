@@ -23,7 +23,7 @@ async function routeDashboard(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         pullRequests: [
           {
             forge: 'github',
@@ -38,6 +38,22 @@ async function routeDashboard(page: Page) {
             labels: [{ name: 'bug', color: 'd73a4a' }],
             createdAt: ago(0),
             updatedAt: ago(100),
+            mergeStatus: 'mergeable',
+          },
+          // A second forge keeps the forge pill on the rows (#5857).
+          {
+            forge: 'forgejo',
+            repo: 'alrayyes/app',
+            number: 2,
+            title: 'A row from the other forge',
+            url: 'https://example.test/alrayyes/app/pulls/2',
+            author: 'claude',
+            draft: false,
+            ci: 'success',
+            checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
+            labels: [],
+            createdAt: ago(0),
+            updatedAt: ago(200),
             mergeStatus: 'mergeable',
           },
         ],

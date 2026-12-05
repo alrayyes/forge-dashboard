@@ -126,6 +126,16 @@ test('the server app is named and offers nothing to remove', async () => {
   await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
 });
 
+test('with no app, and nothing to create one with, it says why and offers nothing', async () => {
+  server(status({ app: null, canSave: false }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/can't keep an app's secrets/))
+    .toBeVisible();
+  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+});
+
 const PEM =
   '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----';
 const field = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
@@ -164,14 +174,6 @@ test('with no app a form offers to enter the one the owner has', async () => {
     .element(field(screen, 'Client secret'))
     .toHaveAccessibleDescription(/only shows when you sign in/);
   await expect.element(button(screen, 'Save GitHub App')).toBeEnabled();
-});
-
-test('a server that cannot store secrets offers no form', async () => {
-  server(status({ app: null, canSave: false }));
-  const screen = await render(GitHubAppCard, {});
-
-  await expect.element(screen.getByText(/no encryption key/)).toBeVisible();
-  await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
 });
 
 test('an empty form marks each field, sends nothing and focuses the first', async () => {
@@ -416,7 +418,7 @@ test('a refused removal says so and the button comes back', async () => {
   await expect.element(button(screen, 'Reset to default')).toBeEnabled();
 });
 
-test('removing the last app leaves a confirmation and the form to enter another', async () => {
+test('removing the last app leaves a confirmation and the way to create another', async () => {
   server(status({ app: { ...app, fallback: null } }), {
     body: change(status({ app: null })),
   });
@@ -428,6 +430,9 @@ test('removing the last app leaves a confirmation and the form to enter another'
 
   await expect
     .element(screen.getByText('Removed the saved app.'))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('button', { name: 'Create a GitHub App' }))
     .toBeVisible();
   await expect.element(field(screen, 'App ID')).toBeVisible();
 });

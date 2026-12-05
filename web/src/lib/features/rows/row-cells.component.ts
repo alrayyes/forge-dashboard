@@ -69,18 +69,24 @@ function host(): HTMLElement {
   return el;
 }
 
-const drawTimes = (el: HTMLElement) =>
-  part(mount(AuthorAndTimes, { target: el, props: { ago, titleHover, item } }));
+const drawTimes = (el: HTMLElement, fields?: { author: boolean }) =>
+  part(
+    mount(AuthorAndTimes, {
+      target: el,
+      props: { ago, titleHover, item, fields },
+    }),
+  );
 
 const drawRepo = (
   el: HTMLElement,
   shown: { forge: string; repo: string },
   logo: string | undefined,
+  fields?: { forge: boolean; repo: boolean },
 ) =>
   part(
     mount(RepositoryCell, {
       target: el,
-      props: { titleHover, item: shown, logoUrl: logo },
+      props: { titleHover, item: shown, logoUrl: logo, fields },
     }),
   );
 
@@ -438,6 +444,7 @@ const closing = (number: number, over: Partial<ClosingIssue> = {}) => ({
   number,
   url: `https://example.com/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
+  state: 'unknown' as const,
   ...over,
 });
 const pull = (
@@ -1014,4 +1021,42 @@ test('the chips bring their own look, and go with their row', () => {
   el.remove();
   parts.prune();
   expect(el.querySelector('.attr-chip')).toBeNull();
+});
+
+// A field the filters have settled is left off the row (#5857).
+test('a settled author leaves the cell empty and both times in place', () => {
+  const el = host();
+  drawTimes(el, { author: false });
+
+  expect(el.querySelector('.author-name, .author-link')).toBeNull();
+  const author = el.querySelector('.author') as HTMLElement;
+  expect(author.textContent).toBe('');
+  expect(author.classList.contains('has-avatar')).toBe(false);
+  expect(el.textContent).toBe('Createdat 01Updatedat 02');
+});
+
+test('a settled forge and repo leave the repository cell empty', () => {
+  const el = host();
+  drawRepo(el, repo, logoUrl, { forge: false, repo: false });
+
+  const cell = el.querySelector('.repo') as HTMLElement;
+  expect(cell).not.toBeNull();
+  expect(cell.children).toHaveLength(0);
+  expect(el.querySelector('.forge-badge, .repo-logo, .repo-name')).toBeNull();
+});
+
+test('a settled forge alone leaves the logo and name', () => {
+  const el = host();
+  drawRepo(el, repo, logoUrl, { forge: false, repo: true });
+
+  expect(el.querySelector('.forge-badge')).toBeNull();
+  expect(el.querySelector('.repo-name')?.textContent).toBe(repo.repo);
+});
+
+test('a settled repo alone leaves the forge badge', () => {
+  const el = host();
+  drawRepo(el, repo, logoUrl, { forge: true, repo: false });
+
+  expect(el.querySelector('.forge-badge')).not.toBeNull();
+  expect(el.querySelector('.repo-name, .repo-logo')).toBeNull();
 });

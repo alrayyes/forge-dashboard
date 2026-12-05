@@ -57,7 +57,7 @@ type Fact struct {
 	Kind  FactKind `json:"kind"`
 	Forge Forge    `json:"forge"`
 	Repo  string   `json:"repo"`
-	// Number is the issue or pull request.
+	// Number is the issue or pull request, or the alert of an advisory fact.
 	Number int `json:"number,omitempty"`
 	// Branch is the branch pushed to, or the pattern of a branch rule.
 	Branch string `json:"branch,omitempty"`
@@ -67,7 +67,36 @@ type Fact struct {
 	// Previous is the commit a pushed branch pointed at before. It tells a push
 	// that arrives late from the newest one.
 	Previous string `json:"previous,omitempty"`
+	// Verdict is what a submitted review decided, empty for any other review
+	// event and for a review that only commented.
+	Verdict ReviewVerdict `json:"verdict,omitempty"`
+	// At is when the review, comment release, alert or branch rule this fact is about was written,
+	// published or updated, in Unix seconds, or 0 when the delivery doesn't say or the
+	// event is not the writing of one (an edit, a deletion).
+	At int64 `json:"at,omitempty"`
+	// Tag is the tag of a release just published as a full one: not a draft, a
+	// pre-release, an edit or a deletion.
+	Tag string `json:"tag,omitempty"`
+	// Severity is how serious an alert just opened is. It is empty for an alert
+	// that was closed, and for one whose severity is not one of the four.
+	Severity AdvisorySeverity `json:"severity,omitempty"`
+	// Rule is the name of the branch rule a fact states something of, kept apart
+	// from Branch because an edited rule names no branch there.
+	Rule string `json:"rule,omitempty"`
+	// UpToDate is whether that rule asks for a branch up to date with its base,
+	// empty when the delivery doesn't say or the rule's checks are not enforced.
+	UpToDate UpToDateRule `json:"upToDate,omitempty"`
 }
+
+// ReviewVerdict is what a review decided, in no forge's words.
+type ReviewVerdict string
+
+const (
+	// VerdictApproved is a review that approved the pull request.
+	VerdictApproved ReviewVerdict = "approved"
+	// VerdictChangesRequested is a review that asked for changes.
+	VerdictChangesRequested ReviewVerdict = "changesRequested"
+)
 
 // ItemKindRow says which kind of row an Item names.
 type ItemKindRow string
@@ -129,11 +158,15 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	matched := len(reached) > 0
 
 	b.notePush(c, at)
+	b.noteConversation(c, at)
+	b.noteRelease(c, at)
+	b.noteAdvisory(c, at)
+	b.noteRule(c, at)
 
 	var eff effects
 	switch f.Kind {
 	case FactPullRequestMerged, FactPullRequestClosed:
-		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, seq: c.seq}, at)
+		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, merged: f.Kind == FactPullRequestMerged, seq: c.seq}, at)
 		// It is gone, so there is nothing of it left to fetch.
 		reached = slices.DeleteFunc(reached, func(i Item) bool {
 			return i == Item{ItemPullRequest, f.Repo, f.Number}

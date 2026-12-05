@@ -17,6 +17,7 @@ const read = (p: string) => readFileSync(path.join(root, p), 'utf8');
 type Job = {
   name?: string;
   glob?: string | string[];
+  exclude?: string | string[];
   jobs?: Job[];
   group?: { jobs: Job[] };
 };
@@ -35,8 +36,13 @@ function globsOf(name: string): Bun.Glob[] {
   if (!job?.glob) throw new Error(`job ${name} has no glob`);
   return [job.glob].flat().map((g) => new Bun.Glob(g));
 }
-const matches = (name: string, file: string) =>
-  globsOf(name).some((g) => g.match(file));
+const matches = (name: string, file: string) => {
+  const job = jobs.find((j) => j.name === name);
+  const excluded = [job?.exclude ?? []]
+    .flat(2)
+    .some((g) => new Bun.Glob(g).match(file));
+  return !excluded && globsOf(name).some((g) => g.match(file));
+};
 
 // A source ending in / is a directory: any file in it must match.
 const probe = (p: string) => (p.endsWith('/') ? `${p}probe.file` : p);
@@ -363,4 +369,227 @@ test('test and docker-build run for every tracked file under cmd/ and internal/'
     const missed = files.filter((f) => !matches(name, f));
     expect({ name, missed }).toEqual({ name, missed: [] });
   }
+});
+
+// A push of design screenshots changes nothing a lint or a test reads, so it
+// should not queue behind the whole tree. A job with no glob runs on every
+// push, so every job needs one, and none may match an image there.
+test('every pre-push job has a glob', () => {
+  const bare = jobs.filter((j) => !j.glob).map((j) => j.name);
+  expect(bare).toEqual([]);
+});
+
+test('a push of only design images runs no job', () => {
+  const images = [
+    'docs/design/1315-nav-counts/nav-counts-full.png',
+    'docs/design/x/y.jpg',
+  ];
+  for (const f of images) {
+    const ran = jobs.filter((j) => matches(j.name ?? '', f)).map((j) => j.name);
+    expect({ f, ran }).toEqual({ f, ran: [] });
+  }
+});
+
+test('no job runs for a tracked image under docs/design', () => {
+  const files = tracked.filter(
+    (f) =>
+      f.startsWith('docs/design/') &&
+      /\.(png|jpe?g|webp|gif)$/.test(f) &&
+      existsSync(path.join(root, f)),
+  );
+  expect(files.length).toBeGreaterThan(0);
+  for (const f of files) {
+    const ran = jobs.filter((j) => matches(j.name ?? '', f)).map((j) => j.name);
+    expect({ f, ran }).toEqual({ f, ran: [] });
+  }
+});
+
+test('a Markdown push runs the Markdown jobs', () => {
+  for (const f of ['README.md', 'docs/running.md', 'docs/adr/0001-x.md'])
+    for (const name of [
+      'prettier',
+      'markdownlint',
+      'vale',
+      'doc ticket refs',
+      'doc links',
+      'mechanics',
+    ])
+      expect({ name, f, hit: matches(name, f) }).toEqual({
+        name,
+        f,
+        hit: true,
+      });
+});
+
+// Jobs that once had no glob and ran on every push. A change to a file they
+// read keeps them running.
+const formerlyBare: Record<string, string[]> = {
+  prettier: [
+    '.editorconfig',
+    '.gitignore',
+    'README.md',
+    'docs/running.md',
+    'lefthook.yml',
+    '.github/workflows/ci.yml',
+    'web/src/App.svelte',
+    '.prettierrc.json',
+    '.prettierignore',
+    'package.json',
+    'bun.lock',
+  ],
+  markdownlint: [
+    'README.md',
+    'docs/running.md',
+    '.markdownlint-cli2.yaml',
+    'package.json',
+    'bun.lock',
+  ],
+  'doc ticket refs': [
+    'docs/api/llms.txt',
+    'README.md',
+    'docs/running.md',
+    'scripts/check-doc-ticket-refs.ts',
+  ],
+  'doc links': [
+    'LICENSE',
+    'docs/e2e-audit/classify.py',
+    'docs/e2e-audit/lower-annotations.json',
+    'docs/e2e-audit/spec-classes.csv',
+    'README.md',
+    'docs/running.md',
+    'scripts/check-doc-links.ts',
+    'docs/screenshots/a.png',
+  ],
+  'sort-package-json': ['package.json', 'web/package.json', 'bun.lock'],
+  unit: [
+    '.markdownlint-cli2.yaml',
+    '.prettierrc.json',
+    '.vale.ini',
+    '.goreleaser.yml',
+    '.hadolint.yaml',
+    '.gitleaks.toml',
+    '.commitlintrc.json',
+    'release-please-config.json',
+    'lighthouserc.json',
+    'codecov.yml',
+    '.editorconfig',
+    '.gitignore',
+    'openspec/config.yaml',
+    'openspec/specs/a/spec.md',
+    'docs/api/llms.txt',
+    'docs/api/index.html',
+    'web/src/lib/a.ts',
+    'scripts/a.test.ts',
+    'tests/a.spec.ts',
+    'lefthook.yml',
+    'Dockerfile',
+    'package.json',
+    'web/package.json',
+    'bun.lock',
+    'README.md',
+    'docs/e2e-audit.md',
+    'docs/e2e-audit/spec-classes.csv',
+    '.github/workflows/ci.yml',
+    'internal/api/server.go',
+    'api/openapi.yaml',
+  ],
+  vale: [
+    'README.md',
+    'docs/running.md',
+    '.vale.ini',
+    'styles/House/accept.txt',
+    'scripts/vale.sh',
+    'scripts/lint-prose.sh',
+    'scripts/hook-docker.sh',
+    '.github/vale/Dockerfile',
+  ],
+  redocly: [
+    'api/openapi.yaml',
+    'redocly.yaml',
+    '.redocly.lint-ignore.yaml',
+    'package.json',
+    'bun.lock',
+  ],
+  biome: [
+    'web/src/lib/a.ts',
+    'scripts/a.ts',
+    'tests/a.spec.ts',
+    'package.json',
+    'web/package.json',
+    'biome.json',
+    'web/src/app.css',
+    'eslint.config.mjs',
+    'playwright.config.ts',
+    'bun.lock',
+    '.editorconfig',
+    '.gitignore',
+  ],
+  'import layers': [
+    'web/src/lib/a.ts',
+    'web/src/routes/+page.svelte',
+    'eslint.config.mjs',
+    'package.json',
+    'bun.lock',
+  ],
+  'forge names': [
+    'web/src/lib/a.ts',
+    'scripts/check-forge-names.ts',
+    'scripts/forge-names-baseline.json',
+  ],
+  'svelte-check': [
+    'web/src/lib/a.ts',
+    'web/src/routes/+page.svelte',
+    'web/package.json',
+    'api/openapi.yaml',
+    'package.json',
+    'bun.lock',
+  ],
+  'tests-types': [
+    'tests/a.spec.ts',
+    'scripts/a.ts',
+    'playwright.config.ts',
+    'tsconfig.json',
+    'web/src/lib/a.ts',
+    'api/openapi.yaml',
+    'package.json',
+    'bun.lock',
+  ],
+};
+for (const [name, files] of Object.entries(formerlyBare)) {
+  test(`${name} runs for the files it reads`, () => {
+    for (const f of files)
+      expect({ name, f, hit: matches(name, f) }).toEqual({
+        name,
+        f,
+        hit: true,
+      });
+  });
+}
+
+// Unit tests read repo files by name. Each one named with read('...') has to
+// be an input, or a change to it skips the test that checks it.
+test('unit runs for every file a unit test reads by name', () => {
+  const named = new Set<string>();
+  for (const rel of tracked.filter((f) => /\.test\.ts$/.test(f))) {
+    if (!/^(scripts|web\/src)\//.test(rel) || !existsSync(path.join(root, rel)))
+      continue;
+    for (const m of read(rel).matchAll(/\bread\('([^'$`]+)'\)/g))
+      if (existsSync(path.join(root, m[1]))) named.add(m[1]);
+  }
+  expect(named.size).toBeGreaterThan(3);
+  for (const f of named)
+    expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: true });
+});
+
+// What a push of images must not wake: a catch-all glob is only honest with
+// the media carved out.
+test('unit skips images under docs, and doc links still sees screenshots', () => {
+  for (const f of [
+    'docs/design/a.png',
+    'docs/design/github-app-setup/b.jpg',
+    'docs/ui-audit-2026-11/stitch/c.webp',
+    'docs/screenshots/d.png',
+  ])
+    expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
+  expect(matches('doc links', 'docs/screenshots/d.png')).toBe(true);
 });

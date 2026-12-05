@@ -19,10 +19,15 @@ type CachedRepo struct {
 type SnapshotCache interface {
 	// LoadSnapshotRepos returns every repo stored for forge under credential.
 	LoadSnapshotRepos(ctx context.Context, forge Forge, credential string) ([]CachedRepo, error)
+	// LoadSnapshotRead returns when forge was last read in full under
+	// credential, the zero time when it never was.
+	LoadSnapshotRead(ctx context.Context, forge Forge, credential string) (time.Time, error)
 	// SaveSnapshotChanges writes the repos in changed (replacing any stored row
 	// of the same name) and deletes the ones named in removed, leaving every
-	// other row stored for forge under credential as it is.
-	SaveSnapshotChanges(ctx context.Context, forge Forge, credential string, changed []CachedRepo, removed []string) error
+	// other row stored for forge under credential as it is. It also stores
+	// readAt as when the forge was last read in full, even with nothing to
+	// change, so a quiet account does not look as old as its last change.
+	SaveSnapshotChanges(ctx context.Context, forge Forge, credential string, changed []CachedRepo, removed []string, readAt time.Time) error
 }
 
 // SeenRecord is when a webhook delivery of one event class last arrived for a repo.

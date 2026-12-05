@@ -660,7 +660,6 @@
             : undefined,
           imageSource: imageSourceFor(
             current.forge,
-            repoUrlOf(current.url),
             isReleaseTarget(current)
               ? { fullName: current.repo, tag: current.tag }
               : { fullName: current.repo, number: current.number, comment },

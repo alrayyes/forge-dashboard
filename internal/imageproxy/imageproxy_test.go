@@ -506,3 +506,23 @@ func TestFetchMax_RefusesAnImageOverTheGivenLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, img.Data, len(big))
 }
+
+// An image on the right host but the wrong scheme is routine, so it has its
+// own error for the caller to log quietly. User info on the same host is not.
+func TestFetch_AWrongSchemeOnAListedHostIsNamed(t *testing.T) {
+	t.Parallel()
+	s := serve(t, png)
+	p := instance(s, "")
+	host := s.Listener.Addr().String()
+
+	_, err := p.Fetch(t.Context(), "https://"+host+"/a.png")
+	require.ErrorIs(t, err, imageproxy.ErrSchemeMismatch)
+	require.ErrorIs(t, err, imageproxy.ErrHostNotAllowed)
+
+	_, err = p.Fetch(t.Context(), "https://user:pw@"+host+"/a.png")
+	require.ErrorIs(t, err, imageproxy.ErrHostNotAllowed)
+	require.NotErrorIs(t, err, imageproxy.ErrSchemeMismatch)
+
+	_, err = p.Fetch(t.Context(), "https://evil.example/a.png")
+	assert.NotErrorIs(t, err, imageproxy.ErrSchemeMismatch, "an unlisted host is its own case")
+}

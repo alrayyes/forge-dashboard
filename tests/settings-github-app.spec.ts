@@ -144,6 +144,22 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
   ).toBeFocused();
 });
 
+// The card is mounted by the GitHub sign-in, which the page shows once the
+// settings are read. With them unreadable there is no GitHub part to Settings
+// at all, so no app card and no read of the app either.
+test('the app card waits for the settings to be read', async ({ page }) => {
+  const methods = await answerApp(page, status({}));
+  await page.route(
+    (url) => url.pathname === '/api/v1/settings',
+    (route) => route.fulfill({ status: 500, json: { error: 'unreadable' } }),
+  );
+  await page.goto('/settings.html#connections');
+
+  await expect(page.getByRole('heading', { name: 'GitHub' })).toBeVisible();
+  await expect(page.locator('.github-app')).toHaveCount(0);
+  expect(methods).toEqual([]);
+});
+
 for (const [width, scheme] of [
   [390, 'light'],
   [1280, 'dark'],

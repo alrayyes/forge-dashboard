@@ -5,11 +5,13 @@ sign you in with GitHub and keep its installations current. This page takes you
 from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
-You make the App on GitHub and give its identity to the server in environment
-variables. The dashboard doesn't create the App for you, so every step below
-that touches the App happens on GitHub or in the server's environment. An App
-you already have can instead be entered under **Settings, Connections** (see
-[Enter an app you already have](#enter-an-app-you-already-have)).
+You can make the App on GitHub and give its identity to the server in
+environment variables, which is the path this page walks through. The dashboard
+can also create the App itself with GitHub's manifest flow (see
+[Creating the App from the board](#creating-the-app-from-the-board)), and save
+an App you already have, from Settings or through the API (see
+[Saving an app you already have](#saving-an-app-you-already-have) and
+[Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings)).
 
 ## Before you start
 
@@ -162,6 +164,9 @@ the dashboard isn't told when someone removes or suspends an installation on
 GitHub. See [Keeping the list current](configuration.md#github-account-sign-in)
 for what that looks like and how to clear it.
 
+An App created from the board can have its webhook set up for you: see
+[Creating the App from the board](#creating-the-app-from-the-board).
+
 An App webhook that already reaches the dashboard with the matching secret keeps
 working. GitHub sends the `installation` and `installation_repositories` events
 to every App with an active webhook, so there is nothing to subscribe to.
@@ -206,10 +211,18 @@ confirmed it. With no app in use before, there is nothing to revoke it as, so
 the sign-in is removed without a revocation. Removing a saved app that can't be
 opened with the current `ENCRYPTION_KEY` also forgets its sign-in, even when
 the server's app has the same ID. The app and what it granted are removed in
-one step, so a failed removal (a 500 asking you to try again) leaves both in
-place and can be repeated. Changing only the secrets or the private key of
-the same app keeps the sign-in and the installations. Environment variables
-are still read only when the board starts.
+one step, but a 500 means the change may already be applied: the app and its
+grants can be gone while a later step, such as rebuilding the sources, failed.
+Send the same request again. A repeat is safe, but it may report
+`signInRemoved: false` and `revoked: null`, since the first attempt already
+removed the sign-in. Two cases answer `revoked: false` on the repeat, which
+errs on the cautious side: a revocation that succeeded before the store
+failed is tried again with a token GitHub no longer knows, and for a saved
+app that can't be opened the revocation runs as the server's own app, which
+GitHub likely refuses. Check the grant on GitHub then. Changing only the
+secrets or the private key of the same app keeps the sign-in and the
+installations. Environment variables are still read only when the board
+starts.
 
 **Settings, Connections** names the app in effect at the top of the GitHub card,
 says whether it was saved there or comes from the server's configuration, and
@@ -221,27 +234,6 @@ sign-in was removed with the app and, if so, whether GitHub confirmed it
 revoked the access, so you know to revoke it in your GitHub settings when it
 didn't. When the server answers with an error, the card says to try again,
 and a retry is safe.
-
-### Enter an app you already have
-
-With no app in effect, the GitHub card shows **Use a GitHub App you already
-have**. Enter the **App ID**, the **Client ID** (not the App ID), the **Client
-secret** and the **Private key** (the whole text of the `.pem` file), then
-choose **Save GitHub App**. The form calls `PUT`, which is described in
-[Saving an app you already have](#saving-an-app-you-already-have), and the app
-is in effect at once. The secrets are write-only: the form clears once the app
-is saved, and nothing shows them again.
-
-- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
-  secrets couldn't be stored.
-- A key that isn't this App ID's, or a Client ID that isn't the app's, is
-  marked beside that field. Nothing is saved.
-- GitHub can't check the client secret, so the form says a wrong one only shows
-  when you sign in.
-- If GitHub can't be reached, nothing is saved. Try again.
-- If the board answers with an error, the app may already be saved and in
-  effect. Check the app the card shows, and save again if it isn't there: a
-  repeat is safe.
 
 ### At start-up
 
@@ -290,6 +282,108 @@ A 500 means the change may already be applied: the app can be saved and in
 effect while a later step failed. Read `GET` to see, and send the same request
 again. A repeat is safe, but it may report `signInRemoved: false` and
 `revoked: null`, since the first attempt already removed the sign-in.
+
+### Enter an app you already have in Settings
+
+With no app in effect, the GitHub card shows **Use a GitHub App you already
+have**, under **Create a GitHub App**. Enter the **App ID**, the **Client ID**
+(not the App ID), the **Client secret** and the **Private key** (the whole text
+of the `.pem` file), then choose **Save GitHub App**. The form calls `PUT`,
+described in [Saving an app you already have](#saving-an-app-you-already-have),
+and the app is in effect at once. The secrets are write-only: the form clears
+once the app is saved, and nothing shows them again.
+
+- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
+  secrets couldn't be stored.
+- A key that isn't this App ID's, or a Client ID that isn't the app's, is
+  marked beside that field. Nothing is saved.
+- GitHub can't check the client secret, so the form says a wrong one only shows
+  when you sign in.
+- If GitHub can't be reached, nothing is saved. Try again.
+- If the board answers with an error, the app may already be saved and in
+  effect. Check the app the card shows, and save again if it isn't there: a
+  repeat is safe.
+
+### Creating the App from the board
+
+GitHub can build an App from a manifest, a JSON description of the App, so you
+don't fill in the form above. This follows
+[GitHub's manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest).
+It needs `ENCRYPTION_KEY` and `RP_ORIGIN`, and a browser session like the other
+routes.
+
+In Settings, **Connections**, with no app in effect, the GitHub App section
+offers **Create a GitHub App**. Choose **My account** or **An organization**
+(then give its name), decide on instant updates (on only when GitHub can reach
+the board, and the page says why when not), and press the button. The page
+sends your choices to the route below, then leaves for GitHub in the same tab.
+Confirm the name there and press **Create GitHub App** within one hour. If you
+come back with an error, the section says what happened:
+
+| Error                 | What it means                                     | What to do                                   |
+| --------------------- | ------------------------------------------------- | -------------------------------------------- |
+| `app_creation_failed` | GitHub did not create the app. Nothing was saved. | Start again.                                 |
+| `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
+| `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
+
+An unknown, used or expired state cannot say where it came from, so
+`app_invalid_state` lands on the setup page, not on Settings. Start again from
+Settings, **Create a GitHub App**.
+
+`webhook=not_set` on the way back means the app is saved without its webhook, so
+instant updates are off. Nothing else is affected. No secret passes through the
+page: the manifest holds addresses and permissions only.
+
+1. `POST /api/v1/connections/github/app/manifest` takes `webhook` (whether the
+   App gets a webhook), and optionally `owner` (an organization's login; left
+   out, the App belongs to your account) and `returnTo` (`setup` or
+   `settings`). The answer holds `postUrl`, `manifest` and `expiresAt`.
+2. The page posts a form to `postUrl` with one field named `manifest`, holding
+   the manifest as JSON text. GitHub asks you to confirm the name and
+   creates the App.
+3. GitHub sends the browser to
+   `<origin>/api/v1/connections/github/app/created` with a temporary `code` and
+   the `state`. The board exchanges the code for the App
+   (`POST /app-manifests/{code}/conversions`), stores it encrypted, applies it
+   at once like any saved app, and returns you to the page you started from.
+
+Every address in the manifest comes from `RP_ORIGIN`, never from the request's
+`Host` header. The manifest asks for the permissions in the
+[table above](#permissions), keeps the App private, turns on the Setup URL's
+**Redirect on update**, and requests no events.
+
+The `state` is random, works once, belongs to the session that started it and
+expires after an hour, the life of GitHub's code. A state that is unknown,
+used, expired or from another session changes nothing and sends you to the
+setup page with `error=app_invalid_state`; start again. If GitHub refuses the
+code, nothing is stored and the redirect carries `error=app_creation_failed`,
+with `forge=github` when you started from Settings. Cancelling on GitHub never
+reaches the board, so nothing is stored either. The code, the client secret, the
+private key and the webhook secret are not logged or put in any redirect or
+response.
+
+If saving fails after GitHub created the App (`error=app_save_failed`), the App
+exists on GitHub but the board holds nothing. The code works once, so delete
+that App under its GitHub settings and start again.
+
+These codes belong to creating an App. Signing in and installing use
+`invalid_state` and `save_failed`, so the two never share a code.
+
+`error=apply_failed` is the other way round: the App is saved, and it may
+already be in effect. Don't delete it. Check the App's status in Settings, and
+if it isn't in use, save it again from there or restart the board.
+
+If your session ends partway, GitHub's redirect lands on a sign-in and the
+board stores nothing. Sign in and start again.
+
+The webhook is on only when you ask for it and `RP_ORIGIN` is an address
+GitHub can reach: not localhost, a loop back, private or link-local address, or
+a name with no dot. The board doesn't check the scheme. Then the manifest
+points it at the board's own webhook address, and after creating the App the
+board sets the same secret the other webhooks use (`PATCH /app/hook/config`,
+signed as the App), so its deliveries verify. If that step fails the App
+is still saved and in effect, and the redirect adds `webhook=not_set`: set
+the webhook under the App's settings, or leave it off.
 
 ### If the saved app can't be opened
 

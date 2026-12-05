@@ -663,3 +663,130 @@ func TestAggregator_AReplacedFlightsLateReadStillKeepsTheHold(t *testing.T) {
 	agg.foldLate(t.Context(), f, sourceResult{})
 	assert.Empty(t, agg.openReads.oldest(agg.forges()))
 }
+
+func stackRow(n int, base, head string) PullRequest {
+	return PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: n, BaseBranch: base, HeadBranch: head}
+}
+
+func TestApply_AMergedStackMemberStaysCountedAfterTheChildrenRetarget(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	AnnotateStacks(b.snap.PullRequests)
+
+	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
+
+	var got *StackPosition
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			got = pr.Stack
+		}
+	}
+	require.NotNil(t, got)
+	assert.Equal(t, [2]int{1, 3}, [2]int{got.Merged, got.Total})
+}
+
+func TestApply_AClosedStackMemberIsNotCountedAsMerged(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	AnnotateStacks(b.snap.PullRequests)
+
+	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			require.NotNil(t, pr.Stack)
+			assert.Zero(t, pr.Stack.Merged)
+		}
+	}
+}
+
+// stackAfterBottomLeaves is the stack of the top pull request once the bottom
+// one has gone by fact and the children have moved to the base.
+func stackAfterBottomLeaves(t *testing.T, kind FactKind) *StackPosition {
+	t.Helper()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+
+	b, _ = apply(b, factArrived{fact: Fact{Kind: kind, Forge: ForgeGitHub, Repo: "o/a", Number: 1}, seq: 1}, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 2, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			return pr.Stack
+		}
+	}
+	t.Fatal("pull request 3 is gone")
+
+	return nil
+}
+
+func TestApply_AMergedFactCountsInTheStackAndAClosedOneDoesNot(t *testing.T) {
+	t.Parallel()
+
+	merged := stackAfterBottomLeaves(t, FactPullRequestMerged)
+	closed := stackAfterBottomLeaves(t, FactPullRequestClosed)
+
+	require.NotNil(t, merged)
+	require.NotNil(t, closed)
+	assert.Equal(t, [2]int{1, 3}, [2]int{merged.Merged, merged.Total})
+	assert.Zero(t, closed.Merged)
+}
+
+func TestApply_ARemovalOfTheSamePullRequestTwiceCountsOnce(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	merge := removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}
+
+	b, _ = apply(b, merge, applyNow)
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b, _ = apply(b, merge, applyNow)
+	b, _ = apply(b, repoRead{
+		forge: ForgeGitHub, seq: 1, fullName: "o/a", branchOK: true,
+		pullRequests: []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")},
+	}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			assert.Equal(t, 1, pr.Stack.Merged)
+		}
+	}
+}
+
+func TestApply_AFullReadKeepsTheMergedCountOfRowsAPollKeepsOnTheBoard(t *testing.T) {
+	t.Parallel()
+	b := applyBoard()
+	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}, applyNow)
+	b.snap.PullRequests = []PullRequest{stackRow(2, "main", "b"), stackRow(3, "b", "c")}
+	for _, n := range []int{2, 3} {
+		b.polled[pullRequestKey(ForgeGitHub, "o/a", n)] = pollAnswer{repo: repoKey{ForgeGitHub, "o/a"}, seq: 99}
+	}
+
+	b, _ = apply(b, fullRead{seq: 5, forges: []forgeRead{readOfAll()}}, applyNow)
+
+	for _, pr := range b.snap.PullRequests {
+		if pr.Number == 3 {
+			require.NotNil(t, pr.Stack)
+			assert.Equal(t, 1, pr.Stack.Merged)
+		}
+	}
+	assert.False(t, b.stacks.Empty(), "what is remembered survives the read")
+}

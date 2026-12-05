@@ -27,10 +27,18 @@ func TestWebhookChange(t *testing.T) {
 	change := func(facts ...dashboard.Fact) dashboard.RepoChange {
 		return dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main", Facts: facts}
 	}
+	published := fact(dashboard.FactRelease, "", "")
+	published.Tag = "v2"
 	draft := change(fact(dashboard.FactRelease, "", ""))
 	draft.UnlistedTag = "v2"
 	fork := change(fact(dashboard.FactCheck, "", sha))
 	fork.Unfiltered = true
+	ruled := func(branch, rule string) dashboard.RepoChange {
+		f := fact(dashboard.FactBranchRule, branch, "")
+		f.Rule = rule
+
+		return change(f)
+	}
 	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
 	run := func(status, conclusion, head string) string {
@@ -47,14 +55,14 @@ func TestWebhookChange(t *testing.T) {
 		"push of a new branch":   {`{"ref":"refs/heads/new","before":"` + zero + `","after":"2",` + repo + `}`, change(pushed("new", "2", ""))},
 		"push deleting a branch": {`{"ref":"refs/heads/old","before":"1","after":"` + zero + `",` + repo + `}`, change(pushed("old", "", "1"))},
 		"push of a tag":          {`{"ref":"refs/tags/v1","before":"1","after":"2",` + repo + `}`, change()},
-		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(fact(dashboard.FactRelease, "", ""))},
+		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(published)},
 		"draft release":          {`{"action":"edited","release":{"tag_name":"v2","draft":true},` + repo + `}`, draft},
 		"pre-release":            {`{"action":"published","release":{"tag_name":"v2","prerelease":true},` + repo + `}`, draft},
-		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(fact(dashboard.FactAdvisory, "", ""))},
+		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(dashboard.Fact{Kind: dashboard.FactAdvisory, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1})},
 		"advisory assigned":      {`{"action":"assignees_changed","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change()},
-		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "main", ""))},
+		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, ruled("main", "main")},
 		// GitHub doesn't say what an edited rule covered before, so none is named.
-		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "", ""))},
+		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, ruled("", "scratch")},
 		"repository renamed":     {`{"action":"renamed","changes":{},"sender":{},"organization":{},"installation":{},"enterprise":{},` + repo + `}`, relisted},
 		"repository transferred": {`{"action":"transferred",` + repo + `}`, relisted},
 		"repository archived":    {`{"action":"archived",` + repo + `}`, relisted},

@@ -549,6 +549,13 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/up_to_date_rule.go`      | 1     | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                                  | No, Forgejo sends no ETag         |
 | `internal/forgejo/pending_checks.go`       | 1     | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                                                                                                                                                                      | No, Forgejo sends no ETag         |
 
+Creating a GitHub App from GitHub's manifest flow makes two calls that are not
+reads and so are not in the table: the exchange of the temporary code
+(`POST /app-manifests/{code}/conversions`, sent with no credentials) and, when
+the webhook was chosen, setting its address and secret (`PATCH
+/app/hook/config`, signed as the new app). Each runs once per app created, on
+the owner's action (`internal/github/app_manifest.go`), and neither is cached.
+
 The rule that a branch must be current before it merges (GitHub's `strict`
 branch protection setting, Forgejo's "Block merge if the pull request is
 outdated") is read only for a branch that has a behind pull request, and kept
@@ -686,8 +693,7 @@ A few things to know when you read the numbers:
   `forges` on `GET /api/v1/dashboard`. Each entry has a `rateLimits` list (one
   item per budget, `graphql` or `rest`); the GraphQL item has a `pollCost`,
   either `known` with `points` or `unknown`, which is not zero. The older
-  `rateLimitGraphQL` and `rateLimitREST` fields stay, deprecated; the web
-  pages no longer read them.
+  `rateLimitGraphQL` and `rateLimitREST` fields are gone.
 
 ## Baseline: what each kind of refresh costs today
 

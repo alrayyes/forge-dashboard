@@ -568,6 +568,13 @@ func (s *Service) MarkSettled(forge Forge, repo string, number int) {
 	}
 }
 
+// MarkMerged delegates to the Aggregator, see Aggregator.MarkMerged.
+func (s *Service) MarkMerged(forge Forge, repo string, number int) {
+	if agg := s.aggregator(); agg != nil {
+		agg.MarkMerged(forge, repo, number)
+	}
+}
+
 // Report delegates to the Aggregator, see Aggregator.Report. With none running
 // there is no board to apply it to, so it names nothing to fetch.
 func (s *Service) Report(f Fact) []Item {

@@ -53,7 +53,7 @@
     dismissPillTip(e.currentTarget.parentElement!, e);
 </script>
 
-{#snippet words()}{#if pill.word}<span class="linked-pr-relation">
+{#snippet inner()}{#if pill.word}<span class="linked-pr-relation">
       {pill.word}
     </span>{/if}{pill.text}{#if pill.repoRef}<span class="linked-pr-ref">
       <span class="linked-pr-repo" title={pill.repoRef.repo}>
@@ -62,6 +62,14 @@
     </span>{pill.tail}{/if}{#if pill.merged}<span class="linked-pr-merged">
       {pill.merged}
     </span>{/if}{/snippet}
+
+<!-- A closed issue's text is struck through and the word says why, so the
+     state is not carried by the line alone. -->
+{#snippet words()}{#if pill.closed}<span class="linked-pr-struck">
+      {@render inner()}
+    </span>{" "}<span class="linked-pr-closed">
+      {pill.closed}
+    </span>{:else}{@render inner()}{/if}{/snippet}
 
 <!-- The pipeline goes after the text, with a space. -->
 {#snippet ci()}{#if badge}{#key badge}{" "}<CiPill

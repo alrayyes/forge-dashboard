@@ -1,5 +1,144 @@
 # Changelog
 
+## [13.10.0](https://github.com/alrayyes/forge-dashboard/compare/v13.9.0...v13.10.0) (2026-12-05)
+
+
+### Features
+
+* **api:** send each forge's short label with its capabilities ([#5939](https://github.com/alrayyes/forge-dashboard/issues/5939)) ([d220a77](https://github.com/alrayyes/forge-dashboard/commit/d220a7750fb12a0e528a5093a53ac6630fd44bf1))
+
+
+### Bug Fixes
+
+* **api:** log refused images quietly and let the browser cache the refusal ([#5940](https://github.com/alrayyes/forge-dashboard/issues/5940)) ([80c0fee](https://github.com/alrayyes/forge-dashboard/commit/80c0fee3a580632d84ec4f1a9d871c162bbafedc)), closes [#5934](https://github.com/alrayyes/forge-dashboard/issues/5934)
+
+## [13.9.0](https://github.com/alrayyes/forge-dashboard/compare/v13.8.0...v13.9.0) (2026-12-05)
+
+
+### Features
+
+* **dashboard:** compare a branch rule's up-to-date requirement with the next read ([#5927](https://github.com/alrayyes/forge-dashboard/issues/5927)) ([dc194e9](https://github.com/alrayyes/forge-dashboard/commit/dc194e9f07e4c881df81f361983494b17a591759))
+
+## [13.8.0](https://github.com/alrayyes/forge-dashboard/compare/v13.7.0...v13.8.0) (2026-12-05)
+
+
+### Features
+
+* **dashboard:** compare a Dependabot alert's severity with the next read ([#5924](https://github.com/alrayyes/forge-dashboard/issues/5924)) ([9ab03c3](https://github.com/alrayyes/forge-dashboard/commit/9ab03c3ce85ae08c4fa23aaea10604cfebffc8e4))
+
+
+### Bug Fixes
+
+* **dashboard:** age a restarted forge from its last full read, and log slow first reads ([#5919](https://github.com/alrayyes/forge-dashboard/issues/5919)) ([eaaa09e](https://github.com/alrayyes/forge-dashboard/commit/eaaa09e6bf0241d5ebb32a9aeb8433e21fe1e434))
+
+## [13.7.0](https://github.com/alrayyes/forge-dashboard/compare/v13.6.0...v13.7.0) (2026-12-05)
+
+
+### Features
+
+* **api:** say what a stack is as a whole and how many of it merged ([#5913](https://github.com/alrayyes/forge-dashboard/issues/5913)) ([71c303e](https://github.com/alrayyes/forge-dashboard/commit/71c303e4f84ac1f5a20b08d409e1873dfc0a917d))
+
+
+### Bug Fixes
+
+* **web:** word the restart notice as the app starting, not the forges failing ([#5918](https://github.com/alrayyes/forge-dashboard/issues/5918)) ([eb5e13d](https://github.com/alrayyes/forge-dashboard/commit/eb5e13d2b6900b6e8d8419d2baa111e5dcff0263))
+
+## [13.6.0](https://github.com/alrayyes/forge-dashboard/compare/v13.5.0...v13.6.0) (2026-12-05)
+
+
+### Features
+
+* **web:** leave a field off the rows when the filters have settled it ([#5880](https://github.com/alrayyes/forge-dashboard/issues/5880)) ([2cbea8b](https://github.com/alrayyes/forge-dashboard/commit/2cbea8b92a8ed6ef20902439c6cc4598158a4229))
+
+## [13.5.0](https://github.com/alrayyes/forge-dashboard/compare/v13.4.0...v13.5.0) (2026-12-05)
+
+
+### Features
+
+* compare a published release's tag with the next read ([#5884](https://github.com/alrayyes/forge-dashboard/issues/5884)) ([ef955a7](https://github.com/alrayyes/forge-dashboard/commit/ef955a7d79a6365998bdf3c8585d52511f813a8d))
+
+## [13.4.0](https://github.com/alrayyes/forge-dashboard/compare/v13.3.4...v13.4.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** create the GitHub App from Settings with the manifest flow ([#5904](https://github.com/alrayyes/forge-dashboard/issues/5904)) ([5cc5545](https://github.com/alrayyes/forge-dashboard/commit/5cc5545acc6a715f9d8c6fd30fe5b00f31eed75a))
+
+## [13.3.4](https://github.com/alrayyes/forge-dashboard/compare/v13.3.3...v13.3.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** grade an unlisted check state as unknown, keep sub-second finish time ([#5889](https://github.com/alrayyes/forge-dashboard/issues/5889)) ([1b115d8](https://github.com/alrayyes/forge-dashboard/commit/1b115d87995f231abfd1de20e9d97fed46c8d300)), closes [#5715](https://github.com/alrayyes/forge-dashboard/issues/5715)
+
+## [13.3.3](https://github.com/alrayyes/forge-dashboard/compare/v13.3.2...v13.3.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **api:** give the GitHub App creation flow its own redirect error codes ([#5907](https://github.com/alrayyes/forge-dashboard/issues/5907)) ([a3a346f](https://github.com/alrayyes/forge-dashboard/commit/a3a346f6968f405cc5ccd7272182f620eaa64069)), closes [#5906](https://github.com/alrayyes/forge-dashboard/issues/5906)
+
+## [13.3.2](https://github.com/alrayyes/forge-dashboard/compare/v13.3.1...v13.3.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** keep a waiting row's chip to status and put Enable auto-merge in the action column ([#5536](https://github.com/alrayyes/forge-dashboard/issues/5536)) ([cc59761](https://github.com/alrayyes/forge-dashboard/commit/cc597618b8a63c446bade8daf2cb5c32323ff777))
+
+## [13.3.1](https://github.com/alrayyes/forge-dashboard/compare/v13.3.0...v13.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **dashboard:** count a repeated or late push once in the comparison record ([#5864](https://github.com/alrayyes/forge-dashboard/issues/5864)) ([184b4a1](https://github.com/alrayyes/forge-dashboard/commit/184b4a1b31c3bc5b8c3d6092fba4b2ef724cf4f6))
+
+## [13.3.0](https://github.com/alrayyes/forge-dashboard/compare/v13.2.0...v13.3.0) (2026-12-05)
+
+
+### Features
+
+* create the GitHub App with GitHub's manifest flow ([#5852](https://github.com/alrayyes/forge-dashboard/issues/5852)) ([443af99](https://github.com/alrayyes/forge-dashboard/commit/443af99f0084ce832bb48076018900b7d3b19020))
+
+## [13.2.0](https://github.com/alrayyes/forge-dashboard/compare/v13.1.0...v13.2.0) (2026-12-05)
+
+
+### Features
+
+* compare a review's verdict and a comment's time with the next read ([#5860](https://github.com/alrayyes/forge-dashboard/issues/5860)) ([b1edd1b](https://github.com/alrayyes/forge-dashboard/commit/b1edd1b29db3bb90a26947a23da3fb7ff2522f5e))
+
+## [13.1.0](https://github.com/alrayyes/forge-dashboard/compare/v13.0.0...v13.1.0) (2026-12-05)
+
+
+### Features
+
+* **settings:** show the GitHub App on the Connections card ([#5832](https://github.com/alrayyes/forge-dashboard/issues/5832)) ([c66e7bf](https://github.com/alrayyes/forge-dashboard/commit/c66e7bfd0f93b9696f1455b5c75edb3b32b08c94))
+
+## [13.0.0](https://github.com/alrayyes/forge-dashboard/compare/v12.8.0...v13.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844))
+
+### Features
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844)) ([8015fd8](https://github.com/alrayyes/forge-dashboard/commit/8015fd8eb69e90ebce86bf6bc7e6145cd6532308))
+* **web:** strike through the pill of an issue that is already closed ([#5849](https://github.com/alrayyes/forge-dashboard/issues/5849)) ([4ee69d7](https://github.com/alrayyes/forge-dashboard/commit/4ee69d7b2f20a262b193e8ee3c0ed3c4754ead78))
+
+## [12.8.0](https://github.com/alrayyes/forge-dashboard/compare/v12.7.0...v12.8.0) (2026-12-05)
+
+
+### Features
+
+* **api:** say whether each issue a pull request names is open or closed ([#5840](https://github.com/alrayyes/forge-dashboard/issues/5840)) ([3a4c187](https://github.com/alrayyes/forge-dashboard/commit/3a4c187083d2f213887a77be841b9e0cc1e76047))
+
+## [12.7.0](https://github.com/alrayyes/forge-dashboard/compare/v12.6.0...v12.7.0) (2026-12-05)
+
+
+### Features
+
+* **api:** save a GitHub App entered by hand, applied live ([#5843](https://github.com/alrayyes/forge-dashboard/issues/5843)) ([7982d9a](https://github.com/alrayyes/forge-dashboard/commit/7982d9adb124abdefd1fb19d770d60ca94a84568))
+
 ## [12.6.0](https://github.com/alrayyes/forge-dashboard/compare/v12.5.0...v12.6.0) (2026-12-05)
 
 

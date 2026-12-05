@@ -3,6 +3,9 @@
   import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
   import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
+  import { type AppReturn, appReturn } from "./create-app.js";
+  import GitHubAppCreate from "./GitHubAppCreate.svelte";
+  import { returnSearch } from "./return.js";
   import {
     type AppField,
     type AppFields,
@@ -17,10 +20,12 @@
   } from "./github-app.js";
 
   // The GitHub App section of Settings → Connections (#5341): which app the
-  // board uses, removing the one saved in the board, and, with none, entering
-  // one the owner already has (#5338). It reads and writes its own facts, so
-  // the page's Save never touches it. It sits inside the page's form, so its
-  // fields are not a form of their own and Enter is handled here.
+  // board uses, removing the one saved in the board, and with none, creating
+  // one with GitHub's manifest flow (#5342) or by entering one the owner
+  // already has (#5338). It reads and writes its own facts, so the page's Save
+  // never touches it, and it reads how GitHub's way back ended. It sits inside
+  // the page's form, so its by-hand fields are not a form of their own and
+  // Enter is handled here.
   let {
     blocked = false,
     onbusy,
@@ -45,15 +50,22 @@
   let heading = $state<HTMLElement>();
   let doneLine = $state<HTMLElement>();
   let scope = $state<HTMLElement>();
+  let back = $state.raw<AppReturn>({
+    message: "",
+    webhookNotSet: false,
+  });
 
   onMount(async () => {
+    // Before the read, so a failed read still says how the way back ended.
+    back = appReturn(returnSearch());
     const read = await readGitHubApp();
     if (read.kind === "signed-out") {
       window.location.href = "/login.html";
       return;
     }
-    if (read.kind === "read") view = read.view;
-    else readFailed = true;
+    if (read.kind === "read") {
+      view = read.view;
+    } else readFailed = true;
   });
 
   // What is removed: the saved app when it can be read, else the one that
@@ -304,9 +316,20 @@
   }}
 />
 
-{#if view}
-  <div class="connection github-app" bind:this={scope}>
+{#if view && (view.app || view.unreadable)}
+  <div class="github-app" bind:this={scope}>
     <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+
+    {#if back.message}
+      <p class="problem" role="alert">{back.message}</p>
+    {/if}
+    {#if back.webhookNotSet}
+      <p class="note">
+        The app was created and saved, but GitHub's webhook could not be set, so
+        instant updates are off. The board still works. Set the webhook in the
+        app's settings on GitHub to turn them on.
+      </p>
+    {/if}
 
     {#if view.unreadable}
       <p class="problem" role="alert">
@@ -346,24 +369,6 @@
           Setup guide (opens in a new tab)
         </a>
       </p>
-    {/if}
-
-    {#if !view.app && !view.unreadable}
-      <p>
-        No GitHub App is set up. If you already have one on GitHub, enter its
-        details here.
-        <a href={GUIDE} target="_blank" rel="noopener noreferrer">
-          Setup guide (opens in a new tab)
-        </a>
-      </p>
-      {#if view.canSave}
-        {@render form()}
-      {:else}
-        <p class="problem" role="alert">
-          This server has no encryption key, so the app's secrets can't be
-          stored. Nothing can be entered here until it has one.
-        </p>
-      {/if}
     {/if}
 
     {#if confirming}
@@ -428,8 +433,31 @@
       The Save button saves the token fields below, not the GitHub App.
     </p>
   </div>
+{:else if view}
+  <div class="github-app" bind:this={scope}>
+    <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+    {#if back.message}
+      <p class="problem" role="alert">{back.message}</p>
+    {/if}
+    {#if view.canSave}
+      <GitHubAppCreate publicAddress={view.publicAddress} {onbusy} />
+      {@render form()}
+    {:else}
+      <p>
+        This board can't keep an app's secrets, because it has no encryption
+        key, so it can't create or save a GitHub App. Set one in the server's
+        configuration, then reload this page.
+      </p>
+    {/if}
+    <p class="done" aria-live="polite" tabindex="-1" bind:this={doneLine}>
+      {done}
+    </p>
+  </div>
 {:else if readFailed}
-  <p class="connection read-failed">
+  {#if back.message}
+    <p class="problem" role="alert">{back.message}</p>
+  {/if}
+  <p class="github-app read-failed">
     Which GitHub App the board uses could not be read just now. Reload the page
     to try again.
   </p>
@@ -469,6 +497,13 @@
     padding: 12px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
+  }
+  /* Inside the GitHub sign-in's .connection block, so it takes that block's
+     font and text rules; only the divider below it is its own. */
+  .github-app {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 16px;
   }
   .app-form {
     margin-top: 12px;

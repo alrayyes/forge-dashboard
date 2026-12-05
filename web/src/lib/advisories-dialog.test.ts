@@ -290,6 +290,41 @@ describe('wording follows the advisory source, not the forge name', () => {
     expect(unreadableText('gitea', 'failed')).not.toContain('OSV');
   });
 
+  test('a Dependabot-style source says its empty list with the server name', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: {
+          label: 'Gitea',
+          advisorySource: 'dependabot',
+          advisorySourceLabel: 'Alertbot',
+          advisoryUnknownNeedsReason: false,
+        },
+      },
+    ]);
+
+    expect(forgeWords('gitea').empty).toBe(
+      'No open advisories. Alertbot reports none for this repository.',
+    );
+  });
+
+  test('a Dependabot-style source with no name says its empty list neutrally', () => {
+    registerForgeCapabilities([
+      {
+        forge: 'gitea',
+        capabilities: {
+          label: 'Gitea',
+          advisorySource: 'dependabot',
+          advisoryUnknownNeedsReason: false,
+        },
+      },
+    ]);
+
+    expect(forgeWords('gitea').empty).toBe(
+      'No open advisories for this repository.',
+    );
+  });
+
   test('an undescribed forge gets neither GitHub nor OSV words', () => {
     const w = forgeWords('nowhere');
     expect(JSON.stringify(w)).not.toMatch(/GitHub|Dependabot|OSV/);

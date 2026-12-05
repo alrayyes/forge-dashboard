@@ -119,16 +119,18 @@ hovering. A pull request with no status has no block.
 
 A wait that passes by itself, CI running, Forgejo checking for conflicts or a
 merge status the forge hasn't reported yet, is said once, as the same one-line
-chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts",
-with an Auto-merge button inside it where the server offers auto-merge (it does
-while CI runs). Armed, the chip holds one short word, `Auto-merge on`, `Merging`
-or `Stopped`, and a `Cancel` button is the row's action, where Merge sits on
-other rows. What the pull request waits for is in the chip's tooltip and in the
-pop-up. There is no locked Merge and no dashed placeholder. Where an armed chip
-is waiting on CI and Update branch is offered, the two share the chip's one
-slot: its label is the Update branch button. It reads "Auto-merge on" and swaps
-to "Update branch" on mouse hover, keyboard focus or a first touch tap, with no
-change in width. Enter, Space and a screen reader's click run it at once, a
+chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts".
+The chip reports status only. Where the server offers auto-merge (it does while
+CI runs), the `Enable auto-merge` button is the row's action, in the column
+Merge sits in, and focus moves to `Cancel` in the same place once it is armed
+(and back on cancel). Armed, the chip holds one short word, `Auto-merge on`,
+`Merging` or `Stopped`, and a `Cancel` button is the row's action, where Merge
+sits on other rows. What the pull request waits for is in the chip's tooltip
+and in the pop-up. There is no locked Merge and no dashed placeholder. Where an
+armed chip is waiting on CI and Update branch is offered, the two share the chip's
+one slot: its label is the Update branch button. It reads "Auto-merge on" and
+swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
+no change in width. Enter, Space and a screen reader's click run it at once, a
 second touch tap runs it, and a locked Update branch keeps `aria-disabled` and
 gives its reason as the button's description and title. An armed chip that can't
 be that button (a lock that offers Retry, review, a parent, a draft, a rate
@@ -150,8 +152,8 @@ Releases and Bots pages share the row, so they share the chip. When the forge
 allows the merge, Merge takes the slot back, and a screen reader hears "Merge is
 available." only if focus is in that row. The pop-up's footer has no chip, so it
 keeps the words as a line of text. Reasons a person can act on keep their locked
-Merge and printed words. The tooltip only suggests turning on Auto-merge when
-the chip has the button; a row where the server doesn't offer it, or the forge
+Merge and printed words. The tooltip only names `Enable auto-merge` when
+the row has the button; a row where the server doesn't offer it, or the forge
 is rate limited, says only that Merge unlocks by itself. A queued action (Update
 branch waiting for a rate limit to reset) keeps its own chip and Cancel in place
 of the waiting chip. On an armed row that chip has no Cancel of its own: it is
@@ -180,6 +182,11 @@ without admin on the repository, the tooltip points at the pull request on the
 forge instead. An armed row follows the pill the same way, whatever its status
 says, when the last refresh read CI as pending: the same chip, with Cancel still
 on the row.
+
+Known limit: on a list 761px to 819px wide a waiting row that offers
+`Enable auto-merge` is 120px tall, not 85px, because the chip and the button do
+not fit side by side and the title cannot give up room. From 820px up the row
+keeps its old height.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
@@ -226,6 +233,17 @@ under the title, the chip is short, and the title is what gets cut. The server
 works out stacks from the branches (`stack`, `stackedOn` and `stackChildren` on
 each pull request).
 
+`stack` also says what the stack is as a whole, and says it the same on every
+member. `id`, `members` (the open pull requests, bottom to top) and `state` (the
+worst CI state among them) are always there, since a stack that exists always
+has them. `checks` (their counts added up) is optional: it is left out while
+any member's counts aren't reliable yet, a recheck included. `total` and
+`merged` are optional too and count the pull requests that merged out of the
+stack while a child stayed open. The server
+keeps that in memory only, from merges it saw, so after a restart, or when
+nothing is known to have merged, both are absent and a client says how many are
+open. Neither is ever sent alone.
+
 On Forgejo, while a run that is still going has jobs the counts leave out (it
 has none yet, or no status points at it), the server sets `checksIncomplete` on
 the pull request. The CI pill on the row, the pop-up header and the Bots page
@@ -234,6 +252,17 @@ the counts it has so they don't shrink when the rest arrive, and its accessible
 name says the list isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
+
+The check total is not always right. It can be zero or too small when the
+server couldn't read the whole list: on Forgejo when a page of statuses fails
+or there are more pages than the server walks (a job with no status yet is
+still counted, so the result can be a small partial count), on
+GitHub when the rollup is of an earlier commit than the head (a push still
+being processed), and on the unauthenticated fallback, which has no counts. It
+can also grow while a run goes, on both forges, as checks that didn't exist yet
+appear. Only Forgejo flags it, with `checksIncomplete`; GitHub's is always
+false. So the UI shows a count, such as "12 of 44 checks done", and never a
+percentage or a progress bar.
 
 A pull request whose workflow runs are held until someone approves them (the
 server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
@@ -488,7 +517,12 @@ marker **Earlier data** beside its other chips, and the page says the sentence
 once above the list, naming the forges and the age of the oldest data when
 known. It counts every loaded pull request, so filtering or paging doesn't change
 it. Where the unreachable banner already names a forge, the banner takes the line
-instead, and any other forge gets a short notice of its own after it. The marker
+instead, and any other forge gets a short notice of its own after it. After a
+restart, when every forge with saved rows is still starting, the notice says Forge
+Board is starting up and the rows are saved until those forges answer, with no
+forge blamed. "Isn't answering yet" is kept for a forge that was asked and missed,
+and when a starting forge shares the notice it is said to be starting up, not
+failing. The marker
 keeps the server's sentence for a screen reader and as a tooltip, and it
 describes the row's title button and any locked Merge or Dependabot button. The
 page stops naming a forge as soon as it answers, without moving focus, even while
@@ -889,8 +923,8 @@ unavailable.
 
 Where there is no pull request at hand, each forge's capabilities carry the same
 fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
-forge this build doesn't know, and isn't a no. The older `autoMergeHeldByApp`
-flag is deprecated.
+forge this build doesn't know, and isn't a no. The older boolean
+`autoMergeHeldByApp` is gone from the API.
 
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
@@ -1652,8 +1686,7 @@ because nothing restarted.
 
 `rerun_checks` still appears in `allowedActions` for a blocked
 Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
-its `message`. The forge's health still carries the sentence as
-`rerunChecksBlocked`, which is deprecated. A click answers 409 with the same
+its `message`. A click answers 409 with the same
 sentence and the code `rerun_unsupported`. The block is per forge kind: with a
 Forgejo 16 and a Forgejo 17 configured side by side, the button stays until
 both lack the route, and the 409 answers clicking it on the older one.
@@ -1665,9 +1698,8 @@ block from the 409: the refusal's sentence shows and the button goes.
 
 The same holds for the Dependabot commands. On a GitHub App with no saved
 personal token, `dependabot_rebase` and `dependabot_recreate` are listed
-blocked with the code `dependabot_unavailable` and the reason as `message`,
-where `dependabotCommandsBlocked` on the forge's health (deprecated) carries it
-too. The page reads the entry's block, never the health field: the row's
+blocked with the code `dependabot_unavailable` and the reason as `message`.
+The page reads the entry's block: the row's
 buttons and the bulk rebase lock from it. The repositories settings have no
 pull request of their own, so they read the forge's own entry in
 `GET /api/v1/dashboard`, whose `blocks` is an array of `{code, message}`

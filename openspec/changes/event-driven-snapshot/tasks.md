@@ -70,15 +70,24 @@ each; their specs are written when the ticket starts.
 
 - [ ] 7.1 Pull request and issue changes (#5251, after #5250).
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
-      into facts and apply reaches the rows; comparing with later reads and
-      showing proven facts remain, and still wait for the check facts' compare.
+      into facts and apply reaches the rows. A submitted review's verdict and a
+      new comment's time are compared with later reads and recorded. Left: show
+      a kind from its delivery, and mark what it doesn't state doubtful, once
+      the comparison record proves it reliable.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted. Left: show a tip from a push once the
       comparison record proves it reliable, and mark what a push doesn't state
-      doubtful.
+      doubtful. A repeated push, or one that follows the push just before the one
+      compared, is not compared again, so a delivery counts once. A push two
+      or more back is taken as new, and so is a branch made again at an
+      earlier commit.
 - [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
-      #5249).
+      #5249). Done: every event reaches its rows, and a GitHub release's tag is
+      compared with the next complete read and counted, and so is a Dependabot
+      alert's severity, and so is a branch protection rule's up-to-date
+      requirement. Left: compare rulesets and repositories, and show a kind
+      once the record proves it reliable.
 
 ## 8. Fetch and refresh less
 

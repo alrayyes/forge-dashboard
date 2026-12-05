@@ -32,7 +32,7 @@ func TestBuildSources_SavedForgejoRowsComeBackOnlyForTheInstanceAndAccountTheyWe
 		label = labeler.CredentialLabel()
 	}
 	require.NoError(t, store.SaveSnapshotChanges(t.Context(), dashboard.ForgeForgejo, label,
-		[]dashboard.CachedRepo{{Repo: "alice/widgets", FetchedAt: time.Now(), Payload: payload}}, nil))
+		[]dashboard.CachedRepo{{Repo: "alice/widgets", FetchedAt: time.Now(), Payload: payload}}, nil, time.Now()))
 
 	restored := func(url, user string) int {
 		agg := dashboard.NewAggregator([]dashboard.Source{source(url, user)}, dashboard.WithSnapshotCache(store))

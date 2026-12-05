@@ -18,7 +18,6 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 		want  dashboard.ForgeCapabilities
 	}{
 		{dashboard.ForgeGitHub, dashboard.ForgeCapabilities{
-			AutoMergeHeldByApp:         false,
 			AutoMergeManager:           "forge",
 			ChecksViaWebhook:           true,
 			ServesRunningLog:           false,
@@ -34,6 +33,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			IssueRefSyntax:             "hash_or_gh_prefix",
 			PullRequestPathSegment:     "pull",
 			Label:                      "GitHub",
+			ShortLabel:                 "GH",
 			BrandMark:                  new("github"),
 			ImageHosts: []string{
 				"github.com",
@@ -49,7 +49,6 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
 		}},
 		{dashboard.ForgeForgejo, dashboard.ForgeCapabilities{
-			AutoMergeHeldByApp:         true,
 			AutoMergeManager:           "app",
 			ChecksViaWebhook:           false,
 			ServesRunningLog:           true,
@@ -65,6 +64,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			IssueRefSyntax:             "hash",
 			PullRequestPathSegment:     "pulls",
 			Label:                      "Forgejo",
+			ShortLabel:                 "FJ",
 			BadgeTone:                  "orange",
 			BrandMark:                  new("forgejo"),
 			ImageHosts:                 []string{},
@@ -162,6 +162,23 @@ func TestWithCapabilities_BadgeToneIsKnownPerForgeAndUnknownOtherwise(t *testing
 	assert.Equal(t, dashboard.BadgeToneUnknown, out[2].Capabilities.BadgeTone)
 }
 
+// The short label is the abbreviation a tight header uses, so it comes from the
+// server per forge. A forge the table has no entry for sends none (empty), and
+// the client falls back to its label rather than guessing from the id.
+func TestWithCapabilities_ShortLabelIsKnownPerForgeAndEmptyOtherwise(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{
+		{Forge: dashboard.ForgeGitHub},
+		{Forge: dashboard.ForgeForgejo},
+		{Forge: dashboard.Forge("gitea")},
+	})
+
+	assert.Equal(t, "GH", out[0].Capabilities.ShortLabel)
+	assert.Equal(t, "FJ", out[1].Capabilities.ShortLabel)
+	assert.Empty(t, out[2].Capabilities.ShortLabel)
+}
+
 // Who manages auto-merge is a fact per forge, so the page words its callout and
 // cards from it. A forge the table has no entry for is "unknown", never "forge".
 func TestWithCapabilities_AutoMergeManagerIsKnownPerForgeAndUnknownOtherwise(t *testing.T) {
@@ -216,18 +233,6 @@ func TestCapabilitiesOf_ForgejoImagesComeFromItsOwnInstance(t *testing.T) {
 	assert.Empty(t, got.SignedAttachmentPrefix)
 }
 
-// Two flags for one fact would drift, so the deprecated flag is the manager
-// read as a bool, for every known forge.
-func TestCapabilitiesOf_DeprecatedFlagFollowsTheManager(t *testing.T) {
-	t.Parallel()
-
-	for _, forge := range dashboard.Forges() {
-		caps, ok := dashboard.CapabilitiesOf(forge)
-		require.True(t, ok)
-		assert.Equal(t, caps.AutoMergeManager == dashboard.AutoMergeManagerApp, caps.AutoMergeHeldByApp, forge)
-	}
-}
-
 // An unlisted forge says "unknown" on the wire, not an empty string or "forge".
 func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
 	t.Parallel()
@@ -239,7 +244,7 @@ func TestWithCapabilities_UnknownManagerIsOnTheWire(t *testing.T) {
 	var fields map[string]any
 	require.NoError(t, json.Unmarshal(raw, &fields))
 	assert.Equal(t, "unknown", fields["autoMergeManager"])
-	assert.Equal(t, false, fields["autoMergeHeldByApp"])
+	assert.NotContains(t, fields, "autoMergeHeldByApp")
 }
 
 // The log flags steer the server's own log links. No client reads them, so

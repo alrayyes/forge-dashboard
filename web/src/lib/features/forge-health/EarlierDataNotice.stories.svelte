@@ -38,6 +38,22 @@
   }}
 />
 
+<!-- A restart: every forge carries saved rows and none was asked yet. -->
+<Story
+  name="Starting up"
+  args={{
+    forges: [
+      { ...github, starting: true },
+      { ...forgejo, starting: true },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
+      "Forge Board is starting up, so rows marked Earlier data are saved from 3h ago until GitHub and Forgejo answer, and no action can run on them until then.",
+    );
+  }}
+/>
+
 <!-- The unreachable banner above it already says what the marked rows are. -->
 <Story
   name="Beside the unreachable banner"

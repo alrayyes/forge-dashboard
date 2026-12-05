@@ -19,8 +19,16 @@ import (
 // savedRows is a SnapshotCache that outlives a Service, the way the database
 // outlives a restart.
 type savedRows struct {
-	mu   sync.Mutex
-	rows []dashboard.CachedRepo
+	mu     sync.Mutex
+	rows   []dashboard.CachedRepo
+	readAt time.Time
+}
+
+func (s *savedRows) LoadSnapshotRead(context.Context, dashboard.Forge, string) (time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.readAt, nil
 }
 
 func (s *savedRows) LoadSnapshotRepos(context.Context, dashboard.Forge, string) ([]dashboard.CachedRepo, error) {
@@ -30,9 +38,10 @@ func (s *savedRows) LoadSnapshotRepos(context.Context, dashboard.Forge, string) 
 	return append([]dashboard.CachedRepo(nil), s.rows...), nil
 }
 
-func (s *savedRows) SaveSnapshotChanges(_ context.Context, _ dashboard.Forge, _ string, changed []dashboard.CachedRepo, removed []string) error {
+func (s *savedRows) SaveSnapshotChanges(_ context.Context, _ dashboard.Forge, _ string, changed []dashboard.CachedRepo, removed []string, readAt time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.readAt = readAt
 	var kept []dashboard.CachedRepo
 	for _, r := range s.rows {
 		if !slices.Contains(removed, r.Repo) && !slices.ContainsFunc(changed, func(c dashboard.CachedRepo) bool { return c.Repo == r.Repo }) {

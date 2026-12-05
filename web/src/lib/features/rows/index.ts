@@ -37,6 +37,7 @@ export type {
 export type { QueueOffer } from './QueueButton.svelte';
 export type { RenovateOffer } from './RenovateButton.svelte';
 export { retrySaidBefore } from './retry-said.js';
+export { ALL_FIELDS, type RowFields, rowFields } from './row-fields.js';
 export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;

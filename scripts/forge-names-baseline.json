@@ -38,7 +38,7 @@
   "web/src/lib/footer-links.ts": 1,
   "web/src/lib/Footer.svelte": 5,
   "web/src/lib/forge-labels-fixture.ts": 2,
-  "web/src/lib/forges.ts": 20,
+  "web/src/lib/forges.ts": 12,
   "web/src/lib/image-source.ts": 1,
   "web/src/lib/insights.ts": 1,
   "web/src/lib/label-color.ts": 1,
@@ -70,5 +70,5 @@
   "web/src/routes/(app)/+page.svelte": 1,
   "web/src/routes/(app)/changelog/+page.svelte": 1,
   "web/src/routes/(app)/insights/+page.svelte": 2,
-  "web/src/routes/(app)/settings/+page.svelte": 220
+  "web/src/routes/(app)/settings/+page.svelte": 217
 }

@@ -38,15 +38,54 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as no fact is shown yet.
+  the repository is still fetched, as no fact is shown yet. A submitted
+  review's verdict and a new comment's time are stated in the fact and
+  remembered (one per pull request for each of verdict, review time and
+  comment time, the later time winning). They are compared with the next
+  complete read that began after them, with every agreement and difference
+  counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
+  with the same time can't be ordered, so that pair is not compared. Forgejo
+  states no time for a review, so its reviews are compared by verdict only.
+  Neither kind is proven, so neither is shown. A GitHub release published as a
+  full one (not a draft, pre-release, edit or deletion) states its tag and
+  publish time the same way: one is remembered per repository, the later time
+  winning, and compared with the latest release of the next complete read
+  (`internal/dashboard/fact_release.go`). A read with no latest release says
+  nothing to compare, and a differing tag is counted rather than treated as a
+  fault, since an older line's release can be published after a newer one.
+  The release compared last per repository is kept a day, so GitHub's
+  second delivery of one publish, or an older release, isn't counted again;
+  a copy after that day is compared as new.
+  A GitHub Dependabot alert states its number, when it changed and, when just
+  opened, its severity. One statement per alert is remembered, the later time
+  winning, and compared with the next complete read: at least one open
+  advisory, the worst no milder than the alert
+  (`internal/dashboard/fact_advisory.go`). A closed alert is remembered only
+  to order a late opening, and compares nothing; a read with no advisories, or
+  only a partial none, says nothing to compare. The statement compared last per
+  alert is kept a day so a redelivery isn't counted again.
+  A GitHub branch protection rule states its name, when it changed and, while
+  its required checks are enforced, whether it asks for a branch up to date
+  with its base. That is compared with what the pull requests based on that
+  branch say in the next complete read (`BaseRequiresUpToDate`,
+  `internal/dashboard/fact_rule.go`). A deleted rule, one whose checks are
+  not enforced, a name with a wildcard, and a read that has no answer (only a
+  pull request that is behind carries one) say nothing to compare. One
+  statement per rule is remembered and kept a day once compared, as for alerts.
+  A ruleset or repository delivery states nothing to compare.
+  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
+  and conversation facts each keep at most a thousand pending, so a burst of
+  one never evicts another. Repository deliveries reach their rows but state
+  nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
-  `unknown`, an open list; `autoMergeHeldByApp` is deprecated), whether check
+  `unknown`, an open list), whether check
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
   (`advisorySourceLabel`), its status page, its rate-limit model, how it
-  spells an issue reference, its label, which badge tone it takes
+  spells an issue reference, its label and short label (`shortLabel`, empty
+  when unknown), which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
   it has none), and (server-side only, not in the
@@ -69,9 +108,9 @@ One Go binary serves all of it. `web/` builds to static files that
   remaining, reset time and the forge's help link, worked out by
   `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
   only that list, not `rateLimitModel` or the capability's docs link.
-  The Insights page reads the same list. `rateLimitGraphQL` and
-  `rateLimitREST` stay in the API, deprecated, with no reader left in the
-  web code, until a later change removes them. The GraphQL budget also
+  The Insights page reads the same list. The older `rateLimitGraphQL` and
+  `rateLimitREST` fields are gone from the API; the server keeps them
+  in memory only. The GraphQL budget also
   carries `pollCost`: `known` with the points the last call was charged, or
   `unknown` when no cost was read, never zero points. The forge-API stats
   `budgets` list the same `rateLimits` per forge.
@@ -134,6 +173,11 @@ One Go binary serves all of it. `web/` builds to static files that
   are never set from it, as a row holds counts and not the checks behind them.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
+- **A linked issue's state** is a fact the server sends (`state` on each
+  closing and refs entry: `open`, `closed` or `unknown`) and the page decides
+  how to draw. `web/src/lib/issue-state.ts` holds that decision: only `closed`
+  strikes a pill through, adds the word "closed" and says it in the accessible
+  name. `unknown` means the state was not read, so it draws like `open`.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
   Go tests validate the handlers against it, and the client libraries are
   generated from it.
@@ -254,12 +298,28 @@ One Go binary serves all of it. `web/` builds to static files that
   on the same path saves an app entered by hand: the server checks it with
   `GET /app` (the key signs a short-lived token, and the key itself never
   leaves the process) before anything is stored, then applies it as above.
+  The board can also create the app with GitHub's manifest flow. `POST
+.../github/app/manifest` builds the manifest from `RP_ORIGIN` alone and
+  keeps a random, single-use, session-bound, one-hour state in memory (a
+  restart costs one click). GitHub redirects the browser to `GET
+.../github/app/created`, where the server exchanges the temporary code for
+  the app, seals and saves it, and applies it as above. A webhook asked for
+  on a public address gets the board's own secret afterwards, signed as the
+  app; if that step fails the app stays and the redirect says `webhook=not_set`.
   Settings shows it in `GitHubAppCard.svelte`
-  (`web/src/lib/features/connections/`), which reads that status itself and
-  removes a saved app with `DELETE` and, with no app in effect, offers a form
-  that sends the `PUT`. The form's checks and the wording of every answer are
-  pure functions in `github-app.ts`; the server's answer decides which field
-  to mark.
+  (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
+  mounts above the sign-in. It reads that status itself and removes a saved
+  app with `DELETE`. With no app, `GitHubAppCreate.svelte` asks the board for
+  the manifest (`POST .../github/app/manifest`) and posts it to GitHub from a
+  form it builds on the document, since the card sits inside the settings
+  form. Under it the card also offers the form that sends the `PUT` for an app
+  entered by hand. Its checks and the wording of every answer are pure functions
+  in `github-app.ts`; the server's answer decides which field to mark.
+  The create flow follows only an address on `https://github.com`. The card also
+  reads the way back's `error` and `webhook` query (`create-app.ts`). It reads
+  `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
+  app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
+  the sign-in. `app_invalid_state` lands on the setup page, not here.
 
 ## Where logic lives
 
@@ -593,6 +653,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   whether its block shows, its label, and whether it reads as pending or busy,
   moving focus off a button that hides under it. The page passes the document
   and its focus move. The confirm steps and the plans are still in `initDashboard`.
+  `web/src/lib/features/bulk-actions` draws the surrounding markup: `BulkButtons.svelte`
+  is the three header buttons and their hidden blocks, and `BulkDialogs.svelte`
+  is the three confirm steps, each with its status line. Which of them a page
+  draws follows its view. The page still finds each part by id, fills the lists
+  and wires the buttons.
 
 ### Which hosts a log download may reach
 
@@ -716,11 +781,11 @@ can't fire a tracking pixel when the dialog opens.
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. An avatar on any
   other third-party host shows the initial instead.
-- The page repeats the rules in `web/src/lib/image-source.ts` only to skip a
-  pointless request and show a link instead. It reads them from each forge's
-  image policy in `web/src/lib/forges.ts` (fixed hosts or the item's own
-  instance, and whether attachments are signed), not from a forge name. The
-  server is the one that enforces them.
+- The page holds none of these rules. `web/src/lib/image-source.ts` turns any
+  absolute web address into a request and names the item; the server decides
+  which hosts it fetches from and which links it signs. A refused or failed
+  image fires `error`, and `web/src/lib/image-fallback.ts` swaps in a link to
+  the original address, which Markdown rendering leaves on the image for that.
 - Every response carries `Content-Security-Policy: img-src 'self'`
   (`contentSecurityPolicy` in `internal/api/server.go`), so the browser itself
   refuses a direct image load from any other host. None of the hosts listed earlier

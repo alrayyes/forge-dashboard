@@ -32,7 +32,6 @@
   import {
     type Disconnected,
     ForgejoConnection,
-    GitHubAppCard,
     GitHubConnection,
     parseSignInReturn,
     SignInCheck,
@@ -2158,10 +2157,6 @@
         <div class="group" id="connections" hidden={group !== "connections"}>
           <div class="card">
             <h2>GitHub</h2>
-            <GitHubAppCard
-              blocked={saving || disconnecting !== null}
-              onbusy={(busy) => (disconnecting = busy ? "github" : null)}
-            />
             {#if savedSettings}
               <div class="connection">
                 <GitHubConnection

@@ -5,14 +5,16 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 type webhookRelease struct {
-	TagName    string `json:"tag_name"`
-	Draft      bool   `json:"draft"`
-	Prerelease bool   `json:"prerelease"`
+	TagName     string `json:"tag_name"`
+	Draft       bool   `json:"draft"`
+	Prerelease  bool   `json:"prerelease"`
+	PublishedAt string `json:"published_at"`
 }
 
 type webhookRun struct {
@@ -41,11 +43,16 @@ type webhookBody struct {
 	} `json:"repository"`
 	Release *webhookRelease `json:"release"`
 	Alert   *struct {
+		Number        int             `json:"number"`
+		UpdatedAt     string          `json:"updated_at"`
 		Advisory      json.RawMessage `json:"security_advisory"`
 		Vulnerability json.RawMessage `json:"security_vulnerability"`
 	} `json:"alert"`
 	Rule *struct {
-		Name string `json:"name"`
+		Name        string `json:"name"`
+		UpdatedAt   string `json:"updated_at"`
+		Enforcement string `json:"required_status_checks_enforcement_level"`
+		Strict      *bool  `json:"strict_required_status_checks_policy"`
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
@@ -75,7 +82,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.WorkflowRun != nil:
 		p.WorkflowRun.addTo(&c)
 	case p.Release != nil:
-		p.Release.addTo(&c)
+		p.Release.addTo(&c, p.Action)
 	case p.Alert != nil && (p.Alert.Advisory != nil || p.Alert.Vulnerability != nil):
 		p.addAlert(&c)
 	case p.Rule != nil:
@@ -123,18 +130,52 @@ func (run *webhookRun) addTo(c *dashboard.RepoChange) {
 }
 
 // addTo records a release, naming the tag of one that is never listed as the
-// latest.
-func (r *webhookRelease) addTo(c *dashboard.RepoChange) {
+// latest. A release just published as a full one also states its tag and when,
+// for a later read to be set against.
+func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 	addFact(c, dashboard.FactRelease, "", "")
+	if (action == "published" || action == "released") && !r.Draft && !r.Prerelease {
+		last := &c.Facts[len(c.Facts)-1]
+		last.Tag, last.At = r.TagName, unixOf(r.PublishedAt)
+	}
 	if r.Draft || r.Prerelease {
 		c.UnlistedTag = r.TagName
 	}
 }
 
-// addAlert records a Dependabot alert, whose assignees show nowhere.
+// addAlert records a Dependabot alert, whose assignees show nowhere. It names
+// the alert and when it changed, and for one just opened how serious it is.
 func (p *webhookBody) addAlert(c *dashboard.RepoChange) {
-	if p.Action != "assignees_changed" {
-		addFact(c, dashboard.FactAdvisory, "", "")
+	if p.Action == "assignees_changed" {
+		return
+	}
+	addFact(c, dashboard.FactAdvisory, "", "")
+	last := &c.Facts[len(c.Facts)-1]
+	last.Number, last.At = p.Alert.Number, unixOf(p.Alert.UpdatedAt)
+	switch p.Action {
+	case "created", "reopened", "auto_reopened", "reintroduced":
+		var a struct {
+			Severity string `json:"severity"`
+		}
+		_ = json.Unmarshal(p.Alert.Advisory, &a)
+		last.Severity = alertSeverity(a.Severity)
+	}
+}
+
+// alertSeverity is the dashboard's word for one of GitHub's, empty for any
+// other.
+func alertSeverity(s string) dashboard.AdvisorySeverity {
+	switch s {
+	case "low":
+		return dashboard.SeverityLow
+	case "moderate", "medium":
+		return dashboard.SeverityMedium
+	case "high":
+		return dashboard.SeverityHigh
+	case "critical":
+		return dashboard.SeverityCritical
+	default:
+		return ""
 	}
 }
 
@@ -146,6 +187,15 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 		name = ""
 	}
 	addFact(c, dashboard.FactBranchRule, name, "")
+	last := &c.Facts[len(c.Facts)-1]
+	last.Rule, last.At = p.Rule.Name, unixOf(p.Rule.UpdatedAt)
+	// A deleted rule asks for nothing, whatever it held.
+	if p.Action != "deleted" && (p.Rule.Enforcement == "non_admins" || p.Rule.Enforcement == "everyone") && p.Rule.Strict != nil {
+		last.UpToDate = dashboard.UpToDateNotRequired
+		if *p.Rule.Strict {
+			last.UpToDate = dashboard.UpToDateRequired
+		}
+	}
 }
 
 // pullRequestActions are the actions of a pull_request delivery that change the
@@ -195,16 +245,63 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 // its issue, as a comment. It reports false for one that names no number: that
 // is fetched as before.
 func (p *webhookBody) addConversation(c *dashboard.RepoChange) bool {
+	var kind dashboard.FactKind
+	var number int
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
-		addNumbered(c, dashboard.FactReview, p.PullRequest.Number)
+		kind, number = dashboard.FactReview, p.PullRequest.Number
 	case p.Issue != nil && p.Issue.Number > 0 && p.Comment != nil:
-		addNumbered(c, dashboard.FactComment, p.Issue.Number)
+		kind, number = dashboard.FactComment, p.Issue.Number
 	default:
 		return false
 	}
+	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
+	p.state(&f)
+	c.Facts = append(c.Facts, f)
 
 	return true
+}
+
+// state adds to f what the body says of the review or comment being written:
+// a submitted review's verdict and time, and a new comment's time. An edit, a
+// deletion, a dismissal or a thread states nothing a row holds.
+func (p *webhookBody) state(f *dashboard.Fact) {
+	var review struct {
+		State       string `json:"state"`
+		SubmittedAt string `json:"submitted_at"`
+	}
+	var comment struct {
+		CreatedAt string `json:"created_at"`
+	}
+	switch {
+	case p.Review != nil && p.Action == "submitted":
+		if json.Unmarshal(p.Review, &review) != nil {
+			return
+		}
+		switch strings.ToLower(review.State) {
+		case "approved":
+			f.Verdict = dashboard.VerdictApproved
+		case "changes_requested":
+			f.Verdict = dashboard.VerdictChangesRequested
+		default:
+			return
+		}
+		f.At = unixOf(review.SubmittedAt)
+	case p.Comment != nil && p.Action == "created":
+		if json.Unmarshal(p.Comment, &comment) == nil {
+			f.At = unixOf(comment.CreatedAt)
+		}
+	}
+}
+
+// unixOf is the Unix second of an RFC 3339 time, or 0 for any other text.
+func unixOf(s string) int64 {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return 0
+	}
+
+	return t.Unix()
 }
 
 // pullRequestKind is what an action did to a pull request, empty for one

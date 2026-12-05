@@ -55,6 +55,7 @@ ci-pill-states-tap.spec.ts,4.584,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-tap-opens.spec.ts,6.639,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.7
 ci-status-pulldown-gone.spec.ts,0.673,3,0,C,,0.7
 close-neutral.spec.ts,4.489,6,5,A,,0.7
+closed-issue-pill.spec.ts,3,4,3,A,,0.8
 closing-issues.spec.ts,5.133,12,6,A,web/src/lib/closing-issues.test.ts,2.6
 comment-pill-newest.spec.ts,14.268,23,20,A,,1.9
 conflict-not-confirmed-reason.spec.ts,2.314,4,1,C,,1.7
@@ -231,8 +232,8 @@ pr-details-task-lists.spec.ts,3.392,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.75,5,3,A,,1.9
 pr-dialog-actions.spec.ts,18.079,29,14,C,web/src/lib/footer-order.test.ts (proven),9.4
 pr-filter-pill.spec.ts,10.696,12,7,A,,4.5
-pr-list-columns.spec.ts,,19,13,A,,0.0
-pr-repo-column-width.spec.ts,,10,3,C,,0.0
+pr-list-columns.spec.ts,,21,13,A,,0.0
+pr-repo-column-width.spec.ts,,12,3,C,,0.0
 pr-row-action-centre.spec.ts,3.086,18,12,A,,1.0
 pr-row-centering.spec.ts,11.247,21,8,C,,7.0
 pr-title-root-font-size-band.spec.ts,15.883,6,2,C,,10.6
@@ -262,6 +263,7 @@ rate-limit-readonly.spec.ts,4.019,11,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
 rebase-requested-behind.spec.ts,12.432,15,5,C,,8.3
 rechecking-pill.spec.ts,3.0,5,2,C,,1.8
+redundant-row-fields.spec.ts,4.805,6,1,C,,4.0
 reference-links-open-dialog.spec.ts,11.348,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,13.303,19,8,C,,7.7
 refresh-interval.spec.ts,1.097,3,1,C,,0.7
@@ -301,7 +303,8 @@ settings-control-border.spec.ts,1.061,2,2,A,,0.0
 settings-counts-after-save.spec.ts,9.331,6,2,C,,6.2
 settings-field-buttons-inside.spec.ts,70.579,1,1,A,,0.0
 settings-field-errors.spec.ts,1.48,4,1,B,,1.1
-settings-github-app.spec.ts,4.5,3,3,A,,0.0
+settings-github-app-create.spec.ts,2.5,2,2,A,,0.0
+settings-github-app.spec.ts,4.5,4,3,A,,1.1
 settings-groups.spec.ts,35.654,22,10,C,web/src/lib/settings-groups.test.ts,19.4
 settings-hint-size.spec.ts,1.804,1,1,A,,0.0
 settings-ignore-counts.spec.ts,3.635,8,2,C,,2.7

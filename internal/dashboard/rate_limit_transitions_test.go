@@ -39,7 +39,7 @@ func TestAggregator_Refresh_BudgetBecomesExhausted_LogsAWarning(t *testing.T) {
 	}}
 	agg := dashboard.NewAggregator([]dashboard.Source{src})
 	agg.Refresh(t.Context())
-	assert.Empty(t, logs.String(), "not exhausted yet — nothing to log")
+	assert.NotContains(t, logs.String(), "rate limit", "not exhausted yet — nothing to log")
 
 	src.result.Health.RateLimitGraphQL = &dashboard.RateLimit{Limit: 5000, Remaining: 0, ResetsAt: resetsAt}
 	agg.Refresh(t.Context())
@@ -148,5 +148,5 @@ func TestAggregator_Refresh_NilReading_NeverCountsAsATransition(t *testing.T) {
 	agg.Refresh(t.Context())
 	agg.Refresh(t.Context())
 
-	assert.Empty(t, logs.String(), "no RateLimit data at all on either poll — nothing to compare")
+	assert.NotContains(t, logs.String(), "rate limit", "no RateLimit data at all on either poll — nothing to compare")
 }

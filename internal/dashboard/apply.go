@@ -46,6 +46,10 @@ type board struct {
 	// lastGood is when each forge last fetched successfully, so a failed
 	// refresh can carry its data over and say how old it is (#922).
 	lastGood map[Forge]time.Time
+	// fullRead is when each forge last answered every repo it was asked for
+	// (no repo or installation left unread), in a pass that asked it. A held,
+	// missed or partial pass leaves it. It is what the snapshot cache stores.
+	fullRead map[Forge]time.Time
 	// freshest is when a scoped read last read a whole repo of each forge, for
 	// FreshestReadAt. A later failure of the forge starts from its own
 	// StaleSince, so an older entry here never shows.
@@ -63,11 +67,25 @@ type board struct {
 
 	// held is the facts waiting for the row they are about to turn up.
 	held []heldFact
-	// pushes is the pushes waiting to be compared with a later read.
-	pushes []pendingPush
+	// pending is the facts waiting to be compared with a later read.
+	pending []pendingFact
+	// compared is the push last compared for each branch, so a late or repeated
+	// delivery of it is not compared again.
+	compared []pendingFact
+	// comparedReleases is the release last compared for each repository, kept
+	// apart from the pushes so neither bounds the other.
+	comparedReleases []pendingFact
+	// comparedAdvisories is the alert statement compared last for each alert,
+	// in a room of its own too.
+	comparedAdvisories []pendingFact
+	// comparedRules is the rule statement compared last for each rule.
+	comparedRules []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck
+	// stacks is what merged out of stacks that still have an open pull request.
+	// Its slice is replaced, never edited, so clone needs no copy of it.
+	stacks StackHistory
 }
 
 func newBoard() board {
@@ -79,6 +97,7 @@ func newBoard() board {
 		fullSeq:      make(map[Forge]uint64),
 		unread:       make(map[repoKey]unreadRepo),
 		lastGood:     make(map[Forge]time.Time),
+		fullRead:     make(map[Forge]time.Time),
 		freshest:     make(map[Forge]time.Time),
 		failStreak:   make(map[Forge]int),
 		settled:      make(map[string]settledRemoval),
@@ -96,6 +115,7 @@ func (b board) clone() board {
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
 	b.lastGood = maps.Clone(b.lastGood)
+	b.fullRead = maps.Clone(b.fullRead)
 	b.freshest = maps.Clone(b.freshest)
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
@@ -200,6 +220,9 @@ type removal struct {
 	number int
 	// issue says it is an issue that closed, not a pull request.
 	issue bool
+	// merged says a pull request merged, as opposed to closed, so the stack it
+	// was in counts it.
+	merged bool
 	// seq is the number of the newest fetch begun when the removal was learnt of.
 	seq uint64
 }
@@ -286,7 +309,7 @@ type effects struct {
 	overtaken []string
 	// fetch is what a fact says needs fetching. A read asks for nothing.
 	fetch []Item
-	// compared is what a read says of the pushes it was set against.
+	// compared is what a read says of the facts it was set against.
 	compared []Comparison
 }
 
@@ -318,7 +341,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyFact(c, at)
 	}
 	next.dropHeld(at, func(heldFact) bool { return false })
-	next.comparePushes(at, func(pendingPush) (pushAnswer, bool) { return pushAnswer{}, false })
+	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
@@ -337,6 +360,9 @@ func (b *board) settle(r forgeRead, behind map[Forge]uint64, at time.Time, readF
 
 	res := settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
 	res.Health.Failure = b.failureOf(r, at.UTC())
+	if readForges[r.forge] && len(r.result.FailedRepos) == 0 && len(r.result.Health.FailedInstallations) == 0 {
+		b.fullRead[r.forge] = at.UTC()
+	}
 
 	return res
 }
@@ -421,20 +447,23 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	}
 	snap.PullRequests, snap.Issues = b.withoutHeld(snap.PullRequests, snap.Issues, c.seq, listedBy(listed), c.behind, c.open, at)
 	asRead := slices.Clone(snap.PullRequests)
-	AnnotateStacks(snap.PullRequests)
+	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	gone := goneRepos(snap.Repos, readForges)
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
+	// Only now are the rows a newer poll or scoped read kept back on the board,
+	// so only now can what no open pull request reaches be forgotten.
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
-	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) {
+	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		for _, r := range c.forges {
 			if r.forge == p.fact.Forge {
 				return r.answerOf(p, c.seq)
 			}
 		}
 
-		return pushAnswer{}, false
+		return factAnswer{}, false
 	})
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
@@ -462,12 +491,12 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	asRead := slices.Clone(snap.PullRequests)
 	gone := goneRepos(snap.Repos, readForges)
 	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
-	AnnotateStacks(snap.PullRequests)
+	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
-	compared := b.comparePushes(at, func(p pendingPush) (pushAnswer, bool) { return c.read.answerOf(p, c.seq) })
+	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })
 
 	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
 }
@@ -497,7 +526,7 @@ func (b board) keepNewerPolls(snap, current Snapshot, seq uint64, gone func(repo
 		}
 	}
 	snap.PullRequests = prs
-	AnnotateStacks(snap.PullRequests)
+	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 
 	return snap
@@ -640,7 +669,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.comparePushesWith(c, open.pulls, at)}
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open.pulls, at)}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless
@@ -759,7 +788,7 @@ func (b *board) mergeRepoRows(forge Forge, fullName string, seq uint64, branch *
 		}
 	}
 	merged.Issues = append(merged.Issues, issues...)
-	AnnotateStacks(merged.PullRequests)
+	b.stacks = b.stacks.Annotate(merged.PullRequests)
 	sortByRecency(merged.PullRequests, merged.Issues)
 
 	b.snap = merged
@@ -792,11 +821,18 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 
 		return effects{wrote: true}
 	}
+	if c.merged {
+		for _, pr := range b.snap.PullRequests {
+			if settledKey(pr.Forge, pr.Repo, pr.Number) == key {
+				b.stacks = b.stacks.Remember(pr)
+			}
+		}
+	}
 	b.snap.PullRequests = slices.DeleteFunc(slices.Clone(b.snap.PullRequests), func(pr PullRequest) bool {
 		return settledKey(pr.Forge, pr.Repo, pr.Number) == key
 	})
 	// A child of the pull request that just left is no longer stacked.
-	AnnotateStacks(b.snap.PullRequests)
+	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 
 	return effects{wrote: true}
 }

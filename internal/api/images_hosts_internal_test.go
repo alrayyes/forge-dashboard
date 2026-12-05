@@ -96,6 +96,7 @@ func TestImageProxyFor_TakesEachForgesOwnHostsOnly(t *testing.T) {
 func TestImageRefusalLevel(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, slog.LevelDebug, imageRefusalLevel(imageproxy.ErrHostNotListed))
+	assert.Equal(t, slog.LevelDebug, imageRefusalLevel(imageproxy.ErrSchemeMismatch))
 	for _, err := range []error{
 		imageproxy.ErrHostNotAllowed,
 		imageproxy.ErrUpstream,

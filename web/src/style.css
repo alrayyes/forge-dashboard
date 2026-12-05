@@ -1048,6 +1048,24 @@ section.board {
   }
 }
 
+/* #5064: Enable auto-merge is a row action, 131px wide, and the 232px track
+   holds the 123px chip beside it only 1px short of wrapping. A waiting row
+   that draws it takes a 282px track, so the chip (up to 139px) and the button
+   share the line under the CI pill and the row is no taller than one with
+   Merge. The title keeps its 160px from 820px; a narrower list has no room
+   to give. From 761px to 819px the 232px track stays and the button wraps
+   under the chip: the row is 120px, not 85px (limit, pinned in
+   tests/pr-list-columns.spec.ts). */
+@media (width >= 820px) and (width <= 860px) {
+  @container (max-width: min(calc(700px + 19rem), 1190px)) {
+    .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
+        .status-cell > .row-action-bar > .row-action-enable
+      ) {
+      grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
+    }
+  }
+}
+
 /* #4663: a row with a waiting chip and a button (Update branch, a bot's
    rebase) widens its status track from 280px, so the chip and the button
    share the line under the CI pill and the row is no taller than one with a
@@ -1071,6 +1089,18 @@ section.board {
       /* An armed row's Cancel takes the line under the chip instead, so its
          title is as wide as a Merge row's (#4971). */
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
+    }
+    /* #5064: a bot's split Rebase button (169px), Enable auto-merge (131px) and
+       the chip (123px) are 434px with their gaps. They take 27.5rem on the
+       line under the CI pill, which leaves the title its 200px at 1024px. */
+    .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
+        :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
+      ):has(.status-cell > .row-action-bar > .row-action-enable):has(
+        .status-cell > .row-action-bar > .row-action-group
+      ) {
+      grid-template-columns:
+        240px minmax(0, 1fr) max(280px, min(27.5rem, calc(100% - 480px)))
+        22px;
     }
     /* #4601: a stopped auto-merge chip (162px) shares the line with the CI
        pill and the Auto-merge attribute chip (200px together), which the 280px
@@ -1313,6 +1343,36 @@ section.board {
       > .row-action-bar {
         grid-row: 2;
       }
+    }
+    /* #5064: a chip with a detail ("Still waiting, Over 2 min", 173px) is
+       wider than the 288px slot leaves beside the CI pill, and would wrap to
+       a line of its own. The button is 119px in a 148px track, so it sits at
+       the track's end and the chip's slot reaches over the spare width. */
+    .row:not(.issue-row)
+      .status-cell-armed:has(> .wait-slot:not(:empty)):has(
+        > .row-action-bar > .row-action-enable:only-child
+      ) {
+      > .wait-slot {
+        grid-column: 1 / 4;
+        padding-right: 8rem;
+        box-sizing: border-box;
+      }
+      > .row-action-bar {
+        justify-content: flex-end;
+      }
+    }
+    /* #5064: Enable auto-merge and a second button (Update branch, a bot's
+       rebase) do not fit the action track side by side. They stack, and the
+       bar reaches up beside the CI pill, so the chip's line under the pills
+       does not add a third: the row is as tall as the two buttons. */
+    .row:not(.issue-row)
+      .status-cell-armed.status-cell-armed-wrap:has(
+        > .wait-slot:not(:empty)
+      ):has(> .row-action-bar > .row-action-enable):has(
+        > .row-action-bar > .row-action:nth-child(2)
+      )
+      > .row-action-bar {
+      grid-row: 1 / span 2;
     }
     /* Cancel's 44px target takes the 30px of a Merge button (#4945). */
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
@@ -2482,6 +2542,14 @@ select.col-filter {
 .linked-pr-merged {
   color: var(--merged);
 }
+/* A closed issue: the text is struck through and a word says why. */
+.linked-pr-struck {
+  text-decoration: line-through;
+}
+.linked-pr-closed {
+  flex: none;
+  font-weight: 600;
+}
 @media (forced-colors: active) {
   .row-settled[data-state="merged"],
   .attr-chip.merged-pill {
@@ -3641,6 +3709,24 @@ footer a.mono:focus-visible {
         min-width: 0;
         padding-inline: 8px;
       }
+    }
+  }
+  /* #5064: Enable auto-merge is wider than Cancel (131px against 61px), so
+     the button takes 8.5rem and the chip the rest of the line. The CI pill's
+     box reaches past what is left of the line beside the chip, which keeps
+     the chip and the button together under the pills. */
+  .row:not(.issue-row)
+    .status-cell-armed:has(
+      > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
+    ):has(> .row-action-bar > .row-action-enable) {
+    > .state-group {
+      flex: 1 0 9rem;
+    }
+    > .wait-slot {
+      flex-basis: min(100%, max(100% - 8.5rem - 6px, 9rem));
+    }
+    > .row-action-bar {
+      flex-basis: 8.5rem;
     }
   }
   /* One line of pills: the CI pill, then the merge-state and comment pills

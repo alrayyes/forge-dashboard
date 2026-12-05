@@ -1125,8 +1125,18 @@ paths:
         worth checking on GitHub; `null` when no revocation was tried: there
         was no sign-in, or no app in effect to revoke it as). Removing a saved
         app that has the server's own ID keeps both, and `signInRemoved` is
-        `false`. If the answer is a 500, nothing was half done: send the
-        request again.
+        `false`.
+
+        A 500 means the change may already be applied: the app and its
+        grants can be gone while a later step, such as rebuilding the
+        sources, failed. Send the same request again; a repeat is safe, but
+        it may report `signInRemoved: false` and `revoked: null`, since the
+        first attempt already removed the sign-in. If a revocation succeeded
+        and the store then failed, the repeat revokes again with a token
+        GitHub no longer knows and answers `revoked: false`. For a saved app
+        that could not be read, the revocation runs as the server's own app,
+        and GitHub likely refuses it. In both cases the answer errs on the
+        cautious side: check the grant on GitHub.
 
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -1152,7 +1162,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
-          description: The saved app could not be removed.
+          description: The change may already be applied. Send the request again.
           content:
             application/json:
               schema:
@@ -1242,6 +1252,161 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: GitHub could not be reached or answered something unexpected, so the app was not checked. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/connections/github/app/manifest:
+    post:
+      operationId: startGitHubAppManifest
+      x-mcp-excluded: "Session only: it hands the browser a manifest and a single-use state to post to GitHub, which an API token or MCP client cannot do."
+      summary: Start creating the GitHub App with GitHub's manifest flow
+      description: |
+        Builds the app's manifest and a `state`, for the browser to post to
+        GitHub ([registering a GitHub App from a
+        manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+        The client makes a form that posts `manifest` (the object below as a
+        JSON string, in a field called `manifest`) to `postUrl`, which already
+        carries the `state`. GitHub then asks the person to confirm the name
+        and creates the app.
+
+        `state` is random, used once, tied to the browser session that asked
+        and valid for one hour (GitHub's own limit for the conversion code).
+        The server holds it in memory with where to send the browser back to,
+        so a restart drops pending attempts, which only costs a second click.
+        It is not returned apart from inside `postUrl`.
+
+        Every address in the manifest comes from the board's configured
+        origin (`RP_ORIGIN`), never from the request's `Host` header:
+        `url` is the origin, `redirect_url` is
+        `GET /api/v1/connections/github/app/created`, `callback_urls` is
+        `GET /api/v1/connections/github/callback` and `setup_url` is
+        `GET /api/v1/connections/github/installed` with `setup_on_update`.
+        The app is private (`public: false`), asks for no organization or
+        account permission, subscribes to no events and does not request
+        OAuth on install. Repository permissions: read and write for
+        `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+        and `workflows`; read for `checks`, `statuses`, `administration`,
+        `vulnerability_alerts` and `metadata`. The suggested `name` is
+        unique and at most 34 characters; the person can change it on GitHub.
+
+        `hook_attributes.url` is the board's GitHub webhook address.
+        `hook_attributes.active` is `true` only when `webhook` is `true` and
+        the board's address is one GitHub can reach (`publicAddress` of
+        `GET /api/v1/connections/github/app`); otherwise the webhook is
+        inactive and nothing else changes.
+
+        Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitHubAppManifestRequest"
+      responses:
+        "200":
+          description: The manifest and where to post it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppManifestStart"
+        "400":
+          description: The body isn't JSON, `webhook` is missing, `owner` isn't a GitHub login, or `returnTo` isn't one of `SignInReturnTo`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The server has no `ENCRYPTION_KEY`, so the app's secrets could not be stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The webhook address could not be prepared, or this server was built without a way to create a GitHub App.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/connections/github/app/created:
+    get:
+      operationId: finishGitHubAppManifest
+      x-mcp-excluded: "GitHub's redirect back to the browser after the app is created, never called by a client."
+      summary: GitHub's redirect back after the app is created
+      description: |
+        The manifest's `redirect_url`. GitHub sends the browser here with a
+        temporary `code` and the `state` it was given. The state is checked
+        first: it must be one this server issued, to this browser session,
+        unused and under an hour old. It is used up by the check, so a replay
+        fails. Then the server exchanges the code
+        (`POST /app-manifests/{code}/conversions`,
+        [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+        stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+        does, and applies it with no restart, with the same effect on a
+        sign-in and installations of another app.
+
+        The client secret, private key and webhook secret GitHub returns are
+        stored and never logged, returned or put in the redirect; neither is
+        the code. When the app was made with the webhook on, the server also
+        sets the webhook's address, secret and `content_type: json` on GitHub
+        (`PATCH /app/hook/config`). If that fails the app stays saved and
+        in effect, and the redirect adds `webhook=not_set`.
+
+        Where the browser goes was fixed when the attempt started
+        (`returnTo`); nothing in this request can change it. A `setup` attempt
+        goes to `/setup`, a `settings` one to `/settings.html#connections`.
+        A state that is missing, unknown, used, expired or another session's
+        goes to `/setup?error=app_invalid_state`, and the app is not touched.
+        Any other failure stores nothing and goes to the page the attempt
+        started from with `error=app_creation_failed` (GitHub refuses the code
+        with 404 or 422, or cannot be reached), or `error=app_save_failed` (the exchange
+        worked but the app could not be stored; it exists on GitHub only, so
+        delete it there and start again). `error=apply_failed` is different:
+        the app is stored and may already be in effect, so check
+        `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+        `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+        on GitHub in that case. These four codes (`app_invalid_state`,
+        `app_creation_failed`, `app_save_failed`, `apply_failed`) belong to
+        this flow only; sign-in and install use `invalid_state` and
+        `save_failed`. For `settings` every error also carries
+        `forge=github`. When the person leaves GitHub without creating the app
+        this endpoint is never called, so nothing changes. A session that
+        expires mid-flow answers 401 here, and the person starts again.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+      responses:
+        "303":
+          description: Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored.
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
           content:
             application/json:
               schema:
@@ -2143,11 +2308,10 @@ paths:
         goes again too. Forgejo gained the rerun routes in version 17; an
         older instance answers 409 with a plain sentence and sends no rerun
         request to the forge (the version is checked before the pull request
-        or its runs are looked up), and says so up front in
-        `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
-        appears in `allowedActions` for such a Forgejo, listed blocked with
-        `rerun_unsupported`: a caller learns of the block from that entry
-        or from the 409. The block is per forge kind,
+        or its runs are looked up), and says so up front:
+        `rerun_checks` still appears in `allowedActions` for such a Forgejo,
+        listed blocked with `rerun_unsupported`. A caller learns of the block
+        from that entry or from the 409. The block is per forge kind,
         so with an old and a new Forgejo side by side the 409 answers a
         click on the old one.
 
@@ -3422,8 +3586,8 @@ paths:
         the limit lifts, use the forge's own auto-merge.
 
         The forge must be rate limited right now (a spent budget in
-        `forges[].rateLimitRest` or `rateLimitGraphql` whose `resetsAt` is
-        ahead), otherwise there is nothing to wait for and the action
+        a `forges[].rateLimits` entry with none remaining and a `resetsAt`
+        that is ahead), otherwise there is nothing to wait for and the action
         should be taken directly: 409 `not_rate_limited`. The pull request
         must be on the signed-in user's board and offer the action
         (`allowedActions`) and be behind its base branch, with the same
@@ -4171,6 +4335,11 @@ paths:
         host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
         SVG and anything else answers 415.
 
+        A refusal that will repeat for the same address, a 403 or a 404, carries
+        `Cache-Control: private, max-age=300`, so the browser doesn't ask again
+        on every render. A successful image keeps `private, max-age=3600`.
+        Other failures carry no `Cache-Control`.
+
         The cost is bounded. At most 8 fetches run upstream at once; another
         request waits up to 5 seconds for a slot, then answers 503 with
         `Retry-After`. A fetched image is served again from a server-side cache
@@ -4451,7 +4620,7 @@ paths:
         legacy status, an external CI) can't be rerun here and is skipped.
         Refusals are an `ActionError`; a 409 means the branch has no failed job
         to rerun, or that the forge is a Forgejo older than version 17, which
-        has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+        has no rerun route (the `rerun_unsupported` block on `allowedActions`
         says so beforehand). On Forgejo the version is checked before the runs are
         looked up, as for a pull request, and a refusal that comes after some
         jobs restarted ends with which jobs restarted and which did not.
@@ -5571,6 +5740,38 @@ components:
           maxLength: 16384
           writeOnly: true
           description: The `.pem` file's text.
+    GitHubAppManifestRequest:
+      type: object
+      required: [webhook]
+      additionalProperties: false
+      properties:
+        owner:
+          type: string
+          maxLength: 39
+          description: The organization to create the app under. Left out or empty, it is the signed-in GitHub account's own.
+        webhook:
+          type: boolean
+          description: Whether the app's webhook is active, for instant updates. Ignored (inactive) when the board's address is not public.
+        returnTo:
+          $ref: "#/components/schemas/SignInReturnTo"
+    GitHubAppManifestStart:
+      type: object
+      required: [postUrl, manifest, expiresAt]
+      properties:
+        postUrl:
+          type: string
+          format: uri
+          description: GitHub's page to post the manifest to, with the `state` in its query. Always `https://github.com/`.
+        manifest:
+          type: object
+          description: |
+            GitHub's app manifest. Post it as a JSON string in a form field
+            called `manifest`.
+          additionalProperties: true
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the state stops being accepted (one hour).
     GitHubAppChange:
       type: object
       required: [status, signInRemoved, revoked]
@@ -5605,7 +5806,9 @@ components:
         Why a sign-in or an install came back with something not stored, as the
         `error` query of the redirect to `/setup`, or to `/settings.html` for a
         sign-in started there. Nothing was stored, except that a sign-in ending
-        in `installations_unavailable` did link the account. A client treats a
+        in `installations_unavailable` did link the account, and one ending in
+        `apply_failed` (from creating the GitHub App) did store the app, which
+        may already be in effect. A client treats a
         value it doesn't know as a generic failure.
       x-extensible-enum:
         - access_denied
@@ -5616,6 +5819,10 @@ components:
         - not_connected
         - installation_unverified
         - installations_unavailable
+        - app_invalid_state
+        - app_creation_failed
+        - app_save_failed
+        - apply_failed
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]
@@ -6234,12 +6441,24 @@ components:
         where a running job is `running`, a queued one `waiting`, and a blocked
         one `waiting` unless its run has failed. A run
         whose jobs can't be read counts as one check by its own status. Forgejo
-        answers one page of those statuses, and when its total says there are
-        more than the page holds a pull request's counts are all zero rather
-        than an undercount. When GitHub's rollup of a pull request is of an
+        answers the statuses a page at a time, and when the server can't read
+        them all (a page fails, or there are more pages than it will walk) a
+        pull request's counts start from zero rather than an undercount of the
+        statuses. Jobs of a running run that have no status are still added,
+        so the result can be zero or a small partial count. When GitHub's
+        rollup of a pull request is of an
         earlier commit than the head (a push still being processed), the counts
         are zero too. GitHub's unauthenticated fallback has no such counts, so
         there they are all zero.
+
+        So the total is not always the number of checks the head has. It can be
+        zero or too small while checks exist. It can also grow during a run,
+        on both forges, as checks that did not exist yet appear: GitHub's
+        rollup says nothing about checks still to be created. Only Forgejo
+        flags this, with `checksIncomplete`; GitHub's is always false. A
+        client shows the counts as numbers, such as "12 of 44 checks done",
+        and doesn't turn them into a percentage or a progress bar that could
+        move backwards or sit at zero.
       properties:
         passed:
           type: integer
@@ -6511,13 +6730,25 @@ components:
         in passing). A pull request holds an issue under one relation, closes
         first.
 
+    IssueState:
+      type: string
+      enum: [open, closed, unknown]
+      description: |
+        Whether the issue is open or closed on its forge. `unknown` means the
+        dashboard did not read it (Forgejo and text mentions carry no state in
+        the data already fetched, and an extra call per pull request is not
+        made). It is its own value: a client draws it as neither open nor
+        closed.
+
     ClosingIssue:
       type: object
-      required: [repo, number, url, pageUrl, relation]
+      required: [repo, number, url, pageUrl, relation, state]
       description: One issue a pull request will close when it merges.
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The issue's repository as `owner/name`, which is not always the pull request's own.
@@ -6549,7 +6780,7 @@ components:
 
     MentionedIssue:
       type: object
-      required: [repo, number, url, pageUrl, tracked, relation]
+      required: [repo, number, url, pageUrl, tracked, relation, state]
       description: |
         One issue or pull request a pull request mentions or references
         without closing it. The number is an issue's or a pull request's,
@@ -6557,6 +6788,8 @@ components:
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
+        state:
+          $ref: "#/components/schemas/IssueState"
         repo:
           type: string
           description: The repository as `owner/name`, which is not always the pull request's own.
@@ -7096,7 +7329,7 @@ components:
         forges:
           $ref: "#/components/schemas/Dashboard/properties/forges"
         sharedFailure:
-          $ref: "#/components/schemas/Dashboard/properties/sharedFailure"
+          $ref: "#/components/schemas/SharedFailure"
         firstRefreshDone:
           $ref: "#/components/schemas/Dashboard/properties/firstRefreshDone"
         openIssueCount:
@@ -7450,30 +7683,7 @@ components:
           description: >-
             The request budgets this forge reported on the last refresh, each
             named, so the page shows one entry per budget without knowing which
-            forge has which. Omitted when none was reported. Replaces
-            `rateLimitGraphQL` and `rateLimitREST`, which stay for now.
-        rateLimitGraphQL:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate
-            5000/hour allowance from rateLimitREST, populated from the
-            rateLimit block GitHub embeds in every GraphQL response.
-            Never set for a forge with no GraphQL API (Forgejo).
-        rateLimitREST:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response
-            headers. For GitHub, this is checkWebhooks and every write
-            action (merge, update branch, comment, label) — a different
-            5000/hour allowance from rateLimitGraphQL, not a duplicate of
-            it. Omitted on a poll that made no REST call at all (no
-            webhook path configured). For Forgejo, or any forge reached
-            through GenericSource, this is the only budget there is to
-            report — GenericSource makes exclusively REST-style calls.
+            forge has which. Omitted when none was reported.
         blocks:
           type: array
           items:
@@ -7497,35 +7707,6 @@ components:
             `dependabot_recreate`. Each host carries its own, and it reflects
             the credential, not whether the forge answered. Omitted when
             there is none.
-        dependabotCommandsBlocked:
-          type: string
-          deprecated: true
-          description: >-
-            Deprecated: read the `dependabot_unavailable` block on a pull
-            request's `dependabot_rebase` and `dependabot_recreate` in
-            `allowedActions`. Why a "@dependabot" comment sent through this forge's credential
-            would be refused. Dependabot only honours commands from a
-            user with push access and ignores GitHub App accounts whatever
-            permissions the App holds. Set only for GitHub when the
-            connected credential is an App with no personal access token
-            saved to send commands as. The Dependabot buttons lock with this
-            text, auto-update-branch skips Dependabot pull requests, and the
-            dependabot-action endpoint answers 409 with it. Omitted when
-            commands work.
-        rerunChecksBlocked:
-          type: string
-          deprecated: true
-          description: >-
-            Deprecated: read the `rerun_unsupported` block on a pull
-            request's `rerun_checks` in `allowedActions`. Why this forge can't rerun checks. Set only for a Forgejo whose
-            version is 7 to 16, which has no API route for it. A version
-            below 7 is left to the forge, because a Gitea numbers itself that
-            way. The version is read in the background, read again after an
-            hour while it blocks, and retried after a failed read or one that
-            gives no number. A block that has gone stale is dropped when the
-            read fails. Rerun failed checks is not offered for the forge, and
-            the page shows this text where the button would be. Omitted when
-            rerunning works or the version could not be read.
         providerStatus:
           allOf:
             - $ref: "#/components/schemas/ProviderStatus"
@@ -7661,7 +7842,6 @@ components:
         forge's name. A forge this service learns to talk to is one more set of
         values here, so a client that reads these needs no change for it.
       required:
-        - autoMergeHeldByApp
         - autoMergeManager
         - approvalGatedRuns
         - advisorySource
@@ -7679,14 +7859,6 @@ components:
         - signedAttachmentPrefix
         - badgeTone
       properties:
-        autoMergeHeldByApp:
-          type: boolean
-          deprecated: true
-          description: >-
-            True when this app holds an armed auto-merge and merges the pull
-            request itself once its checks pass. False when the forge holds it
-            and merges on its own. Deprecated: read `autoMergeManager`, which
-            can also say it doesn't know, where this flag can only say no.
         autoMergeManager:
           type: string
           x-extensible-enum: ["app", "forge", "unknown"]
@@ -7756,6 +7928,14 @@ components:
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
+        shortLabel:
+          type: string
+          description: >-
+            The forge's abbreviation for a tight header, such as `GH`. Empty
+            when the server does not know the forge: a client then shows
+            `label` and never derives an abbreviation from the forge's
+            identifier. Optional so a client written before it still reads the
+            object; the server always sends it.
         brandMark:
           type: [string, "null"]
           description: >-
@@ -7908,20 +8088,6 @@ components:
             Empty when the forge has no readable budget; nothing is guessed.
           items:
             $ref: "#/components/schemas/RateLimitBudget"
-        rateLimitGraphQL:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read the `graphql` entry of `rateLimits`. The forge's
-            GraphQL budget as last reported; absent when it has none.
-        rateLimitREST:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/RateLimit"
-          description: >-
-            Deprecated: read the `rest` entry of `rateLimits`. The forge's REST
-            budget as last reported; absent when not reported.
 
     PollCost:
       type: object
@@ -7974,36 +8140,6 @@ components:
           description: >-
             What one poll of this budget costs. Sent for the `graphql` budget
             only; a `rest` request is one point and carries none.
-
-    RateLimit:
-      type: object
-      required: [limit, remaining, resetsAt]
-      description: >-
-        One of a forge API's own request budgets for the credential the
-        last refresh used — see ForgeHealth.rateLimitGraphQL/rateLimitREST
-        for which budget this is and when each is (or isn't) reported.
-      properties:
-        limit:
-          type: integer
-          minimum: 0
-          description: Requests allowed per window.
-        remaining:
-          type: integer
-          minimum: 0
-          description: Requests left in the current window.
-        resetsAt:
-          type: string
-          format: date-time
-          description: When the window resets and remaining goes back to limit.
-        cost:
-          type: integer
-          minimum: 0
-          description: >-
-            The point price the most recent call was actually charged —
-            GraphQL-specific, since a REST request has no
-            separate cost concept beyond the flat one-request-one-point
-            REST's own budget already counts. Omitted for a REST-sourced
-            RateLimit.
 
     PullRequest:
       type: object
@@ -8794,7 +8930,7 @@ components:
 
     StackPosition:
       type: object
-      required: [position, size]
+      required: [position, size, id, members, state]
       properties:
         position:
           type: integer
@@ -8807,6 +8943,52 @@ components:
           type: integer
           minimum: 2
           description: How many open pull requests the stack holds.
+        id:
+          type: string
+          description: |
+            Always given. Names the stack. Opaque: a client compares it, never parses it. It
+            is the same on every member of the stack in the same payload, and
+            can change when the stack's lowest open pull request merges.
+        members:
+          type: array
+          items:
+            type: integer
+          description: |
+            Always given. The numbers of the open pull requests of the stack, bottom to top
+            (a branch with several children lists them by number). The same
+            list on every member.
+        state:
+          allOf:
+            - $ref: "#/components/schemas/CIStatus"
+          description: |
+            The worst CI state among the members, in the order `failure`,
+            `pending`, `cancelled`, `none`, `success`. Always given. The same
+            on every member.
+        checks:
+          allOf:
+            - $ref: "#/components/schemas/CheckCounts"
+          description: |
+            The members' check counts added up. Left out when any member's
+            counts are not reliable (the forge has not listed every check yet,
+            or the pull request is being read again), so a sum never
+            understates a stack. `state` is still given then. The same on
+            every member.
+        total:
+          type: integer
+          minimum: 3
+          description: |
+            How many pull requests the stack had: the open ones and the ones
+            that merged out of it while a child stayed open. Best effort: the
+            server keeps what merged in memory, so it is left out after a
+            restart, and when nothing is known to have merged. Always given
+            with `merged`, never alone. Kept for as long as one child is open.
+        merged:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the stack's pull requests merged. Best effort, as
+            `total` is, and left out together with it. A client without them
+            says how many are open.
 
     StackRef:
       type: object

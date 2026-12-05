@@ -18,9 +18,11 @@ const LONG =
 const MEDIUM = 'Fix the refresh back-off bug';
 const HTML_LOOKING = `<b>x</b> ${LONG}`;
 
-function makePR(number: number, title: string) {
+// A second forge among the rows keeps the forge pill, and its width, on them
+// (#5857): with one forge the pill is gone and the title gets the room.
+function makePR(number: number, title: string, forge = 'github') {
   return {
-    forge: 'github',
+    forge,
     repo: 'alrayyes/forge-dashboard',
     number,
     title,
@@ -37,9 +39,9 @@ function makePR(number: number, title: string) {
   };
 }
 
-function makeIssue(number: number, title: string) {
+function makeIssue(number: number, title: string, forge = 'github') {
   return {
-    forge: 'github',
+    forge,
     repo: 'alrayyes/forge-dashboard',
     number,
     title,
@@ -63,7 +65,7 @@ async function mockDashboard(
       contentType: 'application/json',
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         pullRequests,
         issues,
       }),
@@ -81,11 +83,11 @@ test.describe('truncated titles show the whole title on hover', () => {
       page,
       [
         makePR(1, LONG),
-        makePR(2, 'Short title'),
+        makePR(2, 'Short title', 'forgejo'),
         makePR(3, HTML_LOOKING),
         makePR(4, MEDIUM),
       ],
-      [makeIssue(11, LONG), makeIssue(12, 'Short issue')],
+      [makeIssue(11, LONG), makeIssue(12, 'Short issue', 'forgejo')],
     );
   });
 
