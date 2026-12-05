@@ -11,9 +11,10 @@ import (
 )
 
 type webhookRelease struct {
-	TagName    string `json:"tag_name"`
-	Draft      bool   `json:"draft"`
-	Prerelease bool   `json:"prerelease"`
+	TagName     string `json:"tag_name"`
+	Draft       bool   `json:"draft"`
+	Prerelease  bool   `json:"prerelease"`
+	PublishedAt string `json:"published_at"`
 }
 
 type webhookRun struct {
@@ -76,7 +77,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.WorkflowRun != nil:
 		p.WorkflowRun.addTo(&c)
 	case p.Release != nil:
-		p.Release.addTo(&c)
+		p.Release.addTo(&c, p.Action)
 	case p.Alert != nil && (p.Alert.Advisory != nil || p.Alert.Vulnerability != nil):
 		p.addAlert(&c)
 	case p.Rule != nil:
@@ -124,9 +125,14 @@ func (run *webhookRun) addTo(c *dashboard.RepoChange) {
 }
 
 // addTo records a release, naming the tag of one that is never listed as the
-// latest.
-func (r *webhookRelease) addTo(c *dashboard.RepoChange) {
+// latest. A release just published as a full one also states its tag and when,
+// for a later read to be set against.
+func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 	addFact(c, dashboard.FactRelease, "", "")
+	if (action == "published" || action == "released") && !r.Draft && !r.Prerelease {
+		last := &c.Facts[len(c.Facts)-1]
+		last.Tag, last.At = r.TagName, unixOf(r.PublishedAt)
+	}
 	if r.Draft || r.Prerelease {
 		c.UnlistedTag = r.TagName
 	}

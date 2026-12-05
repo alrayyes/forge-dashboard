@@ -70,10 +70,13 @@ type Fact struct {
 	// Verdict is what a submitted review decided, empty for any other review
 	// event and for a review that only commented.
 	Verdict ReviewVerdict `json:"verdict,omitempty"`
-	// At is when the review or comment this fact is about was written, in Unix
-	// seconds, or 0 when the delivery doesn't say or the event is not the
-	// writing of one (an edit, a deletion).
+	// At is when the review, comment or release this fact is about was written
+	// or published, in Unix seconds, or 0 when the delivery doesn't say or the
+	// event is not the writing of one (an edit, a deletion).
 	At int64 `json:"at,omitempty"`
+	// Tag is the tag of a release just published as a full one: not a draft, a
+	// pre-release, an edit or a deletion.
+	Tag string `json:"tag,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
@@ -147,6 +150,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 
 	b.notePush(c, at)
 	b.noteConversation(c, at)
+	b.noteRelease(c, at)
 
 	var eff effects
 	switch f.Kind {
