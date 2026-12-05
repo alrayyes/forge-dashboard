@@ -23,6 +23,8 @@ func TestReadDelivery_AReleaseStatesItsTagAndWhen(t *testing.T) {
 		"released":              {"released", `"tag_name":"v2","draft":false,"published_at":"` + when + `"`, "v2", whenUnix},
 		"pre-release":           {"prereleased", `"tag_name":"v2","prerelease":true,"published_at":"` + when + `"`, "", 0},
 		"published pre-release": {"published", `"tag_name":"v2","prerelease":true,"published_at":"` + when + `"`, "", 0},
+		"published draft":       {"published", `"tag_name":"v2","draft":true,"published_at":"` + when + `"`, "", 0},
+		"released draft":        {"released", `"tag_name":"v2","draft":true,"prerelease":true,"published_at":"` + when + `"`, "", 0},
 		"draft":                 {"created", `"tag_name":"v2","draft":true,"published_at":null`, "", 0},
 		"edited":                {"edited", `"tag_name":"v2","published_at":"` + when + `"`, "", 0},
 		"deleted":               {"deleted", `"tag_name":"v2","published_at":"` + when + `"`, "", 0},

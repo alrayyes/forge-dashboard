@@ -15,10 +15,20 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class, pushes and
+// maxPendingFacts bounds what is remembered of each class, pushes, releases and
 // conversation facts (reviews and comments) apiece, so a burst of one never
-// evicts the other. A fact beyond it takes the place of the oldest of its class.
+// evicts another. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
+
+// pendingClass is the room a fact of kind is kept in.
+func pendingClass(kind FactKind) FactKind {
+	switch kind {
+	case FactPush, FactRelease:
+		return kind
+	default:
+		return FactComment
+	}
+}
 
 // pendingFact is a fact waiting for a read to be compared with.
 type pendingFact struct {
@@ -70,8 +80,7 @@ func (b *board) notePush(c factArrived, at time.Time) {
 // by class, dropping the oldest of c's own class beyond the limit.
 func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) bool) {
 	f := c.fact
-	push := f.Kind == FactPush
-	ofClass := func(p pendingFact) bool { return (p.fact.Kind == FactPush) == push }
+	ofClass := func(p pendingFact) bool { return pendingClass(p.fact.Kind) == pendingClass(f.Kind) }
 	rest := slices.DeleteFunc(slices.Clone(b.pending), same)
 	for n := len(slices.DeleteFunc(slices.Clone(rest), func(p pendingFact) bool { return !ofClass(p) })); n >= maxPendingFacts; n-- {
 		i := slices.IndexFunc(rest, ofClass)

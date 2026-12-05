@@ -53,8 +53,10 @@ One Go binary serves all of it. `web/` builds to static files that
   (`internal/dashboard/fact_release.go`). A read with no latest release says
   nothing to compare, and a differing tag is counted rather than treated as a
   fault, since an older line's release can be published after a newer one.
-  Not proven, so not shown. Advisory, branch rule and repository deliveries
-  reach their rows but state nothing yet to compare.
+  Not proven, so not shown. Pushes, releases and conversation facts each keep
+  at most a thousand pending, so a burst of one never evicts another.
+  Advisory, branch rule and repository deliveries reach their rows but state
+  nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
