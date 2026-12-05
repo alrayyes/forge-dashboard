@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.3.3](https://github.com/alrayyes/forge-dashboard/compare/v13.3.2...v13.3.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **api:** give the GitHub App creation flow its own redirect error codes ([#5907](https://github.com/alrayyes/forge-dashboard/issues/5907)) ([a3a346f](https://github.com/alrayyes/forge-dashboard/commit/a3a346f6968f405cc5ccd7272182f620eaa64069)), closes [#5906](https://github.com/alrayyes/forge-dashboard/issues/5906)
+
 ## [13.3.2](https://github.com/alrayyes/forge-dashboard/compare/v13.3.1...v13.3.2) (2026-12-05)
 
 
