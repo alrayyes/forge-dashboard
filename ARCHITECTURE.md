@@ -146,7 +146,9 @@ One Go binary serves all of it. `web/` builds to static files that
   what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
   spent or low request budget, whose alerts and words are
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
-  read or write, told its words and what Retry does (`error-banner.ts`). The
+  read or write, told its words and what Retry does (`error-banner.ts`); a
+  `calm` message, such as the server's restarting event, draws as a status in
+  neutral colours. The
   timer that lifts the locks at the reset time is still the page's.
 - **The filter bar** is moving to `web/src/lib/features/filters/`. The note
   under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
