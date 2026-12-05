@@ -52,7 +52,7 @@ func TestWebhookChange(t *testing.T) {
 		"release":                {`{"action":"published","release":{"tag_name":"v2","draft":false},` + repo + `}`, change(published)},
 		"draft release":          {`{"action":"edited","release":{"tag_name":"v2","draft":true},` + repo + `}`, draft},
 		"pre-release":            {`{"action":"published","release":{"tag_name":"v2","prerelease":true},` + repo + `}`, draft},
-		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(fact(dashboard.FactAdvisory, "", ""))},
+		"advisory":               {`{"action":"created","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change(dashboard.Fact{Kind: dashboard.FactAdvisory, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1})},
 		"advisory assigned":      {`{"action":"assignees_changed","alert":{"number":1,"security_advisory":{}},` + repo + `}`, change()},
 		"branch protection rule": {`{"action":"created","rule":{"name":"main"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "main", ""))},
 		// GitHub doesn't say what an edited rule covered before, so none is named.

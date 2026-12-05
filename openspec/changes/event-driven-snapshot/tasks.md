@@ -84,8 +84,8 @@ each; their specs are written when the ticket starts.
       earlier commit.
 - [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
       #5249). Done: every event reaches its rows, and a GitHub release's tag is
-      compared with the next complete read and counted. Left: compare
-      advisories, branch rules and repositories, and show a kind once the
+      compared with the next complete read and counted, and so is a Dependabot
+      alert's severity. Left: compare branch rules, rulesets and repositories, and show a kind once the
       record proves it reliable.
 
 ## 8. Fetch and refresh less

@@ -43,6 +43,8 @@ type webhookBody struct {
 	} `json:"repository"`
 	Release *webhookRelease `json:"release"`
 	Alert   *struct {
+		Number        int             `json:"number"`
+		UpdatedAt     string          `json:"updated_at"`
 		Advisory      json.RawMessage `json:"security_advisory"`
 		Vulnerability json.RawMessage `json:"security_vulnerability"`
 	} `json:"alert"`
@@ -138,10 +140,39 @@ func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 	}
 }
 
-// addAlert records a Dependabot alert, whose assignees show nowhere.
+// addAlert records a Dependabot alert, whose assignees show nowhere. It names
+// the alert and when it changed, and for one just opened how serious it is.
 func (p *webhookBody) addAlert(c *dashboard.RepoChange) {
-	if p.Action != "assignees_changed" {
-		addFact(c, dashboard.FactAdvisory, "", "")
+	if p.Action == "assignees_changed" {
+		return
+	}
+	addFact(c, dashboard.FactAdvisory, "", "")
+	last := &c.Facts[len(c.Facts)-1]
+	last.Number, last.At = p.Alert.Number, unixOf(p.Alert.UpdatedAt)
+	switch p.Action {
+	case "created", "reopened", "auto_reopened", "reintroduced":
+		var a struct {
+			Severity string `json:"severity"`
+		}
+		_ = json.Unmarshal(p.Alert.Advisory, &a)
+		last.Severity = alertSeverity(a.Severity)
+	}
+}
+
+// alertSeverity is the dashboard's word for one of GitHub's, empty for any
+// other.
+func alertSeverity(s string) dashboard.AdvisorySeverity {
+	switch s {
+	case "low":
+		return dashboard.SeverityLow
+	case "moderate", "medium":
+		return dashboard.SeverityMedium
+	case "high":
+		return dashboard.SeverityHigh
+	case "critical":
+		return dashboard.SeverityCritical
+	default:
+		return ""
 	}
 }
 

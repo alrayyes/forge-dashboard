@@ -75,6 +75,9 @@ type board struct {
 	// comparedReleases is the release last compared for each repository, kept
 	// apart from the pushes so neither bounds the other.
 	comparedReleases []pendingFact
+	// comparedAdvisories is the alert statement compared last for each alert,
+	// in a room of its own too.
+	comparedAdvisories []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck
