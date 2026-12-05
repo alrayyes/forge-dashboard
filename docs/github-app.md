@@ -24,7 +24,7 @@ You need:
 - A GitHub account that owns the repositories you want to see, or is an owner of
   their organization.
 - A way to set environment variables and restart the dashboard. In Docker
-  Compose that is the `environment:` list of the service, or an `env_file`.
+  Compose that is the `environment:` list of the service, or a file named in `env_file`.
 - For the Settings way, `ENCRYPTION_KEY` set on the dashboard, because the board
   stores the App's secrets encrypted with it. See [Configuration](configuration.md).
 
@@ -502,7 +502,7 @@ Rotate one secret at a time and check the board after each.
 | "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
 | "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
 | "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
-| "Waiting for an organization owner to approve the install."                                                             | An organization owner has to approve the installation. Press **Check again** after.                             |
+| `Waiting for an organization owner to approve the install.`                                                             | An organization owner has to approve the installation. Press **Check again** after.                             |
 | "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
 | "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
 | "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
