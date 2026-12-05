@@ -48,6 +48,8 @@
   });
 
   onMount(async () => {
+    // Before the read, so a failed read still says how the way back ended.
+    back = appReturn(returnSearch());
     const read = await readGitHubApp();
     if (read.kind === "signed-out") {
       window.location.href = "/login.html";
@@ -55,7 +57,6 @@
     }
     if (read.kind === "read") {
       view = read.view;
-      back = appReturn(returnSearch());
     } else readFailed = true;
   });
 
@@ -265,6 +266,9 @@
     </p>
   </div>
 {:else if readFailed}
+  {#if back.message}
+    <p class="problem" role="alert">{back.message}</p>
+  {/if}
   <p class="github-app read-failed">
     Which GitHub App the board uses could not be read just now. Reload the page
     to try again.

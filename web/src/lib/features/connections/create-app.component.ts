@@ -301,6 +301,26 @@ test('a return from a failed creation says what happened and what to do', async 
   await expect.element(create(screen)).toBeVisible();
 });
 
+test('a failed return is still said when the status cannot be read', async () => {
+  history.replaceState(null, '', '?error=app_save_failed&forge=github');
+  const original = window.fetch;
+  window.fetch = (() =>
+    Promise.resolve(
+      new Response('{}', { status: 500 }),
+    )) as unknown as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/Delete the app on GitHub/);
+  await expect
+    .element(screen.getByText(/could not be read just now/))
+    .toBeVisible();
+});
+
 test('apply_failed says the app is saved and to check, never to start again', async () => {
   history.replaceState(null, '', '?error=apply_failed&forge=github');
   answer(none({ app: server }));
