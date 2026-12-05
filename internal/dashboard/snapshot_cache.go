@@ -108,7 +108,7 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 // A repo that did not change keeps the fetch time it was stored with, so after
 // a restart its rows read as old as the last change, never newer than they are.
 func (a *Aggregator) saveSnapshot(ctx context.Context, snap Snapshot) {
-	if a.snapCache == nil {
+	if a.snapCache == nil || a.retired.Load() {
 		return
 	}
 	for _, h := range snap.Forges {
