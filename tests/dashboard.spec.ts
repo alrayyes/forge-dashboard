@@ -3523,8 +3523,8 @@ test.describe('time cells say what they are (#1109)', () => {
       await expect(when).toContainText('updated');
       await expect(when).toContainText('1h ago');
       await expect(when.locator('time')).toHaveCount(1);
-      await expect(when.locator('[role="tooltip"]')).toContainText('Opened');
-      await expect(when.locator('[role="tooltip"]')).toContainText('Updated');
+      await expect(when.locator('.when-tip')).toContainText('Opened');
+      await expect(when.locator('.when-tip')).toContainText('Updated');
     });
   }
 });

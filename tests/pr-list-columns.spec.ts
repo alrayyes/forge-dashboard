@@ -517,9 +517,9 @@ for (const width of [1280, 1920]) {
 // 1191px of list width and on a phone no row may grow. The one Activity cell
 // (the author over one dated line, in place of three cells) is two lines tall,
 // so the rows that held a single line there (a row with no action, and a
-// phone's meta line) are 8px taller than before; the others are unchanged. At 820px the long
-// pill's row is the exception: its pill ran past the status track and now
-// wraps inside it (#5118).
+// phone's meta line) are 8px taller than before; the others are unchanged.
+// At 820px the long pill's row is the exception: its pill ran past the
+// status track and now wraps inside it (#5118).
 const HEIGHTS = {
   1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [85, 78, 85, 85, 85, 85, 85, 127, 49, 84],
