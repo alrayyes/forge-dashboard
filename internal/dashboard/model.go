@@ -676,6 +676,11 @@ type ForgeHealth struct {
 	// hand: MarshalJSON fills it from the two fields above, so it is only
 	// here to put it in the tool schemas.
 	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
+	// Blocks is what this forge's credential can't do, whether or not a pull
+	// request is on the board. It carries the same dependabot_unavailable
+	// block as the Dependabot actions, from the credential and not from
+	// whether the forge answered. Omitted when empty.
+	Blocks []Blocked `json:"blocks,omitempty"`
 	// DependabotCommandsBlocked, when non-empty, is why a "@dependabot"
 	// comment sent through this forge's credential would be refused
 	// (#666): Dependabot ignores GitHub Apps. The frontend locks the

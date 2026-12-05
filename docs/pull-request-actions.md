@@ -1671,6 +1671,11 @@ too. The page reads the entry's block, never the health field: the row's
 buttons, the bulk rebase and the repositories settings all lock from it. Settings
 has no pull request of its own, so it reads the block from any Dependabot row
 of that forge on the board, and a forge with no such row locks nothing there.
+The forge's health also lists the block as `blocks`, an array of `{code,
+message}` with the same `dependabot_unavailable` code and message, so a client
+with no Dependabot pull request on the board can still lock from it. Each host
+carries its own, it follows the credential and not whether the forge answers,
+and it is omitted when commands work.
 A click on a blocked host answers 409 with the same code. Like the
 rerun block, the board's block holds only when every host of the kind is
 blocked.

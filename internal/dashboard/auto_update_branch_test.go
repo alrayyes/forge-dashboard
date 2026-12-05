@@ -780,6 +780,36 @@ func TestAggregator_Refresh_DependabotCommandsBlocked_PostsNothing(t *testing.T)
 	assert.Equal(t, "Dependabot ignores GitHub Apps", agg.Get().Forges[0].DependabotCommandsBlocked)
 }
 
+func TestAggregator_Refresh_DependabotCommandsBlocked_ListsTheBlockOnTheForge(t *testing.T) {
+	t.Parallel()
+
+	src := &blockedCommenterSource{fakeCommenterAndUpdaterSource{fakeBranchUpdaterSource: fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // see above
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+	}}}}}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+
+	require.Len(t, agg.Get().Forges, 1)
+	assert.Equal(t, []dashboard.Blocked{
+		{Code: dashboard.ActionDependabotUnavailable, Message: "Dependabot ignores GitHub Apps"},
+	}, agg.Get().Forges[0].Blocks)
+}
+
+func TestAggregator_Refresh_DependabotCommandsAllowed_OmitsBlocks(t *testing.T) {
+	t.Parallel()
+
+	src := &fakeSource{result: dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+	}}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+
+	require.Len(t, agg.Get().Forges, 1)
+	assert.Empty(t, agg.Get().Forges[0].Blocks)
+}
+
 // A rebase whose only run was cancelled hasn't failed, so Dependabot's pull
 // request is not recreated over it. It stays watched, and a later real failure
 // still gets its recreate (#3301).
