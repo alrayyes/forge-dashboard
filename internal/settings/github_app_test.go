@@ -1,11 +1,8 @@
 package settings_test
 
 import (
-	"database/sql"
-	"path/filepath"
 	"testing"
 
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -159,16 +156,14 @@ func TestStore_GitHubApp_SavingTheSameSecretTwiceSealsItDifferently(t *testing.T
 func TestStore_GitHubApp_WithoutAnEncryptionKey_RefusesToSaveAndSaysWhatToSet(t *testing.T) {
 	t.Parallel()
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openMigratedDB(t)
 
 	store := settings.NewStore(db, nil)
 	require.NoError(t, store.Init(t.Context()))
 
 	assert.False(t, store.CanSealSecrets())
 
-	err = store.SaveGitHubApp(t.Context(), sampleApp())
+	err := store.SaveGitHubApp(t.Context(), sampleApp())
 	require.ErrorIs(t, err, settings.ErrEncryptionKeyMissing)
 	assert.Contains(t, err.Error(), "ENCRYPTION_KEY")
 
