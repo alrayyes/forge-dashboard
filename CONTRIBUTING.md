@@ -368,6 +368,24 @@ TestAllowedActionsFixture`; commit the result. A mock whose raw fields the table
 has no value for fails loudly: widen the axis in
 `allowed_actions_fixture_test.go`.
 
+Mocks are checked against `api/openapi.yaml`. `tsconfig.json` maps
+`@playwright/test` to `tests/validated-playwright.ts`, so every spec's `test`
+checks each `route.fulfill` of a path under `/api/` (JSON, from `json`, `body`
+or `route.fetch()`): the route and status must be documented and the body must
+match the schema. A mismatch fails the test, naming the operation and the
+property. 5xx faults, images and event streams aren't checked, and neither are
+the other gaps listed in [the e2e audit](docs/e2e-audit.md#mocks-match-the-spec).
+Mismatches that predate the check are listed per spec in
+`tests/mock-spec-baseline.json`, one entry per operation, status and problem
+(`GET /api/v1/dashboard 200 schema /openIssueCount required`), so a new
+problem on a listed operation still fails. The CI `e2e` job fails on an entry
+a spec no longer produces. After fixing a mock, run
+`MOCK_SPEC_RECORD=1 bunx playwright test <spec> --reporter=json > report.json`
+and `bun scripts/mock-spec-baseline.ts update report.json` to shorten the list
+(`MOCK_SPEC_RECORD` turns the check off and is refused when `CI` is set).
+Importing `playwright` or `playwright-core` directly skips the check, and
+`scripts/mock-spec-baseline.test.ts` fails on it.
+
 The nav badges work the same way. A mocked `/api/v1/dashboard` takes its
 `navCounts` from `navCountsFor` in `tests/nav-counts-helper.ts`, which adds up
 what `tests/generated/nav-counts.json` says each pull request contributes,
