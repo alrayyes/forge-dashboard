@@ -15,8 +15,10 @@ import (
 
 // flight is one source's fetch, which can outlive the pass that started it.
 type flight struct {
-	i   int
-	seq uint64
+	i int
+	// pass is which pass of its source this fetch began in, counted from the start.
+	pass int64
+	seq  uint64
 	// cancel ends this fetch alone.
 	cancel context.CancelFunc
 	// reads and forge name this fetch in the open reads while it is left behind.
@@ -129,7 +131,7 @@ func (a *Aggregator) expire(ctx context.Context, f *flight) {
 	f.mu.Unlock()
 	f.cancel()
 
-	slog.Warn("fetch deadline passed with the forge still fetching", "forge", a.sources[f.i].Forge(), "path", "deadline", "running_for", a.fetchAge(f.i), "deadline", a.fetchDeadline)
+	slog.Warn("fetch deadline passed with the forge still fetching", "forge", a.sources[f.i].Forge(), "path", "deadline", "running_for", a.fetchAge(f.i), "deadline", a.fetchDeadline, "since_start", a.sinceStart(), "pass", f.pass)
 	health := a.unreachableFrom(a.Get(), f.i)
 	a.applyLate(ctx, f, sourceResult{Health: health, asked: true, missed: true})
 }

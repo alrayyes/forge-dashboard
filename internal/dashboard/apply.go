@@ -46,6 +46,10 @@ type board struct {
 	// lastGood is when each forge last fetched successfully, so a failed
 	// refresh can carry its data over and say how old it is (#922).
 	lastGood map[Forge]time.Time
+	// fullRead is when each forge last answered every repo it was asked for
+	// (no repo or installation left unread), in a pass that asked it. A held,
+	// missed or partial pass leaves it. It is what the snapshot cache stores.
+	fullRead map[Forge]time.Time
 	// freshest is when a scoped read last read a whole repo of each forge, for
 	// FreshestReadAt. A later failure of the forge starts from its own
 	// StaleSince, so an older entry here never shows.
@@ -88,6 +92,7 @@ func newBoard() board {
 		fullSeq:      make(map[Forge]uint64),
 		unread:       make(map[repoKey]unreadRepo),
 		lastGood:     make(map[Forge]time.Time),
+		fullRead:     make(map[Forge]time.Time),
 		freshest:     make(map[Forge]time.Time),
 		failStreak:   make(map[Forge]int),
 		settled:      make(map[string]settledRemoval),
@@ -105,6 +110,7 @@ func (b board) clone() board {
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
 	b.lastGood = maps.Clone(b.lastGood)
+	b.fullRead = maps.Clone(b.fullRead)
 	b.freshest = maps.Clone(b.freshest)
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
@@ -349,6 +355,9 @@ func (b *board) settle(r forgeRead, behind map[Forge]uint64, at time.Time, readF
 
 	res := settleOrHold(r.result, r.asked, r.missed, b.snap, b.lastGood, b.failStreak, at.UTC(), readForges, unread, r.forge)
 	res.Health.Failure = b.failureOf(r, at.UTC())
+	if readForges[r.forge] && len(r.result.FailedRepos) == 0 && len(r.result.Health.FailedInstallations) == 0 {
+		b.fullRead[r.forge] = at.UTC()
+	}
 
 	return res
 }
