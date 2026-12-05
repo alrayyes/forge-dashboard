@@ -172,6 +172,29 @@ func TestApply_APushesPendingListIsBounded(t *testing.T) {
 	assert.Len(t, b.pending, maxPendingFacts)
 }
 
+// The cap drops the oldest, so what stays is the newest burst entries, in the
+// order they arrived, with the latest fact last.
+func TestApply_APushesPendingListKeepsTheNewestInArrivalOrder(t *testing.T) {
+	b := factBoard()
+	const extra = 5
+	for i := range maxPendingFacts + extra {
+		f := push("feature", factSHA, "")
+		f.Repo = fmt.Sprintf("o/many%d", i)
+		b, _ = apply(b, factArrived{fact: f}, applyNow)
+	}
+
+	repos := make([]string, 0, len(b.pending))
+	for _, p := range b.pending {
+		repos = append(repos, p.fact.Repo)
+	}
+	want := make([]string, 0, maxPendingFacts)
+	for i := extra; i < maxPendingFacts+extra; i++ {
+		want = append(want, fmt.Sprintf("o/many%d", i))
+	}
+
+	assert.Equal(t, want, repos)
+}
+
 func TestApply_LeavesTheGivenBoardsPushesAlone(t *testing.T) {
 	b := factBoard()
 
