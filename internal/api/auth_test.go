@@ -6,9 +6,11 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -112,12 +114,12 @@ func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Cred
 	tb.Helper()
 
 	dbPath := filepath.Join(tb.TempDir(), "app.db")
+	require.NoError(tb, os.WriteFile(dbPath, migratedDatabaseTemplate(tb), 0o600))
 	db, err := sql.Open("sqlite", dbdsn.For(dbPath))
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = db.Close() })
 
 	authStore := authpkg.NewStore(db)
-	require.NoError(tb, authStore.Init(tb.Context()))
 
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          testRPID,
@@ -130,7 +132,6 @@ func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Cred
 	cipher, err := settingspkg.NewCipher(testEncryptionKey(tb))
 	require.NoError(tb, err)
 	settingsStore := settingspkg.NewStore(db, cipher)
-	require.NoError(tb, settingsStore.Init(tb.Context()))
 
 	service := dashboard.NewService(testRefreshInterval)
 	if autoMerge {
@@ -164,6 +165,69 @@ func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Cred
 	tb.Cleanup(func() { testSettingsStores.Delete(srv.URL) })
 
 	return srv, service, authStore, settingsStore, db, dbPath
+}
+
+var (
+	templateOnce  sync.Once
+	templateBytes []byte
+	templateErr   error
+)
+
+// migratedDatabaseTemplate returns the bytes of a database with the auth and
+// settings schemas applied, built once per test binary. Every test server
+// writes its own copy to its own file, so the schema work (about 45ms a
+// database under -race) is paid once while no test shares any state: the
+// template holds the schema and nothing else.
+func migratedDatabaseTemplate(tb testing.TB) []byte {
+	tb.Helper()
+	templateOnce.Do(func() {
+		templateBytes, templateErr = buildDatabaseTemplate()
+	})
+	require.NoError(tb, templateErr)
+
+	return templateBytes
+}
+
+func buildDatabaseTemplate() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "api-test-template-")
+	if err != nil {
+		return nil, fmt.Errorf("make template dir: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	path := filepath.Join(dir, "template.db")
+	db, err := sql.Open("sqlite", dbdsn.For(path))
+	if err != nil {
+		return nil, fmt.Errorf("open template database: %w", err)
+	}
+	// The cipher is only used to read and write values, never by Init.
+	cipher, err := settingspkg.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("template cipher: %w", err)
+	}
+	ctx := context.Background()
+	if err := authpkg.NewStore(db).Init(ctx); err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("init auth schema: %w", err)
+	}
+	if err := settingspkg.NewStore(db, cipher).Init(ctx); err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("init settings schema: %w", err)
+	}
+	// Closing the last connection checkpoints the WAL into the main file.
+	if err := db.Close(); err != nil {
+		return nil, fmt.Errorf("close template database: %w", err)
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // G304: a path this function just made
+	if err != nil {
+		return nil, fmt.Errorf("read template database: %w", err)
+	}
+
+	return data, nil
 }
 
 func testEncryptionKey(tb testing.TB) string {
