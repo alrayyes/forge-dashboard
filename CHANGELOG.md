@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.5.0](https://github.com/alrayyes/forge-dashboard/compare/v12.4.0...v12.5.0) (2026-12-05)
+
+
+### Features
+
+* **web:** lock the rebase-bots switch from the forge's blocks ([#5836](https://github.com/alrayyes/forge-dashboard/issues/5836)) ([79afde2](https://github.com/alrayyes/forge-dashboard/commit/79afde2396c9b9317aa9a6d31e6831e61f15e480))
+
 ## [12.4.0](https://github.com/alrayyes/forge-dashboard/compare/v12.3.0...v12.4.0) (2026-12-05)
 
 
