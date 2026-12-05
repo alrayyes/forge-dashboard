@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.4.1](https://github.com/alrayyes/forge-dashboard/compare/v14.4.0...v14.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **settings:** name the GitHub App in the rate-limit hint ([#5982](https://github.com/alrayyes/forge-dashboard/issues/5982)) ([705c4d9](https://github.com/alrayyes/forge-dashboard/commit/705c4d941f30bb81c43d240ea4237c703a0c3edd)), closes [#5345](https://github.com/alrayyes/forge-dashboard/issues/5345)
+
 ## [14.4.0](https://github.com/alrayyes/forge-dashboard/compare/v14.3.1...v14.4.0) (2026-12-05)
 
 
