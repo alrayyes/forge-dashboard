@@ -2132,6 +2132,7 @@ type graphqlPullRequest struct {
 		Nodes []struct {
 			Number     int    `json:"number"`
 			URL        string `json:"url"`
+			State      string `json:"state"`
 			Repository struct {
 				NameWithOwner string `json:"nameWithOwner"`
 			} `json:"repository"`
@@ -2358,6 +2359,7 @@ query($cursor: String, $since: DateTime) {
               nodes {
                 number
                 url
+                state
                 repository {
                   nameWithOwner
                 }
@@ -2500,6 +2502,7 @@ const appRepoFieldsTemplate = `
           nodes {
             number
             url
+            state
             repository {
               nameWithOwner
             }
@@ -3802,11 +3805,24 @@ func closingIssuesFromGraphQL(p graphqlPullRequest) []dashboard.IssueRef {
 	}
 	for _, n := range p.ClosingIssuesReferences.Nodes {
 		if n.Number > 0 && n.URL != "" {
-			refs = append(refs, dashboard.IssueRef{Repo: n.Repository.NameWithOwner, Number: n.Number, URL: n.URL})
+			refs = append(refs, dashboard.IssueRef{Repo: n.Repository.NameWithOwner, Number: n.Number, URL: n.URL, State: issueStateFromGraphQL(n.State)})
 		}
 	}
 
 	return refs
+}
+
+// issueStateFromGraphQL maps GitHub's OPEN and CLOSED; anything else, or
+// nothing, is unknown.
+func issueStateFromGraphQL(state string) dashboard.IssueState {
+	switch state {
+	case "OPEN":
+		return dashboard.IssueStateOpen
+	case "CLOSED":
+		return dashboard.IssueStateClosed
+	default:
+		return dashboard.IssueStateUnknown
+	}
 }
 
 // mentionsIn lists the issues and pull requests a pull request's title and
@@ -4106,6 +4122,7 @@ const pullRequestFields = `        number
           nodes {
             number
             url
+            state
             repository {
               nameWithOwner
             }

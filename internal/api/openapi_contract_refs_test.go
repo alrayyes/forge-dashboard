@@ -38,3 +38,21 @@ func TestContract_IssueRequiresReferencedByPullRequests(t *testing.T) {
 	require.Contains(t, issue.Required, "referencedByPullRequests")
 	assert.Equal(t, "#/components/schemas/LinkedPullRequest", issue.Properties["referencedByPullRequests"].Value.Items.Ref)
 }
+
+// Every issue entry says whether the issue is open, closed or unknown, and
+// unknown is a value of its own.
+func TestContract_IssueEntriesCarryAState(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+
+	for _, name := range []string{"ClosingIssue", "MentionedIssue"} {
+		schema := doc.Components.Schemas[name].Value
+		assert.Contains(t, schema.Required, "state", name)
+		assert.Equal(t, "#/components/schemas/IssueState", schema.Properties["state"].Ref, name)
+	}
+	var values []any
+	values = append(values, doc.Components.Schemas["IssueState"].Value.Enum...)
+	assert.ElementsMatch(t, []any{"open", "closed", "unknown"}, values)
+}

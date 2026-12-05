@@ -24,6 +24,7 @@ const issue = (overrides: Partial<ClosingIssue> = {}): ClosingIssue => ({
   number: 12,
   url: 'https://github.com/alrayyes/app/issues/12',
   pageUrl: '/issues.html?issue=github/alrayyes/app/12',
+  state: 'unknown',
   ...overrides,
 });
 
