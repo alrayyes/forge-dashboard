@@ -54,10 +54,16 @@ export const test = base.extend({
         try {
           await route.fulfill({ json: linkedSetupFacts });
         } catch (error) {
-          // `page.unrouteAll({ behavior: 'wait' })` turns the page's request
-          // interception off, and the browser lets a request in flight go
-          // through on its own before this answer lands (#5932). The test is
-          // over by then, so there is nothing left to answer.
+          // A page that unroutes while this request is in flight takes the
+          // page's interceptor off, and Playwright then falls the request back
+          // to the next handler on the server (Route.removeHandler). This
+          // answer arrives at a route that was already handled and is refused
+          // (#5932). `unrouteAll({ behavior: 'ignoreErrors' })` only silences
+          // the page's own handlers, not this context one, so it cannot cover
+          // it (tried: 20 of 20 still failed). The test is over by then, so
+          // there is nothing left to answer. The message is Playwright 1.65.1's
+          // wording (pinned); a bump that rewords it brings back the failure
+          // route-teardown.spec.ts guards against.
           if (
             !(
               error instanceof Error &&
