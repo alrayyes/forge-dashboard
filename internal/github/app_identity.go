@@ -31,6 +31,8 @@ type AppIdentity struct {
 	Slug     string
 	Name     string
 	Owner    string
+	// Permissions are the levels the App has been granted, by GitHub's name.
+	Permissions map[string]string
 }
 
 // AppVerifier asks GitHub who an App is, signing as the App with its key
@@ -86,11 +88,12 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 		Owner    struct {
 			Login string `json:"login"`
 		} `json:"owner"`
+		Permissions map[string]string `json:"permissions"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
 	}
 
-	return AppIdentity{ID: body.ID, ClientID: body.ClientID, Slug: body.Slug, Name: body.Name, Owner: body.Owner.Login}, nil
+	return AppIdentity{ID: body.ID, ClientID: body.ClientID, Slug: body.Slug, Name: body.Name, Owner: body.Owner.Login, Permissions: body.Permissions}, nil
 }
