@@ -266,3 +266,65 @@ for (const list of LISTS) {
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   });
 }
+
+// The board clips what spills past its edge, and the last row of a list sits
+// on that edge: a tip opening downward was cut off there (WCAG 1.4.13).
+for (const list of LISTS) {
+  for (const width of [1280, 1920, 390]) {
+    for (const which of ['first', 'last'] as const) {
+      for (const how of ['hover', 'keyboard'] as const) {
+        test(`${list.name} at ${width}px: the ${which} row's date tip is whole and hit-testable by ${how}`, async ({
+          page,
+        }) => {
+          await open(page, list.url, width);
+          const rows = page.locator(`${list.rows} > .row`);
+          const row = which === 'first' ? rows.first() : rows.last();
+          const host = row.locator('.when-tip-host');
+          const tip = host.locator('.when-tip');
+          await host.scrollIntoViewIfNeeded();
+          if (how === 'hover') {
+            await host.hover();
+          } else {
+            await row.locator('.author-link').focus();
+            await page.keyboard.press('Tab');
+            await expect(host).toBeFocused();
+          }
+          await expect(tip).toBeVisible();
+
+          const m = await tip.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const board = el.closest('section.board')!.getBoundingClientRect();
+            const hits: boolean[] = [];
+            for (const fx of [0.05, 0.5, 0.95]) {
+              for (const fy of [0.1, 0.5, 0.9]) {
+                const at = document.elementFromPoint(
+                  r.left + r.width * fx,
+                  r.top + r.height * fy,
+                );
+                hits.push(!!at && (at === el || el.contains(at)));
+              }
+            }
+            return {
+              top: r.top,
+              bottom: r.bottom,
+              left: r.left,
+              right: r.right,
+              board: {
+                top: board.top,
+                bottom: board.bottom,
+                left: board.left,
+                right: board.right,
+              },
+              hits,
+            };
+          });
+          expect(m.top).toBeGreaterThanOrEqual(m.board.top - 0.5);
+          expect(m.bottom).toBeLessThanOrEqual(m.board.bottom + 0.5);
+          expect(m.left).toBeGreaterThanOrEqual(m.board.left - 0.5);
+          expect(m.right).toBeLessThanOrEqual(m.board.right + 0.5);
+          expect(m.hits).toEqual(Array(9).fill(true));
+        });
+      }
+    }
+  }
+}
