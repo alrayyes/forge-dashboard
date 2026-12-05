@@ -146,7 +146,12 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     return { ...plain, detail: said };
   }
   if (input.incomplete === true) {
-    return { ...plain, detail: COUNTING_NOTE };
+    const said = input.counts ? aside(input.counts).slice(2) : '';
+
+    return {
+      ...plain,
+      detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
+    };
   }
   const known = ['pending', 'failure', 'success'].includes(input.cls);
   const fill =

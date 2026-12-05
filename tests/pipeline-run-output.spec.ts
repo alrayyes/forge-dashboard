@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -77,7 +78,11 @@ async function setup(
     });
   });
   await page.goto('/pull-requests.html');
-  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+  await page
+    .locator('#pr-rows .row')
+    .first()
+    .getByRole('button', PIPELINE)
+    .click();
 
   return asked;
 }
@@ -799,7 +804,7 @@ async function openBranchFailure(
     });
   });
   await page.goto('/');
-  await page.locator('button.ci-pill').first().click();
+  await page.locator('.ci-slot').getByRole('button', PIPELINE).first().click();
 
   return {
     dialog: page.getByRole('dialog', { name: /pipeline/i }),

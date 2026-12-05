@@ -204,6 +204,7 @@ test.describe('Awaiting workflow approval (#1280)', () => {
     await expect(
       failing.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Failed');
+    await expect(failing.locator('.ci-pill')).toHaveAccessibleName('Failed');
     await expect(
       failing.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
     ).not.toHaveAttribute('data-glyph', 'pause');

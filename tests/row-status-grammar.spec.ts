@@ -147,6 +147,7 @@ test.describe('row status grammar (#1563)', () => {
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Running');
+    await expect(row.locator('.ci-pill')).toHaveAccessibleName('Running');
     // A live glyph, not a dot.
     await expect(
       row.locator(
@@ -161,6 +162,7 @@ test.describe('row status grammar (#1563)', () => {
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Failed');
+    await expect(row.locator('.ci-pill')).toHaveAccessibleName('Failed');
     await expect(
       row.locator(
         '.ci-pill .ci-label:not(.ci-label-over) svg[data-glyph="cross"]',
@@ -172,10 +174,12 @@ test.describe('row status grammar (#1563)', () => {
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Running');
+    await expect(row.locator('.ci-pill')).toHaveAccessibleName('Running');
     await push(page, [state('success', 'merge')]);
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Passed');
+    await expect(row.locator('.ci-pill')).toHaveAccessibleName('Passed');
     await expect(
       row.locator(
         '.ci-pill .ci-label:not(.ci-label-over) svg[data-glyph="check"]',
@@ -198,6 +202,9 @@ test.describe('row status grammar (#1563)', () => {
     await expect(
       firstRow(page).locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Passed');
+    await expect(firstRow(page).locator('.ci-pill')).toHaveAccessibleName(
+      'Passed',
+    );
     await expect.poll(weight).toBeLessThan(failed);
   });
 

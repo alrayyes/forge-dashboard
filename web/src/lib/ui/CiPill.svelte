@@ -258,7 +258,9 @@ its tooltip.
   }
   :global(.ci-recheck) {
     position: absolute;
-    top: -3px;
+    /* Three pixels above the track's top edge, whatever the button's height:
+       the track is centred in a button that is 44px tall on a phone. */
+    top: calc(50% - max(24px, 1.1rem) / 2 - 3px);
     left: calc(var(--ci-track) - 12px);
     z-index: 1;
     display: grid;
@@ -402,7 +404,7 @@ its tooltip.
   :global(.linked-pr .ci-label-over) {
     display: none;
   }
-  /* The long words of a held run wrap rather than widen the pill past a phone. */
+  /* A held run on an issue row has a long name: it wraps rather than widen the pill past a phone. */
   :global(.linked-pr.with-ci:has(.ci-pill.awaiting)) {
     white-space: normal;
     text-align: left;

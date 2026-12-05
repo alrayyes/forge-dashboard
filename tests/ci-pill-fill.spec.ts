@@ -180,6 +180,9 @@ test.describe('CI pill fill', () => {
     await expect(word(page, 'Cancelled')).toHaveText('Cancelled');
     await expect(count(page, 'Cancelled')).toHaveText('');
     await expect(pill(page, 'Cancelled')).not.toHaveClass(/\bfilled\b/);
+    await expect(pill(page, 'Cancelled')).toHaveAccessibleName(
+      /^Cancelled 4 passed, 9 cancelled/,
+    );
   });
 
   test('a pill with no counts, or no checks, is the plain pill', async ({
@@ -235,6 +238,26 @@ test.describe('CI pill fill', () => {
       'Failed 4 of 44 checks failed',
     );
   });
+
+  for (const [motion, expected] of [
+    ['reduce', '0s'],
+    ['no-preference', '0.4s'],
+  ] as const) {
+    test(`the fill and the word's overlay transition for ${expected} when motion is ${motion}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await open(page);
+
+      const durations = await pill(page, 'Going')
+        .locator('.ci-fill, .ci-label-over')
+        .evaluateAll((els) =>
+          els.map((e) => getComputedStyle(e).transitionDuration),
+        );
+
+      expect(durations).toEqual([expected, expected]);
+    });
+  }
 
   test('a pill has no hover-only tooltip', async ({ page }) => {
     await open(page);

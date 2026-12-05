@@ -8,6 +8,7 @@ import {
 } from './actions-dialog-helper';
 import { checkLinkName } from './check-link-name-helper';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { closeStream } from './fake-stream-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -95,7 +96,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await expect(row.locator('button.ci-pill')).toBeVisible();
+    await expect(row.getByRole('button', PIPELINE)).toBeVisible();
   });
 
   test('a pull request with no CI at all shows no button', async ({ page }) => {
@@ -105,7 +106,7 @@ test.describe('pull request pipeline checks panel', () => {
     const row = page.locator('#pr-rows .row').first();
     // Wait for the row: a count of zero proves nothing before it renders.
     await expect(row).toBeVisible();
-    await expect(row.locator('button.ci-pill')).toHaveCount(0);
+    await expect(row.getByRole('button', PIPELINE)).toHaveCount(0);
   });
 
   test('clicking View pipeline requests checks for that exact pull request and lists them', async ({
@@ -130,7 +131,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog).toBeVisible();
@@ -186,7 +187,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const items = dialog.locator('.pipeline-check');
@@ -229,7 +230,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const items = dialog.locator('.pipeline-check');
@@ -256,7 +257,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog).toContainText(
@@ -307,7 +308,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -361,7 +362,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -398,7 +399,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -433,7 +434,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -468,7 +469,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -516,7 +517,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -583,7 +584,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -652,7 +653,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -698,7 +699,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -733,7 +734,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
@@ -793,7 +794,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
 
@@ -853,7 +854,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(
@@ -898,7 +899,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
 
@@ -932,7 +933,11 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const open = () =>
-      page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+      page
+        .locator('#pr-rows .row')
+        .first()
+        .getByRole('button', PIPELINE)
+        .click();
     await open();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
@@ -982,7 +987,11 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const open = () =>
-      page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+      page
+        .locator('#pr-rows .row')
+        .first()
+        .getByRole('button', PIPELINE)
+        .click();
     await open();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
@@ -1026,7 +1035,11 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const open = () =>
-      page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+      page
+        .locator('#pr-rows .row')
+        .first()
+        .getByRole('button', PIPELINE)
+        .click();
     await open();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
@@ -1083,7 +1096,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const rerun = dialog.getByRole('button', { name: 'Rerun failed checks' });
@@ -1152,7 +1165,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
@@ -1189,7 +1202,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
 
@@ -1234,7 +1247,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(
@@ -1278,7 +1291,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(
@@ -1331,7 +1344,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog).toContainText(/unreachable/i);
@@ -1357,7 +1370,7 @@ test.describe('pull request pipeline checks panel', () => {
     ]);
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    const open = row.locator('button.ci-pill');
+    const open = row.getByRole('button', PIPELINE);
     // The stream opens with the first snapshot.
     await expect(open).toBeVisible();
     await page.clock.pauseAt(new Date(Date.now() + 60000));
@@ -1390,7 +1403,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.getByText('Loading checks')).toBeVisible();
@@ -1416,7 +1429,7 @@ test.describe('pull request pipeline checks panel', () => {
     // #636: View pipeline is a plain inline row button — closing the dialog
     // rebuilds the row (same as every other row action already does) and
     // refocuses this same button by its stable id.
-    const viewPipeline = row.locator('button.ci-pill');
+    const viewPipeline = row.getByRole('button', PIPELINE);
     await viewPipeline.click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
@@ -1433,7 +1446,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await dialog.getByRole('button', { name: 'Close pipeline checks' }).click();
@@ -1462,7 +1475,7 @@ test.describe('pull request pipeline checks panel', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog).toBeVisible();
 
@@ -1554,7 +1567,7 @@ test.describe('the held rerun: release, expiry and shared state (#1941)', () => 
   const panel = (page: Page) =>
     page.getByRole('dialog', { name: 'Pipeline checks' });
   const openPanel = async (page: Page) => {
-    await row(page).locator('button.ci-pill').click();
+    await row(page).getByRole('button', PIPELINE).click();
     return panel(page);
   };
   const queueFromPanel = async (page: Page) => {
@@ -1743,7 +1756,7 @@ test.describe('pipeline dialog, workflow that failed to start', () => {
         await page
           .locator('#pr-rows .row')
           .first()
-          .locator('button.ci-pill')
+          .getByRole('button', PIPELINE)
           .click();
 
         const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });

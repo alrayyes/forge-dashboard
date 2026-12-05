@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { test } from './server-fixture';
 
 // A hover or keyboard focus on the advisories pill starts the list read early
@@ -248,7 +249,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.locator('button.ci-pill');
+    const pills = page.locator('.ci-slot').getByRole('button', PIPELINE);
     await expect(pills).toHaveCount(ROWS);
     await stream.idle();
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
@@ -303,7 +304,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.locator('button.ci-pill');
+    const pills = page.locator('.ci-slot').getByRole('button', PIPELINE);
     await expect(pills).toHaveCount(ROWS);
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
     await freeze(page);

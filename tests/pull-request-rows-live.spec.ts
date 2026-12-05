@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { closeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -333,7 +334,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
@@ -397,7 +398,7 @@ test.describe('pull request rows follow their jobs', () => {
     await expect(row).toContainText('Passed');
     await feed.idle();
 
-    await row.locator('button.ci-pill').click();
+    await row.getByRole('button', PIPELINE).click();
     await pushChecks(page, subjectOf(1), FAILED);
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
       1,

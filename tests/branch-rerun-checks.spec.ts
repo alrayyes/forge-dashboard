@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -100,7 +101,7 @@ async function openPanel(
     return state.checks;
   });
   await page.goto('/');
-  await page.locator('button.ci-pill').first().click();
+  await page.locator('.ci-slot').getByRole('button', PIPELINE).click();
   const dialog = page.getByRole('dialog', { name: /pipeline/i });
   await expect(dialog.getByRole('listitem')).toHaveCount(state.checks.length);
   // Mounted empty so it can be announced, and must not show until it speaks.

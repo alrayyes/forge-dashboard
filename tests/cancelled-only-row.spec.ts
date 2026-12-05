@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -113,7 +114,7 @@ test.describe('a cancelled-only pull request (3301)', () => {
   test('the dialog lists the same cancelled check', async ({ page }) => {
     await open(page);
 
-    await row(page, 'Only cancelled').locator('button.ci-pill').click();
+    await row(page, 'Only cancelled').getByRole('button', PIPELINE).click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check')).toHaveCount(JOBS.length);
     await expect(

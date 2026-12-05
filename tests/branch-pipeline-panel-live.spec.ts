@@ -2,14 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { checkLinkName } from './check-link-name-helper';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { pushStream } from './fake-stream-helper';
 import { test } from './server-fixture';
-
-// The pipeline button's name is its word and detail; "Open pipeline" is its
-// description, so the name is matched by the word.
-const PIPELINE = {
-  name: /^(Running|Failing|Failed|Passed|Cancelled|Approval|Unknown)\b/,
-} as const;
 
 // The Main branches pipeline panel draws the job lists the server sends on the
 // dashboard stream. Whether the server sends one (only when the row's CI

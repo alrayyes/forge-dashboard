@@ -192,6 +192,18 @@ test.describe('Main branches pill', () => {
     );
   });
 
+  test('a failing branch with a job still running carries the live marker', async ({
+    page,
+  }) => {
+    await open(page, BRANCH_PILLS);
+
+    await expect(
+      pill(page, 'acme/red').locator('.ci-label:not(.ci-label-over) .ci-live'),
+    ).toBeVisible();
+    await expect(pill(page, 'acme/going').locator('.ci-live')).toHaveCount(0);
+    await expect(pill(page, 'acme/older').locator('.ci-live')).toHaveCount(0);
+  });
+
   test('on a phone nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page, BRANCH_PILLS);

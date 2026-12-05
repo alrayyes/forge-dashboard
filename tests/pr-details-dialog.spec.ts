@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -1214,7 +1215,7 @@ test.describe('pull request details dialog', () => {
         })
         .toEqual({ slotBelowTitle: true, attrsBelowSlot: true });
       // A header badge is not a second pipeline button.
-      await expect(d.locator('button.ci-pill')).toHaveCount(0);
+      await expect(d.getByRole('button', PIPELINE)).toHaveCount(0);
     });
   }
 

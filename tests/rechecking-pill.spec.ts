@@ -78,6 +78,15 @@ for (const [name, size] of [
       await expect(held).toHaveClass(/rechecking/);
       await expect(held.locator('.ci-recheck')).toBeVisible();
       await expect(held.locator('.ci-recheck')).toHaveText('\u21bb');
+      // The mark sits on the track's top right corner, not above the button.
+      const [mark, track] = await Promise.all([
+        held.locator('.ci-recheck').boundingBox(),
+        held.locator('.ci-track').boundingBox(),
+      ]);
+      expect(Math.abs(mark!.y - (track!.y - 3))).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(mark!.x + mark!.width - (track!.x + track!.width)),
+      ).toBeLessThanOrEqual(1);
       await expect(held.locator('.ci-track')).toHaveCSS(
         'border-top-style',
         'dashed',

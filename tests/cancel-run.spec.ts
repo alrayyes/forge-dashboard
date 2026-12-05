@@ -1,14 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
-
-// The pipeline button's name is its word and detail; "Open pipeline" is its
-// description, so the name is matched by the word.
-const PIPELINE = {
-  name: /^(Running|Failing|Failed|Passed|Cancelled|Approval|Unknown)\b/,
-} as const;
 
 // The pipeline checks dialog offers "Cancel run" for each queued or running
 // Actions run, behind a confirm step that names the whole run, and shows the

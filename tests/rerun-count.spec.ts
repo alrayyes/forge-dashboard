@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -50,7 +51,11 @@ async function open(
   );
   await serveChecks(page, () => checks);
   await page.goto('/pull-requests.html');
-  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+  await page
+    .locator('#pr-rows .row')
+    .first()
+    .getByRole('button', PIPELINE)
+    .click();
   return page.getByRole('dialog', { name: 'Pipeline checks' });
 }
 

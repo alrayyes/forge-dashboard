@@ -152,6 +152,12 @@ function pairs(source: string, theme: Map<string, string>): Pair[] {
   }
   const count = r(declared(block(source, '.ci-count {'), 'color'));
   list.push(['the count on the row', count, r('var(--surface)')]);
+  // A row's hover and focus tint (.row:hover, .row:focus-within).
+  list.push([
+    'the count on a hovered or focused row',
+    count,
+    r('var(--surface-sunken)'),
+  ]);
 
   return list;
 }

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { test } from './server-fixture';
 
 // A Forgejo default branch's pill and its pipeline dialog describe one set of
@@ -80,7 +81,7 @@ async function open(
   );
   await serveChecks(page, () => jobs as CheckRow[]);
   await page.goto('/');
-  const pill = page.locator('button.ci-pill').first();
+  const pill = page.locator('.ci-slot').getByRole('button', PIPELINE);
   await expect(pill).toBeVisible();
   await pill.click();
 }
@@ -93,7 +94,7 @@ test.describe('the Branches pill and its dialog agree', () => {
     const items = panel(page).getByRole('listitem');
     await expect(items).toHaveCount(JOBS.length);
 
-    const pill = page.locator('button.ci-pill').first();
+    const pill = page.locator('.ci-slot').getByRole('button', PIPELINE);
     const label = (await pill.getAttribute('aria-label')) ?? '';
     expect(label).not.toMatch(/running|waiting/i);
     await expect(panel(page).getByText(/running/i)).toHaveCount(0);
@@ -162,7 +163,7 @@ test.describe('the Branches pill and its dialog agree during a rerun', () => {
     await expect(items.filter({ hasText: 'Queued' })).toHaveCount(1);
     await expect(panel(page).getByText(/failed/i)).toHaveCount(0);
 
-    const pill = page.locator('button.ci-pill').first();
+    const pill = page.locator('.ci-slot').getByRole('button', PIPELINE);
     await expect(pill).toHaveAccessibleName(/1 of 3 checks done/);
     await expect(pill).not.toHaveAccessibleName(/failed/i);
 

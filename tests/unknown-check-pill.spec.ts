@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -74,7 +75,7 @@ async function open(page: Page) {
   );
   await serveChecks(page, () => JOBS as CheckRow[]);
   await page.goto('/');
-  const pill = page.locator('button.ci-pill').first();
+  const pill = page.locator('.ci-slot').getByRole('button', PIPELINE).first();
   await expect(pill).toBeVisible();
 
   return pill;

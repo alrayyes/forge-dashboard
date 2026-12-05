@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -55,7 +56,7 @@ test.describe('pipeline dialog name', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
       1,

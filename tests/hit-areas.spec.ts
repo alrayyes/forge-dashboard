@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -656,7 +657,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
     await page
       .locator('#pr-rows .row')
       .nth(1)
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check').first()).toBeVisible();
@@ -737,7 +738,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
     await page
       .locator('#pr-rows .row')
       .nth(1)
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.locator('.pipeline-check').first()).toBeVisible();

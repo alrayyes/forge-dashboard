@@ -99,7 +99,7 @@
     focusFallback,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import type { CheckCounts } from "#lib/check-counts.js";
+  import { type CheckCounts, checkSegments } from "#lib/check-counts.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
@@ -1059,11 +1059,14 @@
           ? "waiting"
           : "not_waiting",
       } as unknown as PullRequestItem;
-      const { awaiting, model } = ciModel(item);
+      const { status, awaiting, model } = ciModel(item);
       // A list that is still being counted keeps its pill: the word is true and
       // the name says why there is no count.
       const counting = item.checksIncomplete === true && status !== "none";
-      if (model.fill === undefined && !awaiting && !counting) return null;
+      // Only a pull request with nothing to say keeps the plain pill. A
+      // cancelled, all-skipped or unknown one has counts, so it keeps its word.
+      const counted = checkSegments(item.checks).length > 0;
+      if (!counted && !awaiting && !counting) return null;
       return {
         badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,

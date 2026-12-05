@@ -170,6 +170,17 @@ describe('ciPillModel', () => {
     expect(m.name).toBe('Running. The list of checks is not complete yet.');
   });
 
+  test('an incomplete list still names its unknown, cancelled and held checks', () => {
+    const m = running(
+      { passed: 1, running: 1, waiting: 0, unknown: 2, cancelled: 1, held: 1 },
+      { incomplete: true },
+    );
+
+    expect(m.name).toBe(
+      'Running. The list of checks is not complete yet. 2 unknown, 1 cancelled, 1 held.',
+    );
+  });
+
   test('a fully skipped pass is Skipped and draws no fill', () => {
     const m = ciPillModel({
       cls: 'success',

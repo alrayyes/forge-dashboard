@@ -2,17 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { checkLinkName } from './check-link-name-helper';
 import { type Reply, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
-
-// The pipeline button's name is its word and detail; "Open pipeline" is its
-// description, so the name is matched by the word.
-const PIPELINE = {
-  name: /^(Running|Failing|Failed|Passed|Cancelled|Approval|Unknown)\b/,
-} as const;
 
 // #1224: one page with the CI status of every tracked repo's default branch,
 // read from GET /api/v1/main-branches (api/openapi.yaml: MainBranches).
@@ -1051,6 +1046,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       await expect(
         pill.locator('.ci-label:not(.ci-label-over) .ci-word'),
       ).toHaveText(c.word);
+      await expect(pill).toHaveAccessibleName(new RegExp(`^${c.word}\\b`));
       await expect(pill).toHaveClass(new RegExp(`\\b${c.cls}\\b`));
       await expect(
         pill.locator(

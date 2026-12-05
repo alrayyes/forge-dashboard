@@ -124,7 +124,7 @@ test.describe('on a phone, tapping a CI pill opens its checks (#4753)', () => {
     await serve(page, [pr(1, STATES[0][1])]);
     await page.goto('/pull-requests.html');
     const pill = page.locator('#pr-rows .row .ci-pill').first();
-    await pill.locator('.ci-label').first().tap({ force: true });
+    await pill.locator('.ci-label:not(.ci-label-over)').tap({ force: true });
     await expect(dialog(page)).toBeVisible();
     const open = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(open.violations).toEqual([]);
