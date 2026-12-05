@@ -2327,11 +2327,13 @@
               </p>
               <p class="field-hint" id="github-app-installation-id-hint">
                 {#if githubAppConfigured}
-                  Uses {appOwner} own independent rate-limit pool instead of your
-                  account's shared budget. Install the App, then paste the installation
-                  ID GitHub shows you here. Your token above stays saved as a fallback
-                  but is ignored while this is set. The App needs the permissions
-                  listed on the
+                  <span>
+                    Uses {appOwner} own independent rate-limit pool instead of your
+                    account's shared budget.
+                  </span>
+                  Install the App, then paste the installation ID GitHub shows you
+                  here. Your token above stays saved as a fallback but is ignored
+                  while this is set. The App needs the permissions listed on the
                   <a
                     href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
                     rel="noopener noreferrer"
