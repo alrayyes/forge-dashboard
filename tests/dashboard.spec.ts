@@ -2077,7 +2077,7 @@ test.describe('dashboard page', () => {
 
       const pill = page.locator('#pr-rows .attr-chip.auto-merge');
       await expect(pill).toHaveCount(1);
-      await expect(pill).toContainText('Auto-merge');
+      await expect(pill).toHaveText('Auto-merge on');
     });
 
     test('auto-merge not reported by the forge shows no pill, not a false "not enabled"', async ({
