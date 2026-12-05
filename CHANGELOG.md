@@ -1,5 +1,17 @@
 # Changelog
 
+## [13.0.0](https://github.com/alrayyes/forge-dashboard/compare/v12.8.0...v13.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844))
+
+### Features
+
+* **api:** remove the deprecated forge health and capability fields ([#5844](https://github.com/alrayyes/forge-dashboard/issues/5844)) ([8015fd8](https://github.com/alrayyes/forge-dashboard/commit/8015fd8eb69e90ebce86bf6bc7e6145cd6532308))
+* **web:** strike through the pill of an issue that is already closed ([#5849](https://github.com/alrayyes/forge-dashboard/issues/5849)) ([4ee69d7](https://github.com/alrayyes/forge-dashboard/commit/4ee69d7b2f20a262b193e8ee3c0ed3c4754ead78))
+
 ## [12.8.0](https://github.com/alrayyes/forge-dashboard/compare/v12.7.0...v12.8.0) (2026-12-05)
 
 

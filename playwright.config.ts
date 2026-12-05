@@ -312,6 +312,7 @@ const singleUserSpecs = [
   '**/pr-auto-update.spec.ts',
   '**/skipped-pill-counts.spec.ts',
   '**/closing-issues.spec.ts',
+  '**/closed-issue-pill.spec.ts',
   '**/address-open-focus.spec.ts',
   '**/refs-pills.spec.ts',
   '**/pill-titles.spec.ts',
@@ -367,6 +368,7 @@ const singleUserSpecs = [
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
+  '**/settings-github-app.spec.ts',
   '**/armed-row-large-text.spec.ts',
   '**/restarting-banner.spec.ts',
 ];
