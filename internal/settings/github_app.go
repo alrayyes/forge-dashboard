@@ -5,8 +5,20 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
+
+// addGitHubAppWebhookRequested gives an App saved before the board could set its
+// webhook the column, as "never asked".
+func (s *Store) addGitHubAppWebhookRequested(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `ALTER TABLE github_app ADD COLUMN webhook_requested INTEGER NOT NULL DEFAULT 0`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
+		return fmt.Errorf("settings: add the GitHub App webhook flag: %w", err)
+	}
+
+	return nil
+}
 
 // ErrEncryptionKeyMissing is what saving a secret answers on a store with no
 // cipher. The message says what to set; it holds no secret.
@@ -31,6 +43,7 @@ const githubAppSchema = `
 		client_secret TEXT NOT NULL DEFAULT '',
 		private_key TEXT NOT NULL DEFAULT '',
 		webhook_secret TEXT NOT NULL DEFAULT '',
+		webhook_requested INTEGER NOT NULL DEFAULT 0,
 		updated_at TIMESTAMP NOT NULL
 	);
 `
@@ -46,6 +59,9 @@ type GitHubApp struct {
 	ClientSecret  string
 	PrivateKeyPEM string
 	WebhookSecret string
+	// WebhookRequested is whether the board was asked to set the App's webhook.
+	// With it true, an empty WebhookSecret means that did not work (yet).
+	WebhookRequested bool
 }
 
 // CanSealSecrets says whether secrets can be stored: the store has a cipher.
@@ -77,14 +93,14 @@ func (s *Store) SaveGitHubApp(ctx context.Context, app GitHubApp) error {
 	}
 
 	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO github_app (id, app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO github_app (id, app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret, webhook_requested, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET
 			app_id = excluded.app_id, client_id = excluded.client_id, slug = excluded.slug,
 			name = excluded.name, owner = excluded.owner, client_secret = excluded.client_secret,
 			private_key = excluded.private_key, webhook_secret = excluded.webhook_secret,
-			updated_at = excluded.updated_at`,
-		app.ID, app.ClientID, app.Slug, app.Name, app.Owner, secret, key, hook, time.Now().UTC())
+			webhook_requested = excluded.webhook_requested, updated_at = excluded.updated_at`,
+		app.ID, app.ClientID, app.Slug, app.Name, app.Owner, secret, key, hook, app.WebhookRequested, time.Now().UTC())
 	if err != nil {
 		return fmt.Errorf("settings: save github app: %w", err)
 	}
@@ -100,9 +116,9 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 	)
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret
+		SELECT app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret, webhook_requested
 		FROM github_app WHERE id = 1`).
-		Scan(&app.ID, &app.ClientID, &app.Slug, &app.Name, &app.Owner, &secret, &key, &hook)
+		Scan(&app.ID, &app.ClientID, &app.Slug, &app.Name, &app.Owner, &secret, &key, &hook, &app.WebhookRequested)
 	if errors.Is(err, sql.ErrNoRows) {
 		return GitHubApp{}, false, nil
 	}

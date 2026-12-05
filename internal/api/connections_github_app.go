@@ -77,6 +77,7 @@ const (
 	appSourceSaved      = "saved"
 	appSourceServer     = "server"
 	appWebhookUnmanaged = "unmanaged"
+	appWebhookSet       = "set"
 )
 
 // githubAppStatus reads the app in effect: the saved one, else the server's
@@ -118,6 +119,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	case found:
 		app := savedApp(saved)
 		app.Active = inUse.Source == appSourceSaved && inUse.ID == saved.ID
+		app.MissingPermissions = checkSavedAppPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 		if server != nil {
 			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}
 		}
@@ -133,7 +135,20 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 func savedApp(s settings.GitHubApp) GitHubApp {
 	return GitHubApp{
 		Source: appSourceSaved, AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
-		SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
+		SettingsURL: githubAppPage(s.Slug), Webhook: savedWebhook(s),
+	}
+}
+
+// savedWebhook says where a saved app's webhook stands: never asked for, set,
+// or asked for and not (yet) set.
+func savedWebhook(s settings.GitHubApp) string {
+	switch {
+	case !s.WebhookRequested:
+		return appWebhookUnmanaged
+	case s.WebhookSecret != "":
+		return appWebhookSet
+	default:
+		return webhookNotSet
 	}
 }
 
