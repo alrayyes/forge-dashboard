@@ -10,14 +10,17 @@ would become text there.
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import ForgeBadge from "./ForgeBadge.svelte";
+  import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {
     item: Pick<FilterableItem, "forge" | "repo">;
     logoUrl: string | undefined;
     titleHover: TitleHover;
+    /** Which of the cell's parts the list leaves out (#5857). */
+    fields?: Pick<RowFields, "forge" | "repo">;
   }
 
-  let { item, logoUrl, titleHover }: Props = $props();
+  let { item, logoUrl, titleHover, fields = ALL_FIELDS }: Props = $props();
 
   // The repository's own logo, only when the forge has one; a repository
   // without one draws nothing, so the row doesn't shift.
@@ -77,18 +80,20 @@ would become text there.
 
 <!-- The logo is decorative: the name beside it already says which repository. -->
 <div class="repo">
-  <ForgeBadge forge={item.forge} />{#if src && !failed}<img
-      class="repo-logo"
-      {src}
-      alt=""
-      width="16"
-      height="16"
-      loading="lazy"
-      referrerpolicy="no-referrer"
-      onerror={dropLogo}
-    />{/if}<span class="repo-name" {@attach hoverText} {@attach passClick}>
-    {item.repo}
-  </span>
+  {#if fields.forge}<ForgeBadge
+      forge={item.forge}
+    />{/if}{#if fields.repo}{#if src && !failed}<img
+        class="repo-logo"
+        {src}
+        alt=""
+        width="16"
+        height="16"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        onerror={dropLogo}
+      />{/if}<span class="repo-name" {@attach hoverText} {@attach passClick}>
+      {item.repo}
+    </span>{/if}
 </div>
 
 <style>
