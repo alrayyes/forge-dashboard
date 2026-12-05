@@ -8,6 +8,12 @@ const URL_PATH = '/api/v1/connections/github/app';
 
 export type AppSource = 'saved' | 'server' | '';
 
+export type MissingPermission = {
+  name: string;
+  need: 'read' | 'write';
+  have: 'none' | 'read';
+};
+
 export type AppView = {
   // Never empty: the name, else the slug, else the App ID.
   name: string;
@@ -15,6 +21,12 @@ export type AppView = {
   source: AppSource;
   // '' when unknown, or when it is not an https link.
   settingsUrl: string;
+  // Whether the board set the app's webhook: '' when it was never asked, or
+  // the server said something this page does not know.
+  webhook: 'set' | 'not_set' | '';
+  // The permissions the app has less of than the board needs, optional ones
+  // left out. Empty when none, or when they could not be checked.
+  missing: MissingPermission[];
   // What the person may do to a saved app; null for anything else.
   remove: {
     label: 'Reset to default' | 'Remove saved app';
@@ -51,6 +63,21 @@ function httpsOnly(v: unknown): string {
   }
 }
 
+// Only what the board warns about: a permission the app has less of and the
+// board needs. An entry this page can't read is skipped, not guessed at.
+function missingOf(raw: unknown): MissingPermission[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MissingPermission[] = [];
+  for (const p of raw) {
+    if (!isObject(p) || p.optional !== false) continue;
+    if (typeof p.name !== 'string' || !p.name) continue;
+    if (p.required !== 'read' && p.required !== 'write') continue;
+    if (p.granted !== 'none' && p.granted !== 'read') continue;
+    out.push({ name: p.name, need: p.required, have: p.granted });
+  }
+  return out;
+}
+
 function appOf(raw: unknown): AppView | null {
   if (!isObject(raw) || typeof raw.appId !== 'number') return null;
   const source: AppSource =
@@ -69,7 +96,52 @@ function appOf(raw: unknown): AppView | null {
     name: nameOf(raw.name, raw.slug, raw.appId),
     source,
     settingsUrl: httpsOnly(raw.settingsUrl),
+    webhook:
+      raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
+    missing: missingOf(raw.missingPermissions),
     remove,
+  };
+}
+
+// GitHub's permission names, said as words: pull_requests is Pull requests.
+function permissionWords(name: string): string {
+  const words = name.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// One line per permission the app lacks, for a first-timer: what the board
+// needs, what the app has.
+export function missingPermissionLines(app: AppView): string[] {
+  return app.missing.map(
+    (p) =>
+      `${permissionWords(p.name)}: needs ${p.need} access, has ${
+        p.have === 'none' ? 'no' : p.have
+      } access`,
+  );
+}
+
+// What to say about the app's webhook, or null when there is nothing to say
+// (never asked). `retry` is whether entering the app again can fix it.
+export function webhookNotice(
+  app: AppView,
+  publicAddress: boolean,
+): { text: string; retry: boolean } | null {
+  if (app.webhook === 'set') {
+    return {
+      text: "Instant updates are on. GitHub tells the board about changes as they happen. If they don't arrive, check that the webhook is switched on (Active) in the app's settings on GitHub.",
+      retry: false,
+    };
+  }
+  if (app.webhook !== 'not_set') return null;
+  if (!publicAddress) {
+    return {
+      text: "The webhook could not be set, because GitHub can't reach this board's address. The board checks for changes on its own schedule instead. Everything else still works.",
+      retry: false,
+    };
+  }
+  return {
+    text: 'The webhook could not be set, so instant updates are off. The board checks for changes on its own schedule instead, and everything else still works. You can try again.',
+    retry: app.source === 'saved',
   };
 }
 
@@ -242,8 +314,10 @@ export type AppFields = {
   clientId: string;
   clientSecret: string;
   privateKey: string;
+  // Ask the board to set the app's webhook on GitHub. Off unless ticked.
+  webhook: boolean;
 };
-export type AppField = keyof AppFields;
+export type AppField = Exclude<keyof AppFields, 'webhook'>;
 export const APP_FIELDS: readonly AppField[] = [
   'appId',
   'clientId',
@@ -309,12 +383,14 @@ export function appFormProblems(
 }
 
 // The request body for a form that has no problems.
+// `webhook` is sent only when ticked: left out, nothing changes on GitHub.
 export function appBody(f: AppFields) {
   return {
     appId: Number(f.appId.trim()),
     clientId: f.clientId.trim(),
     clientSecret: f.clientSecret.trim(),
     privateKey: f.privateKey.trim(),
+    ...(f.webhook ? { webhook: true } : {}),
   };
 }
 

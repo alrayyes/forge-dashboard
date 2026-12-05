@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   appBody,
   appFormProblems,
+  missingPermissionLines,
   viewOf as parse,
   readGitHubApp,
   removeConfirmation,
@@ -9,6 +10,7 @@ import {
   removeGitHubApp,
   savedNotice,
   saveGitHubApp,
+  webhookNotice,
 } from './github-app';
 
 const savedApp = {
@@ -292,6 +294,7 @@ const fields = {
   clientId: 'Iv1.demo',
   clientSecret: 'shh',
   privateKey: PEM,
+  webhook: false,
 };
 
 describe('appFormProblems', () => {
@@ -305,6 +308,7 @@ describe('appFormProblems', () => {
       clientId: '',
       clientSecret: '',
       privateKey: '',
+      webhook: false,
     });
     expect(Object.keys(p).sort((a, b) => a.localeCompare(b))).toEqual([
       'appId',
@@ -358,7 +362,118 @@ describe('appFormProblems', () => {
   });
 });
 
+describe('the webhook state', () => {
+  const of = (webhook: unknown) =>
+    viewOf(status({ app: { ...savedApp, webhook } })).app?.webhook;
+
+  test('set and not_set are kept, unmanaged and anything else is nothing', () => {
+    expect(of('set')).toBe('set');
+    expect(of('not_set')).toBe('not_set');
+    expect(of('unmanaged')).toBe('');
+    expect(of('something-new')).toBe('');
+    expect(of(undefined)).toBe('');
+  });
+
+  test('unmanaged says nothing', () => {
+    const app = viewOf(status()).app;
+    expect(app && webhookNotice(app, true)).toBeNull();
+  });
+
+  test('set says instant updates are on, with no retry', () => {
+    const app = viewOf(status({ app: { ...savedApp, webhook: 'set' } })).app;
+    const n = app && webhookNotice(app, true);
+    expect(n?.text).toContain('Instant updates are on');
+    expect(n?.retry).toBe(false);
+  });
+
+  test('not_set on a public address says what still works and offers a retry', () => {
+    const app = viewOf(
+      status({ app: { ...savedApp, webhook: 'not_set' } }),
+    ).app;
+    const n = app && webhookNotice(app, true);
+    expect(n?.text).toContain('could not be set');
+    expect(n?.text).toContain('still works');
+    expect(n?.retry).toBe(true);
+  });
+
+  test('not_set on a private address explains it and offers no retry', () => {
+    const app = viewOf(
+      status({ app: { ...savedApp, webhook: 'not_set' } }),
+    ).app;
+    const n = app && webhookNotice(app, false);
+    expect(n?.text).toContain("can't reach");
+    expect(n?.retry).toBe(false);
+  });
+
+  test('a server app has no webhook to retry', () => {
+    const app = viewOf(
+      status({ app: { ...serverApp, webhook: 'not_set' } }),
+    ).app;
+    expect(app && webhookNotice(app, true)?.retry).toBe(false);
+  });
+});
+
+describe('missing permissions', () => {
+  const perm = (over: Record<string, unknown>) => ({
+    name: 'pull_requests',
+    required: 'write',
+    granted: 'read',
+    optional: false,
+    ...over,
+  });
+  const lines = (missing: unknown) => {
+    const app = viewOf(
+      status({ app: { ...savedApp, missingPermissions: missing } }),
+    ).app;
+    return app ? missingPermissionLines(app) : null;
+  };
+
+  test('null means not checked and says nothing', () => {
+    expect(lines(null)).toEqual([]);
+  });
+
+  test('an empty list says nothing', () => {
+    expect(lines([])).toEqual([]);
+  });
+
+  test('names each required one in plain words, with what it needs and has', () => {
+    expect(
+      lines([
+        perm({}),
+        perm({ name: 'checks', required: 'read', granted: 'none' }),
+        perm({ name: 'repository_hooks', required: 'write', granted: 'none' }),
+      ]),
+    ).toEqual([
+      'Pull requests: needs write access, has read access',
+      'Checks: needs read access, has no access',
+      'Repository hooks: needs write access, has no access',
+    ]);
+  });
+
+  test('optional ones are not warned about', () => {
+    expect(
+      lines([
+        perm({ name: 'workflows', optional: true, granted: 'none' }),
+        perm({ name: 'vulnerability_alerts', optional: true }),
+      ]),
+    ).toEqual([]);
+  });
+
+  test('an entry this page cannot read is skipped, not guessed', () => {
+    expect(lines([perm({ required: 'admin' }), 'x', perm({})])).toEqual([
+      'Pull requests: needs write access, has read access',
+    ]);
+  });
+});
+
 describe('appBody', () => {
+  test('sends webhook only when the box is ticked', () => {
+    expect(appBody(fields)).not.toHaveProperty('webhook');
+    expect(appBody({ ...fields, webhook: true })).toMatchObject({
+      webhook: true,
+    });
+  });
+
   test('sends the App ID as a number and trims the plain fields', () => {
     expect(
       appBody({ ...fields, appId: ' 42 ', clientId: ' Iv1.demo ' }),
