@@ -328,6 +328,7 @@ async function shootStory(
   base: string,
   { id, variant }: ShotJob,
   listening: (heard: () => Heard) => void,
+  shots: boolean,
 ): Promise<Outcome> {
   const outcome: Outcome = { saved: false, blank: false, failures: [] };
   console.log(`- ${id}${variant.suffix}`);
@@ -354,7 +355,9 @@ async function shootStory(
     await page.addStyleTag({ content: QUIET });
     await page.evaluate(() => document.fonts.ready);
     const plan = planShot(await page.evaluate(measureStory), variant.viewport);
-    if (plan.kind === 'blank') {
+    if (!shots) {
+      // The axe scan below is all that was asked for.
+    } else if (plan.kind === 'blank') {
       // One line per story: the phone and dark runs say the same thing.
       outcome.blank = variant.name === 'desktop';
     } else {
@@ -390,8 +393,12 @@ async function main() {
     .find((a) => a.startsWith('--static-dir='))
     ?.slice(13);
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
-  await rm(OUT_DIR, { recursive: true, force: true });
-  await mkdir(OUT_DIR, { recursive: true });
+  // `--axe-only` scans every story and variant as usual but takes no pictures.
+  const shots = !process.argv.includes('--axe-only');
+  if (shots) {
+    await rm(OUT_DIR, { recursive: true, force: true });
+    await mkdir(OUT_DIR, { recursive: true });
+  }
   const staticDir = given
     ? path.resolve(given)
     : await mkdtemp(path.join(tmpdir(), 'forge-dashboard-storybook-'));
@@ -413,7 +420,7 @@ async function main() {
       shoot: ({ contexts }, job, listening) => {
         const context = contexts.get(job.variant.name);
         if (!context) throw new Error(`no context for ${job.variant.name}`);
-        return shootStory(context, base, job, listening);
+        return shootStory(context, base, job, listening, shots);
       },
       failed: (why): Outcome => {
         // Said at once too, in case the run is killed before its summary.
@@ -433,7 +440,9 @@ async function main() {
 
   if (blank.length > 0)
     console.log(`renders nothing, not saved: ${blank.join(', ')}`);
-  console.log(`saved ${shot} screenshots to ${path.relative(ROOT, OUT_DIR)}`);
+  if (shots)
+    console.log(`saved ${shot} screenshots to ${path.relative(ROOT, OUT_DIR)}`);
+  else console.log(`scanned ${jobs.length} story variants with axe`);
   if (failures.length > 0) {
     console.error(`\n${failures.length} problem(s):\n`);
     for (const f of failures) console.error(`- ${f}`);

@@ -1,0 +1,33 @@
+name: timing-5930
+on:
+  push:
+    branches: ['tmp/5930-timing']
+permissions:
+  contents: read
+env:
+  LEFTHOOK: 0
+jobs:
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - name: measure
+        shell: bash
+        run: |
+          nproc
+          t() { local n=$1; shift; local s=$(date +%s.%N); "$@" > "/tmp/$n.log" 2>&1; local rc=$?; local e=$(date +%s.%N); printf '%s rc=%s %.1fs\n' "$n" "$rc" "$(echo "$e - $s" | bc)" | tee -a "$GITHUB_STEP_SUMMARY"; tail -3 "/tmp/$n.log"; }
+          t build bash -c 'cd web && STORYBOOK_DISABLE_TELEMETRY=1 bunx storybook build --quiet -o /tmp/sb'
+          t shots1 bun scripts/storybook-screenshots.ts --static-dir=/tmp/sb
+          t axe1 bun scripts/storybook-screenshots.ts --static-dir=/tmp/sb --axe-only
+          t shots2 bun scripts/storybook-screenshots.ts --static-dir=/tmp/sb
+          t axe2 bun scripts/storybook-screenshots.ts --static-dir=/tmp/sb --axe-only
+          t components1 bun run test:components
+          t components2 bun run test:components
+          t onestory bun scripts/storybook-screenshots.ts --static-dir=/tmp/sb --axe-only --only=navpills
+          t full bun scripts/storybook-screenshots.ts
