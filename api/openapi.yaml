@@ -1784,6 +1784,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/repos/auto-update-branch/disable:
     post:
@@ -1812,6 +1818,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
           content:
             application/json:
               schema:
@@ -1853,6 +1865,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/repos/rebase-bots/disable:
     post:
@@ -1880,6 +1898,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
           content:
             application/json:
               schema:
@@ -1984,6 +2008,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`.
           content:
@@ -2071,12 +2101,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            The pull request can't have auto-merge armed. When it is on the
+            signed-in user's board and its `allowedActions` has no `auto_merge`
+            entry, this server answers with the code the board already shows and
+            never asks the forge: `auto_merge_not_allowed`, `already_up_to_date`,
+            `conflict`, `stacked`, `ready_to_merge` or `not_mergeable`. Otherwise
+            the forge refused and the re-read says why: `already_merged`,
+            `already_closed` or a code for the forge's own reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
         "429":
           description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically — including the repo rejecting auto-merge for a reason this app has no more specific status for.
           content:
@@ -2124,14 +2173,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          description: GitHub only. The pull request has no auto-merge armed, so there is nothing to cancel.
+        "403":
+          description: The forge rejected the request as unauthorized. `code` is `permission`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: GitHub only. The pull request has no auto-merge armed, so there is nothing to cancel, or the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
-          description: GitHub was unreachable or refused the request.
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
             application/json:
               schema:
@@ -2193,12 +2266,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            Forge refused as a conflict, or the pull request is already
+            merged or already closed. `code` is `already_merged`, `already_closed`
+            or a code for the forge's own reason, such as `conflict`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
         "429":
           description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2279,6 +2367,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2387,6 +2481,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2529,6 +2629,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/pull-requests/auto-update:
     post:
@@ -2578,6 +2684,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/pull-requests/unhide:
     post:
@@ -2607,6 +2719,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
           content:
             application/json:
               schema:
@@ -2692,6 +2810,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2781,6 +2905,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2875,6 +3005,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
@@ -2953,6 +3089,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. Nothing was sent to the forge. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
           content:
