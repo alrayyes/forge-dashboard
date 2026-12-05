@@ -13,6 +13,7 @@
     "format:check": "prettier --check \"**/*.{md,yml,yaml,svelte}\"",
     "lint:api": "redocly lint",
     "lint:api:security": "spectral lint api/openapi.yaml",
+    "lint:forges": "bun scripts/check-forge-names.ts",
     "lint:js": "biome check",
     "lint:layers": "eslint --max-warnings 0 web/src",
     "lint:links": "bun scripts/check-doc-links.ts",
