@@ -141,6 +141,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:layers        # which way imports go between web/src/lib's layers
+bun run lint:forges        # no new line in web/src decides from a forge's name
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
@@ -571,6 +572,12 @@ skipped without a word.
   `/src/…`, and files loose in `lib/features`.
   A relaxation goes in `eslint.config.mjs` with its reason, and inline comments
   can't switch a rule off.
+- Outside connection settings and setup, web code doesn't decide behaviour or
+  wording from a forge's name: the API sends the fact. `bun run lint:forges` is
+  a ratchet over `scripts/forge-names-baseline.json`, which holds how many lines
+  in each file still name a forge or product. A file can't gain one and a new
+  file can't have one; when lines go, run
+  `bun scripts/check-forge-names.ts --update` to lower the baseline.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The
