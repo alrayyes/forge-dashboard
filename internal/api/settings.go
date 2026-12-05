@@ -175,7 +175,7 @@ func handleSettingsGet(deps Deps) http.HandlerFunc {
 		}
 
 		counts := ignoredTitleCounts(r.Context(), deps, creds.IgnoredTitles, deps.Service.Get())
-		resp := settingsResponseOf(creds, deps.GitHubAppConfigured, counts)
+		resp := settingsResponseOf(creds, deps.githubAppInUse().Configured, counts)
 		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, creds.ForgejoURL)
 		if !addOAuthStatus(r.Context(), w, deps, &resp) {
 			return
@@ -457,7 +457,7 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (setti
 		return merged, settings.InstallationChange{
 			Previous: req.PreviousGitHubAppInstallationID,
 			Next:     req.GitHubAppInstallationID,
-			NoNew:    !deps.GitHubAppConfigured,
+			NoNew:    !deps.githubAppInUse().Configured,
 		}, nil
 	})
 	if errors.Is(err, settings.ErrNewInstallation) {
@@ -506,7 +506,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		}
 
 		counts := ignoredTitleCounts(r.Context(), deps, saved.IgnoredTitles, snap)
-		resp := settingsResponseOf(saved, deps.GitHubAppConfigured, counts)
+		resp := settingsResponseOf(saved, deps.githubAppInUse().Configured, counts)
 		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, saved.ForgejoURL)
 		if !addOAuthStatus(r.Context(), w, deps, &resp) {
 			return
@@ -707,7 +707,7 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 	if err != nil && !errors.Is(err, settings.ErrNotFound) {
 		return SettingsSummary{}, errCouldNotLoadSettings
 	}
-	full := settingsResponseOf(creds, deps.GitHubAppConfigured, ignoredTitleCounts(ctx, deps, creds.IgnoredTitles, deps.Service.Get()))
+	full := settingsResponseOf(creds, deps.githubAppInUse().Configured, ignoredTitleCounts(ctx, deps, creds.IgnoredTitles, deps.Service.Get()))
 	full.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, creds.ForgejoURL)
 	connected, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
 	if err != nil {

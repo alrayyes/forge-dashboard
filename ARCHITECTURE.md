@@ -235,8 +235,14 @@ One Go binary serves all of it. `web/` builds to static files that
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser. The GitHub App in effect is the one saved in the
   `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
-  server's `GITHUB_APP_*` variables, else none; `cmd/forge-dashboard` picks it at
-  start-up and `GET /api/v1/connections/github/app` reports which.
+  server's `GITHUB_APP_*` variables, else none. `cmd/forge-dashboard` picks it at
+  start-up and again whenever one is saved or removed, with no restart: the OAuth
+  client is reconfigured, the sources are rebuilt on fresh caches, and the
+  aggregator they replace is retired so a refresh still running writes nothing.
+  A different app ID, or removing a saved app that couldn't be read, also
+  revokes and forgets the old app's sign-in, client id and installations, in
+  the same transaction that deletes the saved app.
+  `GET /api/v1/connections/github/app` reports which is in use.
 
 ## Where logic lives
 

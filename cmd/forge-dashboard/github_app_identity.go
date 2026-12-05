@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -20,6 +19,10 @@ type githubAppIdentity struct {
 	ClientSecret  string
 	// Source is "saved", "server" or "" for none.
 	Source string
+	// SavedUnreadable is set when an App is saved but can't be opened, so the
+	// server's App, or none, stands in for it. What it granted may still be
+	// stored.
+	SavedUnreadable bool
 }
 
 // githubAppStore is what loadGitHubApp reads the saved app from.
@@ -54,7 +57,10 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
 		slog.Error("the GitHub App saved in the board can't be read with this ENCRYPTION_KEY, so it is ignored; set the key it was saved with, or remove it under Settings (DELETE /api/v1/connections/github/app)")
 
-		return pickGitHubApp(server, settings.GitHubApp{}, false), nil
+		picked := pickGitHubApp(server, settings.GitHubApp{}, false)
+		picked.SavedUnreadable = true
+
+		return picked, nil
 	}
 
 	if err != nil {
@@ -62,15 +68,4 @@ func loadGitHubApp(ctx context.Context, store githubAppStore, server githubAppId
 	}
 
 	return pickGitHubApp(server, saved, found), nil
-}
-
-// applyGitHubApp feeds the app the board picked, and the server's own, into
-// deps: what the setup page and the settings read the App from.
-func applyGitHubApp(d *api.Deps, picked, server githubAppIdentity) {
-	d.GitHubAppConfigured = picked.ID != 0
-	d.GitHubAppSlug = picked.Slug
-	d.GitHubAppID = picked.ID
-	d.GitHubAppClientID = picked.ClientID
-	d.GitHubAppSource = picked.Source
-	d.GitHubServerApp = api.ServerGitHubApp{ID: server.ID, ClientID: server.ClientID, Slug: server.Slug}
 }
