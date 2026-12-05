@@ -3,12 +3,59 @@ package api
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 )
 
 // appPermissionCheckTimeout bounds the read of the app's permissions, so a slow
 // GitHub makes them unchecked instead of holding the page.
 const appPermissionCheckTimeout = 5 * time.Second
+
+// appPermissionWarnWindow is how long a failed read is not warned about again,
+// so a GitHub outage logs once, not once per status read.
+const appPermissionWarnWindow = time.Minute
+
+// permissionOutage tells when a failed permission read is worth a warning: the
+// first of an outage, then once per window while it lasts.
+type permissionOutage struct {
+	now   func() time.Time
+	mu    sync.Mutex
+	quiet time.Time
+}
+
+func newPermissionOutage(now func() time.Time) *permissionOutage {
+	if now == nil {
+		now = time.Now
+	}
+
+	return &permissionOutage{now: now}
+}
+
+// failed reports whether this failure should be logged.
+func (o *permissionOutage) failed() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	if o.now().Before(o.quiet) {
+		return false
+	}
+
+	o.quiet = o.now().Add(appPermissionWarnWindow)
+
+	return true
+}
+
+// recovered ends the outage, so the next failure warns again.
+func (o *permissionOutage) recovered() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	o.quiet = time.Time{}
+}
+
+// permissionRank orders the levels GitHub reports; a higher one includes the
+// lower. A level it doesn't know ranks as none.
+var permissionRank = map[string]int{"read": 1, "write": 2, "admin": 3}
 
 type requiredPermission struct {
 	name     string
@@ -39,11 +86,11 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 
 	for _, want := range requiredAppPermissions {
 		have := granted[want.name]
-		if have == "write" || (have == "read" && want.level == "read") {
+		if permissionRank[have] >= permissionRank[want.level] {
 			continue
 		}
 
-		if have != "read" {
+		if _, known := permissionRank[have]; !known {
 			have = "none"
 		}
 
@@ -65,10 +112,14 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)
 	if err != nil {
-		slog.Warn("github app: could not read the app's permissions", "error", err)
+		if deps.appPermissionOutage.failed() {
+			slog.Warn("github app: could not read the app's permissions", "error", err)
+		}
 
 		return nil
 	}
+
+	deps.appPermissionOutage.recovered()
 
 	return missingAppPermissions(identity.Permissions)
 }
