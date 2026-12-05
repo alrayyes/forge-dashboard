@@ -13,6 +13,7 @@
       "issueRefSyntax": "hash",
       "pullRequestPathSegment": "pulls",
       "label": "Forgejo",
+      "shortLabel": "FJ",
       "brandMark": "forgejo",
       "imageHosts": [],
       "avatarHosts": [],
@@ -31,6 +32,7 @@
       "issueRefSyntax": "hash_or_gh_prefix",
       "pullRequestPathSegment": "pull",
       "label": "GitHub",
+      "shortLabel": "GH",
       "brandMark": "github",
       "imageHosts": [
         "github.com",

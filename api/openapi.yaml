@@ -7923,6 +7923,14 @@ components:
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
+        shortLabel:
+          type: string
+          description: >-
+            The forge's abbreviation for a tight header, such as `GH`. Empty
+            when the server does not know the forge: a client then shows
+            `label` and never derives an abbreviation from the forge's
+            identifier. Optional so a client written before it still reads the
+            object; the server always sends it.
         brandMark:
           type: [string, "null"]
           description: >-

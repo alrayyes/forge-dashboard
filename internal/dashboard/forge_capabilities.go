@@ -51,6 +51,10 @@ type ForgeCapabilities struct {
 	PullRequestPathSegment string `json:"pullRequestPathSegment"`
 	// Label is the forge's name as a person reads it.
 	Label string `json:"label"`
+	// ShortLabel is the forge's abbreviation for a tight header ("GH", "FJ").
+	// Empty for a forge this build doesn't know: a client then falls back to
+	// Label, and never derives one from the forge's id.
+	ShortLabel string `json:"shortLabel"`
 	// BrandMark is the slug of the logo the forge has, or nil (null in the
 	// API) when it has no known mark. A client picks the drawing from the slug;
 	// it is a different fact from Label.
@@ -136,6 +140,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
+		ShortLabel:                 "GH",
 		BadgeTone:                  BadgeToneSlate,
 		BrandMark:                  new(BrandMarkGitHub),
 		// An image in a pull request, issue or release comes from GitHub's
@@ -179,6 +184,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
+		ShortLabel:                 "FJ",
 		BadgeTone:                  BadgeToneOrange,
 		BrandMark:                  new(BrandMarkForgejo),
 		// No fixed hosts: its images come from the saved instance.
