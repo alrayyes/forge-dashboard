@@ -5,11 +5,16 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// cancelGrace bounds how long the verifier waits for a cancellation that a
+// detached context never delivers.
+const cancelGrace = time.Second
 
 // midCallVerifier holds GET /app open until released, then records whether the
 // context it was handed had been cancelled by then.
@@ -26,6 +31,14 @@ func (m *midCallVerifier) Verify(ctx context.Context, appID int64, _ string) (ap
 	}
 
 	<-m.release
+
+	// The server learns of the client's disconnect through its background
+	// read, so wait for the cancellation (or a grace period, when the context
+	// is detached and never fires) before reading the error.
+	select {
+	case <-ctx.Done():
+	case <-time.After(cancelGrace):
+	}
 
 	err := ctx.Err()
 	m.ctxErr.Store(&err)

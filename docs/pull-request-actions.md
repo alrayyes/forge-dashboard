@@ -1063,9 +1063,10 @@ it, with the armed state kept. The rule is a fact about the branch, sent as
 `baseRequiresUpToDate` on a behind pull request. It is read from the forge's
 branch protection once per branch and kept for five minutes (one when it could
 not be read) and then dropped, so a refresh costs no call per pull request. A
-read cut short by a cancelled request is not kept. On GitHub only
-classic branch protection is read, with admin rights on the repo; a branch that
-only a ruleset protects reads as unknown.
+read cut short by a cancelled request is not kept. On GitHub the answer is true
+when classic branch protection (read with admin rights on the repo) or a ruleset's
+required status checks rule asks for it, and false when either could be read and
+none does. It is unknown only when neither could be read.
 
 When a pull request goes empty, because its branch
 landed on the base some other way, the app cancels an armed auto-merge on it
