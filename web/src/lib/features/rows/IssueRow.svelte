@@ -8,6 +8,7 @@
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
+  import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 
   type RepoProps = ComponentProps<typeof RepositoryCell>;
@@ -18,6 +19,7 @@
     rowKey,
     item,
     logoUrl,
+    fields,
     titleHover,
     ago,
     pills,
@@ -28,6 +30,8 @@
     rowKey: string;
     item: RepoProps["item"] & TitleProps["item"] & TimesProps["item"];
     logoUrl: RepoProps["logoUrl"];
+    /** What the list leaves out of the row (#5857). */
+    fields?: RowFields;
     ago: TimesProps["ago"];
     /** The linked pull requests, one row per relation; an empty one is left out. */
     pills: PillRow<T>[];
@@ -39,7 +43,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class="row issue-row" data-issue-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} /><div
+{#if item}<div class="row issue-row" data-issue-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -50,6 +54,7 @@
           onopen={onOpenLinked}
         />{/if}{/each}</div><div class="row-meta"><AuthorAndTimes
       {item}
+      {fields}
       {ago}
       {titleHover}
     /><div class="empty-cell"></div></div><div class="go">→</div></div>{/if}

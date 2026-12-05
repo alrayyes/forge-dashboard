@@ -1,0 +1,176 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, type Route } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
+import { pickedValues, pickOnly, togglePicks } from './label-filter-helper';
+import { test } from './server-fixture';
+
+// A row leaves out a field the filters have made the same on every row: the
+// forge pill with one forge in the rows, the repo with one repo picked, the
+// author with one author picked. Several or none: shown as ever.
+// https://github.com/alrayyes/forge-dashboard/issues/5857
+//
+// Why a browser: the decision is a unit test (row-fields.test.ts). What only a
+// page shows is that the board hands it the rows and the picks, and that the
+// cells really leave the rows.
+
+const ago = (minutes: number) =>
+  new Date(Date.now() - minutes * 60_000).toISOString();
+
+const WHERE = [
+  { forge: 'github', repo: 'acme/api', author: 'ann' },
+  { forge: 'github', repo: 'acme/web', author: 'bob' },
+  { forge: 'forgejo', repo: 'acme/api', author: 'ann' },
+];
+
+const pull = (n: number, at: (typeof WHERE)[number]) => ({
+  ...at,
+  number: n,
+  title: `Pull request ${n}`,
+  url: `https://example.com/pull/${n}`,
+  draft: false,
+  ci: 'success',
+  checks: { passed: 3, running: 0, waiting: 0, failed: 0 },
+  labels: [],
+  createdAt: ago(60 + n),
+  updatedAt: ago(n),
+  mergeStatus: 'mergeable',
+  behind: false,
+  allowedActions: [{ action: 'close' }],
+});
+
+const issue = (n: number, at: (typeof WHERE)[number]) => ({
+  ...at,
+  number: n,
+  title: `Issue ${n}`,
+  url: `https://example.com/issues/${n}`,
+  labels: [],
+  createdAt: ago(60 + n),
+  updatedAt: ago(n),
+  linkedPullRequests: [],
+});
+
+async function open(page: Page, path: string, forges: string[]) {
+  const rows = WHERE.filter((at) => forges.includes(at.forge));
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        generatedAt: new Date().toISOString(),
+        forges: forges.map((f) => forgeHealth(f as 'github' | 'forgejo')),
+        pullRequests: rows.map((at, i) => pull(i + 1, at)),
+        issues: rows.map((at, i) => issue(i + 1, at)),
+        openIssueCount: rows.length,
+        repos: [],
+        hiddenDrafts: 0,
+      }),
+    }),
+  );
+  await page.goto(path);
+  await expect(page.locator('.row')).toHaveCount(rows.length);
+}
+
+const badges = (page: Page) => page.locator('.row .forge-badge');
+const names = (page: Page) => page.locator('.row .repo-name');
+const authors = (page: Page) => page.locator('.row .author-name');
+const forgePill = (page: Page, name: string) =>
+  page
+    .locator('.quick-pills[data-group="forge"]')
+    .getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) });
+
+for (const path of ['/pull-requests.html', '/issues.html']) {
+  test.describe(path, () => {
+    test('one forge reported: no forge pill on a row', async ({ page }) => {
+      await open(page, path, ['github']);
+      await expect(badges(page)).toHaveCount(0);
+      await expect(names(page)).toHaveCount(2);
+    });
+
+    test('several forges: the pill is on every row, and the Forge filter takes it off and gives it back', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo']);
+      await expect(badges(page)).toHaveCount(3);
+      await expect(badges(page).first()).toHaveText(/\S/);
+
+      await forgePill(page, 'Forgejo').click();
+      await expect(page.locator('.row')).toHaveCount(1);
+      await expect(badges(page)).toHaveCount(0);
+      // The filter still says which forge it is.
+      await expect(forgePill(page, 'Forgejo')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+
+      await page
+        .locator('.quick-pills[data-group="forge"]')
+        .getByRole('button', { name: 'All' })
+        .click();
+      await expect(badges(page)).toHaveCount(3);
+    });
+
+    test('one repo picked: no repo name; two or none: every row has it', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo']);
+      await expect(names(page)).toHaveCount(3);
+
+      await pickOnly(page, 'repo', 'github:acme/web');
+      await expect(page.locator('.row')).toHaveCount(1);
+      await expect(names(page)).toHaveCount(0);
+      expect(await pickedValues(page, 'repo')).toEqual(['github:acme/web']);
+
+      await togglePicks(page, 'repo', 'github:acme/api');
+      await expect(page.locator('.row')).toHaveCount(2);
+      await expect(names(page)).toHaveCount(2);
+
+      await pickOnly(page, 'repo', '');
+      await expect(names(page)).toHaveCount(3);
+    });
+
+    test('one author picked: no author; two or none: every row has it', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo']);
+      await expect(authors(page)).toHaveCount(3);
+
+      await pickOnly(page, 'author', 'github:bob');
+      await expect(page.locator('.row')).toHaveCount(1);
+      await expect(authors(page)).toHaveCount(0);
+      expect(await pickedValues(page, 'author')).toEqual(['github:bob']);
+
+      await togglePicks(page, 'author', 'github:ann');
+      await expect(page.locator('.row')).toHaveCount(2);
+      await expect(authors(page)).toHaveCount(2);
+
+      await pickOnly(page, 'author', '');
+      await expect(authors(page)).toHaveCount(3);
+    });
+
+    test('grouped by repo: the heading names the repo, so the rows do not', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo']);
+      await expect(names(page)).toHaveCount(3);
+
+      await page.selectOption('#shared-group-select', 'repo');
+      await expect(page.locator('.group-heading')).toHaveCount(3);
+      await expect(names(page)).toHaveCount(0);
+      await expect(page.locator('.group-name').first()).toHaveText(/\S/);
+
+      await page.selectOption('#shared-group-select', '');
+      await expect(names(page)).toHaveCount(3);
+    });
+  });
+}
+
+test('rows with a field left out have no axe violations', async ({ page }) => {
+  await open(page, '/pull-requests.html', ['github', 'forgejo']);
+  await pickOnly(page, 'repo', 'github:acme/web');
+  await expect(names(page)).toHaveCount(0);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});

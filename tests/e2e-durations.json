@@ -257,6 +257,7 @@
   "rate-limit-severity.spec.ts": 8.448,
   "rebase-requested-behind.spec.ts": 12.432,
   "rechecking-pill.spec.ts": 3.0,
+  "redundant-row-fields.spec.ts": 4.805,
   "reference-links-open-dialog.spec.ts": 11.348,
   "reference-to-pull-request.spec.ts": 13.303,
   "refresh-interval.spec.ts": 1.097,

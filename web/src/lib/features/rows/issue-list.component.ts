@@ -360,3 +360,21 @@ test('an update elsewhere that throws leaves every row listed', async () => {
     await unmount(other);
   }
 });
+
+// A field the filters have settled is left off the row (#5857).
+test('an issue row leaves off the fields the list has settled', () => {
+  const el = host();
+  const list = cells.issueList<LinkedPullRequest>(el);
+  const base = row(issue(1));
+  if (base.kind !== 'row') throw new Error('not a row');
+  const none = { forge: false, repo: false, author: false };
+  list.draw([{ ...base, row: { ...base.row, fields: none } }, row(issue(2))]);
+
+  const [bare, full] = [...el.querySelectorAll('.row')];
+  expect(bare.querySelector('.forge-badge, .repo-name, .repo-logo')).toBeNull();
+  expect(bare.querySelector('.author-name, .author-link')).toBeNull();
+  expect(bare.querySelector('.author')?.textContent).toBe('');
+  expect(full.querySelector('.forge-badge')).not.toBeNull();
+  expect(full.querySelector('.repo-name')).not.toBeNull();
+  expect(full.querySelector('.author-name')).not.toBeNull();
+});

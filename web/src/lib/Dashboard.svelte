@@ -208,6 +208,7 @@
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
   import { avatarSrc } from "#lib/avatar.js";
   import {
+    ALL_FIELDS,
     createRowCells,
     type IssuePart,
     type ListEntry,
@@ -224,6 +225,8 @@
     type QueueOffer,
     type RenovateOffer,
     retrySaidBefore,
+    type RowFields,
+    rowFields,
     type UpdateBranchOffer,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
@@ -3024,6 +3027,11 @@
         rowCells.placeNotes(row, layout);
     }
 
+    // Which fields each list leaves off its rows, set by the board's render
+    // from the rows it draws and the filters (#5857).
+    let pullFields: RowFields = ALL_FIELDS;
+    let issueFields: RowFields = ALL_FIELDS;
+
     // What the pull request list draws for one pull request.
     function pullPart(
       pr: PullRequestItem,
@@ -3126,6 +3134,7 @@
         row: {
           rowKey: prKey(pr),
           item: pr,
+          fields: pullFields,
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
@@ -3209,6 +3218,7 @@
       const row = {
         rowKey: key,
         item: issue,
+        fields: issueFields,
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
@@ -8535,6 +8545,7 @@
                   Filters.repoKey(group.forge, group.repo),
                 ),
                 pulls: isPR,
+                fields: isPR ? pullFields : issueFields,
               },
             },
             ...group.entries,
@@ -8640,6 +8651,10 @@
           isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
+        const fields = rowFields(visible, sharedState.shared, groupBy);
+        if (isPR) pullFields = fields;
+        else issueFields = fields;
+
         if (groupBy) {
           // Grouping and pagination stay mutually exclusive —
           // paginating grouped clusters coherently is a bigger problem

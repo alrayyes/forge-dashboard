@@ -188,16 +188,19 @@ async function open(
     await page.locator('#shared-group-select').selectOption(groupBy);
     await expect(page.locator('.group-heading').first()).toBeVisible();
   }
+  // A grouped list leaves the logo with the name to the heading (#5857).
   await expect(
     page.locator('#pr-rows .repo-logo, #issue-rows .repo-logo'),
-  ).toHaveCount(prs.length);
+  ).toHaveCount(groupBy ? 0 : prs.length);
   await page.evaluate(() => document.fonts.ready);
 }
 
 function measure(page: Page) {
   return page.locator(ROWS).evaluateAll((rows) =>
     rows.map((row) => {
-      const name = row.querySelector('.repo-name') as HTMLElement;
+      // A list grouped by repo leaves the name to its heading (#5857).
+      const name = (row.querySelector('.repo-name') ??
+        document.createElement('span')) as HTMLElement;
       return {
         name: name.textContent ?? '',
         cut: name.scrollWidth > name.clientWidth,
@@ -236,6 +239,10 @@ for (const [view, options, narrow] of VIEWS) {
     test(`${view}: a 34 character repository name shows whole at ${width}px`, async ({
       page,
     }) => {
+      test.skip(
+        'groupBy' in options,
+        'a grouped list leaves the name to the heading',
+      );
       await open(page, width, options);
       await expect
         .poll(async () =>
@@ -269,6 +276,10 @@ for (const [view, options] of VIEWS.slice(0, 4)) {
     test(`${view}: stacked rows show a 34 character name whole at ${width}px`, async ({
       page,
     }) => {
+      test.skip(
+        'groupBy' in options,
+        'a grouped list leaves the name to the heading',
+      );
       await open(page, width, { ...options, stacked: true });
       await expect(page.locator('#pr-rows .stack-member > .row')).toHaveCount(
         4,

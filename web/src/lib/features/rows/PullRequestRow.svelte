@@ -11,6 +11,7 @@
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
+  import type { RowFields } from "./row-fields.js";
   import StackLines from "./StackLines.svelte";
   import StatusCell from "./StatusCell.svelte";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -25,6 +26,7 @@
     rowKey,
     item,
     logoUrl,
+    fields,
     titleHover,
     ago,
     pills,
@@ -60,6 +62,8 @@
         ReleaseProps["item"] &
         StatusProps["item"];
       logoUrl: RepoProps["logoUrl"];
+      /** What the list leaves out of the row (#5857). */
+      fields?: RowFields;
       ago: TimesProps["ago"];
       /** The linked issues, one row per relation; an empty one is left out. */
       pills: PillRow<T>[];
@@ -75,7 +79,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} /><div
+{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -88,6 +92,7 @@
     class="row-meta"
   ><AuthorAndTimes
       {item}
+      {fields}
       {ago}
       {titleHover}
     /><StatusCell

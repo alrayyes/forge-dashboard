@@ -10,6 +10,7 @@ cells, so no whitespace sits between elements: it would become text there.
   import { initialOf } from "#lib/label-filter.js";
   import { profileHref } from "#lib/profile-link.js";
   import type { TitleHover } from "#lib/title-hover.js";
+  import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {
     item: Pick<FilterableItem, "forge" | "author" | "createdAt" | "updatedAt"> &
@@ -17,9 +18,11 @@ cells, so no whitespace sits between elements: it would become text there.
     // How old a time is, in the page's own words.
     ago: (iso: string) => string;
     titleHover: TitleHover;
+    /** Whether the list leaves the author out (#5857). */
+    fields?: Pick<RowFields, "author">;
   }
 
-  let { item, ago, titleHover }: Props = $props();
+  let { item, ago, titleHover, fields = ALL_FIELDS }: Props = $props();
 
   // The avatar and the name are one link to the person's page on the forge,
   // not two links to the same place.
@@ -77,8 +80,10 @@ sit far from the cells it names (#1109). -->
 
 <!-- No aria-label on the link: its name is the visible name, as WCAG 2.5.3
 (label in name) and the person's own name ask. -->
-{#snippet author()}<div class={["author", item.author && "has-avatar"]}>
-    {#if profile}<a
+{#snippet author()}<div
+    class={["author", fields.author && item.author && "has-avatar"]}
+  >
+    {#if !fields.author}{:else if profile}<a
         class="author-link"
         href={profile}
         target="_blank"
