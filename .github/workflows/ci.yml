@@ -445,9 +445,13 @@ jobs:
   # It runs beside the shards, with its own binary:
   # scripts/save-admin-session.ts registers the owner and saves the session, so
   # scripts/lighthouse-session.js can reuse it for the signed-in pages.
+  # Only on a push to main: every assertion in lighthouserc.json is `warn`, so
+  # a pull request run can't fail on it, and it took about six minutes. The
+  # report is the one thing read from it, and `pages` publishes that. Skipped
+  # on a pull request, it passes `ci result` (allowed-skips below).
   lighthouse:
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: github.event_name == 'push' && needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     # Took 5.3 minutes on its first run; about 1.5x is 8, so 10.
     timeout-minutes: 10
