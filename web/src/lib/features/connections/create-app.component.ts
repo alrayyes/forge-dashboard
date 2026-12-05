@@ -136,7 +136,7 @@ test('an organization must be named, and the error sits by the button', async ()
     .element(field)
     .toHaveAccessibleDescription(/Enter the organization/);
   await expect.element(screen.getByRole('alert')).toBeVisible();
-  await expect.element(field).toHaveFocus();
+  await expect.element(screen.getByRole('alert')).toHaveFocus();
   expect(posts).toEqual([]);
 
   await field.fill('octo-demo');
@@ -200,6 +200,55 @@ test('while the request runs the button says so and a second press does nothing'
   expect(posts).toHaveLength(1);
 });
 
+test('two presses before the page has redrawn make one request', async () => {
+  answer(none(), { hang: true });
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(create(screen)).toBeVisible();
+  const button = create(screen).element() as HTMLButtonElement;
+  // Both land before Svelte has disabled the button.
+  button.click();
+  button.click();
+
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(posts).toHaveLength(1);
+});
+
+const enter = () =>
+  new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+    cancelable: true,
+  });
+
+test('Enter on a radio or the instant updates box creates the app and does not save the page', async () => {
+  answer(none());
+  const screen = await render(GitHubAppCard, {});
+  const radio = screen.getByRole('radio', { name: 'My account' });
+  await expect.element(radio).toBeVisible();
+
+  const onradio = enter();
+  radio.element().dispatchEvent(onradio);
+  expect(onradio.defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+
+  const box = screen.getByRole('checkbox', { name: /Instant updates/ });
+  const onbox = enter();
+  box.element().dispatchEvent(onbox);
+  expect(onbox.defaultPrevented).toBe(true);
+});
+
+test('Enter on a radio asks for the organization when it is not named yet', async () => {
+  answer(none());
+  const screen = await render(GitHubAppCard, {});
+  await screen.getByRole('radio', { name: 'An organization' }).click();
+  const radio = screen.getByRole('radio', { name: 'An organization' });
+  radio.element().dispatchEvent(enter());
+
+  await expect.element(screen.getByRole('alert')).toBeVisible();
+  expect(posts).toEqual([]);
+});
+
 test('a server that cannot create says what it lacks, and nothing was changed', async () => {
   answer(none(), { status: 409, body: { error: 'x' } });
   const screen = await render(GitHubAppCard, {});
@@ -208,8 +257,27 @@ test('a server that cannot create says what it lacks, and nothing was changed', 
   await expect
     .element(screen.getByRole('alert'))
     .toMatchTextContent(/no encryption key/);
+  await expect
+    .element(screen.getByRole('alert'))
+    .not.toHaveTextContent(/public address/);
+  await expect.element(screen.getByRole('alert')).toHaveFocus();
   await expect.element(create(screen)).toBeEnabled();
   expect(submitted).toEqual([]);
+});
+
+test('an owner GitHub would not accept is marked, and the error takes focus', async () => {
+  answer(none(), { status: 400, body: { error: 'x' } });
+  const screen = await render(GitHubAppCard, {});
+  await screen.getByRole('radio', { name: 'An organization' }).click();
+  const field = screen.getByRole('textbox', { name: 'Organization name' });
+  await field.fill('octo-demo');
+  await create(screen).click();
+
+  const alert = screen.getByRole('alert');
+  await expect.element(alert).toMatchTextContent(/would not accept that owner/);
+  await expect.element(alert).toHaveFocus();
+  await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+  await expect.element(field).toHaveAccessibleDescription(/would not accept/);
 });
 
 test('a server that cannot keep secrets offers no button', async () => {

@@ -69,7 +69,31 @@ test('with no app the form posts the manifest to GitHub in the same tab', async 
       body: '<!doctype html><title>GitHub</title><h1>Register new GitHub App</h1>',
     });
   });
+  // Anything the settings page itself would write, and any form it would submit.
+  const writes: string[] = [];
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname;
+    if (
+      req.method() !== 'GET' &&
+      path.startsWith('/api/') &&
+      path !== '/api/v1/connections/github/app/manifest'
+    ) {
+      writes.push(`${req.method()} ${path}`);
+    }
+  });
+  const submits: string[] = [];
+  await page.exposeFunction('noteSubmit', (id: string) => submits.push(id));
   await page.goto('/settings.html#connections');
+  await page.evaluate(() => {
+    document.addEventListener(
+      'submit',
+      (e) =>
+        (window as unknown as { noteSubmit: (id: string) => void }).noteSubmit(
+          (e.target as HTMLElement).id || 'form',
+        ),
+      true,
+    );
+  });
 
   const section = page.locator('.github-app');
   await expect(
@@ -95,6 +119,9 @@ test('with no app the form posts the manifest to GitHub in the same tab', async 
   expect(asked).toEqual([
     { owner: 'octo-demo', webhook: true, returnTo: 'settings' },
   ]);
+  // Enter created the app and did not also save the page.
+  expect(submits).toEqual([]);
+  expect(writes).toEqual([]);
   expect(posted).not.toBeNull();
   const sent = posted as unknown as { method: string; body: string | null };
   expect(sent.method).toBe('POST');

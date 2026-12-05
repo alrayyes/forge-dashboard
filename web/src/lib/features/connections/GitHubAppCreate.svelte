@@ -32,8 +32,8 @@
   let leaving = $state(false);
   let problem = $state("");
   let ownerProblem = $state(false);
-  let ownerInput = $state<HTMLInputElement>();
   let button = $state<HTMLButtonElement>();
+  let problemElement = $state<HTMLElement>();
 
   const webhook = $derived(hook.disabled ? false : (wantsHook ?? hook.checked));
 
@@ -46,7 +46,7 @@
       problem = wrong;
       ownerProblem = true;
       await tick();
-      ownerInput?.focus();
+      problemElement?.focus();
       return;
     }
     busy = true;
@@ -65,12 +65,20 @@
       problem = result.message;
       ownerProblem = result.field === "owner";
       await tick();
-      (ownerProblem ? ownerInput : button)?.focus();
+      problemElement?.focus();
       return;
     }
     // Stays busy: the browser is leaving, and the page announces where to.
     leaving = true;
     postManifest(result.start);
+  }
+
+  // Enter in any field of this group would save the page's own form, so it
+  // creates the app instead.
+  function onenter(e: KeyboardEvent) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!e.repeat) create();
   }
 
   // Back from GitHub may restore this page as it was left, still busy.
@@ -92,7 +100,7 @@
     confirm there.
   </p>
 
-  <fieldset>
+  <fieldset onkeydown={onenter}>
     <legend>Who should own the app?</legend>
     <label class="choice">
       <input
@@ -124,17 +132,11 @@
         spellcheck="false"
         placeholder="octo-demo"
         bind:value={owner}
-        bind:this={ownerInput}
         aria-invalid={ownerProblem ? "true" : undefined}
         aria-describedby={ownerProblem
           ? "github-app-create-problem"
           : undefined}
-        onkeydown={(e) => {
-          // Enter would save the page's own form.
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          if (!e.repeat) create();
-        }}
+        onkeydown={onenter}
       />
     </div>
   {/if}
@@ -152,6 +154,7 @@
         disabled={hook.disabled}
         aria-describedby="github-app-create-hook"
         onchange={(e) => (wantsHook = e.currentTarget.checked)}
+        onkeydown={onenter}
       />
       Instant updates
     </label>
@@ -189,9 +192,7 @@
       id="github-app-create-problem"
       role="alert"
       tabindex="-1"
-      {@attach (el) => {
-        if (!ownerProblem) el.focus();
-      }}
+      bind:this={problemElement}
     >
       {problem}
     </p>
