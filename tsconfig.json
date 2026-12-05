@@ -9,7 +9,8 @@
     "noEmit": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": { "@playwright/test": ["./tests/validated-playwright.ts"] }
   },
   "include": ["tests", "scripts", "playwright.config.ts"],
   "exclude": ["scripts/*.test.ts", "scripts/storybook-smoke.ts"]
