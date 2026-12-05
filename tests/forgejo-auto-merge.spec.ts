@@ -461,4 +461,23 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     await expect(page.locator('#forgejo-auto-merge')).toBeVisible();
     await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
   });
+  test('a hash change after the read lands on the card at once', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(snapshot(makePR())),
+      });
+    });
+    await page.goto('/settings.html');
+    await expect(page.locator('#forgejo-auto-merge')).toBeAttached();
+
+    await page.evaluate(() => {
+      window.location.hash = '#forgejo-auto-merge';
+    });
+
+    await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
+  });
 });

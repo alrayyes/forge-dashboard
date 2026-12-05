@@ -1299,6 +1299,8 @@
     group = target.group;
     anchorWaiting = target.anchor ?? "";
     await scrollToAnchor();
+    // Data is already here, so a card that isn't drawn now never will be.
+    if (dashboardRead.data) anchorWaiting = "";
   }
 
   // Only the first read that arrives after the link counts: a card that isn't
