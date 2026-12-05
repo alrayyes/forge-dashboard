@@ -70,5 +70,5 @@
   "web/src/routes/(app)/+page.svelte": 1,
   "web/src/routes/(app)/changelog/+page.svelte": 1,
   "web/src/routes/(app)/insights/+page.svelte": 2,
-  "web/src/routes/(app)/settings/+page.svelte": 220
+  "web/src/routes/(app)/settings/+page.svelte": 217
 }
