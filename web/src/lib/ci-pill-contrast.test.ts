@@ -92,8 +92,21 @@ const declared = (body: string, prop: string) =>
 
 // The custom properties a state rule sets: --ci-ink (the word on an empty
 // track), --ci-fill (the fill) and --ci-bg (the plain pill's own background).
-const prop = (source: string, selector: string, name: string) =>
-  declared(block(source, `${selector} {`), name);
+// A rule can list several selectors (cancelled and unknown share one), so the
+// rule is found by the selector list it holds the selector in.
+const prop = (source: string, selector: string, name: string) => {
+  for (const m of source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const list = m[1].split(',').map((x) => x.trim());
+    if (list.includes(selector)) {
+      const found = declared(m[2], name);
+      if (found) return found;
+    }
+  }
+
+  return undefined;
+};
 
 // A pill with a fill draws the word twice: in the state's ink over the empty
 // track, and in the ink-on-fill token over the fill. The overlay is clipped at
@@ -109,6 +122,8 @@ const FILLED = [
 const PLAIN = [
   ...FILLED,
   '.ci-pill.success.all-skipped',
+  '.ci-pill.cancelled',
+  '.ci-pill.unknown',
   '.ci-pill.none',
   '.ci-pill.awaiting',
 ];

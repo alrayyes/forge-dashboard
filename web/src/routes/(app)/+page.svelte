@@ -1216,6 +1216,9 @@
                     cls: slot.cls,
                     glyph: slot.glyphs,
                     word: STATUS_LABEL[pill.status],
+                    // The short word fits the track; the whole phrase stays in
+                    // the name, as on the pull request rows.
+                    awaiting: pill.status === "awaiting_approval",
                     counts: pill.counts,
                     segmented: SEGMENTED_STATUSES.has(pill.status),
                   })}

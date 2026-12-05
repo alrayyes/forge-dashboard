@@ -4,6 +4,12 @@ import { pushChecks, serveChecks } from './checks-feed-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
+// The pipeline button's name is its word and detail; "Open pipeline" is its
+// description, so the name is matched by the word.
+const PIPELINE = {
+  name: /^(Running|Failing|Failed|Passed|Cancelled|Approval|Unknown)\b/,
+} as const;
+
 // The pipeline checks dialog offers "Cancel run" for each queued or running
 // Actions run, behind a confirm step that names the whole run, and shows the
 // forge's own reason when it refuses. Neither forge can stop one job of a
@@ -184,7 +190,11 @@ async function open(
     });
   });
   await page.goto('/pull-requests.html');
-  await page.locator('#pr-rows .row').first().locator('button.ci-pill').click();
+  await page
+    .locator('#pr-rows .row')
+    .first()
+    .getByRole('button', PIPELINE)
+    .click();
   const dialog = page.locator('#pipeline-dialog');
   await expect(dialog.locator('.pipeline-check')).toHaveCount(
     state.checks.length,
@@ -403,7 +413,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
@@ -443,7 +453,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
     release();
@@ -596,7 +606,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .locator('button.ci-pill')
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(
@@ -822,7 +832,11 @@ test.describe('cancel a running pipeline', () => {
     );
     await serveChecks(page, () => RUNNING.slice(1, 3));
     await page.goto('/');
-    await page.locator('button.ci-pill').first().click();
+    await page
+      .locator('.ci-slot')
+      .getByRole('button', PIPELINE)
+      .first()
+      .click();
     const dialog = page.getByRole('dialog', { name: /pipeline/i });
 
     await expect(

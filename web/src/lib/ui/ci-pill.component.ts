@@ -217,11 +217,11 @@ test('an unknown check does not break the pill', () => {
 
 const EARLIER = 'This may be an earlier answer.';
 
-test('an earlier answer marks a button, says it after the name and is its tooltip', () => {
+test('an earlier answer marks a button and says it after the name, with no tooltip', () => {
   const pill = draw({ model: running(), onopen: () => {}, earlier: EARLIER });
 
   expect(pill.dataset.claim).toBe('carried_over');
-  expect(pill.title).toBe(EARLIER);
+  expect(pill.hasAttribute('title')).toBe(false);
   expect(sr(pill)).toEqual(['12 of 44 checks done', ` ${EARLIER}`]);
 });
 
@@ -309,9 +309,9 @@ test('the glyphs are hidden svgs, and an unknown state has none', async () => {
 });
 
 // While the server says a finished check has outdated the counts, the pill
-// keeps its word and count and says so to a screen reader alone: nothing is
-// drawn for the eye.
-test('a rechecking pill keeps its word and adds a line to its name', () => {
+// keeps its word and count, adds a quiet cue for the eye and says so in its
+// name. The cue says nothing about which way the checks went.
+test('a rechecking pill keeps its word and count and adds the cue', () => {
   const model = ciPillModel({
     cls: 'failure',
     glyph: 'failure',
@@ -323,11 +323,26 @@ test('a rechecking pill keeps its word and adds a line to its name', () => {
 
   expect(words(pill)).toEqual(['Failed', 'Failed']);
   expect(pill.getAttribute('class')).toContain('rechecking');
-  expect(pill.querySelector('.ci-recheck')).toBeNull();
+  const cue = one(pill, '.ci-recheck');
+  expect(cue.textContent).toBe('\u21bb');
+  expect(cue.getAttribute('aria-hidden')).toBe('true');
   expect(sr(pill)[0]).toContain('The checks are being read again.');
 });
 
-test('the line goes when a later model drops the flag', async () => {
+test('a plain pill with no counts shows the cue too, a pill without it none', () => {
+  const plain = draw({
+    model: ciPillModel({
+      cls: 'success',
+      glyph: 'success',
+      word: 'Passed',
+      rechecking: true,
+    }),
+  });
+  expect(plain.querySelector('.ci-recheck')).not.toBeNull();
+  expect(draw({ model: passed() }).querySelector('.ci-recheck')).toBeNull();
+});
+
+test('the cue and the line go when a later model drops the flag', async () => {
   const again = ciPillModel({
     cls: 'success',
     glyph: 'success',
@@ -345,6 +360,7 @@ test('the line goes when a later model drops the flag', async () => {
     },
   });
   expect(target.querySelector('.sr-only')?.textContent).toContain('read again');
+  expect(target.querySelector('.ci-recheck')).not.toBeNull();
 
   box.set('model', passed());
   await tick();
@@ -352,5 +368,6 @@ test('the line goes when a later model drops the flag', async () => {
   expect(target.querySelector('.sr-only')?.textContent).not.toContain(
     'read again',
   );
+  expect(target.querySelector('.ci-recheck')).toBeNull();
   await unmount(shown);
 });

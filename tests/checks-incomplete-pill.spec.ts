@@ -70,7 +70,9 @@ for (const [name, size] of [
       await openBoard(page);
 
       const counting = pill(page, 'Still counting');
-      await expect(counting.locator('.ci-word').first()).toHaveText('Running');
+      await expect(
+        counting.locator('.ci-label:not(.ci-label-over) .ci-word'),
+      ).toHaveText('Running');
       await expect(counting.locator('.ci-count')).toHaveText('');
       await expect(counting).not.toHaveClass(/filled/);
       await expect(counting).toHaveAccessibleName(

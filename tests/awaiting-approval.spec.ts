@@ -201,9 +201,11 @@ test.describe('Awaiting workflow approval (#1280)', () => {
   test('a failing row without the flag is unchanged', async ({ page }) => {
     await open(page);
     const failing = row(page, 'Really failing');
-    await expect(failing.locator('.ci-pill')).toHaveText(/^Failed/);
     await expect(
-      failing.locator('.ci-pill [data-glyph]').first(),
+      failing.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
+    ).toHaveText('Failed');
+    await expect(
+      failing.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
     ).not.toHaveAttribute('data-glyph', 'pause');
     await expect(
       failing.getByRole('link', { name: /approve.*GitHub/i }),

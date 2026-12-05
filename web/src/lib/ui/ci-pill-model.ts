@@ -109,6 +109,21 @@ function cancelledDetail(input: CiPillInput): string {
   return `${input.counts.passed} passed, ${n} cancelled`;
 }
 
+// The counts outside the fill, said after it so a screen reader still hears
+// them: checks nobody can read, stopped ones and ones held for approval.
+function aside(counts: CheckCounts): string {
+  const said: [number | undefined, string][] = [
+    [counts.unknown, 'unknown'],
+    [counts.cancelled, 'cancelled'],
+    [counts.held, 'held'],
+  ];
+
+  return said
+    .filter(([n]) => whole(n) && n > 0)
+    .map(([n, word]) => `, ${n} ${word}`)
+    .join('');
+}
+
 function shape(input: CiPillInput, awaiting: boolean): Shape {
   const plain = {
     word: input.word,
@@ -126,9 +141,9 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     return { ...plain, detail: cancelledDetail(input) };
   }
   if (input.cls === 'unknown') {
-    const n = input.counts?.unknown;
+    const said = input.counts ? aside(input.counts).slice(2) : '';
 
-    return { ...plain, detail: whole(n) && n > 0 ? `${n} unknown` : '' };
+    return { ...plain, detail: said };
   }
   if (input.incomplete === true) {
     return { ...plain, detail: COUNTING_NOTE };
@@ -141,13 +156,14 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   const { passed, running, waiting, failed } = input.counts;
   const going = running + waiting > 0;
   const done = `${fill.done} of ${fill.total} checks done`;
+  const extra = aside(input.counts);
   if (input.cls === 'success') {
     const segments = checkSegments(input.counts);
     if (onlySkipped('success', segments)) {
       return { ...plain, word: 'Skipped', detail: `${checks(passed)} skipped` };
     }
 
-    return { ...plain, fill: 1, detail: `${checks(passed)} passed` };
+    return { ...plain, fill: 1, detail: `${checks(passed)} passed${extra}` };
   }
   if (input.cls === 'failure') {
     return going
@@ -156,13 +172,13 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
           word: 'Failing',
           fill: fill.fraction,
           count: `${fill.done}/${fill.total}`,
-          detail: `${done}, ${failed} failed`,
+          detail: `${done}, ${failed} failed${extra}`,
           live: true,
         }
       : {
           ...plain,
           fill: 1,
-          detail: `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed`,
+          detail: `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed${extra}`,
         };
   }
   const queued = input.reportsQueued === true && running === 0 && waiting > 0;
@@ -173,9 +189,7 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     glyph: queued ? 'queued' : input.glyph,
     fill: fill.fraction,
     count: going ? `${fill.done}/${fill.total}` : '',
-    detail: input.counts.unknown
-      ? `${done}, ${input.counts.unknown} unknown`
-      : done,
+    detail: `${done}${extra}`,
     queued,
   };
 }

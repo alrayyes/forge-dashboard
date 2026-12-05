@@ -226,6 +226,53 @@ describe('ciPillModel', () => {
     expect(m.fill).toBeUndefined();
     expect(m.count).toBe('');
     expect(m.detail).toBe('2 unknown');
+    const more = ciPillModel({
+      cls: 'unknown',
+      glyph: 'unknown',
+      word: 'Unknown',
+      counts: {
+        passed: 1,
+        running: 0,
+        waiting: 0,
+        failed: 0,
+        unknown: 2,
+        cancelled: 1,
+        held: 1,
+      },
+    });
+    expect(more.detail).toBe('2 unknown, 1 cancelled, 1 held');
+  });
+
+  test('a running pill keeps its cancelled and held counts in its hidden text', () => {
+    const m = running({ passed: 2, running: 1, cancelled: 1, held: 1 });
+    expect(m.detail).toBe('2 of 3 checks done, 1 cancelled, 1 held');
+    expect(m.name).toBe('Running. 2 of 3 checks done, 1 cancelled, 1 held');
+  });
+
+  test('a failing pill keeps its cancelled and held counts too', () => {
+    const m = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: {
+        passed: 1,
+        running: 1,
+        waiting: 0,
+        failed: 1,
+        cancelled: 2,
+        held: 1,
+      },
+    });
+    expect(m.detail).toBe('2 of 3 checks done, 1 failed, 2 cancelled, 1 held');
+  });
+
+  test('a finished pass or failure says its cancelled and held counts as well', () => {
+    expect(
+      running({ passed: 3, cancelled: 1, held: 1 }, { cls: 'success' }).detail,
+    ).toBe('3 checks passed, 1 cancelled, 1 held');
+    expect(
+      running({ passed: 1, failed: 1, held: 1 }, { cls: 'failure' }).detail,
+    ).toBe('1 of 2 checks failed, 1 held');
   });
 
   test('a pill with no checks keeps its word and draws nothing more', () => {

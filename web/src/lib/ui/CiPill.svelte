@@ -12,8 +12,10 @@ The name is the pill's own content: the visible word and a hidden line such as
 "12 of 44 checks done" (WCAG 2.5.3 label in name). "Open pipeline" is its
 description. The fill and the second copy of the word, which is the ink on the
 fill, are hidden from a screen reader; nothing is announced on a poll.
-While the forge can't be asked, `earlier` marks it as an earlier answer: as its
-tooltip, and for a screen reader after its words.
+While the forge can't be asked, `earlier` marks it as an earlier answer, in the
+name after its words, with no tooltip: a hover-only line is out of reach for a
+keyboard and a touch screen (WCAG 1.4.13). A badge nothing announces keeps it as
+its tooltip.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -40,6 +42,10 @@ tooltip, and for a screen reader after its words.
   } = $props();
 
   const uid = $props.id();
+  // A pill that announces itself says the earlier answer in its name, so it
+  // has no tooltip (WCAG 1.4.13). A badge nothing announces keeps it as its
+  // only words; the link around it carries its own name.
+  let tip = $derived(announce ? undefined : earlier || undefined);
   let fill = $derived(
     model.fill === undefined
       ? undefined
@@ -72,7 +78,12 @@ tooltip, and for a screen reader after its words.
 
 <!-- No whitespace between the nodes: the pill's text is read from them. The
      fill and the second copy of the word are drawn for the eye only. -->
-{#snippet inside()}<span class="ci-track">
+{#snippet inside()}{#if model.rechecking}<span
+      class="ci-recheck"
+      aria-hidden="true"
+    >
+      &#8635;
+    </span>{/if}<span class="ci-track">
     <span class="ci-fill" aria-hidden="true"></span><span class="ci-label">
       {@render label()}
     </span><span class="ci-label ci-label-over" aria-hidden="true">
@@ -93,7 +104,7 @@ tooltip, and for a screen reader after its words.
     style:--fill={fill}
     aria-describedby="{uid}-open"
     data-claim={earlier ? "carried_over" : undefined}
-    title={earlier || undefined}
+    title={tip}
     {@attach listen}
   >
     {@render inside()}<span id="{uid}-open" hidden>Open pipeline</span>
@@ -101,7 +112,7 @@ tooltip, and for a screen reader after its words.
     class={model.classes}
     style:--fill={fill}
     data-claim={earlier ? "carried_over" : undefined}
-    title={earlier || undefined}
+    title={tip}
     {@attach listen}
   >
     {@render inside()}
@@ -239,6 +250,35 @@ tooltip, and for a screen reader after its words.
     }
   }
 
+  /* The quiet "rechecking" cue (#5772): a dashed track and a small refresh mark
+     on the track's top corner, outside the box so it moves nothing and cannot
+     meet the word. The name says it in words; this is for the eye. */
+  :global(.ci-pill.rechecking .ci-track) {
+    border-style: dashed;
+  }
+  :global(.ci-recheck) {
+    position: absolute;
+    top: -3px;
+    left: calc(var(--ci-track) - 12px);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    font-size: 0.5625rem;
+    line-height: 1;
+    background: var(--surface);
+    color: var(--ink-2);
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    :global(.ci-recheck) {
+      background: Canvas;
+      color: CanvasText;
+    }
+  }
+
   /* The one count, reserved whether or not it is drawn. */
   :global(.ci-count) {
     flex: none;
@@ -354,7 +394,8 @@ tooltip, and for a screen reader after its words.
   :global(.linked-pr .ci-label) {
     padding: 0 4px;
   }
-  :global(.linked-pr .ci-count) {
+  :global(.linked-pr .ci-count),
+  :global(.linked-pr .ci-recheck) {
     display: none;
   }
   :global(.linked-pr .ci-fill),

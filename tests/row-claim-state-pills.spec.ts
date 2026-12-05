@@ -126,19 +126,22 @@ for (const forge of ['forgejo', 'github'] as const) {
         'data-claim',
         'carried_over',
       );
-      await expect(pill, selector).toHaveAttribute(
-        'title',
-        /earlier answer from \d+m ago/,
-      );
       // The pipeline pill is a button with a name of its own, so the words
-      // belong in that name; the others say them in hidden text.
-      if (selector === '.ci-pill')
+      // belong in that name and it has no tooltip (WCAG 1.4.13); the others
+      // keep the tooltip and say them in hidden text.
+      if (selector === '.ci-pill') {
+        await expect(pill).not.toHaveAttribute('title', /.+/);
         await expect(pill).toHaveAccessibleName(/earlier answer from \d+m ago/);
-      else
+      } else {
+        await expect(pill, selector).toHaveAttribute(
+          'title',
+          /earlier answer from \d+m ago/,
+        );
         await expect(
           pill.locator('.sr-only', { hasText: 'earlier answer' }),
           selector,
         ).toHaveText(/earlier answer from \d+m ago/);
+      }
     }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -158,13 +161,14 @@ for (const forge of ['forgejo', 'github'] as const) {
 }
 
 // Each pill says it is an earlier answer, with since-when, in its data-claim
-// and title. The starting-host test also checks the hidden text.
+// and title (the pipeline pill, which says it in its name). The starting-host test also checks the hidden text.
 async function expectEarlier(page: Page, since: RegExp) {
   const row = page.locator('#pr-rows > .row');
   for (const selector of PILLS) {
     const pill = row.locator(selector).first();
     await expect(pill, selector).toHaveAttribute('data-claim', 'carried_over');
-    await expect(pill, selector).toHaveAttribute('title', since);
+    if (selector === '.ci-pill') await expect(pill).toHaveAccessibleName(since);
+    else await expect(pill, selector).toHaveAttribute('title', since);
   }
 }
 

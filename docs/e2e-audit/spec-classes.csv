@@ -157,7 +157,7 @@ long-label-dialog.spec.ts,8.555,1,1,A,,0.0
 main-branch-advisories-dialog.spec.ts,10.494,9,6,A,,3.5
 main-branch-advisories-forgejo-dialog.spec.ts,5.698,6,3,A,,2.8
 main-branch-advisories.spec.ts,8.916,13,3,C,AdvisoriesNotice.stories.svelte (proven),6.9
-main-branch-pill-layout.spec.ts,1.5,6,6,A,web/src/lib/main-branch-pill.test.ts,0.0
+main-branch-pill-layout.spec.ts,1.5,11,10,A,web/src/lib/main-branch-pill.test.ts,0.1
 main-branch-release-link.spec.ts,7.494,11,5,C,,4.1
 main-branch-snapshot-runs.spec.ts,1.101,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.6
 main-branches-advisory-filter.spec.ts,3.221,7,1,C,,2.8
@@ -258,7 +258,7 @@ rate-limit-actions.spec.ts,2.023,4,1,C,web/src/lib/rate-limit.test.ts,1.5
 rate-limit-readonly.spec.ts,4.019,11,2,C,web/src/lib/rate-limit.test.ts,3.3
 rate-limit-severity.spec.ts,8.448,6,3,A,web/src/lib/rate-limit.test.ts,4.2
 rebase-requested-behind.spec.ts,12.432,15,5,C,,8.3
-rechecking-pill.spec.ts,3.0,5,2,C,,1.8
+rechecking-pill.spec.ts,3.0,5,4,A,,0.6
 redundant-row-fields.spec.ts,4.805,6,1,C,,4.0
 reference-links-open-dialog.spec.ts,11.348,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,13.303,19,8,C,,7.7

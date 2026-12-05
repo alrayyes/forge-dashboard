@@ -92,6 +92,8 @@ for (const [name, size] of [
     }) => {
       const pill = await open(page);
       await expect(pill).toHaveAccessibleName(/2 unknown/);
+      await expect(pill).toHaveAccessibleName(/1 cancelled/);
+      await expect(pill).toHaveAccessibleName(/1 held/);
 
       await pill.click();
       const items = page

@@ -5,6 +5,12 @@ import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { pushStream } from './fake-stream-helper';
 import { test } from './server-fixture';
 
+// The pipeline button's name is its word and detail; "Open pipeline" is its
+// description, so the name is matched by the word.
+const PIPELINE = {
+  name: /^(Running|Failing|Failed|Passed|Cancelled|Approval|Unknown)\b/,
+} as const;
+
 // The Main branches pipeline panel draws the job lists the server sends on the
 // dashboard stream. Whether the server sends one (only when the row's CI
 // changed) is the Go tests' to prove; here a list arrives when a spec sends it.
@@ -119,7 +125,7 @@ async function open(
     }),
   );
   await page.goto('/');
-  await page.locator('button.ci-pill').first().click();
+  await page.locator('.ci-slot').getByRole('button', PIPELINE).first().click();
   await expect(panel(page).getByRole('listitem')).toHaveCount(count);
 
   return state;
@@ -299,7 +305,7 @@ test.describe('main branches pipeline panel updates live', () => {
     await panel(page).getByRole('button', { name: /close/i }).click();
 
     await expect(
-      page.locator('button.ci-pill', { hasText: 'Passed' }),
+      page.locator('.ci-slot').getByRole('button', { name: /^Passed/ }),
     ).toBeFocused();
   });
 
@@ -310,7 +316,7 @@ test.describe('main branches pipeline panel updates live', () => {
     await panel(page).getByRole('button', { name: /close/i }).click();
     await expect(panel(page)).toBeHidden();
 
-    const pill = page.locator('button.ci-pill').first();
+    const pill = page.locator('.ci-slot').getByRole('button', PIPELINE).first();
     const box = (await pill.boundingBox())!;
     // On the leading word, which the poll replaces. A count change keeps the
     // status, so nothing on the page moves out from under the pointer.
@@ -330,7 +336,9 @@ test.describe('main branches pipeline panel updates live', () => {
       RUN[1],
     ];
     await update(page, state);
-    await expect(page.locator('button.ci-pill').first()).toContainText('2');
+    await expect(
+      page.locator('.ci-slot').getByRole('button', PIPELINE).first(),
+    ).toContainText('2');
     await page.mouse.up();
 
     await expect(panel(page)).toBeVisible();
@@ -340,7 +348,11 @@ test.describe('main branches pipeline panel updates live', () => {
     page,
   }) => {
     const state = await open(page, RUNNING, RUN);
-    const handle = await page.locator('button.ci-pill').first().elementHandle();
+    const handle = await page
+      .locator('.ci-slot')
+      .getByRole('button', PIPELINE)
+      .first()
+      .elementHandle();
 
     await poll(page, state);
     expect(await handle!.evaluate((n) => n.isConnected)).toBe(true);
@@ -349,7 +361,7 @@ test.describe('main branches pipeline panel updates live', () => {
     state.checks = DONE;
     await update(page, state);
     await expect(
-      page.locator('button.ci-pill', { hasText: 'Passed' }),
+      page.locator('.ci-slot').getByRole('button', { name: /^Passed/ }),
     ).toBeVisible();
     // The same button now says Passed: it was redrawn in place, not replaced.
     expect(await handle!.evaluate((n) => n.isConnected)).toBe(true);
@@ -361,7 +373,7 @@ test.describe('main branches pipeline panel updates live', () => {
   }) => {
     const state = await open(page, RUNNING, RUN);
     await panel(page).getByRole('button', { name: /close/i }).click();
-    const pill = page.locator('button.ci-pill').first();
+    const pill = page.locator('.ci-slot').getByRole('button', PIPELINE).first();
     await pill.focus();
     await expect(pill).toBeFocused();
 
@@ -370,7 +382,7 @@ test.describe('main branches pipeline panel updates live', () => {
     await update(page, state);
 
     await expect(
-      page.locator('button.ci-pill', { hasText: 'Passed' }),
+      page.locator('.ci-slot').getByRole('button', { name: /^Passed/ }),
     ).toBeFocused();
   });
 
