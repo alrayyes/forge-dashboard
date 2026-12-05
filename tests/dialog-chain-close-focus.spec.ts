@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -96,23 +97,25 @@ const mockedBoard = (route: Route) =>
   route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github')],
-      pullRequests: [
-        pullRequest(1, [closing(5)], 'someone-else'),
-        // Pull request 2 mentions pull request 3, which the forge's mention
-        // list marks untracked: only open issues are tracked there.
-        pullRequest(2, [closing(5)], 'ryankes', [
-          { ...closing(3), tracked: false },
-        ]),
-        pullRequest(3, [closing(6)]),
-      ],
-      issues: [
-        issue(5, [linked(1), linked(2), linked(9)]),
-        issue(6, [linked(3)]),
-      ],
-    }),
+    body: JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: [
+          pullRequest(1, [closing(5)], 'someone-else'),
+          // Pull request 2 mentions pull request 3, which the forge's mention
+          // list marks untracked: only open issues are tracked there.
+          pullRequest(2, [closing(5)], 'ryankes', [
+            { ...closing(3), tracked: false },
+          ]),
+          pullRequest(3, [closing(6)]),
+        ],
+        issues: [
+          issue(5, [linked(1), linked(2), linked(9)]),
+          issue(6, [linked(3)]),
+        ],
+      }),
+    ),
   });
 
 const outgoingToIssue = (number: number) => ({
@@ -410,12 +413,14 @@ for (const width of [1280, 390]) {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [pullRequest(9, [closing(5)])],
-            issues: [issue(5)],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [pullRequest(9, [closing(5)])],
+              issues: [issue(5)],
+            }),
+          ),
         }),
       );
       await page.goto(`/pull-requests.html?pr=github/${REPO}/9`);
@@ -447,12 +452,15 @@ for (const width of [1280, 390]) {
       // One row and no filter hide the whole filter bar (#3823), and the row
       // the dialog opened from is gone, so nothing the pop-up remembers is
       // drawn. The one row's title button is the control left to land on.
-      await pushStream(page, {
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [pullRequest(3, [closing(6)])],
-        issues: [issue(6, [linked(3)])],
-      });
+      await pushStream(
+        page,
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [pullRequest(3, [closing(6)])],
+          issues: [issue(6, [linked(3)])],
+        }),
+      );
       await expect(page.locator('#issue-rows .row')).toHaveCount(1);
       await expect(page.locator('.filter-bar')).toBeHidden();
 
@@ -477,12 +485,15 @@ for (const width of [1280, 390]) {
       await prDialog(page).locator('.closing-issue').first().click();
       await expect(issueDialog(page)).toContainText('Issue 5');
 
-      await pushStream(page, {
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [pullRequest(3, [closing(6)])],
-        issues: [issue(6, [linked(3)])],
-      });
+      await pushStream(
+        page,
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [pullRequest(3, [closing(6)])],
+          issues: [issue(6, [linked(3)])],
+        }),
+      );
       await expect(page.locator('#pr-rows .row')).toHaveCount(1);
       await expect(page.locator('.filter-bar')).toBeHidden();
 

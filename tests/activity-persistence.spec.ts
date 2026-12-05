@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -44,12 +45,14 @@ async function setup(page: Page) {
         : pr,
     );
   const body = () =>
-    JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github')],
-      pullRequests: served(),
-      issues: [],
-    });
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: served(),
+        issues: [],
+      }),
+    );
   for (const pattern of ['**/api/v1/dashboard*', '**/api/v1/dashboard/refresh'])
     await page.route(pattern, (route: Route) =>
       route.fulfill({

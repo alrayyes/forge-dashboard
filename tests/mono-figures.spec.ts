@@ -1,4 +1,5 @@
 import { expect, type Locator, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -85,26 +86,28 @@ test.describe('mono face and tabular figures (#1754)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            {
-              forge: 'github',
-              repo: 'o/r',
-              number: 1,
-              title: 'A pull request',
-              url: 'https://github.com/o/r/pull/1',
-              author: 'someone',
-              draft: false,
-              labels: [],
-              createdAt: new Date(Date.now() - 36e5).toISOString(),
-              updatedAt: new Date().toISOString(),
-              ci: 'success',
-            },
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              {
+                forge: 'github',
+                repo: 'o/r',
+                number: 1,
+                title: 'A pull request',
+                url: 'https://github.com/o/r/pull/1',
+                author: 'someone',
+                draft: false,
+                labels: [],
+                createdAt: new Date(Date.now() - 36e5).toISOString(),
+                updatedAt: new Date().toISOString(),
+                ci: 'success',
+              },
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/insights.html');

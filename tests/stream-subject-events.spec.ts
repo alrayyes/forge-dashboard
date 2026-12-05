@@ -4,6 +4,7 @@ import {
   kindFor,
   statusFor,
 } from './allowed-actions-stand-in';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -92,12 +93,14 @@ test.describe('stream events by subject', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github', { repoCount: 2 })],
-          pullRequests: initial.map(withKind),
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github', { repoCount: 2 })],
+            pullRequests: initial.map(withKind),
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');

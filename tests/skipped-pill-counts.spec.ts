@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -68,15 +69,17 @@ async function openBoard(page: Page, path: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: PRS,
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: PRS,
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(path);
@@ -301,12 +304,14 @@ async function openIssues(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: ISSUES,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: ISSUES,
+        }),
+      ),
     }),
   );
   await page.goto('/issues.html');

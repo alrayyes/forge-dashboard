@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -57,33 +58,37 @@ function answer(route: Route) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: READY,
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-        hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: READY,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+          hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+        }),
+      ),
     });
   }
   return route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github')],
-      pullRequests: include ? [...READY, ...DRAFTS] : READY,
-      issues: [],
-      repos: [],
-      hiddenDrafts: include ? 0 : DRAFTS.length,
-      hiddenDraftsByPage: {
-        pullRequests: include ? 0 : DRAFTS.length,
-        releases: 0,
-        bots: 0,
-      },
-    }),
+    body: JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: include ? [...READY, ...DRAFTS] : READY,
+        issues: [],
+        repos: [],
+        hiddenDrafts: include ? 0 : DRAFTS.length,
+        hiddenDraftsByPage: {
+          pullRequests: include ? 0 : DRAFTS.length,
+          releases: 0,
+          bots: 0,
+        },
+      }),
+    ),
   });
 }
 

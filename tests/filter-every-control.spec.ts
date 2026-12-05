@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   pickedLabels,
@@ -182,18 +183,20 @@ async function open(page: Page, board: Board) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: PULLS,
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        repos: [],
-        hiddenDrafts: 1,
-        hiddenDraftsByPage: { pullRequests: 1, releases: 0, bots: 0 },
-        hiddenPullRequests: 1,
-        navCounts: navCountsFor(PULLS, ISSUES.length),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: PULLS,
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          repos: [],
+          hiddenDrafts: 1,
+          hiddenDraftsByPage: { pullRequests: 1, releases: 0, bots: 0 },
+          hiddenPullRequests: 1,
+          navCounts: navCountsFor(PULLS, ISSUES.length),
+        }),
+      ),
     }),
   );
   await page.goto(BOARDS[board].url);

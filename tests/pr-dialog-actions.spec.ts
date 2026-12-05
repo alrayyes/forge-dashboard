@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -47,14 +48,14 @@ function snapshot(
   prs: Record<string, unknown>[],
   forges: Record<string, unknown>[] = [forgeHealth('github')],
 ) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges,
     pullRequests: prs,
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 type Posted = { url: string; body: Record<string, unknown> };

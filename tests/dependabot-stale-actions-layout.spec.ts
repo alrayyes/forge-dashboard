@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -81,21 +82,23 @@ async function open(page: Page, width: number, scenario: Scenario) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [
-          forgeHealth('github', {
-            reachable: false,
-            errorKind: 'unreachable',
-            error: 'timeout',
-            staleSince: new Date(Date.now() - 10 * 60_000).toISOString(),
-          }),
-        ],
-        pullRequests: [pr(scenario)],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [
+            forgeHealth('github', {
+              reachable: false,
+              errorKind: 'unreachable',
+              error: 'timeout',
+              staleSince: new Date(Date.now() - 10 * 60_000).toISOString(),
+            }),
+          ],
+          pullRequests: [pr(scenario)],
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/bots.html');

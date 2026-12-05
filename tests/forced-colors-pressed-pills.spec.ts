@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -37,33 +38,35 @@ async function seedPulls(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        // Two repos and authors, so those filters stay in the bar. One pull
-        // request fails and one passes, so the Failing CI pill changes the
-        // list and the quick pills are offered (#3669).
-        pullRequests: [
-          ['acme/app', 'someone'],
-          ['acme/lib', 'other'],
-        ].map(([repo, author], i) => ({
-          forge: 'github',
-          repo,
-          number: i + 1,
-          title: 'A pull request',
-          url: `https://example.com/${i + 1}`,
-          author,
-          draft: false,
-          ci: i === 0 ? 'failure' : 'success',
-          mergeStatus: 'blocked',
-          labels: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        })),
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          // Two repos and authors, so those filters stay in the bar. One pull
+          // request fails and one passes, so the Failing CI pill changes the
+          // list and the quick pills are offered (#3669).
+          pullRequests: [
+            ['acme/app', 'someone'],
+            ['acme/lib', 'other'],
+          ].map(([repo, author], i) => ({
+            forge: 'github',
+            repo,
+            number: i + 1,
+            title: 'A pull request',
+            url: `https://example.com/${i + 1}`,
+            author,
+            draft: false,
+            ci: i === 0 ? 'failure' : 'success',
+            mergeStatus: 'blocked',
+            labels: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
@@ -74,14 +77,16 @@ async function seedBranches(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          repos: [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }],
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   const branch = (name: string, status: string) => ({

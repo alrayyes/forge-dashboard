@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { test } from './server-fixture';
 
 // The Repositories table never scrolls the page sideways, including at 768px
@@ -28,19 +29,21 @@ async function open(page: Page, width: number, scheme: 'light' | 'dark') {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [],
-        pullRequests: [],
-        issues: [],
-        repos: [
-          repo('github', 'app'),
-          repo('forgejo', 'wiki'),
-          repo('gitlab', 'tools'),
-          repo('gitea', 'docs'),
-          repo('gogs', 'site'),
-        ],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [],
+          pullRequests: [],
+          issues: [],
+          repos: [
+            repo('github', 'app'),
+            repo('forgejo', 'wiki'),
+            repo('gitlab', 'tools'),
+            repo('gitea', 'docs'),
+            repo('gogs', 'site'),
+          ],
+        }),
+      ),
     }),
   );
   await page.goto('/settings.html#repositories');

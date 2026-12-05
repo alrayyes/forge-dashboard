@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -44,7 +45,7 @@ async function open(
   );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
-      json: {
+      json: dashboardBody({
         generatedAt: new Date().toISOString(),
         forges: [
           forgeHealth('github', { repoCount: 2 }),
@@ -60,7 +61,7 @@ async function open(
         })),
         repos: [],
         hiddenDrafts: 0,
-      },
+      }),
     }),
   );
   await page.goto(path);

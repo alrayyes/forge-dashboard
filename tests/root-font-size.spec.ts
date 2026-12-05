@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -21,47 +22,49 @@ async function routeDashboard(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/app',
-            number: 1,
-            title: 'Make the text follow the browser setting',
-            url: 'https://example.test/alrayyes/app/pull/1',
-            author: 'claude',
-            draft: false,
-            ci: 'success',
-            checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
-            labels: [{ name: 'bug', color: 'd73a4a' }],
-            createdAt: ago(0),
-            updatedAt: ago(100),
-            mergeStatus: 'mergeable',
-          },
-          // A second forge keeps the forge pill on the rows (#5857).
-          {
-            forge: 'forgejo',
-            repo: 'alrayyes/app',
-            number: 2,
-            title: 'A row from the other forge',
-            url: 'https://example.test/alrayyes/app/pulls/2',
-            author: 'claude',
-            draft: false,
-            ci: 'success',
-            checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
-            labels: [],
-            createdAt: ago(0),
-            updatedAt: ago(200),
-            mergeStatus: 'mergeable',
-          },
-        ],
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/app',
+              number: 1,
+              title: 'Make the text follow the browser setting',
+              url: 'https://example.test/alrayyes/app/pull/1',
+              author: 'claude',
+              draft: false,
+              ci: 'success',
+              checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
+              labels: [{ name: 'bug', color: 'd73a4a' }],
+              createdAt: ago(0),
+              updatedAt: ago(100),
+              mergeStatus: 'mergeable',
+            },
+            // A second forge keeps the forge pill on the rows (#5857).
+            {
+              forge: 'forgejo',
+              repo: 'alrayyes/app',
+              number: 2,
+              title: 'A row from the other forge',
+              url: 'https://example.test/alrayyes/app/pulls/2',
+              author: 'claude',
+              draft: false,
+              ci: 'success',
+              checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
+              labels: [],
+              createdAt: ago(0),
+              updatedAt: ago(200),
+              mergeStatus: 'mergeable',
+            },
+          ],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
@@ -210,55 +213,57 @@ async function routeRich(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          pr(1, {}),
-          pr(2, {
-            title: 'Bump package from 1.0.0 to 1.0.1',
-            author: 'dependabot',
-            kind: 'dependency',
-          }),
-          pr(3, {
-            title: 'chore(main): release 0.3.0',
-            author: 'release-please[bot]',
-            kind: 'release',
-            labels: [{ name: 'autorelease: pending', color: 'ededed' }],
-          }),
-        ],
-        issues: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/app',
-            number: 9,
-            title: 'An issue with a title long enough to need wrapping',
-            url: 'https://example.test/alrayyes/app/issues/9',
-            author: 'claude',
-            labels: [{ name: 'bug', color: 'd73a4a' }],
-            createdAt: ago(0),
-            updatedAt: ago(100),
-          },
-        ],
-        openIssueCount: 1,
-        repos: [
-          {
-            forge: 'github',
-            fullName: 'alrayyes/forge-dashboard',
-            hasWebhook: true,
-          },
-          {
-            forge: 'github',
-            fullName: 'alrayyes/gamma',
-            hasWebhook: false,
-            canManageWebhooks: true,
-            autoUpdateBranch: true,
-            rebaseBots: true,
-          },
-        ],
-        hiddenDrafts: 0,
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            pr(1, {}),
+            pr(2, {
+              title: 'Bump package from 1.0.0 to 1.0.1',
+              author: 'dependabot',
+              kind: 'dependency',
+            }),
+            pr(3, {
+              title: 'chore(main): release 0.3.0',
+              author: 'release-please[bot]',
+              kind: 'release',
+              labels: [{ name: 'autorelease: pending', color: 'ededed' }],
+            }),
+          ],
+          issues: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/app',
+              number: 9,
+              title: 'An issue with a title long enough to need wrapping',
+              url: 'https://example.test/alrayyes/app/issues/9',
+              author: 'claude',
+              labels: [{ name: 'bug', color: 'd73a4a' }],
+              createdAt: ago(0),
+              updatedAt: ago(100),
+            },
+          ],
+          openIssueCount: 1,
+          repos: [
+            {
+              forge: 'github',
+              fullName: 'alrayyes/forge-dashboard',
+              hasWebhook: true,
+            },
+            {
+              forge: 'github',
+              fullName: 'alrayyes/gamma',
+              hasWebhook: false,
+              canManageWebhooks: true,
+              autoUpdateBranch: true,
+              rebaseBots: true,
+            },
+          ],
+          hiddenDrafts: 0,
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/main-branches', (route: Route) =>

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -37,26 +38,28 @@ async function open(page: Page, baseURL: string | undefined) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        // Two issues, since the filter bar is not drawn over fewer (#3670).
-        issues: [1, 2].map((number) => ({
-          forge: 'github',
-          repo: 'alrayyes/forge-dashboard',
-          number,
-          title: `Issue ${number}`,
-          url: `https://example.com/issues/${number}`,
-          author: 'claude',
-          labels: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        })),
-        openIssueCount: 2,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          // Two issues, since the filter bar is not drawn over fewer (#3670).
+          issues: [1, 2].map((number) => ({
+            forge: 'github',
+            repo: 'alrayyes/forge-dashboard',
+            number,
+            title: `Issue ${number}`,
+            url: `https://example.com/issues/${number}`,
+            author: 'claude',
+            labels: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })),
+          openIssueCount: 2,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/issues.html');

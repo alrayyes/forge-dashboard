@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -41,14 +42,16 @@ function mockDashboard(
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests,
-          issues: [],
-          openIssueCount,
-          navCounts: navCountsFor(pullRequests, openIssueCount),
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests,
+            issues: [],
+            openIssueCount,
+            navCounts: navCountsFor(pullRequests, openIssueCount),
+          }),
+        ),
       }),
   );
 }

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -32,14 +33,16 @@ async function withCounts(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        navCounts,
-        mainBranchPage: mainBranchPageFor(branches.total, branches.failed),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          navCounts,
+          mainBranchPage: mainBranchPageFor(branches.total, branches.failed),
+        }),
+      ),
     });
   await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', answer);

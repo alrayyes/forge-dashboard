@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -46,12 +47,14 @@ function mockDashboard(page: Page, pr?: MockPR) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: pr ? [pr] : [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: pr ? [pr] : [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -65,12 +68,14 @@ function mockDashboardCustom(page: Page, forges: MockForge[], prs: MockPR[]) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges,
-        pullRequests: prs,
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges,
+          pullRequests: prs,
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -119,12 +124,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR({ mergeStatus: 'mergeable', ci: 'success' })],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR({ mergeStatus: 'mergeable', ci: 'success' })],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.click('#force-refresh-button');
@@ -255,12 +262,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github', { repoCount: 2 })],
-          pullRequests: [newer, target],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github', { repoCount: 2 })],
+            pullRequests: [newer, target],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.clock.fastForward(31_000);
@@ -317,12 +326,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -354,12 +365,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -397,12 +410,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -431,12 +446,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -578,12 +595,14 @@ test.describe('pull request merge button', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr],
+            issues: [],
+          }),
+        ),
       });
     });
 
@@ -637,12 +656,14 @@ test.describe('pull request merge button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -745,12 +766,14 @@ test.describe('pull request merge button', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [first, second],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [first, second],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.route('**/api/v1/pull-requests/merge', (route) =>

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -40,12 +41,14 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth(forge)],
-        pullRequests: [pr({ forge, ...opts.row })],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth(forge)],
+          pullRequests: [pr({ forge, ...opts.row })],
+          issues: [],
+        }),
+      ),
     }),
   );
   await serveChecks(page, () => checks);

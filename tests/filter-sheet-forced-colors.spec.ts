@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -30,15 +31,17 @@ async function openSheet(page: Page, path: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github', { repoCount: 2 })],
-        pullRequests: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
-        issues: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
-        openIssueCount: 2,
-        navCounts: navCountsFor([], 0),
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github', { repoCount: 2 })],
+          pullRequests: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
+          issues: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
+          openIssueCount: 2,
+          navCounts: navCountsFor([], 0),
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
   await page.goto(path);

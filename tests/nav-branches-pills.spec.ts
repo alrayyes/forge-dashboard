@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -43,22 +44,24 @@ async function open(page: Page, branches: Counts) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-        mainBranchPage: rowsFor(branches),
-        navCounts: {
-          pullRequests: { total: 0, failed: 0, running: 0, passed: 0 },
-          issues: { total: 0 },
-          releases: { total: 0, failed: 0, running: 0, passed: 0 },
-          bots: { total: 0, failed: 0, running: 0, passed: 0 },
-        },
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+          mainBranchPage: rowsFor(branches),
+          navCounts: {
+            pullRequests: { total: 0, failed: 0, running: 0, passed: 0 },
+            issues: { total: 0 },
+            releases: { total: 0, failed: 0, running: 0, passed: 0 },
+            bots: { total: 0, failed: 0, running: 0, passed: 0 },
+          },
+        }),
+      ),
     }),
   );
   await page.goto('/settings.html');

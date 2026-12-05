@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -44,21 +45,23 @@ async function open(page: Page, url: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        // The spec leaves for Pull requests and comes back, so that link has
-        // to be drawn: it only is for a count above zero (#4276).
-        navCounts: {
-          ...navCountsFor([], ISSUES.length),
-          pullRequests: { ...navCountsFor([], 0).pullRequests, total: 1 },
-        },
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          // The spec leaves for Pull requests and comes back, so that link has
+          // to be drawn: it only is for a count above zero (#4276).
+          navCounts: {
+            ...navCountsFor([], ISSUES.length),
+            pullRequests: { ...navCountsFor([], 0).pullRequests, total: 1 },
+          },
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(url);

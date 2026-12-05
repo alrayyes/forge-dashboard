@@ -5,6 +5,7 @@ import {
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -50,12 +51,14 @@ function mockDashboard(page: Page, pr?: MockPR) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: pr ? [pr] : [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: pr ? [pr] : [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -134,12 +137,14 @@ test.describe('pull request Enable auto-merge action', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR({ autoMergeEnabled: true })],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR({ autoMergeEnabled: true })],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -169,12 +174,14 @@ test.describe('pull request Enable auto-merge action', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR({ autoMergeEnabled: true })],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR({ autoMergeEnabled: true })],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -206,12 +213,14 @@ test.describe('pull request Enable auto-merge action', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [makePR({ autoMergeEnabled: true })],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [makePR({ autoMergeEnabled: true })],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');

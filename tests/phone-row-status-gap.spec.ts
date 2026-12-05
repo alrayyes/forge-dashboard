@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -49,14 +50,14 @@ const BEHIND = {
 };
 
 function snapshot(pullRequest: unknown) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: [pullRequest],
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-  };
+  });
 }
 
 // The stream is kept so a test can push a second snapshot into the same row,

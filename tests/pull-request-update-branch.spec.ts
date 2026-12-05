@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -51,12 +52,14 @@ function mockDashboard(page: Page, pr?: MockPR) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: pr ? [pr] : [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: pr ? [pr] : [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -74,12 +77,14 @@ function mockDashboardCustom(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges,
-        pullRequests: prs,
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges,
+          pullRequests: prs,
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -172,12 +177,14 @@ test.describe('pull request update-branch button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [{ ...pr, behind: false }],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [{ ...pr, behind: false }],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -211,12 +218,14 @@ test.describe('pull request update-branch button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [{ ...pr, behind: false }],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [{ ...pr, behind: false }],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -247,12 +256,14 @@ test.describe('pull request update-branch button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -281,24 +292,26 @@ test.describe('pull request update-branch button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            {
-              ...pr,
-              behind: true,
-              // The server has recorded the request (#982) and keeps it
-              // until a later fetch shows the branch caught up.
-              updateRequest: {
-                phase: 'queued',
-                requestedAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              {
+                ...pr,
+                behind: true,
+                // The server has recorded the request (#982) and keeps it
+                // until a later fetch shows the branch caught up.
+                updateRequest: {
+                  phase: 'queued',
+                  requestedAt: new Date().toISOString(),
+                  expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+                },
               },
-            },
-          ],
-          issues: [],
-        }),
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -329,24 +342,28 @@ test.describe('pull request update-branch button', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            refreshCount === 1
-              ? {
-                  ...pr,
-                  behind: true,
-                  updateRequest: {
-                    phase: 'queued',
-                    requestedAt: new Date().toISOString(),
-                    expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
-                  },
-                }
-              : { ...pr, behind: false },
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              refreshCount === 1
+                ? {
+                    ...pr,
+                    behind: true,
+                    updateRequest: {
+                      phase: 'queued',
+                      requestedAt: new Date().toISOString(),
+                      expiresAt: new Date(
+                        Date.now() + 5 * 60_000,
+                      ).toISOString(),
+                    },
+                  }
+                : { ...pr, behind: false },
+            ],
+            issues: [],
+          }),
+        ),
       });
     });
     await page.goto('/pull-requests.html');
@@ -464,12 +481,14 @@ test.describe('pull request update-branch button', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [pr],
+            issues: [],
+          }),
+        ),
       });
     });
 
@@ -598,12 +617,14 @@ test.describe('pull request update-branch button', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github', { repoCount: 2 })],
-            pullRequests: [first, second],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github', { repoCount: 2 })],
+              pullRequests: [first, second],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.route('**/api/v1/pull-requests/merge', (route: Route) =>

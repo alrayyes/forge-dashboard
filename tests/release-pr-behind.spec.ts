@@ -5,6 +5,7 @@ import {
   closeActionsDialog,
   openActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -54,14 +55,16 @@ const releasePR = {
 };
 
 const snapshot = () =>
-  JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: [releasePR],
-    issues: [],
-    repos: [],
-    hiddenDrafts: 0,
-  });
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: [releasePR],
+      issues: [],
+      repos: [],
+      hiddenDrafts: 0,
+    }),
+  );
 
 test.describe('a behind release-please pull request (#1104)', () => {
   test('offers Update branch, and Merge says why it is waiting', async ({

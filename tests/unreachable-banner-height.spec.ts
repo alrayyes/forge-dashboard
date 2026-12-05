@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -26,12 +27,14 @@ for (const scheme of ['dark', 'light'] as const) {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [down],
-            pullRequests: [],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [down],
+              pullRequests: [],
+              issues: [],
+            }),
+          ),
         });
       });
       await page.goto('/pull-requests.html');

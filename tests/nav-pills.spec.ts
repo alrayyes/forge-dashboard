@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -38,14 +39,14 @@ const CLEAN: Counts = {
 // The Branches badge counts the main branch rows the snapshot carries, so the
 // `branches` pair becomes that many rows rather than a number sent as is.
 function snapshot({ branches, ...navCounts }: Counts) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: [],
     issues: [],
     navCounts,
     mainBranchPage: mainBranchPageFor(branches.total, branches.failed),
-  };
+  });
 }
 
 // The answer changes with `state.counts`, so a test can say what a refresh

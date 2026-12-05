@@ -5,6 +5,7 @@ import {
   closeActionsDialog,
   openActionsDialog,
 } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -69,21 +70,23 @@ async function setup(
 ) {
   const state: State = { queuedActions: [], posts: [], deletes: [] };
   const snapshot = () =>
-    JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: Array.isArray(forge) ? forge : [forge],
-      pullRequests: [
-        {
-          ...pr,
-          queued:
-            state.queuedActions.find(
-              (q) => q.status === 'queued' && q.number === pr.number,
-            ) ?? null,
-        },
-      ],
-      issues: [],
-      queuedActions: state.queuedActions,
-    });
+    JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: Array.isArray(forge) ? forge : [forge],
+        pullRequests: [
+          {
+            ...pr,
+            queued:
+              state.queuedActions.find(
+                (q) => q.status === 'queued' && q.number === pr.number,
+              ) ?? null,
+          },
+        ],
+        issues: [],
+        queuedActions: state.queuedActions,
+      }),
+    );
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );

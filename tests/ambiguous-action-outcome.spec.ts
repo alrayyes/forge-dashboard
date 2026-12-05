@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { viaActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -30,12 +31,14 @@ const PR = {
 const WAITING = { ...PR, ci: 'pending', mergeStatus: 'blocked', behind: false };
 
 const snapshot = (prs: object[]) =>
-  JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: prs,
-    issues: [],
-  });
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: prs,
+      issues: [],
+    }),
+  );
 
 // `afterAction` is what a forced refresh answers once the action was sent.
 async function setup(

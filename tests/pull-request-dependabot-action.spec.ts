@@ -6,6 +6,7 @@ import {
   openActionsDialog,
 } from './actions-dialog-helper';
 import { waitOutConfirmGuard } from './confirm-guard-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -61,12 +62,14 @@ function mockDashboard(page: Page, forge: Forge, pr?: MockPR) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth(forge)],
-        pullRequests: pr ? [pr] : [],
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth(forge)],
+          pullRequests: pr ? [pr] : [],
+          issues: [],
+        }),
+      ),
     }),
   );
 }
@@ -470,12 +473,14 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [current],
-            issues: [],
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [current],
+              issues: [],
+            }),
+          ),
         }),
       );
       await page.route(
@@ -510,12 +515,14 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
           for (const stream of w.__streams)
             stream.onmessage?.(new MessageEvent('message', { data }));
         },
-        JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [current],
-          issues: [],
-        }),
+        JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [current],
+            issues: [],
+          }),
+        ),
       );
 
       // The open dialog follows its pull request: the footer redraws.
@@ -652,21 +659,23 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            makePR({
-              behind: true,
-              allowedActions: [
-                { action: 'dependabot_rebase', blocked },
-                { action: 'dependabot_recreate', blocked },
-                { action: 'close' },
-              ],
-            }),
-          ],
-          issues: [],
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              makePR({
+                behind: true,
+                allowedActions: [
+                  { action: 'dependabot_rebase', blocked },
+                  { action: 'dependabot_recreate', blocked },
+                  { action: 'close' },
+                ],
+              }),
+            ],
+            issues: [],
+          }),
+        ),
       }),
     );
     let posted = false;

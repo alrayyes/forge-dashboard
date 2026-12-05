@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -65,12 +66,14 @@ async function open(page: Page, texts: Record<number, string>, delayMs = 0) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: Object.keys(texts).map((n) => makePR(Number(n))),
-        issues: [],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: Object.keys(texts).map((n) => makePR(Number(n))),
+          issues: [],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', async (route) => {

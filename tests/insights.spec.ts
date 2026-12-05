@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, pickOnly, pickTexts } from './label-filter-helper';
 import { rateLimit } from './rate-limit-mock';
@@ -54,12 +55,14 @@ function mockDashboard(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges,
-        pullRequests,
-        issues,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges,
+          pullRequests,
+          issues,
+        }),
+      ),
     }),
   );
 }
@@ -740,20 +743,23 @@ test.describe('insights page', () => {
     async function open(page: Page, width: number) {
       await page.setViewportSize({ width, height: 900 });
       // Two repos, authors and labels, so every pick filter stays in the bar.
-      await mockDashboard(page, {
-        pullRequests: [
-          pr('success', { labels: [{ name: 'docs', color: 'ededed' }] }),
-          pr('failure', {
-            number: 2,
-            forge: 'forgejo',
-            repo: 'alrayyes/other',
-            author: 'other',
-            labels: [{ name: 'bug', color: 'ededed' }],
-          }),
-        ],
-        issues: [issue()],
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-      });
+      await mockDashboard(
+        page,
+        dashboardBody({
+          pullRequests: [
+            pr('success', { labels: [{ name: 'docs', color: 'ededed' }] }),
+            pr('failure', {
+              number: 2,
+              forge: 'forgejo',
+              repo: 'alrayyes/other',
+              author: 'other',
+              labels: [{ name: 'bug', color: 'ededed' }],
+            }),
+          ],
+          issues: [issue()],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        }),
+      );
       await page.goto('/insights.html');
       await expect(
         page.locator('[data-ci-status="success"] .ci-count'),
@@ -807,26 +813,29 @@ test.describe('insights page', () => {
   test('has no axe-core violations at desktop width, with real chart content present', async ({
     page,
   }) => {
-    await mockDashboard(page, {
-      forges: [
-        forgeHealth('github', {
-          repoCount: 3,
-          restBudget: {
-            limit: 5000,
-            remaining: 4922,
-            resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
-          },
-        }),
-        forgeHealth('forgejo'),
-      ],
-      pullRequests: [
-        pr('success'),
-        pr('failure'),
-        pr('pending'),
-        pr('none', { repo: 'alrayyes/other' }),
-      ],
-      issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
-    });
+    await mockDashboard(
+      page,
+      dashboardBody({
+        forges: [
+          forgeHealth('github', {
+            repoCount: 3,
+            restBudget: {
+              limit: 5000,
+              remaining: 4922,
+              resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
+            },
+          }),
+          forgeHealth('forgejo'),
+        ],
+        pullRequests: [
+          pr('success'),
+          pr('failure'),
+          pr('pending'),
+          pr('none', { repo: 'alrayyes/other' }),
+        ],
+        issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
+      }),
+    );
     await page.goto('/insights.html');
     await expect(
       page.locator('[data-ci-status="success"] .ci-count'),
@@ -846,26 +855,29 @@ test.describe('insights page', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await mockDashboard(page, {
-      forges: [
-        forgeHealth('github', {
-          repoCount: 3,
-          restBudget: {
-            limit: 5000,
-            remaining: 4922,
-            resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
-          },
-        }),
-        forgeHealth('forgejo'),
-      ],
-      pullRequests: [
-        pr('success'),
-        pr('failure'),
-        pr('pending'),
-        pr('none', { repo: 'alrayyes/other' }),
-      ],
-      issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
-    });
+    await mockDashboard(
+      page,
+      dashboardBody({
+        forges: [
+          forgeHealth('github', {
+            repoCount: 3,
+            restBudget: {
+              limit: 5000,
+              remaining: 4922,
+              resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
+            },
+          }),
+          forgeHealth('forgejo'),
+        ],
+        pullRequests: [
+          pr('success'),
+          pr('failure'),
+          pr('pending'),
+          pr('none', { repo: 'alrayyes/other' }),
+        ],
+        issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
+      }),
+    );
     await page.goto('/insights.html');
     await expect(
       page.locator('[data-ci-status="success"] .ci-count'),

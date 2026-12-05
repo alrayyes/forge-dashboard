@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -167,19 +168,21 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: prs,
-        issues,
-        // A logo takes room from the name, so measure with one.
-        repos: prs.map((p) => ({
-          forge: p.forge,
-          fullName: p.repo,
-          logoUrl: LOGO_URL,
-        })),
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('forgejo')],
+          pullRequests: prs,
+          issues,
+          // A logo takes room from the name, so measure with one.
+          repos: prs.map((p) => ({
+            forge: p.forge,
+            fullName: p.repo,
+            logoUrl: LOGO_URL,
+          })),
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(path);

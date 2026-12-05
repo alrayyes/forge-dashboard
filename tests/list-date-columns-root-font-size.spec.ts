@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -20,51 +21,53 @@ async function routeDashboard(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/app',
-            number: 1,
-            title:
-              'Keep the date columns apart when the title is long enough that it needs several lines at this width',
-            url: 'https://example.test/alrayyes/app/pull/1',
-            author: 'claude',
-            draft: false,
-            ci: 'success',
-            checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
-            labels: [{ name: 'bug', color: 'd73a4a' }],
-            createdAt: ago(3 * 86400),
-            updatedAt: ago(100),
-            mergeStatus: 'mergeable',
-            // Both the comment and the action column are filled, so the row
-            // keeps the list's tracks, which this spec pins (#5126).
-            reviewComments: 2,
-            unresolvedThreads: 1,
-            allowedActions: [{ action: 'merge', primary: true }],
-          },
-        ],
-        issues: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/app',
-            number: 9,
-            title:
-              'Keep the date columns apart when the title is long enough that it needs several lines at this width',
-            url: 'https://example.test/alrayyes/app/issues/9',
-            author: 'claude',
-            labels: [{ name: 'bug', color: 'd73a4a' }],
-            createdAt: ago(3 * 86400),
-            updatedAt: ago(100),
-          },
-        ],
-        openIssueCount: 1,
-        repos: [],
-        hiddenDrafts: 0,
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/app',
+              number: 1,
+              title:
+                'Keep the date columns apart when the title is long enough that it needs several lines at this width',
+              url: 'https://example.test/alrayyes/app/pull/1',
+              author: 'claude',
+              draft: false,
+              ci: 'success',
+              checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
+              labels: [{ name: 'bug', color: 'd73a4a' }],
+              createdAt: ago(3 * 86400),
+              updatedAt: ago(100),
+              mergeStatus: 'mergeable',
+              // Both the comment and the action column are filled, so the row
+              // keeps the list's tracks, which this spec pins (#5126).
+              reviewComments: 2,
+              unresolvedThreads: 1,
+              allowedActions: [{ action: 'merge', primary: true }],
+            },
+          ],
+          issues: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/app',
+              number: 9,
+              title:
+                'Keep the date columns apart when the title is long enough that it needs several lines at this width',
+              url: 'https://example.test/alrayyes/app/issues/9',
+              author: 'claude',
+              labels: [{ name: 'bug', color: 'd73a4a' }],
+              createdAt: ago(3 * 86400),
+              updatedAt: ago(100),
+            },
+          ],
+          openIssueCount: 1,
+          repos: [],
+          hiddenDrafts: 0,
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
 }

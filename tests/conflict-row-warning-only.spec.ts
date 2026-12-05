@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -45,14 +46,16 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: prs,
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('forgejo')],
+          pullRequests: prs,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(path);
@@ -253,14 +256,14 @@ test.describe('a Merge in progress when a conflict appears', () => {
       listening();
       await gate;
       served = true;
-      const snapshot = {
+      const snapshot = dashboardBody({
         generatedAt: new Date().toISOString(),
         forges: [forgeHealth('forgejo')],
         pullRequests: [conflicted()],
         issues: [],
         repos: [],
         hiddenDrafts: 0,
-      };
+      });
       return route.fulfill({
         status: 200,
         contentType: 'text/event-stream',

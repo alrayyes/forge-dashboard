@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -41,15 +42,17 @@ async function open(page: Page, issues = ISSUES) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: [],
-        issues,
-        openIssueCount: issues.length,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: [],
+          issues,
+          openIssueCount: issues.length,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto('/issues.html');
@@ -279,14 +282,16 @@ test.describe('the Releases and Bots pages share the rule (#3886)', () => {
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github'), forgeHealth('forgejo')],
-            pullRequests: rows,
-            issues: [],
-            repos: [],
-            hiddenDrafts: 0,
-          }),
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github'), forgeHealth('forgejo')],
+              pullRequests: rows,
+              issues: [],
+              repos: [],
+              hiddenDrafts: 0,
+            }),
+          ),
         }),
       );
       await page.goto(path);
@@ -458,15 +463,17 @@ async function openPage(page: Page, path: string, kind: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-        pullRequests: kind === 'issue' ? [] : rows,
-        issues: kind === 'issue' ? ISSUES : [],
-        openIssueCount: kind === 'issue' ? ISSUES.length : 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: kind === 'issue' ? [] : rows,
+          issues: kind === 'issue' ? ISSUES : [],
+          openIssueCount: kind === 'issue' ? ISSUES.length : 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(path);

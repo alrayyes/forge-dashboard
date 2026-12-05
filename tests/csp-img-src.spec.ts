@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -44,44 +45,46 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/forge-dashboard',
-            number: 42,
-            title: 'Add structured logging',
-            url: 'https://github.com/alrayyes/forge-dashboard/pull/42',
-            author: 'ryankes',
-            authorAvatarUrl: AVATAR,
-            draft: false,
-            ci: 'success',
-            labels: [],
-            createdAt: new Date(Date.now() - 3_600_000).toISOString(),
-            updatedAt: new Date().toISOString(),
-            mergeStatus: 'mergeable',
-            behind: false,
-            kind: 'regular',
-          },
-        ],
-        issues: [],
-        repos: [
-          {
-            forge: 'github',
-            fullName: 'alrayyes/forge-dashboard',
-            url: 'https://github.com/alrayyes/forge-dashboard',
-            logoUrl: LOGO,
-            hasWebhook: false,
-            canManageWebhooks: false,
-            ignored: false,
-            ignoredPRs: false,
-            ignoredIssues: false,
-            autoUpdateBranch: false,
-          },
-        ],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            {
+              forge: 'github',
+              repo: 'alrayyes/forge-dashboard',
+              number: 42,
+              title: 'Add structured logging',
+              url: 'https://github.com/alrayyes/forge-dashboard/pull/42',
+              author: 'ryankes',
+              authorAvatarUrl: AVATAR,
+              draft: false,
+              ci: 'success',
+              labels: [],
+              createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+              updatedAt: new Date().toISOString(),
+              mergeStatus: 'mergeable',
+              behind: false,
+              kind: 'regular',
+            },
+          ],
+          issues: [],
+          repos: [
+            {
+              forge: 'github',
+              fullName: 'alrayyes/forge-dashboard',
+              url: 'https://github.com/alrayyes/forge-dashboard',
+              logoUrl: LOGO,
+              hasWebhook: false,
+              canManageWebhooks: false,
+              ignored: false,
+              ignoredPRs: false,
+              ignoredIssues: false,
+              autoUpdateBranch: false,
+            },
+          ],
+        }),
+      ),
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route) =>

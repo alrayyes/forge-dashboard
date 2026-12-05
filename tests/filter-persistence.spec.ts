@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   pickedLabels,
@@ -75,16 +76,18 @@ async function open(page: Page, url: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github', { repoCount: 3 })],
-        pullRequests: PRS,
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        navCounts: navCountsFor(PRS, ISSUES.length),
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github', { repoCount: 3 })],
+          pullRequests: PRS,
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          navCounts: navCountsFor(PRS, ISSUES.length),
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(url);

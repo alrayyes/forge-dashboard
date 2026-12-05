@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -29,15 +30,16 @@ function pr(number: number, title: string, extra: Record<string, unknown>) {
   };
 }
 
-const snapshot = (pullRequests: unknown[]) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('forgejo')],
-  pullRequests,
-  issues: [],
-  openIssueCount: 0,
-  repos: [],
-  hiddenDrafts: 0,
-});
+const snapshot = (pullRequests: unknown[]) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('forgejo')],
+    pullRequests,
+    issues: [],
+    openIssueCount: 0,
+    repos: [],
+    hiddenDrafts: 0,
+  });
 
 const ROWS = () => [
   pr(1, 'Held on a delivery', { rechecking: true }),

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -72,15 +73,16 @@ const queuedItem = () => ({
   createdAt: new Date().toISOString(),
 });
 
-const snapshot = (pr: MockPR, extra: MockPR = {}) => ({
-  generatedAt: new Date().toISOString(),
-  forges: [forgeHealth('github')],
-  pullRequests: [pr],
-  issues: [],
-  repos: [],
-  hiddenDrafts: 0,
-  ...extra,
-});
+const snapshot = (pr: MockPR, extra: MockPR = {}) =>
+  dashboardBody({
+    generatedAt: new Date().toISOString(),
+    forges: [forgeHealth('github')],
+    pullRequests: [pr],
+    issues: [],
+    repos: [],
+    hiddenDrafts: 0,
+    ...extra,
+  });
 
 async function open(page: Page, width: number, pr: MockPR, extra: MockPR = {}) {
   await page.setViewportSize({ width, height: 900 });

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   clearPicks,
@@ -120,20 +121,22 @@ async function mock(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: NOW,
-        forges,
-        pullRequests: prs,
-        issues: ISSUES,
-        openIssueCount: ISSUES.length,
-        navCounts: navCountsFor(prs, ISSUES.length),
-        repos: [
-          repoEntry('acme/api', LOGO),
-          repoEntry('acme/web'),
-          repoEntry('acme/docs'),
-        ],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: NOW,
+          forges,
+          pullRequests: prs,
+          issues: ISSUES,
+          openIssueCount: ISSUES.length,
+          navCounts: navCountsFor(prs, ISSUES.length),
+          repos: [
+            repoEntry('acme/api', LOGO),
+            repoEntry('acme/web'),
+            repoEntry('acme/docs'),
+          ],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
 }
@@ -437,15 +440,20 @@ test.describe('Repo and Author: logos and avatars', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: NOW,
-          forges: [forgeHealth('github')],
-          pullRequests: [pr(1, 'dave', 'acme/api'), pr(2, 'dave', 'acme/web')],
-          issues: [],
-          openIssueCount: 0,
-          repos: [repoEntry('acme/api', 'http://logos.example.com/api.png')],
-          hiddenDrafts: 0,
-        }),
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: NOW,
+            forges: [forgeHealth('github')],
+            pullRequests: [
+              pr(1, 'dave', 'acme/api'),
+              pr(2, 'dave', 'acme/web'),
+            ],
+            issues: [],
+            openIssueCount: 0,
+            repos: [repoEntry('acme/api', 'http://logos.example.com/api.png')],
+            hiddenDrafts: 0,
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -611,7 +619,7 @@ test.describe('Repo and Author: forges, limits and accessibility', () => {
     await page.evaluate(
       (data) =>
         (window as unknown as { __push: (d: unknown) => void }).__push(data),
-      {
+      dashboardBody({
         generatedAt: NOW,
         forges: [forgeHealth('github', { repoCount: 3 })],
         // A new author makes the page redraw the list of authors; a changed
@@ -623,7 +631,7 @@ test.describe('Repo and Author: forges, limits and accessibility', () => {
           ),
         ],
         issues: ISSUES,
-      },
+      }),
     );
     await expect(alice.locator('.pick-image img')).toHaveAttribute(
       'src',

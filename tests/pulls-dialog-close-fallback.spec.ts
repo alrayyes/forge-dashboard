@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -77,16 +78,18 @@ const mockedBoard = (route: Route) =>
   route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      forges: [forgeHealth('github')],
-      pullRequests: [
-        pullRequest(1, 'someone-else', [closing(5)]),
-        pullRequest(2, 'ryankes'),
-        pullRequest(3, 'ryankes'),
-      ],
-      issues: [issue(5, [linked(1), linked(2)]), issue(6)],
-    }),
+    body: JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        pullRequests: [
+          pullRequest(1, 'someone-else', [closing(5)]),
+          pullRequest(2, 'ryankes'),
+          pullRequest(3, 'ryankes'),
+        ],
+        issues: [issue(5, [linked(1), linked(2)]), issue(6)],
+      }),
+    ),
   });
 
 const reactions = {

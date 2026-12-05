@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -53,15 +54,17 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: prs,
-        issues,
-        repos,
-        openIssueCount: issues.length,
-        navCounts: navCountsFor(prs, issues.length),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('forgejo')],
+          pullRequests: prs,
+          issues,
+          repos,
+          openIssueCount: issues.length,
+          navCounts: navCountsFor(prs, issues.length),
+        }),
+      ),
     }),
   );
 }

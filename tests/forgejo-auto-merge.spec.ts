@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { viaActionsDialog } from './actions-dialog-helper';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -33,13 +34,13 @@ function snapshot(
   pr: Record<string, unknown>,
   extra: Record<string, unknown> = {},
 ) {
-  return {
+  return dashboardBody({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('forgejo')],
     pullRequests: [pr],
     issues: [],
     ...extra,
-  };
+  });
 }
 
 function mockDashboard(page: Page, body: unknown) {

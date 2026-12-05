@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -38,14 +39,16 @@ function mockDashboard(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [PR],
-        issues: [],
-        openIssueCount: 0,
-        navCounts: navCountsFor([PR], 0),
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [PR],
+          issues: [],
+          openIssueCount: 0,
+          navCounts: navCountsFor([PR], 0),
+        }),
+      ),
     }),
   );
 }

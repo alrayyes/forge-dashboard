@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -42,14 +43,15 @@ const REPOS = [
   { forge: 'github', fullName: 'alrayyes/other', hasWebhook: false },
 ];
 
-const body = (done: boolean, full: boolean) => ({
-  readIntervalSeconds: 2,
-  firstRefreshDone: done,
-  forges: full ? [forgeHealth('github', { repoCount: 3 })] : [],
-  repos: full ? REPOS : [],
-  pullRequests: [],
-  issues: [],
-});
+const body = (done: boolean, full: boolean) =>
+  dashboardBody({
+    readIntervalSeconds: 2,
+    firstRefreshDone: done,
+    forges: full ? [forgeHealth('github', { repoCount: 3 })] : [],
+    repos: full ? REPOS : [],
+    pullRequests: [],
+    issues: [],
+  });
 
 type Step = 'hold' | number | ReturnType<typeof body>;
 

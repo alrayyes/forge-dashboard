@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -27,17 +28,19 @@ async function mockDashboard(page: Page, generatedAt = ago(12)) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt,
-        readIntervalSeconds: 60,
-        forges: [forgeHealth('github')],
-        pullRequests: [],
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-        firstRefreshDone: true,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt,
+          readIntervalSeconds: 60,
+          forges: [forgeHealth('github')],
+          pullRequests: [],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+          firstRefreshDone: true,
+        }),
+      ),
     }),
   );
 }
@@ -169,17 +172,18 @@ async function stubStream(page: Page) {
   });
 }
 
-const snap = (generatedAt: string) => ({
-  generatedAt,
-  readIntervalSeconds: 60,
-  forges: [forgeHealth('github')],
-  pullRequests: [],
-  issues: [],
-  openIssueCount: 0,
-  repos: [],
-  hiddenDrafts: 0,
-  firstRefreshDone: true,
-});
+const snap = (generatedAt: string) =>
+  dashboardBody({
+    generatedAt,
+    readIntervalSeconds: 60,
+    forges: [forgeHealth('github')],
+    pullRequests: [],
+    issues: [],
+    openIssueCount: 0,
+    repos: [],
+    hiddenDrafts: 0,
+    firstRefreshDone: true,
+  });
 
 async function pushSnapshot(page: Page, generatedAt: string) {
   await page.waitForFunction(

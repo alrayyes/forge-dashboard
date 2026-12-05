@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -105,15 +106,17 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        forges,
-        pullRequests: prs,
-        issues: [],
-        openIssueCount: 0,
-        repos: [],
-        hiddenDrafts: 0,
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges,
+          pullRequests: prs,
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
   );
   await page.goto(path);
@@ -1067,15 +1070,17 @@ for (const anchoring of ['without', 'with']) {
             }
           ).__es.onmessage({ data });
         },
-        JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests,
-          issues: [],
-          openIssueCount: 0,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+        JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests,
+            issues: [],
+            openIssueCount: 0,
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
       );
     await page.waitForFunction(
       () =>
