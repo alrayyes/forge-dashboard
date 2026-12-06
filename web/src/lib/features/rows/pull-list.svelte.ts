@@ -178,7 +178,9 @@ export function createPullRows() {
           item: { ...row.item },
           stack: row.stack && { ...row.stack },
           review: { ...row.review, item: { ...row.review.item } },
-          actions: built.leading.length + built.actions.length > 0,
+          actions:
+            built.leading.length + built.actions.length > 0 ||
+            row.autoMerge !== null,
           ago: (iso: string) => page.ago(iso),
           dated: page.dated?.() ?? 'updated',
         };

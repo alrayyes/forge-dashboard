@@ -55,7 +55,7 @@ const cancelOf = (page: Page) =>
   page
     .locator('#pr-rows > .row')
     .first()
-    .getByRole('button', { name: 'Cancel auto-merge' });
+    .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
 
 test.describe('an armed green pull request says what it waits for (#4434)', () => {
   test('a required review is named, and Cancel stays', async ({ page }) => {

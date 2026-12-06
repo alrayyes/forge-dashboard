@@ -341,8 +341,8 @@ for (const variant of VARIANTS) {
     const row = page.locator('#pr-rows > .row');
     const buttons = row.locator('.row-action-bar button');
     await expect(buttons).toHaveCount(1);
-    await expect(buttons).toHaveAccessibleName('Cancel auto-merge');
-    await expect(buttons).toHaveText('Cancel');
+    await expect(buttons).toHaveAccessibleName('Auto-merge');
+    await expect(buttons).toContainText('Auto-merge');
     // Nowhere else on the row either: the behind warning keeps its words and
     // leaves its fix to the dialog.
     await expect(
@@ -452,8 +452,8 @@ for (const width of [1000, 1280, 1503]) {
 // #4971, whatever an armed row waits for: where its chip fits beside the pills
 // it and Cancel stay on the CI pill's line, and otherwise they make one line
 // under the pills, since the list's columns are shared (#5006). Either way
-// the CI pill and Cancel start where a Merge row's CI pill and Merge button do,
-// and the order on screen is the order Tab takes: the CI pill, the pills, the
+// the CI pill starts where a Merge row's does and the toggle ends at one right
+// edge on every armed row (it is right-anchored, #5886), and the order on screen is the order Tab takes: the CI pill, the pills, the
 // chip, Cancel. `label` is the wait in full, which the chip's tooltip has.
 const green = {
   ci: 'success',
@@ -533,6 +533,9 @@ for (const width of [1280, 1503, 1920]) {
           const flags = box('.status-flags');
           const chip = box('.wait-chip');
           const button = box('.row-action-bar button')!;
+          const lastButton = [
+            ...r.querySelectorAll('.row-action-bar button'),
+          ].pop()!;
           return {
             title: r.querySelector('.title-text')?.textContent ?? '',
             cell: box('.status-cell')!.height,
@@ -545,6 +548,7 @@ for (const width of [1280, 1503, 1920]) {
             ciCentre: ci.top + ci.height / 2,
             ciLeft: ci.left,
             actionLeft: button.left,
+            actionRight: lastButton.getBoundingClientRect().right,
             // The foot of the first line: the CI pill and the other pills.
             pillsBottom: Math.max(
               ci.bottom,
@@ -561,17 +565,20 @@ for (const width of [1280, 1503, 1920]) {
         }),
       );
       const merge = rows.find((r) => r.title.endsWith('Merge'))!;
+      const armed = rows.find((r) => r.chip)!;
       const trace = JSON.stringify(rows);
       for (const r of rows) {
         const at = `${r.title}: ${trace}`;
         expect(r.titleWidth, at).toBeGreaterThanOrEqual(200);
         expect(r.overflow, at).toBeLessThanOrEqual(0);
         expect(Math.abs(r.ciLeft - merge.ciLeft), at).toBeLessThanOrEqual(1);
+        if (!r.chip) continue;
+        // A lone toggle is right-anchored (#5886): every armed row's ends at
+        // the same edge, whatever the wait.
         expect(
-          Math.abs(r.actionLeft - merge.actionLeft),
+          Math.abs(r.actionRight - armed.actionRight),
           at,
         ).toBeLessThanOrEqual(1);
-        if (!r.chip) continue;
         expect(
           Math.abs(r.chip.centre - r.actionCentre),
           at,
@@ -594,22 +601,54 @@ for (const width of [1280, 1503, 1920]) {
 }
 
 // The "Cancelling" chip has a detail and no button beside it, and the row it
-// stands in grows no taller while the request runs.
-test('cancelling auto-merge does not make the armed row taller', async ({
+// stands in grows no taller while the request runs. Beside it, an idle row's
+// toggle is as wide as the armed one and ends at the same right edge: the
+// action column does not move when auto-merge goes on (#5886).
+test('cancelling auto-merge does not make the armed row taller, and the toggle holds its place', async ({
   page,
 }) => {
   await page.route('**/api/v1/pull-requests/auto-merge/cancel', () => {});
-  await open(page, 1280, [pr(2, { ...ARMED, ...COMMENTS })]);
-  const row = page.locator('#pr-rows > .row');
+  await open(page, 1280, [
+    pr(1, {
+      ...RUNNING,
+      ...COMMENTS,
+      status: { code: 'checks_pending', message: 'Waiting for CI to finish' },
+      allowedActions: [
+        BLOCKED('checks_pending'),
+        { action: 'auto_merge' },
+        { action: 'close' },
+      ],
+    }),
+    pr(2, { ...ARMED, ...COMMENTS }),
+  ]);
+  const idle = page.locator('#pr-rows > .row').first();
+  const row = page.locator('#pr-rows > .row').nth(1);
+  const box = (r: typeof row, pressed: boolean) =>
+    r
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed })
+      .evaluate((b) => {
+        const { left, right, width } = b.getBoundingClientRect();
+        return { left, right, width };
+      });
+  const off = await box(idle, false);
+  const on = await box(row, true);
+  expect(
+    Math.abs(on.width - off.width),
+    `${JSON.stringify({ off, on })}`,
+  ).toBeLessThanOrEqual(TOLERANCE);
+  expect(
+    Math.abs(on.right - off.right),
+    `${JSON.stringify({ off, on })}`,
+  ).toBeLessThanOrEqual(TOLERANCE);
   const height = async () => (await row.boundingBox())?.height ?? 0;
   const armed = await height();
-  await row.getByRole('button', { name: 'Cancel auto-merge' }).click();
+  await row
+    .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+    .click();
   await expect(row.locator('.wait-chip-label')).toHaveText('Cancelling');
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
 });
 
-// #4971: Cancel auto-merge is the row's action, in the column Merge sits in,
-// not a button inside the chip. The chip keeps its state text.
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [360, 390, 1280, 1503]) {
     test(`an armed chip keeps only its text, and Cancel is the row's one action at ${width}px, ${scheme}`, async ({
@@ -624,12 +663,16 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row.locator('.wait-chip')).toBeVisible();
       await expect(row.locator('.wait-chip button')).toHaveCount(0);
       const bar = row.locator('.row-action-bar');
-      const cancel = bar.getByRole('button', { name: 'Cancel auto-merge' });
+      const cancel = bar.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      });
       await expect(bar.getByRole('button')).toHaveCount(1);
       await expect(cancel).toBeVisible();
       // The chip says auto-merge is on, so the button's own word is short;
       // its name is the full one (label in name, WCAG 2.5.3).
-      await expect(cancel).toHaveText('Cancel');
+      await expect(cancel).toContainText('Auto-merge');
       // A secondary button: not the teal of a primary action.
       const background = await cancel.evaluate(
         (b) => getComputedStyle(b).backgroundColor,
@@ -671,7 +714,11 @@ for (const width of [390, 1280]) {
     await row.locator('.wait-chip').focus();
     await page.keyboard.press('Tab');
     await expect(
-      row.getByRole('button', { name: 'Cancel auto-merge' }),
+      row.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeFocused();
   });
 }
@@ -758,7 +805,7 @@ test('a rate limited armed row offers no queue button, the dialog does', async (
   const row = page.locator('#pr-rows > .row');
   await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
   await expect(
-    row.getByRole('button', { name: 'Cancel auto-merge' }),
+    row.getByRole('button', { name: 'Auto-merge', exact: true, pressed: true }),
   ).toBeVisible();
   await row.locator("button[id^='details-trigger-']").click();
   await expect(
@@ -804,7 +851,11 @@ for (const state of ['stopped', 'waiting']) {
     await expect(row.locator('.wait-chip')).toBeVisible();
     await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
     await expect(
-      row.getByRole('button', { name: 'Cancel auto-merge' }),
+      row.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await row.locator("button[id^='details-trigger-']").click();
     await page
@@ -943,10 +994,10 @@ for (const width of [390, 1024, 1191, 1280, 1440]) {
   });
 }
 
-// On a phone card the chip and Cancel share one line, so an armed card is no
-// taller for it.
+// On a phone card the chip and the auto-merge toggle share one line, so an
+// armed card is no taller for it. At 320px they wrap and the toggle is full width.
 for (const width of [320, 360, 390, 760]) {
-  test(`a phone card has Cancel beside the armed chip at ${width}px`, async ({
+  test(`a phone card has the toggle beside the armed chip at ${width}px`, async ({
     page,
   }) => {
     const shapes = [
@@ -975,11 +1026,13 @@ for (const width of [320, 360, 390, 760]) {
           chip: chip && {
             top: chip.top,
             bottom: chip.bottom,
+            left: chip.left,
             right: chip.right,
             centre: chip.top + chip.height / 2,
           },
           cancel: cancel && {
             left: cancel.left,
+            bottom: cancel.bottom,
             height: cancel.height,
             centre: cancel.top + cancel.height / 2,
           },
@@ -995,6 +1048,18 @@ for (const width of [320, 360, 390, 760]) {
       expect(r.cut, at).toBeLessThanOrEqual(0);
       expect(r.cancel!.height, at).toBeGreaterThanOrEqual(44);
       expect(r.chip!.top, at).toBeGreaterThanOrEqual(r.ciBottom);
+      // At 320px the card has under 17.5rem: the toggle takes the line under
+      // the chip, full width, as at large text (#5171, #5886).
+      if (width === 320) {
+        expect(r.cancel!.centre, at).toBeGreaterThan(r.chip!.bottom);
+        // Under the chip it starts where the chip starts, and nothing takes a
+        // line under it.
+        expect(Math.abs(r.cancel!.left - r.chip!.left), at).toBeLessThanOrEqual(
+          TOLERANCE,
+        );
+        expect(r.cellBottom - r.cancel!.bottom, at).toBeLessThanOrEqual(16);
+        continue;
+      }
       expect(
         Math.abs(r.chip!.centre - r.cancel!.centre),
         at,

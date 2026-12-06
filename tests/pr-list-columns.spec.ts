@@ -428,10 +428,18 @@ for (const scheme of ['dark'] as const) {
       const rows = page.locator('#pr-rows > .row');
       await expect(rows.locator('.wait-chip')).toHaveCount(2);
       await expect(
-        rows.getByRole('button', { name: 'Enable auto-merge' }),
+        rows.getByRole('button', {
+          name: 'Auto-merge',
+          exact: true,
+          pressed: false,
+        }),
       ).toBeVisible();
       await expect(
-        rows.getByRole('button', { name: 'Cancel auto-merge' }),
+        rows.getByRole('button', {
+          name: 'Auto-merge',
+          exact: true,
+          pressed: true,
+        }),
       ).toBeVisible();
 
       await expect
