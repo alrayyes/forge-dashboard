@@ -48,20 +48,6 @@ const forbidden: Record<string, string> = {
   'lib/data/component.ts': `export { default } from '../features/alpha/Alpha.svelte';\n`,
   'lib/data/route.ts': `export { load } from '../../routes/+layout.js';\n`,
   'lib/data/to-ui.ts': `import type { Part } from '#lib/ui/part.js';\nexport type P = Part;\n`,
-  // Biome's own suppression comments silence a plugin too, so a file that
-  // carries one is held to the rules like any other: see suppressionsIn.
-  'lib/data/ignored-plugin.ts': `// biome-ignore lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
-  'lib/data/ignored-lint.ts': `// biome-ignore lint: probe\nexport { alpha } from '${feature}';\n`,
-  'lib/data/ignored-all-plugin.ts': `// biome-ignore-all lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
-  'lib/data/ignored-all-lint.ts': `// biome-ignore-all lint: probe\nexport { alpha } from '${feature}';\n`,
-  'lib/data/IgnoredPlugin.svelte': script(
-    'lang="ts"',
-    `// biome-ignore lint/plugin: probe\n  import "${feature}";`,
-  ),
-  'lib/data/IgnoredAllLint.svelte': script(
-    'lang="ts"',
-    `// biome-ignore-all lint: probe\n  import "${feature}";`,
-  ),
   'lib/data/deep/nested.ts': `export { alpha } from '../../features/alpha/index.js';\n`,
   'lib/ui/value.ts': `export { alpha } from '${feature}';\n`,
   'lib/ui/route.ts': `export { load } from '../../routes/+layout.js';\n`,
@@ -104,6 +90,24 @@ const forbidden: Record<string, string> = {
     'import Alpha from "./features/alpha/Alpha.svelte";\n  console.log(Alpha);',
   ),
   'routes/inside.ts': `export { state } from '${inside}';\n`,
+};
+
+// Biome's own suppression comments silence a plugin, and Biome has no setting
+// to refuse them. So the plugin can't hold these files to the rules: a walk of
+// the tree finds the comment instead, see suppressionsIn.
+const suppressed: Record<string, string> = {
+  'lib/data/ignored-plugin.ts': `// biome-ignore lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-lint.ts': `// biome-ignore lint: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-plugin.ts': `// biome-ignore-all lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-lint.ts': `// biome-ignore-all lint: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/IgnoredPlugin.svelte': script(
+    'lang="ts"',
+    `// biome-ignore lint/plugin: probe\n  import "${feature}";`,
+  ),
+  'lib/data/IgnoredAllLint.svelte': script(
+    'lang="ts"',
+    `// biome-ignore-all lint: probe\n  import "${feature}";`,
+  ),
 };
 
 // Ways around the rules above, which are banned outright: the layer rule can't
@@ -185,6 +189,7 @@ beforeAll(() => {
     ...targets,
     ...forbidden,
     ...restricted,
+    ...suppressed,
     ...loose,
     'lib/ui/Markup.svelte': markupImport,
     ...allowed,
@@ -248,7 +253,7 @@ const looseIn = (webSrc: string) =>
   readdirSync(path.join(webSrc, 'lib/features'), { withFileTypes: true })
     .filter((e) => !e.isDirectory())
     .map((e) => e.name)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
 test('lib/features holds feature folders only', () => {
   expect(looseIn(path.join(root, 'web/src'))).toEqual([]);
@@ -272,7 +277,7 @@ const markupImportsIn = (webSrc: string) =>
         ),
       ),
     )
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
 test('no component imports in its markup', () => {
   expect(markupImportsIn(path.join(root, 'web/src'))).toEqual([]);
@@ -290,4 +295,26 @@ test('no file sits more than two folders below a feature folder', () => {
     (f) => f.split(path.sep).length > 4,
   );
   expect(deep).toEqual([]);
+});
+
+// A comment that names the plugin, or all of lint, switches the import rules
+// off for its file or its next line. Comments for any other rule are fine.
+const suppressionsIn = (webSrc: string) =>
+  (readdirSync(webSrc, { recursive: true }) as string[])
+    .filter((f) => /\.(?:[cm]?[jt]sx?|svelte)$/.test(f))
+    .filter((f) =>
+      /biome-ignore(?:-all|-start)?\s+(?:lint(?:\/plugin)?|plugin)(?![\w/-])/.test(
+        readFileSync(path.join(webSrc, f), 'utf8'),
+      ),
+    )
+    .sort((a, b) => a.localeCompare(b));
+
+test('no file silences the import rules', () => {
+  expect(suppressionsIn(path.join(root, 'web/src'))).toEqual([]);
+});
+
+test('a comment that silences the import rules is found', () => {
+  expect(suppressionsIn(path.join(dir, 'web/src'))).toEqual(
+    Object.keys(suppressed).sort((a, b) => a.localeCompare(b)),
+  );
 });
