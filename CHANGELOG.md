@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.14.2](https://github.com/alrayyes/forge-dashboard/compare/v14.14.1...v14.14.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **forgejo:** hold a reply cut off while it is read like a reset connection ([#6055](https://github.com/alrayyes/forge-dashboard/issues/6055)) ([88f5afc](https://github.com/alrayyes/forge-dashboard/commit/88f5afc50069a76d66afcbcd8c9f3e9116929c99))
+
 ## [14.14.1](https://github.com/alrayyes/forge-dashboard/compare/v14.14.0...v14.14.1) (2026-12-06)
 
 
