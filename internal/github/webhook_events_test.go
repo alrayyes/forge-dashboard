@@ -77,6 +77,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		review       = "translated review"
 		comment      = "translated comment"
 		issue        = "translated issueChanged"
+		labelled     = "translated pullRequestChanged,pullRequestLabels"
+		issueLabels  = "translated issueChanged,issueLabels"
 		issueClosed  = "translated issueClosed"
 		issueOpened  = "translated issueReopened"
 		check        = "refetched check"
@@ -100,7 +102,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request.dequeued":                 changed,
 		"pull_request.edited":                   changed,
 		"pull_request.enqueued":                 changed,
-		"pull_request.labeled":                  changed,
+		"pull_request.labeled":                  labelled,
 		"pull_request.locked":                   changed,
 		"pull_request.milestoned":               changed,
 		"pull_request.opened":                   changed,
@@ -110,7 +112,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request.stacked":                  changed,
 		"pull_request.synchronize":              changed,
 		"pull_request.unassigned":               changed,
-		"pull_request.unlabeled":                changed,
+		"pull_request.unlabeled":                labelled,
 		"pull_request.unlocked":                 changed,
 		"pull_request.closed":                   closed,
 		"pull_request.reopened":                 reopened,
@@ -134,7 +136,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.edited":                         issue,
 		"issues.field_added":                    issue,
 		"issues.field_removed":                  issue,
-		"issues.labeled":                        issue,
+		"issues.labeled":                        issueLabels,
 		"issues.locked":                         issue,
 		"issues.milestoned":                     issue,
 		"issues.opened":                         issue,
@@ -144,7 +146,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.transferred":                    issueClosed,
 		"issues.typed":                          issue,
 		"issues.unassigned":                     issue,
-		"issues.unlabeled":                      issue,
+		"issues.unlabeled":                      issueLabels,
 		"issues.unlocked":                       issue,
 		"issues.unpinned":                       issue,
 		"issues.untyped":                        issue,

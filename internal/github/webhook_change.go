@@ -59,11 +59,15 @@ type webhookBody struct {
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
 	PullRequest *struct {
-		Number int   `json:"number"`
-		Merged *bool `json:"merged"`
+		Number    int            `json:"number"`
+		Merged    *bool          `json:"merged"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number int `json:"number"`
+		Number    int            `json:"number"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
 	// Comment, Review and Thread are the keys of a delivery about a comment, a
 	// review or a thread, which may name the same pull request or issue.
@@ -234,20 +238,46 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return p.addConversation(c)
 	}
-	var kind dashboard.FactKind
+	var kind, labelled dashboard.FactKind
 	var number int
+	var labels *webhookLabels
+	var updated string
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
 		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
+		labelled, labels, updated = dashboard.FactPullRequestLabels, p.PullRequest.Labels, p.PullRequest.UpdatedAt
 	case p.Issue != nil && p.Issue.Number > 0:
 		number, kind = p.Issue.Number, issueKind(p.Action)
+		labelled, labels, updated = dashboard.FactIssueLabels, p.Issue.Labels, p.Issue.UpdatedAt
 	}
 	if kind == "" {
 		return false
 	}
 	addNumbered(c, kind, number)
+	// A label added or removed states the subject's labels now, and when.
+	if at := unixOf(updated); (p.Action == "labeled" || p.Action == "unlabeled") && labels != nil && at != 0 {
+		addNumbered(c, labelled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Labels, last.At = labels.set(), at
+	}
 
 	return true
+}
+
+// webhookLabels is the labels a pull request or an issue carries, as the
+// delivery lists them: objects of which only the name is read.
+type webhookLabels []struct {
+	Name string `json:"name"`
+}
+
+// set is the labels as a fact states them.
+func (l webhookLabels) set() string {
+	names := make([]string, 0, len(l))
+	for _, label := range l {
+		names = append(names, label.Name)
+	}
+
+	return dashboard.LabelSet(names...)
 }
 
 // addConversation records a review, a review thread or a comment on a pull
