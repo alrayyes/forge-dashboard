@@ -125,7 +125,8 @@ type Item struct {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	trusted := f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) || f.Kind == FactReview && f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
+	trusted := f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) || f.Kind == FactPush && f.Commit != "" && a.comparisons.trusted(f.Forge) ||
+		f.Kind == FactReview && f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
 	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: trusted}, time.Now())
 	a.board = next
 	a.mu.Unlock()
@@ -188,6 +189,9 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	}
 
 	if c.marks() && b.markRechecking(c, reached, at) {
+		eff.wrote = true
+	}
+	if f.Kind == FactPush && c.trusted && b.markRechecking(c, b.headsOf(f), at) {
 		eff.wrote = true
 	}
 

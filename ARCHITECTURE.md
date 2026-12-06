@@ -81,9 +81,10 @@ One Go binary serves all of it. `web/` builds to static files that
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
   A ruleset or repository delivery states nothing to compare: the row reads
-  a branch's classic protection and its rulesets' strict status checks, and no
-  row holds a repository's settings or visibility, so there is nothing for
-  such a statement to be set against yet.
+  a branch's classic protection and its rulesets' strict status checks. A
+  repository row holds its `visibility` (`public`, `private` or `internal`,
+  read from the forge's listing), but a repository delivery does not update it
+  yet, so there is nothing for such a statement to be set against yet.
   Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
   and conversation facts each keep at most a thousand pending, so a burst of
   one never evicts another. Repository deliveries reach their rows but state
@@ -159,9 +160,14 @@ One Go binary serves all of it. `web/` builds to static files that
   Both also translate a push into a fact that names the commit the branch now
   points at. It sets no row: the tip is remembered, and compared with the next
   complete read that began after it, with every agreement and difference
-  counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
-  until that record has proven it, and the fetch a push causes happens as
-  before.
+  counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip,
+  and the fetch a push causes happens as before. Once a forge's pushes
+  have been compared with a pull request's head twenty times with no difference
+  since the process started (a separate count from the pushes compared with the
+  main branch row, which say nothing of a head), a push that names a commit
+  also sets the `rechecking` flag of the pull requests that have the branch as
+  their head in the same repository, the way a trusted check fact does. A push
+  to a base branch marks nothing: no row holds a base commit to compare it with.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past
