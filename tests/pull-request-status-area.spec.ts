@@ -85,9 +85,9 @@ test.describe('the status area on a pull request row (#1375)', () => {
     await expect(
       empty.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
-    await expect(
-      empty.getByRole('button', { name: /Enable auto-merge/ }),
-    ).toHaveCount(0);
+    await expect(empty.getByRole('button', { name: /Auto-merge/ })).toHaveCount(
+      0,
+    );
     // Close is the way out, and is still offered (in the dialog, with Hide).
     const footer = actionsFooter(await openActionsDialog(empty));
     await expect(

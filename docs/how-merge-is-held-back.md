@@ -47,7 +47,7 @@ row says only that.
 ## Armed pull requests
 
 Auto-merge asks the forge to merge a pull request once it can. An armed row
-shows a wait chip for its state, and a Cancel auto-merge button where a Merge
+shows a wait chip for its state, and a pressed Auto-merge toggle where a Merge
 button would be. That is the only button in its action column: Merge, Update
 branch and the rest are in the details pop-up. A waiting chip on a branch behind
 its base can itself be the Update branch button. The server reports one of two

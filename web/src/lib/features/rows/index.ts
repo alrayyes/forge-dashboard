@@ -14,6 +14,7 @@ import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
+export type { AutoMergeOffer } from './AutoMergeButton.svelte';
 export { type Dated, datedBy } from './activity.js';
 export type { CloseOffer } from './CloseButton.svelte';
 export type {

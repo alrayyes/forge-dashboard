@@ -71,11 +71,28 @@ function mockDashboard(
   );
 }
 
+// A row the server offers auto-merge on while CI runs, so the toggle is drawn
+// where nothing locks it: the checks below prove it is gone, not just absent.
+const CI_BLOCK = {
+  code: 'checks_pending',
+  message: 'Waiting for CI to finish',
+};
+const OFFERS_AUTO_MERGE = {
+  ci: 'pending',
+  status: CI_BLOCK,
+  allowedActions: [
+    { action: 'merge', blocked: CI_BLOCK },
+    { action: 'auto_merge' },
+    { action: 'close' },
+  ],
+};
+
 const MUTATING = [
   'Merge',
   'Update branch',
   'Close',
   'Enable auto-merge',
+  'Auto-merge',
   'Dependabot: Rebase',
   'Renovate: Rebase',
 ];
@@ -84,7 +101,11 @@ test.describe('an unreachable forge goes read-only (#1199)', () => {
   test('its rows draw no mutating control, no per-row Retry and no pointer to a status line', async ({
     page,
   }) => {
-    await mockDashboard(page, [down()], [makePR(1), makePR(2)]);
+    await mockDashboard(
+      page,
+      [down()],
+      [makePR(1, OFFERS_AUTO_MERGE), makePR(2)],
+    );
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();

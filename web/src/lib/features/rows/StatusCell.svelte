@@ -23,6 +23,9 @@ values.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { autoMergeWording } from "#lib/wait-chip.js";
   import ReviewPill from "./ReviewPill.svelte";
+  import AutoMergeButton, {
+    type AutoMergeOffer,
+  } from "./AutoMergeButton.svelte";
   import CloseButton, { type CloseOffer } from "./CloseButton.svelte";
   import MergeButton, { type MergeOffer } from "./MergeButton.svelte";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
@@ -48,6 +51,8 @@ values.
     armed: boolean;
     /** The board has at least one action to put in the bar. */
     actions: boolean;
+    /** The bar's Enable auto-merge or Cancel, ahead of the rest. */
+    autoMerge: AutoMergeOffer | null;
     /** The bar's Renovate control. */
     renovate: RenovateOffer | null;
     /** The bar's Merge, first in it, where the server makes it the row's one
@@ -94,6 +99,7 @@ values.
     item,
     armed,
     actions,
+    autoMerge,
     mergeAction,
     close,
     renovate,
@@ -176,9 +182,9 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || dependabotFix || updateFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || mergeAction || close || renovate || dependabot || update}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update}<div
       class="row-action-bar"
-    >{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update}<UpdateBranchButton
+    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"

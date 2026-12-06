@@ -273,7 +273,11 @@ test('the phone card has its 59px chip and Cancel on one full-width line', async
   await open(page, 390, armed());
   const chip = await box(row(page).locator('.wait-chip'));
   const cancel = await box(
-    row(page).getByRole('button', { name: 'Cancel auto-merge' }),
+    row(page).getByRole('button', {
+      name: 'Auto-merge',
+      exact: true,
+      pressed: true,
+    }),
   );
   const cell = await box(row(page).locator('.status-cell'));
   expect(chip.height).toBe(59);
