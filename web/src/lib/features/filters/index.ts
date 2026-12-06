@@ -6,7 +6,10 @@
 // the held picks and the touched keys (#5182).
 
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
+export { default as DateFilters } from './DateFilters.svelte';
+export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
+export { drawListControls } from './list-controls.js';
 export {
   failingFilters,
   matchesFilters,
@@ -92,6 +95,7 @@ export {
   type QuickFilter,
   setPill,
 } from './pill-groups.js';
+export { default as SortSelect } from './SortSelect.svelte';
 export type { SharedFilterState } from './shared-filter-state.js';
 export { default as TitleSearch } from './TitleSearch.svelte';
 export {
