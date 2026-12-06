@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -120,19 +121,21 @@ async function openDialog(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: description,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions,
-        },
-        comments,
-        commentCount: comments.length,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: description,
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions,
+          },
+          comments,
+          commentCount: comments.length,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
   const asked: string[] = [];

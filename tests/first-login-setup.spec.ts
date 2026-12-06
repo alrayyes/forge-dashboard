@@ -649,6 +649,59 @@ test('Sign out stays on the page when the setup details cannot be loaded', async
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
+// A board with no GitHub App in effect has nowhere else to make one, so
+// Settings stays open for it (#5988). Settings only reads the facts; the
+// button is the real page's.
+test.describe('Settings on a board with no GitHub App (#5988)', () => {
+  const noApp: Facts = {
+    ...base,
+    github: { ...base.github, configured: false },
+  };
+
+  test('a new board opens Settings and can create the App', async ({
+    page,
+  }) => {
+    await answerWith(page, noApp);
+    await page.goto('/settings.html#connections');
+    await expect(
+      page.getByRole('button', { name: 'Create a GitHub App' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/settings\.html#connections$/);
+    await expectNoViolations(page);
+  });
+
+  test('once the App is saved, Settings goes to setup to authorize', async ({
+    page,
+  }) => {
+    await answerWith(page, noApp);
+    await page.goto('/settings.html#connections');
+    await expect(
+      page.getByRole('button', { name: 'Create a GitHub App' }),
+    ).toBeVisible();
+    await answerWith(page, base);
+    await page.goto('/settings.html');
+    await page.waitForURL('**/setup');
+    await expect(
+      page.getByRole('button', { name: 'Authorize with GitHub' }),
+    ).toBeVisible();
+    await expectNoViolations(page);
+  });
+
+  test('the setup page links to Settings when no App is set up', async ({
+    page,
+  }) => {
+    await answerWith(page, noApp);
+    await page.goto('/setup');
+    await page
+      .getByRole('link', { name: 'Create a GitHub App in Settings' })
+      .click();
+    await expect(page).toHaveURL(/settings\.html#connections$/);
+    await expect(
+      page.getByRole('button', { name: 'Create a GitHub App' }),
+    ).toBeVisible();
+  });
+});
+
 // The real server, no stand-in for /api/v1/setup: the shared fixture answers
 // "linked" for every other spec, which would hide a broken gate, so these let
 // the request through to the test server (nothing linked, nothing saved).

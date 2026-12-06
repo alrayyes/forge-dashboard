@@ -19,6 +19,7 @@ import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
 import type { PillRow } from '#lib/ui/pill-model.js';
+import { teachShippedForges } from '../../forges-fixture';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import { createRowCells } from './index.js';
 import ReleaseDetails from './ReleaseDetails.svelte';
@@ -26,6 +27,8 @@ import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
 import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
+
+beforeEach(teachShippedForges);
 
 // The parts of a row, each drawn on its own.
 

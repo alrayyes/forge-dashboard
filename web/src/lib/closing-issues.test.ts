@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import {
   type ClosingIssue,
   closingDialogName,
@@ -15,6 +15,9 @@ import {
   missingIssueNote,
   parseIssueAddress,
 } from './closing-issues';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 // The pull request row's pills and the address that opens an issue's pop-up.
 // The server decides which issues a pull request closes and builds each
@@ -206,6 +209,18 @@ describe('closingPillId', () => {
 });
 
 describe('the forges an issue address accepts', () => {
+  test('a link opens before the first read, which cannot name the forges yet', async () => {
+    const { resetForgeCapabilities } = await import('./forges');
+    resetForgeCapabilities();
+
+    expect(parseIssueAddress('?issue=github/o/r/1')).toEqual({
+      forge: 'github',
+      repo: 'o/r',
+      number: 1,
+    });
+    expect(parseIssueAddress('?issue=Not%20A%20Forge/o/r/1')).toBeNull();
+  });
+
   test('a forge the server registered is accepted, one it never named is not', async () => {
     const { registerForgeCapabilities, resetForgeCapabilities } = await import(
       './forges'

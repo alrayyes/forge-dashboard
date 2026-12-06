@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -69,7 +70,7 @@ const noReactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const details = {
+const details = pullRequestDetailsBody({
   description: {
     text: 'The **issue** text.',
     format: 'markdown',
@@ -81,7 +82,7 @@ const details = {
   commentCount: 0,
   commentsTruncated: false,
   releaseNotes: null,
-};
+});
 
 async function mockBoard(
   page: Page,

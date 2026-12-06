@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // Settings is five groups, one shown at a time, the choice in the URL hash.
@@ -65,6 +66,19 @@ test.describe('settings groups', () => {
   test('each group shows its own cards and none of the others', async ({
     page,
   }) => {
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    // The server's own answer, with the forges it would list when both are set
+    // up: the Forgejo auto-merge card is drawn from what a read lists.
+    await page.route('**/api/v1/dashboard*', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({
+        response: real,
+        json: {
+          ...(await real.json()),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        },
+      });
+    });
     await page.goto('/settings.html');
     for (const g of GROUPS) {
       await groupLink(page, g.label).click();

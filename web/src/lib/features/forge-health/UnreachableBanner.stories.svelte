@@ -2,6 +2,8 @@
   import { defineMeta } from "@storybook/addon-svelte-csf";
   import { expect, fn, userEvent, within } from "storybook/test";
   import UnreachableBanner from "./UnreachableBanner.svelte";
+  import { teachShippedForges } from "../../forges-fixture";
+  teachShippedForges();
 
   const { Story } = defineMeta({
     title: "UnreachableBanner",

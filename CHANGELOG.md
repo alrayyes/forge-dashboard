@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.9.3](https://github.com/alrayyes/forge-dashboard/compare/v14.9.2...v14.9.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** open Settings on a new board with no GitHub App ([#6017](https://github.com/alrayyes/forge-dashboard/issues/6017)) ([9b5cfe8](https://github.com/alrayyes/forge-dashboard/commit/9b5cfe809eb2ce59977482a1dd4b209e7506633d)), closes [#5988](https://github.com/alrayyes/forge-dashboard/issues/5988)
+
+## [14.9.2](https://github.com/alrayyes/forge-dashboard/compare/v14.9.1...v14.9.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **forgejo:** rerun without the statuses when they could not change the answer ([#6028](https://github.com/alrayyes/forge-dashboard/issues/6028)) ([ef8bbc7](https://github.com/alrayyes/forge-dashboard/commit/ef8bbc74df9b77895c1310f392a873909c8546b0)), closes [#5318](https://github.com/alrayyes/forge-dashboard/issues/5318)
+
 ## [14.9.1](https://github.com/alrayyes/forge-dashboard/compare/v14.9.0...v14.9.1) (2026-12-06)
 
 

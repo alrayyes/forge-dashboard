@@ -85,7 +85,9 @@ function repositoryParams(input: Record<string, unknown>): {
 } {
   const { forge, fullName } = input;
   if (typeof forge !== 'string' || !isKnownForge(forge)) {
-    throw new Error(`forge must be ${forgeListText()}`);
+    throw new Error(
+      `forge must be ${forgeListText() || 'a forge the server reports'}`,
+    );
   }
   if (
     typeof fullName !== 'string' ||

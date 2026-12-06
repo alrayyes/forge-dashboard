@@ -21,14 +21,9 @@ export function parseAutoMergeManager(value: unknown): AutoMergeManager {
   return value === 'app' || value === 'forge' ? value : 'unknown';
 }
 
-const SEED_AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {
-  github: 'forge',
-  forgejo: 'app',
-};
-
-let AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {
-  ...SEED_AUTO_MERGE_MANAGERS,
-};
+// Each forge's manager, as the server last said. Nothing is seeded: before a
+// read every forge is unknown, and the page claims nothing about it.
+let AUTO_MERGE_MANAGERS: Record<string, AutoMergeManager> = {};
 
 // The value a registry holds for key, never one inherited from
 // Object.prototype: a forge id comes from the server, and `constructor` or
@@ -51,16 +46,10 @@ export function setOwn<T>(registry: Record<string, T>, key: string, value: T) {
   });
 }
 
-// Which logo each forge has, as the slug the API sends in `brandMark`. Seeded
-// for the two shipped forges and overridden by a read. Keyed by the forge's id
-// only to find the slug: the logo itself is chosen by the slug, never by the
-// forge's name or label (#5698).
-const SEED_BRAND_MARKS: Record<string, string | null> = {
-  github: 'github',
-  forgejo: 'forgejo',
-};
-
-let BRAND_MARKS: Record<string, string | null> = { ...SEED_BRAND_MARKS };
+// Which logo each forge has, as the slug the API sends in `brandMark`. Nothing
+// is seeded. Keyed by the forge's id only to find the slug: the logo itself is
+// chosen by the slug, never by the forge's name or label (#5698).
+let BRAND_MARKS: Record<string, string | null> = {};
 
 // The logo slug a forge says it has, or null when it has none or nobody
 // described it: the page then shows no logo.
@@ -90,9 +79,10 @@ export type AdvisoryFacts = {
   unknownNeedsReason: boolean;
 };
 
-// Seeded like the labels, and overridden by what the API sends. A forge in
-// neither has no entry, so a page says nothing about its advisories rather than
-// guessing they read like GitHub's.
+// Seeded, and overridden by what the API sends: the wording around an advisory
+// stays here until the advisories' own change. A forge in neither has no
+// entry, so a page says nothing about its advisories rather than guessing they
+// read like GitHub's.
 const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
   github: {
     source: 'dependabot',
@@ -114,24 +104,14 @@ export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
   return ownOf(ADVISORY_FACTS, forge);
 }
 
-// The label of each forge. Seeded with the two forges the app ships with, so a
-// page that asks before the first read of the API, or a read whose forge entry
-// carries no capabilities, still names them. A read's capabilities override
-// these, and a forge added server-side shows its name through them; one this
-// table has never heard of falls back to its id.
-const SEED_LABELS: Record<string, string> = {
-  github: 'GitHub',
-  forgejo: 'Forgejo',
-};
+// The forges a page may offer or accept, in the order the server reports them.
+// The one list the filters, the saved state and the WebMCP tools read instead
+// of naming forges. Empty until the first read: nothing is known about a forge
+// before the server says.
+let FORGE_IDS: string[] = [];
 
-// The forges a page may offer or accept, in display order: the two shipped
-// ones, then any the server reports. The one list the filters, the saved
-// state and the WebMCP tools read instead of naming github and forgejo.
-const SEED_FORGE_IDS = ['github', 'forgejo'];
-
-let FORGE_IDS = [...SEED_FORGE_IDS];
-
-// The label to show for a forge: its own name when nobody gave it one.
+// The label to show for a forge: its own name when nobody gave it one, which
+// is also what a forge reads as before the first read.
 export function forgeLabelOf(forge: string): string {
   return ownOf(FORGE_LABELS, forge) || forge;
 }
@@ -148,8 +128,20 @@ export function forgeIds(): string[] {
   return [...FORGE_IDS];
 }
 
+// A forge id the server may send. The server's ids are lower case today, but
+// the page doesn't rely on it: any word-like id passes, nothing else.
+const FORGE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+// Whether forge is one the server reports. Before the first read nothing is
+// reported, so a well-formed id passes: a saved filter or a link written for a
+// forge must survive until the read can vouch for it, and the server answers
+// for one it doesn't know.
 export function isKnownForge(forge: unknown): forge is string {
-  return typeof forge === 'string' && FORGE_IDS.includes(forge);
+  if (typeof forge !== 'string') return false;
+
+  return FORGE_IDS.length === 0
+    ? FORGE_ID.test(forge)
+    : FORGE_IDS.includes(forge);
 }
 
 // The forges as an error message names them: "a", "b" or "c".
@@ -160,7 +152,8 @@ export function forgeListText(): string {
   return quoted.length ? `${quoted.join(', ')} or ${last}` : (last ?? '');
 }
 
-export const FORGE_LABELS: Record<string, string> = { ...SEED_LABELS };
+// The label of each forge, as the server last said. Nothing is seeded.
+export const FORGE_LABELS: Record<string, string> = {};
 
 // Each forge's public status page, seeded and overridden like the labels. A
 // forge with none, or one never heard of, has no entry.
@@ -219,17 +212,15 @@ export function registerForgeCapabilities(
   }
 }
 
-// Forgets what reads taught and restores the seeded forges. For tests: the
-// registries are module state, and one test's forge must not leak into the
-// next.
+// Forgets what reads taught. For tests: the registries are module state, and
+// one test's forge must not leak into the next.
 export function resetForgeCapabilities() {
-  FORGE_IDS = [...SEED_FORGE_IDS];
-  AUTO_MERGE_MANAGERS = { ...SEED_AUTO_MERGE_MANAGERS };
-  BRAND_MARKS = { ...SEED_BRAND_MARKS };
+  FORGE_IDS = [];
+  AUTO_MERGE_MANAGERS = {};
+  BRAND_MARKS = {};
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
   Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];
-  Object.assign(FORGE_LABELS, SEED_LABELS);
   for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
   Object.assign(STATUS_PAGES, SEED_STATUS_PAGES);

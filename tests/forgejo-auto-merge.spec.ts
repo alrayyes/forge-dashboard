@@ -43,6 +43,15 @@ function snapshot(
   });
 }
 
+// Two frames: what a read or a hash change sets going has run by then.
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+
 function mockDashboard(page: Page, body: unknown) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -419,6 +428,8 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
   test('Settings explains Forgejo auto-merge in plain words, with no axe-core violations', async ({
     page,
   }) => {
+    // The card is drawn from what a read of the dashboard taught the page.
+    await mockDashboard(page, snapshot(makePR()));
     await page.goto('/settings.html#forgejo-auto-merge');
 
     const section = page.locator('#forgejo-auto-merge');
@@ -433,5 +444,84 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
+  });
+
+  test('the Settings deep link lands on the card once a slow read draws it', async ({
+    page,
+  }) => {
+    // The card is drawn from what a read taught the page, so the link has to
+    // wait for it: the read here answers only when the test says so.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(snapshot(makePR())),
+      });
+    });
+    await page.goto('/settings.html#forgejo-auto-merge');
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+
+    release();
+
+    await expect(page.locator('#forgejo-auto-merge')).toBeVisible();
+    await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
+  });
+
+  test('a link to a card the read did not draw does not scroll the page later', async ({
+    page,
+  }) => {
+    // The first read lists no Forgejo, so there is no card to land on. A
+    // later read that does list it must not drag the page back to a link that
+    // was followed before.
+    await page.addInitScript(() => {
+      const w = window as unknown as { scrolled: number };
+      w.scrolled = 0;
+      const real = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (...args) {
+        w.scrolled += 1;
+        return real.apply(this, args);
+      };
+    });
+    let forges = [forgeHealth('github')];
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          snapshot(makePR(), { forges, firstRefreshDone: false }),
+        ),
+      });
+    });
+    const first = page.waitForResponse('**/api/v1/dashboard*');
+    await page.goto('/settings.html');
+    await first;
+    await settled(page);
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+
+    await page.evaluate(() => {
+      window.location.hash = '#forgejo-auto-merge';
+    });
+    await expect(page.locator('#forgejo-auto-merge')).toHaveCount(0);
+    await settled(page);
+    forges = [forgeHealth('github'), forgeHealth('forgejo')];
+    const read = page.waitForResponse('**/api/v1/dashboard*');
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await read;
+
+    await expect(page.locator('#forgejo-auto-merge')).toBeAttached();
+    // A scroll would follow the draw by a tick: let two frames pass first.
+    await settled(page);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { scrolled: number }).scrolled,
+      ),
+    ).toBe(0);
   });
 });

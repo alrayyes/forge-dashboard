@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/4851
@@ -21,6 +22,21 @@ async function open(
 ) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height: 900 });
+  if (group === 'behaviour') {
+    // A card follows Save here only when a forge the dashboard drives the
+    // auto-merge of is listed: the page learns that from a read, not a seed.
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await page.route('**/api/v1/dashboard*', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({
+        response: real,
+        json: {
+          ...(await real.json()),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        },
+      });
+    });
+  }
   await page.goto(`/settings.html#${group}`);
   await expect(page.locator(`#${group}`)).toBeVisible();
   if (pct !== 100) {
