@@ -162,3 +162,44 @@ func TestAggregator_APushWithNoCommitMarksNothingEvenOnATrustedRecord(t *testing
 
 	assert.Empty(t, rechecking(agg.board), "a push with no tip is never compared, so it is not trusted")
 }
+
+func TestAggregator_AMainBranchDifferenceDoesNotEndTheBarForMarkingAPullRequest(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{})
+	f := push("main", "abc1234def", "")
+	agg.comparisons.counts = headReads(trustedAgreements, 0)
+
+	agg.recordComparisons([]Comparison{{Fact: f, Row: ItemMainBranch, Stated: f.Commit, Read: "zzz", Differs: true}})
+
+	assert.Equal(t, FactComparisonCount{Agreed: trustedAgreements}, agg.comparisons.counts[comparisonKey{f.Forge, factPushHead}])
+	assert.True(t, agg.comparisons.trusted(f.Forge), "a main-branch difference says nothing of a head")
+}
+
+func TestAggregator_OnePushCountsOnceHoweverManyPullRequestsHaveItsBranchAsHead(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{})
+	f := push("feature", "abc1234def", "")
+	var compared []Comparison
+	for n := range trustedAgreements {
+		compared = append(compared, Comparison{Fact: f, Row: ItemPullRequest, Number: n + 1, Stated: f.Commit, Read: f.Commit})
+	}
+
+	agg.recordComparisons(compared)
+
+	assert.Equal(t, FactComparisonCount{Agreed: 1}, agg.comparisons.counts[comparisonKey{f.Forge, factPushHead}])
+	assert.False(t, agg.comparisons.trusted(f.Forge), "one push is one piece of evidence")
+}
+
+func TestAggregator_OnePushThatDiffersOnAnyHeadCountsOneDifference(t *testing.T) {
+	t.Parallel()
+	agg := NewAggregator([]Source{})
+	f := push("feature", "abc1234def", "")
+
+	agg.recordComparisons([]Comparison{
+		{Fact: f, Row: ItemPullRequest, Number: 1, Stated: f.Commit, Read: f.Commit},
+		{Fact: f, Row: ItemPullRequest, Number: 2, Stated: f.Commit, Read: "zzz", Differs: true},
+		{Fact: f, Row: ItemPullRequest, Number: 3, Stated: f.Commit, Read: "yyy", Differs: true},
+	})
+
+	assert.Equal(t, FactComparisonCount{Differed: 1}, agg.comparisons.counts[comparisonKey{f.Forge, factPushHead}])
+}

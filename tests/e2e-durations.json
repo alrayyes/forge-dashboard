@@ -1,5 +1,6 @@
 {
   "actions-dialog-helper.spec.ts": 1.349,
+  "activity-cell.spec.ts": 35.0,
   "activity-persistence.spec.ts": 1.502,
   "address-open-focus.spec.ts": 1.314,
   "advisories-dialog-button-border.spec.ts": 6.024,

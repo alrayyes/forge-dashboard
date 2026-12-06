@@ -117,8 +117,12 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
 	},
 	{
-		Event: "repository", Actions: []string{"created", "edited", "privatized", "publicized"},
+		Event: "repository", Actions: []string{"created", "edited"},
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "repository", Actions: []string{"privatized", "publicized"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactVisibility},
 	},
 	{
 		Event: "installation", Actions: []string{"created", "deleted", "suspend", "unsuspend"},

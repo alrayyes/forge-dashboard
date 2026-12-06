@@ -89,6 +89,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		rule         = "translated branchRule"
 		repositories = "translated repository"
 		everything   = "refetched repository"
+		visibility   = "translated visibility"
 	)
 	want := map[string]string{
 		"pull_request.assigned":                 changed,
@@ -192,8 +193,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"installation_repositories.removed":     repositories,
 		"repository.created":                    everything,
 		"repository.edited":                     everything,
-		"repository.privatized":                 everything,
-		"repository.publicized":                 everything,
+		"repository.privatized":                 visibility,
+		"repository.publicized":                 visibility,
 		"installation_target.renamed":           everything,
 		"github_app_authorization.revoked":      everything,
 		"ping.":                                 everything,
