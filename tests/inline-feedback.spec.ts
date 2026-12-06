@@ -828,13 +828,14 @@ test.describe('feedback leaves the page layout alone', () => {
   // #6052: the Activity button and its panel are gone, so the first action on
   // a phone has nothing to reveal and moves nothing (#4591).
   for (const width of [320, 390]) {
-    test(`${width}px: the first action moves no card and draws no Activity control`, async ({
+    test(`${width}px: the first action moves nothing above the list and draws no Activity control`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await setup(page, [makePR(1), makePR(2)]);
+      // The first row's own status line may grow it; nothing above it may move.
       const top = () =>
-        rowFor(page, 2).evaluate((r) => r.getBoundingClientRect().top);
+        rowFor(page, 1).evaluate((r) => r.getBoundingClientRect().top);
       const before = await top();
       await rowFor(page, 1)
         .getByRole('button', { name: 'Update branch' })
