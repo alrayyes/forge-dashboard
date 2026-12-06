@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.9.0](https://github.com/alrayyes/forge-dashboard/compare/v14.8.0...v14.9.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** mark a pull request doubtful when a review states a verdict ([#6019](https://github.com/alrayyes/forge-dashboard/issues/6019)) ([28e31c2](https://github.com/alrayyes/forge-dashboard/commit/28e31c27bc5818f367801104e03225c2fc9510e4))
+
+## [14.8.0](https://github.com/alrayyes/forge-dashboard/compare/v14.7.1...v14.8.0) (2026-12-06)
+
+
+### Features
+
+* **web:** draw the CI pill as one fixed-width fill pill ([#5938](https://github.com/alrayyes/forge-dashboard/issues/5938)) ([2c6f093](https://github.com/alrayyes/forge-dashboard/commit/2c6f093fad2b9d8fca769a4204fbed21f3bd451e)), closes [#5877](https://github.com/alrayyes/forge-dashboard/issues/5877) [#5858](https://github.com/alrayyes/forge-dashboard/issues/5858) [#5883](https://github.com/alrayyes/forge-dashboard/issues/5883)
+
+## [14.7.1](https://github.com/alrayyes/forge-dashboard/compare/v14.7.0...v14.7.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** say nothing of a restart when the saved rows are minutes old ([#6003](https://github.com/alrayyes/forge-dashboard/issues/6003)) ([36da3f1](https://github.com/alrayyes/forge-dashboard/commit/36da3f178322124d66427a284cdfee33ea594e40)), closes [#5995](https://github.com/alrayyes/forge-dashboard/issues/5995)
+
 ## [14.7.0](https://github.com/alrayyes/forge-dashboard/compare/v14.6.0...v14.7.0) (2026-12-06)
 
 
