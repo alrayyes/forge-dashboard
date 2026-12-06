@@ -339,6 +339,13 @@ hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
 
+An issue that a delivery closes, deletes, transfers or reopens is treated the
+same way: the next complete read of its repository should no longer list it, or
+should list it again. Only that repository's issue listing has to have
+succeeded, so a failed pull request or branch read doesn't hold the comparison
+back. As with pull requests, the comparison shows and changes nothing; the issue
+leaves the board through the hold described further down.
+
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows

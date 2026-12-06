@@ -23,7 +23,7 @@ func (f Fact) statesPullRequest() bool {
 	}
 }
 
-// reportState hands a delivery's state of a pull request to the board to be
+// reportState hands a delivery's state of a pull request or an issue to the board to be
 // compared with a later read.
 func (a *Aggregator) reportState(f Fact) {
 	a.mu.Lock()
@@ -31,15 +31,23 @@ func (a *Aggregator) reportState(f Fact) {
 	a.board, _ = apply(a.board, factArrived{fact: f, seq: a.currentSeq(), noteOnly: true}, time.Now())
 }
 
-// sameStateAs says whether f and o state the same of one pull request: open, or
-// not open. A close and a merge both say it is no longer listed.
+// sameStateAs says whether f and o state the same of one pull request or issue:
+// open, or not open. A close and a merge both say it is no longer listed.
 func (f Fact) sameStateAs(o Fact) bool {
-	return f.Kind == FactPullRequestReopened == (o.Kind == FactPullRequestReopened)
+	return f.statesOpen() == o.statesOpen()
 }
 
-// isPullRequest says whether f and o are about the same pull request.
+// statesOpen says whether f, a state, says its subject is open again.
+func (f Fact) statesOpen() bool {
+	return f.Kind == FactPullRequestReopened || f.Kind == FactIssueReopened
+}
+
+// isPullRequest says whether f and o state something of the same pull request,
+// or of the same issue: one number can name both on a forge that numbers them
+// apart, and a state of one says nothing of the other.
 func (f Fact) isPullRequest(o Fact) bool {
-	return o.statesPullRequest() && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
+	return o.statesSubject() && f.statesPullRequest() == o.statesPullRequest() &&
+		o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
 }
 
 // Forges deliver at least once, so a state that was compared may arrive again.
@@ -78,12 +86,12 @@ func (b *board) supersedesPending(f Fact) bool {
 	})
 }
 
-// notePullRequestState remembers c, one per pull request: the newest arrival
+// notePullRequestState remembers c, one per pull request or issue: the newest arrival
 // wins. A state already compared is not remembered again, unless a different
 // state of the pull request has arrived since and is still waiting.
 func (b *board) notePullRequestState(c factArrived, at time.Time) {
 	f := c.fact
-	if !f.statesPullRequest() || b.alreadyComparedState(f, at) && !b.supersedesPending(f) {
+	if !f.statesSubject() || b.alreadyComparedState(f, at) && !b.supersedesPending(f) {
 		return
 	}
 	b.keepPending(c, at, func(p pendingFact) bool { return f.isPullRequest(p.fact) })
