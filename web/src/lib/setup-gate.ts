@@ -18,9 +18,9 @@ function nonEmpty(v: unknown): boolean {
 //
 // - back from a failed or pending sign-in (`at.search`);
 // - back from creating an App, with its webhook notice (`webhook`);
-// - signed in to GitHub with the app still to install;
-// - on a server with no GitHub App at all, where Settings is the only place to
-//   create one (#5988).
+// - signed in with the app still to install;
+// - on a server with no app at all, where Settings is the only place to create
+//   one (#5988).
 //
 // This is a convenience, not a server rule: it runs in the browser after the
 // first paint, and a page opened directly still loads. The server only gates

@@ -57,7 +57,7 @@
   "web/src/lib/RepositoriesSection.svelte": 2,
   "web/src/lib/run-log.ts": 2,
   "web/src/lib/settings-groups.ts": 3,
-  "web/src/lib/setup-gate.ts": 7,
+  "web/src/lib/setup-gate.ts": 6,
   "web/src/lib/setup.ts": 53,
   "web/src/lib/title-code.ts": 1,
   "web/src/lib/title-hover.ts": 1,
