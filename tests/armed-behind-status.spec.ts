@@ -58,10 +58,11 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     page,
   }) => {
     await open(page, armedBehind());
-    const chip = row(page).locator('.wait-chip');
-
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
+    // The pressed toggle says it is on; the wait is its description (#5886).
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('button', { name: 'Auto-merge', pressed: true }),
+    ).toHaveAccessibleDescription(
       `Waiting for update: The branch must be up to date. ${strictMessage}`,
     );
     await expect(row(page)).not.toContainText('Waiting for CI');
@@ -122,7 +123,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
 
   // One test loops both themes and the phone, tablet and desktop widths: the
   // page is the same code in each, so six tests only paid for six loads.
-  test('the waiting chip fits and has no axe violations in light and dark on a phone, a tablet and a desktop', async ({
+  test('the pressed toggle fits and has no axe violations in light and dark on a phone, a tablet and a desktop', async ({
     page,
   }) => {
     for (const scheme of ['light', 'dark'] as const) {
@@ -136,7 +137,10 @@ test.describe('an armed pull request that is behind (#3428)', () => {
         await page.setViewportSize({ width, height });
         await open(page, armedBehind());
 
-        const chip = row(page).locator('.wait-chip');
+        const chip = row(page).getByRole('button', {
+          name: 'Auto-merge',
+          pressed: true,
+        });
         await expect(chip, where).toBeVisible();
         const scrollWidth = await page.evaluate(
           () => document.documentElement.scrollWidth,

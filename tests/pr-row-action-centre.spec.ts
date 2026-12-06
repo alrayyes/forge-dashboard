@@ -68,10 +68,18 @@ const ARMED = {
   ],
 };
 
+// A plain wait draws no chip: the pressed toggle and the CI pill say it
+// (#5886). The tests that pin a chip's layout use a merge under way, which the
+// toggle cannot show, so the chip stays.
+const CHIPPED = {
+  ...ARMED,
+  autoMerge: { state: 'waiting', code: '', message: 'Checks passed.' },
+};
+
 const ROWS = [
   pr(1, { title: 'Merge', ...COMMENTS }),
-  pr(2, { title: 'Waiting chip', ...COMMENTS, ...ARMED }),
-  pr(3, { title: 'Armed without comments', ...ARMED }),
+  pr(2, { title: 'Waiting chip', ...COMMENTS, ...CHIPPED }),
+  pr(3, { title: 'Armed without comments', ...CHIPPED }),
   pr(4, {
     title: 'Update branch beside Merge',
     ...COMMENTS,
@@ -86,7 +94,7 @@ const ROWS = [
     title: 'Labels under the title',
     ...COMMENTS,
     labels: LABELS,
-    ...ARMED,
+    ...CHIPPED,
   }),
   pr(6, { title: 'Labels with Merge', ...COMMENTS, labels: LABELS }),
 ];
@@ -423,7 +431,11 @@ for (const width of [1000, 1280, 1503]) {
           pr(i + 2, { title: v.name, ...v.pr, ...shape.extra }),
         ),
       ]);
-      await expect(page.locator('.wait-chip')).toHaveCount(PULLS.length);
+      // Only a stopped auto-merge keeps its chip: the pressed toggle says the
+      // other waits (#5886). The rows without a chip are measured all the same.
+      await expect(page.locator('.wait-chip')).toHaveCount(
+        PULLS.filter((v) => v.name === 'a stopped auto-merge').length,
+      );
       const rows = await geometry(page);
       const merge = rows.find((r) => r.title.endsWith('Merge'))!;
       const trace = JSON.stringify(rows);
@@ -507,16 +519,27 @@ for (const width of [1280, 1503, 1920]) {
           pr(i + 2, { title: v.label, ...v.pr, ...shape.extra }),
         ),
       ]);
-      await expect(page.locator('.wait-chip')).toHaveCount(DETAILS.length);
+      // Only a merge under way keeps its chip; every other wait is the pressed
+      // toggle's description (#5886).
+      await expect(page.locator('.wait-chip')).toHaveCount(1);
       for (const v of DETAILS) {
-        const chip = page
+        const line = page
           .locator('#pr-rows > .row')
-          .filter({ has: page.locator('.title-text', { hasText: v.label }) })
-          .locator('.wait-chip');
-        await expect(chip.locator('.wait-chip-label')).toHaveText(
-          v.label === 'Merging' ? 'Merging' : 'Auto-merge on',
-        );
-        await expect(chip).toContainText(v.label);
+          .filter({ has: page.locator('.title-text', { hasText: v.label }) });
+        if (v.label === 'Merging') {
+          await expect(line.locator('.wait-chip .wait-chip-label')).toHaveText(
+            'Merging',
+          );
+        } else {
+          await expect(line.locator('.wait-chip')).toHaveCount(0);
+          await expect(
+            line.getByRole('button', {
+              name: 'Auto-merge',
+              exact: true,
+              pressed: true,
+            }),
+          ).toHaveAccessibleDescription(new RegExp(v.label));
+        }
         // The chip's slot shares the pill's line and must not lie over it: the
         // pill still takes the pointer.
         await page
@@ -572,13 +595,21 @@ for (const width of [1280, 1503, 1920]) {
         expect(r.titleWidth, at).toBeGreaterThanOrEqual(200);
         expect(r.overflow, at).toBeLessThanOrEqual(0);
         expect(Math.abs(r.ciLeft - merge.ciLeft), at).toBeLessThanOrEqual(1);
-        if (!r.chip) continue;
         // A lone toggle is right-anchored (#5886): every armed row's ends at
-        // the same edge, whatever the wait.
-        expect(
-          Math.abs(r.actionRight - armed.actionRight),
-          at,
-        ).toBeLessThanOrEqual(1);
+        // the same edge, whatever the wait, with a chip or without.
+        // A row with a chip ends further right than one without, which slice 3
+        // (two fixed slots, #4578) evens out: each kind shares its own edge.
+        if (!r.title.endsWith('Merge')) {
+          const alike = rows.find(
+            (o) =>
+              !o.title.endsWith('Merge') && Boolean(o.chip) === Boolean(r.chip),
+          )!;
+          expect(
+            Math.abs(r.actionRight - alike.actionRight),
+            at,
+          ).toBeLessThanOrEqual(1);
+        }
+        if (!r.chip) continue;
         expect(
           Math.abs(r.chip.centre - r.actionCentre),
           at,
@@ -620,9 +651,14 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
       ],
     }),
     pr(2, { ...ARMED, ...COMMENTS }),
+    // The height is measured on a row that has its chip, which is what the
+    // Cancelling chip replaces. A plain wait has none now (#5886), so its row
+    // grows by the chip's line while the request runs.
+    pr(3, { ...CHIPPED, ...COMMENTS }),
   ]);
   const idle = page.locator('#pr-rows > .row').first();
   const row = page.locator('#pr-rows > .row').nth(1);
+  const chipped = page.locator('#pr-rows > .row').nth(2);
   const box = (r: typeof row, pressed: boolean) =>
     r
       .getByRole('button', { name: 'Auto-merge', exact: true, pressed })
@@ -640,12 +676,12 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
     Math.abs(on.right - off.right),
     `${JSON.stringify({ off, on })}`,
   ).toBeLessThanOrEqual(TOLERANCE);
-  const height = async () => (await row.boundingBox())?.height ?? 0;
+  const height = async () => (await chipped.boundingBox())?.height ?? 0;
   const armed = await height();
-  await row
+  await chipped
     .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
     .click();
-  await expect(row.locator('.wait-chip-label')).toHaveText('Cancelling');
+  await expect(chipped.locator('.wait-chip-label')).toHaveText('Cancelling');
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
 });
 
@@ -930,16 +966,30 @@ const SAYS = [
 ];
 
 for (const state of SAYS) {
-  test(`${state.name}: the chip says "${state.word}" and the dialog says why`, async ({
+  test(`${state.name}: the row says "${state.word}" and the dialog says why`, async ({
     page,
   }) => {
     await open(page, 1280, [pr(7, state.pr)]);
     const row = page.locator('#pr-rows > .row');
-    await expect(row.locator('.wait-chip-label')).toHaveText(state.word);
-    await expect(row.locator('.wait-chip-detail')).toHaveText('');
-    // The whole wording is still the chip's description.
-    for (const words of state.says)
-      await expect(row.locator('.wait-chip')).toContainText(words);
+    if (state.word === 'Auto-merge on') {
+      // A plain wait draws no chip: the pressed toggle says it is on, and its
+      // description has the whole wording (#5886).
+      await expect(row.locator('.wait-chip')).toHaveCount(0);
+      for (const words of state.says)
+        await expect(
+          row.getByRole('button', {
+            name: 'Auto-merge',
+            exact: true,
+            pressed: true,
+          }),
+        ).toHaveAccessibleDescription(new RegExp(words.replace(/\./g, '\\.')));
+    } else {
+      await expect(row.locator('.wait-chip-label')).toHaveText(state.word);
+      await expect(row.locator('.wait-chip-detail')).toHaveText('');
+      // The whole wording is still the chip's description.
+      for (const words of state.says)
+        await expect(row.locator('.wait-chip')).toContainText(words);
+    }
     await row.locator("button[id^='details-trigger-']").click();
     const dialog = page.getByRole('dialog');
     const block = dialog.locator('.details-auto-merge');
@@ -963,7 +1013,9 @@ for (const width of [390, 1024, 1191, 1280, 1440]) {
       pr(1, { title: 'Merge', ...COMMENTS }),
       ...SAYS.map((s, i) => pr(i + 2, { title: s.name, ...s.pr, ...COMMENTS })),
     ]);
-    await expect(page.locator('.wait-chip')).toHaveCount(SAYS.length);
+    await expect(page.locator('.wait-chip')).toHaveCount(
+      SAYS.filter((s) => s.word !== 'Auto-merge on').length,
+    );
     const pills = page.locator('#pr-rows .review-pill');
     await expect(pills).toHaveCount(SAYS.length + 1);
     const measured: { width: number; clipped: boolean; covered: number }[] = [];
@@ -1043,8 +1095,10 @@ for (const width of [320, 360, 390, 760]) {
     for (const r of armed) {
       const at = `${r.title}: ${JSON.stringify(r)}`;
       expect(r.overflow, at).toBeLessThanOrEqual(0);
-      // A stopped auto-merge is a text line on a phone, with no chip.
-      if (r.chip!.bottom === 0) continue;
+      expect(r.cancel!.height, at).toBeGreaterThanOrEqual(44);
+      // A plain wait draws no chip (#5886), and a stopped auto-merge is a text
+      // line on a phone: the toggle is the row's own line.
+      if (!r.chip || r.chip.bottom === 0) continue;
       expect(r.cut, at).toBeLessThanOrEqual(0);
       expect(r.cancel!.height, at).toBeGreaterThanOrEqual(44);
       expect(r.chip!.top, at).toBeGreaterThanOrEqual(r.ciBottom);
@@ -1079,7 +1133,7 @@ for (const width of [1280, 1440, 1920]) {
   }) => {
     await open(page, width, [
       pr(1, { title: 'Merge' }),
-      pr(2, { title: 'Armed', ...ARMED }),
+      pr(2, { title: 'Armed', ...CHIPPED }),
     ]);
     const rows = page.locator('#pr-rows > .row');
     const armed = rows.filter({ has: page.locator('.wait-chip') });
@@ -1121,7 +1175,7 @@ for (const anchoring of ['without', 'with']) {
       };
     });
     const prs = Array.from({ length: 40 }, (_, i) =>
-      pr(i + 1, { ...ARMED, ...COMMENTS }),
+      pr(i + 1, { ...CHIPPED, ...COMMENTS }),
     );
     await open(page, 1280, prs.slice(0, 25));
     const push = (pullRequests: unknown[]) =>

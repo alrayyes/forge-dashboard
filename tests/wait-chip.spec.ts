@@ -269,9 +269,9 @@ test.describe('the waiting chip on a bot rebase', () => {
     // row's own CI chip stays, since CI is still running (#4663).
     await expect(settledChip).toHaveCount(0, { timeout: 10_000 });
     expect(await live.textContent()).toBe(spoken);
-    await expect(chipOf(page).locator('.wait-chip-label')).toHaveText(
-      'Waiting for CI',
-    );
+    // The CI pill says Running, so the row draws no "Waiting for CI" chip of
+    // its own (#5886).
+    await expect(chipOf(page)).toHaveCount(0);
     // It takes its room with it: the card is as wide and no taller.
     const gone = await layout(page);
     expect(gone.slot).toEqual(settled.slot);
@@ -578,26 +578,20 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed pull request reads Auto-merge on, with the pressed Auto-merge toggle in the action column and the reason in the tooltip', async ({
+  test('an armed pull request draws no chip: the pressed Auto-merge toggle says it and its tooltip has the reason', async ({
     page,
   }) => {
     await open(page, armed());
-    const chip = chipOf(page);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    // One line: the second sentence repeated the label (#4663).
-    await expect(chip.locator('.wait-chip-detail')).toBeHidden();
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
+    // The toggle and the CI pill carry the state (#5886).
+    await expect(chipOf(page)).toHaveCount(0);
+    await expect(firstRow(page)).not.toContainText('Waiting for CI');
+    const toggle = firstRow(page)
+      .locator('.row-action-bar')
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is waiting for checks to finish.',
     );
-    // The pressed toggle is the row's action, not part of the chip (#4971, #5886).
-    await expect(chip.getByRole('button')).toHaveCount(0);
-    await expect(
-      firstRow(page).locator('.row-action-bar').getByRole('button', {
-        name: 'Auto-merge',
-        exact: true,
-        pressed: true,
-      }),
-    ).toBeVisible();
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(firstRow(page)).not.toContainText('Waiting:');
   });
@@ -609,7 +603,12 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await expect(slotOf(page)).toBeVisible();
     const plain = await size(slotOf(page));
     await page.unroute('**/api/v1/dashboard*');
-    await open(page, armed());
+    await open(
+      page,
+      armed({
+        autoMerge: { state: 'waiting', code: '', message: 'Merging soon.' },
+      }),
+    );
     await expect(chipOf(page)).toBeVisible();
     // The chip takes the room the action had, so the area grows by at most
     // the chip's room (#4590).
@@ -675,7 +674,12 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
   test('has no axe violations with the chip, in both themes', async ({
     page,
   }) => {
-    await open(page, armed());
+    await open(
+      page,
+      armed({
+        autoMerge: { state: 'waiting', code: '', message: 'Merging soon.' },
+      }),
+    );
     await expect(chipOf(page)).toBeVisible();
     for (const scheme of ['light', 'dark'] as const) {
       await test.step(scheme, async () => {
@@ -783,24 +787,18 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed GitHub pull request reads Auto-merge on, with the pressed Auto-merge toggle in the action column', async ({
+  test('an armed GitHub pull request draws no chip, with the pressed Auto-merge toggle in the action column', async ({
     page,
   }) => {
     await open(page, armed());
-    const chip = chipOf(page);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
+    await expect(chipOf(page)).toHaveCount(0);
+    const toggle = firstRow(page)
+      .locator('.row-action-bar')
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is on. GitHub merges it when the checks pass.',
     );
-    // The pressed toggle is the row's action, not part of the chip (#4971, #5886).
-    await expect(chip.getByRole('button')).toHaveCount(0);
-    await expect(
-      firstRow(page).locator('.row-action-bar').getByRole('button', {
-        name: 'Auto-merge',
-        exact: true,
-        pressed: true,
-      }),
-    ).toBeVisible();
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
 

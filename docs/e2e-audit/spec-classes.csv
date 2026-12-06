@@ -360,7 +360,7 @@ update-all.spec.ts,6.379,23,7,C,web/src/lib/update-all.test.ts,4.4
 update-branch-on-row.spec.ts,4.699,13,5,C,,2.9
 update-branch-request.spec.ts,3.929,8,0,C,,3.9
 upstream-error-banner.spec.ts,1.824,2,1,A,,0.9
-wait-chip-desktop.spec.ts,29.763,10,7,A,web/src/lib/wait-chip.test.ts,8.9
+wait-chip-desktop.spec.ts,29.763,11,7,A,web/src/lib/wait-chip.test.ts,10.8
 wait-chip.spec.ts,20.85,19,6,C,web/src/lib/wait-chip.test.ts;web/src/lib/wait-chip-swap.test.ts,14.3
 waiting-for-ci-once.spec.ts,25.664,15,5,C,,17.1
 webmcp.spec.ts,2.497,7,6,A,web/src/lib/webmcp-parity.test.ts;web/src/lib/webmcp-tools.test.ts,0.4

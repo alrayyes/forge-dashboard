@@ -227,17 +227,15 @@ test.describe('a row that waits, 1280px', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
-  test('a row that only waits on CI is one status chip, with the Auto-merge toggle in the action column and no locked Merge', async ({
+  test('a row that only waits on CI has no chip, with the Auto-merge toggle in the action column and no locked Merge', async ({
     page,
   }) => {
     await open(page, [offered(1, 'Waiting'), ready(2, 'Ready')]);
     const r = row(page, 'Waiting');
-    const chip = r.locator('.wait-chip');
 
-    await expect(chip).toHaveCount(1);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Waiting for CI');
-    // The chip reports status only; the action is the row's (#5064).
-    await expect(chip.getByRole('button')).toHaveCount(0);
+    // The CI pill says Running, so there is no "Waiting for CI" (#5886).
+    await expect(r.locator('.wait-chip')).toHaveCount(0);
+    await expect(r.getByText('Waiting for CI')).toHaveCount(0);
     await expect(
       r.locator('.row-action-bar').getByRole('button', {
         name: 'Auto-merge',
@@ -286,15 +284,12 @@ test.describe('a row that waits, 1280px', () => {
     await expect(r.getByText('Draft pull request')).toBeVisible();
   });
 
-  test('an armed row is the same chip with the Auto-merge toggle pressed', async ({
+  test('an armed row has no chip, only the Auto-merge toggle pressed', async ({
     page,
   }) => {
     await open(page, [armedWait(1, 'Armed')]);
-    const chip = row(page, 'Armed').locator('.wait-chip');
-    await expect(chip).toHaveCount(1);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    // The pressed toggle is the row's action beside the chip (#4971, #5886).
-    await expect(chip.getByRole('button')).toHaveCount(0);
+    // The pressed toggle says it, and its tooltip has the reason (#5886).
+    await expect(row(page, 'Armed').locator('.wait-chip')).toHaveCount(0);
     await expect(
       row(page, 'Armed').locator('.row-action-bar').getByRole('button', {
         name: 'Auto-merge',
@@ -320,7 +315,7 @@ test.describe('a row that waits, 1280px', () => {
     await expect(mergeButton(r)).toHaveCount(0);
   });
 
-  test('a waiting row that cannot arm has a chip and no button', async ({
+  test('a CI wait on a row that cannot arm has no chip and no button', async ({
     page,
   }) => {
     await open(page, [
@@ -332,15 +327,9 @@ test.describe('a row that waits, 1280px', () => {
         ],
       }),
     ]);
-    const chip = row(page, 'No arming').locator('.wait-chip');
-    await expect(chip).toHaveCount(1);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Waiting for CI');
-    await expect(chip.getByRole('button')).toHaveCount(0);
-    // The page decides whether the row can arm; the tooltip follows it.
-    await expect(chip).toHaveAccessibleDescription(/CI is still running/);
-    await expect(chip.locator('.wait-chip-tip')).not.toContainText(
-      /auto-merge/i,
-    );
+    const r = row(page, 'No arming');
+    await expect(r.locator('.wait-chip')).toHaveCount(0);
+    await expect(r.getByRole('button', { name: 'Auto-merge' })).toHaveCount(0);
   });
 
   test('a queued action keeps its chip while CI is still running', async ({
@@ -426,7 +415,9 @@ for (const width of [1280, 1024, 390]) {
       ).toHaveCount(0);
     });
 
-    test('Update branch stays a button beside the chip', async ({ page }) => {
+    test('Update branch stays a button on a row that waits on CI, with no chip', async ({
+      page,
+    }) => {
       await open(page, [
         {
           ...offered(1, 'Behind', [{ action: 'update_branch' }]),
@@ -435,7 +426,8 @@ for (const width of [1280, 1024, 390]) {
         ready(2, 'Ready'),
       ]);
       const r = row(page, 'Behind');
-      await expect(r.locator('.wait-chip')).toHaveCount(1);
+      // The CI pill says the wait; no chip beside the button (#5886).
+      await expect(r.locator('.wait-chip')).toHaveCount(0);
       await expect(
         r.getByRole('button', { name: /^Update branch/ }),
       ).toBeVisible();
@@ -476,7 +468,7 @@ for (const width of [1280, 1024, 390]) {
       ]);
       const r = row(page, 'Commented');
       await expect(r.locator('.review-pill')).toBeVisible();
-      await expect(r.locator('.wait-chip')).toHaveCount(1);
+      await expect(r.locator('.wait-chip')).toHaveCount(0);
       await expect(
         r.getByRole('button', { name: /^Update branch/ }),
       ).toBeVisible();
@@ -517,7 +509,8 @@ for (const scheme of ['light', 'dark'] as const) {
         armedWait(3, 'Armed'),
         ready(4, 'Ready'),
       ]);
-      await expect(page.locator('.wait-chip')).toHaveCount(3);
+      // Only the unknown status keeps a chip: the CI waits are the pills' (#5886).
+      await expect(page.locator('.wait-chip')).toHaveCount(1);
       await axeClean(page);
     });
   }
@@ -602,7 +595,7 @@ for (const width of [1280, 1024]) {
       '/bots.html',
     );
     const r = row(page, 'Waiting bump');
-    await expect(r.locator('.wait-chip')).toHaveCount(1);
+    await expect(r.locator('.wait-chip')).toHaveCount(0);
     await expect(
       r.locator('.row-action-bar').getByRole('button', {
         name: 'Auto-merge',

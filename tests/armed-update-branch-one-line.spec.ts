@@ -291,7 +291,8 @@ test.describe('reaching the swap without a mouse (#4942, #4531)', () => {
 });
 
 // The swap is only for a wait on CI (#4942). Any other armed chip is no
-// button, its tooltip has the wait, and Update branch is in the dialog.
+// button and has no chip: the toggle's description has the wait, and Update
+// branch is in the dialog.
 for (const [code, label] of [
   ['stacked', 'Waiting for parent'],
   ['review_required', 'Waiting for'],
@@ -305,10 +306,11 @@ for (const [code, label] of [
       });
       const armed = rowOf(page);
       await expect(armed.locator('.wait-chip-swap')).toHaveCount(0);
-      await expect(armed.locator('.wait-chip-label')).toHaveText(
-        'Auto-merge on',
-      );
-      await expect(armed.locator('.wait-chip')).toContainText(label);
+      // The pressed toggle says it, and its description has the wait (#5886).
+      await expect(armed.locator('.wait-chip')).toHaveCount(0);
+      await expect(
+        armed.getByRole('button', { name: 'Auto-merge', pressed: true }),
+      ).toHaveAccessibleDescription(new RegExp(label));
       await expect(
         armed.getByRole('button', { name: 'Update branch', exact: true }),
       ).toHaveCount(0);
