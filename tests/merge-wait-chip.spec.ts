@@ -218,299 +218,290 @@ async function axeClean(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
+// What the chip says, how it opens and that it passes axe in both schemes are
+// component tests (web/src/lib/wait-chip.component.ts). What stays here is what
+// only the whole page shows: that the row draws the chip for the server's
+// offer, and where it sits (#5931).
+test.describe('a row that waits, 1280px', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  test('a row that only waits on CI is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
+    page,
+  }) => {
+    await open(page, [offered(1, 'Waiting'), ready(2, 'Ready')]);
+    const r = row(page, 'Waiting');
+    const chip = r.locator('.wait-chip');
+
+    await expect(chip).toHaveCount(1);
+    await expect(chip.locator('.wait-chip-label')).toHaveText('Waiting for CI');
+    // The chip reports status only; the action is the row's (#5064).
+    await expect(chip.getByRole('button')).toHaveCount(0);
+    await expect(
+      r
+        .locator('.row-action-bar')
+        .getByRole('button', { name: 'Enable auto-merge' }),
+    ).toHaveText('Enable auto-merge');
+    await expect(mergeButton(r)).toHaveCount(0);
+    await expect(r.locator('.merge-wait')).toHaveCount(0);
+    await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
+    await expect(r.getByText('Waiting for CI to finish')).toHaveCount(0);
+    await expect(r.locator('.status-area')).toHaveCount(0);
+    await expect(r.locator('.row-action-locked-hint')).toHaveCount(0);
+  });
+
+  test('a status the forge has not reported is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
+    page,
+  }) => {
+    await open(page, [unknownStatus(1, 'Unknown'), ready(2, 'Ready')]);
+    const r = row(page, 'Unknown');
+    const chip = r.locator('.wait-chip');
+
+    await expect(chip).toHaveCount(1);
+    await expect(chip.locator('.wait-chip-label')).toHaveText('Status unknown');
+    await expect(chip.getByRole('button')).toHaveCount(0);
+    await expect(
+      r.getByRole('button', { name: 'Enable auto-merge' }),
+    ).toBeVisible();
+    await expect(mergeButton(r)).toHaveCount(0);
+    await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
+    await expect(r.locator('.status-area')).toHaveCount(0);
+    await expect(r.getByText('Merge status not known yet')).toHaveCount(0);
+  });
+
+  test('a draft keeps its locked Merge and its reason', async ({ page }) => {
+    await open(page, [draftBlock]);
+    const r = row(page, 'Draft');
+    await expect(r.locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      r.locator('[aria-disabled="true"]').filter({ hasText: 'Merge' }),
+    ).toHaveCount(1);
+    await expect(r.getByText('Draft pull request')).toBeVisible();
+  });
+
+  test('an armed row is the same chip with Cancel auto-merge', async ({
+    page,
+  }) => {
+    await open(page, [armedWait(1, 'Armed')]);
+    const chip = row(page, 'Armed').locator('.wait-chip');
+    await expect(chip).toHaveCount(1);
+    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
+    // Cancel auto-merge is the row's action beside the chip (#4971).
+    await expect(chip.getByRole('button')).toHaveCount(0);
+    await expect(
+      row(page, 'Armed')
+        .locator('.row-action-bar')
+        .getByRole('button', { name: 'Cancel auto-merge' }),
+    ).toHaveText('Cancel');
+    await expect(
+      row(page, 'Armed').getByRole('button', { name: 'Enable auto-merge' }),
+    ).toHaveCount(0);
+  });
+
+  test('Forgejo checking for conflicts is the same chip', async ({ page }) => {
+    await open(page, [checking]);
+    const r = row(page, 'Checking');
+    await expect(r.locator('.wait-chip .wait-chip-label')).toHaveText(
+      'Checking for conflicts',
+    );
+    await expect(mergeButton(r)).toHaveCount(0);
+  });
+
+  test('a waiting row that cannot arm has a chip and no button', async ({
+    page,
+  }) => {
+    await open(page, [
+      pr(1, 'No arming', {
+        status: CI_BLOCK,
+        allowedActions: [
+          { action: 'merge', blocked: CI_BLOCK },
+          { action: 'close' },
+        ],
+      }),
+    ]);
+    const chip = row(page, 'No arming').locator('.wait-chip');
+    await expect(chip).toHaveCount(1);
+    await expect(chip.locator('.wait-chip-label')).toHaveText('Waiting for CI');
+    await expect(chip.getByRole('button')).toHaveCount(0);
+  });
+
+  test('a queued action keeps its chip while CI is still running', async ({
+    page,
+  }) => {
+    await open(page, [
+      {
+        ...offered(1, 'Queued', [{ action: 'update_branch' }]),
+        behind: true,
+        queued: {
+          id: 'q1',
+          action: 'update_branch',
+          forge: 'github',
+          fullName: 'alrayyes/app',
+          number: 1,
+          status: 'queued',
+          runAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+          createdAt: new Date().toISOString(),
+        },
+      },
+    ]);
+    const chip = row(page, 'Queued').locator('.wait-chip');
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toHaveAttribute('data-source', 'queued');
+    await expect(
+      chip.getByRole('button', { name: /^Cancel queued update/ }),
+    ).toBeVisible();
+  });
+
+  test('there is no dead stop on a locked control when tabbing', async ({
+    page,
+  }) => {
+    await open(page, [offered(1, 'Waiting')]);
+    const stops = await row(page, 'Waiting')
+      .locator('button, a, [tabindex]')
+      .evaluateAll((els) =>
+        els.map((e) => e.getAttribute('aria-disabled') ?? ''),
+      );
+    expect(stops).not.toContain('true');
+  });
+
+  test('reasons a person can act on keep the locked Merge and its printed reason', async ({
+    page,
+  }) => {
+    await open(page, [protectedBranch, notMergeable]);
+    for (const [title, reason] of [
+      ['Protected', /required review is missing/i],
+      ['Refused', /will not merge this/i],
+    ] as const) {
+      const r = row(page, title);
+      await expect(mergeButton(r)).toHaveAttribute('aria-disabled', 'true');
+      await expect(mergeButton(r)).toHaveAccessibleDescription(reason);
+      await expect(r.locator('.wait-chip')).toHaveCount(0);
+    }
+  });
+});
+
+for (const width of [1280, 1024, 390]) {
+  test.describe(`row height, ${width}px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+    });
+
+    test('no waiting or armed row is taller than a normal row', async ({
+      page,
+    }) => {
+      test.skip(width < 1024, 'the phone card stacks the chip by design');
+      await open(page, [
+        offered(1, 'Pending'),
+        armedWait(2, 'Armed'),
+        ready(3, 'Ready'),
+      ]);
+      const normal = await heightOf(page, 'Ready');
+      expect(await heightOf(page, 'Pending')).toBeLessThanOrEqual(normal + 1);
+      // The armed row says it once, in the wait chip: no attribute chip
+      // under the title. Its CI pill carries two counts, so the chip and
+      // Cancel take a second line from 1280px (#4971, #5006).
+      expect(await heightOf(page, 'Armed')).toBeLessThanOrEqual(
+        normal + (width >= 1280 ? 36 : 1),
+      );
+      await expect(
+        row(page, 'Armed').locator('.attr-chip.auto-merge'),
+      ).toHaveCount(0);
+    });
+
+    test('Update branch stays a button beside the chip', async ({ page }) => {
+      await open(page, [
+        {
+          ...offered(1, 'Behind', [{ action: 'update_branch' }]),
+          behind: true,
+        },
+        ready(2, 'Ready'),
+      ]);
+      const r = row(page, 'Behind');
+      await expect(r.locator('.wait-chip')).toHaveCount(1);
+      await expect(
+        r.getByRole('button', { name: /^Update branch/ }),
+      ).toBeVisible();
+      // The list shares its columns (#5006), so the chip cannot widen this
+      // row's status area: beside a button it takes a line of its own.
+      if (width >= 1280)
+        expect(await heightOf(page, 'Behind')).toBeLessThanOrEqual(
+          (await heightOf(page, 'Ready')) + 36,
+        );
+      // The title keeps its floor whatever the row holds.
+      if (width >= 1280)
+        expect(
+          await r.locator('.title-cell').evaluate((e) => e.clientWidth),
+        ).toBeGreaterThanOrEqual(200);
+    });
+
+    test('a row with a comment pill and Update branch is no taller than the same row with Merge', async ({
+      page,
+    }) => {
+      test.skip(width < 1024, 'the phone card stacks the chip by design');
+      const comments = { reviewComments: 3, unresolvedThreads: 1 };
+      await open(page, [
+        {
+          ...offered(1, 'Commented', [{ action: 'update_branch' }]),
+          behind: true,
+          ...comments,
+        },
+        {
+          ...ready(2, 'Normal'),
+          behind: true,
+          ...comments,
+          allowedActions: [
+            { action: 'merge', primary: true },
+            { action: 'update_branch' },
+            { action: 'close' },
+          ],
+        },
+      ]);
+      const r = row(page, 'Commented');
+      await expect(r.locator('.review-pill')).toBeVisible();
+      await expect(r.locator('.wait-chip')).toHaveCount(1);
+      await expect(
+        r.getByRole('button', { name: /^Update branch/ }),
+      ).toBeVisible();
+      // From 1280px the chip, the pill and the button on one line left the
+      // title 70px, so the chip takes a line of its own there (#4795): one
+      // 36px line taller than the Merge row, and the title keeps 200px.
+      const merge = await heightOf(page, 'Normal');
+      if (width >= 1280) {
+        expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
+          merge + 37,
+        );
+        const title = await r
+          .locator('.title-cell')
+          .evaluate((e) => e.getBoundingClientRect().width);
+        expect(title).toBeGreaterThanOrEqual(200);
+      } else {
+        expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
+          merge + 1,
+        );
+      }
+    });
+  });
+}
+
+// The chip's own colours and tooltip are checked in both schemes in
+// wait-chip.component.ts. This is the page: the chips in a real row, on the
+// real background, at the two ends of the width range.
 for (const scheme of ['light', 'dark'] as const) {
-  for (const width of [1280, 1024, 390]) {
-    test.describe(`${scheme}, ${width}px`, () => {
-      test.beforeEach(async ({ page }) => {
-        await page.emulateMedia({ colorScheme: scheme });
-        await page.setViewportSize({ width, height: 900 });
-      });
-
-      test('a row that only waits on CI is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
-        page,
-      }) => {
-        await open(page, [offered(1, 'Waiting'), ready(2, 'Ready')]);
-        const r = row(page, 'Waiting');
-        const chip = r.locator('.wait-chip');
-
-        await expect(chip).toHaveCount(1);
-        await expect(chip.locator('.wait-chip-label')).toHaveText(
-          'Waiting for CI',
-        );
-        // The chip reports status only; the action is the row's (#5064).
-        await expect(chip.getByRole('button')).toHaveCount(0);
-        await expect(
-          r
-            .locator('.row-action-bar')
-            .getByRole('button', { name: 'Enable auto-merge' }),
-        ).toHaveText('Enable auto-merge');
-        await expect(mergeButton(r)).toHaveCount(0);
-        await expect(r.locator('.merge-wait')).toHaveCount(0);
-        await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
-        await expect(r.getByText('Waiting for CI to finish')).toHaveCount(0);
-        await expect(r.locator('.status-area')).toHaveCount(0);
-        await expect(r.locator('.row-action-locked-hint')).toHaveCount(0);
-        await axeClean(page);
-      });
-
-      test('a status the forge has not reported is one status chip, with Enable auto-merge in the action column and no locked Merge', async ({
-        page,
-      }) => {
-        await open(page, [unknownStatus(1, 'Unknown'), ready(2, 'Ready')]);
-        const r = row(page, 'Unknown');
-        const chip = r.locator('.wait-chip');
-
-        await expect(chip).toHaveCount(1);
-        await expect(chip.locator('.wait-chip-label')).toHaveText(
-          'Status unknown',
-        );
-        await expect(chip.getByRole('button')).toHaveCount(0);
-        await expect(
-          r.getByRole('button', { name: 'Enable auto-merge' }),
-        ).toBeVisible();
-        await expect(mergeButton(r)).toHaveCount(0);
-        await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
-        await expect(r.locator('.status-area')).toHaveCount(0);
-        await expect(r.getByText('Merge status not known yet')).toHaveCount(0);
-        await expect(chip).toHaveAccessibleDescription(
-          /hasn't said yet whether it merges/,
-        );
-        await axeClean(page);
-      });
-
-      test('a draft keeps its locked Merge and its reason', async ({
-        page,
-      }) => {
-        await open(page, [draftBlock]);
-        const r = row(page, 'Draft');
-        await expect(r.locator('.wait-chip')).toHaveCount(0);
-        await expect(
-          r.locator('[aria-disabled="true"]').filter({ hasText: 'Merge' }),
-        ).toHaveCount(1);
-        await expect(r.getByText('Draft pull request')).toBeVisible();
-      });
-
-      test('an armed row is the same chip with Cancel auto-merge', async ({
-        page,
-      }) => {
-        await open(page, [armedWait(1, 'Armed')]);
-        const chip = row(page, 'Armed').locator('.wait-chip');
-        await expect(chip).toHaveCount(1);
-        await expect(chip.locator('.wait-chip-label')).toHaveText(
-          'Auto-merge on',
-        );
-        // Cancel auto-merge is the row's action beside the chip (#4971).
-        await expect(chip.getByRole('button')).toHaveCount(0);
-        await expect(
-          row(page, 'Armed')
-            .locator('.row-action-bar')
-            .getByRole('button', { name: 'Cancel auto-merge' }),
-        ).toHaveText('Cancel');
-        await expect(
-          row(page, 'Armed').getByRole('button', { name: 'Enable auto-merge' }),
-        ).toHaveCount(0);
-        await axeClean(page);
-      });
-
-      test('the extra words open on keyboard focus and describe the chip', async ({
-        page,
-      }) => {
-        await open(page, [offered(1, 'Waiting')]);
-        const chip = row(page, 'Waiting').locator('.wait-chip');
-        const tip = chip.locator('.wait-chip-tip');
-
-        await expect(tip).toHaveCSS('opacity', '0');
-        await chip.focus();
-        await expect(chip).toBeFocused();
-        await expect(tip).toHaveCSS('opacity', '1');
-        await expect(tip).toContainText('CI is still running');
-        await expect(chip).toHaveAccessibleDescription(/CI is still running/);
-        await expect(chip).not.toHaveAttribute('title', /.+/);
-      });
-
-      test('no waiting or armed row is taller than a normal row', async ({
-        page,
-      }) => {
-        test.skip(width < 1024, 'the phone card stacks the chip by design');
-        await open(page, [
-          offered(1, 'Pending'),
-          armedWait(2, 'Armed'),
-          ready(3, 'Ready'),
-        ]);
-        const normal = await heightOf(page, 'Ready');
-        expect(await heightOf(page, 'Pending')).toBeLessThanOrEqual(normal + 1);
-        // The armed row says it once, in the wait chip: no attribute chip
-        // under the title. Its CI pill carries two counts, so the chip and
-        // Cancel take a second line from 1280px (#4971, #5006).
-        expect(await heightOf(page, 'Armed')).toBeLessThanOrEqual(
-          normal + (width >= 1280 ? 36 : 1),
-        );
-        await expect(
-          row(page, 'Armed').locator('.attr-chip.auto-merge'),
-        ).toHaveCount(0);
-      });
-
-      test('Forgejo checking for conflicts is the same chip', async ({
-        page,
-      }) => {
-        await open(page, [checking]);
-        const r = row(page, 'Checking');
-        await expect(r.locator('.wait-chip .wait-chip-label')).toHaveText(
-          'Checking for conflicts',
-        );
-        await expect(mergeButton(r)).toHaveCount(0);
-      });
-
-      test('Update branch stays a button beside the chip', async ({ page }) => {
-        await open(page, [
-          {
-            ...offered(1, 'Behind', [{ action: 'update_branch' }]),
-            behind: true,
-          },
-          ready(2, 'Ready'),
-        ]);
-        const r = row(page, 'Behind');
-        await expect(r.locator('.wait-chip')).toHaveCount(1);
-        await expect(
-          r.getByRole('button', { name: /^Update branch/ }),
-        ).toBeVisible();
-        // The list shares its columns (#5006), so the chip cannot widen this
-        // row's status area: beside a button it takes a line of its own.
-        if (width >= 1280)
-          expect(await heightOf(page, 'Behind')).toBeLessThanOrEqual(
-            (await heightOf(page, 'Ready')) + 36,
-          );
-        // The title keeps its floor whatever the row holds.
-        if (width >= 1280)
-          expect(
-            await r.locator('.title-cell').evaluate((e) => e.clientWidth),
-          ).toBeGreaterThanOrEqual(200);
-      });
-
-      test('a row with a comment pill and Update branch is no taller than the same row with Merge', async ({
-        page,
-      }) => {
-        test.skip(width < 1024, 'the phone card stacks the chip by design');
-        const comments = { reviewComments: 3, unresolvedThreads: 1 };
-        await open(page, [
-          {
-            ...offered(1, 'Commented', [{ action: 'update_branch' }]),
-            behind: true,
-            ...comments,
-          },
-          {
-            ...ready(2, 'Normal'),
-            behind: true,
-            ...comments,
-            allowedActions: [
-              { action: 'merge', primary: true },
-              { action: 'update_branch' },
-              { action: 'close' },
-            ],
-          },
-        ]);
-        const r = row(page, 'Commented');
-        await expect(r.locator('.review-pill')).toBeVisible();
-        await expect(r.locator('.wait-chip')).toHaveCount(1);
-        await expect(
-          r.getByRole('button', { name: /^Update branch/ }),
-        ).toBeVisible();
-        // From 1280px the chip, the pill and the button on one line left the
-        // title 70px, so the chip takes a line of its own there (#4795): one
-        // 36px line taller than the Merge row, and the title keeps 200px.
-        const merge = await heightOf(page, 'Normal');
-        if (width >= 1280) {
-          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-            merge + 37,
-          );
-          const title = await r
-            .locator('.title-cell')
-            .evaluate((e) => e.getBoundingClientRect().width);
-          expect(title).toBeGreaterThanOrEqual(200);
-        } else {
-          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-            merge + 1,
-          );
-        }
-      });
-
-      test('a waiting row that cannot arm has no button and a tooltip that does not offer one', async ({
-        page,
-      }) => {
-        await open(page, [
-          pr(1, 'No arming', {
-            status: CI_BLOCK,
-            allowedActions: [
-              { action: 'merge', blocked: CI_BLOCK },
-              { action: 'close' },
-            ],
-          }),
-        ]);
-        const chip = row(page, 'No arming').locator('.wait-chip');
-        await expect(chip).toHaveCount(1);
-        await expect(chip.locator('.wait-chip-label')).toHaveText(
-          'Waiting for CI',
-        );
-        await expect(chip.getByRole('button')).toHaveCount(0);
-        await expect(chip).toHaveAccessibleDescription(/CI is still running/);
-        await expect(chip.locator('.wait-chip-tip')).not.toContainText(
-          /auto-merge/i,
-        );
-      });
-
-      test('a queued action keeps its chip while CI is still running', async ({
-        page,
-      }) => {
-        await open(page, [
-          {
-            ...offered(1, 'Queued', [{ action: 'update_branch' }]),
-            behind: true,
-            queued: {
-              id: 'q1',
-              action: 'update_branch',
-              forge: 'github',
-              fullName: 'alrayyes/app',
-              number: 1,
-              status: 'queued',
-              runAt: new Date(Date.now() + 20 * 60_000).toISOString(),
-              createdAt: new Date().toISOString(),
-            },
-          },
-        ]);
-        const chip = row(page, 'Queued').locator('.wait-chip');
-        await expect(chip).toHaveCount(1);
-        await expect(chip).toHaveAttribute('data-source', 'queued');
-        await expect(
-          chip.getByRole('button', { name: /^Cancel queued update/ }),
-        ).toBeVisible();
-      });
-
-      test('there is no dead stop on a locked control when tabbing', async ({
-        page,
-      }) => {
-        await open(page, [offered(1, 'Waiting')]);
-        const stops = await row(page, 'Waiting')
-          .locator('button, a, [tabindex]')
-          .evaluateAll((els) =>
-            els.map((e) => e.getAttribute('aria-disabled') ?? ''),
-          );
-        expect(stops).not.toContain('true');
-      });
-
-      test('reasons a person can act on keep the locked Merge and its printed reason', async ({
-        page,
-      }) => {
-        await open(page, [protectedBranch, notMergeable]);
-        for (const [title, reason] of [
-          ['Protected', /required review is missing/i],
-          ['Refused', /will not merge this/i],
-        ] as const) {
-          const r = row(page, title);
-          await expect(mergeButton(r)).toHaveAttribute('aria-disabled', 'true');
-          await expect(mergeButton(r)).toHaveAccessibleDescription(reason);
-          await expect(r.locator('.wait-chip')).toHaveCount(0);
-        }
-      });
+  for (const width of [1280, 390]) {
+    test(`a page of waiting, armed and unknown rows passes axe, ${scheme}, ${width}px`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, [
+        offered(1, 'Waiting'),
+        unknownStatus(2, 'Unknown'),
+        armedWait(3, 'Armed'),
+        ready(4, 'Ready'),
+      ]);
+      await expect(page.locator('.wait-chip')).toHaveCount(3);
+      await axeClean(page);
     });
   }
 }
