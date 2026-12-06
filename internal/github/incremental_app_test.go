@@ -27,6 +27,7 @@ type appIncrementalServer struct {
 	mu         sync.Mutex
 	order      []string
 	pushedAt   map[string]string
+	visibility map[string]string // repo name -> visibility the installation listing reports
 	listings   int
 	probes     int
 	probeQuery string
@@ -41,7 +42,7 @@ type appIncrementalServer struct {
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
 	t.Helper()
 
-	s := &appIncrementalServer{t: t, order: repos, pushedAt: map[string]string{}}
+	s := &appIncrementalServer{t: t, order: repos, pushedAt: map[string]string{}, visibility: map[string]string{}}
 	for _, r := range repos {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
@@ -76,10 +77,14 @@ func (s *appIncrementalServer) listing(w http.ResponseWriter, _ *http.Request) {
 	s.listings++
 	var repos []map[string]any
 	for _, name := range s.order {
-		repos = append(repos, map[string]any{
+		repo := map[string]any{
 			"name": name, "full_name": "alrayyes/" + name, "html_url": "https://github.com/alrayyes/" + name,
 			"fork": false, "archived": false, "owner": map[string]any{"login": "alrayyes"},
-		})
+		}
+		if v, ok := s.visibility[name]; ok {
+			repo["visibility"] = v
+		}
+		repos = append(repos, repo)
 	}
 	writeJSON(s.t, w, map[string]any{"total_count": len(repos), "repositories": repos})
 }

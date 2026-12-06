@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -682,7 +683,7 @@ test('an open pipeline dialog follows the run asking for its row', async ({
   const { sent, release } = await holdReruns(page);
   await startRerunAll(page, 2);
   await expect.poll(() => sent).toEqual([1]);
-  await rowOf(page, 2).getByRole('button', { name: 'Open pipeline' }).click();
+  await rowOf(page, 2).getByRole('button', PIPELINE).click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   const button = dialog.locator('.pipeline-rerun button');
   await expect(button).toHaveText('Rerun failed checks (1)');

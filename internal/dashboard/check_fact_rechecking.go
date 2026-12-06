@@ -88,3 +88,17 @@ func (b *board) rereadSince(key string, r recheck) bool {
 
 	return b.polled[key].seq > r.seq || b.scopedSeq[repo] > r.seq || b.fullSeq[r.forge] > r.seq && !unread
 }
+
+// headsOf is the pull requests whose head is the branch f pushed to, in the
+// same repository. Only these were compared with reads: a push to a base
+// branch is not, so it marks nothing.
+func (b *board) headsOf(f Fact) []Item {
+	var out []Item
+	for _, pr := range b.snap.PullRequests {
+		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.HeadBranch == f.Branch && !pr.CrossRepository {
+			out = append(out, Item{ItemPullRequest, pr.Repo, pr.Number})
+		}
+	}
+
+	return out
+}

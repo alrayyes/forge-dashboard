@@ -26,7 +26,19 @@ function wraps(cell: HTMLElement): boolean {
   // The flags slot is as wide as its track, so its pills are what count.
   const pills = cell.querySelectorAll('.ci-pill, .status-flags > *');
   return Array.from(pills).some((pill) => {
-    const box = pill.getBoundingClientRect();
+    const box = drawn(pill);
     return box.width > 0 && left < box.right + GAP - 0.5;
   });
+}
+
+// A CI pill reserves a column for its count whether or not it draws one, so an
+// empty column is no pill: the chip may sit over it. With a count, the box is
+// the whole pill.
+function drawn(pill: Element): DOMRect {
+  const box = pill.getBoundingClientRect();
+  if (!pill.classList.contains('ci-pill')) return box;
+  if (pill.querySelector('.ci-count')?.textContent?.trim()) return box;
+  const track = pill.querySelector('.ci-track');
+
+  return track ? track.getBoundingClientRect() : box;
 }
