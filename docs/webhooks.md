@@ -373,6 +373,21 @@ kind. That comparison shows and changes nothing: the row's visibility still
 comes from the next read, and the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
+An edit that changes the title of a pull request or an issue is remembered the
+same way, on GitHub and on Forgejo: the `edited` delivery names the new title
+and the subject's update time, and a delivery that doesn't change the title, or
+has no title or time, states nothing. The newest statement per subject is kept,
+and two different titles at one time are dropped unseen. It is compared with
+the title of the same pull request or issue, matched by forge, repository and
+number, in the next complete read that began after it. A pull request's title
+is compared only with pull requests and an issue's only with issues. A read
+that no longer lists the row (it was closed) or gives it no title says nothing
+to compare, and a read that failed to list the pull requests or the issues
+leaves that kind waiting. Agreements and differences are counted per forge under
+their own kind for pull requests and for issues. That comparison shows and
+changes nothing: the title still comes from the next read, and the delivery
+still has the row fetched.
+
 A release GitHub says was deleted is compared the same way, after it fetches
 the repository's default branch row like any release. Only the deletion of a
 release that was published as a full one and that the dashboard showed as the
