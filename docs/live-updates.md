@@ -126,13 +126,13 @@ request read again. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery. A
 restart starts the count again. Forgejo deliveries are not read this way yet.
 
-The row's CI pill keeps its word and counts while the flag is set and adds a
-quiet "Rechecking" cue, with "Rechecking: the checks are being read again." in
-its accessible name. The page reads the flag in one place, `isRechecking` in
-`web/src/lib/ui/ci-pill-model.ts`: true shows the cue and anything else,
-including a missing flag, shows nothing. The cue never says the checks passed
-or failed, and when the next message leaves the flag out, the cue goes without a
-reload.
+The row's CI pill keeps its word, count and fill while the flag is set, draws a
+dashed track and a small refresh mark, and adds "The checks are being read
+again." to its accessible name. The page reads the flag in one place,
+`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`: true adds the cue and the
+note, and anything else, including a missing flag, adds nothing. The cue never
+says the checks passed or failed, and when the next message leaves the flag
+out, it goes without a reload.
 
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
@@ -419,7 +419,15 @@ the shutdown. Each row keeps its own fetch time, so a repository that last
 changed an hour ago is still not shown as newer than that.
 
 After a restart the saved rows carry `cause: "starting"` (the same fact as
-`starting`) and the page reads "Starting up". A first fetch that hits its
+`starting`) and the page reads "Starting up", unless the saved rows are younger
+than five minutes. Then the page says nothing of the start: no "starting up"
+pill, no notice above the list, no "Earlier data" chip, "Live" in the list
+control, nothing for a screen reader, and no "starting up" banner on the Main
+branches page. It decides this itself from `staleSince`, so the API sends
+nothing extra, and the actions on those rows stay locked until the forge
+answers. At five minutes and older the wording is as above, since the rows may
+really be old, and a forge past `ForgeFailureThreshold` keeps its unreachable
+state whatever the age of its rows. A first fetch that hits its
 three minutes, and a pass skipped behind it, don't change that at first: no error
 kind and no banner. Its late answer is dropped. When `ForgeFailureThreshold` (3)
 passes in a row have gone unanswered, because the first fetch hangs or because

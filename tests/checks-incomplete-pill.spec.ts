@@ -5,12 +5,10 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // While the server says a pull request's check list is incomplete
-// (`checksIncomplete`), its pill says "Counting checks…" in place of its state
-// word, on a phone too, keeps the counts it has, and carries the same words in
-// its accessible name. The server sends the fact; the page words it.
+// (`checksIncomplete`), the total is not final, so its pill keeps its state
+// word, draws no count and no fill, and says the list is not complete in its
+// accessible name, on a phone too. The server sends the fact; the page words it.
 // https://github.com/alrayyes/forge-dashboard/issues/4253
-
-const WORDS = 'Counting checks…';
 
 function pr(number: number, title: string, checksIncomplete: boolean) {
   return {
@@ -69,30 +67,29 @@ for (const [name, size] of [
   test.describe(`an incomplete check list on a ${name}`, () => {
     test.use({ viewport: size });
 
-    test('the words show, the counts stay and the name says it', async ({
+    test('the word stays, no count is drawn and the name says why', async ({
       page,
     }) => {
       await openBoard(page);
 
       const counting = pill(page, 'Still counting');
-      await expect(counting.locator('.ci-word')).toBeVisible();
-      await expect(counting.locator('.ci-word')).toHaveText(WORDS);
-      await expect(counting.locator('.ci-seg:not(.ci-seg-label)')).toHaveText([
-        '1',
-        '1',
-        '2',
-      ]);
-      await expect(counting).toHaveAttribute(
-        'aria-label',
-        new RegExp(`^${WORDS} 1 1 2: .*not complete yet\\. Open pipeline$`),
+      await expect(
+        counting.locator('.ci-label:not(.ci-label-over) .ci-word'),
+      ).toHaveText('Running');
+      await expect(counting.locator('.ci-count')).toHaveText('');
+      await expect(counting).not.toHaveClass(/filled/);
+      await expect(counting).toHaveAccessibleName(
+        /^Running .*not complete yet\.$/,
       );
     });
 
-    test('a complete list keeps its state word', async ({ page }) => {
+    test('a complete list draws its count and fill', async ({ page }) => {
       await openBoard(page);
 
-      await expect(pill(page, 'All listed')).not.toContainText(WORDS);
-      await expect(pill(page, 'All listed')).not.toHaveClass(/counting/);
+      await expect(pill(page, 'All listed').locator('.ci-count')).toHaveText(
+        '1/4',
+      );
+      await expect(pill(page, 'All listed')).toHaveClass(/filled/);
     });
 
     test('has no axe violations', async ({ page }) => {

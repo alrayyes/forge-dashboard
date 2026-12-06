@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.7.1](https://github.com/alrayyes/forge-dashboard/compare/v14.7.0...v14.7.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** say nothing of a restart when the saved rows are minutes old ([#6003](https://github.com/alrayyes/forge-dashboard/issues/6003)) ([36da3f1](https://github.com/alrayyes/forge-dashboard/commit/36da3f178322124d66427a284cdfee33ea594e40)), closes [#5995](https://github.com/alrayyes/forge-dashboard/issues/5995)
+
+## [14.7.0](https://github.com/alrayyes/forge-dashboard/compare/v14.6.0...v14.7.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** mark a pull request doubtful when its head branch is pushed to ([#6011](https://github.com/alrayyes/forge-dashboard/issues/6011)) ([7ce147f](https://github.com/alrayyes/forge-dashboard/commit/7ce147f62a6dec26f45c962706cfb511d4244382))
+
+## [14.6.0](https://github.com/alrayyes/forge-dashboard/compare/v14.5.0...v14.6.0) (2026-12-06)
+
+
+### Features
+
+* **api:** carry a repository's visibility on Repo ([#6006](https://github.com/alrayyes/forge-dashboard/issues/6006)) ([8a9be00](https://github.com/alrayyes/forge-dashboard/commit/8a9be0058df7afe8b68392f6b2d80f2fda637957))
+
 ## [14.5.0](https://github.com/alrayyes/forge-dashboard/compare/v14.4.1...v14.5.0) (2026-12-05)
 
 

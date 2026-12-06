@@ -40,39 +40,31 @@ describe('a pill that carries a pipeline', () => {
   const ci = {
     badge: {} as CiPillDraw,
     label: 'Running',
-    segments: [
-      { kind: 'passed' as const, n: 3 },
-      { kind: 'failed' as const, n: 1 },
-    ],
+    said: 'Running. 4 of 5 checks done, 1 failed',
   };
 
-  test('reads the word and the counts after the number and state', () => {
+  test('reads the word alone after the number and state', () => {
     expect(linkedPillText(pr(), 'alrayyes/app', ci, 'closes')).toBe(
-      'closes #12 Running 3 1',
+      'closes #12 Running',
     );
   });
 
-  test('says the counts in words, after the visible text it contains', () => {
+  test('says the count in words, after the visible text it contains', () => {
     const name = linkedPillName(pr(), 'alrayyes/app', ci);
     expect(name).toBe(
-      'closes #12 Running 3 1: 3 passed, 1 failed, pull request, closes this issue',
+      'closes #12 Running. 4 of 5 checks done, 1 failed, pull request, closes this issue',
     );
-    expect(name).toContain(
-      linkedPillText(pr(), 'alrayyes/app', ci, 'closes').replace(
-        ' Running 3 1',
-        ' Running 3 1:',
-      ),
-    );
+    expect(name).toContain(linkedPillText(pr(), 'alrayyes/app', ci, 'closes'));
   });
 
   test('an incomplete check list says so in the name, as the row does (#4299)', () => {
     const counting = {
       badge: ci.badge,
-      label: 'Counting checks…',
-      segments: [{ kind: 'passed' as const, n: 1 }],
+      label: 'Running',
+      said: 'Running. The list of checks is not complete yet.',
     };
     expect(linkedPillName(pr(), 'alrayyes/app', counting)).toBe(
-      'closes #12 Counting checks… 1: 1 passed. The list of checks is not complete yet., pull request, closes this issue',
+      'closes #12 Running. The list of checks is not complete yet., pull request, closes this issue',
     );
     expect(
       linkedDialogName(pr(), 'alrayyes/app', counting).endsWith(
@@ -85,7 +77,7 @@ describe('a pill that carries a pipeline', () => {
     const held = {
       badge: ci.badge,
       label: 'Waiting for workflow approval',
-      segments: [],
+      said: 'Waiting for workflow approval',
     };
     expect(linkedPillName(pr(), 'alrayyes/app', held)).toBe(
       'closes #12 Waiting for workflow approval, pull request, closes this issue',
@@ -404,17 +396,14 @@ describe('linkedDialogName', () => {
   const ci = {
     badge: {} as CiPillDraw,
     label: 'Running',
-    segments: [
-      { kind: 'passed' as const, n: 3 },
-      { kind: 'failed' as const, n: 1 },
-    ],
+    said: 'Running. 4 of 5 checks done, 1 failed',
   };
 
   test('leads with the relation, then the number, the draft word and the pipeline in words', () => {
     expect(
       linkedDialogName(pr({ number: 142, draft: true }), 'alrayyes/app', ci),
     ).toBe(
-      'Closed by: Pull request #142 draft Running 3 1: 3 passed, 1 failed',
+      'Closed by: Pull request #142 draft Running. 4 of 5 checks done, 1 failed',
     );
   });
 
