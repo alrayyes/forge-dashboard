@@ -112,3 +112,48 @@ func TestHoldUpstreamErrorShowsARealFailureAtOnce(t *testing.T) {
 
 	assert.False(t, ok)
 }
+
+func noResponse(fault Fault) Result {
+	return Result{
+		Health: ForgeHealth{Forge: holdForge, ErrorKind: ForgeErrorUnreachable},
+		Failed: &RequestFailure{Request: FailedRequestQuerying, Fault: fault},
+	}
+}
+
+func TestHoldUpstreamErrorHoldsOneTransientNoResponseFailure(t *testing.T) {
+	for _, fault := range []Fault{FaultTimeout, FaultReset, FaultResources} {
+		t.Run(string(fault), func(t *testing.T) {
+			earlier, goodAt := heldFixture()
+
+			held, ok := holdUpstreamError(noResponse(fault), true, false, earlier, goodAt, map[Forge]int{}, holdForge)
+
+			assert.True(t, ok)
+			assert.True(t, held.Health.Reachable)
+		})
+	}
+}
+
+func TestHoldUpstreamErrorShowsTheThirdNoResponseFailureInARow(t *testing.T) {
+	earlier, goodAt := heldFixture()
+	streaks := map[Forge]int{}
+
+	for range ForgeFailureThreshold - 1 {
+		_, ok := holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+		assert.True(t, ok)
+	}
+	_, ok := holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+
+	assert.False(t, ok)
+}
+
+func TestHoldUpstreamErrorShowsAFaultThatIsNotTransientAtOnce(t *testing.T) {
+	for _, fault := range []Fault{FaultDNS, FaultRefused, FaultTLS, ""} {
+		t.Run(string(fault), func(t *testing.T) {
+			earlier, goodAt := heldFixture()
+
+			_, ok := holdUpstreamError(noResponse(fault), true, false, earlier, goodAt, map[Forge]int{}, holdForge)
+
+			assert.False(t, ok)
+		})
+	}
+}
