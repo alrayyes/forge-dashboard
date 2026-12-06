@@ -1,11 +1,15 @@
 package dashboard
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // A delivery that closes, merges or reopens a pull request states whether the
 // forge lists it as open. That is remembered and compared with the next complete
-// read of its repository that began after it, as a push is, and shown nowhere:
-// the delivery still has the repository fetched. A closed or merged pull request
+// read of its repository that began after it, as a push is. The comparison
+// shows and changes nothing; the row is taken off or let back by the settle
+// path, which is separate, and the delivery still has the repository fetched. A closed or merged pull request
 // should be absent from the read, a reopened one present.
 
 // statesPullRequest reports whether f says a pull request is open or not.
@@ -26,18 +30,52 @@ func (a *Aggregator) reportState(f Fact) {
 	a.board, _ = apply(a.board, factArrived{fact: f, seq: a.currentSeq(), noteOnly: true}, time.Now())
 }
 
+// sameStateAs says whether f and o state the same of one pull request: open, or
+// not open. A close and a merge both say it is no longer listed.
+func (f Fact) sameStateAs(o Fact) bool {
+	return f.Kind == FactPullRequestReopened == (o.Kind == FactPullRequestReopened)
+}
+
+// isPullRequest says whether f and o are about the same pull request.
+func (f Fact) isPullRequest(o Fact) bool {
+	return o.statesPullRequest() && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
+}
+
+// Forges deliver at least once, so a state that was compared may arrive again.
+// The state compared last for each pull request is kept for a day, and an
+// arrival that says the same is dropped. The limit: these facts carry no time,
+// so the order of deliveries can't be told. The newest arrival is taken as the
+// newest state, and a copy of an older state arriving after a newer one was
+// compared is compared as new.
+
+// rememberComparedState keeps p, the newest per pull request, and forgets what
+// has expired.
+func (b *board) rememberComparedState(p pendingFact, at time.Time) {
+	kept := slices.DeleteFunc(slices.Clone(b.comparedStates), func(o pendingFact) bool {
+		return at.Sub(o.at) >= pendingLife || p.fact.isPullRequest(o.fact)
+	})
+	if len(kept) >= maxComparedFacts {
+		kept = kept[len(kept)-maxComparedFacts+1:]
+	}
+	b.comparedStates = slices.Concat(kept, []pendingFact{p})
+}
+
+// alreadyComparedState says whether f states what was compared last for its
+// pull request.
+func (b *board) alreadyComparedState(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedStates, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && f.isPullRequest(o.fact) && f.sameStateAs(o.fact)
+	})
+}
+
 // notePullRequestState remembers c, one per pull request: the newest arrival
-// wins.
+// wins. A state already compared is not remembered again.
 func (b *board) notePullRequestState(c factArrived, at time.Time) {
 	f := c.fact
-	if !f.statesPullRequest() {
+	if !f.statesPullRequest() || b.alreadyComparedState(f, at) {
 		return
 	}
-	b.keepPending(c, at, func(p pendingFact) bool {
-		o := p.fact
-
-		return o.statesPullRequest() && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
-	})
+	b.keepPending(c, at, func(p pendingFact) bool { return f.isPullRequest(p.fact) })
 }
 
 // compareState sets the stated state against whether a read lists the pull

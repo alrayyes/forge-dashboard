@@ -329,12 +329,15 @@ branch are compared with its row and don't count towards this, and a push that
 names no commit is never compared, so it never marks. Until then a push shows
 nothing. A push to a base branch never does.
 
-A delivery that closes, merges or reopens a pull request changes nothing on the
-board by itself. The dashboard remembers it and, once the next complete read of
-the repository has finished, compares the two: a closed or merged pull request
-should be missing from the read, a reopened one listed. Every agreement and
-difference is counted, so a forge that reports state late shows up before
-anything depends on it.
+A delivery that closes, merges or reopens a pull request is also remembered and,
+once the next complete read of the repository has finished, compared with it: a
+closed or merged pull request should be missing from the read, a reopened one
+listed. Every agreement and difference is counted, so a forge that reports state
+late shows up before anything depends on it. That comparison shows and changes
+nothing. Taking the pull request off the board, and putting it back, is the
+hold described further down for a `closed` delivery, which works on its own. A
+delivery already compared is not counted again when the forge sends it a second
+time.
 
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
