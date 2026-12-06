@@ -104,6 +104,20 @@ const suppressed: Record<string, string> = {
   'lib/data/ignored-named.ts': `// biome-ignore lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n`,
   'lib/data/ignored-all-named.ts': `// biome-ignore-all lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n`,
   'lib/data/ignored-start-named.ts': `// biome-ignore-start lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n// biome-ignore-end lint/plugin/import-layers\n`,
+  // A value in brackets after the category still names it.
+  'lib/data/ignored-value.ts': `// biome-ignore lint/plugin(x): probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-lint-value.ts': `// biome-ignore lint(x): probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-value.ts': `// biome-ignore-all lint/plugin(x): probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-lint-value.ts': `// biome-ignore-all lint(x): probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-start-value.ts': `// biome-ignore-start lint/plugin(x): probe\nexport { alpha } from '${feature}';\n// biome-ignore-end lint/plugin(x)\n`,
+  'lib/data/IgnoredValue.svelte': script(
+    'lang="ts"',
+    `// biome-ignore lint/plugin(x): probe\n  import "${feature}";`,
+  ),
+  'lib/data/IgnoredLintValue.svelte': script(
+    'lang="ts"',
+    `// biome-ignore-all lint(x): probe\n  import "${feature}";`,
+  ),
   'lib/data/IgnoredNamed.svelte': script(
     'lang="ts"',
     `// biome-ignore lint/plugin/import-layers: probe\n  import "${feature}";`,
