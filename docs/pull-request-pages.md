@@ -13,8 +13,12 @@ number and a word, as in "1 check failed". Escape closes it and leaves focus on
 the pill; moving the pointer off or tabbing away closes it too, and the pointer
 can move onto it without it closing. It names no checks, because the list
 doesn't fetch their names: the pipeline dialog the pill opens has the full list,
-and the popover only repeats and summarises. It is hidden from a screen reader,
-since the pill's own name already says the state and the count. It draws only
+and the popover only repeats and summarises. It is hidden from a screen
+reader: the pill's own name already carries the summary line ("13 of 44 checks
+done, 3 failed"), and the per-state lines are in the pipeline dialog. It does
+not repeat the pill's "earlier answer" and "reading again" notes; those stay in
+the name. When the dialog it opened closes by Escape and focus returns to the
+pill, the popover opens again under the keyboard focus ring. It draws only
 while open, hangs outside the row so nothing moves, and shifts or flips to stay
 on the screen. A pill with a single line that would say what the summary says
 (a plain pass) has no popover. On a touch screen a tap anywhere on the pill
