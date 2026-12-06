@@ -88,9 +88,6 @@ func TestAggregator_AReplyCutOffAfterItsHeadersIsHeldBelowTheThreshold(t *testin
 	t.Parallel()
 
 	for name, build := range clientsByName() {
-		if name == "Forgejo" {
-			continue
-		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -133,4 +130,62 @@ func TestAggregator_AWholeBodyThatIsNotJSONIsShownAtOnce(t *testing.T) {
 			assert.False(t, shownHealth(t, a, src.Forge()).Reachable)
 		})
 	}
+}
+
+// serverAnswering sends status and a body cut off after its headers.
+func serverAnswering(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", "1000")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv
+}
+
+func forgejoSource(url string) dashboard.Source {
+	return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token", ""), dashboard.DefaultMaxConcurrency)
+}
+
+// A refusal keeps its own kind when its body is cut off too: only a reply that
+// was going to succeed is a lost connection.
+func TestForgejoFetch_ARefusalWithACutOffBodyKeepsItsKind(t *testing.T) {
+	t.Parallel()
+
+	for status, kind := range map[int]dashboard.ForgeErrorKind{
+		http.StatusUnauthorized: dashboard.ForgeErrorUnauthorized,
+		http.StatusNotFound:     dashboard.ForgeErrorNotFound,
+	} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
+
+			res := forgejoSource(serverAnswering(t, status, `{"mess`).URL).Fetch(t.Context())
+
+			assert.Equal(t, kind, res.Health.ErrorKind)
+		})
+	}
+}
+
+// A real response carries no fault of the connection: only a request that got
+// none does.
+func TestForgejoFetch_AnErrorStatusWithACutOffBodyHasNoFault(t *testing.T) {
+	t.Parallel()
+
+	res := forgejoSource(serverAnswering(t, http.StatusServiceUnavailable, `{"mess`).URL).Fetch(t.Context())
+
+	require.NotNil(t, res.Failed)
+	assert.Empty(t, res.Failed.Fault)
+}
+
+// A whole body that is not JSON is unknown, not a lost connection.
+func TestForgejoFetch_AWholeBodyThatIsNotJSONIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	res := forgejoSource(wholeNotJSONServer(t).URL).Fetch(t.Context())
+
+	assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
 }

@@ -626,7 +626,14 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 	statusCode := 0
 	upstreamStatus := 0
 	var rateLimit *dashboard.RateLimit
-	if resp != nil {
+	// A reply cut off or timed out while it was read arrives with a response
+	// but no complete one, so it is no-response like a reset connection, held
+	// and retried like one (#4977). The SDK flattens the read error of an
+	// error status to text, so only a successful status reaches here with a
+	// fault to read.
+	fault := dashboard.FaultOf(err)
+	cutOff := resp != nil && fault != ""
+	if resp != nil && !cutOff {
 		if retryAfter := resp.Header.Get("Retry-After"); retryAfter != "" {
 			msg += fmt.Sprintf(" (retry after %ss)", retryAfter)
 		}
@@ -649,10 +656,6 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 	wrapped := fmt.Errorf("forgejo: %s %s: %w", method, path, reason)
 
 	// Read from err as the SDK returned it, which is before it became text.
-	var fault dashboard.Fault
-	if resp == nil {
-		fault = dashboard.FaultOf(err)
-	}
 
 	return &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, Fault: fault}, statusCode
 }
