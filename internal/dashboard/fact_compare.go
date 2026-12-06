@@ -16,8 +16,8 @@ import (
 const pendingLife = 24 * time.Hour
 
 // maxPendingFacts bounds what is remembered of each class, pushes, releases,
-// advisory alerts, branch rules and conversation facts (reviews and comments) apiece, so a burst of one never
-// evicts another. A fact beyond it takes the place of the oldest of its class.
+// advisory alerts, branch rules, pull request states and conversation facts
+// (reviews and comments) apiece, so a burst of one never evicts another. A fact beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
@@ -25,6 +25,8 @@ func pendingClass(kind FactKind) FactKind {
 	switch kind {
 	case FactPush, FactRelease, FactAdvisory, FactBranchRule:
 		return kind
+	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
+		return FactPullRequestChanged
 	default:
 		return FactComment
 	}
@@ -163,6 +165,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 			b.rememberComparedAlert(p, at)
 		case p.fact.Kind == FactBranchRule && len(compared) > 0:
 			b.rememberComparedRule(p, at)
+		case p.fact.statesPullRequest():
+			b.rememberComparedState(p, at)
 		}
 
 		return true
@@ -184,6 +188,8 @@ func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison
 		return p.compareAdvisory(mains)
 	case FactBranchRule:
 		return p.compareRule(prs)
+	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
+		return p.compareState(prs)
 	default:
 		return p.compareConversation(prs)
 	}

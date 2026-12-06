@@ -58,9 +58,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 		}
 	}
 	for _, f := range c.Facts {
-		if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
-			a.Report(f)
-		}
+		a.reportDelivered(f)
 	}
 	if len(c.Facts) == 0 {
 		return false
@@ -74,6 +72,17 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	listed := slices.ContainsFunc(a.snap.Repos, func(r Repo) bool { return r.Forge == c.Forge && r.FullName == c.Repo })
 
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
+}
+
+// reportDelivered gives the board the fact f of a delivery, the way its kind is
+// handled: applied once proven, or only remembered to be compared with a read.
+func (a *Aggregator) reportDelivered(f Fact) {
+	if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
+		a.Report(f)
+	}
+	if f.statesPullRequest() {
+		a.reportState(f)
+	}
 }
 
 // moves reports whether f, part of c, can change a row of a repository the

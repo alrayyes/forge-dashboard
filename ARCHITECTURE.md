@@ -168,6 +168,15 @@ One Go binary serves all of it. `web/` builds to static files that
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
   to a base branch marks nothing: no row holds a base commit to compare it with.
+  A delivery that closes, merges or reopens a pull request is also kept the same
+  way (`internal/dashboard/fact_pull_request_state.go`): the next complete read
+  that began after it is compared, with a closed or merged pull request expected
+  to be missing from that read and a reopened one expected to be listed. The
+  comparison shows and changes nothing. Taking the row off the board, and
+  holding it off until a read stops listing it, is the separate settle path
+  (`settleFromDelivery`). A state already compared is remembered, so a delivery
+  sent twice is counted once; the facts carry no time, so the newest arrival is
+  taken as the newest state.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past
