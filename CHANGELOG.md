@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.6.0](https://github.com/alrayyes/forge-dashboard/compare/v14.5.0...v14.6.0) (2026-12-06)
+
+
+### Features
+
+* **api:** carry a repository's visibility on Repo ([#6006](https://github.com/alrayyes/forge-dashboard/issues/6006)) ([8a9be00](https://github.com/alrayyes/forge-dashboard/commit/8a9be0058df7afe8b68392f6b2d80f2fda637957))
+
 ## [14.5.0](https://github.com/alrayyes/forge-dashboard/compare/v14.4.1...v14.5.0) (2026-12-05)
 
 
