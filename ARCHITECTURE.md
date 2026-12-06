@@ -262,8 +262,10 @@ One Go binary serves all of it. `web/` builds to static files that
   A label added to or removed from a pull request or an issue is kept and
   compared the same way (`internal/dashboard/fact_labels.go`). The delivery
   states the whole set the subject carries after the change, and the next
-  complete read that began after it should list the row with that set (case
-  and order ignored). Pull requests and issues each have their own pending
+  complete read that began after it should list the row with that set (order
+  and duplicates ignored). Forgejo's clear-all delivery states the empty set,
+  since its body can still list the cleared labels. Pull requests and issues
+  each have their own pending
   class and record of what was compared. Two statements of one subject at the
   same time that differ are remembered unseen, since neither can be told to be
   the newer one. Nothing shows the set. GitHub reads at most 20 labels of a row,
