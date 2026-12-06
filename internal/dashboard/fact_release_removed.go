@@ -81,34 +81,51 @@ func (b *board) doubtPending(i int, seq uint64) {
 	b.pending[i].seq = max(b.pending[i].seq, seq)
 }
 
-// meetsRemoval settles the publish f against a removal of the same tag still
+// meetsRemoval settles the publish c against a removal of the same tag still
 // waiting for a read. A publish of a later release than the removed one leaves
-// the removal saying nothing of it, so the removal is forgotten. Otherwise the
-// two can't be put in order, so neither is compared, and it says whether the
-// publish is one of them.
-func (b *board) meetsRemoval(c factArrived) (ambiguous bool) {
+// the removal saying nothing of it, so the removal is forgotten. At the same
+// time it is the removed release itself, published before it was deleted, so
+// the publish is dropped and the removal stands. A publish of an older release
+// can't be put in order against the removal, so neither is compared: it says
+// so, and takes the later of the two sequence numbers, as the removal does.
+func (b *board) meetsRemoval(c *factArrived) (drop, ambiguous bool) {
 	i := b.pendingRemoval(c.fact)
 	if i < 0 {
-		return false
+		return false, false
 	}
 	o := b.pending[i]
-	if c.fact.At > o.fact.At {
+	switch {
+	case c.fact.At > o.fact.At:
 		b.forgetPending(i)
 
-		return false
+		return false, false
+	case c.fact.At == o.fact.At:
+		return true, false
 	}
 	b.doubtPending(i, c.seq)
+	c.seq = max(c.seq, o.seq)
 
-	return true
+	return false, true
+}
+
+// wasLatest says whether the board shows f's tag as the latest release of its
+// repository. A release that wasn't the latest, or whose repository has no
+// latest on the board, can't have been the one a read names, so its deletion
+// would agree with any read and proves nothing.
+func (b *board) wasLatest(f Fact) bool {
+	return slices.ContainsFunc(b.snap.MainBranches, func(m MainBranch) bool {
+		return m.Forge == f.Forge && m.FullName == f.Repo && m.LatestRelease != nil && m.LatestRelease.Tag == f.Tag
+	})
 }
 
 // noteReleaseRemoved remembers the removal of a release that states its tag
-// and when it was published, once per tag. A copy of it, or a removal of an
-// older release, is dropped; a removal that can't be put in order against a
-// publish of the same tag is forgotten unseen, together with it.
+// and when it was published, once per tag, if the board shows that release as
+// the latest. A copy of it, or a removal of an older release, is dropped. A
+// publish of the same release is dropped for it; one that can't be put in
+// order is forgotten unseen, together with it.
 func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 	f := c.fact
-	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 {
+	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 || !b.wasLatest(f) {
 		return
 	}
 	if b.alreadyComparedRemoval(f, at) || b.publishedSince(f, at) {
@@ -121,12 +138,16 @@ func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 	ambiguous := false
 	if i := b.pendingPublish(f); i >= 0 {
 		o := b.pending[i]
-		if o.fact.At > f.At {
+		switch {
+		case o.fact.At > f.At:
 			return
+		case o.fact.At == f.At:
+			b.forgetPending(i)
+		default:
+			b.doubtPending(i, c.seq)
+			c.seq = max(c.seq, o.seq)
+			ambiguous = true
 		}
-		b.doubtPending(i, c.seq)
-		c.seq = max(c.seq, o.seq)
-		ambiguous = true
 	}
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous

@@ -67,12 +67,18 @@ One Go binary serves all of it. `web/` builds to static files that
   tag and the time its release was published, since a deletion carries none of
   its own. It is a fact kind of its own, `releaseRemoved`, with its own count,
   and is compared with the same read: the latest release must no longer be
-  that tag (`internal/dashboard/fact_release_removed.go`). One removal per tag
+  that tag (`internal/dashboard/fact_release_removed.go`). It is remembered
+  only if the board showed that tag as the repository's latest release when
+  the delivery arrived: the deletion of any other release agrees with every
+  read, so counting it would inflate the evidence. One removal per tag
   is remembered, and the one compared last per tag is kept a day against a
   second delivery. A removal and a publish of the same tag are ordered by the
   release's time: the later release is the one the tag names now, so a
-  removal of an older release is dropped, and a pair at the same time (or with
-  a publish that has none) can't be ordered, so neither is compared. A
+  removal of an older release is dropped. At the same time they are one
+  release, published and then deleted, so the removal stands and the publish
+  is dropped. A removal of a newer release than the publish, or a publish
+  with no time, can't be ordered, so neither is compared and both wait for a
+  read that began after both. A
   removal of a tag whose release states no publish time states nothing, and a
   read with no latest release says nothing to compare. A tag made again
   after its release was deleted shows as a counted difference, not a fault.

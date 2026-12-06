@@ -157,13 +157,6 @@ nothing, because nothing on the board can have changed:
 - a Forgejo release.
 
 Any other delivery about a repository that isn't on the board yet refreshes it.
-A release GitHub says was deleted, after being published as a full one, is
-compared with the next read of its repository: the latest release must no
-longer carry that tag. It only adds to the record of how often a delivery and
-a read agree, and the row still comes from the read. A deleted draft or
-pre-release says nothing, as neither was ever the latest, and a tag made again
-afterwards counts as a difference.
-
 A delivery for a Dependabot alert, a branch rule or a held run first drops the
 answer the dashboard had cached for it, so the refresh reads it again.
 
@@ -345,6 +338,15 @@ nothing. Taking the pull request off the board, and putting it back, is the
 hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
+
+A release GitHub says was deleted is compared the same way, after it fetches
+the repository's default branch row like any release. Only the deletion of a
+release that was published as a full one and that the dashboard showed as the
+repository's latest counts: the next read must name another release. A deleted
+draft or pre-release, or an older release while a newer one is the latest,
+agrees with any read, so it is not compared. A tag made again afterwards counts
+as a difference. The comparison only adds to the record of how often a delivery
+and a read agree, and the row still comes from the read.
 
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the

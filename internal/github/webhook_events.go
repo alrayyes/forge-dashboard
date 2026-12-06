@@ -89,7 +89,7 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "release", Actions: []string{"deleted"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRelease, dashboard.FactReleaseRemoved},
-		Reason: "A draft or pre-release fetches nothing unless a row shows its tag: it is never the latest release.",
+		Reason: "Fetches the default branch row. A deleted full release is compared with the next read, and counts only if it was the latest on the board; a draft or pre-release states nothing.",
 	},
 	{
 		Event: "dependabot_alert",

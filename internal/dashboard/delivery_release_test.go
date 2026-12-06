@@ -57,6 +57,7 @@ func TestAggregator_Delivered_CountsARemovedReleaseAgainstTheNextRead(t *testing
 			t.Parallel()
 			src := shownRepoSource()
 			agg := dashboard.NewAggregator([]dashboard.Source{src})
+			src.result.MainBranches[0].LatestRelease = &dashboard.MainBranchRelease{Tag: "v2"}
 			agg.Refresh(t.Context())
 
 			gone := dashboard.Fact{Kind: dashboard.FactReleaseRemoved, Forge: dashboard.ForgeGitHub, Repo: "o/r", Tag: "v2", At: 1796119200}
@@ -85,4 +86,20 @@ func TestAggregator_Delivered_DoesNotCountAnotherForgesRemovedRelease(t *testing
 
 	assert.Zero(t, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactReleaseRemoved))
 	assert.Zero(t, agg.FactComparisons(dashboard.ForgeForgejo, dashboard.FactReleaseRemoved))
+}
+
+// Deleting a release that isn't the latest agrees with any read, so it counts
+// as nothing: an old tag, while the board shows another as the latest.
+func TestAggregator_Delivered_DoesNotCountTheRemovalOfAReleaseThatWasNotTheLatest(t *testing.T) {
+	t.Parallel()
+	src := shownRepoSource()
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	src.result.MainBranches[0].LatestRelease = &dashboard.MainBranchRelease{Tag: "v3"}
+	agg.Refresh(t.Context())
+
+	gone := dashboard.Fact{Kind: dashboard.FactReleaseRemoved, Forge: dashboard.ForgeGitHub, Repo: "o/r", Tag: "v1", At: 1796019200}
+	agg.Delivered(dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main", Facts: []dashboard.Fact{gone}})
+	agg.Refresh(t.Context())
+
+	assert.Zero(t, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactReleaseRemoved))
 }

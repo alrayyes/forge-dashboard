@@ -68,9 +68,11 @@ func (b *board) noteRelease(c factArrived, at time.Time) {
 			c.fact.Tag = max(f.Tag, o.fact.Tag)
 		}
 	}
-	if b.meetsRemoval(c) {
-		ambiguous = true
+	drop, doubt := b.meetsRemoval(&c)
+	if drop {
+		return
 	}
+	ambiguous = ambiguous || doubt
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
 }
