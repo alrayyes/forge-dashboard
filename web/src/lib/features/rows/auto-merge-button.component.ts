@@ -68,14 +68,22 @@ test('is a secondary button in the action bar, ahead of what the board builds', 
   expect(button().dataset.focusSlot).toBe('cancel-auto-merge');
 });
 
-test('off: says Auto-merge and is not pressed, with no check', () => {
+/** The button's name: its text without the mark, which the name skips. */
+function nameOf(button: HTMLElement) {
+  const copy = button.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+    hidden.remove();
+  return copy.textContent;
+}
+
+test('off: says Auto-merge and is not pressed, with an empty mark', () => {
   const { draw, button } = setup();
 
   draw(row(1, { autoMerge: toggle() }));
 
-  expect(button().textContent?.trim()).toBe('Auto-merge');
+  expect(nameOf(button())).toBe('Auto-merge');
   expect(button().getAttribute('aria-pressed')).toBe('false');
-  expect(button().querySelector('.row-action-check')).toBeNull();
+  expect(button().querySelector('.row-action-mark')?.textContent).toBe('');
   expect(button().getAttribute('aria-label')).toBeNull();
 });
 
@@ -84,18 +92,61 @@ test('on: says the same, is pressed and shows a check the screen reader skips', 
 
   draw(row(1, { autoMerge: toggle({ on: true }) }));
 
-  const check = button().querySelector('.row-action-check');
-  expect(check?.textContent).toBe('✓');
-  expect(check?.getAttribute('aria-hidden')).toBe('true');
-  expect(button().textContent?.replace('✓', '').trim()).toBe('Auto-merge');
+  const mark = button().querySelector('.row-action-mark');
+  expect(mark?.textContent).toBe('✓');
+  expect(mark?.getAttribute('aria-hidden')).toBe('true');
+  expect(nameOf(button())).toBe('Auto-merge');
   expect(button().getAttribute('aria-pressed')).toBe('true');
   // On or off, it takes the same room, so a row never changes height.
   expect(button().classList.contains('row-action-enable')).toBe(true);
 });
 
+test('the mark has its slot off, on and busy, so the width is the same', async () => {
+  const { draw, button } = setup();
+  const slots: (number | null)[] = [];
+  const count = () =>
+    slots.push(button().querySelectorAll('.row-action-mark').length);
+
+  draw(row(1, { autoMerge: toggle() }));
+  count();
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
+  count();
+  draw(row(1, { autoMerge: toggle({ busy: true }) }));
+  count();
+
+  expect(slots).toEqual([1, 1, 1]);
+});
+
+test('busy shows a spinner in the mark, the name stays and a screen reader skips it', () => {
+  const { draw, button } = setup();
+
+  draw(row(1, { autoMerge: toggle({ busy: true }) }));
+
+  const mark = button().querySelector('.row-action-mark');
+  expect(mark?.getAttribute('aria-hidden')).toBe('true');
+  expect(mark?.querySelector('.row-action-spinner')).not.toBeNull();
+  expect(button().dataset.busy).toBe('true');
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+  expect(nameOf(button())).toBe('Auto-merge');
+});
+
+test('a spinner shows once pressed and goes when the row is drawn again', async () => {
+  const { draw, button } = setup();
+  draw(row(1, { autoMerge: toggle() }));
+  expect(button().querySelector('.row-action-spinner')).toBeNull();
+
+  button().click();
+  await tick();
+  expect(button().querySelector('.row-action-spinner')).not.toBeNull();
+
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
+  expect(button().querySelector('.row-action-spinner')).toBeNull();
+  expect(button().dataset.busy).toBeUndefined();
+});
+
 test('the label is the same on and off, and while a press is out', async () => {
   const { draw, button } = setup();
-  const name = () => button().textContent?.replace('✓', '').trim();
+  const name = () => nameOf(button());
 
   draw(row(1, { autoMerge: toggle() }));
   const off = name();

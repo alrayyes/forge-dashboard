@@ -1336,12 +1336,11 @@ section.board {
     }
     /* #5064: a chip with a detail ("Still waiting, Over 2 min", 173px) is
        wider than the 288px slot leaves beside the CI pill, and would wrap to
-       a line of its own. The button is 119px in a 148px track, so it sits at
+       a line of its own. The toggle is 90px in a 148px track, so it sits at
        the track's end and the chip's slot reaches over the spare width. */
     .row:not(.issue-row)
       .status-cell-armed:has(> .wait-slot:not(:empty)):has(
-        > .row-action-bar
-          > .row-action-enable:only-child:not([aria-pressed="true"])
+        > .row-action-bar > .row-action-enable:only-child
       ) {
       > .wait-slot {
         grid-column: 1 / 4;
@@ -2946,9 +2945,48 @@ select.col-filter {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   border-color: var(--accent);
 }
-.row-action-check {
-  margin-inline-end: 0.3em;
+/* The mark's slot is there off, on and busy, so the toggle is the same width in
+   each and the action column does not move (#5886). */
+.row-action-mark {
+  display: inline-block;
+  inline-size: 0.85em;
+  margin-inline-end: 0.15em;
+  text-align: center;
   font-weight: 700;
+}
+/* The mark takes about 11.5px beside the label, so the left padding is 6px
+   shorter than a button's: the toggle is about 85px wide in every state, and a
+   second button beside it in the 148px track still fits on one line. */
+.row-action.row-action-toggle {
+  padding-inline-start: 5px;
+}
+/* While a request is out the toggle says so, as the old "Enabling…" did: a ring
+   in the mark's slot and a progress cursor. It is not dimmed, which would take
+   the text under the 4.5:1 contrast, and aria-disabled keeps it in the tab
+   order, so a keyboard user is not dropped. */
+.row-action-toggle[aria-disabled="true"] {
+  cursor: progress;
+}
+.row-action-spinner {
+  display: inline-block;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: row-action-spin 0.8s linear infinite;
+}
+@keyframes row-action-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-action-spinner {
+    animation: none;
+  }
 }
 /* Cancel is a 44px target and Merge's button is 30px. On a table row the
    target reaches into the row's padding, so an armed row is as tall as one

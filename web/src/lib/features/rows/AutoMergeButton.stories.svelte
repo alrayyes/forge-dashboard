@@ -6,8 +6,8 @@
     type AutoMergeOffer,
   } from "./AutoMergeButton.svelte";
 
-  // The row's auto-merge toggle (#5886): one name, pressed or not. Off, on, and
-  // on while the cancel request is out.
+  // The row's auto-merge toggle (#5886): one name, pressed or not. Off, on, off
+  // while the enable request is out, and on while the cancel request is out.
   const { Story } = defineMeta({
     title: "Rows/AutoMergeButton",
     component: AutoMergeButton,
@@ -37,13 +37,33 @@
     await expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual([
       "false",
       "true",
+      "false",
       "true",
     ]);
-    // The name never changes with the state.
+    // The name never changes with the state: the mark is hidden from it.
     await expect(
-      buttons.map((b) => b.textContent?.replace(/✓/, "").trim()),
-    ).toEqual(["Auto-merge", "Auto-merge", "Auto-merge"]);
-    await expect(buttons[2].getAttribute("aria-disabled")).toBe("true");
+      buttons.map((b) => {
+        const copy = b.cloneNode(true) as HTMLElement;
+        for (const hidden of copy.querySelectorAll("[aria-hidden]"))
+          hidden.remove();
+        return copy.textContent;
+      }),
+    ).toEqual(["Auto-merge", "Auto-merge", "Auto-merge", "Auto-merge"]);
+    // A request out shows a spinner in the mark, still focusable.
+    await expect(
+      buttons.map((b) => b.querySelector(".row-action-spinner") !== null),
+    ).toEqual([false, false, true, true]);
+    await expect(buttons.map((b) => b.getAttribute("aria-disabled"))).toEqual([
+      null,
+      null,
+      "true",
+      "true",
+    ]);
+    // The same width in every state, so the action column keeps its right edge.
+    const widths = buttons.map((b) =>
+      Math.round(b.getBoundingClientRect().width),
+    );
+    await expect(new Set(widths).size).toBe(1);
     const { violations } = await axe.run(el);
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
@@ -53,14 +73,15 @@
   <div style="display: flex; gap: 12px">
     <AutoMergeButton offer={offer()} />
     <AutoMergeButton offer={offer({ on: true })} />
+    <AutoMergeButton offer={offer({ busy: true })} />
     <AutoMergeButton offer={offer({ on: true, busy: true })} />
   </div>
 {/snippet}
 
-<!-- Off, on, and on with the cancel request out. -->
+<!-- Off, on, off with the enable request out, and on with the cancel request out. -->
 <Story
   asChild
-  name="Off, on and busy, light"
+  name="Off, on, enabling and cancelling, light"
   beforeEach={() => theme("light")}
   play={async ({ canvasElement }) => expectStates(canvasElement)}
 >
@@ -69,7 +90,7 @@
 
 <Story
   asChild
-  name="Off, on and busy, dark"
+  name="Off, on, enabling and cancelling, dark"
   beforeEach={() => theme("dark")}
   play={async ({ canvasElement }) => expectStates(canvasElement)}
 >

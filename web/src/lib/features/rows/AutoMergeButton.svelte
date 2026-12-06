@@ -35,9 +35,12 @@ own Enable and Cancel.
 
 <!-- The slot is how the board has focus follow a request into the wait chip and
      back (#3279). It is the control's own, not one the board lent it, so a draw
-     leaves it. The toggle has the same width on or off, so the class that lays a
-     waiting row out around the button stays, and the row never changes height. No whitespace in the label, which is the button's name.
-     Prettier would add some. -->
+     leaves it. The mark's slot is there in every state, so the toggle is as wide
+     off, on or busy, and the class that lays a waiting row out around the button
+     stays. The mark is a check when on and a spinner while a request is out,
+     both hidden from the name, and a polite line from the board (the feedback
+     line) tells a screen reader what is pending. No whitespace in the label,
+     which is the button's name. Prettier would add some. -->
 <!-- prettier-ignore -->
 <button
   type="button"
@@ -46,7 +49,10 @@ own Enable and Cancel.
   data-own-focus-slot
   aria-pressed={offer.on}
   aria-disabled={busy ? "true" : undefined}
+  data-busy={busy ? "true" : undefined}
   title={offer.title}
   onclick={(event) => press(event.currentTarget)}
-  >{#if offer.on}<span class="row-action-check" aria-hidden="true">✓</span>{/if}Auto-merge</button
+  ><span class="row-action-mark" aria-hidden="true"
+    >{#if busy}<span class="row-action-spinner"></span>{:else if offer.on}✓{/if}</span
+  >Auto-merge</button
 >
