@@ -11,7 +11,7 @@ import (
 // may date its snapshot before the one it was applied to. A writer takes its
 // time before it takes the lock, and another can stamp a later one in between;
 // a clock that steps back does the same.
-func TestApply_NoChangeDatesTheSnapshotBeforeTheOneItWasAppliedTo(t *testing.T) {
+func TestApply_AWriterGivenAnEarlierTimeKeepsThePreviousGeneratedAt(t *testing.T) {
 	t.Parallel()
 	changes := map[string]change{
 		"full read":       fullRead{seq: 5, forges: []forgeRead{readOfAll()}},
@@ -29,7 +29,7 @@ func TestApply_NoChangeDatesTheSnapshotBeforeTheOneItWasAppliedTo(t *testing.T) 
 
 			after, _ := apply(b, c, applyNow)
 
-			assert.False(t, after.snap.GeneratedAt.Before(newest), "dated %s, before %s", after.snap.GeneratedAt, newest)
+			assert.Equal(t, newest, after.snap.GeneratedAt)
 		})
 	}
 }
@@ -50,4 +50,19 @@ func TestApply_AChangeLaterThanTheSnapshotDatesItsOwn(t *testing.T) {
 	after, _ := apply(applyBoard(), fullRead{seq: 5, forges: []forgeRead{readOfAll()}}, applyNow)
 
 	assert.Equal(t, applyNow, after.snap.GeneratedAt)
+}
+
+// After a forward jump of the clock, every later change carries the pinned time
+// until the clock passes it. Nothing is dropped; the stamp just holds.
+func TestApply_TheStampHoldsAfterAClockJumpUntilTheClockCatchesUp(t *testing.T) {
+	t.Parallel()
+	jumped := applyNow.Add(time.Hour)
+	b := applyBoard()
+	b.snap.GeneratedAt = jumped
+	read := fullRead{seq: 5, forges: []forgeRead{readOfAll()}}
+
+	held, _ := apply(b, read, applyNow.Add(time.Minute))
+	caughtUp, _ := apply(held, read, jumped.Add(time.Second))
+
+	assert.Equal(t, []time.Time{jumped, jumped.Add(time.Second)}, []time.Time{held.snap.GeneratedAt, caughtUp.snap.GeneratedAt})
 }
