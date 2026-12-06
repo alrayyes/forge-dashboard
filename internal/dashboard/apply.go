@@ -94,6 +94,10 @@ type board struct {
 	comparedStates, comparedIssueStates []pendingFact
 	// comparedComments is the newest comment compared with each issue.
 	comparedComments []pendingFact
+	// comparedPullRequestTitles is the title compared last for each pull request,
+	// and comparedIssueTitles the same for each issue, so neither bounds the
+	// other.
+	comparedPullRequestTitles, comparedIssueTitles []pendingFact
 	// rechecking is the pull requests a trusted fact made doubtful, keyed by
 	// pullRequestKey, until a later read replaces them. A check, a push to a
 	// pull request's head branch and a review that states a verdict set it,

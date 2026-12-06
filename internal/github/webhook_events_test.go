@@ -71,6 +71,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
+		pullTitled   = "translated pullRequestChanged,pullRequestTitle"
+		issueTitled  = "translated issueChanged,issueTitle"
 		changed      = "translated pullRequestChanged"
 		closed       = "translated pullRequestClosed,pullRequestMerged"
 		reopened     = "translated pullRequestReopened"
@@ -100,7 +102,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request.converted_to_draft":       changed,
 		"pull_request.demilestoned":             changed,
 		"pull_request.dequeued":                 changed,
-		"pull_request.edited":                   changed,
+		"pull_request.edited":                   pullTitled,
 		"pull_request.enqueued":                 changed,
 		"pull_request.labeled":                  labelled,
 		"pull_request.locked":                   changed,
@@ -133,7 +135,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.closed":                         issueClosed,
 		"issues.deleted":                        issueClosed,
 		"issues.demilestoned":                   issue,
-		"issues.edited":                         issue,
+		"issues.edited":                         issueTitled,
 		"issues.field_added":                    issue,
 		"issues.field_removed":                  issue,
 		"issues.labeled":                        issueLabels,

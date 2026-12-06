@@ -61,14 +61,20 @@ type webhookBody struct {
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
+		Title     string         `json:"title"`
 		Labels    *webhookLabels `json:"labels"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
 		Number    int            `json:"number"`
+		Title     string         `json:"title"`
 		Labels    *webhookLabels `json:"labels"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
+	// Changes names what an edit changed, and holds the old value of each.
+	Changes struct {
+		Title *struct{} `json:"title"`
+	} `json:"changes"`
 	// Comment, Review and Thread are the keys of a delivery about a comment, a
 	// review or a thread, which may name the same pull request or issue.
 	Comment, Review, Thread json.RawMessage
@@ -238,30 +244,56 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return p.addConversation(c)
 	}
-	var kind, labelled dashboard.FactKind
+	var kind dashboard.FactKind
 	var number int
-	var labels *webhookLabels
-	var updated string
+	var s subjectStates
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
 		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
-		labelled, labels, updated = dashboard.FactPullRequestLabels, p.PullRequest.Labels, p.PullRequest.UpdatedAt
+		s = subjectStates{
+			titled: dashboard.FactPullRequestTitle, title: p.PullRequest.Title,
+			labelled: dashboard.FactPullRequestLabels, labels: p.PullRequest.Labels, updated: p.PullRequest.UpdatedAt,
+		}
 	case p.Issue != nil && p.Issue.Number > 0:
 		number, kind = p.Issue.Number, issueKind(p.Action)
-		labelled, labels, updated = dashboard.FactIssueLabels, p.Issue.Labels, p.Issue.UpdatedAt
+		s = subjectStates{
+			titled: dashboard.FactIssueTitle, title: p.Issue.Title,
+			labelled: dashboard.FactIssueLabels, labels: p.Issue.Labels, updated: p.Issue.UpdatedAt,
+		}
 	}
 	if kind == "" {
 		return false
 	}
 	addNumbered(c, kind, number)
-	// A label added or removed states the subject's labels now, and when.
-	if at := unixOf(updated); (p.Action == "labeled" || p.Action == "unlabeled") && labels != nil && at != 0 {
-		addNumbered(c, labelled, number)
-		last := &c.Facts[len(c.Facts)-1]
-		last.Labels, last.At = labels.set(), at
-	}
+	p.addStates(c, number, s)
 
 	return true
+}
+
+// subjectStates is what a delivery of a pull request or an issue says the
+// subject is titled and labelled, and when it was updated.
+type subjectStates struct {
+	titled, labelled dashboard.FactKind
+	title, updated   string
+	labels           *webhookLabels
+}
+
+// addStates adds the compare-only facts an edit or a label change states of the
+// subject, each with the time the subject was updated.
+func (p *webhookBody) addStates(c *dashboard.RepoChange, number int, s subjectStates) {
+	at := unixOf(s.updated)
+	// An edit that changed the title states the new one, and when.
+	if p.Action == "edited" && p.Changes.Title != nil && s.title != "" && at != 0 {
+		addNumbered(c, s.titled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Title, last.At = s.title, at
+	}
+	// A label added or removed states the subject's labels now, and when.
+	if (p.Action == "labeled" || p.Action == "unlabeled") && s.labels != nil && at != 0 {
+		addNumbered(c, s.labelled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Labels, last.At = s.labels.set(), at
+	}
 }
 
 // webhookLabels is the labels a pull request or an issue carries, as the

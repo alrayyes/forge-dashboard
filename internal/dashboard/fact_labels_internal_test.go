@@ -546,8 +546,20 @@ func TestApply_ComparedLabelSetsAreBoundedPrunedAndApartFromOthers(t *testing.T)
 	for i := range maxComparedFacts + 5 {
 		b.rememberComparedLabels(pendingFact{fact: prLabelled(ForgeGitHub, i+100, thenUnix, "x"), at: applyNow}, applyNow)
 		require.LessOrEqual(t, len(b.comparedPullRequestLabels), maxComparedFacts)
+		if i >= maxComparedFacts {
+			require.Len(t, b.comparedPullRequestLabels, maxComparedFacts,
+				"passing the bound drops exactly one record, the oldest, every time")
+		}
 	}
 	assert.Len(t, b.comparedPullRequestLabels, maxComparedFacts)
+	// The board held one record before the burst, so six went: it, then 100 to 104.
+	assert.False(t, b.alreadyComparedLabels(prLabelled(ForgeGitHub, 100, thenUnix, "x"), applyNow),
+		"the oldest record went when the bound was passed, so a copy of its delivery is compared again")
+	assert.False(t, b.alreadyComparedLabels(prLabelled(ForgeGitHub, 100+4, thenUnix, "x"), applyNow))
+	assert.True(t, b.alreadyComparedLabels(prLabelled(ForgeGitHub, 100+5, thenUnix, "x"), applyNow),
+		"the oldest record that stays is the one after the last dropped")
+	assert.True(t, b.alreadyComparedLabels(prLabelled(ForgeGitHub, 100+maxComparedFacts+4, thenUnix, "x"), applyNow),
+		"the newest record stays, so a copy of its delivery is still dropped")
 	assert.Empty(t, b.comparedIssueLabels, "a burst of pull request labels leaves the issue ones alone")
 	assert.Empty(t, b.comparedStates)
 	assert.Empty(t, b.comparedIssueStates)

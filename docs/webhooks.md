@@ -381,6 +381,21 @@ kind. That comparison shows and changes nothing: the row's visibility still
 comes from the next read, and the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
+An edit that changes the title of a pull request or an issue is remembered the
+same way, on GitHub and on Forgejo: the `edited` delivery names the new title
+and the subject's update time, and a delivery that doesn't change the title, or
+has no title or time, states nothing. The newest statement per subject is kept,
+and two different titles at one time are dropped unseen. It is compared with
+the title of the same pull request or issue, matched by forge, repository and
+number, in the next complete read that began after it. A pull request's title
+is compared only with pull requests and an issue's only with issues. A read
+that no longer lists the row (it was closed) or gives it no title says nothing
+to compare, and a read that failed to list the pull requests or the issues
+leaves that kind waiting. Agreements and differences are counted per forge under
+their own kind for pull requests and for issues. That comparison shows and
+changes nothing: the title still comes from the next read, and the delivery
+still has the row fetched.
+
 A release GitHub says was deleted is compared the same way, after it fetches
 the repository's default branch row like any release. Only the deletion of a
 release that was published as a full one and that the dashboard showed as the
@@ -404,6 +419,15 @@ same wait. If the dashboard shuts down during the wait, or your account's
 connection is replaced (you save new credentials) or removed, the pending
 refresh is dropped, and the next scheduled refresh picks the change up.
 
+A check delivery for a commit that no row holds fetches nothing. The dashboard
+keeps the result and applies it when a later read shows which pull request or
+branch the commit belongs to, so the delivery doesn't cost a repository
+refresh.
+
+A targeted fetch costs what it spends, like any other webhook fetch. A
+repository whose targeted fetches are costly waits longer before the next one,
+within its share of the budget below.
+
 On GitHub a repository whose refreshes are costly waits longer still, even with
 `WEBHOOK_MIN_INTERVAL=0s`, so that they stay within their
 [share of the budget](rate-limits.md#a-reserve-for-your-own-actions).
@@ -420,7 +444,11 @@ request off the board before the refresh runs (merged or not). So does a
 delivery that closes, deletes or transfers an issue, for the issue. GitHub
 can go on listing a pull request it just merged as open for a few seconds, and
 a refresh that fails lists nothing, so the delivery itself is
-trusted. The pull request or issue stays off until a refresh that started after
+trusted. The row comes off when the delivery arrives, before the fetch it
+causes has run. An issue that a merged pull request closes isn't taken off by
+the merge: it leaves the board with the delivery the forge sends for the issue
+itself, at once and with no repository refresh. The pull request or issue stays
+off until a refresh that started after
 the delivery and read its repository no longer lists it, or two minutes pass.
 A `reopened` delivery lifts the hold, and the row comes back when the refresh
 after that delivery has run. A reopen that arrives before its close finds

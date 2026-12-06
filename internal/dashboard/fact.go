@@ -59,6 +59,10 @@ const (
 	FactPullRequestLabels FactKind = "pullRequestLabels"
 	// FactIssueLabels is an issue stated to carry exactly these labels.
 	FactIssueLabels FactKind = "issueLabels"
+	// FactPullRequestTitle is a pull request stated to be titled so.
+	FactPullRequestTitle FactKind = "pullRequestTitle"
+	// FactIssueTitle is an issue stated to be titled so.
+	FactIssueTitle FactKind = "issueTitle"
 )
 
 // Fact names a repository and, as its kind needs, a number, a branch or a
@@ -103,6 +107,8 @@ type Fact struct {
 	// issue carries, as LabelSet writes it. Empty is a statement too: the set
 	// was emptied.
 	Labels string `json:"labels,omitempty"`
+	// Title is what a title fact states a pull request or an issue is titled.
+	Title string `json:"title,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
@@ -211,6 +217,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteRule(c, at)
 	b.noteVisibility(c, at)
 	b.noteLabels(c, at)
+	b.noteTitle(c, at)
 
 	var eff effects
 	switch f.Kind {
