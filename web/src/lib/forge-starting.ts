@@ -50,6 +50,41 @@ export function isStartupGap(
   );
 }
 
+// Saved rows younger than this are not worth a warning after a restart
+// (#5995): there is nothing to wait for or act on. At or past it the page says
+// "starting up" as before, since the rows may really be old.
+export const QUIET_RESTART_MS = 5 * 60_000;
+
+// A forge still starting up whose saved rows are younger than the threshold.
+// The server clears `starting` once the forge has missed its passes, so a forge
+// that has been asked and failed never counts.
+export function isQuietRestart(h: StartingHealth, now: number): boolean {
+  if (!h.starting || !h.staleSince) return false;
+  const age = now - Date.parse(h.staleSince);
+  return age >= 0 && age < QUIET_RESTART_MS;
+}
+
+// The forges as the page words them: a quiet restart reads as an ordinary
+// reachable forge, with no cause, no age and nothing to chip. Only for what is
+// drawn and said. A lock on an action keeps reading the health as sent, since
+// the forge has still not been asked.
+export function quietRestart<F extends StartingHealth>(
+  forges: readonly F[] | undefined,
+  now = Date.now(),
+): F[] {
+  return (forges ?? []).map((f) => {
+    if (!isQuietRestart(f, now)) return f;
+    const {
+      starting: _starting,
+      cause: _cause,
+      staleSince: _staleSince,
+      rowsReadAt: _rowsReadAt,
+      ...rest
+    } = f;
+    return { ...rest, reachable: true } as F;
+  });
+}
+
 // Whether the forge gets a chip under the header (#3681). A reachable forge
 // with current rows and budget left has nothing to act on, so it draws none;
 // the page's own fresh rows and "updated" time already show it answered.
@@ -103,16 +138,23 @@ export function chipClass(h: StartingHealth): string {
 }
 
 // Stale rows split by why they are old: their forge is still starting up (the
-// saved rows of the last run) or its fetch failed.
+// saved rows of the last run) or its fetch failed. Rows of a quiet restart
+// are in neither.
 export function splitStaleRows<R extends { forge: string }>(
   rows: readonly R[],
   forges: readonly StartingHealth[] | undefined,
+  now = Date.now(),
 ): { starting: R[]; outage: R[] } {
   const startingForges = new Set(
     (forges ?? []).filter((f) => f.starting).map((f) => f.forge),
   );
+  // Saved rows that are only moments old say nothing (#5995).
+  const quiet = new Set(
+    (forges ?? []).filter((f) => isQuietRestart(f, now)).map((f) => f.forge),
+  );
+  const shown = rows.filter((r) => !quiet.has(r.forge));
   return {
-    starting: rows.filter((r) => startingForges.has(r.forge)),
-    outage: rows.filter((r) => !startingForges.has(r.forge)),
+    starting: shown.filter((r) => startingForges.has(r.forge)),
+    outage: shown.filter((r) => !startingForges.has(r.forge)),
   };
 }
