@@ -1,12 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // The server removes a GitHub App installation only when a Save names it in
 // previousGithubAppInstallationId and sends another ID, so the form has to say
 // which one it showed as saved.
 // https://github.com/alrayyes/forge-dashboard/issues/5370
 
-const saved = {
+const saved = settingsBody({
   githubUsername: '',
   githubTokenSet: false,
   githubAppInstallationId: 100,
@@ -20,7 +21,7 @@ const saved = {
   hideDependencyDashboard: false,
   ignoredTitles: [],
   ignoredTitleCounts: [],
-};
+});
 
 async function saveAfterTyping(page: Page, typed: string) {
   let sent: Record<string, unknown> | undefined;
