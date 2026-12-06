@@ -360,6 +360,11 @@ before, and one with more costs one for each further page. A rule on a later
 page is read like any other. A body of `null` reads like a call that failed:
 the answer comes from the classic branch protection alone.
 
+An error on a later page discards the pages before it, and the read counts
+as unknown. So does a link that doesn't move on to a later page, and a list
+longer than ten pages. The read stops there, so a misbehaving server can't
+make it loop.
+
 ## Replaced cancelled runs
 
 GitHub's check counts can't say whether a cancelled run was replaced by a later
