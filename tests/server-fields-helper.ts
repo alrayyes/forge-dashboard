@@ -1,0 +1,82 @@
+import { forgeHealth } from './forge-health-helper';
+import { navCountsFor } from './nav-counts-helper';
+
+// A pull request as /api/v1/dashboard sends it: every field api/openapi.yaml
+// marks required, so the mock-vs-spec guard passes. A spec writes the fields
+// it cares about and the rest takes the quiet value; `checks` always has all
+// six counts, as the server sends them.
+type Row = { ci: string; draft?: boolean; checks?: object };
+
+export function fullPullRequest<T extends Row>(pr: T) {
+  return {
+    authorAvatarUrl: '',
+    authorUrl: '',
+    awaitingWorkflowApproval: false,
+    runAwaitingApproval: 'not_waiting',
+    baseBranch: 'main',
+    headBranch: 'feature',
+    headSha: 'd98f3c2',
+    crossRepository: false,
+    editedByOthers: false,
+    checksIncomplete: false,
+    reviewRequestedFromMe: false,
+    requestedReviewerLogins: [],
+    reviewComments: 0,
+    conversationComments: 0,
+    unresolvedThreads: null,
+    closesIssues: [],
+    refsIssues: [],
+    mentionsIssues: [],
+    stack: null,
+    stackedOn: null,
+    stackChildren: [],
+    status: null,
+    allowedActions: [{ action: 'close' }],
+    empty: false,
+    failingCi: pr.ci === 'failure',
+    outOfDate: false,
+    greenBehindBase: false,
+    needsReview: false,
+    readyToMerge: pr.ci === 'success' && !pr.draft,
+    autoUpdate: { enabled: false, source: 'repo', unavailable: null },
+    ...pr,
+    checks: {
+      passed: 0,
+      running: 0,
+      waiting: 0,
+      failed: 0,
+      skipped: 0,
+      unknown: 0,
+      ...pr.checks,
+    },
+  };
+}
+
+// The whole /api/v1/dashboard body around a list of pull requests.
+export function fullDashboard(pullRequests: Row[]) {
+  const generatedAt = new Date().toISOString();
+
+  return {
+    generatedAt,
+    forges: [forgeHealth('github')],
+    pullRequests: pullRequests.map(fullPullRequest),
+    issues: [],
+    openIssueCount: 0,
+    firstRefreshDone: true,
+    navCounts: navCountsFor(pullRequests, 0),
+    mainBranchPage: {
+      generatedAt,
+      forges: [forgeHealth('github')],
+      branches: [],
+    },
+    repos: [],
+    hiddenDrafts: 0,
+    hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+    autoMerged: [],
+    queuedActions: [],
+    readIntervalSeconds: 60,
+    recentlyStarted: false,
+    hideDependencyDashboard: false,
+    ignoredTitlesSet: false,
+  };
+}

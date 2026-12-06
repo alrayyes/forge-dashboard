@@ -67,6 +67,18 @@ describe('baseline update', () => {
   });
 });
 
+describe('merge and deleted specs', () => {
+  test('drops the entries of a spec file that no longer exists', () => {
+    const old: Baseline = {
+      'tests/c.spec.ts': ['GET /kept 200 schema'],
+      'tests/gone.spec.ts': ['GET /old 200 schema'],
+    };
+    const next = merge(old, {}, new Set(), (f) => f !== 'tests/gone.spec.ts');
+    expect(next['tests/gone.spec.ts']).toBeUndefined();
+    expect(next['tests/c.spec.ts']).toEqual(['GET /kept 200 schema']);
+  });
+});
+
 describe('stale entries', () => {
   test('lists an entry a spec that ran no longer produces', () => {
     const ran = new Set(['tests/a.spec.ts', 'tests/b.spec.ts']);

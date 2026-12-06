@@ -24,17 +24,18 @@ import (
 // know settings exists (see the issue this shipped against for why a live
 // forge API check isn't used instead).
 type repoStatus struct {
-	Forge             dashboard.Forge `json:"forge"`
-	FullName          string          `json:"fullName"`
-	URL               string          `json:"url"`
-	LogoURL           string          `json:"logoUrl,omitempty"`
-	HasWebhook        bool            `json:"hasWebhook"`
-	CanManageWebhooks bool            `json:"canManageWebhooks"`
-	Ignored           bool            `json:"ignored"`
-	IgnoredPRs        bool            `json:"ignoredPRs"`
-	IgnoredIssues     bool            `json:"ignoredIssues"`
-	AutoUpdateBranch  bool            `json:"autoUpdateBranch"`
-	RebaseBots        bool            `json:"rebaseBots"`
+	Forge             dashboard.Forge      `json:"forge"`
+	FullName          string               `json:"fullName"`
+	URL               string               `json:"url"`
+	LogoURL           string               `json:"logoUrl,omitempty"`
+	Visibility        dashboard.Visibility `json:"visibility,omitempty"`
+	HasWebhook        bool                 `json:"hasWebhook"`
+	CanManageWebhooks bool                 `json:"canManageWebhooks"`
+	Ignored           bool                 `json:"ignored"`
+	IgnoredPRs        bool                 `json:"ignoredPRs"`
+	IgnoredIssues     bool                 `json:"ignoredIssues"`
+	AutoUpdateBranch  bool                 `json:"autoUpdateBranch"`
+	RebaseBots        bool                 `json:"rebaseBots"`
 
 	// WebhookLockedByConnection: the credential, not the user's role, is
 	// why CanManageWebhooks is false (see dashboard.Repo).
@@ -730,6 +731,7 @@ func (b boardSettings) repoStatuses(repos []dashboard.Repo) []repoStatus {
 			FullName:          r.FullName,
 			URL:               r.URL,
 			LogoURL:           r.LogoURL,
+			Visibility:        r.Visibility,
 			HasWebhook:        hasWebhook,
 			CanManageWebhooks: r.CanManageWebhooks,
 			Ignored:           scope.PRs || scope.Issues,

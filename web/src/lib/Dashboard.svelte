@@ -99,7 +99,7 @@
     focusFallback,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import type { CheckCounts } from "#lib/check-counts.js";
+  import { type CheckCounts, checkSegments } from "#lib/check-counts.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
@@ -370,8 +370,10 @@
   import {
     chipClass,
     chipLabel,
+    isQuietRestart,
     isUnreachable,
     needsChip,
+    quietRestart,
     staleNote,
   } from "#lib/forge-starting.js";
   import {
@@ -990,7 +992,9 @@
         // opened from is still being read again.
         rechecking: isRechecking(item),
         counts:
-          SEGMENTED_CI.has(status) || status === "cancelled"
+          SEGMENTED_CI.has(status) ||
+          status === "cancelled" ||
+          status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
       });
@@ -1057,12 +1061,18 @@
           ? "waiting"
           : "not_waiting",
       } as unknown as PullRequestItem;
-      const { awaiting, model } = ciModel(item);
-      if (model.segments.length === 0 && !awaiting) return null;
+      const { status, awaiting, model } = ciModel(item);
+      // A list that is still being counted keeps its pill: the word is true and
+      // the name says why there is no count.
+      const counting = item.checksIncomplete === true && status !== "none";
+      // Only a pull request with nothing to say keeps the plain pill. A
+      // cancelled, all-skipped or unknown one has counts, so it keeps its word.
+      const counted = checkSegments(item.checks).length > 0;
+      if (!counted && !awaiting && !counting) return null;
       return {
         badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,
-        segments: model.segments,
+        said: model.name,
       };
     }
 
@@ -1127,6 +1137,10 @@
     // it to everyone else. No icon: an empty one would leave a gap.
     function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
       if (!isEarlierData(item.status)) return null;
+      // Saved rows moments old need no marker (#5995).
+      const hosts = dashboard.forges.filter((f) => f.forge === item.forge);
+      if (hosts.length > 0 && hosts.every((f) => isQuietRestart(f, Date.now())))
+        return null;
       return {
         name: "earlier-data",
         label: EARLIER_DATA_LABEL,
@@ -9657,13 +9671,14 @@
     function renderEarlierData() {
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
-      const kinds = earlierForges(prShown.items, dashboard.forges);
+      const asked = quietRestart(dashboard.forges);
+      const kinds = earlierForges(prShown.items, asked);
       const inBanner = bannerForges.map((f) => f.forge);
       bannerEarlier = kinds.some((kind) => inBanner.includes(kind));
       // A new list each time, so the notice's age counts.
       noticeList = noticeForges(
         kinds.filter((kind) => !inBanner.includes(kind)),
-        dashboard.forges,
+        asked,
       );
       drawNow();
     }
@@ -10174,7 +10189,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        healthForges = data.forges || [];
+        healthForges = quietRestart(data.forges);
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite

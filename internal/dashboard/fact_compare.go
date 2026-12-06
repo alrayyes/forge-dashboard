@@ -255,6 +255,12 @@ type FactComparisonCount struct {
 	Agreed, Differed int
 }
 
+// factPushHead counts, apart from FactPush, only the pushes compared with a pull
+// request's head, which is the only comparison that backs marking a pull request.
+// Pushes to the default branch compare with the main branch row and say nothing
+// of a head, so they don't count towards it.
+const factPushHead FactKind = "pushHead"
+
 type comparisonKey struct {
 	forge Forge
 	kind  FactKind
@@ -278,17 +284,43 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 		a.comparisons.counts = map[comparisonKey]FactComparisonCount{}
 	}
 	for _, c := range compared {
-		key := comparisonKey{c.Fact.Forge, c.Fact.Kind}
-		n := a.comparisons.counts[key]
+		for _, key := range comparisonKeys(c) {
+			a.comparisons.count(key, c)
+		}
 		if c.Differs {
-			n.Differed++
 			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "stated", c.Stated, "read", c.Read)
-		} else {
-			n.Agreed++
 		}
-		a.comparisons.counts[key] = n
 	}
+}
+
+// factReviewVerdict counts, apart from FactReview, only the reviews compared by
+// their verdict, which is the only comparison that backs marking a pull
+// request. The time of a review says nothing of a verdict.
+const factReviewVerdict FactKind = "reviewVerdict"
+
+// comparisonKeys is every count c belongs to.
+func comparisonKeys(c Comparison) []comparisonKey {
+	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
+	if c.Fact.Kind == FactPush && c.Row == ItemPullRequest {
+		keys = append(keys, comparisonKey{c.Fact.Forge, factPushHead})
+	}
+	if c.Fact.byVerdict() {
+		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
+	}
+
+	return keys
+}
+
+// count adds c to key's tally. The caller holds l.mu.
+func (l *comparisonLog) count(key comparisonKey, c Comparison) {
+	n := l.counts[key]
+	if c.Differs {
+		n.Differed++
+	} else {
+		n.Agreed++
+	}
+	l.counts[key] = n
 }
 
 // FactComparisons is how reads compared with the facts of kind that forge sent,
@@ -298,4 +330,25 @@ func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonC
 	defer a.comparisons.mu.Unlock()
 
 	return a.comparisons.counts[comparisonKey{forge, kind}]
+}
+
+// trusted says whether the record so far proves forge's pushes reliable enough to mark a pull request:
+// trustedAgreements reads agreed and none differed since the process started.
+func (l *comparisonLog) trusted(forge Forge) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.counts[comparisonKey{forge, factPushHead}]
+
+	return n.Agreed >= trustedAgreements && n.Differed == 0
+}
+
+// verdictsProven says whether the record so far shows forge's review verdicts
+// reliable enough to mark a pull request: trustedAgreements agreed and none
+// differed since the process started.
+func (l *comparisonLog) verdictsProven(forge Forge) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.counts[comparisonKey{forge, factReviewVerdict}]
+
+	return n.Agreed >= trustedAgreements && n.Differed == 0
 }

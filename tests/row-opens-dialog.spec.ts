@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -300,7 +301,7 @@ test.describe('a pull request row opens its dialog: saved choices', () => {
   test('the CI pill and a label do what they did and do not open the dialog', async ({
     page,
   }) => {
-    await row(page).getByRole('button', { name: 'Open pipeline' }).click();
+    await row(page).getByRole('button', PIPELINE).click();
     await expect(dialog(page)).toBeHidden();
     await expect(
       page.getByRole('dialog', { name: 'Pipeline checks' }),
