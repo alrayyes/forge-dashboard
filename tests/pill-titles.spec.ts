@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -90,7 +91,7 @@ const noReactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const details = {
+const details = pullRequestDetailsBody({
   description: {
     text: 'The text.',
     format: 'markdown',
@@ -103,7 +104,7 @@ const details = {
   commentsTruncated: false,
   releaseNotes: null,
   references: [],
-};
+});
 
 async function mockBoard(
   page: Page,

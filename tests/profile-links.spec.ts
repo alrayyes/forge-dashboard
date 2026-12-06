@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -94,18 +98,20 @@ async function openIssueDialog(page: Page, issues: object[] = ISSUES) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'Body.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-      }),
+      body: JSON.stringify(
+        issueDetailsBody({
+          description: {
+            text: 'Body.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+        }),
+      ),
     });
   });
   await page.goto('/issues.html');
@@ -325,35 +331,37 @@ async function openDialog(page: Page) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: 'Body.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions,
-        },
-        comments: [
-          comment(
-            'c1',
-            {
-              login: 'alice',
-              avatarUrl: AVATAR,
-              url: 'https://github.com/alice',
-            },
-            'Looks good.',
-          ),
-          comment('c2', null, 'From a deleted account.'),
-          comment(
-            'c3',
-            { login: 'bob', avatarUrl: AVATAR, url: '' },
-            'No address for this forge yet.',
-          ),
-        ],
-        commentCount: 3,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: 'Body.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions,
+          },
+          comments: [
+            comment(
+              'c1',
+              {
+                login: 'alice',
+                avatarUrl: AVATAR,
+                url: 'https://github.com/alice',
+              },
+              'Looks good.',
+            ),
+            comment('c2', null, 'From a deleted account.'),
+            comment(
+              'c3',
+              { login: 'bob', avatarUrl: AVATAR, url: '' },
+              'No address for this forge yet.',
+            ),
+          ],
+          commentCount: 3,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     });
   });
   await openPulls(page);

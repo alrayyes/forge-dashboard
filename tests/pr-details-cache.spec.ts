@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -27,13 +28,14 @@ const comment = (id: string, text = `Comment ${id}`) => ({
   updatedAt: null,
   ...body(text),
 });
-const details = (text: string, comments: unknown[] = []) => ({
-  description: body(text),
-  comments,
-  commentCount: comments.length,
-  commentsTruncated: false,
-  releaseNotes: null,
-});
+const details = (text: string, comments: unknown[] = []) =>
+  pullRequestDetailsBody({
+    description: body(text),
+    comments,
+    commentCount: comments.length,
+    commentsTruncated: false,
+    releaseNotes: null,
+  });
 const paragraphs = (prefix: string, n: number) =>
   Array.from({ length: n }, (_, i) => `${prefix} paragraph ${i}`).join('\n\n');
 

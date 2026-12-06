@@ -2,6 +2,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
@@ -193,13 +194,15 @@ test.describe('a forge named like an inherited key (#4179)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          description: null,
-          comments: [],
-          commentCount: 0,
-          commentsTruncated: false,
-          releaseNotes: null,
-        }),
+        body: JSON.stringify(
+          pullRequestDetailsBody({
+            description: null,
+            comments: [],
+            commentCount: 0,
+            commentsTruncated: false,
+            releaseNotes: null,
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');

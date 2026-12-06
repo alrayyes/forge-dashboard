@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -73,19 +74,21 @@ async function start(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        state: state.closed ? 'closed' : 'open',
-        description: {
-          text: 'It jumps back to the top.',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-      }),
+      body: JSON.stringify(
+        issueDetailsBody({
+          state: state.closed ? 'closed' : 'open',
+          description: {
+            text: 'It jumps back to the top.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+        }),
+      ),
     }),
   );
   for (const kind of ['close', 'reopen', 'comment'] as const) {
