@@ -11,10 +11,11 @@
       "**",
       "!**/*.html",
       "!**/*.svg",
-      "!**/*.svelte",
       "!**/*.md",
       "!.claude/worktrees",
-      "!tests/generated"
+      "!tests/generated",
+      "!**/*.svelte",
+      "web/src/**/*.svelte"
     ]
   },
   "formatter": {
@@ -51,5 +52,34 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "plugins": ["./scripts/biome/import-layers.grit"],
+  "overrides": [
+    {
+      "includes": ["**/*.svelte"],
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "preset": "none",
+          "nursery": {
+            "noFloatingPromises": "off"
+          },
+          "suspicious": {
+            "useBaseline": "off"
+          },
+          "correctness": {
+            "noInvalidGridAreas": "off"
+          }
+        },
+        "domains": {
+          "types": "none"
+        }
+      },
+      "assist": {
+        "enabled": false
+      }
+    }
+  ]
 }

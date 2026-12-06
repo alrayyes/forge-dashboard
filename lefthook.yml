@@ -69,15 +69,9 @@ pre-commit:
       stage_fixed: true
 
     - name: biome
-      glob: "*.{js,jsx,ts,tsx,json,css}"
+      glob: "*.{js,jsx,ts,tsx,svelte,json,css,grit}"
       run: bunx biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
-
-    # Which way imports go between the web app's layers. Check only: moving an
-    # import is not something a hook should do.
-    - name: import layers
-      glob: "web/src/**"
-      run: bunx eslint --max-warnings 0 --no-warn-ignored {staged_files}
 
     # Fast enough for a commit. LTeX is not — around ten seconds a file — so
     # mechanics run at push instead, where the wait is paid once rather than
@@ -321,7 +315,6 @@ pre-push:
               - ".semgrep/**"
               - "playwright.config.ts"
               - "biome.json"
-              - "eslint.config.mjs"
               - "tsconfig.json"
               - "lighthouserc.json"
             run: bun run lint:specs
@@ -395,23 +388,13 @@ pre-push:
           # package that pins its version.
           - name: biome
             glob:
-              - "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
-              - "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
+              - "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,svelte,json,jsonc,css,grit}"
+              - "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,svelte,json,jsonc,css,grit}"
               - "biome.json"
               - ".editorconfig"
               - ".gitignore"
               - "bun.lock"
             run: bun run lint:js
-
-          # ESLint, for the layer imports only (eslint.config.mjs). The rules'
-          # own test runs in the unit job.
-          - name: import layers
-            glob:
-              - "web/**"
-              - "eslint.config.mjs"
-              - "package.json"
-              - "bun.lock"
-            run: bun run lint:layers
 
           - name: forge names
             glob:
