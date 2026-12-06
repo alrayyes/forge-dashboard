@@ -443,9 +443,24 @@ after the start logs `first full read since start` with the same two fields and
 its `duration`, so how long a forge's first read takes on your account is in
 the log rather than a guess. A read that fails with an error rather than a
 deadline is shown as an error at once, not held for three passes, but it counts
-toward the same three in a row. While
-the forge is starting up there is no `full refresh failed` line; once it is shown
-as down, a pass that hits its deadline logs one.
+toward the same three in a row. Two kinds of error are the exception: the
+forge's own 5xx, and a request that got no response with a `fault` of
+`timeout`, `reset` or `resources` (a blip on shared egress under load). Those
+keep the last good rows for the first two passes in a row and show only on the
+third. `dns`, `refused` and `tls`, and any failure with no fault, still show at
+once.
+
+Holding a no-response failure has a cost. At the default `REFRESH_INTERVAL` of
+20 minutes, a real outage that shows as `timeout`, `reset` or `resources` first
+shows as the banner on the third pass, about 40 minutes after the first
+failure. Until then the page shows the held rows as current: they carry no
+`cause`, so nothing marks them old. The banner's Details still list the
+failure and how many in a row it is. This reverses the earlier rule that a
+request with no response is never held, because one such failure on a
+busy host raised the banner for both forges while the forge was up.
+
+While the forge is starting up there is no `full refresh failed` line; once it
+is shown as down, a pass that hits its deadline logs one.
 
 ## The first load after a restart
 

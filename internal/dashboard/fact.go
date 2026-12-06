@@ -125,7 +125,8 @@ type Item struct {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	trusted := f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) || f.Kind == FactPush && f.Commit != "" && a.comparisons.trusted(f.Forge)
+	trusted := f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) || f.Kind == FactPush && f.Commit != "" && a.comparisons.trusted(f.Forge) ||
+		f.Kind == FactReview && f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
 	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: trusted}, time.Now())
 	a.board = next
 	a.mu.Unlock()
@@ -148,6 +149,12 @@ type factArrived struct {
 	// trusted says the record proves facts of this kind and forge reliable
 	// enough to show.
 	trusted bool
+}
+
+// marks says whether c, a fact the record proves reliable, makes the rows it
+// reaches doubtful: a check, or a review that states a verdict.
+func (c factArrived) marks() bool {
+	return c.trusted && (c.fact.Kind == FactCheck || c.fact.Kind == FactReview && c.fact.Verdict != "")
 }
 
 func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
@@ -181,7 +188,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
 	}
 
-	if f.Kind == FactCheck && c.trusted && b.markRechecking(c, reached, at) {
+	if c.marks() && b.markRechecking(c, reached, at) {
 		eff.wrote = true
 	}
 	if f.Kind == FactPush && c.trusted && b.markRechecking(c, b.headsOf(f), at) {

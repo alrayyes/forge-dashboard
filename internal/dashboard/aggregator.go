@@ -1297,9 +1297,12 @@ func logFailedRefresh(sr sourceResult, forge Forge) {
 }
 
 // ForgeFailureThreshold is how many fetches in a row must fail, whatever the
-// cause, with the latest a forge's own 5xx, before the forge is shown as down.
-// One gateway timeout on a heavy query among healthy fetches is not an outage
-// (#3527); a request that got no response at all is not held back.
+// cause, before a forge is shown as down, when the latest failure is one worth
+// holding: the forge's own 5xx, or a request with no response that timed out,
+// was reset or ran out of host resources. One gateway timeout on a heavy query
+// among healthy fetches is not an outage (#3527), nor is one timeout on shared
+// egress under load (#4977). A name that did not resolve, a refusal and a
+// failed handshake are not held.
 const ForgeFailureThreshold = 3
 
 // add appends one source's result to the snapshot being built.
@@ -1336,13 +1339,30 @@ func endStarting(h ForgeHealth) ForgeHealth {
 	return markUnreachable(h)
 }
 
+// blipOfItsOwn says whether r's failure may be one blip among healthy passes:
+// the forge's own 5xx, or a request that got no response because it timed out,
+// was reset or ran out of host resources, as shared egress does under load. A
+// name that did not resolve, a refusal or a failed handshake is not held, and
+// neither is any other failure.
+func blipOfItsOwn(r Result) bool {
+	if r.Health.ErrorKind == ForgeErrorUpstream {
+		return true
+	}
+	if r.Health.ErrorKind != ForgeErrorUnreachable || r.Failed == nil {
+		return false
+	}
+
+	return slices.Contains([]Fault{FaultTimeout, FaultReset, FaultResources}, r.Failed.Fault)
+}
+
 // holdUpstreamError counts forge's consecutive failed fetches in streaks, and
-// turns the first ForgeFailureThreshold-1 failures that were the forge's own 5xx,
-// or a pass that missed (scheduled deadline hit, or skipped while a fetch past
-// it still ran), into the rows and health it last had, so the page does not flip
-// to a banner for a blip. A fetch that read the forge resets the count. A forge nobody
-// asked (budget spent) is left out: only a real answer or a missed pass moves
-// the count.
+// turns the first ForgeFailureThreshold-1 failures into the rows and health it
+// last had, so the page does not flip to a banner for a blip. A failure is held
+// when it was the forge's own 5xx, a no-response timeout, reset or resource
+// fault (blipOfItsOwn), or a pass that missed (scheduled deadline hit, or
+// skipped while a fetch past it still ran). A fetch that read the forge resets
+// the count. A forge nobody asked (budget spent) is left out: only a real
+// answer or a missed pass moves the count.
 func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt map[Forge]time.Time, streaks map[Forge]int, forge Forge) (Result, bool) {
 	if !asked && !missed {
 		return r, false
@@ -1353,7 +1373,7 @@ func holdUpstreamError(r Result, asked, missed bool, earlier Snapshot, goodAt ma
 		return r, false
 	}
 	streaks[forge]++
-	if !missed && r.Health.ErrorKind != ForgeErrorUpstream || streaks[forge] >= ForgeFailureThreshold {
+	if !missed && !blipOfItsOwn(r) || streaks[forge] >= ForgeFailureThreshold {
 		return r, false
 	}
 	readAt, good := goodAt[forge]
