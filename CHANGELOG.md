@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.15.1](https://github.com/alrayyes/forge-dashboard/compare/v14.15.0...v14.15.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **github:** read every page of a branch's rules and guard a null body ([#6068](https://github.com/alrayyes/forge-dashboard/issues/6068)) ([0c6aafc](https://github.com/alrayyes/forge-dashboard/commit/0c6aafcefd61d8945250bb474ceab72e4aae3db8)), closes [#6005](https://github.com/alrayyes/forge-dashboard/issues/6005)
+
 ## [14.15.0](https://github.com/alrayyes/forge-dashboard/compare/v14.14.2...v14.15.0) (2026-12-06)
 
 
