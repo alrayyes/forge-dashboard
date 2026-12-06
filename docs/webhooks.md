@@ -411,6 +411,15 @@ same wait. If the dashboard shuts down during the wait, or your account's
 connection is replaced (you save new credentials) or removed, the pending
 refresh is dropped, and the next scheduled refresh picks the change up.
 
+A check delivery for a commit that no row holds fetches nothing. The dashboard
+keeps the result and applies it when a later read shows which pull request or
+branch the commit belongs to, so the delivery doesn't cost a repository
+refresh.
+
+A targeted fetch costs what it spends, like any other webhook fetch. A
+repository whose targeted fetches are costly waits longer before the next one,
+within its share of the budget below.
+
 On GitHub a repository whose refreshes are costly waits longer still, even with
 `WEBHOOK_MIN_INTERVAL=0s`, so that they stay within their
 [share of the budget](rate-limits.md#a-reserve-for-your-own-actions).
@@ -427,7 +436,11 @@ request off the board before the refresh runs (merged or not). So does a
 delivery that closes, deletes or transfers an issue, for the issue. GitHub
 can go on listing a pull request it just merged as open for a few seconds, and
 a refresh that fails lists nothing, so the delivery itself is
-trusted. The pull request or issue stays off until a refresh that started after
+trusted. The row comes off when the delivery arrives, before the fetch it
+causes has run. An issue that a merged pull request closes isn't taken off by
+the merge: it leaves the board with the delivery the forge sends for the issue
+itself, at once and with no repository refresh. The pull request or issue stays
+off until a refresh that started after
 the delivery and read its repository no longer lists it, or two minutes pass.
 A `reopened` delivery lifts the hold, and the row comes back when the refresh
 after that delivery has run. A reopen that arrives before its close finds
