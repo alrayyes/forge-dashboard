@@ -64,3 +64,30 @@ func TestGitHubApp_Put_WhenTheBoardCredentialsCannotBeStoredNothingIsSentToGitHu
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Empty(t, creator.hookCalls())
 }
+
+func TestGitHubAppManifest_Created_WhenTheBoardCredentialsCannotBeStoredTheWebhookReadsNotSet(t *testing.T) {
+	t.Parallel()
+
+	f := newManifestFixture(t, boardOrigin)
+	state := stateOf(t, f.start(t, `{"webhook":true}`).PostURL)
+
+	// The board already holds credentials by now; clear them so the store has
+	// to write new ones, which the triggers below refuse.
+	_, err := f.db.ExecContext(t.Context(), `UPDATE settings SET webhook_token = '', webhook_secret = ''`)
+	require.NoError(t, err)
+
+	for _, event := range []string{"INSERT", "UPDATE"} {
+		_, err := f.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_webhook_`+event+` BEFORE `+event+
+			` ON settings WHEN NEW.webhook_token <> '' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+		require.NoError(t, err)
+	}
+
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
+
+	assert.Equal(t, "/setup?webhook=not_set", resp.Header.Get("Location"))
+	assert.Empty(t, f.creator.hookCalls())
+
+	app, found := f.savedApp(t)
+	require.True(t, found)
+	assert.Empty(t, app.WebhookSecret)
+}
