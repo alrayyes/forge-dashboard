@@ -156,7 +156,7 @@ async function updateBranch(row: Locator) {
   await row.getByRole('button', { name: 'Update branch' }).click();
 }
 
-test.describe('inline feedback, toasts and the activity panel', () => {
+test.describe('inline feedback and toasts', () => {
   test('two pull requests in flight each show their own waiting chip', async ({
     page,
   }) => {
@@ -174,7 +174,6 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     // The top banner is not used for per-pull-request actions.
     await expect(page.locator('#status-banner')).toHaveCount(0);
     await expect(page.locator('#error-banner')).toHaveCount(0);
-    await expect(page.locator('#activity-toggle')).toContainText('Activity 2');
   });
 
   test('the chip shows a countdown outside the announced text, then Refreshing…', async ({
@@ -211,11 +210,10 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     await expect(toast.getByRole('button', { name: 'Show row' })).toBeVisible();
     await toast.getByRole('button', { name: /Dismiss/ }).click();
     await expect(toasts(page)).toHaveCount(0);
-    // Dismissing the toast leaves the row's own chip and the activity entry.
+    // Dismissing the toast leaves the row's own chip.
     await expect(rowFor(page, 7).locator('.wait-chip-label')).toHaveText(
       'Updating branch',
     );
-    await expect(page.locator('#activity-toggle')).toContainText('Activity 1');
   });
 
   test('a success toast dismisses itself after about 6 seconds, and holds while hovered', async ({
@@ -284,7 +282,7 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     await expect(toasts(page)).toHaveCount(0);
   });
 
-  test('at most three toasts show, newest first; the rest stay in Activity', async ({
+  test('at most three toasts show, newest first; the rest stay out of sight', async ({
     page,
   }) => {
     await setup(page, [makePR(1), makePR(2), makePR(3), makePR(4)], {
@@ -300,7 +298,6 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     await expect(toasts(page).nth(0)).toContainText('#4');
     await expect(toasts(page).nth(1)).toContainText('#3');
     await expect(toasts(page).nth(2)).toContainText('#2');
-    await expect(page.locator('#activity-toggle')).toContainText('Activity 4');
 
     // Dismissing one lets the hidden one in.
     await toasts(page)
@@ -368,9 +365,7 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     await page.click('#force-refresh-button');
     await expect(rowFor(page, 2)).toHaveCount(0);
 
-    await page.locator('#activity-toggle').click();
-    await page
-      .locator('#activity-panel .activity-item')
+    await toasts(page)
       .first()
       .getByRole('button', { name: 'Show row' })
       .click();
@@ -380,57 +375,22 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     );
   });
 
-  test('the Activity panel lists every action with its state, Show row, and Clear finished', async ({
+  test('each row shows its own state: a waiting chip on one, the failure line on another', async ({
     page,
   }) => {
     await setup(page, [makePR(1), makePR(2)], { failing: [2] });
     await updateBranch(rowFor(page, 1));
     await updateBranch(rowFor(page, 2));
-    await expect(rowFor(page, 2).locator('.row-feedback')).toContainText(
-      'Failed',
-    );
 
-    const toggle = page.locator('#activity-toggle');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-
-    const panel = page.locator('#activity-panel');
-    await expect(panel).toBeVisible();
-    const items = panel.locator('.activity-item');
-    await expect(items).toHaveCount(2);
-    await expect(items.nth(0)).toContainText('alrayyes/forge-dashboard#2');
-    await expect(items.nth(0)).toContainText('Failed');
-    await expect(items.nth(1)).toContainText('alrayyes/forge-dashboard#1');
-    await expect(items.nth(1)).toContainText('Queued');
-    await expect(
-      items.nth(0).getByRole('button', { name: 'Show row' }),
-    ).toBeVisible();
-
-    await panel.getByRole('button', { name: 'Clear finished' }).click();
-    await expect(items).toHaveCount(1);
-    await expect(items.first()).toContainText('#1');
-    await expect(toggle).toContainText('Activity 1');
-    // The failed row's inline line goes with it; the queued one stays.
-    await expect(rowFor(page, 2).locator('.row-feedback')).toHaveCount(0);
     await expect(rowFor(page, 1).locator('.wait-chip-label')).toHaveText(
       'Updating branch',
     );
-
-    await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-    await expect(toggle).toBeFocused();
-  });
-
-  test('the activity control is sticky while the page scrolls', async ({
-    page,
-  }) => {
-    const prs = Array.from({ length: 15 }, (_, i) => makePR(i + 1));
-    await page.setViewportSize({ width: 1280, height: 500 });
-    await setup(page, prs);
-    await updateBranch(rowFor(page, 1));
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.locator('#activity-toggle')).toBeInViewport();
+    await expect(rowFor(page, 1).locator('.row-feedback')).toHaveCount(0);
+    const failed = rowFor(page, 2).locator('.row-feedback');
+    await expect(failed).toContainText('Failed');
+    await expect(failed).toContainText('upstream broke');
+    await expect(rowFor(page, 2).locator('.wait-chip')).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(2);
   });
 
   test('one polite live region announces each event once, never the countdown', async ({
@@ -456,10 +416,9 @@ test.describe('inline feedback, toasts and the activity panel', () => {
       'aria-live',
       'polite',
     );
-    // Exactly one live region carries the feedback; toasts and the panel
+    // Exactly one live region carries the feedback; toasts
     // are not live themselves, or each message would be read twice.
     await expect(page.locator('#feedback-toasts [aria-live]')).toHaveCount(0);
-    await expect(page.locator('#activity-panel [aria-live]')).toHaveCount(0);
     await expect(page.locator('#feedback-toasts[aria-live]')).toHaveCount(0);
 
     await updateBranch(rowFor(page, 5));
@@ -478,7 +437,7 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     for (const s of spoken) expect(s).not.toMatch(/\d+s\b/);
   });
 
-  test('inline lines, toasts and the activity list survive a snapshot and a forced refresh', async ({
+  test('inline lines and toasts survive a snapshot and a forced refresh', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -523,7 +482,6 @@ test.describe('inline feedback, toasts and the activity panel', () => {
       'Failed',
     );
     await expect(toasts(page).first()).toContainText('upstream broke');
-    await expect(page.locator('#activity-toggle')).toContainText('Activity 2');
   });
 
   test('a snapshot that shows the update landed finishes the entry with a toast', async ({
@@ -550,10 +508,6 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     );
     await expect(rowFor(page, 9).locator('.row-feedback')).toHaveCount(0);
     await expect(toasts(page).first()).toContainText('Branch updated.');
-    await page.locator('#activity-toggle').click();
-    await expect(
-      page.locator('#activity-panel .activity-item').first(),
-    ).toContainText('Done');
   });
 
   test('the banner still reports a global condition', async ({ page }) => {
@@ -829,15 +783,11 @@ test.describe('inline feedback, toasts and the activity panel', () => {
     expect(results.violations).toEqual([]);
   });
 
-  test('has no axe violations with a toast and the panel open', async ({
-    page,
-  }) => {
+  test('has no axe violations with toasts showing', async ({ page }) => {
     await setup(page, [makePR(1), makePR(2)], { failing: [2] });
     await updateBranch(rowFor(page, 1));
     await updateBranch(rowFor(page, 2));
     await expect(toasts(page)).toHaveCount(2);
-    await page.locator('#activity-toggle').click();
-    await expect(page.locator('#activity-panel')).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -868,87 +818,26 @@ test.describe('inline feedback and a saved filter', () => {
   });
 });
 
-test.describe('the Activity control is hidden when empty (#3684)', () => {
+test.describe('feedback leaves the page layout alone', () => {
   const sizes = [
     { width: 360, height: 740 },
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ];
 
-  test('no button and no row for it with nothing to show, then it appears with its count', async ({
-    page,
-  }) => {
-    await setup(page, [makePR(1)]);
-    await expect(rowFor(page, 1)).toBeVisible();
-    await expect(page.locator('#activity-toggle')).toBeHidden();
-    await expect(page.locator('.activity-bar')).toBeHidden();
-    expect(
-      await page
-        .locator('.activity-bar')
-        .evaluate((el) => el.getBoundingClientRect().height),
-    ).toBe(0);
-
-    await updateBranch(rowFor(page, 1));
-    const toggle = page.locator('#activity-toggle');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toContainText('Activity 1');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveAttribute('aria-controls', 'activity-panel');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#activity-panel')).toBeVisible();
-  });
-
-  test('Clear finished with nothing left closes the panel, hides the button and focuses Refresh', async ({
-    page,
-  }) => {
-    await setup(page, [makePR(2)], { failing: [2] });
-    await updateBranch(rowFor(page, 2));
-    await expect(rowFor(page, 2).locator('.row-feedback')).toContainText(
-      'Failed',
-    );
-    await page.locator('#activity-toggle').click();
-    const panel = page.locator('#activity-panel');
-    await expect(panel).toBeVisible();
-
-    await panel.getByRole('button', { name: 'Clear finished' }).click();
-
-    await expect(panel).toBeHidden();
-    await expect(page.locator('#activity-toggle')).toBeHidden();
-    await expect(page.locator('#force-refresh-button')).toBeFocused();
-  });
-
-  test('a count change keeps focus on the button and is announced politely', async ({
-    page,
-  }) => {
-    await setup(page, [makePR(1), makePR(2)]);
-    await updateBranch(rowFor(page, 1));
-    const toggle = page.locator('#activity-toggle');
-    await toggle.focus();
-    // A script click, so the pointer doesn't move focus off the button.
-    await rowFor(page, 2)
-      .getByRole('button', { name: 'Update branch' })
-      .evaluate((el: HTMLElement) => el.click());
-    await expect(toggle).toContainText('Activity 2');
-    await expect(toggle).toBeFocused();
-    await expect(page.locator('#feedback-live')).toHaveAttribute(
-      'aria-live',
-      'polite',
-    );
-    await expect(page.locator('#feedback-live')).not.toBeEmpty();
-  });
-
   for (const scheme of ['light', 'dark'] as const) {
-    test(`has no axe violations while hidden and shown, ${scheme}`, async ({
+    test(`has no axe violations before and after an action, ${scheme}`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await setup(page, [makePR(1)]);
       await expect(rowFor(page, 1)).toBeVisible();
-      for (const phase of ['hidden', 'shown']) {
-        if (phase === 'shown') {
+      for (const phase of ['before', 'after']) {
+        if (phase === 'after') {
           await updateBranch(rowFor(page, 1));
-          await expect(page.locator('#activity-toggle')).toBeVisible();
+          await expect(rowFor(page, 1).locator('.wait-chip-label')).toHaveText(
+            'Updating branch',
+          );
         }
         for (const size of sizes) {
           await page.setViewportSize(size);

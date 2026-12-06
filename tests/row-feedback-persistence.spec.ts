@@ -3,7 +3,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// #724: the Activity list outlives a reload, for the life of the tab. A
+// #724: a row's failure line outlives a reload, for the life of the tab. A
 // request still queued comes back from the server's own updateRequest (#982),
 // so only finished entries are stored here.
 
@@ -85,13 +85,8 @@ async function updateBranch(page: Page, n: number) {
   await rowFor(page, n).getByRole('button', { name: 'Update branch' }).click();
 }
 
-async function openActivity(page: Page) {
-  await page.locator('#activity-toggle').click();
-  return page.locator('#activity-panel .activity-item');
-}
-
-test.describe('the Activity list across a reload', () => {
-  test('finished and queued entries are still listed after a reload, until Clear finished', async ({
+test.describe('row feedback across a reload', () => {
+  test('a failed row and a queued row look the same after a reload', async ({
     page,
   }) => {
     await setup(page);
@@ -119,31 +114,9 @@ test.describe('the Activity list across a reload', () => {
     await expect(rowFor(page, 1).locator('.wait-chip-label')).toHaveText(
       'Updating branch',
     );
-
-    const items = await openActivity(page);
-    await expect(items).toHaveCount(2);
-    await expect(items.filter({ hasText: '#2' })).toContainText('Failed');
-    await expect(items.filter({ hasText: '#2' })).toContainText(
-      'upstream broke',
-    );
-    await expect(items.filter({ hasText: '#1' })).toContainText('Queued');
-    // A restored failure can't be retried: the call it would repeat is gone.
-    await expect(
-      items.filter({ hasText: '#2' }).getByRole('button', { name: 'Retry' }),
-    ).toHaveCount(0);
-
-    await page
-      .locator('#activity-panel')
-      .getByRole('button', { name: 'Clear finished' })
-      .click();
-    await page.reload();
-
-    const after = await openActivity(page);
-    await expect(after).toHaveCount(1);
-    await expect(after.first()).toContainText('#1');
   });
 
-  test('with storage blocked the page works as before, with an empty list', async ({
+  test('with storage blocked the page works as before, with nothing restored', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -162,7 +135,7 @@ test.describe('the Activity list across a reload', () => {
 
     await page.reload();
 
-    await expect(page.locator('#activity-toggle')).toBeHidden();
+    await expect(rowFor(page, 2).locator('.row-feedback')).toHaveCount(0);
     await expect(rowFor(page, 1)).toBeVisible();
   });
 });

@@ -295,8 +295,10 @@ test.describe('a network failure line clears itself (#1206)', () => {
     await page.clock.fastForward(100);
     expect(await live.textContent()).toBe(said);
 
-    await page.locator('#activity-toggle').click();
-    await expect(page.locator('.activity-list')).toContainText('Update branch');
+    // The error toast waits for the person, as before.
+    await expect(
+      page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
+    ).toContainText("Couldn't update the branch");
   });
 
   test('has no axe-core violations with the failure line showing', async ({
