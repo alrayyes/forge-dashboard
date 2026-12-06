@@ -148,7 +148,7 @@ for (const percent of [150, 175]) {
   }) => {
     await open(page, '/pull-requests.html', PR, percent, 1280);
     await expectMeasure(page, PR, (m) => [
-      ['not seven tracks', m.tracks.split(' ').length === 7],
+      ['not five tracks', m.tracks.split(' ').length === 5],
       ['title is under 200px', m.title >= 200],
     ]);
   });
@@ -159,24 +159,25 @@ for (const percent of [150, 175]) {
   }) => {
     await open(page, '/issues.html', ISSUES, percent, 1150);
     await expectMeasure(page, ISSUES, (m) => [
-      ['not six tracks', m.tracks.split(' ').length === 6],
+      ['not four tracks', m.tracks.split(' ').length === 4],
       ['title is under 300px', m.title >= 300],
     ]);
     await expect(
-      page.locator(`${ISSUES} > .row .created`).first(),
+      page.locator(`${ISSUES} > .row .activity`).first(),
     ).toBeVisible();
   });
 }
 
 test('Pull requests: the tracks are unchanged at 100%', async ({ page }) => {
-  // Phone, then compact up to 1103px, then the full seven tracks.
+  // Phone, then compact up to 1103px, then the full layout: five tracks with
+  // the one Activity cell, seven at 1280px where the status area has three.
   const expected: Record<number, number> = {
     320: 2,
     390: 2,
     761: 4,
     1103: 4,
-    1104: 7,
-    1280: 9,
+    1104: 5,
+    1280: 7,
   };
   for (const width of [320, 390, 761, 1103, 1104, 1280]) {
     await open(page, '/pull-requests.html', PR, 100, width);
@@ -192,14 +193,14 @@ test('Pull requests: the 100% track widths at 1104px are unchanged and at 1280px
   await open(page, '/pull-requests.html', PR, 100, 1280);
   await expect
     .poll(async () => (await measure(page, PR)).tracks)
-    .toBe('186px 220px 96px 82px 82px 160px 112px 144px 40px');
+    .toBe('186px 334px 170px 160px 112px 144px 40px');
   await open(page, '/pull-requests.html', PR, 100, 1104);
   await expect
     .poll(async () => {
       const tracks = (await measure(page, PR)).tracks.split(' ');
       return tracks.slice(0, 1).concat(tracks.slice(2));
     })
-    .toEqual(['280px', '96px', '82px', '82px', '280px', '22px']);
+    .toEqual(['280px', '170px', '280px', '22px']);
 });
 
 for (const [name, path, rows] of [

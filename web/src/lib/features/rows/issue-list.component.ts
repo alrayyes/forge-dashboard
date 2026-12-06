@@ -186,8 +186,8 @@ test('a new draw says the times again and answers with the new data', () => {
 
   list.draw([row(it)]);
 
-  expect(el.querySelector('.created .time-value')?.textContent).toContain(
-    'later 01',
+  expect(el.querySelector('.activity-when time')?.textContent).toContain(
+    'later 02',
   );
   list.draw([row({ ...it, title: 'Renamed' })]);
   el.querySelector<HTMLElement>('button.title')?.click();
@@ -248,7 +248,7 @@ test('replacing rows changes only those, where they stand', () => {
   expect(rowOf(el, 2)).toBe(two);
   expect(two.textContent).toContain('Changed');
   expect(document.activeElement).toBe(two.querySelector('button.title'));
-  expect(rowOf(el, 1).textContent).toContain('at 01');
+  expect(rowOf(el, 1).textContent).toContain('at 02');
 });
 
 test('two rows with one key are both drawn', () => {

@@ -201,12 +201,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'release-version',
     'release-behind-note',
   ]);
-  expect(shape(at(row, '.row-meta'))).toEqual([
-    'author',
-    'created',
-    'updated',
-    'status-cell',
-  ]);
+  expect(shape(at(row, '.row-meta'))).toEqual(['activity', 'status-cell']);
   expect(shape(at(row, '.status-cell'))).toEqual([
     'state-group',
     'status-flags',

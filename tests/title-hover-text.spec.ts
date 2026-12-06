@@ -15,9 +15,10 @@ const ago = (minutes: number) =>
 
 const LONG =
   'Rework the dashboard refresh pipeline so a slow forge never blocks the others and every retry backs off with jitter instead of hammering the API';
-// The title column is 268px from 1280px up and narrower below: this title
-// is cut at 1100px and whole at 1280px.
-const MEDIUM = 'Fix the refresh back-off bug';
+// The title column is 334px from 1280px up (the Activity cell is one narrow
+// column, #5868) and about 240px at 1104px: this title is cut at 1104px and
+// whole at 1280px.
+const MEDIUM = 'Fix the refresh back-off bug for rate limits';
 const HTML_LOOKING = `<b>x</b> ${LONG}`;
 
 // A second forge among the rows keeps the forge pill, and its width, on them
@@ -184,7 +185,7 @@ test.describe('truncated titles show the whole title on hover', () => {
     await expect(fits).not.toHaveAttribute('title');
     // Wider glyphs after the first measure, as a font swap would make them.
     await page.addStyleTag({
-      content: '.title-text { letter-spacing: 6px !important; }',
+      content: '.title-text { letter-spacing: 12px !important; }',
     });
     await page.evaluate(() =>
       document.fonts.dispatchEvent(new Event('loadingdone')),

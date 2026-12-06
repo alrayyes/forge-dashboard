@@ -379,6 +379,21 @@ with the closing ones. With nothing mentioned, the pop-up shows no label and no
 empty space. The rows show no mentions. A ticket the pull request references
 with a keyword is a "Refs" pill instead, not a mention.
 
+## Activity on a row
+
+One narrow cell, about 170px, holds who the row is from and when: the avatar and
+name on top, one dated line below. It replaces the three cells (Author, Created
+and Updated) the row had, so the title gets the width. The line carries its own
+word and no caption: "updated 6m ago" while the list is sorted by Last activity
+or Repository, "opened 3 days ago" when it is sorted by Created. The age is a
+`<time>` element holding the exact value. Hover the line, or Tab to it, and a
+tip gives both exact times, Opened and Updated. Escape hides the tip and leaves
+focus where it was, and the pointer can move onto the tip without it going away.
+The Issues and Bots lists use the same cell.
+
+A forge's bot account, such as `dependabot[bot]`, shows the name and a small
+"bot" tag after it, not the "[bot]" suffix.
+
 ## Author on a row
 
 A row shows the author's avatar to the left of their name. It is the forge's own
@@ -389,8 +404,8 @@ avatar hosts ([which ones](accounts.md)); an avatar on any other host shows the
 initial instead. When the forge sends none, the URL isn't HTTPS, or the image
 can't load, the row draws the author's initial on a neutral circle in the same
 20px box, so every name starts at the same place. The initial is decorative: a
-screen reader hears the name once. The narrow layout drops the author column,
-avatar included.
+screen reader hears the name once. The narrow layout (not the phone card) drops
+the whole Activity cell, avatar included.
 
 The avatar and the name are one link to the author's page on the forge, opening
 in a new tab. The server builds the address from the forge's own web address, so

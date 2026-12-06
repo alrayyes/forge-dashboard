@@ -1,7 +1,8 @@
 <!--
 @component
-A row's author, Created and Updated cells. They go straight into a row's
-cells, so no whitespace sits between elements: it would become text there.
+A row's Activity cell: who it is from on top, one dated line below, in one
+narrow cell. The cell goes straight into a row's cells, so no whitespace sits
+between it and its neighbours: it would become text there.
 -->
 <script lang="ts">
   import { avatarSrc, drawOverInitial } from "#lib/avatar.js";
@@ -9,7 +10,15 @@ cells, so no whitespace sits between elements: it would become text there.
   import type { FilterableItem } from "#lib/filters.js";
   import { initialOf } from "#lib/label-filter.js";
   import { profileHref } from "#lib/profile-link.js";
+  import { formatTime } from "#lib/time.svelte.js";
   import type { TitleHover } from "#lib/title-hover.js";
+  import ActivityDate from "#lib/ui/ActivityDate.svelte";
+  import {
+    activityTip,
+    activityWord,
+    authorParts,
+    type Dated,
+  } from "./activity.js";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {
@@ -18,11 +27,20 @@ cells, so no whitespace sits between elements: it would become text there.
     // How old a time is, in the page's own words.
     ago: (iso: string) => string;
     titleHover: TitleHover;
+    /** Which date the line shows: the last activity, or when it was opened
+     * (the list's sort). */
+    dated?: Dated;
     /** Whether the list leaves the author out (#5857). */
     fields?: Pick<RowFields, "author">;
   }
 
-  let { item, ago, titleHover, fields = ALL_FIELDS }: Props = $props();
+  let {
+    item,
+    ago,
+    titleHover,
+    dated = "updated",
+    fields = ALL_FIELDS,
+  }: Props = $props();
 
   // The avatar and the name are one link to the person's page on the forge,
   // not two links to the same place.
@@ -30,6 +48,11 @@ cells, so no whitespace sits between elements: it would become text there.
 
   // Derived, so a row drawn again with the same words leaves both alone.
   const authorName = $derived(item.author);
+  // A bot's "[bot]" is a small tag after the name, not part of it.
+  const parts = $derived(authorParts(item.author ?? ""));
+  const dateIso = $derived(
+    (dated === "created" ? item.createdAt : item.updatedAt) ?? "",
+  );
   const avatarAddress = $derived(`${item.forge} ${item.authorAvatarUrl ?? ""}`);
 
   function hoverText(name: HTMLElement) {
@@ -65,17 +88,18 @@ that overflows, which the inline-flex link around bare text is not. -->
       data-initial={initialOf(item.author)}
       {@attach picture}
     ></span>{/if}<span class="author-name" {@attach hoverText}>
-    {item.author}
-  </span>{/snippet}
+    {parts.name}
+  </span>{#if parts.bot}<span class="bot-tag">bot</span>{/if}{/snippet}
 
-<!-- A caption over the value: the row is a two-line card, so a header row would
-sit far from the cells it names (#1109). -->
-{#snippet time(cell: "created" | "updated", label: string, iso: string)}<div
-    class={cell}
-  >
-    <span class="time-label">{label}</span><span class="time-value">
-      {ago(iso)}
-    </span>
+<!-- One dated line with its own word and no caption: the list says which date
+it sorts by, and the tip gives both exact times. -->
+{#snippet when()}<div class="activity-when">
+    <ActivityDate
+      word={activityWord(dated)}
+      iso={dateIso}
+      age={ago(dateIso)}
+      tip={activityTip(item, formatTime)}
+    />
   </div>{/snippet}
 
 <!-- No aria-label on the link: its name is the visible name, as WCAG 2.5.3
@@ -93,11 +117,7 @@ sit far from the cells it names (#1109). -->
       </a>{:else}{@render who()}{/if}
   </div>{/snippet}
 
-{@render author()}{@render time(
-  "created",
-  "Created",
-  item.createdAt,
-)}{@render time("updated", "Updated", item.updatedAt)}
+<div class="activity">{@render author()}{@render when()}</div>
 
 <style>
   /* Each rule is written as :global(...):where(*): scoped to this component,
@@ -157,17 +177,28 @@ sit far from the cells it names (#1109). -->
     outline-offset: -2px;
     border-radius: 4px;
   }
-  :global(.created):where(*),
-  :global(.updated):where(*) {
+  :global(.activity):where(*) {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  :global(.activity-when):where(*) {
     font-size: 0.75rem;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 0;
   }
-  :global(.time-label):where(*) {
-    font-size: 0.65625rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+  /* A small tag, text and not colour, after a bot's name. */
+  :global(.bot-tag):where(*) {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.625rem;
+    line-height: 1.4;
+    color: var(--ink-3);
   }
 </style>

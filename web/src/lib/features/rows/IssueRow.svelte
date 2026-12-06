@@ -22,6 +22,7 @@
     fields,
     titleHover,
     ago,
+    dated,
     pills,
     onOpenLinked,
     ...title
@@ -33,6 +34,8 @@
     /** What the list leaves out of the row (#5857). */
     fields?: RowFields;
     ago: TimesProps["ago"];
+    /** Which date the Activity cell shows. */
+    dated?: TimesProps["dated"];
     /** The linked pull requests, one row per relation; an empty one is left out. */
     pills: PillRow<T>[];
     onOpenLinked: (linked: T, triggerId: string) => void;
@@ -56,5 +59,6 @@
       {item}
       {fields}
       {ago}
+      {dated}
       {titleHover}
     /><div class="empty-cell"></div></div><div class="go">→</div></div>{/if}

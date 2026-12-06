@@ -173,7 +173,7 @@ test('a wide pill moves no row out of line with the others', async ({
         !!r.querySelector('.status-flags') &&
         !!r.querySelector('.row-action-bar')?.childElementCount,
       title: r.querySelector('.title-cell')?.getBoundingClientRect().width ?? 0,
-      created: r.querySelector('.created')?.getBoundingClientRect().left ?? 0,
+      created: r.querySelector('.activity')?.getBoundingClientRect().left ?? 0,
     })),
   );
   // The conflicting row has nothing for the comment column, so it gives that

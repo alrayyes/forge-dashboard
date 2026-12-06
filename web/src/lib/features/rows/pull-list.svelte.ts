@@ -5,6 +5,7 @@
 import { type ComponentProps, mount } from 'svelte';
 import { listenCiPill } from '#lib/ui/ci-pill-listen.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
+import type { Dated } from './activity.js';
 import { type HeadingProps, headingLine } from './heading-line.js';
 import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';
@@ -37,7 +38,7 @@ export interface DrawnRow {
 
 /** A row as the board says it: the list adds the rest. */
 export interface PullRow<T> {
-  row: Omit<PullRowLine<T>, 'ago' | 'actions'>;
+  row: Omit<PullRowLine<T>, 'ago' | 'dated' | 'actions'>;
   built: BuiltNodes;
   /** Called each time the row has been drawn and filled. */
   drawn?: (drawn: DrawnRow) => void;
@@ -150,8 +151,10 @@ export function createPullRows() {
     },
     list<T>(
       target: HTMLElement,
-      page: Pick<ComponentProps<typeof AuthorAndTimes>, 'ago'> &
-        Pick<PullRowProps<T>, 'titleHover' | 'prefetch'>,
+      page: Pick<ComponentProps<typeof AuthorAndTimes>, 'ago'> & {
+        /** Which date the cells show, asked at each draw (the list's sort). */
+        dated?: () => Dated;
+      } & Pick<PullRowProps<T>, 'titleHover' | 'prefetch'>,
       listenBadges: (within: Element) => void,
     ) {
       const list = createKeyedList<PullLine<T>>((lines) =>
@@ -177,6 +180,7 @@ export function createPullRows() {
           review: { ...row.review, item: { ...row.review.item } },
           actions: built.leading.length + built.actions.length > 0,
           ago: (iso: string) => page.ago(iso),
+          dated: page.dated?.() ?? 'updated',
         };
       }
 

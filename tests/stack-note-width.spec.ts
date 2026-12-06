@@ -313,9 +313,12 @@ for (const width of [1280, 390]) {
       const dependent = (await row.boundingBox())!.height;
       // The criterion: a plain row plus a chip line and two note lines. At
       // 1280px the note and the reason sit side by side, so that is about
-      // 55 + 12 + 26 + 36. The phone card is taller by design.
-      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 135 : 370);
-      expect(plain).toBeLessThanOrEqual(width === 1280 ? 60 : 230);
+      // 55 + 12 + 26 + 36. The phone card is taller by design. The Activity
+      // cell is two lines (name over the dated line), which makes a plain row
+      // 62px at 1280px and a phone card up to 8px taller than the single line
+      // cells were (#5868).
+      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 135 : 378);
+      expect(plain).toBeLessThanOrEqual(width === 1280 ? 64 : 240);
     });
 
     test('the stack block follows the interactive cells of the row in tab order, before and after a resize', async ({

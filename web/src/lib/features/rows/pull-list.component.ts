@@ -124,7 +124,7 @@ test('a row that stays keeps its element and focus, and says the new data', () =
   expect(rowOf(el, 3)).toBe(member);
   expect(document.activeElement).toBe(title);
   expect(member.textContent).toContain('Changed');
-  expect(alone.textContent).toContain('later 01');
+  expect(alone.textContent).toContain('later 02');
 });
 
 // Moving a row takes the focus off what is in it, so each row is moved with
@@ -427,7 +427,7 @@ test('rows in a stack leave off the fields the list has settled', () => {
     // The cells stay, so the row's grid holds.
     expect(r.querySelector('.repo')).not.toBeNull();
     expect(r.querySelector('.author')?.textContent).toBe('');
-    expect(r.querySelector('.created')).not.toBeNull();
+    expect(r.querySelector('.activity-when time')).not.toBeNull();
   }
 });
 
