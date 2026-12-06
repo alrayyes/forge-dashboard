@@ -247,6 +247,8 @@ repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and
 a comment delivered a second time is counted once. It shows and changes nothing.
 Both GitHub and Forgejo deliver the comment's time, so both are compared.
+A comment on a pull request also waits for the issues part of a read, and
+is dropped after a day without being compared if that part keeps failing.
 On GitHub, a review or a comment on a pull request the board holds fetches
 only that pull request. A comment on an issue, a comment or review on a number
 the board doesn't hold (an unknown number or a pull request not on the board),
