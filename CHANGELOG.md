@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.16.1](https://github.com/alrayyes/forge-dashboard/compare/v14.16.0...v14.16.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **api:** harden the per-subject stream ([#6065](https://github.com/alrayyes/forge-dashboard/issues/6065)) ([fc9fa15](https://github.com/alrayyes/forge-dashboard/commit/fc9fa1597038ca87c5f4d199e1ad0972eca6b084)), closes [#5713](https://github.com/alrayyes/forge-dashboard/issues/5713)
+* **web:** say the dashboard is updating instead of blaming the forges ([#6066](https://github.com/alrayyes/forge-dashboard/issues/6066)) ([dd0d6fc](https://github.com/alrayyes/forge-dashboard/commit/dd0d6fc49ca19c1d290b3824cef93f8b8454ef54))
+
 ## [14.16.0](https://github.com/alrayyes/forge-dashboard/compare/v14.15.1...v14.16.0) (2026-12-06)
 
 
