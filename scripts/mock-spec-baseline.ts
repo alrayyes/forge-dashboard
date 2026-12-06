@@ -11,7 +11,7 @@
 // leaves the others as they are, so a partial run can't drop an entry.
 // `check` fails on an entry that a spec which ran no longer produces, so a
 // fixed mock has to leave the list; CI runs it on the merged shard reports.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,10 +58,13 @@ export function merge(
   old: Baseline,
   found: Baseline,
   ran: Set<string>,
+  exists: (file: string) => boolean = () => true,
 ): Baseline {
   const next: Baseline = {};
   const files = new Set([...Object.keys(old), ...Object.keys(found)]);
   for (const file of [...files].sort((a, b) => a.localeCompare(b))) {
+    // A spec that was deleted or renamed takes its entries with it.
+    if (!exists(file)) continue;
     const keys = ran.has(file) ? (found[file] ?? []) : (old[file] ?? []);
     const unique = [...new Set(keys)].sort((a, b) => a.localeCompare(b));
     if (unique.length > 0) next[file] = unique;
@@ -118,7 +121,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   } else {
-    const next = merge(old, found, ran);
+    const next = merge(old, found, ran, (f) => existsSync(path.join(root, f)));
     writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`baseline: ${size(old)} -> ${size(next)} entries`);
   }

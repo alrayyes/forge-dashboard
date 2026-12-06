@@ -1,12 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import {
-  type CheckKind,
-  checkSegments,
-  pillName,
-  pillWord,
-  segmentTip,
-} from './check-counts';
+import { checkSegments } from './check-counts';
 
 describe('checkSegments', () => {
   test('draws passed, running, waiting, failed in that order', () => {
@@ -93,21 +87,6 @@ describe('checkSegments with skipped', () => {
     ]);
     expect(checkSegments(base)).toEqual([{ kind: 'passed', n: 5 }]);
   });
-
-  test('names the skipped count in words', () => {
-    expect(
-      pillName(
-        'Passed',
-        checkSegments({
-          passed: 8,
-          skipped: 2,
-          running: 0,
-          waiting: 0,
-          failed: 0,
-        }),
-      ),
-    ).toBe('Passed 6 2: 6 passed, 2 skipped');
-  });
 });
 
 describe('skipped held to passed', () => {
@@ -163,67 +142,6 @@ describe('skipped held to passed', () => {
   });
 });
 
-describe('pillWord', () => {
-  const only = [{ kind: 'skipped' as const, n: 3 }];
-
-  test('says Skipped for a pass that was only skipped checks', () => {
-    expect(pillWord('success', 'Passed', only)).toBe('Skipped');
-  });
-
-  test('keeps the word beside other segments or on another state', () => {
-    expect(
-      pillWord('success', 'Passed', [
-        { kind: 'passed', n: 8 },
-        { kind: 'skipped', n: 2 },
-      ]),
-    ).toBe('Passed');
-    expect(pillWord('failure', 'Failed', only)).toBe('Failed');
-    expect(pillWord('pending', 'Running', only)).toBe('Running');
-  });
-
-  test('keys on the passed state, not on the wording of its label', () => {
-    expect(pillWord('success', 'Succeeded', only)).toBe('Skipped');
-  });
-});
-
-describe('pillName', () => {
-  test('starts with the visible text and lists each count in words', () => {
-    const name = pillName(
-      'Running',
-      checkSegments({ passed: 5, running: 2, waiting: 3, failed: 0 }),
-    );
-
-    expect(name).toBe('Running 5 2 3: 5 passed, 2 running, 3 waiting');
-  });
-
-  test('contains the pill text whole, spaces and all', () => {
-    const name = pillName(
-      'Running',
-      checkSegments({ passed: 0, running: 1, waiting: 8, failed: 0 }),
-    );
-
-    expect(name).toContain('Running 1 8');
-  });
-
-  test('says the word of a passed pipeline', () => {
-    expect(
-      pillName(
-        'Passed',
-        checkSegments({ passed: 12, running: 0, waiting: 0, failed: 0 }),
-      ),
-    ).toBe('Passed 12: 12 passed');
-  });
-
-  test('says the word of a failed pipeline that still has checks going', () => {
-    expect(
-      pillName(
-        'Failed',
-        checkSegments({ passed: 8, running: 1, waiting: 2, failed: 3 }),
-      ),
-    ).toBe('Failed 8 1 2 3: 8 passed, 1 running, 2 waiting, 3 failed');
-  });
-});
-
 describe('checkSegments with unknown, cancelled and held', () => {
   test('draws each after failed, so every check is in a segment', () => {
     expect(
@@ -262,9 +180,6 @@ describe('checkSegments with unknown, cancelled and held', () => {
       { kind: 'notStarted', n: 2 },
       { kind: 'failed', n: 1 },
     ]);
-    expect(pillName('Failed', segments)).toBe(
-      'Failed 1 1 2 1: 1 passed, 1 waiting, 2 not started, 1 failed',
-    );
   });
 
   test('reads an older answer without them as none', () => {
@@ -272,33 +187,4 @@ describe('checkSegments with unknown, cancelled and held', () => {
       checkSegments({ passed: 1, running: 0, waiting: 0, failed: 0 }),
     ).toEqual([{ kind: 'passed', n: 1 }]);
   });
-
-  test('names an unknown count in words', () => {
-    expect(pillName('Running', [{ kind: 'unknown', n: 2 }])).toBe(
-      'Running 2: 2 unknown',
-    );
-  });
-});
-
-// What a segment says when pointed at (#4422): one rule for every kind, a
-// singular "check" for one and a plural for the rest.
-describe('segmentTip', () => {
-  const kinds: [CheckKind, string][] = [
-    ['passed', 'passed'],
-    ['skipped', 'skipped'],
-    ['running', 'running'],
-    ['waiting', 'waiting'],
-    ['notStarted', 'not started'],
-    ['failed', 'failed'],
-    ['unknown', 'unknown'],
-    ['cancelled', 'cancelled'],
-    ['held', 'held'],
-  ];
-
-  for (const [kind, word] of kinds) {
-    test(`${kind} is singular for 1 and plural otherwise`, () => {
-      expect(segmentTip({ kind, n: 1 })).toBe(`1 check ${word}`);
-      expect(segmentTip({ kind, n: 7 })).toBe(`7 checks ${word}`);
-    });
-  }
 });

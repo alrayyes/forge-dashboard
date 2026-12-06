@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { closeActionsDialog, openActionsDialog } from './actions-dialog-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
@@ -357,9 +358,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     const row = await openRow(page);
     // The read-only controls are drawn, so a missing Renovate control is not
     // just a row that had not rendered.
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeVisible();
+    await expect(row.getByRole('button', PIPELINE)).toBeVisible();
 
     await expect(row.getByRole('button', { name: REQUEST_NAME })).toHaveCount(
       0,
@@ -430,9 +429,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       { restBudget: rateLimit(5000, 0, resetsAt) },
     );
     const row = await openRow(page);
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeVisible();
+    await expect(row.getByRole('button', PIPELINE)).toBeVisible();
 
     await expect(row.getByRole('button', { name: CANCEL_NAME })).toHaveCount(0);
   });

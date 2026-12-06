@@ -3,17 +3,13 @@
 // decides which pull requests those are and builds each address; this only
 // words them and reads the address back.
 
-import {
-  type CheckCounts,
-  type CheckSegment,
-  pillName,
-} from './check-counts.js';
+import type { CheckCounts } from './check-counts.js';
 import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './forges';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { type RelatedSide, relationLabel } from './related-band.js';
-import { type CiPillDraw, COUNTING, COUNTING_NOTE } from './ui/ci-pill-model';
+import type { CiPillDraw } from './ui/ci-pill-model';
 import type {
   LinkPillModel,
   PillFold,
@@ -56,13 +52,13 @@ export type LinkedPullRequest = Omit<
 
 /**
  * The pipeline a pill carries, drawn by the same code as the pull request's own
- * row: what to draw, and the word and counts it says, so the pill's text and
- * name can contain them whole.
+ * row: what to draw, the word it shows and the name it says (that word, then
+ * the count in words), so the pill's name can contain the text whole.
  */
 export type PillCi = {
   badge: CiPillDraw;
   label: string;
-  segments: CheckSegment[];
+  said: string;
 };
 
 /** Draws a linked pull request's pipeline, or null when it has none to show. */
@@ -126,9 +122,8 @@ const headOf = (pr: LinkedPullRequest, issueRepo: string) =>
 const numberOf = (pr: LinkedPullRequest, issueRepo: string) =>
   sameRepo(pr.repo, issueRepo) ? `#${pr.number}` : `${pr.repo}#${pr.number}`;
 
-/** The words of a pipeline as the pill's text reads them: "Running 3 2 1". */
-const ciText = (ci: PillCi) =>
-  [ci.label, ...ci.segments.map((s) => String(s.n))].join(' ');
+/** The word of a pipeline as the pill's text reads it. Its count is drawn for the eye only. */
+const ciText = (ci: PillCi) => ci.label;
 
 /** A row pill says its relation in words, so it needs no style of its own (#5073). */
 const worded = (head: string, relation?: Relation) =>
@@ -163,20 +158,8 @@ export function linkedPillName(
   const head = worded(headOf(pr, issueRepo), relation);
   const says = relation === 'refs' ? 'references, does not close' : relation;
   const noun = stated(pr) ? '' : `${nounOf(pr).toLowerCase()}, `;
-  const shown = ci ? `${head} ${ciSaid(ci)}` : head;
+  const shown = ci ? `${head} ${ci.said}` : head;
   return `${shown}, ${noun}${says} this issue`;
-}
-
-/**
- * What a pipeline says in a pill's accessible name: its words and counts, and
- * for a list still being counted the same note the row's name carries (#4299).
- */
-function ciSaid(ci: PillCi) {
-  const said =
-    ci.segments.length > 0 ? pillName(ci.label, ci.segments) : ci.label;
-  if (ci.label !== COUNTING) return said;
-
-  return `${said}${said.endsWith('…') ? '' : '.'} ${COUNTING_NOTE}`;
 }
 
 /** What a pull request does to the issue its pill sits on. */
@@ -198,7 +181,7 @@ export function linkedDialogName(
   const head = stated(pr)
     ? headOf(pr, issueRepo)
     : `${nounOf(pr)} ${numberOf(pr, issueRepo)}${stateOf(pr)}`;
-  const said = ci ? ciSaid(ci) : '';
+  const said = ci ? ci.said : '';
   const name = `${relationLabel(side, relation)}: ${said ? `${head} ${said}` : head}`;
   return external ? `${name}, opens on the forge in a new tab` : name;
 }
@@ -382,7 +365,7 @@ export function linkedFold(
       pr.kind !== 'issue' && untrackedRepo?.(pr.forge, pr.repo)
         ? pr.url
         : undefined;
-    const ci = renderCi?.(pr);
+    const ci: PillCi | null | undefined = renderCi?.(pr);
     const className = linkedPillClass(pr, relation);
     return {
       href: forgeUrl || pr.pageUrl,

@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { checkLinkName } from './check-link-name-helper';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -128,7 +129,7 @@ async function open(
   await page
     .locator('#pr-rows .row')
     .first()
-    .getByRole('button', { name: 'Open pipeline' })
+    .getByRole('button', PIPELINE)
     .click();
   await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
     count,
@@ -247,7 +248,7 @@ test.describe('pipeline panel updates live', () => {
     );
     const state = await open(page, WAITING, jobs);
     const row = page.locator('#pr-rows .row').first();
-    await expect(row.locator('.ci-seg-waiting')).toHaveCount(1);
+    await expect(row.locator('.ci-count')).toHaveText('1/2');
 
     state.checks = jobs.map((c) => ({
       ...c,
@@ -255,7 +256,7 @@ test.describe('pipeline panel updates live', () => {
     }));
     await update(page, state, WAITING);
 
-    await expect(row.locator('.ci-seg-waiting')).toHaveCount(0);
+    await expect(row.locator('.ci-count')).toHaveText('');
   });
 
   test('a pull request dialog with several runs links the running one, and says so', async ({
@@ -561,7 +562,7 @@ test.describe('pipeline panel with live updates paused', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
     await expect(dialog(page).locator('.pipeline-check')).toHaveCount(2);
     await expect(dialog(page).locator('.pipeline-paused-note')).toBeHidden();

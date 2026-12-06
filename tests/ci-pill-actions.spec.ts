@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -70,9 +71,10 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const pill = row.getByRole('button', { name: 'Failed. Open pipeline' });
+    const pill = row.getByRole('button', PIPELINE);
     await expect(pill).toBeVisible();
-    await expect(pill).toContainText('Failed');
+    await expect(pill).toHaveAccessibleName('Failed 1 of 1 check failed');
+    await expect(pill).toHaveAccessibleDescription('Open pipeline');
     await expect(
       row.getByRole('button', { name: /View pipeline/ }),
     ).toHaveCount(0);
@@ -95,7 +97,7 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
     const pill = page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: /Open pipeline/ });
+      .getByRole('button', PIPELINE);
     await pill.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });

@@ -133,13 +133,16 @@ function pair(source: string, selector: string, theme: Map<string, string>) {
 }
 
 // Nothing Merged dims on hover today: the badge, the chip and the band word
-// aren't buttons. `button.ci-pill:hover` (#2004) is the dim the check pills
+// aren't buttons. `button.ci-pill:hover .ci-track` (#2004) is the dim the check pills
 // get, a brightness filter that scales text and background alike. It is read
 // here as a guard for a future hover rule on a Merged pill: if one reuses that
 // dim, the pair has to survive it. Dropping it from this check is fine the day
 // that can't happen.
 function factor(source: string): number {
-  const f = declared(block(source, 'button.ci-pill:hover {'), 'filter');
+  const f = declared(
+    block(source, 'button.ci-pill:hover .ci-track {'),
+    'filter',
+  );
   const n = f?.match(/^brightness\(([\d.]+)\)$/)?.[1];
   if (!n) throw new Error(`the hover filter is not a brightness: ${f}`);
 
@@ -225,7 +228,7 @@ describe('Merged pill colours', () => {
 
   test("fails when the check pills' hover dim is made too strong", () => {
     const bad = css.replace(
-      /(button\.ci-pill:hover \{[^}]*filter:)\s*[^;]+;/,
+      /(button\.ci-pill:hover \.ci-track \{[^}]*filter:)\s*[^;]+;/,
       '$1 brightness(0.5);',
     );
     expect(failures(bad, light).length).toBeGreaterThan(0);

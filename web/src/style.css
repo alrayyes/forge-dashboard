@@ -47,6 +47,8 @@
   --neutral: #7d8a9a;
   --neutral-bg: #eef1f5;
   --queued: #1d5fa8;
+  /* The ink drawn over a CI pill's fill (#5877), per theme. */
+  --ci-ink-on-fill: #ffffff;
   --queued-bg: #e4eefa;
   /* A merged pull request (#4406): the purple GitHub and Forgejo draw it in.
      Word 5.74:1 on its fill, glyph and edge 6.73:1 on --surface. */
@@ -107,6 +109,7 @@
     --neutral: #8592a3;
     --neutral-bg: #1a212b;
     --queued: #7db4f5;
+    --ci-ink-on-fill: #0b1020;
     --queued-bg: #14263d;
     --merged: #b79bf0;
     --merged-bg: #241a3a;
@@ -147,6 +150,7 @@
   --neutral: #8592a3;
   --neutral-bg: #1a212b;
   --queued: #7db4f5;
+  --ci-ink-on-fill: #0b1020;
   --queued-bg: #14263d;
   --merged: #b79bf0;
   --merged-bg: #241a3a;
@@ -1390,10 +1394,8 @@ section.board {
        but rows with the same filled columns do: no track takes its size from
        the row's own content. The list measures what it needs instead
        (own-columns-fit.ts). The repository track grows to --repo-need, the
-       longest name, up to the cap, and the CI track to --ci-need, the longest
-       CI status among these rows, as far as that and a 200px title leave
-       room, after which the pill wraps. Both are less what a stacked row is
-       indented by. A row with a wait chip, a note, an approve link or an armed
+       longest name, up to the cap, less what a stacked row is indented by. The
+       CI track is the pill's fixed width, so it needs no measure. A row with a wait chip, a note, an approve link or an armed
        auto-merge keeps the shared tracks: they lay those out on lines of their
        own that span them. Which tracks a row has is still CSS alone, with no
        change to the DOM. */
@@ -1428,27 +1430,9 @@ section.board {
         calc(var(--own-repo-floor) - var(--own-indent)),
         calc(var(--own-repo-full) - var(--own-indent))
       );
-      /* What the CI track may take beyond the repository name, the title's
-         200px, the author, the dates, the arrow and six gaps. */
-      --own-ci-room: calc(
-        100% +
-        var(--own-indent) -
-        var(--own-repo-full) -
-        390px -
-        2 *
-        var(--dt)
-      );
       --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
       & > .go {
         grid-column: -2 / -1;
-      }
-      /* The rows that are grids of their own, for own-columns-fit.ts. */
-      &:not(
-          :has(> .row-meta > .status-cell > .status-flags):has(
-            > .row-meta > .status-cell > .row-action-bar:not(:empty)
-          )
-        ) {
-        --own-grid: 1;
       }
       /* No action: the floor that keeps the action column's width goes too. */
       &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
@@ -1458,11 +1442,7 @@ section.board {
         &:not(:has(> .row-meta > .status-cell > .status-flags)) {
           grid-template-columns:
             var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-            minmax(
-              10.25rem,
-              max(10.25rem, min(var(--ci-need, 0px), var(--own-ci-room)))
-            )
-            22px;
+            10.25rem 22px;
           .status-cell {
             grid-column: 6 / 7;
           }
@@ -1470,15 +1450,7 @@ section.board {
         &:has(> .row-meta > .status-cell > .status-flags) {
           grid-template-columns:
             var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-            minmax(
-              calc(10.25rem - 4px),
-              max(
-                10.25rem -
-                4px,
-                min(var(--ci-need, 0px), var(--own-ci-room) - 7.5rem - 8px)
-              )
-            )
-            calc(7.5rem - 4px) 22px;
+            calc(10.25rem - 4px) calc(7.5rem - 4px) 22px;
           .status-cell {
             grid-column: 6 / 8;
           }
@@ -1489,15 +1461,7 @@ section.board {
         ) {
         grid-template-columns:
           var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-          minmax(
-            calc(10.25rem - 4px),
-            max(
-              10.25rem -
-              4px,
-              min(var(--ci-need, 0px), var(--own-ci-room) - 13.5rem - 12px)
-            )
-          )
-          13.5rem 22px;
+          calc(10.25rem - 4px) 13.5rem 22px;
         .status-cell {
           grid-column: 6 / 8;
         }

@@ -78,15 +78,17 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Running 3 2 1');
+    await expect(pill(page, 1)).toHaveText('closes #12 Running', {
+      useInnerText: true,
+    });
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'closes #12 Running 3 2 1: 3 passed, 2 running, 1 failed, pull request, closes this issue',
+      'closes #12 Running. 4 of 6 checks done, pull request, closes this issue',
     );
   });
 
   // The forge's fact rides on the entry, so the pill words it as the row does
   // (#4299, following #4253).
-  test('says Counting checks while the check list is incomplete', async ({
+  test('says Running, with no count, while the check list is incomplete', async ({
     page,
   }) => {
     await mockBoard(page, [
@@ -100,9 +102,9 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Counting checks… 1 1 2');
+    await expect(pill(page, 1)).toHaveText('closes #12 Running');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      /^closes #12 Counting checks… 1 1 2: 1 passed, 1 running, 2 waiting\. The list of checks is not complete yet\., pull request, closes this issue$/,
+      /^closes #12 Running\. The list of checks is not complete yet\., pull request, closes this issue$/,
     );
   });
 
@@ -125,8 +127,8 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Passed 4');
-    await expect(pill(page, 2)).toHaveText('closes #13 Failed 1 2');
+    await expect(pill(page, 1)).toHaveText('closes #12 Passed');
+    await expect(pill(page, 2)).toHaveText('closes #13 Failed');
   });
 
   test('says a run held for approval in the pull request row’s words', async ({
@@ -137,9 +139,48 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText(
-      'closes #12 Waiting for workflow approval',
+    await expect(pill(page, 1)).toHaveText('closes #12 Approval');
+  });
+
+  test('keeps the plain pill for no checks even while the list is incomplete', async ({
+    page,
+  }) => {
+    await mockBoard(page, [
+      issue(1, [linked(12, { ci: 'none', checksIncomplete: true })]),
+    ]);
+    await page.goto('/issues.html');
+
+    await expect(pill(page, 1)).toHaveText('closes #12');
+    await expect(pill(page, 1)).toHaveAccessibleName(
+      'closes #12, pull request, closes this issue',
     );
+    await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
+  });
+
+  test('a cancelled and an all-skipped pipeline keep their words', async ({
+    page,
+  }) => {
+    await mockBoard(page, [
+      issue(1, [
+        linked(12, {
+          ci: 'cancelled',
+          checks: { ...none, passed: 4, cancelled: 9 },
+        }),
+      ]),
+      issue(2, [
+        linked(13, {
+          ci: 'success',
+          checks: { ...none, passed: 3, skipped: 3 },
+        }),
+      ]),
+    ]);
+    await page.goto('/issues.html');
+
+    await expect(pill(page, 1)).toHaveText('closes #12 Cancelled');
+    await expect(pill(page, 1)).toHaveAccessibleName(
+      /^closes #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
+    );
+    await expect(pill(page, 2)).toHaveText('closes #13 Skipped');
   });
 
   test('keeps the plain pill when the pull request has no checks', async ({
@@ -176,7 +217,7 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await page.getByRole('button', { name: /^1 more/ }).click();
 
-    await expect(pill(page, 1).nth(2)).toHaveText('closes #12 Failed 1 2');
+    await expect(pill(page, 1).nth(2)).toHaveText('closes #12 Failed');
   });
 
   test('cuts a long cross-repo name short instead of scrolling sideways at 390 px', async ({
@@ -206,7 +247,7 @@ test.describe('the pipeline on an issue row pill', () => {
       await expect(first).toBeVisible();
 
       // The visible text and the name still carry the whole repo.
-      await expect(first).toContainText(`${longRepo}#123 Running 3 2 1 1`);
+      await expect(first).toContainText(`${longRepo}#123 Running`);
       await expect(first).toHaveAccessibleName(
         new RegExp(`^closes ${longRepo}#123 Running`),
       );
@@ -284,30 +325,5 @@ test.describe('the pipeline on an issue row pill', () => {
         expect(overflow, `${scheme} at ${width}px`).toBeLessThanOrEqual(0);
       }
     }
-  });
-});
-
-// A badge opens nothing, so on a phone a tap on a count is the only way to read
-// what it counts (#4753 keeps this while a pill with a pipeline opens it).
-test.describe('on a touch screen', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-  test('tapping a count on the issue row pill shows its text', async ({
-    page,
-  }) => {
-    await mockBoard(page, [
-      issue(1, [
-        linked(12, {
-          ci: 'failure',
-          checks: { passed: 3, running: 0, waiting: 0, failed: 2 },
-        }),
-      ]),
-    ]);
-    await page.goto('/issues.html');
-    const tip = page.locator('[role="tooltip"].ci-pill-tip');
-
-    await pill(page, 1).locator('.ci-seg-failed').tap({ force: true });
-    await expect(tip).toHaveText('2 checks failed');
-    await expect(page).toHaveURL(/\/issues\.html/);
   });
 });

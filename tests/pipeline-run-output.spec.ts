@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -84,7 +85,7 @@ async function setup(
   await page
     .locator('#pr-rows .row')
     .first()
-    .getByRole('button', { name: 'Open pipeline' })
+    .getByRole('button', PIPELINE)
     .click();
 
   return asked;
@@ -808,10 +809,7 @@ async function openBranchFailure(
     });
   });
   await page.goto('/');
-  await page
-    .getByRole('button', { name: /open pipeline/i })
-    .first()
-    .click();
+  await page.locator('.ci-slot').getByRole('button', PIPELINE).first().click();
 
   return {
     dialog: page.getByRole('dialog', { name: /pipeline/i }),

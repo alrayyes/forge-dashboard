@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
@@ -255,7 +256,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.getByRole('button', { name: /open pipeline/i });
+    const pills = page.locator('.ci-slot').getByRole('button', PIPELINE);
     await expect(pills).toHaveCount(ROWS);
     await stream.idle();
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
@@ -314,7 +315,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         ] as CheckRow[],
     );
     await page.goto('/');
-    const pills = page.getByRole('button', { name: /open pipeline/i });
+    const pills = page.locator('.ci-slot').getByRole('button', PIPELINE);
     await expect(pills).toHaveCount(ROWS);
     await expect.poll(() => stream.posts.at(-1)).toBe(7);
     await freeze(page);

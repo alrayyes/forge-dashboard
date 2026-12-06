@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
@@ -78,7 +79,7 @@ async function open(page: Page) {
   );
   await serveChecks(page, () => JOBS as CheckRow[]);
   await page.goto('/');
-  const pill = page.getByRole('button', { name: /open pipeline/i }).first();
+  const pill = page.locator('.ci-slot').getByRole('button', PIPELINE).first();
   await expect(pill).toBeVisible();
 
   return pill;
@@ -95,10 +96,9 @@ for (const [name, size] of [
       page,
     }) => {
       const pill = await open(page);
-      const label = (await pill.getAttribute('aria-label')) ?? '';
-      expect(label).toContain('2 unknown');
-      expect(label).toContain('1 cancelled');
-      expect(label).toContain('1 held');
+      await expect(pill).toHaveAccessibleName(/2 unknown/);
+      await expect(pill).toHaveAccessibleName(/1 cancelled/);
+      await expect(pill).toHaveAccessibleName(/1 held/);
 
       await pill.click();
       const items = page
@@ -202,9 +202,6 @@ test('a pull request row draws its unknown check', async ({ page }) => {
   );
   await page.goto('/pull-requests.html');
   const pill = page.locator('#pr-rows > .row .ci-pill').first();
-  await expect(pill.locator('.ci-seg-unknown')).toHaveText('1');
-  await expect(pill).toHaveAttribute(
-    'aria-label',
-    /3 passed, 1 unknown\. Open pipeline$/,
-  );
+  await expect(pill).toHaveAccessibleName(/3 of 3 checks done, 1 unknown$/);
+  await expect(pill.locator('.ci-count')).toHaveText('');
 });

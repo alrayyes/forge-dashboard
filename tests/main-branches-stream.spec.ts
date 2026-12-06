@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import {
   closeStream,
   installFakeStream,
@@ -96,9 +97,7 @@ test.describe('main branches on the dashboard stream', () => {
     });
 
     await expect(browser.getByText('fix: after')).toBeVisible();
-    await expect(
-      browser.getByRole('button', { name: /open pipeline/i }),
-    ).toContainText('Passed');
+    await expect(browser.getByRole('button', PIPELINE)).toContainText('Passed');
     expect(reads).toHaveLength(1);
   });
 

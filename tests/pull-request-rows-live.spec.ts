@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -340,7 +341,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
@@ -404,7 +405,7 @@ test.describe('pull request rows follow their jobs', () => {
     await expect(row).toContainText('Passed');
     await feed.idle();
 
-    await row.getByRole('button', { name: 'Open pipeline' }).click();
+    await row.getByRole('button', PIPELINE).click();
     await pushChecks(page, subjectOf(1), FAILED);
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(
       1,
@@ -470,7 +471,7 @@ test.describe('pull request rows follow their jobs', () => {
     const row = page.locator('#pr-rows .row').first();
 
     await expect(row).toContainText('Failed');
-    await expect(row.locator('.ci-seg-waiting')).toHaveCount(0);
+    await expect(row.locator('.ci-count')).toHaveText('');
     await expect(row.locator('.check-glyph-arc')).toHaveCount(0);
 
     const results = await new AxeBuilder({ page })
@@ -499,6 +500,6 @@ test.describe('pull request rows follow their jobs', () => {
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
 
-    await expect(row.locator('.ci-seg-waiting')).toHaveCount(1);
+    await expect(row.locator('.ci-count')).toHaveText(/^\d+\/\d+$/);
   });
 });

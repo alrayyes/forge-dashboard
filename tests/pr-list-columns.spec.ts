@@ -944,11 +944,12 @@ test('the repository column is measured again once a font arrives late', async (
     .toBe(true);
 });
 
-// The two lengths the list hands CSS (own-columns-fit.ts).
+// The length the list hands CSS (own-columns-fit.ts). The CI track has no
+// measure of its own: the pill has one width in every state.
 function needs(page: Page) {
   return page.locator('#pr-rows').evaluate((list: HTMLElement) => ({
     repo: Number.parseFloat(list.style.getPropertyValue('--repo-need')),
-    ci: Number.parseFloat(list.style.getPropertyValue('--ci-need')),
+    ci: list.style.getPropertyValue('--ci-need'),
   }));
 }
 
@@ -964,12 +965,12 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await open(page, 1280, [full, BARE]);
   const bare = async () => named(await measure(page), 'Bare').lefts;
   const before = await bare();
-  const length = (await needs(page)).ci;
+  expect((await needs(page)).ci).toBe('');
 
   await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.ci-pill'),
-  ).toContainText('119');
+  ).toContainText('151/180');
   // A frame for the refit.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => done(null))),
@@ -978,11 +979,11 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.row-action'),
   ).toBeVisible();
-  expect((await needs(page)).ci).toBe(length);
+  expect((await needs(page)).ci).toBe('');
   expect(await bare()).toEqual(before);
 });
 
-test('both lengths follow a pill that changes in place and a resize', async ({
+test('the repository length follows a pill that changes in place and a resize', async ({
   page,
 }) => {
   const action = pr(62, 'Action only, short pill', {});
@@ -993,10 +994,12 @@ test('both lengths follow a pill that changes in place and a resize', async ({
     pr(52, 'Bare', { allowedActions: [], ...LONG_PILL }),
     action,
   ]);
-  await expect
-    .poll(async () => (await needs(page)).ci)
-    .toBeGreaterThan(before.ci + 100);
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Bare' }).locator('.ci-pill'),
+  ).toContainText('151/180');
+  // The pill has one width in every state, so a long count asks for no more.
   const long = await needs(page);
+  expect(long.ci).toBe('');
   // A cut name and a whole one are a pixel or two apart in the measure.
   expect(Math.abs(long.repo - before.repo)).toBeLessThanOrEqual(2);
 
@@ -1004,12 +1007,9 @@ test('both lengths follow a pill that changes in place and a resize', async ({
   await expect.poll(async () => misaligned(await measure(page))).toEqual([]);
   expect(await needs(page)).toEqual(long);
 
-  // Larger text makes both longer, and only the list's size says so.
+  // Larger text makes the name longer, and only the list's size says so.
   await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
   await expect
     .poll(async () => (await needs(page)).repo)
     .toBeGreaterThan(long.repo + 20);
-  await expect
-    .poll(async () => (await needs(page)).ci)
-    .toBeGreaterThan(long.ci + 5);
 });

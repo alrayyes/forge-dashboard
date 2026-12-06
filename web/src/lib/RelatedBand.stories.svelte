@@ -47,11 +47,10 @@
   const renderCi = (p: LinkedPullRequest) => {
     if (p.ci === "none") return null;
     const label = p.ci === "success" ? "Passed" : "Running";
-    const word = `${label} 3`;
     return {
-      badge: { model: ciPillModel({ cls: "none", glyph: "", word }) },
+      badge: { model: ciPillModel({ cls: "none", glyph: "", word: label }) },
       label,
-      segments: [{ kind: "passed" as const, n: 3 }],
+      said: label,
     };
   };
 
@@ -170,7 +169,7 @@
     const name = canvasElement
       .querySelector(".linked-pr")
       ?.getAttribute("aria-label");
-    await expect(name).toBe("Closed by: PR #142 · Draft Running 3: 3 passed");
+    await expect(name).toBe("Closed by: PR #142 · Draft Running");
   }}
 />
 

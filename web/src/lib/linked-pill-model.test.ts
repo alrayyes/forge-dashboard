@@ -35,7 +35,7 @@ const badge = {} as CiPillDraw;
 const ci = (): PillCi => ({
   badge,
   label: 'Running',
-  segments: [{ n: 3 }] as unknown as PillCi['segments'],
+  said: 'Running. 3 of 5 checks done',
 });
 
 type Options = {

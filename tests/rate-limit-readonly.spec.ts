@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
@@ -94,9 +95,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       );
     }
     await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-    await expect(
-      row.getByRole('button', { name: /Open pipeline/ }),
-    ).toBeEnabled();
+    await expect(row.getByRole('button', PIPELINE)).toBeEnabled();
     const open = row.getByRole('button', { name: /A pull request/ });
     await expect(open).toBeVisible();
     // The title opens the dialog, which is read-only too: no mutating control.

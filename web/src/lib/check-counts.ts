@@ -34,29 +34,6 @@ export const CHECK_KINDS: readonly CheckKind[] = [
   'held',
 ];
 
-// The glyph each count is drawn with: the shapes the pipeline panel uses for
-// the same states (check-glyphs.ts), so a state reads the same everywhere.
-export const CHECK_KIND_GLYPH: Record<CheckKind, string> = {
-  passed: 'success',
-  skipped: 'skipped',
-  running: 'running',
-  waiting: 'queued',
-  failed: 'failure',
-  unknown: 'question',
-  cancelled: 'cancelled',
-  held: 'awaiting_approval',
-  notStarted: 'not_started',
-};
-
-// The words a count is said in where the key is not itself a word.
-const KIND_WORD: Partial<Record<CheckKind, string>> = {
-  notStarted: 'not started',
-};
-
-export function kindWord(kind: CheckKind): string {
-  return KIND_WORD[kind] ?? kind;
-}
-
 export type CheckSegment = { kind: CheckKind; n: number };
 
 // Whether a pass was only skipped checks: the pill's state is the passed one
@@ -65,18 +42,6 @@ export function onlySkipped(cls: string, segments: CheckSegment[]): boolean {
   return (
     cls === 'success' && segments.length === 1 && segments[0].kind === 'skipped'
   );
-}
-
-// The word a pill leads with. A pass where every passed check was skipped has
-// only the skipped segment, and "Passed" over a lone slash would claim more
-// than happened, so it says Skipped, as the pipeline dialog words the state.
-// It keys on the pill's status class, so rewording the label cannot turn it off.
-export function pillWord(
-  cls: string,
-  label: string,
-  segments: CheckSegment[],
-): string {
-  return onlySkipped(cls, segments) ? 'Skipped' : label;
 }
 
 // The counts to draw, in order, with a zero never drawn. Nothing at all for no
@@ -108,22 +73,4 @@ export function checkSegments(counts: CheckCounts | undefined): CheckSegment[] {
 
     return n !== undefined && Number.isInteger(n) && n > 0 ? [{ kind, n }] : [];
   });
-}
-
-// What a segment says when pointed at, focused or tapped (#4422): "7 checks
-// passed", "1 check running". One rule for every kind, built from the segment
-// the pill draws, so the number can never differ from the one beside the glyph.
-export function segmentTip({ kind, n }: CheckSegment): string {
-  return `${n} ${n === 1 ? 'check' : 'checks'} ${kindWord(kind)}`;
-}
-
-// What a screen reader hears: the visible text first, word and counts spelt
-// the way the pill's own text reads, so the name contains it whole (WCAG 2.5.3,
-// which axe measures as label-content-name-mismatch), and then each count in
-// words. The word is the pill's own: Running, Passed or Failed.
-export function pillName(label: string, segments: CheckSegment[]): string {
-  const visible = [label, ...segments.map((s) => String(s.n))].join(' ');
-  const words = segments.map((s) => `${s.n} ${kindWord(s.kind)}`).join(', ');
-
-  return `${visible}: ${words}`;
 }

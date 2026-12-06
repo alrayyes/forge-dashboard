@@ -6,8 +6,7 @@ import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // A pill that has a pipeline opens it: a tap on a phone, a click, Enter and
-// Space, on whichever segment or part of the pill lands. A tap on a count
-// used to show its tooltip and swallow the click.
+// Space, on whichever part of the pill lands.
 // https://github.com/alrayyes/forge-dashboard/issues/4753
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -102,7 +101,9 @@ test.describe('on a phone, tapping a CI pill opens its checks (#4753)', () => {
         // read where every visible part sits once, in one call, and tap those
         // points: the redraw keeps the layout, and the press lands on the
         // button, as a thumb's does.
-        const partsLocator = pill.locator('.ci-word:visible, .ci-seg:visible');
+        const partsLocator = pill.locator(
+          '.ci-label:not(.ci-label-over):visible, .ci-count:visible',
+        );
         await expect(partsLocator.first()).toBeVisible();
         const points = await partsLocator.evaluateAll((els) =>
           els.map((el) => {
@@ -114,7 +115,6 @@ test.describe('on a phone, tapping a CI pill opens its checks (#4753)', () => {
         for (const point of points) {
           await page.touchscreen.tap(point.x, point.y);
           await expect(dialog(page)).toBeVisible();
-          await expect(page.locator('.ci-pill-tip')).toBeHidden();
           await page.keyboard.press('Escape');
           await expect(dialog(page)).toBeHidden();
           await expect(pill).toBeFocused();
@@ -127,7 +127,7 @@ test.describe('on a phone, tapping a CI pill opens its checks (#4753)', () => {
     await serve(page, [pr(1, STATES[0][1])]);
     await page.goto('/pull-requests.html');
     const pill = page.locator('#pr-rows .row .ci-pill').first();
-    await pill.locator('.ci-seg-failed').tap({ force: true });
+    await pill.locator('.ci-label:not(.ci-label-over)').tap({ force: true });
     await expect(dialog(page)).toBeVisible();
     const open = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(open.violations).toEqual([]);
@@ -155,11 +155,11 @@ test.describe('keyboard and mouse open it too (#4753)', () => {
     });
   }
 
-  test('a mouse click on a segment opens the dialog', async ({ page }) => {
+  test('a mouse click on the track opens the dialog', async ({ page }) => {
     await serve(page, [pr(1, STATES[0][1])]);
     await page.goto('/pull-requests.html');
     await page
-      .locator('#pr-rows .row .ci-pill .ci-seg-failed')
+      .locator('#pr-rows .row .ci-pill .ci-track')
       .click({ force: true });
     await expect(dialog(page)).toBeVisible();
   });

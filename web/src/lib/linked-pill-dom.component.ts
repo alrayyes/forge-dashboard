@@ -151,7 +151,7 @@ test('the pipeline badge follows the text after a space', async () => {
   const pill = await rowPill(pr(), () => ({
     badge,
     label: 'Running',
-    segments: [],
+    said: 'Running',
   }));
 
   expect(pill.className).toBe('linked-pr with-ci');

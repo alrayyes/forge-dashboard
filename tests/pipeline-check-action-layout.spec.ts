@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { checkLinkName } from './check-link-name-helper';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -75,7 +76,7 @@ async function open(page: Page, holdLog?: Promise<void>) {
   await page
     .locator('#pr-rows .row')
     .first()
-    .getByRole('button', { name: 'Open pipeline' })
+    .getByRole('button', PIPELINE)
     .click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await expect(dialog.locator('.pipeline-check')).toHaveCount(ROWS.length);

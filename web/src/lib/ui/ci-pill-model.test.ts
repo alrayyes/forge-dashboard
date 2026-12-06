@@ -1,198 +1,226 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { ciPillModel, isRechecking } from './ci-pill-model';
-
-const counts = { passed: 8, running: 1, waiting: 2, failed: 3 };
+import { ciFill, ciPillModel, isRechecking } from './ci-pill-model';
 
 // One model for the pull request rows, the bots board, the issue pills and the
-// Main branches page, so the three never word or class a pill differently.
+// Main branches page, so no board words or fills a pill differently.
+
+const running = (counts: object, extra: object = {}) =>
+  ciPillModel({
+    cls: 'pending',
+    glyph: 'running',
+    word: 'Running',
+    counts: { passed: 0, running: 0, waiting: 0, failed: 0, ...counts },
+    ...extra,
+  });
+
+describe('ciFill', () => {
+  // (passed + failed) / (passed + running + waiting + failed): skipped is
+  // already inside passed, and held, cancelled and unknown checks are not in it.
+  test('is the checks that finished over the checks that count', () => {
+    expect(ciFill({ passed: 12, running: 2, waiting: 28, failed: 0 })).toEqual({
+      done: 12,
+      total: 42,
+      fraction: 12 / 42,
+    });
+    expect(ciFill({ passed: 3, running: 1, waiting: 0, failed: 4 })?.done).toBe(
+      7,
+    );
+  });
+
+  test('is nothing at all with no checks, never NaN', () => {
+    expect(ciFill({ passed: 0, running: 0, waiting: 0, failed: 0 })).toBe(
+      undefined,
+    );
+    expect(ciFill(undefined)).toBe(undefined);
+  });
+
+  test('ignores a count that is not a whole number', () => {
+    expect(
+      ciFill({ passed: Number.NaN, running: 1, waiting: 0, failed: 0 }),
+    ).toBe(undefined);
+  });
+});
+
 describe('ciPillModel', () => {
-  // While the server says the forge hasn't listed every check, the counts are
-  // some of them, so the pill says it is counting. The counts stay, so they
-  // never shrink when the rest arrive, and the name carries the words.
-  test('an incomplete check list says Counting checks and keeps the counts', () => {
-    const m = ciPillModel({
-      cls: 'pending',
-      glyph: 'running',
-      word: 'Running',
-      counts: { passed: 1, running: 1, waiting: 2, failed: 0 },
-      incomplete: true,
-    });
-
-    expect(m.word).toBe('Counting checks…');
-    // The class a phone's stylesheet keeps the words on.
-    expect(m.classes).toContain(' counting');
-    expect(m.segments.map((s) => s.n)).toEqual([1, 1, 2]);
-    expect(m.name).toBe(
-      'Counting checks… 1 1 2: 1 passed, 1 running, 2 waiting. The list of checks is not complete yet.',
-    );
-  });
-
-  test('an incomplete check list with no counts yet still says it', () => {
-    const m = ciPillModel({
-      cls: 'pending',
-      glyph: 'running',
-      word: 'Running',
-      incomplete: true,
-    });
-
-    expect(m.word).toBe('Counting checks…');
-    expect(m.name).toBe(
-      'Counting checks… The list of checks is not complete yet.',
-    );
-  });
-
-  test('a complete check list keeps the state word', () => {
-    const m = ciPillModel({
-      cls: 'pending',
-      glyph: 'running',
-      word: 'Running',
-      counts: { passed: 1, running: 1, waiting: 2, failed: 0 },
-      incomplete: false,
-    });
+  test('a running pill fills as checks finish and counts them', () => {
+    const m = running({ passed: 12, running: 2, waiting: 30 });
 
     expect(m.word).toBe('Running');
-    expect(m.classes).not.toContain('counting');
+    expect(m.fill).toBeCloseTo(12 / 44);
+    expect(m.count).toBe('12/44');
+    expect(m.detail).toBe('12 of 44 checks done');
+    expect(m.name).toBe('Running. 12 of 44 checks done');
+    expect(m.classes).toBe('ci-pill pending filled');
   });
 
-  test('a segmented pill leads with its word and carries the counts', () => {
+  test('a running pill with no counts is the plain pill', () => {
+    const m = ciPillModel({
+      cls: 'pending',
+      glyph: 'running',
+      word: 'Running',
+    });
+
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.classes).toBe('ci-pill pending');
+    expect(m.name).toBe('Running');
+  });
+
+  test('zero checks gives no fill, no count and no NaN', () => {
+    const m = running({});
+
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('');
+  });
+
+  test('a pass fills whole and shows no count', () => {
+    const m = ciPillModel({
+      cls: 'success',
+      glyph: 'success',
+      word: 'Passed',
+      counts: { passed: 44, running: 0, waiting: 0, failed: 0, skipped: 4 },
+    });
+
+    expect(m.fill).toBe(1);
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('44 checks passed');
+    expect(m.classes).toBe('ci-pill success filled');
+  });
+
+  test('a single check is said in the singular', () => {
+    const m = ciPillModel({
+      cls: 'success',
+      glyph: 'success',
+      word: 'Passed',
+      counts: { passed: 1, running: 0, waiting: 0, failed: 0 },
+    });
+
+    expect(m.detail).toBe('1 check passed');
+  });
+
+  test('a finished failure fills whole, says Failed and counts what failed', () => {
     const m = ciPillModel({
       cls: 'failure',
       glyph: 'failure',
       word: 'Failed',
-      counts,
+      counts: { passed: 40, running: 0, waiting: 0, failed: 4 },
     });
 
-    expect(m.classes).toBe('ci-pill failure segmented');
-    expect(m.segments.map((s) => s.kind)).toEqual([
-      'passed',
-      'running',
-      'waiting',
-      'failed',
-    ]);
+    expect(m.word).toBe('Failed');
+    expect(m.live).toBe(false);
+    expect(m.fill).toBe(1);
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('4 of 44 checks failed');
+  });
+
+  test('a failure with checks still going says Failing, keeps its marker and counts', () => {
+    const m = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: { passed: 10, running: 3, waiting: 28, failed: 3 },
+    });
+
+    expect(m.word).toBe('Failing');
+    expect(m.live).toBe(true);
+    expect(m.fill).toBeCloseTo(13 / 44);
+    expect(m.count).toBe('13/44');
+    expect(m.detail).toBe('13 of 44 checks done, 3 failed');
+    expect(m.classes).toBe('ci-pill failure filled');
+  });
+
+  test('a check nobody can read is said, and a run with nothing going draws no count', () => {
+    const m = running({ passed: 3, unknown: 1 });
+
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('3 of 3 checks done, 1 unknown');
+  });
+
+  test('a forge that does not report queued says Running, never Queued', () => {
+    expect(running({ waiting: 5 }).word).toBe('Running');
+  });
+
+  test('a forge that reports queued says Queued while nothing has started', () => {
+    const m = running({ waiting: 5 }, { reportsQueued: true });
+
+    expect(m.word).toBe('Queued');
+    expect(m.glyph).toBe('queued');
+    expect(m.classes).toBe('ci-pill pending queued filled');
+    expect(m.fill).toBe(0);
+    expect(m.count).toBe('0/5');
+  });
+
+  test('a queued forge says Running as soon as one check runs', () => {
+    expect(
+      running({ running: 1, waiting: 4 }, { reportsQueued: true }).word,
+    ).toBe('Running');
+  });
+
+  test('an incomplete list draws no fill and no count, and says why', () => {
+    const m = running(
+      { passed: 1, running: 1, waiting: 2 },
+      { incomplete: true },
+    );
+
+    expect(m.word).toBe('Running');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.name).toBe('Running. The list of checks is not complete yet.');
+  });
+
+  test('an incomplete list still names its unknown, cancelled and held checks', () => {
+    const m = running(
+      { passed: 1, running: 1, waiting: 0, unknown: 2, cancelled: 1, held: 1 },
+      { incomplete: true },
+    );
+
     expect(m.name).toBe(
-      'Failed 8 1 2 3: 8 passed, 1 running, 2 waiting, 3 failed, still running',
+      'Running. The list of checks is not complete yet. 2 unknown, 1 cancelled, 1 held.',
     );
   });
 
-  // A failed pill whose pipeline has not finished can still change, so it says
-  // so: a marker beside the word, and the same in the spoken name.
-  test('a failed pill with checks still going is marked live', () => {
-    const running = ciPillModel({
-      cls: 'failure',
-      glyph: 'failure',
-      word: 'Failed',
-      counts: { passed: 0, running: 1, waiting: 0, failed: 1 },
-    });
-    const queued = ciPillModel({
-      cls: 'failure',
-      glyph: 'failure',
-      word: 'Failed',
-      counts: { passed: 0, running: 0, waiting: 2, failed: 1 },
-    });
-
-    expect(running.live).toBe(true);
-    expect(queued.live).toBe(true);
-    expect(running.name).toBe('Failed 1 1: 1 running, 1 failed, still running');
-  });
-
-  test('a failed pill with nothing left to run is not live', () => {
+  test('an incomplete failure with checks still going says Failing and keeps its marker', () => {
     const m = ciPillModel({
       cls: 'failure',
       glyph: 'failure',
       word: 'Failed',
-      counts: { passed: 4, running: 0, waiting: 0, failed: 1 },
+      counts: { passed: 1, running: 1, waiting: 1, failed: 1 },
+      incomplete: true,
     });
 
-    expect(m.live).toBe(false);
-    expect(m.name).toBe('Failed 4 1: 4 passed, 1 failed');
-  });
-
-  test('only a failed pill is marked live', () => {
-    const m = ciPillModel({
-      cls: 'pending',
-      glyph: 'running',
-      word: 'Running',
-      counts: { passed: 1, running: 1, waiting: 0, failed: 0 },
+    expect(m.word).toBe('Failing');
+    expect(m.live).toBe(true);
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.name).toBe('Failing. The list of checks is not complete yet.');
+    const done = ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: { passed: 1, running: 0, waiting: 0, failed: 1 },
+      incomplete: true,
     });
-
-    expect(m.live).toBe(false);
+    expect(done.word).toBe('Failed');
+    expect(done.live).toBe(false);
   });
 
-  test('a failed pill with no counts is not live', () => {
-    const m = ciPillModel({ cls: 'failure', glyph: 'failure', word: 'Failed' });
-
-    expect(m.live).toBe(false);
-  });
-
-  test('keeps waiting as the spoken word for queued checks', () => {
-    const m = ciPillModel({
-      cls: 'pending',
-      glyph: 'running',
-      word: 'Running',
-      counts: { passed: 0, running: 1, waiting: 8, failed: 0 },
-    });
-
-    expect(m.name).toContain('8 waiting');
-  });
-
-  test('a plain pill has no segments and its own word as the name', () => {
-    const m = ciPillModel({ cls: 'success', glyph: 'success', word: 'Passed' });
-
-    expect(m.classes).toBe('ci-pill success');
-    expect(m.segments).toEqual([]);
-    expect(m.name).toBe('Passed');
-  });
-
-  test('a pass that was only skipped checks is marked all-skipped', () => {
+  test('a fully skipped pass is Skipped and draws no fill', () => {
     const m = ciPillModel({
       cls: 'success',
       glyph: 'success',
       word: 'Passed',
-      counts: { passed: 3, skipped: 3, running: 0, waiting: 0, failed: 0 },
+      counts: { passed: 3, running: 0, waiting: 0, failed: 0, skipped: 3 },
     });
 
     expect(m.word).toBe('Skipped');
-    expect(m.classes).toBe('ci-pill success all-skipped segmented');
+    expect(m.fill).toBeUndefined();
+    expect(m.classes).toBe('ci-pill success all-skipped');
+    expect(m.detail).toBe('3 checks skipped');
   });
 
-  test('a pass with checks that ran is not all-skipped', () => {
-    const m = ciPillModel({
-      cls: 'success',
-      glyph: 'success',
-      word: 'Passed',
-      counts: { passed: 8, skipped: 2, running: 0, waiting: 0, failed: 0 },
-    });
-
-    expect(m.classes).toBe('ci-pill success segmented');
-  });
-
-  test('a held pill adds the awaiting class and ignores counts', () => {
-    const m = ciPillModel({
-      cls: 'failure',
-      glyph: 'awaiting_approval',
-      word: 'Waiting for workflow approval',
-      awaiting: true,
-      counts,
-    });
-
-    expect(m.classes).toBe('ci-pill failure awaiting');
-    expect(m.segments).toEqual([]);
-  });
-
-  test('an all-skipped pass says Skipped', () => {
-    const m = ciPillModel({
-      cls: 'success',
-      glyph: 'success',
-      word: 'Passed',
-      counts: { passed: 2, skipped: 2, running: 0, waiting: 0, failed: 0 },
-    });
-
-    expect(m.word).toBe('Skipped');
-    expect(m.name).toBe('Skipped 2: 2 skipped');
-  });
-
-  test('a cancelled pill carries the passed and cancelled counts (#3395)', () => {
+  test('cancelled keeps its word, draws no fill and says how far it got', () => {
     const m = ciPillModel({
       cls: 'cancelled',
       glyph: 'cancelled',
@@ -200,255 +228,140 @@ describe('ciPillModel', () => {
       counts: { passed: 4, running: 0, waiting: 0, failed: 0, cancelled: 9 },
     });
 
-    // The same segmented parts a failed or passed pill draws (#4323).
-    expect(m.segments).toEqual([
-      { kind: 'passed', n: 4 },
-      { kind: 'cancelled', n: 9 },
-    ]);
-    expect(m.classes).toBe('ci-pill cancelled segmented');
-    expect(m.cancelled).toEqual({ passed: 4, cancelled: 9 });
-    expect(m.name).toBe(
-      'Cancelled 4 9: 4 passed, 9 cancelled out of 13 checks.',
-    );
+    expect(m.word).toBe('Cancelled');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('4 passed, 9 cancelled');
   });
 
-  test('a cancelled pill with nothing passed leaves "0 passed" out', () => {
+  test('an unknown pipeline keeps its word, draws no fill and names its unknown checks', () => {
     const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
-      counts: { passed: 0, running: 0, waiting: 0, failed: 0, cancelled: 13 },
+      cls: 'unknown',
+      glyph: 'unknown',
+      word: 'unknown',
+      counts: { passed: 1, running: 0, waiting: 0, failed: 0, unknown: 2 },
     });
 
-    expect(m.name).toBe('Cancelled 13: 13 cancelled out of 13 checks.');
-    expect(m.segments).toEqual([{ kind: 'cancelled', n: 13 }]);
+    expect(m.word).toBe('unknown');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('2 unknown');
   });
 
-  test('a single cancelled check reads "1 check", not "1 checks"', () => {
+  test('awaiting approval shows the short word and keeps the full phrase in its name', () => {
     const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
-      counts: { passed: 0, running: 0, waiting: 0, failed: 0, cancelled: 1 },
+      cls: 'pending',
+      glyph: 'awaiting_approval',
+      word: 'Waiting for workflow approval',
+      awaiting: true,
+      counts: { passed: 1, running: 0, waiting: 2, failed: 0 },
     });
 
-    expect(m.name).toBe('Cancelled 1: 1 cancelled out of 1 check.');
+    expect(m.word).toBe('Approval');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.classes).toBe('ci-pill pending awaiting');
+    expect(m.name).toBe('Approval. Waiting for workflow approval');
   });
 
-  // The counts add up to the checks the dialog lists, whatever else the run
-  // held beside the cancelled ones (#4064).
-  test('a cancelled pill draws the jobs a failed run left not started', () => {
+  test('an unknown pill keeps its word and says how many checks are unknown', () => {
     const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
+      cls: 'unknown',
+      glyph: 'unknown',
+      word: 'Unknown',
+      counts: { passed: 1, running: 0, waiting: 1, failed: 0, unknown: 2 },
+    });
+
+    expect(m.word).toBe('Unknown');
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+    expect(m.detail).toBe('2 unknown');
+    const more = ciPillModel({
+      cls: 'unknown',
+      glyph: 'unknown',
+      word: 'Unknown',
       counts: {
         passed: 1,
         running: 0,
         waiting: 0,
         failed: 0,
+        unknown: 2,
         cancelled: 1,
-        notStarted: 2,
+        held: 1,
       },
     });
-
-    expect(m.segments).toEqual([
-      { kind: 'passed', n: 1 },
-      { kind: 'notStarted', n: 2 },
-      { kind: 'cancelled', n: 1 },
-    ]);
-    expect(m.name).toBe(
-      'Cancelled 1 2 1: 1 passed, 2 not started, 1 cancelled out of 4 checks.',
-    );
+    expect(more.detail).toBe('2 unknown, 1 cancelled, 1 held');
   });
 
-  test('a cancelled pill draws skipped checks apart, each counted once', () => {
+  test('a running pill keeps its cancelled and held counts in its hidden text', () => {
+    const m = running({ passed: 2, running: 1, cancelled: 1, held: 1 });
+    expect(m.detail).toBe('2 of 3 checks done, 1 cancelled, 1 held');
+    expect(m.name).toBe('Running. 2 of 3 checks done, 1 cancelled, 1 held');
+  });
+
+  test('a failing pill keeps its cancelled and held counts too', () => {
     const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
       counts: {
-        passed: 8,
-        skipped: 2,
-        running: 0,
+        passed: 1,
+        running: 1,
         waiting: 0,
-        failed: 0,
-        cancelled: 3,
+        failed: 1,
+        cancelled: 2,
+        held: 1,
       },
     });
-
-    expect(m.segments).toEqual([
-      { kind: 'passed', n: 6 },
-      { kind: 'skipped', n: 2 },
-      { kind: 'cancelled', n: 3 },
-    ]);
-    expect(m.name).toBe(
-      'Cancelled 6 2 3: 6 passed, 2 skipped, 3 cancelled out of 11 checks.',
-    );
+    expect(m.detail).toBe('2 of 3 checks done, 1 failed, 2 cancelled, 1 held');
   });
 
-  test('a cancelled pill without counts stays the plain word', () => {
-    const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
-    });
-
-    expect(m.cancelled).toBeUndefined();
-    expect(m.segments).toEqual([]);
-    expect(m.classes).toBe('ci-pill cancelled');
-    expect(m.name).toBe('Cancelled');
+  test('a finished pass or failure says its cancelled and held counts as well', () => {
+    expect(
+      running({ passed: 3, cancelled: 1, held: 1 }, { cls: 'success' }).detail,
+    ).toBe('3 checks passed, 1 cancelled, 1 held');
+    expect(
+      running({ passed: 1, failed: 1, held: 1 }, { cls: 'failure' }).detail,
+    ).toBe('1 of 2 checks failed, 1 held');
   });
 
-  test('segmented false keeps the plain pill whatever the counts', () => {
-    const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
-      counts,
-      segmented: false,
-    });
+  test('a pill with no checks keeps its word and draws nothing more', () => {
+    const m = ciPillModel({ cls: 'none', glyph: '', word: 'No checks' });
 
-    expect(m.segments).toEqual([]);
-  });
-});
-
-describe('tips on the model (#4422)', () => {
-  test('each tip is built from its segment, in order, and matches its n', () => {
-    const m = ciPillModel({
-      cls: 'failure',
-      glyph: 'failure',
-      word: 'Failed',
-      counts: { passed: 7, running: 1, waiting: 0, failed: 3 },
-    });
-
-    expect(m.tips).toEqual([
-      '7 checks passed',
-      '1 check running',
-      '3 checks failed',
-    ]);
+    expect(m.word).toBe('No checks');
+    expect(m.fill).toBeUndefined();
+    expect(m.name).toBe('No checks');
   });
 
-  test('a waiting count gets its own tip, worded as the check says', () => {
-    const m = ciPillModel({
-      cls: 'running',
-      glyph: 'running',
-      word: 'Running',
-      counts: { passed: 5, running: 2, waiting: 3, failed: 0 },
-    });
-
-    expect(m.tips).toEqual([
-      '5 checks passed',
-      '2 checks running',
-      '3 checks waiting',
-    ]);
-  });
-
-  test('a Cancelled pill has its passed and cancelled tips', () => {
-    const m = ciPillModel({
-      cls: 'cancelled',
-      glyph: 'cancelled',
-      word: 'Cancelled',
-      counts: { passed: 4, running: 0, waiting: 0, failed: 0, cancelled: 9 },
-    });
-
-    expect(m.tips).toEqual(['4 checks passed', '9 checks cancelled']);
-  });
-});
-
-describe('an unknown check in the pill', () => {
-  const model = ciPillModel({
-    cls: 'pending',
-    glyph: 'running',
-    word: 'Running',
-    counts: { passed: 2, running: 0, waiting: 0, failed: 0, unknown: 1 },
-    segmented: true,
-  });
-
-  test('is a segment and is said in words', () => {
-    expect(model.segments).toEqual([
-      { kind: 'passed', n: 2 },
-      { kind: 'unknown', n: 1 },
-    ]);
-    expect(model.name).toBe('Running 2 1: 2 passed, 1 unknown');
-  });
-});
-
-describe('a branch whose only odd job is unknown (#4063)', () => {
-  test('the pill words it Unknown and counts the job, never as running', () => {
-    const m = ciPillModel({
-      cls: 'unknown',
-      glyph: 'unknown',
-      word: 'Unknown',
-      counts: { passed: 3, running: 0, waiting: 0, failed: 0, unknown: 1 },
-      segmented: true,
-    });
-
-    expect(m.classes).toBe('ci-pill unknown segmented');
-    expect(m.live).toBe(false);
-    expect(m.name).toBe('Unknown 3 1: 3 passed, 1 unknown');
-  });
-
-  // The server's `rechecking` says the counts were read before a finished
-  // check moved them. Absent is not false: nothing is claimed about the
-  // checks either way, so the pill is drawn as it always was.
-  test('rechecking keeps the word and counts and adds a cue and a spoken line', () => {
-    const plain = ciPillModel({
-      cls: 'failure',
-      glyph: 'failure',
-      word: 'Failed',
-      counts,
-    });
-    const m = ciPillModel({
-      cls: 'failure',
-      glyph: 'failure',
-      word: 'Failed',
-      counts,
-      rechecking: true,
-    });
-
-    expect(m.word).toBe(plain.word);
-    expect(m.segments).toEqual(plain.segments);
-    expect(m.classes).toBe(`${plain.classes} rechecking`);
-    expect(m.rechecking).toBe(true);
-    expect(m.name).toBe(
-      `Rechecking ${plain.name}. The checks are being read again.`,
-    );
-  });
-
-  test('no rechecking leaves the model as it was', () => {
-    const base = { cls: 'success', glyph: 'success', word: 'Passed' };
-
-    for (const rechecking of [undefined, false]) {
-      const m = ciPillModel({ ...base, rechecking });
-      expect(m).toEqual(ciPillModel(base));
-      expect(m.rechecking).toBe(false);
-    }
-  });
-
-  test('a counting pill that is also rechecking says both', () => {
+  test('a badge that must not be segmented stays plain', () => {
     const m = ciPillModel({
       cls: 'pending',
       glyph: 'running',
       word: 'Running',
-      incomplete: true,
-      rechecking: true,
+      segmented: false,
+      counts: { passed: 1, running: 1, waiting: 0, failed: 0 },
     });
 
-    expect(m.word).toBe('Counting checks…');
-    expect(m.name).toContain('The list of checks is not complete yet.');
-    expect(m.name.endsWith('The checks are being read again.')).toBe(true);
+    expect(m.fill).toBeUndefined();
+    expect(m.count).toBe('');
+  });
+
+  test('rechecking is a flag and a line in the name, never a word of the pill', () => {
+    const m = running({ passed: 1, running: 1 }, { rechecking: true });
+
+    expect(m.rechecking).toBe(true);
+    expect(m.word).toBe('Running');
+    expect(m.classes).toContain(' rechecking');
+    expect(m.name).toBe(
+      'Running. 1 of 2 checks done. The checks are being read again.',
+    );
   });
 });
 
-// The one place the flag is read: true is rechecking, anything else, a missing
-// field included, says nothing.
 describe('isRechecking', () => {
-  test('only true is rechecking', () => {
+  test('is true only for true', () => {
     expect(isRechecking({ rechecking: true })).toBe(true);
-    for (const rechecking of [false, undefined, null, 'true', 1, {}, []]) {
-      expect(isRechecking({ rechecking })).toBe(false);
-    }
+    expect(isRechecking({ rechecking: 'yes' })).toBe(false);
     expect(isRechecking({})).toBe(false);
   });
 });

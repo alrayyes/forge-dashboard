@@ -51,7 +51,7 @@ const badgeOf =
   () => ({
     badge: { model: ciPillModel({ cls: 'none', glyph: '', word }) },
     label: word,
-    segments: [],
+    said: word,
   });
 
 type Draw = {
