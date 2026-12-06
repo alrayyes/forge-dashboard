@@ -5,9 +5,12 @@ import {
   chipLabel,
   healthSentence,
   isOutage,
+  isQuietRestart,
   isStartupGap,
   isUnreachable,
   needsChip,
+  QUIET_RESTART_MS,
+  quietRestart,
   rowsAgeSince,
   splitStaleRows,
   staleNote,
@@ -198,5 +201,69 @@ describe('a slow forge (#4998)', () => {
     const down = { forge: 'github', reachable: false, staleSince: readAt };
     expect(rowsAgeSince(down)).toBe(readAt);
     expect(rowsAgeSince({ ...down, starting: true })).toBe(readAt);
+  });
+});
+
+describe('a restart with fresh saved rows (#5995)', () => {
+  const now = Date.parse('2026-12-05T22:00:00Z');
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const saved = (ms: number) => ({
+    ...starting,
+    cause: 'starting' as const,
+    staleSince: ago(ms),
+  });
+
+  test('rows younger than the threshold are a quiet restart', () => {
+    expect(isQuietRestart(saved(60_000), now)).toBe(true);
+    expect(isQuietRestart(saved(QUIET_RESTART_MS - 1), now)).toBe(true);
+  });
+
+  test('rows at or past the threshold keep the starting up wording', () => {
+    expect(isQuietRestart(saved(QUIET_RESTART_MS), now)).toBe(false);
+    expect(isQuietRestart(saved(48 * 60_000), now)).toBe(false);
+  });
+
+  test('without a saved age nothing says the rows are fresh', () => {
+    expect(isQuietRestart(starting, now)).toBe(false);
+  });
+
+  test('a forge that is not starting is never a quiet restart', () => {
+    const outage = { ...base, errorKind: 'unreachable', staleSince: ago(1000) };
+    expect(isQuietRestart(outage, now)).toBe(false);
+    expect(
+      isQuietRestart(
+        { forge: 'github', reachable: true, staleSince: ago(1) },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  test('a quiet forge reads as an ordinary reachable one', () => {
+    const [quiet] = quietRestart([saved(60_000)], now);
+    expect<unknown>(quiet).toEqual({ forge: 'github', reachable: true });
+    expect(needsChip(quiet, false)).toBe(false);
+    expect(staleNote(quiet, '1m ago')).toBeNull();
+  });
+
+  test('only the quiet forges change, and old or failed ones stay as sent', () => {
+    const old = { ...saved(48 * 60_000), forge: 'forgejo' };
+    const out = quietRestart([saved(60_000), old], now);
+    expect(out[0].starting).toBeUndefined();
+    expect(out[1]).toBe(old);
+  });
+
+  test('an absent list stays empty', () => {
+    expect(quietRestart(undefined, now)).toEqual([]);
+  });
+
+  test('rows of a quiet forge are in neither list of stale rows', () => {
+    const rows = [
+      { forge: 'github', n: 1 },
+      { forge: 'forgejo', n: 2 },
+    ];
+    const forges = [saved(60_000), { forge: 'forgejo', reachable: false }];
+    const split = splitStaleRows(rows, forges, now);
+    expect(split.starting).toEqual([]);
+    expect(split.outage.map((r) => r.n)).toEqual([2]);
   });
 });

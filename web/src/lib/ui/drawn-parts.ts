@@ -7,7 +7,7 @@ import type { StripChip } from '../strip-chip.js';
 import AttrChips from './AttrChips.svelte';
 import type { AttrChipModel, AttrIconName } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
-import { listenCiPill } from './ci-pill-tip.js';
+import { listenCiPill } from './ci-pill-listen.js';
 import MergeState from './MergeState.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
 import StatusBlock from './StatusBlock.svelte';

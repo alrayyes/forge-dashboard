@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { pushChecks, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -191,7 +192,7 @@ async function open(
   await page
     .locator('#pr-rows .row')
     .first()
-    .getByRole('button', { name: 'Open pipeline' })
+    .getByRole('button', PIPELINE)
     .click();
   const dialog = page.locator('#pipeline-dialog');
   await expect(dialog.locator('.pipeline-check')).toHaveCount(
@@ -411,7 +412,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
@@ -451,7 +452,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
     await expect(dialog.locator('.pipeline-check')).toHaveCount(RUNNING.length);
     release();
@@ -604,7 +605,7 @@ test.describe('cancel a running pipeline', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(
@@ -831,7 +832,8 @@ test.describe('cancel a running pipeline', () => {
     await serveChecks(page, () => RUNNING.slice(1, 3));
     await page.goto('/');
     await page
-      .getByRole('button', { name: /open pipeline/i })
+      .locator('.ci-slot')
+      .getByRole('button', PIPELINE)
       .first()
       .click();
     const dialog = page.getByRole('dialog', { name: /pipeline/i });

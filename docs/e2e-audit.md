@@ -416,7 +416,7 @@ One ticket per group, each doing moves with its own mutation proof:
 - trim `dashboard` (partly done): the "CI pill wording beside the Merge
   button" test is gone. It only read the word `Failed` on a failing row, which
   `row-status-grammar.spec.ts` ("a run turns into its result in the same box")
-  and `ci-pill-counts.spec.ts` (the failed-pill tests) read too. Changing the
+  and `ci-pill-fill.spec.ts` (the failed-pill tests) read too. Changing the
   word in `Dashboard.svelte` turns all three red. The durations in
   `tests/e2e-durations.json` refresh the next time a green `main` run is
   recorded. Still open on `dashboard`: the presence-only test and the two axe
