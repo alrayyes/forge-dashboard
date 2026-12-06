@@ -100,6 +100,18 @@ const suppressed: Record<string, string> = {
   'lib/data/ignored-lint.ts': `// biome-ignore lint: probe\nexport { alpha } from '${feature}';\n`,
   'lib/data/ignored-all-plugin.ts': `// biome-ignore-all lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
   'lib/data/ignored-all-lint.ts': `// biome-ignore-all lint: probe\nexport { alpha } from '${feature}';\n`,
+  // Biome names a plugin's rule after its file, so this is the whole name.
+  'lib/data/ignored-named.ts': `// biome-ignore lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-named.ts': `// biome-ignore-all lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-start-named.ts': `// biome-ignore-start lint/plugin/import-layers: probe\nexport { alpha } from '${feature}';\n// biome-ignore-end lint/plugin/import-layers\n`,
+  'lib/data/IgnoredNamed.svelte': script(
+    'lang="ts"',
+    `// biome-ignore lint/plugin/import-layers: probe\n  import "${feature}";`,
+  ),
+  'lib/data/IgnoredAllNamed.svelte': script(
+    'lang="ts"',
+    `// biome-ignore-all lint/plugin/import-layers: probe\n  import "${feature}";`,
+  ),
   'lib/data/IgnoredPlugin.svelte': script(
     'lang="ts"',
     `// biome-ignore lint/plugin: probe\n  import "${feature}";`,
