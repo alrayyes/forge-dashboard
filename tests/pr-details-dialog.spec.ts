@@ -2,6 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -74,14 +78,14 @@ function comment(id: string, extra: Record<string, unknown> = {}) {
 }
 
 function details(overrides: Record<string, unknown> = {}) {
-  return {
+  return pullRequestDetailsBody({
     description: body('This adds **structured** logging.'),
     comments: [],
     commentCount: 0,
     commentsTruncated: false,
     releaseNotes: null,
     ...overrides,
-  };
+  });
 }
 
 async function mockDashboard(page: Page, pullRequests: unknown[]) {
@@ -93,7 +97,7 @@ async function mockDashboard(page: Page, pullRequests: unknown[]) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests,
           issues: [],
         }),
@@ -159,23 +163,27 @@ test.describe('pull request details dialog', () => {
 
         await mockDetails(
           page,
-          details({
-            description: body(':robot: I have created a release *beep* *boop*'),
-            comments: [
-              {
-                id: 'c1',
-                author: { login: 'alice', avatarUrl: '' },
-                createdAt: ago(30),
-                updatedAt: null,
-                edited: false,
-                text: 'Ship it :tada: at 10:30:45 `:robot:`',
-                format: 'markdown',
-                truncated: false,
-                reactions: noReactions,
-              },
-            ],
-            commentCount: 1,
-          }),
+          details(
+            issueDetailsBody({
+              description: body(
+                ':robot: I have created a release *beep* *boop*',
+              ),
+              comments: [
+                {
+                  id: 'c1',
+                  author: { login: 'alice', avatarUrl: '' },
+                  createdAt: ago(30),
+                  updatedAt: null,
+                  edited: false,
+                  text: 'Ship it :tada: at 10:30:45 `:robot:`',
+                  format: 'markdown',
+                  truncated: false,
+                  reactions: noReactions,
+                },
+              ],
+              commentCount: 1,
+            }),
+          ),
         );
 
         await page.goto('/pull-requests.html');
@@ -403,37 +411,39 @@ test.describe('pull request details dialog', () => {
     await mockDashboard(page, [makePR()]);
     await mockDetails(
       page,
-      details({
-        description: body('d', {
-          reactions: {
-            thumbsUp: { count: 3, logins: ['alice', 'bob', 'carol'] },
-            thumbsDown: { count: 0, logins: [] },
-          },
-        }),
-        comments: [
-          comment('c1', {
+      details(
+        issueDetailsBody({
+          description: body('d', {
             reactions: {
-              thumbsUp: { count: 0, logins: [] },
-              thumbsDown: {
-                count: 12,
-                logins: [
-                  'u1',
-                  'u2',
-                  'u3',
-                  'u4',
-                  'u5',
-                  'u6',
-                  'u7',
-                  'u8',
-                  'u9',
-                  'u10',
-                ],
-              },
+              thumbsUp: { count: 3, logins: ['alice', 'bob', 'carol'] },
+              thumbsDown: { count: 0, logins: [] },
             },
           }),
-        ],
-        commentCount: 1,
-      }),
+          comments: [
+            comment('c1', {
+              reactions: {
+                thumbsUp: { count: 0, logins: [] },
+                thumbsDown: {
+                  count: 12,
+                  logins: [
+                    'u1',
+                    'u2',
+                    'u3',
+                    'u4',
+                    'u5',
+                    'u6',
+                    'u7',
+                    'u8',
+                    'u9',
+                    'u10',
+                  ],
+                },
+              },
+            }),
+          ],
+          commentCount: 1,
+        }),
+      ),
     );
     await page.goto('/pull-requests.html');
     await trigger(page).click();
@@ -858,11 +868,13 @@ test.describe('pull request details dialog', () => {
       '<script>window.__pwned = 1</script>\n\n<img src=x onerror="window.__pwned = 2">\n\n[click](javascript:window.__pwned=3) [ok](https://example.org/x)';
     await mockDetails(
       page,
-      details({
-        description: body(hostile),
-        comments: [comment('c1', { text: hostile })],
-        commentCount: 1,
-      }),
+      details(
+        issueDetailsBody({
+          description: body(hostile),
+          comments: [comment('c1', { text: hostile })],
+          commentCount: 1,
+        }),
+      ),
     );
     await page.goto('/pull-requests.html');
     await trigger(page).click();
@@ -936,16 +948,18 @@ test.describe('pull request details dialog', () => {
     await mockDashboard(page, [makePR()]);
     await mockDetails(
       page,
-      details({
-        description: body(
-          '```\n' +
-            'x'.repeat(200) +
-            '\n```\n\nhttps://example.com/' +
-            'a'.repeat(120),
-        ),
-        comments: [comment('c1')],
-        commentCount: 1,
-      }),
+      details(
+        issueDetailsBody({
+          description: body(
+            '```\n' +
+              'x'.repeat(200) +
+              '\n```\n\nhttps://example.com/' +
+              'a'.repeat(120),
+          ),
+          comments: [comment('c1')],
+          commentCount: 1,
+        }),
+      ),
     );
     await page.goto('/pull-requests.html');
     // The trigger's hit area is the whole row (its stretched overlay).

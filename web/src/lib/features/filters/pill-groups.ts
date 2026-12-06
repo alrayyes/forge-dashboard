@@ -1,6 +1,6 @@
 // The quick filter pills and the pill groups they sit in, with their labels and
 // the reading and setting of a group's pick (#5182).
-import { FORGE_LABELS, forgeIds, ownOf } from '../../forges.js';
+import { FORGE_LABELS, forgeIds, isKnownForge, ownOf } from '../../forges.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // The pull-request-only quick filter pills (#678). Each belongs to one of the
@@ -90,11 +90,11 @@ export function activePill(state: SharedFilterState, group: PillGroup): string {
 
 // The forge pick in effect: a saved pick no forge pill offers reads as All,
 // the way activePill reads it, so every reader of the pick agrees (#4167,
-// #4171).
+// #4171). Before the first read nothing is listed, so a well-formed pick
+// stands (isKnownForge), and the server lists only the forges set up: a pick
+// for another reads as All and stays saved until that forge is listed.
 export function effectiveForge(pick: string | undefined): string {
-  return pick && (PILL_GROUPS.forge as readonly string[]).includes(pick)
-    ? pick
-    : '';
+  return pick && isKnownForge(pick) ? pick : '';
 }
 
 // The pill in effect on a page. The issues page ignores the pull-request-only

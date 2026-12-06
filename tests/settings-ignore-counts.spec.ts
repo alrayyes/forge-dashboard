@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // How many open issues each ignored title pattern hides, beside the pattern in
 // Settings. The server owns the matching and sends ignoredTitleCounts in the
@@ -27,27 +28,28 @@ async function standInSettings(page: Page, options: Options) {
     // Holds the PUT response until released, to see the state in between.
     hold: null as Promise<void> | null,
   };
-  const body = () => ({
-    githubUsername: '',
-    githubTokenSet: false,
-    githubAppInstallationId: 0,
-    githubAppConfigured: false,
-    forgejoUrl: '',
-    forgejoUsername: '',
-    forgejoTokenSet: false,
-    renovateRebaseLabel: '',
-    renovateAuthors: [],
-    theme: '',
-    hideDependencyDashboard: false,
-    ignoredTitles: state.titles,
-    ...(state.emit
-      ? {
-          ignoredTitleCounts: state.titles.map((t) =>
-            t in state.matches ? state.matches[t] : 2,
-          ),
-        }
-      : {}),
-  });
+  const body = () =>
+    settingsBody({
+      githubUsername: '',
+      githubTokenSet: false,
+      githubAppInstallationId: 0,
+      githubAppConfigured: false,
+      forgejoUrl: '',
+      forgejoUsername: '',
+      forgejoTokenSet: false,
+      renovateRebaseLabel: '',
+      renovateAuthors: [],
+      theme: '',
+      hideDependencyDashboard: false,
+      ignoredTitles: state.titles,
+      ...(state.emit
+        ? {
+            ignoredTitleCounts: state.titles.map((t) =>
+              t in state.matches ? state.matches[t] : 2,
+            ),
+          }
+        : {}),
+    });
   await page.route(
     (url) => url.pathname === '/api/v1/settings',
     async (route: Route) => {

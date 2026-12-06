@@ -1,8 +1,11 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { teachShippedForges } from '../../forges-fixture';
 import DetailsHeader from './DetailsHeader.svelte';
 import { adopt } from './header.js';
 import { reactiveProps } from './header-props.svelte.js';
+
+beforeEach(teachShippedForges);
 
 // The header's contract: it words the forge, repository, number and title it
 // is given, draws the row's own status nodes, names the filer, and calls

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { forgeWords, unreadableText } from './advisories-dialog';
 import { approveLinkCopy } from './forge-copy';
 import {
@@ -10,6 +10,7 @@ import {
   resetForgeCapabilities,
   statusPageUrlOf,
 } from './forges';
+import { teachShippedForges } from './forges-fixture';
 import { advisoryWordsFor, NEUTRAL_ADVISORY_WORDS } from './main-branches';
 
 // A forge id is data from the server. One named like an Object.prototype key
@@ -50,6 +51,9 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
 });
 
 describe.each(PROTOTYPE_KEYS)('an unreadable reason named %s', (reason) => {
+  beforeEach(teachShippedForges);
+  afterEach(resetForgeCapabilities);
+
   test('falls back to the plain sentence of its source', () => {
     expect(unreadableText('forgejo', reason)).toMatch(/no lock file/);
     expect(unreadableText('github', reason)).toBe(
@@ -97,7 +101,10 @@ describe.each(PROTOTYPE_KEYS)('registering a forge named %s', (forge) => {
   });
 
   test('leaves other forges and the prototype alone', () => {
-    registerForgeCapabilities([{ forge, capabilities: { label: 'Odd' } }]);
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+      { forge, capabilities: { label: 'Odd' } },
+    ]);
 
     expect(forgeLabelOf('github')).toBe('GitHub');
     expect(forgeLabelOf('somethingelse')).toBe('somethingelse');

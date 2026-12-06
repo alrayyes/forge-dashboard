@@ -4,6 +4,7 @@ import { checkLinkName } from './check-link-name-helper';
 import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { pushStream } from './fake-stream-helper';
+import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
@@ -100,6 +101,7 @@ function snapshot(b: ReturnType<typeof branch>) {
       none: 0,
       total: 1,
     },
+    forges: [forgeHealth('github')],
     branches: [b],
   });
 }

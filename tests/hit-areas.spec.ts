@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -454,33 +455,35 @@ async function mockDetails(page: Page, descriptionText?: string) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text:
-            descriptionText ??
-            'This adds **structured** logging.\n\n- [ ] one\n- [x] two',
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [
-          {
-            id: 'c1',
-            author: { login: 'alice', avatarUrl: '' },
-            createdAt: ago(120),
-            updatedAt: null,
-            edited: false,
-            text: 'Looks good, see [the docs](https://example.com).',
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text:
+              descriptionText ??
+              'This adds **structured** logging.\n\n- [ ] one\n- [x] two',
             format: 'markdown',
             truncated: false,
+            edited: false,
             reactions: noReactions,
           },
-        ],
-        commentCount: 1,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+          comments: [
+            {
+              id: 'c1',
+              author: { login: 'alice', avatarUrl: '' },
+              createdAt: ago(120),
+              updatedAt: null,
+              edited: false,
+              text: 'Looks good, see [the docs](https://example.com).',
+              format: 'markdown',
+              truncated: false,
+              reactions: noReactions,
+            },
+          ],
+          commentCount: 1,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
 }

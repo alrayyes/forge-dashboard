@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -61,18 +62,19 @@ const noReactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const thread = (text: string) => ({
-  description: {
-    text,
-    format: 'markdown',
-    truncated: false,
-    edited: false,
-    reactions: noReactions,
-  },
-  comments: [],
-  commentCount: 0,
-  commentsTruncated: false,
-});
+const thread = (text: string) =>
+  issueDetailsBody({
+    description: {
+      text,
+      format: 'markdown',
+      truncated: false,
+      edited: false,
+      reactions: noReactions,
+    },
+    comments: [],
+    commentCount: 0,
+    commentsTruncated: false,
+  });
 
 // 7 is merged, 8 closed, 9 is open and listed on the board.
 const board = [

@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -171,7 +172,7 @@ for (const size of sizes) {
       await open(page, [pr(2)]);
       await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
         route.fulfill({
-          json: {
+          json: pullRequestDetailsBody({
             description: {
               text: 'd',
               format: 'markdown',
@@ -186,7 +187,7 @@ for (const size of sizes) {
             commentCount: 0,
             commentsTruncated: false,
             releaseNotes: null,
-          },
+          }),
         }),
       );
       await page

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from './server-fixture';
 
 // The Show, Hide and Copy buttons inside a Settings field sit wholly inside the field's
@@ -23,12 +23,6 @@ function inside(inner: Box, outer: Box, pad = 0) {
     inner.x + inner.width + pad <= outer.x + outer.width &&
     inner.y + inner.height + pad <= outer.y + outer.height
   );
-}
-
-async function box(l: Locator): Promise<Box> {
-  const b = await l.boundingBox();
-  if (!b) throw new Error('no box');
-  return b;
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -73,28 +67,46 @@ for (const scheme of ['light', 'dark'] as const) {
             const buttons = wrap.locator('button');
             const n = await buttons.count();
             if (n === 0) continue;
-            // Re-measured each time: focusing scrolls the page.
-            const paddingBox = async (): Promise<Box> => {
-              const f = await box(field);
-              return {
-                x: f.x + 1,
-                y: f.y + 1,
-                width: f.width - 2,
-                height: f.height - 2,
-              };
-            };
-            const boxes: Box[] = [];
+            // Every comparison reads the field and the button from one
+            // synchronous evaluate, so both come from the same frame. Two
+            // boundingBox() calls are two round trips, and the page can scroll
+            // between them (the hash jump and focus both scroll), which shifts
+            // one box against the other by a few pixels (#6000).
+            const measure = (j: number) =>
+              wrap.evaluate((el, index) => {
+                const rect = (e: Element) => {
+                  const r = e.getBoundingClientRect();
+                  return { x: r.x, y: r.y, width: r.width, height: r.height };
+                };
+                const input = el.querySelector('input');
+                const button = el.querySelectorAll('button')[index];
+                const card = input?.closest('.card');
+                if (!input || !button || !card) throw new Error('no field');
+                const f = rect(input);
+                return {
+                  button: rect(button),
+                  field: f,
+                  padding: {
+                    x: f.x + 1,
+                    y: f.y + 1,
+                    width: f.width - 2,
+                    height: f.height - 2,
+                  },
+                  room: parseFloat(getComputedStyle(input).paddingRight),
+                  card: rect(card),
+                };
+              }, j);
             for (let j = 0; j < n; j++) {
               const button = buttons.nth(j);
-              const b = await box(button);
-              boxes.push(b);
+              const m = await measure(j);
               expect(
-                inside(b, await paddingBox()),
+                inside(m.button, m.padding),
                 `${url} field ${i} button ${j}`,
               ).toBe(true);
               await button.focus();
+              const focused = await measure(j);
               expect(
-                inside(await box(button), await paddingBox(), RING),
+                inside(focused.button, focused.padding, RING),
                 `${url} field ${i} button ${j} focus ring`,
               ).toBe(true);
               if (
@@ -107,20 +119,15 @@ for (const scheme of ['light', 'dark'] as const) {
             // The room kept for the buttons: text in the field must end before
             // the first button starts (#4863). A long value can't be hidden
             // under a button.
-            const room = await field.evaluate((el) =>
-              parseFloat(getComputedStyle(el).paddingRight),
-            );
-            const fb = await box(field);
+            const text = await measure(0);
             expect(
-              fb.x + fb.width - 1 - room,
+              text.field.x + text.field.width - 1 - text.room,
               `${url} field ${i} text runs under a button`,
-            ).toBeLessThanOrEqual(boxes[0].x);
+            ).toBeLessThanOrEqual(text.button.x);
             await field.focus();
-            const card = await box(
-              field.locator('xpath=ancestor::*[contains(@class,"card")][1]'),
-            );
+            const ring = await measure(0);
             expect(
-              inside(await box(field), card, RING),
+              inside(ring.field, ring.card, RING),
               `${url} field ${i} ring`,
             ).toBe(true);
             if ((await wrap.locator('#token-reveal-value').count()) > 0)

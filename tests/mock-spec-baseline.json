@@ -42,9 +42,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/activity-persistence.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -178,9 +176,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/advisories-dialog-button-border.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -613,8 +609,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
     "POST /api/v1/dashboard/refresh 200 schema /autoMerged required",
     "POST /api/v1/dashboard/refresh 200 schema /firstRefreshDone required",
     "POST /api/v1/dashboard/refresh 200 schema /hiddenDrafts required",
@@ -703,9 +697,7 @@
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/awaiting-approval.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -749,9 +741,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/pull-requests/details 200 schema /description type",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /description type"
   ],
   "tests/behind-chip.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -1855,9 +1845,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/closing-issues.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -1911,9 +1899,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /state required"
   ],
   "tests/comment-pill-newest.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -2228,9 +2214,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/updatedAt required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/updatedAt required"
   ],
   "tests/dashboard-error-banner.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -2548,9 +2532,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/dialog-patches-in-place.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -2597,9 +2579,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/earlier-data-once.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4060,9 +4040,7 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/footer-consistency.spec.ts": [
     "GET /api/version 200 schema /apiVersion required"
@@ -4235,9 +4213,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /kind required"
   ],
   "tests/forge-cause.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4371,9 +4347,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/forge maxLength",
     "GET /api/v1/main-branches 200 schema /forges/*/forge enum",
     "GET /api/v1/main-branches 200 schema /forges/*/forge maxLength",
-    "GET /api/v1/pull-requests/details 200 schema /description type",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /description type"
   ],
   "tests/forgejo-auto-merge.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4466,30 +4440,6 @@
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
     "POST /api/v1/dashboard/refresh 200 schema /repos required"
-  ],
-  "tests/forgejo-token-saved-hint.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
-  "tests/github-token-saved-hint.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
   ],
   "tests/hide-pull-request.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4637,9 +4587,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/in-place-dialogs.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4699,9 +4647,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /state required"
   ],
   "tests/inline-feedback.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4960,8 +4906,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
     "POST /api/v1/issues/close 403 schema /error required",
     "POST /api/v1/issues/close 429 schema /error required"
   ],
@@ -5021,8 +4965,6 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
     "POST /api/v1/dashboard/refresh 200 schema /autoMerged required",
     "POST /api/v1/dashboard/refresh 200 schema /firstRefreshDone required",
     "POST /api/v1/dashboard/refresh 200 schema /hiddenDrafts required",
@@ -5105,9 +5047,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/issue-dialog-refresh-subject.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5161,9 +5101,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/issue-dialog.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5352,9 +5290,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/issues-number-filter.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5873,9 +5809,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/list-date-columns-root-font-size.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -6082,9 +6016,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /state required"
   ],
   "tests/main-branch-advisories-dialog.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
@@ -6326,9 +6258,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/merge-wait-chip.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -7713,9 +7643,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pills-axe.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8275,9 +8203,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/pr-author-avatar.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8464,9 +8390,7 @@
     "GET /api/v1/issues/details 200 schema /references required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/pr-details-dependabot-description.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8511,9 +8435,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pr-details-description-scroll.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8558,9 +8480,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pr-details-dialog.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8608,9 +8528,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/pr-details-images.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8660,9 +8578,7 @@
     "GET /api/v1/images 404 schema /error required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/pr-details-short-viewport.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8711,14 +8627,9 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
     "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
   ],
   "tests/pr-details-task-lists.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8763,9 +8674,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pr-details-title-code.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8811,9 +8720,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /description type",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /description type"
   ],
   "tests/pr-dialog-actions.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -8856,8 +8763,6 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
     "POST /api/v1/dashboard/refresh 200 schema /autoMerged required",
     "POST /api/v1/dashboard/refresh 200 schema /firstRefreshDone required",
     "POST /api/v1/dashboard/refresh 200 schema /hiddenDraftsByPage required",
@@ -9280,12 +9185,7 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/pull-request-action-refusals.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -10076,8 +9976,6 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
     "POST /api/v1/dashboard/refresh 200 schema /autoMerged required",
     "POST /api/v1/dashboard/refresh 200 schema /firstRefreshDone required",
     "POST /api/v1/dashboard/refresh 200 schema /hiddenDraftsByPage required",
@@ -10353,9 +10251,7 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/queued-action-feedback.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -10871,9 +10767,7 @@
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /pullRequest/author oneOf",
     "GET /api/v1/issues/details 200 schema /pullRequest/author type",
-    "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /references required"
   ],
   "tests/reference-to-pull-request.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -10926,7 +10820,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/issues/details 200 schema /references required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
   ],
@@ -11095,9 +10988,7 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/refs-pills.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -11149,9 +11040,7 @@
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
     "GET /api/v1/issues/details 200 schema /references required",
-    "GET /api/v1/issues/details 200 schema /state required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/issues/details 200 schema /state required"
   ],
   "tests/related-band.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -11217,8 +11106,6 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
     "POST /api/v1/dashboard/refresh 200 schema /autoMerged required",
     "POST /api/v1/dashboard/refresh 200 schema /firstRefreshDone required",
     "POST /api/v1/dashboard/refresh 200 schema /hiddenDrafts required",
@@ -11555,9 +11442,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /description type",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /description type"
   ],
   "tests/repositories-filter-box-fit.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12158,9 +12043,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/row-status-grammar.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -12336,84 +12219,8 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
-  "tests/settings-avatar-skipped.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
   "tests/settings-connect.spec.ts": [
     "GET /api/v1/settings 401 schema /error required"
-  ],
-  "tests/settings-counts-after-save.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required"
-  ],
-  "tests/settings-ignore-counts.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-ignore-issues.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-ignore-regex-colour.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required"
-  ],
-  "tests/settings-installation-previous.spec.ts": [
-    "GET /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /githubLogin required",
-    "GET /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings 200 schema /githubOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /forgejoOAuthConnected required",
-    "PUT /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "PUT /api/v1/settings 200 schema /githubLogin required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConfigured required",
-    "PUT /api/v1/settings 200 schema /githubOAuthConnected required"
   ],
   "tests/settings-repositories-auto-update-message.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -13482,9 +13289,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /description type",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
+    "GET /api/v1/pull-requests/details 200 schema /description type"
   ],
   "tests/transient-failure-clears.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -14256,22 +14061,7 @@
     "GET /api/v1/pull-requests/details 200 schema /description required",
     "GET /api/v1/pull-requests/details 200 schema /releaseNotes required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
-    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
-    "GET /api/v1/settings/summary 200 schema /forgejoOAuthConfigured required",
-    "GET /api/v1/settings/summary 200 schema /forgejoOAuthConnected required",
-    "GET /api/v1/settings/summary 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings/summary 200 schema /forgejoUrl required",
-    "GET /api/v1/settings/summary 200 schema /forgejoUsername required",
-    "GET /api/v1/settings/summary 200 schema /githubAppConfigured required",
-    "GET /api/v1/settings/summary 200 schema /githubAppInstallationId required",
-    "GET /api/v1/settings/summary 200 schema /githubLogin required",
-    "GET /api/v1/settings/summary 200 schema /githubOAuthConfigured required",
-    "GET /api/v1/settings/summary 200 schema /githubOAuthConnected required",
-    "GET /api/v1/settings/summary 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/settings/summary 200 schema /ignoredTitleCounts required",
-    "GET /api/v1/settings/summary 200 schema /renovateAuthors required",
-    "GET /api/v1/settings/summary 200 schema /renovateRebaseLabel required",
-    "GET /api/v1/settings/summary 200 schema /timezone required"
+    "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required"
   ],
   "tests/wide-screen-title.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",

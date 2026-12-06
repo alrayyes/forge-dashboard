@@ -1,10 +1,13 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../../forges';
+import { teachShippedForges } from '../../forges-fixture';
 import { bannerCopy, type DownForge } from './unreachable-banner';
+
+beforeEach(teachShippedForges);
 
 const fmt = {
   time: (iso: string) => `T(${iso})`,

@@ -314,8 +314,9 @@ set at those three; widening it means changing that list in the same commit.
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses two workers per shard and one retry. A red run that passes
 alone usually means a test raced the page, so fix the wait rather than adding
-a retry. A test that stays flaky gets `test.fixme`/an annotation naming the
-reason and a linked issue.
+a retry. The `e2e` job names every test that passed only on its retry on the
+run summary (`scripts/e2e-flaky.ts`). A test that stays flaky gets
+`test.fixme`/an annotation naming the reason and a linked issue.
 
 Every spec runs in the `single-user` Playwright project (`playwright.config.ts`),
 listed by name in the config. A spec missing from the list fails the run, naming
@@ -410,11 +411,13 @@ when the Go table changes until `UPDATE_FIXTURES=1 go test ./internal/dashboard
 -run TestForgeCapabilitiesFixture` regenerates it. Older specs still write the
 entry by hand and move over as they are touched.
 
-Web code that behaves differently per forge asks `forgeCan(forge, flag)` in
+Web code that behaves differently per forge reads a fact the API sent, in
 `web/src/lib/forges.ts`, never the forge's name. A read of the API teaches it
-each forge's flags. The shipped forges are seeded there so a page that asks
-early behaves as it will later, and `forges.test.ts` keeps the seed equal to
-the generated fixture.
+each forge's label, short label, logo, who manages auto-merge and the rest. No
+forge is seeded there: before the first read the page names none, and it claims
+nothing about what a forge can do. A unit or component test that needs the
+shipped forges calls `teachShippedForges()` from `web/src/lib/forges-fixture.ts`
+in a `beforeEach`, which registers them from the generated fixture.
 
 ## Which tier a test goes in
 

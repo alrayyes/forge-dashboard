@@ -49,6 +49,7 @@ async function mock(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify(
         mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           generatedAt: new Date().toISOString(),
           counts: { failed: 2, passed: 2, running: 0, none: 0, total: 4 },
           branches: BRANCHES,

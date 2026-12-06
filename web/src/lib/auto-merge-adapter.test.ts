@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { appHoldsAutoMerge, forgeHoldsArmed } from './auto-merge-adapter';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 afterEach(resetForgeCapabilities);
 

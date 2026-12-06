@@ -6,7 +6,7 @@ from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
 There are two ways to get one. The easy way is to let the dashboard create the
-App for you from Settings, once you can open Settings: follow
+App for you from Settings, which even a new board can open: follow
 [Create the App from Settings](#create-the-app-from-settings). The other way is
 to make the App on GitHub yourself and give its identity to the server in
 environment variables: follow everything from
@@ -39,18 +39,13 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
 `RP_ORIGIN` (see [Before you start](#before-you-start)).
 
-You have to be able to open Settings first, and a new board won't let you. A
-signed-in board with nothing linked sends every page, Settings included, to the
-setup page (see [First-login setup](accounts.md#first-login-setup)), and that
-page can't create an App. Without `GITHUB_APP_CLIENT_ID` and
-`GITHUB_APP_CLIENT_SECRET` set on the server, its GitHub block only says that
-sign-in with GitHub is not set up. So on a new board, do one of these first:
-
-- Link Forgejo on the setup page, which needs no GitHub App, then open Settings.
-  Once a forge is linked, the board is no longer sent back to the setup page.
-- Skip this section and make the App yourself, from
-  [Create the App on GitHub](#create-the-app-on-github). Setting the server
-  variables turns on **Authorize with GitHub** on the setup page.
+A new board with nothing linked sends every page to the setup page (see
+[First-login setup](accounts.md#first-login-setup)), but Settings is left open
+while the server has no GitHub App of its own (no `GITHUB_APP_CLIENT_ID` and
+`GITHUB_APP_CLIENT_SECRET`). So you can open it straight after signing in, with
+nothing linked. The setup page also links to it. Once the App is saved, Settings
+is no longer left open for an unlinked board: it goes back to the setup page,
+which now offers **Authorize with GitHub**.
 
 A board that already has a saved token, a username or an installation is never
 sent to the setup page, so Settings opens for it.
@@ -66,11 +61,18 @@ sent to the setup page, so Settings opens for it.
 3. Choose the **Create a GitHub App** button. Your browser goes to GitHub.
    Confirm the name there and press GitHub's own **Create GitHub App** button
    within one hour.
-4. GitHub sends you back to Settings.
+4. GitHub sends you back to Settings. On a new board with nothing linked, the
+   board then sends you on to the setup page, where **Authorize with GitHub**
+   is now offered. The exception is a webhook warning: the board keeps you on
+   Settings so you can read it, and the setup page is one visit to `/setup`
+   away.
 
-You should now see the card name your App and link to it on GitHub, with
-**Connect GitHub** available. If you cancel on GitHub or close the tab, the
-board never hears of it and nothing is saved: start again from step 2. If you
+On a board that already has something linked, you should now see the card name
+your App and link to it on GitHub, with **Connect GitHub** available. On a new
+board you meet **Authorize with GitHub** on the setup page instead.
+
+If you cancel on GitHub or close the tab, the board never hears of it and
+nothing is saved: start again from step 2. If you
 confirm on GitHub after the hour is up, the board refuses the link and sends you
 to the setup page with `error=app_invalid_state`. Nothing is saved then either:
 open Settings and start again.
@@ -422,6 +424,10 @@ come back with an error, the section says what happened:
 | `app_creation_failed` | GitHub did not create the app. Nothing was saved. | Start again.                                 |
 | `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
 | `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
+
+The setup page words `app_save_failed` and `apply_failed` the same way, for when
+creation started there and no app is in effect yet: it never says "nothing was
+saved" for `apply_failed`, since the app is saved.
 
 An unknown, used or expired state cannot say where it came from, so
 `app_invalid_state` lands on the setup page, not on Settings. Start again from

@@ -37,6 +37,11 @@ const ERROR_MESSAGES: Record<string, string> = {
     'The board could not finish creating the app, so nothing was saved here. GitHub may still have created it: check your GitHub Apps, delete it there or enter it by hand, then try again.',
   app_invalid_state:
     'That link to create the app had expired or was not started here, so nothing was saved. Start again with Create a GitHub App.',
+  app_save_failed:
+    'GitHub created the app but the board could not save it, so the board holds nothing. Delete the app on GitHub (its settings page has a Delete button), then start again with Create a GitHub App.',
+  // The app is saved here, unlike every other code on this page.
+  apply_failed:
+    'The app was created and saved, but the board could not apply it yet. Reload this page in a moment: if it still asks you to set up, start again with Create a GitHub App.',
 };
 
 export const UNKNOWN_ERROR_MESSAGE =

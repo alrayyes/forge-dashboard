@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -136,13 +137,15 @@ test.describe('truncated titles show the whole title on hover', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          description: null,
-          comments: [],
-          commentCount: 0,
-          commentsTruncated: false,
-          releaseNotes: null,
-        }),
+        body: JSON.stringify(
+          pullRequestDetailsBody({
+            description: null,
+            comments: [],
+            commentCount: 0,
+            commentsTruncated: false,
+            releaseNotes: null,
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');
