@@ -48,9 +48,20 @@ const forbidden: Record<string, string> = {
   'lib/data/component.ts': `export { default } from '../features/alpha/Alpha.svelte';\n`,
   'lib/data/route.ts': `export { load } from '../../routes/+layout.js';\n`,
   'lib/data/to-ui.ts': `import type { Part } from '#lib/ui/part.js';\nexport type P = Part;\n`,
-  // Biome's suppression comments don't silence a plugin.
-  'lib/data/ignored.ts': `// biome-ignore plugin: probe\nexport { alpha } from '${feature}';\n`,
-  'lib/data/ignored-all.ts': `// biome-ignore-all plugin: probe\nexport { alpha } from '${feature}';\n`,
+  // Biome's own suppression comments silence a plugin too, so a file that
+  // carries one is held to the rules like any other: see suppressionsIn.
+  'lib/data/ignored-plugin.ts': `// biome-ignore lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-lint.ts': `// biome-ignore lint: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-plugin.ts': `// biome-ignore-all lint/plugin: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/ignored-all-lint.ts': `// biome-ignore-all lint: probe\nexport { alpha } from '${feature}';\n`,
+  'lib/data/IgnoredPlugin.svelte': script(
+    'lang="ts"',
+    `// biome-ignore lint/plugin: probe\n  import "${feature}";`,
+  ),
+  'lib/data/IgnoredAllLint.svelte': script(
+    'lang="ts"',
+    `// biome-ignore-all lint: probe\n  import "${feature}";`,
+  ),
   'lib/data/deep/nested.ts': `export { alpha } from '../../features/alpha/index.js';\n`,
   'lib/ui/value.ts': `export { alpha } from '${feature}';\n`,
   'lib/ui/route.ts': `export { load } from '../../routes/+layout.js';\n`,
