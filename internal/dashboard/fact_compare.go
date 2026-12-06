@@ -285,6 +285,9 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 	if a.comparisons.counts == nil {
 		a.comparisons.counts = map[comparisonKey]FactComparisonCount{}
 	}
+	for _, c := range pushHeadOutcomes(compared) {
+		a.comparisons.count(comparisonKey{c.Fact.Forge, factPushHead}, c)
+	}
 	for _, c := range compared {
 		for _, key := range comparisonKeys(c) {
 			a.comparisons.count(key, c)
@@ -301,12 +304,32 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 // request. The time of a review says nothing of a verdict.
 const factReviewVerdict FactKind = "reviewVerdict"
 
+// pushHeadOutcomes reduces the comparisons of pushes with pull request heads to
+// one per push: a push that reaches many pull requests is one piece of evidence,
+// and it differed if any of them did.
+func pushHeadOutcomes(compared []Comparison) []Comparison {
+	var out []Comparison
+	at := map[Fact]int{}
+	for _, c := range compared {
+		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest {
+			continue
+		}
+		i, seen := at[c.Fact]
+		if !seen {
+			at[c.Fact] = len(out)
+			out = append(out, c)
+
+			continue
+		}
+		out[i].Differs = out[i].Differs || c.Differs
+	}
+
+	return out
+}
+
 // comparisonKeys is every count c belongs to.
 func comparisonKeys(c Comparison) []comparisonKey {
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
-	if c.Fact.Kind == FactPush && c.Row == ItemPullRequest {
-		keys = append(keys, comparisonKey{c.Fact.Forge, factPushHead})
-	}
 	if c.Fact.byVerdict() {
 		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
 	}
