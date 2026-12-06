@@ -108,20 +108,34 @@ describe('boardNeedsSetup', () => {
     ).toBe(true);
   });
 
-  test('Settings with no GitHub App in effect opens, so the owner can create one (#5988)', async () => {
+  test('Settings opens with no GitHub App, and goes to setup with one (#5988)', async () => {
+    const noApp = {
+      ...unlinked,
+      github: { ...unlinked.github, configured: false },
+    };
+    const settings = { pathname: '/settings.html', search: '' };
+    expect(await boardNeedsSetup(answering(noApp), settings)).toBe(false);
+    expect(await boardNeedsSetup(answering(unlinked), settings)).toBe(true);
+  });
+
+  test('every other page goes to setup even with no GitHub App (#5988)', async () => {
     const noApp = {
       ...unlinked,
       github: { ...unlinked.github, configured: false },
     };
     expect(
-      await boardNeedsSetup(answering(noApp), {
-        pathname: '/settings.html',
-        search: '',
-      }),
-    ).toBe(false);
-    // Every other page still goes to setup, and so does Settings once an App is in effect.
-    expect(
       await boardNeedsSetup(answering(noApp), { pathname: '/', search: '' }),
+    ).toBe(true);
+  });
+
+  test('Settings keeps the webhook notice the App creation returns with (#5988)', async () => {
+    const at = {
+      pathname: '/settings.html',
+      search: '?webhook=not_set&forge=github',
+    };
+    expect(await boardNeedsSetup(answering(unlinked), at)).toBe(false);
+    expect(
+      await boardNeedsSetup(answering(unlinked), { ...at, pathname: '/' }),
     ).toBe(true);
   });
 
