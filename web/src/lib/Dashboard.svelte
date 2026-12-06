@@ -709,6 +709,8 @@
   // and its first refresh still running. The calm banner is up while any holds.
   let restartingNow = false;
   let readDown = false;
+  // What Retry does on the banner while a failed read is why it shows.
+  let readRetry: (() => void) | undefined;
   let updatingOn = false;
   let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
@@ -786,6 +788,7 @@
         // answer is a real error.
         if (readFailureIsRestart(err, timedOut)) {
           readDown = true;
+          readRetry = retry;
           syncUpdating();
           return;
         }
@@ -9729,7 +9732,11 @@
       updatingOn = on;
       if (on) {
         if (!changed && errorBanner === updatingBanner) return;
-        updatingBanner = { message: UPDATING_MESSAGE, calm: true };
+        updatingBanner = {
+          message: UPDATING_MESSAGE,
+          calm: true,
+          onretry: readDown ? readRetry : undefined,
+        };
         errorBanner = updatingBanner;
       } else {
         if (!changed) return;
