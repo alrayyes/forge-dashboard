@@ -489,9 +489,9 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 // failure status still points at one of its jobs, and then only those jobs go
 // again. Any other keeps the jobs no newer run took over (standingFailures).
 // The statuses are read only when a run that may count (runsWithFailures) has a
-// newer one of its workflow; when they, or a job list, can't be read, nothing
-// is restarted on a guess. Each job list is read once here, and the rerun reads
-// its own afresh. A commit nobody can name has no run.
+// newer one of its workflow; when a job list can't be read, nothing is
+// restarted on a guess, and readStatusesForRerun says what a failed status read
+// leaves. Each job list is read once here, and the rerun reads its own afresh. A commit nobody can name has no run.
 func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
 	if sha == "" {
 		return nil, nil
@@ -509,18 +509,10 @@ func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string
 		return nil, err
 	}
 	var statuses []*gitea.Status
-	if slices.ContainsFunc(failed, func(r *gitea.ActionWorkflowRun) bool { return len(newerRunsOf(r, list.WorkflowRuns)) > 0 }) {
-		combined, whole, err := c.combinedStatus(ctx, owner, name, sha)
+	if hasNewerRun(failed, list.WorkflowRuns) {
+		var err error
+		failed, replaced, statuses, err = c.readStatusesForRerun(ctx, owner, name, sha, list.WorkflowRuns, failed, replaced)
 		if err != nil {
-			return nil, err
-		}
-		statuses = combined.Statuses
-		// As the list has it: statuses read in part replace nothing.
-		replaced = replacement{}
-		if whole {
-			replaced = replacementOf(list.WorkflowRuns, statuses)
-		}
-		if err := c.readRanAgain(ctx, owner, name, list.WorkflowRuns, replaced); err != nil {
 			return nil, err
 		}
 	}
@@ -645,4 +637,60 @@ func failedPositions(statuses []*gitea.Status, number int64) map[int]bool {
 	}
 
 	return out
+}
+
+// hasNewerRun is true when a run in failed has a newer one of its workflow, which
+// is when the statuses decide whether it counts.
+func hasNewerRun(failed, runs []*gitea.ActionWorkflowRun) bool {
+	return slices.ContainsFunc(failed, func(r *gitea.ActionWorkflowRun) bool { return len(newerRunsOf(r, runs)) > 0 })
+}
+
+// readStatusesForRerun reads the commit's statuses and what they say about
+// replacement, and the failed runs that are left once those are read. When they
+// can't be read, a replaced run with no failed job is dropped, as it can't
+// contribute whatever they say, and the rerun goes on with no statuses if no
+// run left has a newer one to compare with. Otherwise the read error is
+// returned, since nothing is restarted on a guess. The jobs are listed only
+// then, so readable statuses cost no extra request.
+func (c *Client) readStatusesForRerun(ctx context.Context, owner, name, sha string, runs, failed []*gitea.ActionWorkflowRun, replaced replacement) ([]*gitea.ActionWorkflowRun, replacement, []*gitea.Status, error) {
+	combined, whole, err := c.combinedStatus(ctx, owner, name, sha)
+	if err != nil {
+		left, ok := c.runsLeftWithoutStatuses(ctx, owner, name, runs, failed, replaced)
+		if !ok {
+			return nil, replacement{}, nil, err
+		}
+
+		return left, replacement{}, nil, nil
+	}
+	// As the list has it: statuses read in part replace nothing.
+	replaced = replacement{}
+	if whole {
+		replaced = replacementOf(runs, combined.Statuses)
+	}
+	if err := c.readRanAgain(ctx, owner, name, runs, replaced); err != nil {
+		return nil, replacement{}, nil, err
+	}
+
+	return failed, replaced, combined.Statuses, nil
+}
+
+// runsLeftWithoutStatuses is failed less the replaced runs with no failed job,
+// and whether the rerun can go on with that and no statuses: not when a run
+// left has a newer one, or when a job list can't be read.
+func (c *Client) runsLeftWithoutStatuses(ctx context.Context, owner, name string, runs, failed []*gitea.ActionWorkflowRun, replaced replacement) ([]*gitea.ActionWorkflowRun, bool) {
+	var left []*gitea.ActionWorkflowRun
+	for _, run := range failed {
+		if replaced.runs[run.ID] {
+			holds, err := c.mayHoldFailedJob(ctx, owner, name, run)
+			if err != nil {
+				return nil, false
+			}
+			if !holds {
+				continue
+			}
+		}
+		left = append(left, run)
+	}
+
+	return left, !hasNewerRun(left, runs)
 }

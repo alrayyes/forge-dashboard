@@ -292,13 +292,14 @@ func TestRerunFailedChecks_WhatPassedSinceCannotBeRead_IsAnError(t *testing.T) {
 	}
 }
 
-// Whether any of a replaced cancelled run still counts is for the statuses to
-// say, so without them nothing is restarted.
-func TestRerunFailedChecks_AReplacedCancelledRunNeedsTheStatuses(t *testing.T) {
+// Whether any of a replaced cancelled run with a failed job still counts is for
+// the statuses to say, so without them nothing is restarted.
+func TestRerunFailedChecks_AReplacedCancelledRunWithAFailedJobNeedsTheStatuses(t *testing.T) {
 	t.Parallel()
 	s := lintPassedSinceRerun()
 	s.runs[0]["index_in_repo"] = 1
 	s.runs[1]["index_in_repo"] = 2
+	s.jobs[12] = []map[string]any{namedJob(3, "lint", "failure"), namedJob(4, "e2e", "cancelled")}
 	s.statuses = nil
 
 	err := s.start(t).RerunFailedChecks(t.Context(), "alrayyes", "a", 5)

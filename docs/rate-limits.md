@@ -588,11 +588,15 @@ listing of its jobs and one for each of those newer runs. When the statuses
 were read in full, a failed, cancelled, running or waiting run that started
 after a newer run of its workflow and event had stopped, as a rerun one does,
 costs a listing of its jobs and one read for each failed job no status points
-at, to see whether that job was run again since. A run's jobs are listed once
-to find the failures, however many of those reasons ask for them. The bulk
-control's check for something to rerun costs the same up to there. Each read of
-a pull request's checks list pays for those job reads too. A run with two or
-more failed jobs lists its jobs once more before each job after the first,
+at, to see whether that job was run again since. When that read fails, each
+replaced run not already known to have failed has its jobs listed, and one with
+no failed job is dropped: the rerun goes on without the statuses if no run left
+has a newer one, and stops with the read error if one has. A run's jobs are
+listed once to find the failures, however many of those reasons ask for them.
+The bulk control's check for something to rerun costs the same up to there.
+Each read of a pull request's checks list pays for those job reads too. A run
+with two or more failed jobs lists its jobs once more before each job after the
+first,
 because Forgejo restarts the jobs that need a rerun job and refuses to rerun
 one that is already going again, and the job list doesn't say which jobs depend
 on which, so no rerun can be known to leave the next one alone. An instance
