@@ -108,7 +108,11 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     AutoMergeSegment,
+    DateFilters,
+    drawListControls,
+    GroupSelect,
     HeldPicks,
+    SortSelect,
     TitleSearch,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -795,11 +799,11 @@
         checkFeed.attach(source as unknown as FeedSource),
     });
 
-    // Per-pull-request action feedback (#714): inline row lines, toasts
-    // and the Activity panel. State lives here, outside the DOM, so it
+    // Per-pull-request action feedback (#714): inline row lines and the
+    // toast stack. State lives here, outside the DOM, so it
     // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
-    // sessionStorage just means an empty list.
+    // sessionStorage just means nothing is restored.
     const feedback = createFeedbackStore(
       Date.now,
       (() => {
@@ -7634,9 +7638,9 @@
         });
     }
 
-    // The Activity panel's list of queued actions, and the one polite toast
-    // for each outcome that arrives while the page is open. What was
-    // already final when the page loaded is only listed.
+    // The one polite toast for each queued-action outcome that arrives while
+    // the page is open. What was already final when the page loaded is not
+    // announced.
     const announcedQueued = new Set<string>();
     let queuedSeen = false;
 
@@ -7653,33 +7657,6 @@
         });
       }
       queuedSeen = true;
-      const wrap = document.getElementById("activity-queued");
-      const list = document.getElementById("activity-queued-list");
-      if (!wrap || !list) return;
-      wrap.hidden = items.length === 0;
-      feedbackUI.setQueuedCount(items.length);
-      list.replaceChildren();
-      for (const q of items) {
-        const li = el("li", "activity-queued-item");
-        li.dataset.status = q.status;
-        li.appendChild(
-          el("span", "activity-queued-ref", `${q.fullName}#${q.number}`),
-        );
-        li.appendChild(document.createTextNode(" "));
-        li.appendChild(el("span", "activity-queued-text", queuedText(q)));
-        const button = buttonEl(
-          "row-action",
-          q.status === "queued" ? "Cancel" : "Clear",
-        );
-        button.type = "button";
-        button.setAttribute(
-          "aria-label",
-          `${q.status === "queued" ? "Cancel" : "Clear"} ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}`,
-        );
-        button.addEventListener("click", () => cancelQueued(q));
-        li.appendChild(button);
-        list.appendChild(li);
-      }
     }
 
     // ---- pipeline checks dialog ----
@@ -9168,58 +9145,15 @@
     // or grouping is kept for when the select is back. Focus a control held
     // moves to one still drawn.
     function syncListControls() {
-      const rows = visibleResultCount;
-      const choices = Filters.groupChoices(visibleRows);
-      const repos = new Set(
-        visibleRows.map((r) => Filters.repoKey(r.forge, r.repo)),
-      ).size;
-      const sortChoices = Filters.sortChoices(repos);
-      const saved = {
-        sort: sharedState.view.sort || "",
-        group: sharedState.shared.groupBy || "",
-      };
-      const showOnly = (select: HTMLSelectElement, offered: boolean) => {
-        if (select.hidden === !offered) return;
-        const hadFocus = document.activeElement === select;
-        select.hidden = !offered;
-        if (hadFocus && !offered) focusFilterBar(select);
-      };
-      const optionsOf = (
-        select: HTMLSelectElement,
-        allowed: Record<string, boolean>,
-        value: string,
-      ) => {
-        for (const option of select.options) {
-          const off = allowed[option.value] === false;
-          option.hidden = off;
-          option.disabled = off;
-        }
-        // A saved choice that is not on offer shows as the default.
-        select.value = allowed[value] === false ? "" : value;
-      };
-      const sortSelect = document.getElementById(
-        "pr-sort-select",
-      ) as HTMLSelectElement | null;
-      if (sortSelect) {
-        optionsOf(sortSelect, { repo: sortChoices.repo }, saved.sort);
-        showOnly(sortSelect, Filters.sortOffered(rows));
-      }
-      const groupSelect = document.getElementById(
-        "shared-group-select",
-      ) as HTMLSelectElement | null;
-      if (groupSelect) {
-        optionsOf(
-          groupSelect,
-          { repo: choices.repo, forge: choices.forge },
-          saved.group,
-        );
-        showOnly(groupSelect, Filters.groupOffered(choices));
-      }
-      for (const id of ["created-filter", "updated-filter"]) {
-        const select = document.getElementById(id) as HTMLSelectElement | null;
-        if (select)
-          showOnly(select, Filters.dateFilterOffered(rows, select.value));
-      }
+      drawListControls(document, {
+        rows: visibleResultCount,
+        visibleRows,
+        saved: {
+          sort: sharedState.view.sort || "",
+          group: sharedState.shared.groupBy || "",
+        },
+        focusFilterBar,
+      });
     }
 
     // The title search hides over one row left by the other filters, unless it
@@ -10510,39 +10444,6 @@
     above it (see .dashboard-toolbar in style.css) without actually being
     one.
   -->
-  <!-- #714: the Activity control stays in view while the page scrolls;
-       its panel lists in-flight and recent per-pull-request actions. -->
-  <div class="activity-bar" hidden>
-    <button
-      type="button"
-      class="activity-toggle"
-      id="activity-toggle"
-      aria-expanded="false"
-      aria-controls="activity-panel"
-    >
-      Activity 0
-    </button>
-    <div
-      class="activity-panel"
-      id="activity-panel"
-      role="region"
-      aria-label="Activity"
-      hidden
-    >
-      <div class="activity-panel-head">
-        <p class="activity-title">Recent actions</p>
-        <button type="button" class="activity-clear" disabled>
-          Clear finished
-        </button>
-      </div>
-      <ul class="activity-list"></ul>
-      <!-- Actions queued for a rate limit reset (#756), from the snapshot. -->
-      <div class="activity-queued" id="activity-queued" hidden>
-        <p class="activity-title">Queued for a rate limit reset</p>
-        <ul class="activity-queued-list" id="activity-queued-list"></ul>
-      </div>
-    </div>
-  </div>
   <div class="dashboard-toolbar">
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
@@ -10598,15 +10499,7 @@
         </button>
       {/if}
       {@render refsSegment(true)}
-      <select
-        class="group-select"
-        id="shared-group-select"
-        aria-label="Group rows by"
-      >
-        <option value="">Flat list</option>
-        <option value="repo">Group by repository</option>
-        <option value="forge">Group by forge</option>
-      </select>
+      <GroupSelect />
       <!-- The sheet names each dropdown above it (#4611); in the bar the
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
@@ -10623,30 +10516,7 @@
         <span class="sheet-field-label" aria-hidden="true">Label</span>
         <div id="shared-label-filter"></div>
       </div>
-      <select
-        class="col-filter"
-        id="created-filter"
-        data-col="created"
-        aria-label="Filter by created"
-      >
-        <option value="">Created</option>
-        <option value="60">&lt; 1 hour</option>
-        <option value="1440">&lt; 24 hours</option>
-        <option value="10080">&lt; 7 days</option>
-        <option value="43200">&lt; 30 days</option>
-      </select>
-      <select
-        class="col-filter"
-        id="updated-filter"
-        data-col="updated"
-        aria-label="Filter by updated"
-      >
-        <option value="">Updated</option>
-        <option value="60">&lt; 1 hour</option>
-        <option value="1440">&lt; 24 hours</option>
-        <option value="10080">&lt; 7 days</option>
-        <option value="43200">&lt; 30 days</option>
-      </select>
+      <DateFilters />
     </div>
     <!-- Last in the bar, so the pills above it appearing or going moves
          nothing but this segment and the bar keeps its height. -->
@@ -10670,17 +10540,7 @@
       <p class="result-count" id="result-count"></p>
       <span class="result-tag" id="result-tag" hidden>Filtered</span>
       <label class="result-sort-wrap">
-        <select
-          class="group-select result-sort"
-          id="pr-sort-select"
-          aria-label={view === "issues"
-            ? "Sort issues by"
-            : "Sort pull requests by"}
-        >
-          <option value="">Sorted by Last activity</option>
-          <option value="created">Sorted by Created</option>
-          <option value="repo">Sorted by Repository</option>
-        </select>
+        <SortSelect noun={view === "issues" ? "issues" : "pull requests"} />
       </label>
       <button
         type="button"
@@ -10945,8 +10805,8 @@
 {/if}
 
 <!-- #714: the one polite live region for per-pull-request feedback, and
-     the toast stack. Neither the toasts nor the Activity panel is live
-     itself, so each event is spoken once. -->
+     the toast stack. The toasts aren't live
+     themselves, so each event is spoken once. -->
 <div
   id="feedback-live"
   class="sr-only"

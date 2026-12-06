@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // its place in the DOM has to be where it sits in the Tab order: last, after
 // the page content and footer (WCAG 2.2 SC 2.4.3 Focus Order). Before the
 // fix it sat between the header and the content, so focus left Sign out,
-// jumped to the bottom of the screen and came back up to Activity.
+// jumped to the bottom of the screen and came back up to the page.
 
 async function mock(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
