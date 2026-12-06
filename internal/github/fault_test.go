@@ -49,6 +49,43 @@ func TestFetch_RESTRefusedConnectionIsAListingFault(t *testing.T) {
 	assert.Equal(t, dashboard.FaultRefused, res.Failed.Fault)
 }
 
+// A reply cut off after its headers is a request that got no complete
+// response: it is held below the failure threshold like a reset connection,
+// not shown at once as an unknown failure (#4977).
+func TestFetch_AReplyCutOffMidBodyIsAResetNotAnUnknownFailure(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte(`{"data":{"viewer":`))
+		// Fewer bytes than promised: the server drops the connection.
+	}))
+	t.Cleanup(srv.Close)
+
+	res := github.NewClient("token", "", srv.URL).Fetch(t.Context())
+
+	require.False(t, res.Health.Reachable)
+	assert.Equal(t, dashboard.ForgeErrorUnreachable, res.Health.ErrorKind)
+	require.NotNil(t, res.Failed)
+	assert.Equal(t, dashboard.FaultReset, res.Failed.Fault)
+}
+
+// A body that arrived whole but is not JSON is not a transport fault: it stays
+// an unknown failure and is shown at once.
+func TestFetch_AWholeBodyThatIsNotJSONStaysUnknown(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<html>not json</html>"))
+	}))
+	t.Cleanup(srv.Close)
+
+	res := github.NewClient("token", "", srv.URL).Fetch(t.Context())
+
+	assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
+}
+
 func failedRequest(t *testing.T, res dashboard.Result) dashboard.FailedRequest {
 	t.Helper()
 
