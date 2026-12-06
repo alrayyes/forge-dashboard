@@ -24,7 +24,7 @@ const maxPendingFacts = 1000
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease, FactAdvisory, FactBranchRule:
+	case FactPush, FactRelease, FactAdvisory, FactBranchRule, FactVisibility:
 		return kind
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return FactPullRequestChanged
@@ -114,12 +114,14 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 // says of it. A scoped read answers for a push, a release, a pull request and
 // the rest only when it read the repository's pull requests and its main
 // branch, and for an issue's state only while open still has its issues part:
-// a newer full read that shut it leaves the board's rows, not c's listing. No
-// test reaches that: such a full read is later than the delivery too and has
-// compared it already, so the guard only keeps the answer honest.
+// a newer full read that shut it leaves the board's rows, not c's listing. That
+// full read need not have compared the issue: it may have skipped the
+// repository as unchanged or failed its issues, so the rows can still be the
+// old ones.
 func (b *board) compareFactsWith(c repoRead, open openParts, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
-		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
+		// A scoped read lists no repository row, so it can't answer for a visibility.
+		if p.fact.Kind == FactVisibility || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
 			return factAnswer{}, false
 		}
 		answer := factAnswer{listed: true, complete: open.pulls && c.branchOK, prs: c.pullRequests, issuesComplete: open.issues, issues: c.issues}
@@ -143,6 +145,7 @@ type factAnswer struct {
 	// or not the pull requests and the branch were read.
 	issuesComplete bool
 	issues         []Issue
+	repos          []Repo
 }
 
 // completeFor says whether the read read all that f is compared with.
@@ -176,18 +179,7 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		}
 		compared := p.compare(a)
 		out = append(out, compared...)
-		switch {
-		case p.fact.Kind == FactPush:
-			b.rememberCompared(p, at)
-		case p.fact.Kind == FactRelease && len(compared) > 0:
-			b.rememberComparedRelease(p, at)
-		case p.fact.Kind == FactAdvisory && len(compared) > 0:
-			b.rememberComparedAlert(p, at)
-		case p.fact.Kind == FactBranchRule && len(compared) > 0:
-			b.rememberComparedRule(p, at)
-		case p.fact.statesSubject():
-			b.rememberComparedState(p, at)
-		}
+		b.rememberComparedFact(p, len(compared) > 0, at)
 
 		return true
 	})
@@ -195,11 +187,31 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 	return out
 }
 
+// rememberComparedFact keeps p in the record of its kind once a read has
+// answered it. A visibility pair dropped unseen as unorderable is kept too, so
+// neither side is compared alone afterwards.
+func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time) {
+	switch {
+	case p.fact.Kind == FactPush:
+		b.rememberCompared(p, at)
+	case p.fact.Kind == FactRelease && compared:
+		b.rememberComparedRelease(p, at)
+	case p.fact.Kind == FactAdvisory && compared:
+		b.rememberComparedAlert(p, at)
+	case p.fact.Kind == FactBranchRule && compared:
+		b.rememberComparedRule(p, at)
+	case p.fact.Kind == FactVisibility && (compared || p.ambiguous):
+		b.rememberComparedVisibility(p, at)
+	case p.fact.statesSubject():
+		b.rememberComparedState(p, at)
+	}
+}
+
 // compare sets the push against the rows a read has of its branch. A pull
 // request's base says nothing of the commit, and a fork's head branch is
 // another repository's, so neither is compared.
 func (p pendingFact) compare(a factAnswer) []Comparison {
-	prs, mains := a.prs, a.mains
+	prs, mains, repos := a.prs, a.mains, a.repos
 	switch p.fact.Kind {
 	case FactPush:
 		return p.comparePush(prs, mains)
@@ -209,6 +221,8 @@ func (p pendingFact) compare(a factAnswer) []Comparison {
 		return p.compareAdvisory(mains)
 	case FactBranchRule:
 		return p.compareRule(prs)
+	case FactVisibility:
+		return p.compareVisibility(repos)
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return p.compareState(prs)
 	case FactIssueClosed, FactIssueReopened:
@@ -252,7 +266,7 @@ func (r forgeRead) answerOf(p pendingFact, seq uint64) (factAnswer, bool) {
 
 	return factAnswer{
 		listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches,
-		issuesComplete: r.issuesCompleteFor(p.fact.Repo), issues: r.result.Issues,
+		repos: r.result.Repos, issuesComplete: r.issuesCompleteFor(p.fact.Repo), issues: r.result.Issues,
 	}, true
 }
 
@@ -281,7 +295,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
@@ -318,6 +332,9 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 	if a.comparisons.counts == nil {
 		a.comparisons.counts = map[comparisonKey]FactComparisonCount{}
 	}
+	for _, c := range pushHeadOutcomes(compared) {
+		a.comparisons.count(comparisonKey{c.Fact.Forge, factPushHead}, c)
+	}
 	for _, c := range compared {
 		for _, key := range comparisonKeys(c) {
 			a.comparisons.count(key, c)
@@ -334,12 +351,32 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 // request. The time of a review says nothing of a verdict.
 const factReviewVerdict FactKind = "reviewVerdict"
 
+// pushHeadOutcomes reduces the comparisons of pushes with pull request heads to
+// one per push: a push that reaches many pull requests is one piece of evidence,
+// and it differed if any of them did.
+func pushHeadOutcomes(compared []Comparison) []Comparison {
+	var out []Comparison
+	at := map[Fact]int{}
+	for _, c := range compared {
+		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest {
+			continue
+		}
+		i, seen := at[c.Fact]
+		if !seen {
+			at[c.Fact] = len(out)
+			out = append(out, c)
+
+			continue
+		}
+		out[i].Differs = out[i].Differs || c.Differs
+	}
+
+	return out
+}
+
 // comparisonKeys is every count c belongs to.
 func comparisonKeys(c Comparison) []comparisonKey {
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
-	if c.Fact.Kind == FactPush && c.Row == ItemPullRequest {
-		keys = append(keys, comparisonKey{c.Fact.Forge, factPushHead})
-	}
 	if c.Fact.byVerdict() {
 		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
 	}
@@ -367,23 +404,24 @@ func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonC
 	return a.comparisons.counts[comparisonKey{forge, kind}]
 }
 
-// trusted says whether the record so far proves forge's pushes reliable enough to mark a pull request:
-// trustedAgreements reads agreed and none differed since the process started.
+// trusted says whether the record so far proves forge's pushes reliable enough
+// to mark a pull request.
 func (l *comparisonLog) trusted(forge Forge) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	n := l.counts[comparisonKey{forge, factPushHead}]
-
-	return n.Agreed >= trustedAgreements && n.Differed == 0
+	return l.proven(forge, factPushHead)
 }
 
 // verdictsProven says whether the record so far shows forge's review verdicts
-// reliable enough to mark a pull request: trustedAgreements agreed and none
-// differed since the process started.
+// reliable enough to mark a pull request.
 func (l *comparisonLog) verdictsProven(forge Forge) bool {
+	return l.proven(forge, factReviewVerdict)
+}
+
+// proven is the rule both kinds of marking rest on: trustedAgreements
+// comparisons of kind agreed and none differed since the process started.
+func (l *comparisonLog) proven(forge Forge, kind FactKind) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	n := l.counts[comparisonKey{forge, factReviewVerdict}]
+	n := l.counts[comparisonKey{forge, kind}]
 
 	return n.Agreed >= trustedAgreements && n.Differed == 0
 }

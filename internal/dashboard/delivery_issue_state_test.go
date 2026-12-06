@@ -1,6 +1,8 @@
 package dashboard_test
 
 import (
+	"context"
+	"sync"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -598,6 +600,68 @@ func TestAggregator_Delivered_AnotherRepositorysFailedIssuesDoNotHoldAnIssueStat
 	agg.Refresh(t.Context())
 
 	assert.Equal(t, dashboard.FactComparisonCount{Agreed: 1}, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactIssueClosed))
+}
+
+// partlyReadSource is a repo refresher whose full read can be made to skip the
+// repository's issues as unchanged while its pull requests fail.
+type partlyReadSource struct {
+	*fakeRepoRefresherSource
+	mu       sync.Mutex
+	skipping bool
+}
+
+func (s *partlyReadSource) skip() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.skipping = true
+}
+
+func (s *partlyReadSource) Fetch(ctx context.Context) dashboard.Result {
+	result := s.fakeRepoRefresherSource.Fetch(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.skipping {
+		result.Unchanged = []string{"o/r"}
+		result.FailedRepos = []dashboard.FailedRepo{{FullName: "o/r", PullRequests: true}}
+	}
+
+	return result
+}
+
+// A full read newer than a scoped one can shut the scoped read's issues part
+// without comparing the issue itself, as here, where it skips the repository
+// as unchanged. The scoped read then holds the board's rows, not its own
+// listing, and those still list the issue, so it must not compare.
+func TestAggregator_Delivered_AScopedReadWhoseIssuesAFullReadShutDoesNotCompare(t *testing.T) {
+	t.Parallel()
+
+	fake := newFakeRepoRefresherSource()
+	fake.setRepo("o/r", nil)
+	fake.issues["o/r"] = []dashboard.Issue{{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1}}
+	src := &partlyReadSource{fakeRepoRefresherSource: fake}
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	agg.Delivered(issueStateDelivery(dashboard.ForgeGitHub, "o/r", dashboard.FactIssueClosed, 1))
+	fake.mu.Lock()
+	fake.issues["o/r"] = nil
+	fake.mu.Unlock()
+	began, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	fake.onFetchRepo = func(string) {
+		close(began)
+		<-release
+	}
+	go func() {
+		defer close(done)
+		agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "r", "o/r")
+	}()
+	<-began
+	src.skip()
+	agg.Refresh(t.Context())
+
+	close(release)
+	<-done
+
+	assert.Zero(t, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactIssueClosed))
 }
 
 // A scoped read that began before the delivery was made may have listed the

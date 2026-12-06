@@ -80,15 +80,33 @@ One Go binary serves all of it. `web/` builds to static files that
   not enforced, a name with a wildcard, and a read that has no answer (only a
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
-  A ruleset or repository delivery states nothing to compare: the row reads
-  a branch's classic protection and its rulesets' strict status checks. A
-  repository row holds its `visibility` (`public`, `private` or `internal`,
-  read from the forge's listing), but a repository delivery does not update it
-  yet, so there is nothing for such a statement to be set against yet.
-  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
-  and conversation facts each keep at most a thousand pending, so a burst of
-  one never evicts another. Repository deliveries reach their rows but state
-  nothing yet to compare.
+  A ruleset delivery states nothing to compare: the row reads a branch's
+  classic protection and its rulesets' strict status checks.
+  A repository row holds its `visibility` (`public`, `private` or `internal`,
+  read from the forge's listing). A GitHub `repository` delivery with the
+  action `publicized` or `privatized` becomes a visibility fact, naming the
+  visibility the action says (a body saying `internal` refines a
+  privatization; a body that contradicts the action states nothing) and the
+  repository's `updated_at`. It is remembered, one per repository with the
+  later time winning and two answers at one time dropped unseen, and compared
+  with the repository row of the next complete read of the forge that began
+  after it (`internal/dashboard/fact_visibility.go`). A scoped read lists no
+  repository row and never answers for it, and a read whose row has no
+  visibility says nothing to compare. A pair at one time is answered only by a
+  read that began after both statements. Repositories are matched by the name
+  as the forge gives it, which GitHub spells the same in a delivery and in its
+  listing. `private` and `internal` count as one class, because a
+  privatization that says no more states `private` and the listing may say
+  `internal`. The comparison is counted under its own kind per forge and sets
+  and shows nothing. The statement compared last per repository is kept a day
+  so a redelivery isn't counted again, and so is a pair dropped unseen at one
+  time: after a read has passed them, no statement of either side or any
+  older is compared on its own. Forgejo sends
+  no such delivery, so it states none. The other repository deliveries state
+  nothing to compare, and the repository is still fetched for all of them.
+  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules,
+  visibilities and conversation facts each keep at most a thousand pending, so
+  a burst of one never evicts another.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
@@ -162,9 +180,10 @@ One Go binary serves all of it. `web/` builds to static files that
   complete read that began after it, with every agreement and difference
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip,
   and the fetch a push causes happens as before. Once a forge's pushes
-  have been compared with a pull request's head twenty times with no difference
+  compared with a pull request's head have agreed twenty times with no difference
   since the process started (a separate count from the pushes compared with the
-  main branch row, which say nothing of a head), a push that names a commit
+  main branch row, which say nothing of a head; a push counts once however many
+  pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
   to a base branch marks nothing: no row holds a base commit to compare it with.

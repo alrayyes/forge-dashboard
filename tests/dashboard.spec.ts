@@ -3606,15 +3606,17 @@ test.describe('time cells say what they are (#1109)', () => {
     ['pull request', '/pull-requests.html', '#pr-rows'],
     ['issue', '/issues.html', '#issue-rows'],
   ]) {
-    test(`each ${name} row captions its created and updated time`, async ({
+    test(`each ${name} row has one dated line: updated, with both times in its tip`, async ({
       page,
     }) => {
       await page.goto(path);
       const row = page.locator(`${rows} > .row`).first();
-      await expect(row.locator('.created')).toContainText('Created');
-      await expect(row.locator('.created')).toContainText('5h ago');
-      await expect(row.locator('.updated')).toContainText('Updated');
-      await expect(row.locator('.updated')).toContainText('1h ago');
+      const when = row.locator('.activity-when');
+      await expect(when).toContainText('updated');
+      await expect(when).toContainText('1h ago');
+      await expect(when.locator('time')).toHaveCount(1);
+      await expect(when.locator('.when-tip')).toContainText('Opened');
+      await expect(when.locator('.when-tip')).toContainText('Updated');
     });
   }
 });

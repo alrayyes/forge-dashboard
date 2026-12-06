@@ -9,15 +9,18 @@ The pull request list is at `/pull-requests.html`. The page used to live at
 `/main-branches.html`, which now redirects to `/`.
 
 Each row shows the status top right (on a phone it sits over the name, so a wide
-count capsule never squeezes the name), in the same slot the pull request rows use:
-a running branch is a state (Running, an amber spinner, a still clock under
+count capsule never squeezes the name), in the same slot the pull request rows
+use: a running branch is a state (Running, an amber spinner, a still clock under
 reduced motion) and a finished one an outcome (Failed, Passed or Cancelled),
 with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, the branch, the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
-long it ran. A GitHub repo with a published release also shows its tag
-(for example `v1.2.3`) as a button beside the forge badge. It opens the same
+long it ran. That line is worded like the other lists' dates ("finished 12 min
+ago", then the run time): the age is a `<time>` element holding the exact value,
+and hovering it or tabbing to it shows a tip with the exact commit and finish
+times, which Escape hides. A GitHub repo with a published release also shows its
+tag (for example `v1.2.3`) as a button beside the forge badge. It opens the same
 details dialog as the Releases page, showing the release's title and notes, with
 an "Open on GitHub" link to the release itself. The notes are read when the
 dialog opens, not with the page. Escape or Close puts focus back on the tag. A
@@ -25,54 +28,52 @@ screen reader hears it as "Latest release v1.2.3, open details", and on a phone
 it is 44 pixels tall. It is underlined like the repo name, and a tag too long
 for the row is cut to one line, with the whole tag on hover. A repo with no
 release, or only drafts and pre-releases, shows no tag, and so does every
-Forgejo repo for now. A GitHub repo with open Dependabot alerts on its default branch
-also shows a pill with the count and the highest severity in words, for example
-"3 advisories, critical". The pill is a button that opens a
-[dialog of the advisories](#advisories-dialog). The
-severity is the word, so the tint (red for high and critical, amber for medium,
-grey for low) is never the only signal. A repo with none open shows nothing. A
-repo whose alerts could not be read, because they are switched off or the
-credential lacks the permission, is never shown as zero: unknown is no answer.
-When every GitHub repo is unknown, one notice ahead of the list says so and links
-to [When advisories can't be read](#when-advisories-cant-be-read), and no row
-repeats it. When only some are unknown, those rows carry a small grey dash
-(read aloud as "Advisories unknown") and no pill. A repo no source reads
-shows no pill. A branch whose only trouble is a cancelled run (a
-newer push or a person stopped it) reads Cancelled, not Failed, with a stop
-glyph; a real
-failure beside a cancelled run is Failed and names only the failed job, and a
-cancelled run beside one still going is Running. A GitHub branch whose newest
-commit has workflow runs held until someone approves them reads "Waiting for
-approval" with a pause glyph, the same one the pull request row uses: nothing
-has run and nothing has failed, and the pipeline panel lists the held workflows
-with a link to GitHub's approve button. A branch with a job the dashboard cannot
-grade, because the forge reported a state it has no word for, and nothing failed
-or still going, reads "Unknown" with a question-mark glyph in a neutral grey, not
-Running: nothing says it is going, and it is not a pass. The pill still counts
-the passed jobs beside the unknown one, and a job still going or failed
-outranks it. A held run beside check runs that all
-passed still reads as Passed on a branch, unlike a pull request row: a branch
-reads as waiting only when its newest commit has no check run at all. A held run
-nobody approves keeps the branch on Waiting for approval until the next push. A
-failed row names its first failing jobs. The status pill is a button, as on the
-pull request pages: it opens the pipeline panel, a side panel that lists every
-job of the branch's newest pipeline with its state and how long it took, a link
-to each job, and for a failed job the step that broke and the tail of its log.
-On Forgejo the list reads no log: the tail of a failed job's log appears a moment
-after the panel opens, for the newest five failed jobs.
-The panel also links to the run on the forge, in a new tab; when the jobs
+Forgejo repo for now. A GitHub repo with open Dependabot alerts on its default
+branch also shows a pill with the count and the highest severity in words, for
+example "3 advisories, critical". The pill is a button that opens a [dialog of
+the advisories](#advisories-dialog). The severity is the word, so the tint (red
+for high and critical, amber for medium, grey for low) is never the only signal.
+A repo with none open shows nothing. A repo whose alerts could not be read,
+because they are switched off or the credential lacks the permission, is never
+shown as zero: unknown is no answer. When every GitHub repo is unknown, one
+notice ahead of the list says so and links to [When advisories can't be
+read](#when-advisories-cant-be-read), and no row repeats it. When only some are
+unknown, those rows carry a small grey dash (read aloud as "Advisories unknown")
+and no pill. A repo no source reads shows no pill. A branch whose only trouble
+is a cancelled run (a newer push or a person stopped it) reads Cancelled, not
+Failed, with a stop glyph; a real failure beside a cancelled run is Failed and
+names only the failed job, and a cancelled run beside one still going is
+Running. A GitHub branch whose newest commit has workflow runs held until
+someone approves them reads "Waiting for approval" with a pause glyph, the same
+one the pull request row uses: nothing has run and nothing has failed, and the
+pipeline panel lists the held workflows with a link to GitHub's approve button.
+A branch with a job the dashboard cannot grade, because the forge reported a
+state it has no word for, and nothing failed or still going, reads "Unknown"
+with a question-mark glyph in a neutral grey, not Running: nothing says it is
+going, and it is not a pass. The pill still counts the passed jobs beside the
+unknown one, and a job still going or failed outranks it. A held run beside
+check runs that all passed still reads as Passed on a branch, unlike a pull
+request row: a branch reads as waiting only when its newest commit has no check
+run at all. A held run nobody approves keeps the branch on Waiting for approval
+until the next push. A failed row names its first failing jobs. The status pill
+is a button, as on the pull request pages: it opens the pipeline panel, a side
+panel that lists every job of the branch's newest pipeline with its state and
+how long it took, a link to each job, and for a failed job the step that broke
+and the tail of its log. On Forgejo the list reads no log: the tail of a failed
+job's log appears a moment after the panel opens, for the newest five failed
+jobs. The panel also links to the run on the forge, in a new tab; when the jobs
 belong to several runs, [the same rule as a pull request's
 panel](pull-request-actions.md) picks one, except that a failed branch with no
-failed run among them keeps the link to its failure. Escape, the close
-button or a click outside closes it and focus goes back to the pill, and a
-screen reader hears the pill as, for example, "Failed. Open pipeline". The jobs
-are read from the forge when the panel opens, not from the page's snapshot, so
-they are never older than the click, and a read that fails offers Retry. The
-pill has the pull request board's colours but is taller and larger, 32 pixels
-high on a desktop and 44 on a phone, because this page has room and the pill is
-the main control on the row. The "No pipeline" note is plain, not a button,
-since there is no pipeline to open. The page orders the rows, latest commit
-first, whatever order the server sends them in.
+failed run among them keeps the link to its failure. Escape, the close button or
+a click outside closes it and focus goes back to the pill, and a screen reader
+hears the pill as, for example, "Failed. Open pipeline". The jobs are read from
+the forge when the panel opens, not from the page's snapshot, so they are never
+older than the click, and a read that fails offers Retry. The pill has the pull
+request board's colours but is taller and larger, 32 pixels high on a desktop
+and 44 on a phone, because this page has room and the pill is the main control
+on the row. The "No pipeline" note is plain, not a button, since there is no
+pipeline to open. The page orders the rows, latest commit first, whatever order
+the server sends them in.
 
 The filter bar is laid out like the pull request page's: each group (Status,
 Forge and Advisories) on a row of its own, then a last row with the search box

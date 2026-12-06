@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.11.0](https://github.com/alrayyes/forge-dashboard/compare/v14.10.0...v14.11.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare a repository's publicized or privatized delivery with the next read ([#6034](https://github.com/alrayyes/forge-dashboard/issues/6034)) ([d353dd9](https://github.com/alrayyes/forge-dashboard/commit/d353dd98d210ef776199da40d20cffeed5ec92ee))
+* **rows:** one Activity cell for who and when on every list ([#5973](https://github.com/alrayyes/forge-dashboard/issues/5973)) ([b87f1c8](https://github.com/alrayyes/forge-dashboard/commit/b87f1c87544a78b1dbc672e302221110984d4a8f))
+
 ## [14.10.0](https://github.com/alrayyes/forge-dashboard/compare/v14.9.3...v14.10.0) (2026-12-06)
 
 

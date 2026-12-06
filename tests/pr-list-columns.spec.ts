@@ -184,8 +184,7 @@ async function push(page: Page, prs: unknown[]) {
 
 const CELLS = {
   author: '.author',
-  created: '.created',
-  updated: '.updated',
+  activity: '.activity',
   'check pill': '.ci-pill',
   'comment pill': '.status-flags',
   action: '.row-action-bar',
@@ -218,8 +217,7 @@ function measure(page: Page): Promise<Row[]> {
         '.repo',
         '.title-cell',
         '.author',
-        '.created',
-        '.updated',
+        '.activity-when',
         '.ci-pill',
         '.wait-chip',
         '.status-flags .review-pill',
@@ -431,7 +429,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect
         .poll(async () => misaligned(await measure(page)))
         .toEqual([]);
-      for (const name of ['author', 'created', 'updated', 'check pill'])
+      for (const name of ['author', 'activity', 'check pill'])
         expect(
           (await measure(page)).filter((r) => name in r.lefts).length,
           name,
@@ -517,15 +515,18 @@ for (const width of [1280, 1920]) {
 }
 
 // Row heights of these rows before the change, in the order of ROWS. Under
-// 1191px of list width and on a phone no row may grow. At 820px the long
-// pill's row is the exception: its pill ran past the status track and now
-// wraps inside it (#5118).
+// 1191px of list width and on a phone no row may grow. The one Activity cell
+// (the author over one dated line, in place of three cells) is two lines tall,
+// so the rows that held a single line there (a row with no action, and a
+// phone's meta line) are 8px taller than before; the others are unchanged.
+// At 820px the long pill's row is the exception: its pill ran past the
+// status track and now wraps inside it (#5118).
 const HEIGHTS = {
-  1190: [85, 78, 85, 85, 85, 85, 85, 127, 54, 84],
+  1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [85, 78, 85, 85, 85, 85, 85, 127, 49, 84],
   861: [85, 78, 85, 85, 85, 85, 85, 127, 49, 84],
   820: [85, 92, 85, 114, 85, 85, 85, 144.5, 49, 84],
-  390: [225, 210, 225, 225, 225, 249, 225, 213, 160, 299],
+  390: [233, 218, 233, 233, 233, 257, 233, 221, 168, 299],
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {
@@ -560,13 +561,13 @@ const UNKNOWN_STATUS = pr(60, 'Merge status not known yet', {
   ],
 });
 const UNKNOWN_HEIGHTS = {
-  1280: 55,
+  1280: 60,
   1190: 85,
   1024: 85,
   861: 85,
   860: 85,
   820: 85,
-  390: 225,
+  390: 231,
 };
 
 for (const [width, before] of Object.entries(UNKNOWN_HEIGHTS)) {
@@ -702,7 +703,7 @@ for (const width of [1280, 1920]) {
         width >= 1920,
       );
       expect(names.filter((n) => n.skipped).map((n) => n.title)).toEqual(
-        width >= 1920 ? [] : ['Full', 'Action only', 'Comments only'],
+        width >= 1920 ? [] : ['Full', 'Action only'],
       );
       expect(names.filter((n) => !n.skipped && n.cut)).toEqual([]);
       const bare = (await measure(page)).filter(
@@ -949,7 +950,6 @@ test('the repository column is measured again once a font arrives late', async (
 function needs(page: Page) {
   return page.locator('#pr-rows').evaluate((list: HTMLElement) => ({
     repo: Number.parseFloat(list.style.getPropertyValue('--repo-need')),
-    ci: list.style.getPropertyValue('--ci-need'),
   }));
 }
 
@@ -965,7 +965,6 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await open(page, 1280, [full, BARE]);
   const bare = async () => named(await measure(page), 'Bare').lefts;
   const before = await bare();
-  expect((await needs(page)).ci).toBe('');
 
   await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
   await expect(
@@ -979,7 +978,6 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.row-action'),
   ).toBeVisible();
-  expect((await needs(page)).ci).toBe('');
   expect(await bare()).toEqual(before);
 });
 
@@ -999,7 +997,6 @@ test('the repository length follows a pill that changes in place and a resize', 
   ).toContainText('151/180');
   // The pill has one width in every state, so a long count asks for no more.
   const long = await needs(page);
-  expect(long.ci).toBe('');
   // A cut name and a whole one are a pixel or two apart in the measure.
   expect(Math.abs(long.repo - before.repo)).toBeLessThanOrEqual(2);
 

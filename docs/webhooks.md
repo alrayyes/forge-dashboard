@@ -323,11 +323,12 @@ refresh straight away.
 
 A push to a pull request's head branch also draws that pull request's CI pill
 with the quiet "being rechecked" cue until the fetch lands, once the dashboard
-has compared pushes from that forge with later reads of a pull request's head
-branch twenty times, with every comparison agreeing. Pushes to the default
-branch are compared with its row and don't count towards this, and a push that
-names no commit is never compared, so it never marks. Until then a push shows
-nothing. A push to a base branch never does.
+has seen pushes compared with a pull request's head agree twenty times for that
+forge, with none differing. A push counts once, however many pull requests have
+its branch as their head, and counts as a difference if any of them differs.
+Pushes to the default branch are compared with its row and don't count towards
+this, and a push that names no commit is never compared, so it never marks.
+Until then a push shows nothing. A push to a base branch never does.
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
 once the next complete read of the repository has finished, compared with it: a
@@ -346,6 +347,24 @@ should list it again. Only that repository's issue listing has to have
 succeeded, so a failed pull request or branch read doesn't hold the comparison
 back. As with pull requests, the comparison shows and changes nothing; the issue
 leaves the board through the hold described further down.
+
+GitHub's `publicized` and `privatized` deliveries of a repository are remembered
+the same way, naming the visibility the action says (a body saying `internal`
+refines a privatization, and a body that contradicts the action states nothing)
+and the repository's update time. The newest statement per repository is kept,
+and two different answers at one time are dropped unseen. It is compared with
+the repository row of the next complete read of the forge that began after it. A
+read of only some repositories never answers, and neither does a row with no
+visibility. A pair of different answers at one time is answered only by a read
+that began after both, and once a read has passed it, no statement of
+either side or any older is compared on its own for a day. Repositories are
+matched by the name as the forge gives it, which GitHub spells the same in a
+delivery and in its listing. `private` and `internal` count as the same,
+because a privatization that says no more states `private` and the listing may
+say `internal`. Agreements and differences are counted per forge under their own
+kind. That comparison shows and changes nothing: the row's visibility still
+comes from the next read, and the delivery still has the repository fetched.
+Forgejo sends no such delivery.
 
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the

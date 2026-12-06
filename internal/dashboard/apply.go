@@ -80,11 +80,15 @@ type board struct {
 	comparedAdvisories []pendingFact
 	// comparedRules is the rule statement compared last for each rule.
 	comparedRules []pendingFact
+	// comparedVisibilities is the visibility compared last for each repository.
+	comparedVisibilities []pendingFact
 	// comparedStates is the state compared last for each pull request, and
 	// comparedIssueStates the same for each issue, so neither bounds the other.
 	comparedStates, comparedIssueStates []pendingFact
-	// rechecking is the pull requests a trusted check fact made doubtful, keyed
-	// by pullRequestKey, until a later read replaces them.
+	// rechecking is the pull requests a trusted fact made doubtful, keyed by
+	// pullRequestKey, until a later read replaces them. A check, a push to a
+	// pull request's head branch and a review that states a verdict set it,
+	// once the forge's comparisons of that kind are proven.
 	rechecking map[string]recheck
 	// stacks is what merged out of stacks that still have an open pull request.
 	// Its slice is replaced, never edited, so clone needs no copy of it.

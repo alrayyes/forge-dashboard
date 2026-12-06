@@ -99,9 +99,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'linked-prs',
   ]);
   expect(shape(row.querySelector('.row-meta') as Element)).toEqual([
-    'author',
-    'created',
-    'updated',
+    'activity',
     'empty-cell',
   ]);
   expect(row.querySelector('.go')?.textContent).toBe('→');

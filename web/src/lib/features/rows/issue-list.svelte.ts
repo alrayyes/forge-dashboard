@@ -1,6 +1,7 @@
 // Keeps the issue list drawn into the board's element.
 
 import { type ComponentProps, mount } from 'svelte';
+import type { Dated } from './activity.js';
 import { headingLine } from './heading-line.js';
 import IssueList, { type IssueLine } from './IssueList.svelte';
 import type IssueRow from './IssueRow.svelte';
@@ -14,11 +15,14 @@ type Line<T> = IssueLine<T>;
 /** A line of the list as the board says it: the list adds the rest. */
 export type IssuePart<T> =
   | Omit<Extract<Line<T>, { kind: 'heading' }>, 'key'>
-  | { kind: 'row'; row: Omit<RowProps<T>, PageProps> };
+  | { kind: 'row'; row: Omit<RowProps<T>, PageProps | 'dated'> };
 
 export function createIssueList<T>(
   target: HTMLElement,
-  page: Pick<RowProps<T>, PageProps>,
+  page: Pick<RowProps<T>, PageProps> & {
+    /** Which date the cells show, asked at each draw (the list's sort). */
+    dated?: () => Dated;
+  },
   // Called with the list's element once what was said is on screen.
   drawn: (list: HTMLElement) => void,
 ) {
@@ -47,6 +51,7 @@ export function createIssueList<T>(
         ...said.row,
         item: { ...said.row.item },
         ago: (iso: string) => page.ago(iso),
+        dated: page.dated?.() ?? 'updated',
       },
     };
   }
