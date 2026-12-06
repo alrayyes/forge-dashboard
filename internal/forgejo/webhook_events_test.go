@@ -89,6 +89,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		reopened = "translated pullRequestReopened"
 		review   = "translated review"
 		issue    = "translated issueChanged"
+		labelled = "translated pullRequestChanged,pullRequestLabels"
+		issueTag = "translated issueChanged,issueLabels"
 		issueEnd = "translated issueClosed"
 		issueNew = "translated issueReopened"
 		comment  = "translated comment"
@@ -101,8 +103,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request.opened":                                changed,
 		"pull_request_assign.assigned":                       changed,
 		"pull_request_assign.unassigned":                     changed,
-		"pull_request_label.label_cleared":                   changed,
-		"pull_request_label.label_updated":                   changed,
+		"pull_request_label.label_cleared":                   labelled,
+		"pull_request_label.label_updated":                   labelled,
 		"pull_request_milestone.demilestoned":                changed,
 		"pull_request_milestone.milestoned":                  changed,
 		"pull_request_review_request.review_request_removed": changed,
@@ -119,8 +121,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"issues.reopened":                                    issueNew,
 		"issue_assign.assigned":                              issue,
 		"issue_assign.unassigned":                            issue,
-		"issue_label.label_cleared":                          issue,
-		"issue_label.label_updated":                          issue,
+		"issue_label.label_cleared":                          issueTag,
+		"issue_label.label_updated":                          issueTag,
 		"issue_milestone.demilestoned":                       issue,
 		"issue_milestone.milestoned":                         issue,
 		"issue_comment.created":                              comment,

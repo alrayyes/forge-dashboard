@@ -247,6 +247,14 @@ repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and
 a comment delivered a second time is counted once. It shows and changes nothing.
 Both GitHub and Forgejo deliver the comment's time, so both are compared.
+A label added to or removed from a pull request or an issue is compared the
+same way: the delivery gives the labels the subject has afterwards, and the
+next complete read of its repository should list the same ones, in any order.
+Pull requests and issues are counted apart, a delivery sent twice is counted
+once, and nothing shows or changes. GitHub's read lists at most 20 labels of a
+row, so a row with more can be counted as different. Forgejo gives the time
+the subject was updated, which may not move for a label change: two statements
+that differ at the same time are then remembered without being compared.
 A comment on a pull request also waits for the issues part of a read, and
 is dropped after a day without being compared if that part keeps failing.
 On GitHub, a review or a comment on a pull request the board holds fetches

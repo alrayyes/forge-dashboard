@@ -30,11 +30,15 @@ type webhookBody struct {
 	After       string    `json:"after"`
 	Release     *struct{} `json:"release"`
 	PullRequest *struct {
-		Number int   `json:"number"`
-		Merged *bool `json:"merged"`
+		Number    int            `json:"number"`
+		Merged    *bool          `json:"merged"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number int `json:"number"`
+		Number    int            `json:"number"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
 	// Comment and Review are the keys of a delivery about a comment or a
 	// review, which name the pull request or issue they are on.
@@ -101,8 +105,56 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
 	p.state(&f)
 	c.Facts = []dashboard.Fact{f}
+	if l, ok := p.labelsFact(f); ok {
+		c.Facts = append(c.Facts, l)
+	}
 
 	return c, true
+}
+
+// labelsFact is what a label change states of the pull request or issue f
+// names: the labels it carries now, and when it was updated. A comment or a
+// review names a subject too, but says nothing of its labels.
+func (p *webhookBody) labelsFact(f dashboard.Fact) (dashboard.Fact, bool) {
+	if !labelsChanged(p.Action) || p.Review != nil || p.Comment != nil {
+		return dashboard.Fact{}, false
+	}
+	f.Kind, f.Labels, f.At = dashboard.FactIssueLabels, "", 0
+	labels, updated := (*webhookLabels)(nil), ""
+	switch {
+	case p.PullRequest != nil:
+		f.Kind, labels, updated = dashboard.FactPullRequestLabels, p.PullRequest.Labels, p.PullRequest.UpdatedAt
+	case p.Issue != nil:
+		labels, updated = p.Issue.Labels, p.Issue.UpdatedAt
+	}
+	at, err := time.Parse(time.RFC3339, updated)
+	if err != nil || labels == nil {
+		return dashboard.Fact{}, false
+	}
+	f.Labels, f.At = labels.set(), at.Unix()
+
+	return f, true
+}
+
+// labelsChanged is true for the actions that state a subject's labels.
+func labelsChanged(action string) bool {
+	return action == "label_updated" || action == "label_cleared"
+}
+
+// webhookLabels is the labels a pull request or an issue carries, as the
+// delivery lists them: objects of which only the name is read.
+type webhookLabels []struct {
+	Name string `json:"name"`
+}
+
+// set is the labels as a fact states them.
+func (l webhookLabels) set() string {
+	names := make([]string, 0, len(l))
+	for _, label := range l {
+		names = append(names, label.Name)
+	}
+
+	return dashboard.LabelSet(names...)
 }
 
 // pullRequestKind is what an action did to a pull request, empty for one nothing
