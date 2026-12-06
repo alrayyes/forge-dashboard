@@ -11,8 +11,7 @@
       "**",
       "!**/*.html",
       "!**/*.svg",
-      "!**/*.md",
-      "!.claude/worktrees",
+      "!.claude",
       "!tests/generated",
       "!**/*.svelte",
       "web/src/**/*.svelte"
@@ -38,6 +37,11 @@
     },
     "domains": {
       "types": "all"
+    }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
     }
   },
   "javascript": {

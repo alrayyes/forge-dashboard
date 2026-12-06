@@ -39,7 +39,7 @@ check "api prose" "docs/api/index.html"
 check "go image e2e" "internal/forgejo/client.go"
 check "go image e2e" "integration/forgejo_test.go"
 check "go image e2e" "go.mod"
-# Prettier checks every yml, so a config in yml is prose as well.
+# The format check covers every yml, so a config in yml is prose as well.
 check "go image e2e prose" ".golangci.yml"
 check "go image e2e prose" "internal/forgejo/README.md"
 # The web type check reads types generated from the contract (#5182).
@@ -108,7 +108,7 @@ check "image e2e hadolint" ".dockerignore"
 
 # The pipeline's own files.
 check "go web image e2e hadolint prose api release" ".github/workflows/ci.yml"
-# Other workflows filter themselves; prettier still checks their yml.
+# Other workflows filter themselves; the format check still covers their yml.
 check "prose" ".github/workflows/prose.yml"
 check "prose" ".github/workflows/release.yml"
 # The js job runs the hook config's own tests (scripts/hook-docker.test.ts,

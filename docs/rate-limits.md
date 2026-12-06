@@ -96,7 +96,7 @@ refresh tries again.
   What still runs while it rests:
   - Webhook deliveries, which refresh the repository they name, or everything
     that changed when one is [renamed or
-    archived](webhooks.md#deliveries-that-fetch-nothing), unless the budget is
+archived](webhooks.md#deliveries-that-fetch-nothing), unless the budget is
     at its [reserve](#a-reserve-for-your-own-actions).
   - Refresh now.
   - The CI poll, for pull requests with checks still running or GitHub's

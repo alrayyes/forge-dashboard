@@ -220,7 +220,6 @@ server log. The tickets' criteria win over those two details.
   and three per-card Saves on Behaviour; add none that the app lacks.
 
   Defects not to copy:
-
   - The fifth group has three spellings: "Security" (Behaviour desktop and
     the group-list crop), "Integrations & Security" (Connections) and
     "Integrations & security" (Integrations). The build uses "Integrations
@@ -241,7 +240,6 @@ server log. The tickets' criteria win over those two details.
     asked for dark and focus rings.
 
   Not built, because the app has no such data or feature:
-
   - the second left sidebar ("General Settings", "Repository Rules", "Access
     Tokens", "Audit Logs"), the global-scope chip, the cluster chip in the
     top bar and the engine version card with its sync status;
