@@ -25,6 +25,9 @@ type hideSource struct {
 	mu        sync.Mutex
 	reachable bool
 	numbers   []int
+	// outageFetches counts the fetches that ran while the source was
+	// unreachable, so a test can wait for the refresh that saw the outage.
+	outageFetches int
 }
 
 const hideRepo = "alrayyes/forge-dashboard"
@@ -36,11 +39,21 @@ func (s *hideSource) set(reachable bool, numbers ...int) {
 	s.numbers = numbers
 }
 
+func (s *hideSource) sawOutage() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.outageFetches > 0
+}
+
 func (s *hideSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
 func (s *hideSource) Fetch(_ context.Context) dashboard.Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.reachable {
+		s.outageFetches++
+	}
 	prs := make([]dashboard.PullRequest, 0, len(s.numbers))
 	for _, n := range s.numbers {
 		prs = append(prs, dashboard.PullRequest{
@@ -295,7 +308,7 @@ func TestPullRequestHide_IsKeptWhileItsForgeIsUnreachable(t *testing.T) {
 
 	// An outage returns no pull requests; that isn't a close.
 	src.set(false)
-	time.Sleep(200 * time.Millisecond)
+	require.Eventually(t, src.sawOutage, pollBudget, 10*time.Millisecond, "no refresh ran while the forge was unreachable")
 	src.set(true, 1, 2)
 
 	require.Eventually(t, func() bool { return len(boardNumbers(t, srvURL, cookie, "?includeHidden=true")) == 2 }, pollBudget, 10*time.Millisecond)

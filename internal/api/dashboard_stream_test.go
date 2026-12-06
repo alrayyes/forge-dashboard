@@ -131,6 +131,37 @@ func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
 	assert.NoError(t, resp.Body.Close())
 }
 
+// awaitFirstEvent reads the body up to the end of its first event, the
+// snapshot a stream opens with, and fails if that takes longer than pollBudget.
+// Once it is read the handler is serving the stream, so a test can stop the
+// drain without guessing how long that takes.
+func awaitFirstEvent(t *testing.T, r *bufio.Reader) {
+	t.Helper()
+
+	got := make(chan error, 1)
+	go func() {
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				got <- err
+
+				return
+			}
+			if strings.TrimRight(line, "\r\n") == "" {
+				got <- nil
+
+				return
+			}
+		}
+	}()
+	select {
+	case err := <-got:
+		require.NoError(t, err, "the stream ended before its first event")
+	case <-time.After(pollBudget):
+		t.Fatal("the stream sent no first event")
+	}
+}
+
 // Shutdown waits for in-flight requests, and an open stream never ends on its
 // own, so stopping the streams has to end it for real, with a stream that was
 // already open and with one that opens afterwards.
@@ -147,10 +178,12 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 		resp, err := testClient(t).Do(req) //nolint:bodyclose // closed by the goroutine below
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, resp.StatusCode)
+		body := bufio.NewReader(resp.Body)
+		awaitFirstEvent(t, body)
 		done := make(chan error, 1)
 		go func() {
 			defer func() { _ = resp.Body.Close() }()
-			_, err := io.Copy(io.Discard, resp.Body)
+			_, err := io.Copy(io.Discard, body)
 			done <- err
 		}()
 
@@ -161,7 +194,7 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 	select {
 	case err := <-before:
 		t.Fatalf("stream ended before the drain stopped it: %v", err)
-	case <-time.After(200 * time.Millisecond):
+	default:
 	}
 
 	drain.StopStreams()
@@ -199,12 +232,13 @@ func TestDashboardStream_TellsAnOpenStreamItIsRestartingBeforeItEnds(t *testing.
 		body string
 		err  error
 	}
+	body := bufio.NewReader(resp.Body)
+	awaitFirstEvent(t, body)
 	read := make(chan outcome, 1)
 	go func() {
-		b, err := io.ReadAll(resp.Body)
+		b, err := io.ReadAll(body)
 		read <- outcome{string(b), err}
 	}()
-	time.Sleep(200 * time.Millisecond)
 	drain.StopStreams()
 
 	select {
