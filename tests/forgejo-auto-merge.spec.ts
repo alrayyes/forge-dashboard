@@ -471,6 +471,7 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     await expect(page.locator('#forgejo-auto-merge')).toBeVisible();
     await expect(page.locator('#forgejo-auto-merge')).toBeInViewport();
   });
+
   test('a link to a card the read did not draw does not scroll the page later', async ({
     page,
   }) => {
