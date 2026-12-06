@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.7.1](https://github.com/alrayyes/forge-dashboard/compare/v14.7.0...v14.7.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** say nothing of a restart when the saved rows are minutes old ([#6003](https://github.com/alrayyes/forge-dashboard/issues/6003)) ([36da3f1](https://github.com/alrayyes/forge-dashboard/commit/36da3f178322124d66427a284cdfee33ea594e40)), closes [#5995](https://github.com/alrayyes/forge-dashboard/issues/5995)
+
 ## [14.7.0](https://github.com/alrayyes/forge-dashboard/compare/v14.6.0...v14.7.0) (2026-12-06)
 
 
