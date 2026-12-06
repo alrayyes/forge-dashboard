@@ -7,7 +7,7 @@ import { matchesQuickFilter, matchesRefs } from '../../data/row-matching.js';
 import { forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
 import { minutesAgo, optionPool } from './matching.js';
-import { type PillGroup, pillGroupOf } from './pill-groups.js';
+import { effectiveForge, type PillGroup, pillGroupOf } from './pill-groups.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // What a filter key is called on the page.
@@ -166,11 +166,14 @@ export function staleForgePick(
 // Which forge pills to draw: one only when some result is on that forge, or it
 // is the one picked, so it can be seen and cleared (#1427). "All" always stays,
 // and the whole group goes when the forges present are fewer than two, unless
-// one is picked (#4273). The pick comes from the saved filter state.
+// one is picked (#4273). The pick comes from the saved filter state. A pick for
+// a forge the server doesn't list reads as All (effectiveForge) and has no pill
+// to draw, so it doesn't hold the group open: the group would show only "All".
 export function offerForges(
   present: Set<string>,
-  picked: string,
+  saved: string,
 ): { hidden: boolean; forges: Set<string> } {
+  const picked = effectiveForge(saved);
   const forges = new Set(present);
   if (picked) forges.add(picked);
   return { hidden: present.size < 2 && !picked, forges };

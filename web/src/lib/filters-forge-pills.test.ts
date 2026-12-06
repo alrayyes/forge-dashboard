@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import {
   activePill,
   PILL_GROUPS,
@@ -9,6 +9,9 @@ import {
   setPill,
 } from './filters';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 // The forge pill group lists the forges the server reports, not a hard-coded
 // pair (#3978).

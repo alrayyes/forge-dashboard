@@ -54,7 +54,7 @@ function pr(ci: string, checks: Counts, forge = 'github') {
 function snapshot(item: ReturnType<typeof pr>) {
   return dashboardBody({
     generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
+    forges: [forgeHealth('github'), forgeHealth('forgejo')],
     pullRequests: [item],
     issues: [],
   });

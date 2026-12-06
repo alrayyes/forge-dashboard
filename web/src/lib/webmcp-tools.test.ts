@@ -1,8 +1,11 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { CheckFeedMessage, Subject } from './check-feed';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 import { createWebMCPTools, registerWebMCPTools } from './webmcp-tools';
+
+beforeEach(teachShippedForges);
 
 // The WebMCP read tools, with no browser: each one calls the endpoint the
 // page itself uses and hands back its JSON.
@@ -770,6 +773,18 @@ describe('WebMCP set_pull_request_auto_update', () => {
 
 describe('the forge a tool accepts', () => {
   afterEach(resetForgeCapabilities);
+
+  test('before the first read the error asks for a forge the server reports', async () => {
+    resetForgeCapabilities();
+    const { tool } = setup();
+
+    await expect(
+      tool('get_main_branch_checks').execute({
+        forge: 'No Such',
+        fullName: 'acme/api',
+      }),
+    ).rejects.toThrow('forge must be a forge the server reports');
+  });
 
   test('names the forges the server reported, in the schema and the error', async () => {
     registerForgeCapabilities([{ forge: 'gitea' }]);

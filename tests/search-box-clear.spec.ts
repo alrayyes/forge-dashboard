@@ -98,6 +98,7 @@ async function openBranches(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify(
         mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           generatedAt: new Date().toISOString(),
           counts: {
             failed: 0,

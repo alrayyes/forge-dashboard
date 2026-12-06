@@ -56,7 +56,7 @@ async function serve(
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests,
           issues,
           openIssueCount: issues.length,

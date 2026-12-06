@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
   import { reserveButtons } from "#lib/reserve-buttons.js";
@@ -1283,14 +1283,39 @@
       .map(([, label]) => label);
   });
 
+  // The card a link names, until it has been scrolled to. A card drawn from
+  // what the first read taught the page isn't there yet when the link is
+  // followed, so the read's arrival tries again.
+  let anchorWaiting = "";
+
+  async function scrollToAnchor() {
+    if (!anchorWaiting) return;
+    await tick();
+    const card = document.getElementById(anchorWaiting);
+    if (!card) return;
+    anchorWaiting = "";
+    card.scrollIntoView();
+  }
+
   async function openFromHash() {
     const target = groupFromHash(window.location.hash);
     group = target.group;
-    if (target.anchor) {
-      await tick();
-      document.getElementById(target.anchor)?.scrollIntoView();
-    }
+    anchorWaiting = target.anchor ?? "";
+    await scrollToAnchor();
+    // Data is already here, so a card that isn't drawn now never will be.
+    if (dashboardRead.data) anchorWaiting = "";
   }
+
+  // Only the first read that arrives after the link counts: a card that isn't
+  // drawn by then (a forge the dashboard doesn't drive) never will be, and a
+  // later stream update must not scroll the page back.
+  $effect(() => {
+    if (!dashboardRead.data) return;
+    untrack(async () => {
+      await scrollToAnchor();
+      anchorWaiting = "";
+    });
+  });
 
   // The forge registry is plain module state, so read it through the first
   // dashboard read, which registers capabilities before it sets the data.

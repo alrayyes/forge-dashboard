@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { teachShippedForges } from './forges-fixture';
 import {
   type LinkedPullRequest,
   linkedDialogName,
@@ -14,6 +15,8 @@ import {
   withBoardState,
 } from './linked-pull-requests';
 import type { CiPillDraw } from './ui/ci-pill-model';
+
+beforeEach(teachShippedForges);
 
 // The issue row's pills and the address that opens a pull request's pop-up.
 // The server decides which pull requests close an issue and builds each

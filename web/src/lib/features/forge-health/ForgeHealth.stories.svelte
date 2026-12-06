@@ -50,6 +50,7 @@
       {
         forge: "github",
         reachable: true,
+        capabilities: { label: "GitHub", shortLabel: "GH" },
         rateLimits: [
           { name: "graphql", ...limit(5000, 0, 12) },
           { name: "rest", ...limit(5000, 4800) },
@@ -76,6 +77,7 @@
       {
         forge: "github",
         reachable: true,
+        capabilities: { label: "GitHub", shortLabel: "GH" },
         rateLimits: [{ name: "rest", ...limit(5000, 800) }],
       },
     ],
@@ -95,6 +97,7 @@
       {
         forge: "forgejo",
         reachable: true,
+        capabilities: { label: "Forgejo", shortLabel: "FJ" },
         rateLimits: [{ name: "rest", ...limit(1000, 150) }],
       },
     ],
@@ -103,6 +106,47 @@
     const lines = budgets(canvasElement);
     await expect(lines).toHaveLength(1);
     await expect(lines[0].textContent).toMatch(/^FJ REST: 150\/1,000 reqs/);
+  }}
+/>
+
+<!-- The abbreviation is the server's: a forge it names shows that name. -->
+<Story
+  name="A new forge's budget uses the server's short name"
+  args={{
+    forges: [
+      {
+        forge: "gitea-lab",
+        reachable: true,
+        capabilities: { label: "Gitea Lab", shortLabel: "GL" },
+        rateLimits: [{ name: "rest", ...limit(1000, 150) }],
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    const lines = budgets(canvasElement);
+    await expect(lines).toHaveLength(1);
+    await expect(lines[0].textContent).toMatch(/^GL REST: 150\/1,000 reqs/);
+  }}
+/>
+
+<!-- Empty means the server doesn't know the forge: its label shows, never an
+     abbreviation worked out from its identifier. -->
+<Story
+  name="A forge with no short name shows its label"
+  args={{
+    forges: [
+      {
+        forge: "github",
+        reachable: true,
+        capabilities: { label: "GitHub", shortLabel: "" },
+        rateLimits: [{ name: "rest", ...limit(5000, 800) }],
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    const lines = budgets(canvasElement);
+    await expect(lines).toHaveLength(1);
+    await expect(lines[0].textContent).toMatch(/^GitHub REST: 800\/5,000 reqs/);
   }}
 />
 

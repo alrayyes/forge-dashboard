@@ -26,7 +26,7 @@ function page(subject: string, status: 'failed' | 'passed') {
       none: 0,
       total: 1,
     },
-    forges: [forgeHealth('github')],
+    forges: [forgeHealth('github'), forgeHealth('forgejo')],
     branches: [
       {
         forge: 'github',
@@ -131,6 +131,7 @@ test.describe('main branches on the dashboard stream', () => {
     await chip('Status', /^Failing 2$/).click();
     await expect(rows).toHaveCount(2);
     await expect(chip('Forge', /^All 2$/)).toBeVisible();
+    await expect(chip('Forge', /^Forgejo/)).toBeVisible();
 
     await pushChecks(
       browser,

@@ -11,12 +11,15 @@ import {
   saveState,
   touchKey,
 } from './filters';
+import { teachShippedForges } from './forges-fixture';
 import {
   DEFAULT_FILTER,
   filterFromState,
   filterToState,
   statusCount,
 } from './main-branches';
+
+beforeEach(teachShippedForges);
 
 // The Branches filter rides in the same saved copy as the other pages' filters
 // (#1620): the cookie for the first paint, the server copy for a second
@@ -183,6 +186,15 @@ describe('a Branches key the user touched', () => {
 });
 
 describe('the Branches forge filter from saved state', () => {
+  test('a saved forge survives until the first read can vouch for it', async () => {
+    const { resetForgeCapabilities } = await import('./forges');
+    const { filterFromState } = await import('./main-branches');
+    resetForgeCapabilities();
+
+    expect(filterFromState({ forge: 'github' }).forge).toBe('github');
+    expect(filterFromState({ forge: 'Not A Forge' }).forge).toBe('all');
+  });
+
   test('a registered third forge restores, an unknown one falls back to all', async () => {
     const { registerForgeCapabilities, resetForgeCapabilities } = await import(
       './forges'

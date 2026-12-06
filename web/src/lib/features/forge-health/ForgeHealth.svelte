@@ -3,7 +3,7 @@
   // limited, the note that its rows are old, each budget with a label, and the
   // cause of an outage. A healthy forge draws nothing (#3681) and an outage is
   // the banner's to say (#3719); the live region speaks both.
-  import { forgeLabelOf, ownOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import {
     chipClass,
     chipLabel,
@@ -23,7 +23,10 @@
   import type { Schema } from "#lib/data/api.js";
 
   type Forge = StartingHealth &
-    Partial<Pick<Schema<"ForgeHealth">, "error" | "rateLimits">>;
+    Partial<Pick<Schema<"ForgeHealth">, "error" | "rateLimits">> & {
+      // Only the label and its abbreviation are read here.
+      capabilities?: Partial<Schema<"ForgeCapabilities">>;
+    };
 
   let {
     forges,
@@ -34,7 +37,9 @@
     ago: (iso: string) => string;
   } = $props();
 
-  const SHORT_LABELS: Record<string, string> = { github: "GH", forgejo: "FJ" };
+  // The abbreviation the server sent for a tight header. Empty or missing means
+  // it doesn't know the forge: the label shows, never one worked out from the id.
+  const shortName = (f: Forge) => f.capabilities?.shortLabel || name(f);
 
   // One friendly, actionable line per error kind, taking precedence over the
   // raw error string. "unreachable" names the refresh button as the way to
@@ -59,12 +64,7 @@
     [...(f.rateLimits ?? [])]
       .sort((a, b) => budgetLabel(a.name).localeCompare(budgetLabel(b.name)))
       .filter((b) => showsOnOverview(b))
-      .map((b) =>
-        budgetText(
-          `${ownOf(SHORT_LABELS, f.forge) || f.forge} ${budgetLabel(b.name)}`,
-          b,
-        ),
-      );
+      .map((b) => budgetText(`${shortName(f)} ${budgetLabel(b.name)}`, b));
   // An unreachable forge is the banner's: no chip, no age line, no cause line.
   // One that is rate limited as well has no unreachable banner, so it keeps all
   // three.

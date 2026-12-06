@@ -73,7 +73,7 @@ async function open(page: Page) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests: [CANCELLED, FAILED, FORGEJO_CANCELLED],
           issues: [],
           openIssueCount: 0,

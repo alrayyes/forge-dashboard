@@ -1,5 +1,8 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { teachShippedForges } from '../../forges-fixture';
+
+beforeEach(teachShippedForges);
 
 const { computeRateLimitAlerts, rateLimitNews, rateLimitRows } = await import(
   './rate-limit-banner'

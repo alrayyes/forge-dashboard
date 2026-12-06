@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // A repo row in Settings, Repositories is one line: forge marker, repo name
@@ -30,7 +31,10 @@ async function open(
   width: number,
   scheme: 'light' | 'dark',
   repos = [repo('app'), repo(LONG, { forge: 'forgejo' })],
-  forges: Record<string, unknown>[] = [],
+  forges: Record<string, unknown>[] = [
+    forgeHealth('github'),
+    forgeHealth('forgejo'),
+  ],
   pullRequests: Record<string, unknown>[] = [],
 ) {
   await page.setViewportSize({ width, height: 800 });

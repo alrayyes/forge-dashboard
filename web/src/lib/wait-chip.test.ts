@@ -1,7 +1,8 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 import {
   type AutoMergeInput,
   armedDetails,
@@ -21,6 +22,8 @@ import {
   type WaitKind,
   waitChip,
 } from './wait-chip';
+
+beforeEach(teachShippedForges);
 
 afterEach(resetForgeCapabilities);
 

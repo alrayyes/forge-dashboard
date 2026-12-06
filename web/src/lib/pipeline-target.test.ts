@@ -1,9 +1,13 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { factsOf } from './check-facts-fixture';
-import './forge-labels-fixture';
+import { teachForgeLabels } from './forge-labels-fixture';
+import { resetForgeCapabilities } from './forges';
 import { pipelineTarget } from './pipeline-target';
 import { checkControl } from './run-log';
+
+beforeEach(teachForgeLabels);
+afterEach(resetForgeCapabilities);
 
 describe('pipelineTarget', () => {
   test('a pull request and a branch get the same shape', () => {

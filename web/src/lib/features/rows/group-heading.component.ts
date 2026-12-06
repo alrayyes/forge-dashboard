@@ -3,8 +3,11 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '#lib/forges.js';
+import { teachShippedForges } from '../../forges-fixture';
 import { createRowCells } from './index.js';
 import { type Part, pullRow } from './pull-row-fixture.js';
+
+beforeEach(teachShippedForges);
 
 // A group's heading in the list, with the note that follows it, then the
 // group's rows.

@@ -57,6 +57,7 @@ async function seed(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify(
         mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           generatedAt: new Date().toISOString(),
           counts: {},
           branches: [

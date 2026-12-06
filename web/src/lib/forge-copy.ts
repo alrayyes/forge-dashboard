@@ -45,13 +45,14 @@ export function forgeNameList(
 // The Repositories group's empty state.
 export function noReposCopy(): string {
   const forges = forgeNameList(Object.values(FORGE_LABELS), 'or');
-  return `Nothing tracked yet — save ${forges} credentials in Settings first.`;
+  return `Nothing tracked yet — save ${forges ? `${forges} ` : ''}credentials in Settings first.`;
 }
 
 export type PageView = 'issues' | 'releases' | 'bots' | 'pulls';
 
 export function pageDescription(view: PageView): string {
-  const where = `across your ${forgeNameList(Object.values(FORGE_LABELS))} repositories`;
+  const forges = forgeNameList(Object.values(FORGE_LABELS));
+  const where = `across your ${forges ? `${forges} ` : ''}repositories`;
   switch (view) {
     case 'issues':
       return `Open issues ${where}, in one list.`;

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
@@ -94,6 +95,7 @@ async function open(
       contentType: 'application/json',
       body: JSON.stringify(
         mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           generatedAt: new Date().toISOString(),
           counts: {
             failed: 0,
