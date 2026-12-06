@@ -231,6 +231,8 @@ func TestGitHubApp_Put_WithoutAnEncryptionKeyIsAConflict(t *testing.T) {
 	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "plain.db")))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
+	// Not the shared template: it is built with a cipher, and a keyless
+	// store is the case under test, so this one calls Init itself.
 	plain := settingspkg.NewStore(db, nil)
 	require.NoError(t, plain.Init(t.Context()))
 

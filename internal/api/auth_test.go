@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -184,6 +185,10 @@ func migratedDatabaseTemplate(tb testing.TB) []byte {
 		templateBytes, templateErr = buildDatabaseTemplate()
 	})
 	require.NoError(tb, templateErr)
+	// An empty or schema-less file would hand every test a blank database.
+	require.NotEmpty(tb, templateBytes, "migrated database template is empty")
+	require.True(tb, bytes.HasPrefix(templateBytes, []byte("SQLite format 3\x00")),
+		"migrated database template is not a SQLite database")
 
 	return templateBytes
 }
