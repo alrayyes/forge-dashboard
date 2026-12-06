@@ -228,3 +228,41 @@ func TestAggregator_AFailedReadWithNoRequestIsTheWholeRefresh(t *testing.T) {
 	assert.Equal(t, dashboard.FailedRequestRefresh, failure.Request)
 	assert.Equal(t, dashboard.FaultTimeout, failure.Fault)
 }
+
+// timesOutAfterOneRead answers well once, then every read ends in a timeout
+// with no response.
+type timesOutAfterOneRead struct{ calls atomic.Int32 }
+
+func (s *timesOutAfterOneRead) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (s *timesOutAfterOneRead) Fetch(context.Context) dashboard.Result {
+	if s.calls.Add(1) == 1 {
+		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
+	}
+
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, ErrorKind: dashboard.ForgeErrorUnreachable},
+		Failed: &dashboard.RequestFailure{Request: dashboard.FailedRequestQuerying, Fault: dashboard.FaultTimeout},
+	}
+}
+
+// One timeout with no response is held like a 5xx: the forge stays reachable,
+// and the failure still says it happened and how many in a row (#4977).
+func TestAggregator_AHeldTimeoutKeepsTheForgeReachableAndCountsTheFailure(t *testing.T) {
+	t.Parallel()
+
+	agg := dashboard.NewAggregator([]dashboard.Source{&timesOutAfterOneRead{}})
+	agg.Refresh(t.Context())
+	agg.Refresh(t.Context())
+
+	held := health(agg.Get(), dashboard.ForgeGitHub)
+	require.True(t, held.Reachable)
+	require.NotNil(t, held.Failure)
+	assert.Equal(t, 1, held.Failure.Consecutive)
+	assert.Equal(t, dashboard.FaultTimeout, held.Failure.Fault)
+
+	agg.Refresh(t.Context())
+	agg.Refresh(t.Context())
+
+	assert.False(t, health(agg.Get(), dashboard.ForgeGitHub).Reachable, "the third in a row surfaces")
+}
