@@ -6,7 +6,14 @@
 //
 // Biome can't resolve a specifier, so these rules read it as written: a
 // relative or `#lib/` path that names a layer folder. A relaxation goes here
-// with its reason. Biome's `biome-ignore` comments don't silence a plugin.
+// with its reason. Biome's `biome-ignore` and `biome-ignore-all` comments do
+// silence a plugin, and it has no setting to refuse them, so
+// scripts/import-layers.test.ts fails on one that names plugin, lint or
+// lint/plugin anywhere in web/src.
+//
+// ui may only `import type` from data. An inline `import { type X }` still
+// leaves an import statement in the output, so it counts as a value import and
+// is flagged on purpose.
 //
 // Not checked: a specifier built at run time, such as
 // import(`./features/${name}/index.js`); a root-relative specifier written as a

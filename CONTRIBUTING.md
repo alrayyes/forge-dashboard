@@ -598,7 +598,10 @@ skipped without a word.
   `scripts/import-layers.test.ts` holds a case for each rule, and also walks the
   tree for the two things no plugin sees: a file loose in `lib/features`, and a
   dynamic import in a component's markup. A relaxation goes in the plugin with
-  its reason, and a `biome-ignore` comment doesn't silence it.
+  its reason. A `biome-ignore` comment would silence it, and Biome has no
+  setting to refuse one, so the same test fails on any comment in `web/src`
+  that names `plugin`, `lint` or `lint/plugin`. An inline `import { type X }`
+  from `data` in `ui` is flagged too, since it leaves the import in the output.
 - Outside connection settings and setup, web code doesn't decide behaviour or
   wording from a forge's name: the API sends the fact. `bun run lint:forges` is
   a ratchet over `scripts/forge-names-baseline.json`, which holds how many lines
