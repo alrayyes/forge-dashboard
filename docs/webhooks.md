@@ -340,6 +340,14 @@ hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
 
+An issue that a delivery closes or reopens is treated the same way, and so is
+one GitHub reports deleted or transferred, which Forgejo has no delivery for:
+the next complete read of its repository should no longer list it, or
+should list it again. Only that repository's issue listing has to have
+succeeded, so a failed pull request or branch read doesn't hold the comparison
+back. As with pull requests, the comparison shows and changes nothing; the issue
+leaves the board through the hold described further down.
+
 GitHub's `publicized` and `privatized` deliveries of a repository are remembered
 the same way, naming the visibility the action says (a body saying `internal`
 refines a privatization, and a body that contradicts the action states nothing)

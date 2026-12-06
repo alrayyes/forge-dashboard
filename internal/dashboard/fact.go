@@ -187,7 +187,7 @@ func (c factArrived) whileOpen(map[Forge]uint64) change   { return c }
 func (b *board) applyFact(c factArrived, at time.Time) effects {
 	f := c.fact
 	if c.noteOnly {
-		b.notePullRequestState(c, at)
+		b.noteState(c, at)
 
 		return effects{}
 	}
