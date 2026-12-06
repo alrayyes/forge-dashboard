@@ -520,18 +520,10 @@ const formerlyBare: Record<string, string[]> = {
     'web/src/app.css',
     'web/src/routes/+page.svelte',
     'scripts/biome/import-layers.grit',
-    'eslint.config.mjs',
     'playwright.config.ts',
     'bun.lock',
     '.editorconfig',
     '.gitignore',
-  ],
-  'import layers': [
-    'web/src/lib/a.ts',
-    'web/src/routes/+page.svelte',
-    'eslint.config.mjs',
-    'package.json',
-    'bun.lock',
   ],
   'forge names': [
     'web/src/lib/a.ts',
