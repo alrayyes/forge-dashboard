@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.17.0](https://github.com/alrayyes/forge-dashboard/compare/v14.16.1...v14.17.0) (2026-12-06)
+
+
+### Features
+
+* **web:** make a row's auto-merge one toggle with a constant name ([#6069](https://github.com/alrayyes/forge-dashboard/issues/6069)) ([3487ea8](https://github.com/alrayyes/forge-dashboard/commit/3487ea8f0b71a977ce5d234f24444f36332d94ff))
+
 ## [14.16.1](https://github.com/alrayyes/forge-dashboard/compare/v14.16.0...v14.16.1) (2026-12-06)
 
 
