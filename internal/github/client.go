@@ -2987,9 +2987,7 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		Errors []graphqlErrorEntry `json:"errors"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rateLimitFromHeaders(resp.Header))
-
-		return nil, fmt.Errorf("github: decode graphql response: %w", err)
+		return nil, c.graphqlDecodeError(ctx, resp, err)
 	}
 	c.countGraphQLCost(ctx, envelope.Data)
 	failed := make(map[string]struct{})
@@ -3009,6 +3007,21 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	}
 
 	return failed, nil
+}
+
+// graphqlDecodeError is the error of a reply that could not be decoded. One cut
+// off or timed out while it was read got no complete response, so it is a
+// no-response failure, held and retried like one (#4977). A body that arrived
+// whole but is not JSON stays unknown.
+func (c *Client) graphqlDecodeError(ctx context.Context, resp *http.Response, err error) error {
+	if dashboard.FaultOf(err) != "" {
+		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
+
+		return noResponse("github: POST /graphql: read response", err)
+	}
+	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rateLimitFromHeaders(resp.Header))
+
+	return fmt.Errorf("github: decode graphql response: %w", err)
 }
 
 // countGraphQLCost adds the rateLimit.cost a response reports to the stats.

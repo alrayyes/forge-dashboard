@@ -709,14 +709,15 @@ automatically.", and the API and MCP output carry the same text with
 the request three times, waiting about 0.2 and then 0.4 seconds (randomised)
 between tries so a burst of failures does not retry in step. It also waits for
 three failed refreshes in a row, whatever the cause, before it shows the forge
-down, as long as the latest failure is a 5xx. While a failure is held, the page
+down, as long as the latest failure is a 5xx or a request that timed out,
+was reset or ran out of host resources. While a failure is held, the page
 keeps the last good data and shows nothing for up to about two polls. One
 failure among healthy refreshes changes nothing on the page, and the first good
-refresh clears the count. A request that gets no answer at all still shows as
-unreachable at once. When the forge answers again the controls return without a
-reload, with a polite "GitHub is reachable again, actions available" toast, and
-the banner clears. A row's own reason for Merge (stacked, waiting for CI) shows
-whenever its forge can be reached.
+refresh clears the count. A request refused, or one whose name or secure
+handshake failed, still shows as unreachable at once. When the forge answers
+again the controls return without a reload, with a polite "GitHub is reachable
+again, actions available" toast, and the banner clears. A row's own reason for
+Merge (stacked, waiting for CI) shows whenever its forge can be reached.
 
 A missing token permission locks that action on that pull request, with no Retry
 either, and the reason points to Settings. Other pull requests and other actions

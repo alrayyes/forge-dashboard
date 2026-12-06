@@ -448,7 +448,8 @@ the log rather than a guess. A read that fails with an error rather than a
 deadline is shown as an error at once, not held for three passes, but it counts
 toward the same three in a row. Two kinds of error are the exception: the
 forge's own 5xx, and a request that got no response with a `fault` of
-`timeout`, `reset` or `resources` (a blip on shared egress under load). Those
+`timeout`, `reset` or `resources` (a blip on shared egress under load, which
+includes a reply cut off while it was being read). Those
 keep the last good rows for the first two passes in a row and show only on the
 third. `dns`, `refused` and `tls`, and any failure with no fault, still show at
 once.
