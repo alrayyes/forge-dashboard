@@ -49,6 +49,8 @@ const (
 	FactBranchRule FactKind = "branchRule"
 	// FactRepository is a change to a repository itself.
 	FactRepository FactKind = "repository"
+	// FactVisibility is a repository stated to be public, private or internal.
+	FactVisibility FactKind = "visibility"
 )
 
 // Fact names a repository and, as its kind needs, a number, a branch or a
@@ -87,6 +89,8 @@ type Fact struct {
 	// UpToDate is whether that rule asks for a branch up to date with its base,
 	// empty when the delivery doesn't say or the rule's checks are not enforced.
 	UpToDate UpToDateRule `json:"upToDate,omitempty"`
+	// Visibility is who a visibility fact states can see the repository.
+	Visibility Visibility `json:"visibility,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
@@ -178,6 +182,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteRelease(c, at)
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
+	b.noteVisibility(c, at)
 
 	var eff effects
 	switch f.Kind {

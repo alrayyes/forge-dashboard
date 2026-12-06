@@ -23,7 +23,7 @@ const maxPendingFacts = 1000
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease, FactAdvisory, FactBranchRule:
+	case FactPush, FactRelease, FactAdvisory, FactBranchRule, FactVisibility:
 		return kind
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return FactPullRequestChanged
@@ -112,7 +112,8 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 // requests and its main branch.
 func (b *board) compareFactsWith(c repoRead, pulls bool, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
-		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !pulls || !c.branchOK {
+		// A scoped read lists no repository row, so it can't answer for a visibility.
+		if p.fact.Kind == FactVisibility || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !pulls || !c.branchOK {
 			return factAnswer{}, false
 		}
 		answer := factAnswer{listed: true, complete: true, prs: c.pullRequests}
@@ -132,6 +133,7 @@ type factAnswer struct {
 	complete bool
 	prs      []PullRequest
 	mains    []MainBranch
+	repos    []Repo
 }
 
 // compareFacts compares each pending fact with what answer says of its
@@ -154,7 +156,7 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		if !a.complete {
 			return false
 		}
-		compared := p.compare(a.prs, a.mains)
+		compared := p.compare(a.prs, a.mains, a.repos)
 		out = append(out, compared...)
 		switch {
 		case p.fact.Kind == FactPush:
@@ -165,6 +167,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 			b.rememberComparedAlert(p, at)
 		case p.fact.Kind == FactBranchRule && len(compared) > 0:
 			b.rememberComparedRule(p, at)
+		case p.fact.Kind == FactVisibility && len(compared) > 0:
+			b.rememberComparedVisibility(p, at)
 		case p.fact.statesPullRequest():
 			b.rememberComparedState(p, at)
 		}
@@ -178,7 +182,7 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // compare sets the push against the rows a read has of its branch. A pull
 // request's base says nothing of the commit, and a fork's head branch is
 // another repository's, so neither is compared.
-func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison {
+func (p pendingFact) compare(prs []PullRequest, mains []MainBranch, repos []Repo) []Comparison {
 	switch p.fact.Kind {
 	case FactPush:
 		return p.comparePush(prs, mains)
@@ -188,6 +192,8 @@ func (p pendingFact) compare(prs []PullRequest, mains []MainBranch) []Comparison
 		return p.compareAdvisory(mains)
 	case FactBranchRule:
 		return p.compareRule(prs)
+	case FactVisibility:
+		return p.compareVisibility(repos)
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return p.compareState(prs)
 	default:
@@ -227,7 +233,7 @@ func (r forgeRead) answerOf(p pendingFact, seq uint64) (factAnswer, bool) {
 	}
 	listed, complete := r.completeFor(p.fact.Repo)
 
-	return factAnswer{listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches}, true
+	return factAnswer{listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches, repos: r.result.Repos}, true
 }
 
 // completeFor says whether r lists repo, and whether it read all of it: not
@@ -248,7 +254,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,

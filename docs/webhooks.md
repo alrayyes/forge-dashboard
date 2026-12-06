@@ -339,6 +339,18 @@ hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
 
+GitHub's `publicized` and `privatized` deliveries of a repository are remembered
+the same way, naming the visibility the action says (a body saying `internal`
+refines a privatization, and a body that contradicts the action states nothing)
+and the repository's update time. The newest statement per repository is kept,
+and two different answers at one time are dropped unseen. It is compared with
+the repository row of the next complete read of the forge that began after it. A
+read of only some repositories never answers, and neither does a row with no
+visibility. Agreements and differences are counted per forge under their own
+kind. That comparison shows and changes nothing: the row's visibility still
+comes from the next read, and the delivery still has the repository fetched.
+Forgejo sends no such delivery.
+
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows

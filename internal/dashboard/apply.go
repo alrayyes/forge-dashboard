@@ -80,6 +80,8 @@ type board struct {
 	comparedAdvisories []pendingFact
 	// comparedRules is the rule statement compared last for each rule.
 	comparedRules []pendingFact
+	// comparedVisibilities is the visibility compared last for each repository.
+	comparedVisibilities []pendingFact
 	// comparedStates is the state compared last for each pull request.
 	comparedStates []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed

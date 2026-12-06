@@ -1,0 +1,293 @@
+package dashboard
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// seen is a statement that o/a is visible as v, made at the given time.
+func seen(v Visibility, at int64) Fact {
+	f := fact(FactVisibility)
+	f.Visibility, f.At = v, at
+
+	return f
+}
+
+func visibilityBoard(t *testing.T, fs ...Fact) board {
+	t.Helper()
+	b := factBoard()
+	for _, f := range fs {
+		b, _ = apply(b, factArrived{fact: f, seq: 5}, applyNow)
+	}
+
+	return b
+}
+
+// readVisibility is a complete read of the forge in which o/a has visibility v.
+func readVisibility(seq uint64, v Visibility) fullRead {
+	return completeRead(seq, func(r *Result) {
+		r.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/a", Visibility: v}, {Forge: ForgeGitHub, FullName: "o/b", Visibility: VisibilityPublic}}
+	})
+}
+
+func TestApply_AStatedVisibilityIsRememberedAndShownNowhere(t *testing.T) {
+	got, eff := apply(factBoard(), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 5}, applyNow)
+
+	assert.Equal(t, factBoard().snap, got.snap)
+	assert.False(t, eff.wrote)
+	require.Len(t, got.pending, 1)
+}
+
+func TestApply_AVisibilityThatStatesNothingIsNotRemembered(t *testing.T) {
+	assert.Empty(t, visibilityBoard(t, seen("", thenUnix)).pending)
+}
+
+func TestApply_AVisibilityIsComparedWithALaterCompleteRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stated, read Visibility
+		compared     bool
+		differs      bool
+	}{
+		"private, read private": {VisibilityPrivate, VisibilityPrivate, true, false},
+		"private, read public":  {VisibilityPrivate, VisibilityPublic, true, true},
+		"public, read internal": {VisibilityPublic, VisibilityInternal, true, true},
+		"public, read public":   {VisibilityPublic, VisibilityPublic, true, false},
+		"read unknown":          {VisibilityPublic, "", false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, eff := apply(visibilityBoard(t, seen(tc.stated, thenUnix)), readVisibility(6, tc.read), applyNow)
+
+			if !tc.compared {
+				assert.Empty(t, eff.compared)
+
+				return
+			}
+			require.Len(t, eff.compared, 1)
+			c := eff.compared[0]
+			assert.Equal(t, ItemRepository, c.Row)
+			assert.Equal(t, string(tc.stated), c.Stated)
+			assert.Equal(t, string(tc.read), c.Read)
+			assert.Equal(t, tc.differs, c.Differs)
+		})
+	}
+}
+
+func TestApply_AVisibilityIsComparedOnce(t *testing.T) {
+	got, _ := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPrivate), applyNow)
+
+	assert.Empty(t, got.pending)
+}
+
+// A statement of another repository is set against that repository's row only.
+func TestApply_AVisibilityIsSetOnlyAgainstItsOwnRepository(t *testing.T) {
+	f := seen(VisibilityPrivate, thenUnix)
+	f.Repo = "o/b"
+
+	_, eff := apply(visibilityBoard(t, f), readVisibility(6, VisibilityPrivate), applyNow)
+
+	require.Len(t, eff.compared, 1)
+	assert.Equal(t, "o/b", eff.compared[0].Fact.Repo)
+	assert.Equal(t, "public", eff.compared[0].Read)
+}
+
+// Each forge's statements are set against its own listing: a repository of the
+// same name on the other forge neither answers for it nor makes it differ.
+func TestVisibility_ARowOfAnotherForgeAnswersForNothing(t *testing.T) {
+	p := pendingFact{fact: seen(VisibilityPrivate, thenUnix)}
+	rows := []Repo{{Forge: ForgeForgejo, FullName: "o/a", Visibility: VisibilityPublic}}
+
+	assert.Empty(t, p.compareVisibility(rows))
+
+	rows = append(rows, Repo{Forge: ForgeGitHub, FullName: "o/a", Visibility: VisibilityPrivate})
+	got := p.compareVisibility(rows)
+	require.Len(t, got, 1)
+	assert.False(t, got[0].Differs)
+}
+
+func TestApply_AForgejoVisibilityIsNotComparedWithAGitHubRead(t *testing.T) {
+	f := seen(VisibilityPrivate, thenUnix)
+	f.Forge = ForgeForgejo
+
+	got, eff := apply(visibilityBoard(t, f), readVisibility(6, VisibilityPublic), applyNow)
+
+	assert.Empty(t, eff.compared)
+	assert.Len(t, got.pending, 1)
+}
+
+func TestApply_AVisibilityWaitsForARead_ThatCanAnswerForIt(t *testing.T) {
+	for name, read := range map[string]change{
+		"a read that began before it arrived": readVisibility(5, VisibilityPublic),
+		"a read that skipped the repo": completeRead(6, func(r *Result) {
+			r.Unchanged = []string{"o/a"}
+		}),
+		"a scoped read of the repo": repoRead{forge: ForgeGitHub, seq: 6, fullName: "o/a", pullRequests: factBoard().snap.PullRequests, branchOK: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, eff := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), read, applyNow)
+
+			assert.Empty(t, eff.compared)
+			assert.Len(t, got.pending, 1)
+		})
+	}
+}
+
+func TestApply_TheNewestStatementOfAVisibilityIsTheOneKept(t *testing.T) {
+	priv, pub := seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix+60)
+
+	for name, tc := range map[string]struct {
+		order []Fact
+		want  string
+	}{
+		"later after earlier": {[]Fact{priv, pub}, "public"},
+		"earlier after later": {[]Fact{pub, priv}, "public"},
+		"a copy":              {[]Fact{priv, priv}, "private"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := visibilityBoard(t, tc.order...)
+			require.Len(t, b.pending, 1)
+
+			_, eff := apply(b, readVisibility(6, VisibilityPublic), applyNow)
+
+			require.Len(t, eff.compared, 1)
+			assert.Equal(t, tc.want, eff.compared[0].Stated)
+		})
+	}
+}
+
+// The same time with another state can't be put in order, so it is not compared.
+func TestApply_TwoStatementsOfAVisibilityAtTheSameTimeAreNotCompared(t *testing.T) {
+	a, b := seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix)
+
+	for name, order := range map[string][]Fact{"first then second": {a, b}, "second then first": {b, a}} {
+		t.Run(name, func(t *testing.T) {
+			board := visibilityBoard(t, order...)
+			require.Len(t, board.pending, 1)
+
+			got, eff := apply(board, readVisibility(6, VisibilityPublic), applyNow)
+
+			assert.Empty(t, eff.compared)
+			assert.Empty(t, got.pending)
+		})
+	}
+}
+
+func TestApply_ABurstOfVisibilitiesKeepsOtherPendingFacts(t *testing.T) {
+	b := visibilityBoard(t, push("feature", factSHA, ""), ruled("main", UpToDateRequired, thenUnix))
+	for i := range maxPendingFacts + 5 {
+		f := seen(VisibilityPrivate, thenUnix)
+		f.Repo = fmt.Sprintf("o/many%d", i)
+		b, _ = apply(b, factArrived{fact: f, seq: 5}, applyNow)
+	}
+
+	assert.Equal(t, map[FactKind]int{FactPush: 1, FactBranchRule: 1, FactVisibility: maxPendingFacts}, pendingByKind(b))
+}
+
+func TestApply_ABurstOfOtherFactsKeepsAPendingVisibility(t *testing.T) {
+	b := visibilityBoard(t, seen(VisibilityPrivate, thenUnix))
+	for i := range maxPendingFacts + 5 {
+		r := released("v1", thenUnix)
+		r.Repo = fmt.Sprintf("o/many%d", i)
+		b, _ = apply(b, factArrived{fact: r, seq: 5}, applyNow)
+	}
+
+	assert.Equal(t, 1, pendingByKind(b)[FactVisibility])
+}
+
+// comparedVisibility is a board that compared o/a stated private at thenUnix.
+func comparedVisibility(t *testing.T) board {
+	t.Helper()
+	b, eff := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPrivate), applyNow)
+	require.NotEmpty(t, eff.compared)
+
+	return b
+}
+
+func TestApply_ACopyOfAComparedVisibilityIsNotComparedAgain(t *testing.T) {
+	b, _ := apply(comparedVisibility(t), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7}, applyNow)
+
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_AnOlderStatementOfAComparedVisibilityIsNotComparedAgain(t *testing.T) {
+	b, _ := apply(comparedVisibility(t), factArrived{fact: seen(VisibilityPublic, thenUnix-60), seq: 7}, applyNow)
+
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_ALaterStatementOfAComparedVisibilityIsCompared(t *testing.T) {
+	other := seen(VisibilityPrivate, thenUnix)
+	other.Repo = "o/b"
+	elsewhere := seen(VisibilityPrivate, thenUnix)
+	elsewhere.Forge = ForgeForgejo
+	for name, f := range map[string]Fact{
+		"stated later":       seen(VisibilityPrivate, thenUnix+60),
+		"same time, other":   seen(VisibilityPublic, thenUnix),
+		"another repository": other,
+		"another forge":      elsewhere,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := apply(comparedVisibility(t), factArrived{fact: f, seq: 7}, applyNow)
+
+			assert.Len(t, b.pending, 1)
+		})
+	}
+}
+
+func TestApply_ACopyOfAComparedVisibilityADayLaterIsComparedAsNew(t *testing.T) {
+	b, _ := apply(comparedVisibility(t), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7}, applyNow.Add(pendingLife))
+	assert.Len(t, b.pending, 1)
+
+	b, _ = apply(comparedVisibility(t), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7}, applyNow.Add(pendingLife-time.Second))
+	assert.Empty(t, b.pending)
+}
+
+func TestApply_ComparedVisibilitiesAreBoundedPrunedAndApartFromOthers(t *testing.T) {
+	b := comparedVisibility(t)
+	for i := range maxComparedFacts + 5 {
+		f := seen(VisibilityPrivate, thenUnix)
+		f.Repo = fmt.Sprintf("o/many%d", i)
+		b.rememberComparedVisibility(pendingFact{fact: f, at: applyNow}, applyNow)
+	}
+	assert.Len(t, b.comparedVisibilities, maxComparedFacts)
+	assert.Empty(t, b.compared)
+	assert.Empty(t, b.comparedRules)
+
+	b.rememberComparedVisibility(pendingFact{fact: seen(VisibilityPublic, thenUnix), at: applyNow.Add(pendingLife)}, applyNow.Add(pendingLife))
+	assert.Len(t, b.comparedVisibilities, 1)
+}
+
+// A read that has no answer is not remembered, so a copy is compared as new.
+// That is the documented limit.
+func TestApply_AVisibilityReadWithNoAnswerIsNotRemembered(t *testing.T) {
+	b := visibilityBoard(t, seen(VisibilityPrivate, thenUnix))
+	b, _ = apply(b, readVisibility(6, ""), applyNow)
+	b, _ = apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7}, applyNow)
+
+	assert.Len(t, b.pending, 1)
+	assert.Empty(t, b.comparedVisibilities)
+}
+
+func TestComparedOnly_VisibilitiesAreShownNowhere(t *testing.T) {
+	assert.True(t, comparedOnly(FactVisibility))
+}
+
+// Visibility comparisons count under their own kind, per forge, and add to no
+// other kind's count, so a run of them can't make a push or a review trusted.
+func TestRecordComparisons_AVisibilityCountsOnlyUnderItself(t *testing.T) {
+	var a Aggregator
+	f := seen(VisibilityPrivate, thenUnix)
+	a.recordComparisons([]Comparison{
+		{Fact: f, Row: ItemRepository, Stated: "private", Read: "private"},
+		{Fact: f, Row: ItemRepository, Stated: "private", Read: "public", Differs: true},
+	})
+
+	assert.Equal(t, FactComparisonCount{Agreed: 1, Differed: 1}, a.FactComparisons(ForgeGitHub, FactVisibility))
+	assert.Equal(t, FactComparisonCount{}, a.FactComparisons(ForgeForgejo, FactVisibility))
+	for _, kind := range []FactKind{FactPush, factPushHead, FactReview, factReviewVerdict, FactBranchRule, FactComment} {
+		assert.Equal(t, FactComparisonCount{}, a.FactComparisons(ForgeGitHub, kind))
+	}
+}
