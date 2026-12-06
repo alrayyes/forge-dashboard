@@ -274,17 +274,51 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 		a.comparisons.counts = map[comparisonKey]FactComparisonCount{}
 	}
 	for _, c := range compared {
-		key := comparisonKey{c.Fact.Forge, c.Fact.Kind}
-		n := a.comparisons.counts[key]
 		if c.Differs {
-			n.Differed++
 			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "stated", c.Stated, "read", c.Read)
-		} else {
-			n.Agreed++
 		}
-		a.comparisons.counts[key] = n
+		for _, key := range comparisonKeys(c) {
+			a.comparisons.count(key, c)
+		}
 	}
+}
+
+// factReviewVerdict counts, apart from FactReview, only the reviews compared by
+// their verdict, which is the only comparison that backs marking a pull
+// request. The time of a review says nothing of a verdict.
+const factReviewVerdict FactKind = "reviewVerdict"
+
+// comparisonKeys is every count c belongs to.
+func comparisonKeys(c Comparison) []comparisonKey {
+	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
+	if c.Fact.byVerdict() {
+		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
+	}
+
+	return keys
+}
+
+// count adds c to key's tally. The caller holds l.mu.
+func (l *comparisonLog) count(key comparisonKey, c Comparison) {
+	n := l.counts[key]
+	if c.Differs {
+		n.Differed++
+	} else {
+		n.Agreed++
+	}
+	l.counts[key] = n
+}
+
+// verdictsProven says whether the record so far shows forge's review verdicts
+// reliable enough to mark a pull request: trustedAgreements agreed and none
+// differed since the process started.
+func (l *comparisonLog) verdictsProven(forge Forge) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.counts[comparisonKey{forge, factReviewVerdict}]
+
+	return n.Agreed >= trustedAgreements && n.Differed == 0
 }
 
 // FactComparisons is how reads compared with the facts of kind that forge sent,
