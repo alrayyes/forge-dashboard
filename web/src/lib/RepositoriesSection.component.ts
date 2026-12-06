@@ -1,0 +1,381 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
+import RepositoriesSection from './RepositoriesSection.svelte';
+
+// The Repositories filter box draws only what can change the list, and a toggle
+// in a row must not move the control under the finger or lose focus. Which
+// choices are offered is repositories.test.ts; this is the section doing it,
+// with the app's styles, at the two widths the page has a layout for.
+// Moved from tests/settings-repositories-offered-filters.spec.ts (#5931). What
+// stays there needs the live Settings page: its own height and scroll.
+// Ticket #5065.
+
+const repo = (name: string, extra: Record<string, unknown> = {}) => ({
+  forge: 'alpha',
+  fullName: `owner/${name}`,
+  url: `https://example.test/owner/${name}`,
+  hasWebhook: true,
+  canManageWebhooks: true,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+  ...extra,
+});
+
+const four = (extra: Record<string, unknown> = {}) => [
+  repo('a', extra),
+  repo('b'),
+  repo('c'),
+  repo('d'),
+];
+
+const realFetch = window.fetch;
+
+// Every write answers 204 at once, unless a test holds it.
+function answerWrites() {
+  window.fetch = (() =>
+    Promise.resolve(
+      new Response(null, { status: 204 }),
+    )) as unknown as typeof fetch;
+}
+
+async function open(
+  width: number,
+  repos: Record<string, unknown>[],
+  height = 800,
+  theme: 'light' | 'dark' = 'light',
+) {
+  document.documentElement.setAttribute('data-theme', theme);
+  await page.viewport(width, height);
+  // Vitest's frame fills its window; the page is as tall as its content.
+  document.body.style.minHeight = '0';
+  answerWrites();
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests: [],
+    issues: [],
+    repos,
+    firstRefreshDone: true,
+    // The schema's required fields the section never reads.
+  } as never);
+  const screen = await render(RepositoriesSection);
+  // The page measures once its fonts are in; a late one would move a row.
+  await document.fonts.ready;
+  await expect
+    .poll(() => document.getElementById('repositories-count'))
+    .not.toBeNull();
+  return screen;
+}
+
+beforeEach(() => {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  document.documentElement.removeAttribute('data-theme');
+  document.body.style.minHeight = '';
+});
+
+const group = (name: string) => page.getByRole('group', { name, exact: true });
+const pill = (groupName: string, name: string) =>
+  group(groupName).getByRole('button', { name, exact: true });
+const toggle = (label: string, name: string) =>
+  page.getByRole('button', { name: `${label} on owner/${name}`, exact: true });
+const ignoreMenu = (name: string) =>
+  page.getByRole('combobox', { name: new RegExp(`owner/${name}`) });
+const searchbox = () => page.getByRole('searchbox');
+// What the status line says, once it says it.
+const said = (words: RegExp) =>
+  expect
+    .poll(() => document.getElementById('repositories-status')?.textContent)
+    .toMatch(words);
+const gone = (locator: { elements(): unknown[] }) =>
+  expect.poll(() => locator.elements().length).toBe(0);
+const held = () => page.getByTestId('held-room');
+const rows = () =>
+  [...document.querySelectorAll('#repositories-rows tr')].map(
+    (r) => r.textContent ?? '',
+  );
+
+const onBody = () => document.activeElement === document.body;
+
+// A control's distance from the top of the viewport.
+const top = (control: { element(): Element }) =>
+  control.element().getBoundingClientRect().top;
+// A scroll lands on whole pixels, so a pixel either way is not a jump.
+const expectUnmoved = (control: { element(): Element }, before: number) =>
+  expect.poll(() => Math.abs(top(control) - before)).toBeLessThanOrEqual(1);
+const reach = (control: { element(): Element }) =>
+  control.element().scrollIntoView({ block: 'center', behavior: 'instant' });
+
+const clean = async () =>
+  (
+    await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    })
+  ).violations.map((v) => `${v.id}: ${v.help}`);
+
+const press = async (control: { element(): Element }) => {
+  (control.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
+};
+
+// A window taller than the page has no scroll at all, and unused height under
+// the content that the room has to cover before anything can scroll.
+for (const [width, height] of [
+  [820, 1180],
+  [1280, 1440],
+] as const) {
+  for (const [when, extra, name] of [
+    ['appears', {}, 'b'],
+    ['goes', { rebaseBots: true }, 'a'],
+  ] as const) {
+    test(`${width}x${height}: the control stays put when a group ${when} and is undone`, async () => {
+      await open(width, four(extra), height);
+      const control = toggle('Rebase bots', name);
+      const before = top(control);
+      const counts = when === 'appears' ? [1, 0] : [0, 1];
+
+      for (const count of counts) {
+        await control.click();
+        await expect
+          .poll(() => group('Rebase bots').elements().length)
+          .toBe(count);
+        await expectUnmoved(control, before);
+      }
+      // Back where it started, so no blank room is left over.
+      await gone(held());
+    });
+  }
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1280]) {
+    test(`${width}px, ${theme}: draws no group that cannot change the list`, async () => {
+      await open(width, [repo('a'), repo('b')], 800, theme);
+      for (const name of ['Forge', 'Ignored', 'Auto-update', 'Rebase bots']) {
+        await gone(group(name));
+        const words = [...document.querySelectorAll('.filter-bar *')].filter(
+          (e) => e.textContent?.trim() === name,
+        );
+        expect(words).toHaveLength(0);
+      }
+      await expect.element(searchbox()).toBeVisible();
+      expect(await clean()).toEqual([]);
+    });
+
+    test(`${width}px, ${theme}: groups follow a toggled row, which stays put`, async () => {
+      await open(width, [repo('a'), repo('b')], 800, theme);
+      const control = toggle('Auto-update', 'a');
+
+      await control.click();
+      await expect.element(pill('Auto-update', 'On')).toBeVisible();
+      await expect.element(pill('Auto-update', 'Off')).toBeVisible();
+      await gone(group('Rebase bots'));
+      expect(await clean()).toEqual([]);
+
+      await control.click();
+      await gone(group('Auto-update'));
+      const names = rows();
+      expect(names).toHaveLength(2);
+      expect(names[0]).toMatch(/owner\/a/);
+      expect(names[1]).toMatch(/owner\/b/);
+    });
+
+    test(`${width}px, ${theme}: one repo has no filter bar, and axe is clean`, async () => {
+      await open(width, [repo('a')], 800, theme);
+      await gone(page.getByRole('search'));
+      expect(await clean()).toEqual([]);
+    });
+
+    test(`${width}px, ${theme}: Clear filters works over one row, with no search box`, async () => {
+      await open(
+        width,
+        [repo('a', { autoUpdateBranch: true }), repo('b')],
+        800,
+        theme,
+      );
+      await pill('Auto-update', 'On').click();
+      await gone(searchbox());
+      expect(await clean()).toEqual([]);
+      await press(page.getByRole('button', { name: 'Clear filters' }));
+      await expect.poll(() => rows().length).toBe(2);
+      await expect.element(searchbox()).toHaveFocus();
+    });
+
+    test(`${width}px, ${theme}: it stays put when a group goes from a page not yet scrolled`, async () => {
+      await open(width, four({ rebaseBots: true }), 800, theme);
+      const control = toggle('Rebase bots', 'a');
+      // A phone has to scroll to reach the first card; a desktop does not.
+      reach(control);
+      const before = top(control);
+
+      await control.click();
+      await gone(group('Rebase bots'));
+      await expectUnmoved(control, before);
+      expect(await clean()).toEqual([]);
+
+      // The room made for it goes with the next filter change.
+      await searchbox().fill('owner');
+      await gone(held());
+    });
+  }
+}
+
+for (const width of [390, 1280]) {
+  test(`${width}px: a group that goes with its own pick leaves focus on a control`, async () => {
+    await open(width, [repo('a', { autoUpdateBranch: true }), repo('b')]);
+    await pill('Auto-update', 'Off').click();
+    // The only row left is switched on, so every repo agrees.
+    await toggle('Auto-update', 'b').click();
+    // The pick keeps the group, to be undone.
+    await expect
+      .element(pill('Auto-update', 'Off'))
+      .toHaveAttribute('aria-pressed', 'true');
+    await press(pill('Auto-update', 'All'));
+    await gone(group('Auto-update'));
+    await expect.element(searchbox()).toHaveFocus();
+    expect(onBody()).toBe(false);
+  });
+
+  test(`${width}px: the toggled control stays where it is as a group comes and goes`, async () => {
+    await open(width, four());
+    const control = toggle('Rebase bots', 'b');
+    reach(control);
+    const before = top(control);
+
+    await control.click();
+    await expect.element(group('Rebase bots')).toBeVisible();
+    await expectUnmoved(control, before);
+
+    await control.click();
+    await gone(group('Rebase bots'));
+    await expectUnmoved(control, before);
+  });
+
+  test(`${width}px: the Ignore menu stays where it is, ignored and undone`, async () => {
+    await open(width, four());
+    const menu = ignoreMenu('b');
+    reach(menu);
+    const before = top(menu);
+
+    // Twice over, so a part of a pixel left behind each time would show.
+    for (const _round of [1, 2]) {
+      await menu.selectOptions('both');
+      await said(/is now ignored/);
+      await expect.element(group('Ignored')).toBeVisible();
+      await expectUnmoved(menu, before);
+
+      await menu.selectOptions('');
+      await said(/no longer ignored/);
+      await expectUnmoved(menu, before);
+      await gone(held());
+    }
+  });
+
+  // The status line sits above every row, so saying what is happening, or that
+  // it failed, moves a row as much as the write does.
+  test(`${width}px: a row stays put while its write is pending and when it fails`, async () => {
+    await open(width, four());
+    // Its answer is one short line, so the failures below are what grow it.
+    await toggle('Auto-update', 'a').click();
+    await said(/Auto-update turned on/);
+
+    let release = () => {};
+    window.fetch = (async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return new Response(null, { status: 500 });
+    }) as unknown as typeof fetch;
+
+    for (const [control, act, pending] of [
+      [
+        ignoreMenu('c'),
+        (c: ReturnType<typeof ignoreMenu>) => c.selectOptions('both'),
+        'Ignoring owner/c',
+      ],
+      [
+        toggle('Auto-update', 'd'),
+        (c: ReturnType<typeof ignoreMenu>) => c.click(),
+        'Turning auto-update on',
+      ],
+      [
+        toggle('Rebase bots', 'd'),
+        (c: ReturnType<typeof ignoreMenu>) => c.click(),
+        'Turning on rebase bots',
+      ],
+    ] as const) {
+      reach(control);
+      const before = top(control);
+
+      await act(control as ReturnType<typeof ignoreMenu>);
+      await said(new RegExp(pending));
+      await expectUnmoved(control, before);
+
+      release();
+      await said(/Couldn/);
+      await expectUnmoved(control, before);
+    }
+  });
+
+  test(`${width}px: the search box stays while a toggled row is still listed`, async () => {
+    await open(width, [
+      repo('a'),
+      repo('b'),
+      repo('c', { autoUpdateBranch: true }),
+    ]);
+    await pill('Auto-update', 'Off').click();
+    await toggle('Auto-update', 'a').click();
+    // Everything below is already true until the write has been applied.
+    await said(/Auto-update turned on/);
+    expect(
+      document.getElementById('repositories-count')?.textContent,
+    ).toContain('2');
+    expect(rows()).toHaveLength(2);
+    await expect.element(searchbox()).toBeVisible();
+  });
+
+  test(`${width}px: focus from a group that goes lands on a pressed pill`, async () => {
+    await open(width, [
+      repo('a', { autoUpdateBranch: true }),
+      repo('b', { forge: 'beta', autoUpdateBranch: true }),
+      repo('c', { forge: 'beta' }),
+    ]);
+    await pill('Auto-update', 'Off').click();
+    await toggle('Auto-update', 'c').click();
+    await press(pill('Auto-update', 'All'));
+    await gone(group('Auto-update'));
+    await expect.element(pill('Forge', 'All')).toHaveFocus();
+  });
+
+  test(`${width}px: focus from a bar that goes lands on the first row`, async () => {
+    await open(width, [repo('a', { ignored: true, ignoredPRs: true })]);
+    await pill('Ignored', 'Show').click();
+    await ignoreMenu('a').selectOptions('');
+    await said(/no longer ignored/);
+    await press(pill('Ignored', 'Hide'));
+    await gone(page.getByRole('search'));
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(document.querySelector('#repositories-rows a'));
+    expect(onBody()).toBe(false);
+  });
+
+  test(`${width}px: one ignored repo keeps the way to see it`, async () => {
+    await open(width, [repo('a', { ignored: true, ignoredPRs: true })]);
+    await pill('Ignored', 'Show').click();
+    expect(rows()).toHaveLength(1);
+  });
+}

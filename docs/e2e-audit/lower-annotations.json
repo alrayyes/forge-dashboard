@@ -1,4 +1,8 @@
 {
+  "advisories-dialog-cached-list.spec.ts": [
+    "web/src/lib/AdvisoriesDialog.component.ts (proven)"
+  ],
+  "ci-pill-popover.spec.ts": ["web/src/lib/ui/ci-pill.component.ts (proven)"],
   "copy-failure.spec.ts": ["CopyDetails.stories.svelte (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],
   "filter-every-control.spec.ts": [
@@ -31,5 +35,8 @@
   "pr-list-columns.spec.ts": [
     "web/src/lib/features/rows/list-columns.component.ts (proven)"
   ],
-  "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"]
+  "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"],
+  "settings-repositories-offered-filters.spec.ts": [
+    "web/src/lib/RepositoriesSection.component.ts (proven)"
+  ]
 }

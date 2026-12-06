@@ -91,7 +91,7 @@ const names = async (row: Locator) => {
 // reason, or a Renovate rebase that is already waiting, or nothing. Everything
 // else is in the pop-up's footer.
 const ROW_ACTION =
-  /^(Merge|Update branch|Close pull request|Enable auto-merge|Cancel auto-merge|Dependabot: |Renovate: |Cancel Renovate rebase)/;
+  /^(Merge|Update branch|Close pull request|Auto-merge|Enable auto-merge|Cancel auto-merge|Dependabot: |Renovate: |Cancel Renovate rebase)/;
 const rowActions = async (row: Locator) =>
   (await row.getByRole('button', { name: ROW_ACTION }).allInnerTexts()).map(
     (t) => t.trim(),
@@ -152,7 +152,7 @@ test.describe('the row draws one action (#943)', () => {
         { action: 'close' },
       ]),
     );
-    expect(await rowActions(row)).toEqual(['Enable auto-merge']);
+    expect(await rowActions(row)).toEqual(['Auto-merge']);
     await expect(
       row.getByText('Waiting for CI', { exact: true }),
     ).toBeVisible();

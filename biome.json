@@ -11,10 +11,10 @@
       "**",
       "!**/*.html",
       "!**/*.svg",
+      "!.claude",
+      "!tests/generated",
       "!**/*.svelte",
-      "!**/*.md",
-      "!.claude/worktrees",
-      "!tests/generated"
+      "web/src/**/*.svelte"
     ]
   },
   "formatter": {
@@ -39,6 +39,11 @@
       "types": "all"
     }
   },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
+  },
   "javascript": {
     "formatter": {
       "quoteStyle": "single"
@@ -51,5 +56,34 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "plugins": ["./scripts/biome/import-layers.grit"],
+  "overrides": [
+    {
+      "includes": ["**/*.svelte"],
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "preset": "none",
+          "nursery": {
+            "noFloatingPromises": "off"
+          },
+          "suspicious": {
+            "useBaseline": "off"
+          },
+          "correctness": {
+            "noInvalidGridAreas": "off"
+          }
+        },
+        "domains": {
+          "types": "none"
+        }
+      },
+      "assist": {
+        "enabled": false
+      }
+    }
+  ]
 }

@@ -114,7 +114,11 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
         armed.getByRole('button', { name: 'Update branch', exact: true }),
       ).toHaveCount(0);
       await expect(
-        armed.getByRole('button', { name: 'Cancel auto-merge' }),
+        armed.getByRole('button', {
+          name: 'Auto-merge',
+          exact: true,
+          pressed: true,
+        }),
       ).toBeVisible();
       const m = await armed.evaluate((r) => {
         const box = (s: string) => r.querySelector(s)!.getBoundingClientRect();
@@ -181,7 +185,11 @@ test.describe('reaching the swap without a mouse (#4942, #4531)', () => {
     await expect(armed.locator('.wait-chip-label')).toHaveText('Update branch');
     await page.keyboard.press('Tab');
     await expect(
-      armed.getByRole('button', { name: 'Cancel auto-merge' }),
+      armed.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
@@ -368,10 +376,14 @@ test.describe('touch (#4942)', () => {
     await open(page, 390);
     const armed = rowOf(page);
     await expect(
-      armed.getByRole('button', { name: 'Cancel auto-merge' }),
+      armed.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     const box = (await armed
-      .getByRole('button', { name: 'Cancel auto-merge' })
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
       .boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(24);
   });

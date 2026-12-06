@@ -582,7 +582,8 @@ jobs:
         # Frozen, so a drifted lockfile fails the job rather than silently
         # resolving to something nobody committed.
         run: bun install --frozen-lockfile
-      - name: prettier --check
+      # Biome for Markdown and YAML, Prettier for .svelte (CONTRIBUTING.md).
+      - name: format check
         run: bun run format:check
       - name: markdownlint
         run: bun run lint:md
@@ -846,10 +847,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: biome check
         run: bun run lint:js
-      # ESLint for the one thing Biome can't check: which way imports go
-      # between the web app's layers (eslint.config.mjs).
-      - name: import layers
-        run: bun run lint:layers
       # No new line outside connections and setup decides from a forge's name
       # (scripts/check-forge-names.ts).
       - name: forge names

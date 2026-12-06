@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,11 +14,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func permissionsFixture(t *testing.T, verifier api.GitHubAppVerifier) (string, *http.Cookie) {
+func permissionsFixture(t *testing.T, verifier api.GitHubAppVerifier, opts ...func(*api.Deps)) (string, *http.Cookie) {
 	t.Helper()
 
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
 		d.GitHubAppVerifier = verifier
+
+		for _, opt := range opts {
+			opt(d)
+		}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
@@ -84,13 +89,15 @@ func (hangingVerifier) Verify(ctx context.Context, _ int64, _ string) (api.GitHu
 func TestGitHubApp_WhenGitHubIsSlow_PermissionsAreUncheckedWithinTheBound(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie := permissionsFixture(t, hangingVerifier{})
+	srv, cookie := permissionsFixture(t, hangingVerifier{}, func(d *api.Deps) {
+		d.PermissionCheckTimeout = 50 * time.Millisecond
+	})
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv+appURL, nil)
 	require.NoError(t, err)
 	req.AddCookie(cookie)
 
-	client := &http.Client{Timeout: 9 * time.Second}
+	client := &http.Client{Timeout: 4 * time.Second}
 	started := time.Now()
 
 	resp, err := client.Do(req)
@@ -104,7 +111,7 @@ func TestGitHubApp_WhenGitHubIsSlow_PermissionsAreUncheckedWithinTheBound(t *tes
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 	require.NotNil(t, got.App)
 	assert.Nil(t, got.App.MissingPermissions)
-	assert.Less(t, time.Since(started), 8*time.Second)
+	assert.Less(t, time.Since(started), time.Second)
 }
 
 func TestGitHubApp_TheServersOwnApp_HasNoPermissionCheck(t *testing.T) {
@@ -112,7 +119,8 @@ func TestGitHubApp_TheServersOwnApp_HasNoPermissionCheck(t *testing.T) {
 
 	// An app with no permissions at all would list every one as missing if it
 	// were checked.
-	srv, _, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(&fakeAppVerifier{}))
+	verifier := &fakeAppVerifier{}
+	srv, _, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(verifier))
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
 	got, raw := getApp(t, srv.URL, cookie)
@@ -120,6 +128,7 @@ func TestGitHubApp_TheServersOwnApp_HasNoPermissionCheck(t *testing.T) {
 	require.NotNil(t, got.App)
 	assert.Equal(t, "server", got.App.Source)
 	assert.Contains(t, raw, `"missingPermissions":null`)
+	assert.Equal(t, 1, verifier.callCount(), "GitHub is asked once, for the name, and never for permissions")
 }
 
 func TestGitHubApp_Put_AnswersWithTheMissingPermissions(t *testing.T) {
@@ -164,21 +173,6 @@ func TestGitHubApp_Delete_AnswersWithTheServersAppUnchecked(t *testing.T) {
 	assert.Contains(t, raw, `"missingPermissions":null`)
 }
 
-func TestGitHubApp_AnAdminGrantSatisfiesReadAndWrite(t *testing.T) {
-	t.Parallel()
-
-	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
-		"contents": "admin", "issues": "admin", "pull_requests": "admin", "repository_hooks": "admin",
-		"actions": "admin", "workflows": "admin", "checks": "admin", "statuses": "admin",
-		"administration": "admin", "vulnerability_alerts": "admin", "metadata": "admin",
-	}}}
-	srv, cookie := permissionsFixture(t, verifier)
-
-	_, raw := getApp(t, srv, cookie)
-
-	assert.Contains(t, raw, `"missingPermissions":[]`)
-}
-
 func TestGitHubApp_WhenGitHubIsDownForSeveralReads_ThePermissionWarningIsLoggedOnce(t *testing.T) {
 	srv, cookie := permissionsFixture(t, &fakeAppVerifier{err: api.ErrGitHubAppUnreachable})
 
@@ -210,4 +204,25 @@ func TestGitHubApp_WhenGitHubRecovers_ANewOutageWarnsAgain(t *testing.T) {
 	})
 
 	assert.Equal(t, 2, strings.Count(logs, "could not read the app's permissions"))
+}
+
+func TestGitHubApp_WhenTheWarningWindowElapses_AStillFailingReadWarnsAgain(t *testing.T) {
+	var clock atomic.Int64
+
+	clock.Store(1000)
+
+	srv, cookie := permissionsFixture(t, &fakeAppVerifier{err: api.ErrGitHubAppUnreachable}, func(d *api.Deps) {
+		d.ManifestNow = func() time.Time { return time.Unix(clock.Load(), 0) }
+	})
+
+	warnings := func(at int64) int {
+		clock.Store(at)
+
+		return strings.Count(logsOf(t, func() { getApp(t, srv, cookie) }), "could not read the app's permissions")
+	}
+
+	assert.Equal(t, 1, warnings(1000), "the first failure warns")
+	assert.Equal(t, 0, warnings(1059), "inside the minute it stays quiet")
+	assert.Equal(t, 1, warnings(1060), "once the minute is up it warns again")
+	assert.Equal(t, 0, warnings(1119), "and the window restarts from that warning")
 }

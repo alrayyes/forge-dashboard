@@ -473,14 +473,15 @@ These codes belong to creating an App. Signing in and installing use
 `invalid_state` and `save_failed`, so the two never share a code.
 
 `error=apply_failed` is the other way round: the App is saved, and it may
-already be in effect. Don't delete it. Check the App's status in Settings, and
-if it isn't in use, save it again from there or restart the board.
+already be in effect. Don't delete it. Check the App's status under
+**Connections** in Settings, and if it isn't in use, save it again from that
+screen or restart the board.
 
 If your session ends partway, GitHub's redirect lands on a sign-in and the
 board stores nothing. Sign in and start again.
 
 The webhook is on only when you ask for it and `RP_ORIGIN` is an address
-GitHub can reach: not localhost, a loop back, private or link-local address, or
+GitHub can reach: not localhost, a loopback, private or link-local address, or
 a name with no dot. The board doesn't check the scheme. Then the manifest
 points it at the board's own webhook address, and after creating the App the
 board sets the same secret the other webhooks use (`PATCH /app/hook/config`,

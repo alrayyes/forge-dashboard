@@ -127,10 +127,12 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       tipId: `wait-chip-tip-${number}`,
     });
     offers.mergeAction = { kind: 'wait', words: 'Waiting for CI' };
-    built.actions = [
-      button(spec.wait === 'armed' ? 'Cancel auto-merge' : 'Enable auto-merge'),
-      button('Close'),
-    ];
+    built.actions = [button('Close')];
+    offers.autoMerge = {
+      on: spec.wait === 'armed',
+      busy: false,
+      press: () => {},
+    };
     offers.armed = spec.wait === 'armed';
   } else if (actions === 'merge') {
     offers.mergeAction = open('merge');
@@ -200,6 +202,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       closeLock: null,
       queue: null,
       mergeAction: null,
+      autoMerge: null,
       close: null,
       renovate: null,
       renovateFix: null,
@@ -534,8 +537,9 @@ for (const theme of ['light', 'dark'] as const) {
 
 // The Releases page draws the same rows, with the version under the title. The
 // shape that gave it away: one release running with a waiting chip beside
-// Auto-merge, the next with more counts and Cancel auto-merge, so each row sized
-// its own status area and the author and dates sat at different x on each.
+// the Auto-merge toggle off, the next with more counts and the toggle on, so
+// each row sized its own status area and the author and dates sat at different
+// x on each.
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1280, 1720, 1920]) {
     test(`releases line up with differing status areas, ${theme}, ${width}px`, async () => {
@@ -546,8 +550,13 @@ for (const theme of ['light', 'dark'] as const) {
       const buttons = [...list.querySelectorAll('.row-action')].map(
         (b) => b.textContent,
       );
-      expect(buttons).toContain('Enable auto-merge');
-      expect(buttons).toContain('Cancel auto-merge');
+      // One name for both states, told apart by aria-pressed (#5886).
+      expect(buttons.filter((t) => t?.includes('Auto-merge'))).toHaveLength(2);
+      expect(
+        [...list.querySelectorAll('[aria-pressed]')].map((b) =>
+          b.getAttribute('aria-pressed'),
+        ),
+      ).toEqual(['false', 'true']);
 
       const measured = measure(list);
       expect(misaligned(measured)).toEqual([]);

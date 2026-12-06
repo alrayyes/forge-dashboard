@@ -61,15 +61,12 @@ func (c *Client) requiresUpToDate(ctx context.Context, owner, name, base string)
 // a required_status_checks rule asks for it to be up to date, and whether the
 // read gave an answer at all.
 func (c *Client) rulesetUpToDate(ctx context.Context, owner, name, base string) (strict, read bool) {
-	path := fmt.Sprintf("/repos/%s/%s/rules/branches/%s", owner, name, base)
-	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	rules, resp, err := c.restClient.Repositories.GetRulesForBranch(ctx, owner, name, base, nil)
+	rules, err := c.branchRules(ctx, owner, name, base)
 	if err != nil {
 		slog.Debug("github rulesets unreadable, up-to-date rule comes from branch protection alone", "repo", owner+"/"+name, "branch", base, "error", err)
 
 		return false, false
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	for _, rule := range rules.RequiredStatusChecks {
 		if rule.Parameters.StrictRequiredStatusChecksPolicy {
 			return true, true

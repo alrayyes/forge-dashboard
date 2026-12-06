@@ -61,11 +61,28 @@ const github = (extra: Record<string, unknown>) => forgeHealth('github', extra);
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
+// A row the server offers auto-merge on while CI runs, so the toggle is drawn
+// where nothing locks it: the checks below prove it is gone, not just absent.
+const CI_BLOCK = {
+  code: 'checks_pending',
+  message: 'Waiting for CI to finish',
+};
+const OFFERS_AUTO_MERGE = {
+  ci: 'pending',
+  status: CI_BLOCK,
+  allowedActions: [
+    { action: 'merge', blocked: CI_BLOCK },
+    { action: 'auto_merge' },
+    { action: 'close' },
+  ],
+};
+
 const MUTATING = [
   'Merge',
   'Update branch',
   'Close pull request',
   'Enable auto-merge',
+  'Auto-merge',
   'Dependabot: Rebase',
   'Renovate: Rebase',
 ];
@@ -83,7 +100,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await mockDashboard(
       page,
       [github({ restBudget: spent(), graphqlBudget: spent() })],
-      [makePR()],
+      [makePR(OFFERS_AUTO_MERGE)],
     );
     await page.goto('/pull-requests.html');
 

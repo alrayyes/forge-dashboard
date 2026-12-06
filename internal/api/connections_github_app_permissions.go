@@ -8,8 +8,18 @@ import (
 )
 
 // appPermissionCheckTimeout bounds the read of the app's permissions, so a slow
-// GitHub makes them unchecked instead of holding the page.
+// GitHub makes them unchecked instead of holding the page. Deps can shorten it.
 const appPermissionCheckTimeout = 5 * time.Second
+
+// permissionCheckBound resolves Deps.PermissionCheckTimeout: zero or negative
+// means the default, so a bad value can't expire every read at once.
+func permissionCheckBound(configured time.Duration) time.Duration {
+	if configured <= 0 {
+		return appPermissionCheckTimeout
+	}
+
+	return configured
+}
 
 // appPermissionWarnWindow is how long a failed read is not warned about again,
 // so a GitHub outage logs once, not once per status read.
@@ -31,8 +41,13 @@ func newPermissionOutage(now func() time.Time) *permissionOutage {
 	return &permissionOutage{now: now}
 }
 
-// failed reports whether this failure should be logged.
+// failed reports whether this failure should be logged. A nil outage, as in
+// Deps built without NewMux, warns every time.
 func (o *permissionOutage) failed() bool {
+	if o == nil {
+		return true
+	}
+
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
@@ -47,6 +62,10 @@ func (o *permissionOutage) failed() bool {
 
 // recovered ends the outage, so the next failure warns again.
 func (o *permissionOutage) recovered() {
+	if o == nil {
+		return
+	}
+
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
@@ -107,7 +126,7 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 		return nil
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, appPermissionCheckTimeout)
+	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
 	defer cancel()
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)

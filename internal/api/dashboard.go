@@ -1273,6 +1273,13 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 // writeSnapshot renders one snapshot and writes it as an event. It reports
 // whether the stream can go on.
 func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, onSnapshot func(dashboard.Snapshot), feed *subjectFeed) bool {
+	// Subscribe comes before the initial Get, so a snapshot can already be
+	// queued that is older than the initial one. Writing it would send the
+	// subjects back to an earlier state. An equal time still goes through: a
+	// republish sends the current snapshot again for a change beside it.
+	if feed.stale(snap.GeneratedAt) {
+		return true
+	}
 	if onSnapshot != nil {
 		onSnapshot(snap)
 	}

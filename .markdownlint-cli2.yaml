@@ -25,10 +25,11 @@ ignores:
   - "openspec/changes/**"
   - "openspec/specs/**"
 config:
-  # markdownlint/style/prettier drops MD013 because Prettier reflows prose on
-  # proseWrap "always"/"never" — this repo runs "preserve", so Prettier never
-  # moves a line break and the check is still worth having. Re-enabled under
-  # its alias, never under MD013, or the inherited `line-length: false` wins.
+  # markdownlint/style/prettier turns off the rules that fight an automatic
+  # Markdown formatter, MD013 among them. Biome formats Markdown here and never
+  # moves a line break, so the line-length check is still worth having.
+  # Re-enabled under its alias, never under MD013, or the inherited
+  # `line-length: false` wins.
   line-length:
     line_length: 80
     tables: false
