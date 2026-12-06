@@ -518,6 +518,8 @@ const formerlyBare: Record<string, string[]> = {
     'web/package.json',
     'biome.json',
     'web/src/app.css',
+    'web/src/routes/+page.svelte',
+    'scripts/biome/import-layers.grit',
     'eslint.config.mjs',
     'playwright.config.ts',
     'bun.lock',

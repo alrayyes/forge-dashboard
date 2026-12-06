@@ -1,0 +1,114 @@
+// Which way imports may go between the web app's layers
+// (routes -> lib/features -> lib/data | lib/ui), and the ways round that it bans.
+// The reasoning is in openspec/changes/split-frontend-by-feature/design.md. Every
+// rule has a case in scripts/import-layers.test.ts, which runs this over a
+// throwaway copy of the layout.
+//
+// Biome can't resolve a specifier, so these rules read it as written: a
+// relative or `#lib/` path that names a layer folder. A relaxation goes here
+// with its reason. Biome's `biome-ignore` comments don't silence a plugin.
+//
+// Not checked: a specifier built at run time, such as
+// import(`./features/${name}/index.js`); a root-relative specifier written as a
+// template literal; import.meta['glob']; a relative path that doubles back
+// through a layer folder, such as `../data/../features/a/index.js`; what a file
+// outside the layers re-exports, so a data or ui file can get a feature through
+// one; the expressions in a component's markup, which Biome doesn't parse, so
+// scripts/import-layers.test.ts walks the tree for those; and a file more than
+// two folders below a feature folder, which the same test refuses.
+language js
+
+any {
+	or {
+		JsModuleSource(),
+		TsImportType(),
+		`import($_)`,
+		`require($_)`
+	} as $s where {
+		any {
+			// A path the rules can't follow. First, since Biome reports one diagnostic
+			// per span, and this is the one to fix.
+			and {
+				$filename <: r".*/web/src/.*",
+				$s <: r"(?s)[^'\"]*['\"]/(?:web/)?src/.*",
+				register_diagnostic(span=$s, message="a root-relative path isn't checked against the layers; use #lib/ or a relative path")
+			},
+			// data and ui reach no feature and no route.
+			and {
+				$filename <: r".*/web/src/lib/(?:data|ui)/.*",
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?(?:features|routes)/.*",
+				register_diagnostic(span=$s, message="data and ui import no feature and no route")
+			},
+			and {
+				$filename <: r".*/web/src/lib/data/.*",
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?ui/.*",
+				register_diagnostic(span=$s, message="data imports nothing from ui")
+			},
+			// ui takes only types from data: a type-only import or export, or a type
+			// query, and nothing that stays in the output.
+			and {
+				$filename <: r".*/web/src/lib/ui/.*",
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?data/.*",
+				not $s <: TsImportType(),
+				not and {
+					$s <: within or {
+						JsImport(),
+						JsExport()
+					} as $d,
+					$d <: r"(?s)(?:import|export)\s+type\b.*"
+				},
+				register_diagnostic(span=$s, message="ui takes only types from data; write `import type`")
+			},
+			// A feature imports no other feature and no route.
+			and {
+				$filename <: r".*/web/src/lib/features/([^/]+)/.*"($own),
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?routes/.*",
+				register_diagnostic(span=$s, message="a feature imports no other feature and no route")
+			},
+			and {
+				$filename <: r".*/web/src/lib/features/([^/]+)/.*"($own),
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?features/([^/'\"]+)/.*"($other),
+				not $other <: $own,
+				register_diagnostic(span=$s, message="a feature imports no other feature and no route")
+			},
+			// A relative path out of the feature's folder and into a sibling, from a
+			// file one, two or three folders deep.
+			and {
+				$filename <: r".*/web/src/lib/features/[^/]+/[^/]+",
+				$s <: r"(?s)[^'\"]*['\"]\.\./[^./'\"].*",
+				register_diagnostic(span=$s, message="a feature imports no other feature and no route")
+			},
+			and {
+				$filename <: r".*/web/src/lib/features/[^/]+/[^/]+/[^/]+",
+				$s <: r"(?s)[^'\"]*['\"]\.\./\.\./[^./'\"].*",
+				register_diagnostic(span=$s, message="a feature imports no other feature and no route")
+			},
+			and {
+				$filename <: r".*/web/src/lib/features/[^/]+/[^/]+/[^/]+/[^/]+",
+				$s <: r"(?s)[^'\"]*['\"]\.\./\.\./\.\./[^./'\"].*",
+				register_diagnostic(span=$s, message="a feature imports no other feature and no route")
+			},
+			// A feature is reached through its index.ts, from anywhere but inside it.
+			and {
+				$filename <: r".*/web/src/.*",
+				$s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?features/([^/'\"]+)/[^'\"]+['\"].*"($target),
+				not $s <: r"(?s)[^'\"]*['\"](?:[^'\"]*/)?features/[^/'\"]+/index\.(?:js|ts)['\"].*",
+				or {
+					not $filename <: r".*/web/src/lib/features/([^/]+)/.*"($inside),
+					and {
+						$filename <: r".*/web/src/lib/features/([^/]+)/.*"($inside),
+						not $target <: $inside
+					}
+				},
+				register_diagnostic(span=$s, message="import a feature through its index.ts")
+			}
+		}
+	},
+	// import.meta.glob names its files in a string the layer rules can't follow.
+	JsStaticMemberExpression() as $m where {
+		$filename <: r".*/web/src/.*",
+		$m <: contains JsImportMetaExpression(),
+		$m <: r"(?s).*\.\s*glob\b.*",
+		register_diagnostic(span=$m, message="import.meta.glob isn't checked against the layers")
+	}
+}

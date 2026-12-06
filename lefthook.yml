@@ -69,7 +69,7 @@ pre-commit:
       stage_fixed: true
 
     - name: biome
-      glob: "*.{js,jsx,ts,tsx,json,css}"
+      glob: "*.{js,jsx,ts,tsx,svelte,json,css,grit}"
       run: bunx biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
 
@@ -395,8 +395,8 @@ pre-push:
           # package that pins its version.
           - name: biome
             glob:
-              - "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
-              - "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"
+              - "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,svelte,json,jsonc,css,grit}"
+              - "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,svelte,json,jsonc,css,grit}"
               - "biome.json"
               - ".editorconfig"
               - ".gitignore"
