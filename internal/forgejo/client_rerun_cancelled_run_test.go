@@ -243,3 +243,52 @@ func TestRerunFailedChecks_ReadsEachRunsJobsOnceToFindTheFailures(t *testing.T) 
 
 	assert.Equal(t, 2, s.listingsSeen())
 }
+
+// An older cancelled run a newer one replaced, with no failed job, can't
+// contribute whatever the statuses say, so statuses that can't be read don't
+// stop the newer run's failed job from going again. The fake has no status
+// route, so every read of them fails.
+func TestRerunFailedChecks_StatusesCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a replaced run with no failed job doesn't need them", func(t *testing.T) {
+		t.Parallel()
+		s := cancelledRuns(nil,
+			[]map[string]any{namedJob(1, "lint", "success"), namedJob(2, "e2e", "cancelled")},
+			[]map[string]any{namedJob(3, "lint", "failure")},
+		)
+		s.runs[1]["status"] = "failure"
+
+		assertRerunsOnPullRequest(t, s, "3")
+	})
+
+	t.Run("a replaced run with a failed job does, and nothing restarts", func(t *testing.T) {
+		t.Parallel()
+		s := cancelledRuns(nil,
+			lintFailedE2ECancelled(),
+			[]map[string]any{namedJob(3, "lint", "failure")},
+		)
+		s.runs[1]["status"] = "failure"
+
+		err := s.start(t).RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+
+		require.Error(t, err)
+		assert.NotEqual(t, "no failed job to rerun on this pull request", dashboard.ForgeMessage(err))
+		assert.Empty(t, s.rerunsSeen())
+	})
+}
+
+// With the statuses readable the replaced run's jobs aren't listed for them.
+func TestRerunFailedChecks_StatusesRead_ReplacedRunNothingPointsAtIsNotListed(t *testing.T) {
+	t.Parallel()
+	s := cancelledRuns(
+		[]map[string]string{jobStatus("failure", "ci / lint (pull_request)", 2, 0)},
+		[]map[string]any{namedJob(1, "lint", "success"), namedJob(2, "e2e", "cancelled")},
+		[]map[string]any{namedJob(3, "lint", "failure")},
+	)
+	s.runs[1]["status"] = "failure"
+
+	require.NoError(t, s.start(t).CanRerunFailedChecks(t.Context(), "alrayyes", "a", 5))
+
+	assert.Equal(t, 0, s.listingsSeen(), "no job list is read when the statuses can be")
+}
