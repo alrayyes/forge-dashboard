@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -515,11 +516,26 @@ func TestApply_ABurstOfLabelSetsKeepsOtherPendingFactsAndEachOther(t *testing.T)
 	comment := fact(FactComment)
 	comment.Number, comment.At = 5, thenUnix
 	b := labelBoard(t, push("feature", factSHA, ""), issueLabelled(7, thenUnix, "new"), comment)
+	// The other three are in the room already, so the label class has room for
+	// maxPendingFacts of its own and the bound is hit at the 1000th.
 	for i := range maxPendingFacts + 5 {
 		b, _ = apply(b, factArrived{fact: prLabelled(ForgeGitHub, i+100, thenUnix, "x"), seq: 5}, applyNow)
+		if i+1 >= maxPendingFacts {
+			require.Equal(t, maxPendingFacts, pendingByKind(b)[FactPullRequestLabels], "after insert %d", i)
+		}
 	}
 
 	assert.Equal(t, map[FactKind]int{FactPush: 1, FactIssueLabels: 1, FactComment: 1, FactPullRequestLabels: maxPendingFacts}, pendingByKind(b))
+	pending := func(number int) bool {
+		return slices.ContainsFunc(b.pending, func(p pendingFact) bool {
+			return p.fact.Kind == FactPullRequestLabels && p.fact.Number == number
+		})
+	}
+	for n := 100; n < 105; n++ {
+		assert.False(t, pending(n), "the oldest, #%d, is evicted", n)
+	}
+	assert.True(t, pending(105), "the first one kept")
+	assert.True(t, pending(100+maxPendingFacts+4), "the newest")
 }
 
 func TestApply_ABurstOfOtherFactsKeepsAPendingLabelSet(t *testing.T) {
