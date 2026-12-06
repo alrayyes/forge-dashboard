@@ -46,7 +46,13 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
-  Neither kind is proven, so neither is shown. A GitHub release published as a
+  Neither kind is shown. Once a forge's verdicts have been compared with a
+  later read twenty times with no difference since the process started (a count
+  of its own, apart from the review times), a submitted review that states a
+  verdict also sets the `rechecking` flag of its pull request, the way a
+  trusted check fact does, and the pull request is fetched as before. A review
+  without a verdict (a comment-only review, a dismissal, an edit, a review
+  thread) and a comment mark nothing. A GitHub release published as a
   full one (not a draft, pre-release, edit or deletion) states its tag and
   publish time the same way: one is remembered per repository, the later time
   winning, and compared with the latest release of the next complete read
