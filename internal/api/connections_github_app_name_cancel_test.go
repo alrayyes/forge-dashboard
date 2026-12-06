@@ -12,9 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// cancelGrace bounds how long the verifier waits for a cancellation that a
-// detached context never delivers.
-const cancelGrace = time.Second
+// cancelWait is the fixed fallback wait in midCallVerifier.Verify. The handler
+// passes a detached context (context.WithoutCancel), so ctx.Done never fires
+// and the full duration always elapses. It is not a window for a cancel to
+// arrive.
+const cancelWait = time.Second
 
 // midCallVerifier holds GET /app open until released, then records whether the
 // context it was handed had been cancelled by then.
@@ -33,11 +35,11 @@ func (m *midCallVerifier) Verify(ctx context.Context, appID int64, _ string) (ap
 	<-m.release
 
 	// The server learns of the client's disconnect through its background
-	// read, so wait for the cancellation (or a grace period, when the context
+	// read, so wait for the cancellation (or the fixed wait, when the context
 	// is detached and never fires) before reading the error.
 	select {
 	case <-ctx.Done():
-	case <-time.After(cancelGrace):
+	case <-time.After(cancelWait):
 	}
 
 	err := ctx.Err()
