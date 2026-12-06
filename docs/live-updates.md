@@ -195,7 +195,11 @@ can redraw only that:
   lost connection, keeps the last data on screen and reconnects as usual. The
   banner clears when the stream opens again, and a failed read while it shows
   doesn't replace it. Anything else in that event is ignored, and so is the
-  event for a client that doesn't know it.
+  event for a client that doesn't know it. A read that gets no answer or a 502,
+  503 or 504 says the same, and clears when the next read answers. It gives
+  up after three failed reads in a row or 60 s, and the board then shows the
+  real error: a restart is over by then (the drain is 5 s, the stop grace 10 s
+  more).
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
