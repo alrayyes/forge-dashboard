@@ -240,6 +240,39 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(page.locator('#force-refresh-button')).toBeFocused();
   });
 
+  test('an action already queued on the server shows on its row with Cancel, and Cancel from the row removes it', async ({
+    page,
+  }) => {
+    const state = await setup(page, limited(), makePR());
+    state.queuedActions = [
+      {
+        id: 'q1',
+        action: 'update_branch',
+        forge: 'github',
+        fullName: 'alrayyes/forge-dashboard',
+        number: 42,
+        status: 'queued',
+        runAt: RESET,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    await page.goto('/pull-requests.html');
+
+    const chip = row(page).locator('.wait-chip');
+    await expect(chip.locator('.wait-chip-label')).toHaveText(
+      /^Queued · \d{1,2}:\d{2}$/,
+    );
+    await chip
+      .getByRole('button', { name: /^Cancel queued update for/ })
+      .click();
+
+    await expect.poll(() => state.deletes).toEqual(['q1']);
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('button', { name: /^Queue update for/ }),
+    ).toBeVisible();
+  });
+
   test('Cancel removes it and the control returns', async ({ page }) => {
     const state = await setup(page, limited(), makePR());
     await page.goto('/pull-requests.html');

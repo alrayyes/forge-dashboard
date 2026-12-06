@@ -103,6 +103,23 @@ test.describe('the Activity list across a reload', () => {
 
     await page.reload();
 
+    // The row carries both states again: the restored failure line, and the
+    // request the server still holds as queued.
+    await expect(rowFor(page, 2).locator('.row-feedback')).toContainText(
+      'Failed',
+    );
+    await expect(rowFor(page, 2).locator('.row-feedback')).toContainText(
+      'upstream broke',
+    );
+    await expect(
+      rowFor(page, 2).locator('.row-feedback').getByRole('button', {
+        name: 'Retry',
+      }),
+    ).toHaveCount(0);
+    await expect(rowFor(page, 1).locator('.wait-chip-label')).toHaveText(
+      'Updating branch',
+    );
+
     const items = await openActivity(page);
     await expect(items).toHaveCount(2);
     await expect(items.filter({ hasText: '#2' })).toContainText('Failed');
