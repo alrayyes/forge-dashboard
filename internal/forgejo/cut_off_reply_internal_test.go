@@ -75,9 +75,15 @@ func TestClassifyForgejoError_AGatewayErrorWithACutOffBodyKeepsItsStatus(t *test
 func TestClassifyForgejoError_ASuccessfulStatusWithACutOffBodyIsAReset(t *testing.T) {
 	t.Parallel()
 
-	clientErr, logged := cutOffAnswer(t, http.StatusOK)
+	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusAccepted} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
 
-	assert.Equal(t, dashboard.ForgeErrorUnreachable, clientErr.Kind)
-	assert.Equal(t, dashboard.FaultReset, clientErr.Fault)
-	assert.Zero(t, logged)
+			clientErr, logged := cutOffAnswer(t, status)
+
+			assert.Equal(t, dashboard.ForgeErrorUnreachable, clientErr.Kind)
+			assert.Equal(t, dashboard.FaultReset, clientErr.Fault)
+			assert.Zero(t, logged)
+		})
+	}
 }

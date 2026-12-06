@@ -161,9 +161,11 @@ func forgejoSource(url string) dashboard.Source {
 	return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token", ""), dashboard.DefaultMaxConcurrency)
 }
 
-// A refusal keeps its own kind when its body is cut off too: only a reply that
+// On the SDK path (which flattens a read error to text, so these pass without
+// the 2xx guard; the raw-request tests in the forgejo package pin that guard):
+// a refusal keeps its own kind when its body is cut off too: only a reply that
 // was going to succeed is a lost connection.
-func TestForgejoFetch_ARefusalWithACutOffBodyKeepsItsKind(t *testing.T) {
+func TestForgejoFetch_SDKPathARefusalWithACutOffBodyKeepsItsKind(t *testing.T) {
 	t.Parallel()
 
 	for status, kind := range map[int]dashboard.ForgeErrorKind{
@@ -180,9 +182,9 @@ func TestForgejoFetch_ARefusalWithACutOffBodyKeepsItsKind(t *testing.T) {
 	}
 }
 
-// A real response carries no fault of the connection: only a request that got
-// none does.
-func TestForgejoFetch_AnErrorStatusWithACutOffBodyHasNoFault(t *testing.T) {
+// SDK path only, like the test above: a real response carries no fault of the
+// connection, only a request that got none does.
+func TestForgejoFetch_SDKPathAnErrorStatusWithACutOffBodyHasNoFault(t *testing.T) {
 	t.Parallel()
 
 	res := forgejoSource(serverAnswering(t, http.StatusServiceUnavailable, `{"mess`).URL).Fetch(t.Context())
