@@ -9,7 +9,8 @@
 // with its reason. Biome's `biome-ignore` and `biome-ignore-all` comments do
 // silence a plugin, and it has no setting to refuse them, so
 // scripts/import-layers.test.ts fails on one that names plugin, lint or
-// lint/plugin anywhere in web/src.
+// lint/plugin (or lint/plugin/import-layers, the rule's own name) anywhere in
+// web/src.
 //
 // ui may only `import type` from data. An inline `import { type X }` still
 // leaves an import statement in the output, so it counts as a value import and
