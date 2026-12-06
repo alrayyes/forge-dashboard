@@ -617,3 +617,110 @@ test('a pill released while open does not keep a dialog from closing on Escape',
 
   expect(dialog.open).toBe(false);
 });
+
+test('the popover reopens when the dialog it opened closes and focus returns to the pill', async () => {
+  const pill = drawButton();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(pill);
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = '<button>Close</button>';
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  await tick();
+  expect(tipOf(pill)).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+  await tick();
+
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(pill);
+  expect(tipOf(pill)).not.toBeNull();
+});
+
+// A tab bar fixed along the bottom of a phone is not room for the popover.
+const nearBottom = (fromBottom: number) => {
+  const host = document.createElement('div');
+  host.style.cssText = `position:absolute;left:20px;top:${window.innerHeight - fromBottom}px`;
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: failed(), onopen: () => {} });
+
+  return host.firstElementChild as HTMLButtonElement;
+};
+const bottomNav = (height: number) => {
+  const bar = document.createElement('nav');
+  bar.className = 'bottom-nav';
+  bar.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${height}px`;
+  document.body.appendChild(bar);
+
+  return bar;
+};
+const tipHeight = async (pill: HTMLElement) => {
+  await userEvent.hover(pill);
+  const height = one(pill, '.ci-tip-box').getBoundingClientRect().height;
+  await userEvent.unhover(pill);
+
+  return height;
+};
+
+// How far from the bottom a pill sits so its popover ends 30px above it.
+const roomFor = async (probe: HTMLElement) =>
+  (await tipHeight(probe)) + probe.getBoundingClientRect().height + 30;
+
+test('flips above the pill when it would run off the bottom and there is more room above', async () => {
+  const pill = nearBottom(40);
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(true);
+  expect(one(pill, '.ci-tip-box').getBoundingClientRect().top).toBeLessThan(
+    pill.getBoundingClientRect().top,
+  );
+});
+
+test('stays below the pill when it fits', async () => {
+  const pill = nearBottom(400);
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+test('a fixed bottom bar takes room from the popover, so it flips above', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  await userEvent.hover(pill);
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+  await userEvent.unhover(pill);
+
+  bottomNav(60);
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(true);
+});
+
+test('a bottom bar that is not shown, as on a desktop, takes no room', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  bottomNav(60).style.display = 'none';
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+test('a bottom bar that is not fixed takes no room', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  const bar = bottomNav(60);
+  bar.style.position = 'static';
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
