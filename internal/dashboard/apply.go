@@ -356,6 +356,15 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	case factArrived:
 		eff = next.applyFact(c, at)
 	}
+	// A snapshot is never dated before the one it replaces. A stream drops a
+	// snapshot older than the newest it has sent, and a writer takes its time
+	// before it takes the lock, so another can stamp a later one in between;
+	// a clock that steps back does the same. Every writer comes through here
+	// under the aggregator's lock, so this is the one place that keeps the
+	// stamps in the order the snapshots are swapped in.
+	if next.snap.GeneratedAt.Before(b.snap.GeneratedAt) {
+		next.snap.GeneratedAt = b.snap.GeneratedAt
+	}
 	next.dropHeld(at, func(heldFact) bool { return false })
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
