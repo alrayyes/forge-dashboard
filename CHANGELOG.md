@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.13.0](https://github.com/alrayyes/forge-dashboard/compare/v14.12.0...v14.13.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare an issue's closed or reopened delivery with the next read ([#6037](https://github.com/alrayyes/forge-dashboard/issues/6037)) ([d4f3d9e](https://github.com/alrayyes/forge-dashboard/commit/d4f3d9e4a77b3be2957bd507f823353b1474ce5d))
+
 ## [14.12.0](https://github.com/alrayyes/forge-dashboard/compare/v14.11.0...v14.12.0) (2026-12-06)
 
 
