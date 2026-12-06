@@ -78,11 +78,22 @@ Where a rule would force worse code, relax it and say why in its configuration.
 
 ### Import-rule tool
 
-ESLint with [eslint-plugin-boundaries](https://www.jsboundaries.dev/docs/rules/dependencies/),
-`svelte-eslint-parser` and the TypeScript resolver, in `eslint.config.mjs`. It
-checks the layers only; Biome stays the linter. Each tool was tried on this repo
-with deliberate violations:
+A [GritQL plugin](https://biomejs.dev/linter/plugins/) for Biome,
+`scripts/biome/import-layers.grit`, which `biome check` runs over `web/src` with
+no dependency beyond Biome. It first ran as ESLint with
+[eslint-plugin-boundaries](https://www.jsboundaries.dev/docs/rules/dependencies/),
+`svelte-eslint-parser` and the TypeScript resolver, at the cost of five
+development dependencies and a second linter in the hooks and CI; the plugin
+replaced it once it caught every violation the test holds. Each tool was tried
+on this repo with deliberate violations:
 
+- The plugin matches the AST nodes of a module source, a type-position
+  `import('…')`, a dynamic `import()` and `require()`, in script blocks of
+  `.svelte` and in `.ts`, through `#lib/` and relative paths, and tells
+  `import type` from the rest. It reads a specifier as written, where ESLint
+  resolved it, so a rule is a pattern over the folder names in the path. Biome
+  doesn't parse the expressions in markup, so a test walks the tree for a
+  dynamic import there.
 - ESLint caught every one: both script blocks and markup of `.svelte`, type-only
   and `import()` forms
   ([dependency nodes](https://www.jsboundaries.dev/docs/setup/settings/)),
@@ -105,9 +116,10 @@ With the first feature came two more: a feature imports no other feature and no
 route, and every file reaches a feature through its `index.ts` only. The second
 one covers files that haven't moved, so the command lints all of `web/src`.
 
-The plugin doesn't see `import.meta.glob` or a root-relative specifier, and a
-file loose in `lib/features` is in no feature. ESLint's `no-restricted-syntax`
-bans all three. `eslint.config.mjs` lists what stays unchecked.
+The layer rule doesn't see `import.meta.glob` or a root-relative specifier, and a
+file loose in `lib/features` is in no feature. The plugin bans the first two and
+`scripts/import-layers.test.ts` the third. The plugin's header lists what stays
+unchecked.
 
 ### Styles
 

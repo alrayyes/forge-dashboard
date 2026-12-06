@@ -332,7 +332,7 @@ test('while saving it stays busy, and a blocked page cannot save', async () => {
   await expect
     .element(button(screen, 'Saving…'))
     .toHaveAttribute('aria-busy', 'true');
-  screen.unmount();
+  await screen.unmount();
 
   server(status({ app: null }));
   const blocked = await render(GitHubAppCard, { blocked: true });
