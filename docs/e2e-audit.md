@@ -387,6 +387,29 @@ One ticket per group, each doing moves with its own mutation proof:
   check real buttons, requests, focus, live regions, the sticky footer and axe.
   Each rule was proven red by breaking it: a primary that is not first, Close
   ahead of the extras, a null cell kept, and the others reversed.
+- The fifteenth move, from `filter-bar-single-row`: the sort and grouping
+  selects and the Created and Updated filters were drawn inline in
+  `Dashboard.svelte`, so they are now `SortSelect`, `GroupSelect` and
+  `DateFilters` components, and the rule that shows or hides them moved into
+  `drawListControls`. `list-controls.component.ts` mounts the real markup under
+  the app's stylesheet and holds what the page showed: all four controls over
+  many rows, none over one row or none, a set Created filter kept so it can be
+  undone, a saved sort and grouping kept while the select is gone, each option
+  offered only where it makes a difference, focus handed on when the select
+  that holds it hides, no alert in the bar, and axe over many, one and zero
+  rows in the light and dark themes. Fifteen runs are gone: the many-rows, set-Created,
+  zero-rows, no-alert, three option-offered and trimmed-bar axe tests, the
+  one-row label filter test (the pick-filter loop at the end of the spec reads
+  it on every page), and six of the nine axe tests (light and dark). The
+  forced-colours axe runs stay, since the component run cannot emulate that
+  mode, and so do the tests that click a pill or the sheet and read the rows
+  and focus on the page. On one worker the spec went from about 40.0 s to
+  about 34.8 s locally; `tests/e2e-durations.json` refreshes the next time a
+  green `main` run is recorded. Each rule was proven red by breaking the code:
+  focus not handed on, a set date filter dropped, the Repository sort always
+  offered, an unoffered saved choice shown, the group select always drawn, the
+  sort drawn over one row, a select that never hides, and the group and date
+  selects without a name (axe).
 - trim the proven partial overlaps: `first-refresh-loading`, `rerun-all`,
   `cancel-run`, `settings-groups` (done: six tests that only restated
   a lib predicate or wording are gone, and the durations in
