@@ -75,6 +75,9 @@ type board struct {
 	// comparedReleases is the release last compared for each repository, kept
 	// apart from the pushes so neither bounds the other.
 	comparedReleases []pendingFact
+	// comparedRemovals is the removal compared last for each tag of each
+	// repository, in a room of its own.
+	comparedRemovals []pendingFact
 	// comparedAdvisories is the alert statement compared last for each alert,
 	// in a room of its own too.
 	comparedAdvisories []pendingFact

@@ -16,15 +16,15 @@ import (
 const pendingLife = 24 * time.Hour
 
 // maxPendingFacts bounds what is remembered of each class (pushes, releases,
-// alerts, rules, pull request states, issue states, conversation facts)
-// apiece, so a burst of one never evicts another. A fact beyond it takes the
-// place of the oldest of its class.
+// removed releases, alerts, rules, pull request states, issue states,
+// conversation facts) apiece, so a burst of one never evicts another. A fact
+// beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease, FactAdvisory, FactBranchRule, FactVisibility:
+	case FactPush, FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule, FactVisibility:
 		return kind
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return FactPullRequestChanged
@@ -188,19 +188,23 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 }
 
 // rememberComparedFact keeps p in the record of its kind once a read has
-// answered it. A visibility pair dropped unseen as unorderable is kept too, so
-// neither side is compared alone afterwards.
+// answered it. A visibility, release or removal pair that couldn't be put in
+// order is kept too, so neither side is compared alone afterwards.
 func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time) {
+	passed := compared || p.ambiguous
+
 	switch {
 	case p.fact.Kind == FactPush:
 		b.rememberCompared(p, at)
-	case p.fact.Kind == FactRelease && compared:
+	case p.fact.Kind == FactRelease && passed:
 		b.rememberComparedRelease(p, at)
+	case p.fact.Kind == FactReleaseRemoved && passed:
+		b.rememberComparedRemoval(p, at)
 	case p.fact.Kind == FactAdvisory && compared:
 		b.rememberComparedAlert(p, at)
 	case p.fact.Kind == FactBranchRule && compared:
 		b.rememberComparedRule(p, at)
-	case p.fact.Kind == FactVisibility && (compared || p.ambiguous):
+	case p.fact.Kind == FactVisibility && passed:
 		b.rememberComparedVisibility(p, at)
 	case p.fact.statesSubject():
 		b.rememberComparedState(p, at)
@@ -217,6 +221,8 @@ func (p pendingFact) compare(a factAnswer) []Comparison {
 		return p.comparePush(prs, mains)
 	case FactRelease:
 		return p.compareRelease(mains)
+	case FactReleaseRemoved:
+		return p.compareRemoval(mains)
 	case FactAdvisory:
 		return p.compareAdvisory(mains)
 	case FactBranchRule:
@@ -295,7 +301,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility
 }
 
 // FactComparisonCount is how often a later read agreed with a fact of one kind,

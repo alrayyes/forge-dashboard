@@ -81,6 +81,7 @@ func TestApply_FactReachesTheRowsItsKeysName(t *testing.T) {
 		"comment on an issue":                {with(fact(FactComment), 7, "", ""), []Item{issue(7)}},
 		"issue changed":                      {with(fact(FactIssueChanged), 7, "", ""), []Item{issue(7), pr(1), pr(4)}},
 		"release":                            {fact(FactRelease), []Item{mainRow}},
+		"release removed":                    {fact(FactReleaseRemoved), []Item{mainRow}},
 		"advisory alert":                     {fact(FactAdvisory), []Item{mainRow}},
 		"branch rule by pattern":             {with(fact(FactBranchRule), 0, "release/*", ""), []Item{pr(4), pr(6)}},
 		"repository":                         {fact(FactRepository), []Item{pr(1), pr(2), pr(3), pr(4), pr(6), issue(7), issue(8), mainRow, repoRow}},
