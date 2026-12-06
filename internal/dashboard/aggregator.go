@@ -1238,7 +1238,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	// newest it has sent, so this one would be lost to every open stream.
 	// Every other writer stamps under mu, so taking the later time here keeps
 	// the stamps in the order the snapshots are swapped in.
-	if latest := a.board.snap.GeneratedAt; latest.After(at) {
+	if latest := a.snap.GeneratedAt; latest.After(at) {
 		at = latest
 	}
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
