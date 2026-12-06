@@ -489,9 +489,9 @@ func failedJobIDs(jobs []*gitea.ActionWorkflowJob) []int64 {
 // failure status still points at one of its jobs, and then only those jobs go
 // again. Any other keeps the jobs no newer run took over (standingFailures).
 // The statuses are read only when a run that may count (runsWithFailures) has a
-// newer one of its workflow; when they, or a job list, can't be read, nothing
-// is restarted on a guess. Each job list is read once here, and the rerun reads
-// its own afresh. A commit nobody can name has no run.
+// newer one of its workflow; when a job list can't be read, nothing is
+// restarted on a guess, and readStatusesForRerun says what a failed status read
+// leaves. Each job list is read once here, and the rerun reads its own afresh. A commit nobody can name has no run.
 func (c *Client) failedRunsOfCommit(ctx context.Context, owner, name, sha string) ([]failedRun, error) {
 	if sha == "" {
 		return nil, nil
