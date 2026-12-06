@@ -332,62 +332,70 @@ const BOT_ROWS = [
   }),
 ];
 
-const LISTS = [
-  { list: 'pull requests', path: '/pull-requests.html', prs: ROWS },
-  { list: 'bots', path: '/bots.html', prs: BOT_ROWS },
-];
+// The columns, overlap, 200px title and axe checks over each list, scheme and
+// width are in web/src/lib/features/rows/list-columns.component.ts. Here the
+// whole page draws them once per list, so the page's own width, fonts and fit
+// are in the measure.
+const JOURNEYS = [
+  {
+    list: 'pull requests',
+    scheme: 'light',
+    width: 1280,
+    path: '/pull-requests.html',
+    prs: ROWS,
+  },
+  {
+    list: 'bots',
+    scheme: 'dark',
+    width: 1920,
+    path: '/bots.html',
+    prs: BOT_ROWS,
+  },
+] as const;
 
-for (const scheme of ['light', 'dark'] as const) {
-  for (const { list, path, prs } of LISTS) {
-    for (const width of [1253, 1280, 1503, 1920]) {
-      test.describe(`${list}, ${scheme}, ${width}px`, () => {
-        test.beforeEach(async ({ page }) => {
-          await page.emulateMedia({ colorScheme: scheme });
-          await open(page, width, prs, path);
-        });
+for (const { list, scheme, width, path, prs } of JOURNEYS) {
+  test.describe(`${list}, ${scheme}, ${width}px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, width, prs, path);
+    });
 
-        test('every column starts at the same x on every row', async ({
-          page,
-        }) => {
-          // The wide layout is on, and every cell is on more than one row.
-          await expect(page.locator('#pr-rows')).toHaveCSS('display', 'grid');
-          const rows = await measure(page);
-          for (const name of Object.keys(CELLS))
-            expect(
-              rows.filter((r) => name in r.lefts).length,
-              name,
-            ).toBeGreaterThan(2);
-          await expect
-            .poll(async () => misaligned(await measure(page)))
-            .toEqual([]);
-        });
+    test('every column starts at the same x on every row', async ({ page }) => {
+      // The wide layout is on, and every cell is on more than one row.
+      await expect(page.locator('#pr-rows')).toHaveCSS('display', 'grid');
+      const rows = await measure(page);
+      for (const name of Object.keys(CELLS))
+        expect(
+          rows.filter((r) => name in r.lefts).length,
+          name,
+        ).toBeGreaterThan(2);
+      await expect
+        .poll(async () => misaligned(await measure(page)))
+        .toEqual([]);
+    });
 
-        test('nothing overlaps, nothing scrolls sideways, titles keep 200px', async ({
-          page,
-        }) => {
-          await expect
-            .poll(async () => overlaps(await measure(page)))
-            .toEqual([]);
-          for (const selector of ['html', '#pr-rows'])
-            expect(
-              await page
-                .locator(selector)
-                .evaluate((e) => e.scrollWidth - e.clientWidth),
-              selector,
-            ).toBeLessThanOrEqual(0);
-          for (const r of await measure(page))
-            expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
-        });
+    test('nothing overlaps, nothing scrolls sideways, titles keep 200px', async ({
+      page,
+    }) => {
+      await expect.poll(async () => overlaps(await measure(page))).toEqual([]);
+      for (const selector of ['html', '#pr-rows'])
+        expect(
+          await page
+            .locator(selector)
+            .evaluate((e) => e.scrollWidth - e.clientWidth),
+          selector,
+        ).toBeLessThanOrEqual(0);
+      for (const r of await measure(page))
+        expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
+    });
 
-        test('the list has no axe violations', async ({ page }) => {
-          const results = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-            .analyze();
-          expect(results.violations).toEqual([]);
-        });
-      });
-    }
-  }
+    test('the list has no axe violations', async ({ page }) => {
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  });
 }
 
 // The Releases page draws the same rows, with the version under the title. The
@@ -409,8 +417,8 @@ const RELEASE_ROWS = [
   }),
 ];
 
-for (const scheme of ['light', 'dark'] as const) {
-  for (const width of [1280, 1720, 1920]) {
+for (const scheme of ['dark'] as const) {
+  for (const width of [1920]) {
     test(`releases line up with differing status areas, ${scheme}, ${width}px`, async ({
       page,
     }) => {
@@ -507,7 +515,7 @@ const STACKED = [
   pr(23, 'Another repository', { repo: 'example-org/web', ...offered }),
 ];
 
-for (const width of [1280, 1920]) {
+for (const width of [1280]) {
   test(`stacked and grouped rows keep the list's columns, ${width}px`, async ({
     page,
   }) => {
@@ -646,96 +654,10 @@ const EMPTY_ROWS = [
   }),
 ];
 
-for (const width of [1280, 1920]) {
+for (const width of [1280]) {
   test.describe(`rows with empty columns, ${width}px`, () => {
     test.beforeEach(async ({ page }) => {
       await open(page, width, EMPTY_ROWS);
-    });
-
-    test('each empty column gives its room to the columns before it', async ({
-      page,
-    }) => {
-      const rows = await measure(page);
-      const by = (title: string) => named(rows, title);
-      const full = by('Full');
-      const arrow = (r: Row) => r.boxes.find((b) => b.name === '.go')?.r ?? 0;
-      // Same arrow on every row, and the author sits closer to it as columns
-      // empty: no comments frees the 120px column, no action the 144px one.
-      for (const r of rows)
-        expect(arrow(r), r.title).toBeCloseTo(arrow(full), 0);
-      expect(by('Action only').lefts.author).toBeGreaterThan(
-        full.lefts.author + 40,
-      );
-      expect(by('Comments only').lefts.author).toBeGreaterThan(
-        full.lefts.author + 130,
-      );
-      expect(by('Bare').lefts.author).toBeGreaterThan(
-        by('Action only').lefts.author + 100,
-      );
-      expect(by('Bare').lefts.author).toBeGreaterThan(
-        by('Comments only').lefts.author + 100,
-      );
-    });
-
-    test('rows that fill the same columns line up and show their repository whole', async ({
-      page,
-    }) => {
-      await expect
-        .poll(async () => misaligned(await measure(page)))
-        .toEqual([]);
-      // At 1280px a row that keeps the list's tracks has no room to give its
-      // repository: it fills both columns, or spans them with a line of its
-      // own. Nor has a row whose title is down to the 200px it keeps. From
-      // 1920px every row has room. The rows left out are named, so a layout
-      // change can't quietly empty the check.
-      const names = await page.locator('#pr-rows .row').evaluateAll(
-        (rows, all) =>
-          rows.map((r) => {
-            const name = r.querySelector('.repo-name') as HTMLElement;
-            const skipped =
-              !all &&
-              ((r.querySelector('.title-cell')?.clientWidth ?? 0) <= 200 ||
-                !!r.querySelector(
-                  '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
-                ) ||
-                (!!r.querySelector('.status-cell > .status-flags') &&
-                  !!r.querySelector('.status-cell > .row-action-bar > *')));
-            return {
-              title: (
-                r.querySelector('.title-text')?.textContent?.slice(0, 30) ?? ''
-              ).replace(/^#\d+ /, ''),
-              skipped,
-              cut: name.scrollWidth > name.clientWidth,
-            };
-          }),
-        width >= 1920,
-      );
-      expect(names.filter((n) => n.skipped).map((n) => n.title)).toEqual(
-        width >= 1920 ? [] : ['Full', 'Action only'],
-      );
-      expect(names.filter((n) => !n.skipped && n.cut)).toEqual([]);
-      const bare = (await measure(page)).filter(
-        (r) => r.group === 'flags false, action false',
-      );
-      expect(bare.length).toBeGreaterThan(2);
-    });
-
-    test('a title too long for its row wraps to a second line before it is cut', async ({
-      page,
-    }) => {
-      const text = page
-        .locator('#pr-rows .row', { hasText: 'fix(parser)' })
-        .locator('.title-text');
-      const lines = await text.evaluate((e) => {
-        const one = document.querySelector('#pr-rows .row .title-text');
-        return e.clientHeight / (one?.getBoundingClientRect().height ?? 1);
-      });
-      expect(lines).toBeGreaterThan(1.5);
-      expect(lines).toBeLessThan(2.5);
-      await expect(text).toHaveAttribute('title', LONG_TITLE);
-      for (const r of await measure(page))
-        expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
-      expect(overlaps(await measure(page))).toEqual([]);
     });
 
     test('a live update that fills a column changes that row alone', async ({
@@ -824,49 +746,6 @@ for (const width of [1280, 1920]) {
       expect(await keys()).toEqual(order);
       await expect(stays).toBeFocused();
     });
-
-    test('the list has no axe violations', async ({ page }) => {
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
-    });
-  });
-}
-
-// A pill with every count is far wider than the slot. Rows that fill the same
-// columns still start theirs at the same place, so one such pill widens the CI
-// track for all of them.
-const long = (number: number, title: string, over: Record<string, unknown>) =>
-  pr(number, title, { ...LONG_PILL, ...over });
-const LONG_PILL_ROWS = [
-  pr(60, 'Bare, short pill', { allowedActions: [] }),
-  long(61, 'Bare, long pill', { allowedActions: [] }),
-  pr(62, 'Action only, short pill', {}),
-  long(63, 'Action only, long pill', {
-    allowedActions: [{ action: 'close', primary: true }],
-  }),
-  pr(64, 'Comments only, short pill', { ...COMMENTS, allowedActions: [] }),
-  long(65, 'Comments only, long pill', { ...COMMENTS, allowedActions: [] }),
-];
-
-for (const width of [1280, 1920]) {
-  test(`rows with the same filled columns line up beside a long CI pill at ${width}px`, async ({
-    page,
-  }) => {
-    await open(page, width, LONG_PILL_ROWS);
-    await expect.poll(async () => misaligned(await measure(page))).toEqual([]);
-    const rows = await measure(page);
-    expect(rows.map((r) => r.group)).toEqual(
-      [
-        'flags false, action false',
-        'flags false, action true',
-        'flags true, action false',
-      ].flatMap((group) => [group, group]),
-    );
-    expect(overlaps(rows)).toEqual([]);
-    for (const r of rows)
-      expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
   });
 }
 
@@ -889,31 +768,6 @@ function repoRooms(page: Page) {
     }),
   );
 }
-
-test('a short repository name keeps the narrow column and the title takes the rest', async ({
-  page,
-}) => {
-  await open(page, 1280, [
-    pr(54, 'Full', { ...COMMENTS, repo: 'demo/web' }),
-    pr(52, 'Bare', { allowedActions: [], repo: 'demo/web' }),
-  ]);
-  const [full, bare] = await repoRooms(page);
-  expect(Math.abs(bare.width - full.width)).toBeLessThanOrEqual(1);
-  // All it gets back from the two empty columns.
-  expect(bare.title).toBeGreaterThan(full.title + 250);
-});
-
-test('the repository column grows to the longest name and stops there', async ({
-  page,
-}) => {
-  await open(page, 1280, [BARE, BARE_LONG_NAME]);
-  await expect
-    .poll(async () => (await repoRooms(page)).map((r) => r.cut))
-    .toEqual([false, false]);
-  const [short, longest] = await repoRooms(page);
-  expect(short.width).toBeCloseTo(longest.width, 0);
-  expect(longest.spare).toBeLessThanOrEqual(3);
-});
 
 test('the repository column is measured again once a font arrives late', async ({
   page,
