@@ -8,7 +8,9 @@ import { test } from './server-fixture';
 //
 // The Created and Updated columns on the Issues and Pull requests lists sat in
 // tracks sized in px while their text follows the root font size, so at 200%
-// the two columns' text ran into each other at 1280px.
+// the two columns' text ran into each other at 1280px. They are one Activity
+// cell now, in one track sized by the root font size, and this keeps its text
+// inside it.
 
 const ago = (seconds: number) =>
   new Date(Date.now() - seconds * 1000).toISOString();
@@ -72,8 +74,6 @@ async function routeDashboard(page: Page) {
   );
 }
 
-type Rect = { left: number; right: number; top: number; bottom: number };
-
 // The painted extent of a cell: its box and everything its text draws, so text
 // spilling out of a too-narrow track counts.
 async function extents(page: Page, rows: string) {
@@ -96,19 +96,19 @@ async function extents(page: Page, rows: string) {
       }
       return { left, right, top, bottom };
     };
+    const box = (
+      row.querySelector('.activity') as HTMLElement
+    ).getBoundingClientRect();
+    const title = (
+      row.querySelector('.title-cell') as HTMLElement
+    ).getBoundingClientRect();
     return {
-      created: extent('.created'),
-      updated: extent('.updated'),
-      boxes: ['.created', '.updated'].map((c) => {
-        const r = (row.querySelector(c) as HTMLElement).getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width };
-      }),
+      activity: extent('.activity'),
+      box: { left: box.left, right: box.right, width: box.width },
+      title: { left: title.left, right: title.right },
     };
   }, rows);
 }
-
-const intersects = (a: Rect, b: Rect) =>
-  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 // The computed grid-template-columns on main, per viewport width, at 100%.
 // The 1280 values are asserted exactly. Below that the last track is `auto`
@@ -118,12 +118,12 @@ const TRACKS_100: Record<string, Record<string, string>> = {
   '#issue-rows': {
     '320': '218px 16px',
     '390': '288px 16px',
-    '1280': '280px 560px 96px 82px 82px 22px',
+    '1280': '280px 674px 170px 22px',
   },
   '#pr-rows': {
     '320': '218px 16px',
     '390': '288px 16px',
-    '1280': '186px 220px 96px 82px 82px 160px 112px 144px 40px',
+    '1280': '186px 334px 170px 160px 112px 144px 40px',
   },
 };
 
@@ -151,7 +151,7 @@ async function open(
 }
 
 for (const [name, path, rows] of LISTS) {
-  test(`${name}: Created and Updated stay apart at 200% and 1280px`, async ({
+  test(`${name}: the Activity cell's text stays in its track at 200% and 1280px`, async ({
     page,
   }) => {
     await open(page, path, rows, 200);
@@ -159,13 +159,12 @@ for (const [name, path, rows] of LISTS) {
       .poll(async () => {
         const e = await extents(page, rows);
         // The text spilling out of its track is what made the columns touch
-        // (right edge == left edge), so a gap has to be left, not just no
-        // overlap.
+        // (right edge == left edge), so the text must end inside the track
+        // and the title must end before it starts.
         return (
-          intersects(e.created, e.updated) ||
-          e.created.right > e.boxes[0].right + 0.5 ||
-          e.updated.right > e.boxes[1].right + 0.5 ||
-          e.updated.left - e.created.right < 4
+          e.activity.right > e.box.right + 0.5 ||
+          e.activity.left < e.box.left - 0.5 ||
+          e.title.right > e.box.left + 0.5
         );
       })
       .toBe(false);
@@ -178,8 +177,7 @@ for (const [name, path, rows] of LISTS) {
     page,
   }) => {
     await open(page, path, rows, 400);
-    await expect(page.locator(`${rows} > .row .created`).first()).toBeHidden();
-    await expect(page.locator(`${rows} > .row .updated`).first()).toBeHidden();
+    await expect(page.locator(`${rows} > .row .activity`).first()).toBeHidden();
   });
 
   for (const [percent, width] of [
@@ -224,7 +222,7 @@ for (const [name, path, rows] of LISTS) {
   }
 
   // The compact layout has to win the cascade, not just hide the cells: the
-  // created and updated tracks must be gone too, or the title stays narrow.
+  // Activity track must be gone too, or the title stays narrow.
   test(`${name}: at 400% the grid uses the compact tracks`, async ({
     page,
   }) => {

@@ -891,18 +891,16 @@ section.board {
      squeezes the title. Drop the
      author, created and updated columns across that range so the 1fr
      title and the status cell stay on screen.
-     #3829: the created and updated tracks grow with the root font size
-     (max(82px, 3.1rem) is 82px up to a 26px root and about the width of the
-     uppercase label above that), because their text follows it and at 200% a
-     fixed 82px track let "Created" run into "Updated". They grow by the width
-     the label needs and no more, so the title keeps most of what it had. The
+     The Activity cell (the author and one dated line) is one track, 170px
+     (#5868). #3829: it grows with the root font size (max(170px, 8.5rem) is
+     170px up to a 20px root), because its text follows it and a fixed track
+     let the dated line run out of the cell at 200%. It grows by the width
+     the line needs and no more, so the title keeps most of what it had. The
      title track is minmax(0, 1fr) so a long title cannot widen the row. When
      the list is too narrow for the tracks (see the @container rule below) the
      compact layout takes over. */
-  grid-template-columns:
-    280px minmax(0, 1fr) 96px var(--dt) var(--dt)
-    280px 22px;
-  --dt: max(82px, 3.1rem);
+  grid-template-columns: 280px minmax(0, 1fr) var(--act) 280px 22px;
+  --act: max(170px, 8.5rem);
   gap: 12px;
   align-items: center;
   padding: 12px 18px;
@@ -921,10 +919,7 @@ section.board {
   }
   /* minmax(0, 1fr) lets the title column be as wide as it is, and .label-chip
      wraps a long name inside it (#3261, #3396). */
-  .row .author,
-  .row .author.has-avatar,
-  .row .created,
-  .row .updated {
+  .row .activity {
     display: none;
   }
   .row .status-cell,
@@ -960,7 +955,7 @@ section.board {
    The phone layout (width <= 760px) is its own stacked grid and is left alone. */
 @media (width > 760px) {
   .row.issue-row {
-    grid-template-columns: 280px minmax(0, 1fr) 96px var(--dt) var(--dt) 22px;
+    grid-template-columns: 280px minmax(0, 1fr) var(--act) 22px;
   }
   .row.issue-row .empty-cell {
     display: none;
@@ -992,10 +987,7 @@ section.board {
     .row.issue-row {
       grid-template-columns: 240px minmax(0, 1fr) 22px;
     }
-    .row .author,
-    .row .author.has-avatar,
-    .row .created,
-    .row .updated {
+    .row .activity {
       display: none;
     }
     .row .status-cell,
@@ -1027,10 +1019,7 @@ section.board {
     .row:not(.issue-row) {
       grid-template-columns: 240px minmax(0, 1fr) 280px 22px;
     }
-    .row:not(.issue-row) .author,
-    .row:not(.issue-row) .author.has-avatar,
-    .row:not(.issue-row) .created,
-    .row:not(.issue-row) .updated {
+    .row:not(.issue-row) .activity {
       display: none;
     }
     .row:not(.issue-row) .status-cell,
@@ -1141,30 +1130,28 @@ section.board {
 @media (width > 760px) {
   @container (min-width: max(1191px, 74.5rem)) {
     #pr-rows {
-      --dt: max(82px, 3.1rem);
+      --act: max(170px, 8.5rem);
       display: grid;
       /* The outer tracks include the row's 18px padding: a 168px repo column
          (#4596), which grows with the list (--repo-free, #470), and the
-         22px arrow. The three status tracks are the 10.25rem,
+         22px arrow. The Activity cell (--act) is one track, where the author and
+         the two dates had three. The three status tracks are the 10.25rem,
          7.5rem and 9.25rem slots less their share of the 12px gap, which the
          status cell narrows to 4px. Each grows only for content that does not
          fit it: the CI track to a long pill, as far as the title can keep
          200px (#4541, #4795), after which the pill wraps. The action track is
          as wide as its row's buttons on one line, and where that would take
          the title under 200px the buttons wrap instead of spilling over the
-         arrow. The title's floor is the list less 1008px, so on lists of
-         1191px to 1207px it is 183px to 199px, and 56px less in a list with a
-         stack (#5137). */
+         arrow. The title's floor is the list less 894px, so on a list of 1191px
+         it is 297px, and 56px less in a list with a stack (#5137). */
       grid-template-columns:
         calc(
           max(168px, min(var(--repo-free), var(--repo-cap))) +
           var(--repo-indent, 0px) +
           18px
         )
-        minmax(min(200px, calc(100% - 1008px - var(--repo-indent, 0px))), 1fr)
-        96px
-        var(--dt)
-        var(--dt)
+        minmax(min(200px, calc(100% - 894px - var(--repo-indent, 0px))), 1fr)
+        var(--act)
         minmax(calc(10.25rem - 4px), max-content)
         minmax(calc(7.5rem - 8px), min-content)
         fit-content(13.5rem)
@@ -1193,14 +1180,14 @@ section.board {
     }
     #pr-rows .row > .row-meta > .status-cell,
     #pr-rows .row > .row-meta > .empty-cell {
-      grid-column: 6 / 9;
+      grid-column: 4 / 7;
     }
     /* #470: an issue row's repo column starts at 280px and grows by the same
        rule as a pull request's. */
     .row.issue-row {
       grid-template-columns:
-        max(280px, min(var(--repo-free), var(--repo-cap))) minmax(0, 1fr) 96px
-        var(--dt) var(--dt) 22px;
+        max(280px, min(var(--repo-free), var(--repo-cap))) minmax(0, 1fr)
+        var(--act) 22px;
     }
     .row:not(.issue-row) .status-cell {
       display: grid;
@@ -1430,7 +1417,7 @@ section.board {
         calc(var(--own-repo-floor) - var(--own-indent)),
         calc(var(--own-repo-full) - var(--own-indent))
       );
-      --own-title: minmax(min(200px, calc(100% - 700px)), 1fr);
+      --own-title: minmax(min(200px, calc(100% - 586px)), 1fr);
       & > .go {
         grid-column: -2 / -1;
       }
@@ -1441,18 +1428,20 @@ section.board {
         }
         &:not(:has(> .row-meta > .status-cell > .status-flags)) {
           grid-template-columns:
-            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-            10.25rem 22px;
+            var(--own-repo) var(--own-title) var(--act)
+            10.25rem
+            22px;
           .status-cell {
-            grid-column: 6 / 7;
+            grid-column: 4 / 5;
           }
         }
         &:has(> .row-meta > .status-cell > .status-flags) {
           grid-template-columns:
-            var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-            calc(10.25rem - 4px) calc(7.5rem - 4px) 22px;
+            var(--own-repo) var(--own-title) var(--act)
+            calc(10.25rem - 4px)
+            calc(7.5rem - 4px) 22px;
           .status-cell {
-            grid-column: 6 / 8;
+            grid-column: 4 / 6;
           }
         }
       }
@@ -1460,10 +1449,11 @@ section.board {
           :has(> .row-meta > .status-cell > .status-flags)
         ) {
         grid-template-columns:
-          var(--own-repo) var(--own-title) 96px var(--dt) var(--dt)
-          calc(10.25rem - 4px) 13.5rem 22px;
+          var(--own-repo) var(--own-title) var(--act)
+          calc(10.25rem - 4px)
+          13.5rem 22px;
         .status-cell {
-          grid-column: 6 / 8;
+          grid-column: 4 / 6;
         }
         .status-cell > .row-action-bar {
           grid-column: 2;

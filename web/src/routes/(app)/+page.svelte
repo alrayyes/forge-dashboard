@@ -41,6 +41,7 @@
     scopeToPolling,
   } from "#lib/polling-only.js";
   import StatusPills from "#lib/StatusPills.svelte";
+  import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
@@ -550,13 +551,40 @@
       ? `No run was found for this branch. Last commit ${last}.`
       : "No run was found for this branch.";
   }
-  function whenText(b: MainBranch): string {
+  // The branch's one dated line, worded like a row's Activity cell: the word,
+  // the age in a <time>, and a tip with the exact times. A running branch is
+  // dated by its commit, a finished one by when the run finished. Null where
+  // there is no time to show.
+  function whenLine(b: MainBranch) {
+    const committed = b.commit?.committedAt ?? null;
+    const exact = (label: string, iso: string | null) =>
+      iso ? [`${label} ${formatTime(iso)}`] : [];
+    const tip = [
+      ...exact("Committed", committed),
+      ...exact("Finished", b.status === "running" ? null : b.finishedAt),
+    ].join("\n");
     if (b.status === "running") {
-      const since = ago(b.commit?.committedAt ?? null);
-      return since ? `Running, commit made ${since}` : "Running";
+      const since = ago(committed);
+      return since && committed
+        ? {
+            word: "Running, commit made",
+            iso: committed,
+            age: since,
+            tip,
+            after: "",
+          }
+        : null;
     }
     const took = duration(b.durationSeconds);
-    return took ? `${ago(b.finishedAt)} (ran ${took})` : ago(b.finishedAt);
+    return b.finishedAt && ago(b.finishedAt)
+      ? {
+          word: "finished",
+          iso: b.finishedAt,
+          age: ago(b.finishedAt),
+          tip,
+          after: took ? ` (ran ${took})` : "",
+        }
+      : null;
   }
 
   // Read again when the first refresh finishes, instead of showing the empty
@@ -1387,7 +1415,12 @@
                 {#if b.status === "none"}
                   <p class="mb-none">{noRunText(b)}</p>
                 {:else}
-                  <p class="mb-when">{whenText(b)}</p>
+                  {@const line = whenLine(b)}
+                  <p class="mb-when">
+                    {#if line}<ActivityDate
+                        {...line}
+                      />{:else if b.status === "running"}Running{/if}
+                  </p>
                 {/if}
               </div>
             </li>
