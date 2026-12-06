@@ -295,3 +295,13 @@ func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonC
 
 	return a.comparisons.counts[comparisonKey{forge, kind}]
 }
+
+// trusted says whether the record so far proves forge's facts of kind reliable:
+// trustedAgreements reads agreed and none differed since the process started.
+func (l *comparisonLog) trusted(forge Forge, kind FactKind) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.counts[comparisonKey{forge, kind}]
+
+	return n.Agreed >= trustedAgreements && n.Differed == 0
+}

@@ -316,6 +316,12 @@ is running is not lost; it causes exactly one more refresh when the running one
 finishes. A delivery with no repository (the "ping") falls back to a full
 refresh straight away.
 
+A push to a pull request's head branch also draws that pull request's CI pill
+with the quiet "being rechecked" cue until the fetch lands, once the dashboard
+has seen twenty pushes from that forge agree with what a later read said and
+none disagree. Until then a push shows nothing. A push to a base branch never
+does.
+
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows
