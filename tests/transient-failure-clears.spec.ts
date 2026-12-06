@@ -254,7 +254,7 @@ test.describe('a network failure line clears itself (#1206)', () => {
     await expect(toast).toHaveCount(1);
   });
 
-  test('the failure is said once, nothing is said when it clears, and Activity keeps it', async ({
+  test('the failure is said once, nothing is said when it clears, and the error toast stays', async ({
     page,
   }) => {
     await setup(page);

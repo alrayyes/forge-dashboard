@@ -310,7 +310,7 @@ export function mountFeedbackUI(
 
   // A failure or a timeout is a line below the row. A wait is a chip, and a
   // successful finish has nothing left to say on the row: it shows up as a
-  // toast and in Activity.
+  // toast.
   function inlineEntries(key: string): ActivityEntry[] {
     return store
       .entriesFor(key)

@@ -612,6 +612,19 @@ test.describe('inline feedback and toasts', () => {
     await expect(toasts(page)).toHaveCount(0);
   });
 
+  test('dismissing a toast that has focus hands focus to Refresh', async ({
+    page,
+  }) => {
+    await setup(page, [makePR(1)]);
+    await updateBranch(rowFor(page, 1));
+    const toast = toasts(page).first();
+    const close = toast.getByRole('button', { name: /^Dismiss/ });
+    await close.focus();
+    await close.press('Enter');
+    await expect(toasts(page)).toHaveCount(0);
+    await expect(page.locator('#force-refresh-button')).toBeFocused();
+  });
+
   test('holding a toast mid-drag pauses its timer, and letting go resumes it', async ({
     page,
   }) => {
