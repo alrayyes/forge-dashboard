@@ -1232,15 +1232,6 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.mu.Lock()
 	previous := a.snap
 	a.openReads.end(seq, "")
-	// A snapshot is never dated before one already published. A scoped refresh
-	// or a MarkSettled that landed while this read was computing stamped its own
-	// snapshot later than at, and a stream drops a snapshot older than the
-	// newest it has sent, so this one would be lost to every open stream.
-	// Every other writer stamps under mu, so taking the later time here keeps
-	// the stamps in the order the snapshots are swapped in.
-	if latest := a.snap.GeneratedAt; latest.After(at) {
-		at = latest
-	}
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
 	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
 	a.applyBotRequests(eff.asRead, seq, eff.covers)
