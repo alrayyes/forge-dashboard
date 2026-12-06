@@ -34,6 +34,8 @@ type RepoRef struct {
 	URL string
 	// LogoURL — see Repo.LogoURL.
 	LogoURL string
+	// Visibility — see Repo.Visibility.
+	Visibility Visibility
 	// CanManageWebhooks — see Repo.CanManageWebhooks.
 	CanManageWebhooks bool
 	// WebhookLockedByConnection — see Repo.WebhookLockedByConnection.
@@ -118,6 +120,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			FullName:          repo.FullName,
 			URL:               repo.URL,
 			LogoURL:           repo.LogoURL,
+			Visibility:        repo.Visibility,
 			HasWebhook:        results[i].hasWebhook,
 			CanManageWebhooks: repo.CanManageWebhooks,
 
