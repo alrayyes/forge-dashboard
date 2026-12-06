@@ -433,6 +433,17 @@ export function armedRowChip(chip: Chip): Chip {
   return { ...chip, label, detail: '', tooltip: armedTooltip(chip) };
 }
 
+// Whether the row still draws an armed auto-merge's chip (#5886). The pressed
+// Auto-merge toggle already says "on", and the CI pill says what it waits
+// for, so a plain wait draws nothing: its words are the toggle's tooltip and
+// the pop-up. What the toggle cannot show stays: a stopped auto-merge needs a
+// person, a merge under way is no wait, and the chip that is also the Update
+// branch button (`swaps`) is the row's only way to that action until it has a
+// slot of its own.
+export function armedChipOnRow(chip: Chip, swaps: boolean): boolean {
+  return swaps || armedRowChip(chip).label !== ARMED_WORD;
+}
+
 // A stopped auto-merge's sentence opens with the label itself, so it is not
 // led by it a second time.
 function armedTooltip(chip: Chip): string {
@@ -528,6 +539,13 @@ export function mergeWaitChip(
           : "Updating from the latest CI results. Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
       );
   }
+}
+
+// Whether the row draws a chip for this wait (#5886). The CI pill already says
+// Running or Queued, so "Waiting for CI" is not said a second time. The other
+// waits are about the forge, which no pill shows.
+export function mergeWaitOnRow(wait: MergeWait): boolean {
+  return wait !== 'ci';
 }
 
 // "a", "a and b", "a, b and c": the names the server sent, in its order.

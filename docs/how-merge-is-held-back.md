@@ -47,18 +47,18 @@ row says only that.
 ## Armed pull requests
 
 Auto-merge asks the forge to merge a pull request once it can. An armed row
-shows a wait chip for its state, and a pressed Auto-merge toggle where a Merge
-button would be. That is the only button in its action column: Merge, Update
-branch and the rest are in the details pop-up. A waiting chip on a branch behind
-its base can itself be the Update branch button. The server reports one of two
-states, `waiting` or `stopped`, and a message that says why.
+shows a pressed Auto-merge toggle where a Merge button would be, with a chip
+only where it is merging or has stopped. That is the only button in its action
+column: Merge, Update branch and the rest are in the details pop-up. A chip on
+a branch behind its base can itself be the Update branch button. The server
+reports one of two states, `waiting` or `stopped`, and a message that says why.
 
 - **Waiting.** Something short of the forge's go-ahead is missing: checks are
   running, no check has reported yet, the only run was cancelled, the branch
   must be updated, the draft isn't ready, the parent hasn't merged, workflow
   runs need approval, the forge is rate limited, or the forge hasn't said it
-  can merge. The chip names it. When that clears, auto-merge carries on without
-  you.
+  can merge. The toggle's tooltip and the pop-up name it. When that clears,
+  auto-merge carries on without you.
 - **Stopped.** A check failed, there is a merge conflict, or the forge refused
   the merge, for example over a permission. The message reads "Auto-merge
   stopped:" and the cause. Auto-merge stays armed. After a failed check or a

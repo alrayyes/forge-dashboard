@@ -118,19 +118,24 @@ The row shows `status` in one place: a block with an icon and words ahead of its
 actions, and a locked Merge is described by it, so the reason is read without
 hovering. A pull request with no status has no block.
 
-A wait that passes by itself, CI running, Forgejo checking for conflicts or a
-merge status the forge hasn't reported yet, is said once, as the same one-line
-chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts".
+A wait on CI running is said once, by the CI pill (Running or Queued). The row
+draws no "Waiting for CI" chip or text, and the `Auto-merge` toggle is its only
+button. A wait the pill doesn't show, Forgejo checking for conflicts, a merge
+status the forge hasn't reported yet or CI results being refreshed, is said once
+as a one-line chip: "Checking for conflicts", say.
 The chip reports status only. Where the server offers auto-merge (it does while
 CI runs), the `Auto-merge` toggle is the row's action, in the column Merge
 sits in. It is one button with one name, whether auto-merge is off or on: off, it
 is a plain button with `aria-pressed="false"`; on, it shows a check and a teal
 tint, with `aria-pressed="true"`, and pressing it cancels. Focus stays on the
 same button when you turn it on; turning it off hands focus to the `Cancelling`
-chip (below). Armed, the chip holds one short word,
-`Auto-merge on`, `Merging` or `Stopped`. What the pull request waits for is in
-the chip's tooltip and in the pop-up. There is no locked Merge and no dashed
-placeholder. Where an armed chip is waiting on CI and Update branch is offered,
+chip (below). An armed wait draws no chip: the pressed toggle says it is on,
+and what the pull request waits for is the toggle's tooltip, which is its
+accessible description, and the pop-up. A chip stays for what the toggle can't
+show: `Merging` (a merge under way) and `Stopped` (it needs a person). There is
+no locked Merge and no dashed placeholder. Where an armed pull request is
+waiting on CI and Update branch is offered, the chip stays too, since it is the
+row's only way to that action until Update branch has a slot of its own, and
 the two share the chip's
 one slot: its label is the Update branch button. It reads "Auto-merge on" and
 swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
@@ -346,9 +351,9 @@ something set on the pull request that holds until someone changes it:
 `Auto-merge` on, `Draft`, `Bot` (a Dependabot or Renovate pull request),
 `Out of date` and the automatic branch update. The Bots page leaves `Bot` out
 of its rows, since every row there is a bot's; the details pop-up still shows
-it. An armed row has no `Auto-merge` chip either: its wait chip already says it
-is armed, and a second chip under the title would make the row taller than a
-normal one. The pop-up keeps the chip.
+it. An armed row has no `Auto-merge` chip either: its pressed toggle already
+says it is armed, and a second chip under the title would make the row taller
+than a normal one. The pop-up keeps the chip.
 Attributes are quiet outlined chips with a small icon and no fill or motion,
 in a cluster under the title, with the labels, never inside the CI slot.
 `Out of date` is the one exception: it is drawn for every pull request that is
@@ -840,8 +845,9 @@ When GitHub's answer isn't known, the action shows as usual.
 
 On Forgejo this app does the merge itself. "Enable auto-merge" stores your
 intent for that pull request and sends nothing to Forgejo. The pull request
-then shows a waiting chip (below), the pressed `Auto-merge` toggle, and the
-details pop-up shows "Auto-merge on" and "Managed by Forge Dashboard". The note
+then shows the pressed `Auto-merge` toggle (and a chip where it merges or
+stops, below), and the details pop-up shows "Auto-merge on" and "Managed by Forge
+Dashboard". The note
 follows the server's `autoMergeHeldBy` field: a merge scheduled on Forgejo
 itself reads "Scheduled on Forgejo" (the forge's label, so another forge says
 its own name), and when the server doesn't say who holds it the chip has no
@@ -850,8 +856,9 @@ armed pull request once its checks have passed and Forgejo says it can merge,
 with the repo's own merge method, the same as Merge. A pull request you didn't
 arm is never merged. Checks that fail, conflicts, a draft, a stack parent that
 hasn't merged yet or no checks at all keep it waiting, and it merges once that
-clears. The chip's tooltip and the pop-up say which: `Waiting for CI`, `Waiting
-for parent`, `Rate limited` and so on. One that has stopped (a failed check, a
+clears. The toggle's tooltip and the pop-up say which: `Waiting for CI`,
+`Waiting for parent`, `Rate limited` and so on. One that has stopped (a
+failed check, a
 conflict, or a refused merge, including a token without merge permission) is
 the same kind of chip, `Stopped`, with an alert icon and no button of its own.
 From 761px of window width it sits on the status pill's line, and a row stopped
@@ -979,12 +986,12 @@ hover and on keyboard focus (the chip takes focus), and a button shows only
 where one exists. The states: `Rebase requested` and then `Rebasing` for a
 Dependabot or Renovate `rebase`, `Recreate requested` for a Dependabot recreate,
 `Updating branch`, `Merging` and `Closing` while the forge answers, `Arming` and
-`Cancelling` for auto-merge, and `Auto-merge on`, `Merging` or `Stopped` for an
-armed auto-merge on either forge, with the pressed `Auto-merge` toggle in the
-column Merge sits in. The chip holds only that word. What it waits for
+`Cancelling` for auto-merge, and `Merging` or `Stopped` for an armed
+auto-merge on either forge, with the pressed `Auto-merge` toggle in the column
+Merge sits in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`,
 `Waiting for parent`, `Rate limited`, `Waiting for ready`, `Waiting for
-forge`), the line that goes with it and the server's sentence are the chip's
+forge`), the line that goes with it and the server's sentence are the toggle's
 tooltip and a block at the top of the pop-up. The toggle is a secondary button and
 the only one in an armed row's action column; Merge, Update branch, the bot
 rebases, Recreate and Close are in the pop-up, and so are the queue button while

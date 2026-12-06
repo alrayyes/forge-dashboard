@@ -321,8 +321,10 @@
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
+    armedChipOnRow,
     armedDetails,
     armedRowChip,
+    mergeWaitOnRow,
     type Chip,
     joinNames,
     buildWaitChip,
@@ -1441,15 +1443,23 @@
         !isSettled(pr) &&
         chip.action === "disarm" &&
         !!findAction(pr, "cancel_auto_merge");
+      const swap =
+        disarms && chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
+          ? waitSwapOf(pr)
+          : undefined;
+      // The pressed toggle says it, and its tooltip carries the words (#5886).
+      // A row with no toggle to say it keeps the chip.
+      if (
+        !isSettled(pr) &&
+        findAction(pr, "cancel_auto_merge") &&
+        !armedChipOnRow(chip, swap !== undefined)
+      )
+        return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
-        swap:
-          disarms &&
-          chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
-            ? waitSwapOf(pr)
-            : undefined,
+        swap,
       });
     }
 
@@ -1550,7 +1560,8 @@
 
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
       const wait = rowWaitOf(pr);
-      if (!wait) return null;
+      // The CI pill says a wait on CI, so it has no chip (#5886).
+      if (!wait || !mergeWaitOnRow(wait)) return null;
       // The tooltip only names Enable auto-merge where the row draws it.
       return buildWaitChip(
         mergeWaitChip(
@@ -3109,9 +3120,10 @@
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
       const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
-        : (autoMergeWaitChip(pr) ?? queuedWaitChip(pr));
+        : (armedWait ?? queuedWaitChip(pr));
       const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
       const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
@@ -3128,10 +3140,21 @@
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
-      const rowCancel = armed ? rowCancelOffer(pr) : null;
-      // An unarmed wait says its status in the chip and keeps the action out
-      // of it: Enable auto-merge sits in the action column (#5064).
-      const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
+      // An armed wait with no chip of its own says its words on the toggle.
+      const armedChip = armedChipOf(pr);
+      const rowCancel = armed
+        ? rowCancelOffer(
+            pr,
+            !armedWait && !stoppedYields && armedChip
+              ? armedRowChip(armedChip).tooltip
+              : undefined,
+          )
+        : null;
+      // An unarmed wait says its status in the chip, or in the CI pill, and
+      // keeps the action out of it: Enable auto-merge sits in the action
+      // column (#5064).
+      const rowEnable =
+        !heldWait && !armed && rowWaitOf(pr) ? unarmedEnableCell(pr) : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
@@ -4587,6 +4610,13 @@
               return;
             }
           }
+          // The Cancelling chip holds focus in place of the toggle, and goes
+          // when the refusal lands, before the toggle is drawn again: with no
+          // chip of its own on the row (#5886) nothing else catches it, so
+          // the toggle gets it back once drawn.
+          const onChip =
+            document.activeElement instanceof HTMLElement &&
+            document.activeElement.dataset.focusSlot === "cancel-auto-merge";
           renderActionRefusal(
             item,
             err,
@@ -4597,6 +4627,12 @@
             },
             { budget: "graphql" },
           );
+          if (onChip && document.activeElement === document.body)
+            document
+              .querySelector<HTMLElement>(
+                `#pr-rows .row[data-pr-key="${CSS.escape(key)}"] button[data-focus-slot="cancel-auto-merge"]`,
+              )
+              ?.focus({ preventScroll: true });
         });
     }
 
@@ -4639,7 +4675,10 @@
     // The row's auto-merge toggle while it is on, drawn by the row beside the
     // armed chip (#4971). While the cancel runs the "Cancelling" chip stands in
     // for it.
-    function rowCancelOffer(item: PullRequestItem): AutoMergeOffer | null {
+    function rowCancelOffer(
+      item: PullRequestItem,
+      words?: string,
+    ): AutoMergeOffer | null {
       if (!findAction(item, "cancel_auto_merge")) return null;
       if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
         return null;
@@ -4648,7 +4687,7 @@
         busy: false,
         title: forgeHolds(item)
           ? scheduledOnCopy(item.forge).cancelTitle
-          : undefined,
+          : words,
         press: () => doCancelAutoMerge(item),
       };
     }
@@ -5862,6 +5901,10 @@
         10_000,
       );
     }
+    // The rows that waited on CI when the list was last drawn: the pill says
+    // it and the row draws no chip, so the row itself can't tell (#5886).
+    let rowsWaitingOnCi = new Set<string>();
+
     // The key of the row that holds focus and is waiting, or null. Read before
     // the list is drawn again, which can drop focus.
     function rowWaitingUnderFocus(container: HTMLElement): string | null {
@@ -5869,22 +5912,25 @@
       if (!(active instanceof HTMLElement) || !container.contains(active))
         return null;
       const row = active.closest<HTMLElement>(".row");
-      return row?.querySelector(
-        ".merge-wait, .wait-chip:not([data-state=stopped])",
-      )
-        ? (row.dataset.prKey ?? null)
+      const key = row?.dataset.prKey ?? null;
+      return row && key && (rowHasWaitChip(row) || rowsWaitingOnCi.has(key))
+        ? key
         : null;
+    }
+
+    function rowHasWaitChip(row: HTMLElement): boolean {
+      return !!row.querySelector(
+        ".merge-wait, .wait-chip:not([data-state=stopped])",
+      );
     }
 
     function announceIfUnlocked(container: HTMLElement, key: string) {
       const row = Array.from(
         container.querySelectorAll<HTMLElement>(".row"),
       ).find((r) => r.dataset.prKey === key);
-      if (
-        !row ||
-        row.querySelector(".merge-wait, .wait-chip:not([data-state=stopped])")
-      )
-        return;
+      if (!row || rowHasWaitChip(row)) return;
+      const pr = dashboard.pulls.find((p) => prKey(p) === key);
+      if (pr && rowWaitOf(pr)) return;
       if (row.querySelector('button[id^="merge-arm-"]'))
         announceText(MERGE_AVAILABLE);
     }
@@ -8718,6 +8764,10 @@
         }
 
         if (unlockWatch) announceIfUnlocked(container, unlockWatch);
+        if (isPR)
+          rowsWaitingOnCi = new Set(
+            dashboard.pulls.filter((p) => rowWaitOf(p)).map(prKey),
+          );
         if (isPR) renderEarlierData();
 
         const emptyEl = document.getElementById(emptyId);
