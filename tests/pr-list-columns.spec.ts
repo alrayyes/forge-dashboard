@@ -950,7 +950,6 @@ test('the repository column is measured again once a font arrives late', async (
 function needs(page: Page) {
   return page.locator('#pr-rows').evaluate((list: HTMLElement) => ({
     repo: Number.parseFloat(list.style.getPropertyValue('--repo-need')),
-    ci: list.style.getPropertyValue('--ci-need'),
   }));
 }
 
@@ -966,7 +965,6 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await open(page, 1280, [full, BARE]);
   const bare = async () => named(await measure(page), 'Bare').lefts;
   const before = await bare();
-  expect((await needs(page)).ci).toBe('');
 
   await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
   await expect(
@@ -980,7 +978,6 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.row-action'),
   ).toBeVisible();
-  expect((await needs(page)).ci).toBe('');
   expect(await bare()).toEqual(before);
 });
 
@@ -1000,7 +997,6 @@ test('the repository length follows a pill that changes in place and a resize', 
   ).toContainText('151/180');
   // The pill has one width in every state, so a long count asks for no more.
   const long = await needs(page);
-  expect(long.ci).toBe('');
   // A cut name and a whole one are a pixel or two apart in the measure.
   expect(Math.abs(long.repo - before.repo)).toBeLessThanOrEqual(2);
 

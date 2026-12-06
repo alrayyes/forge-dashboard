@@ -661,25 +661,27 @@ for (const [width, height] of [
     // judges the button's own ink (#06181a) against the forced black. The
     // check below asserts the colors the browser really uses instead.
     const merge = '#dlg-merge-arm-github-alrayyes-forge-dashboard-42';
-    const misread = forced.violations.filter(
-      (v) =>
-        v.id === 'color-contrast' &&
-        v.nodes.length === 1 &&
-        v.nodes[0].target.join(' ') === merge,
+    const isMerge = (n: { target: unknown[] }) => n.target.join(' ') === merge;
+    // Which bucket axe files that misread under depends on the page layout
+    // behind the dialog, not on the button. Its overlap heuristic can't tell
+    // what covers the button (nothing does) and, depending on how the header
+    // wraps, files the same finding under `violations` or under `incomplete`
+    // ("overlapped by another element"). So accept it from either bucket,
+    // once; any other violation still fails below.
+    const misread = [...forced.violations, ...forced.incomplete].filter(
+      (v) => v.id === 'color-contrast' && v.nodes.some(isMerge),
     );
-    // At 360px the status pill and the filer no longer share a line, the
-    // header grows, and axe can't tell what overlaps the button (the button
-    // is not covered): it files the same misread under `incomplete`
-    // ("overlapped by another element") instead of `violations`. Each width
-    // has its one bucket; any other finding still fails below.
-    const undecided = forced.incomplete.filter(
-      (v) =>
-        v.id === 'color-contrast' &&
-        v.nodes.some((n) => n.target.join(' ') === merge),
-    );
-    expect(misread).toHaveLength(width === 360 ? 0 : 1);
-    expect(undecided).toHaveLength(width === 360 ? 1 : 0);
-    expect(forced.violations.filter((v) => !misread.includes(v))).toEqual([]);
+    expect(misread).toHaveLength(1);
+    expect(
+      forced.violations.filter(
+        (v) =>
+          !(
+            v.id === 'color-contrast' &&
+            v.nodes.length === 1 &&
+            isMerge(v.nodes[0])
+          ),
+      ),
+    ).toEqual([]);
     await expect
       .poll(async () => {
         const painted = await page.locator(merge).evaluate((el) => {
