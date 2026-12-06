@@ -1,22 +1,20 @@
 // Draws feedback.ts's state: the inline status line on a row, the
-// bottom-right toast stack, the Activity control and panel, and the one
-// polite live region that speaks each event once (#714).
+// bottom-right toast stack, and the one polite live region that speaks each
+// event once (#714).
 //
 // WCAG 4.1.3 Status Messages: a message the user didn't ask to move focus
 // to is announced through a role, not by stealing focus. Only
-// #feedback-live is live; toasts and the panel are plain markup so a
+// #feedback-live is live; toasts are plain markup so a
 // message isn't read twice. WCAG 2.2.1 Timing Adjustable: nothing that
 // needs action (an error, a timeout) auto-dismisses, and a success toast
 // pauses while hovered or focused.
 
 import { copyButton } from './copy-details';
-import {
-  type ActivityEntry,
-  type BotRequest,
-  type FeedbackStore,
-  isFinished,
-  PHASE_LABELS,
-  type Toast,
+import type {
+  ActivityEntry,
+  BotRequest,
+  FeedbackStore,
+  Toast,
 } from './feedback';
 import { swipeDismisses } from './swipe';
 import {
@@ -90,28 +88,12 @@ type ToastTimer = {
   dragging?: boolean;
 };
 
-// The Activity control only shows when it has something to list: a recent or
-// in-flight action, or one queued for a rate limit reset (#3684).
-export function activityControlVisible(
-  entryCount: number,
-  queuedCount: number,
-): boolean {
-  return entryCount > 0 || queuedCount > 0;
-}
-
 export function mountFeedbackUI(
   store: FeedbackStore,
   options: FeedbackUIOptions,
 ) {
   const live = document.getElementById('feedback-live');
   const toastList = document.getElementById('feedback-toasts');
-  const toggle = document.getElementById(
-    'activity-toggle',
-  ) as HTMLButtonElement | null;
-  const panel = document.getElementById('activity-panel');
-  const panelList = panel?.querySelector<HTMLElement>('.activity-list');
-  const clearButton =
-    panel?.querySelector<HTMLButtonElement>('.activity-clear');
 
   // ---- Show row ----
   function rowElement(key: string): HTMLElement | null {
@@ -328,7 +310,7 @@ export function mountFeedbackUI(
 
   // A failure or a timeout is a line below the row. A wait is a chip, and a
   // successful finish has nothing left to say on the row: it shows up as a
-  // toast and in Activity.
+  // toast.
   function inlineEntries(key: string): ActivityEntry[] {
     return store
       .entriesFor(key)
@@ -770,8 +752,9 @@ export function mountFeedbackUI(
     for (const [id, el] of Array.from(toastNodes)) {
       if (keep.has(id)) continue;
       // Focus on a dismissed toast would fall to <body>; hand it to the
-      // next sensible place, the Activity control.
-      if (el.contains(document.activeElement)) toggle?.focus();
+      // next sensible place, the Refresh button.
+      if (el.contains(document.activeElement))
+        document.getElementById('force-refresh-button')?.focus();
       el.remove();
       toastNodes.delete(id);
       const timer = timers.get(id);
@@ -795,101 +778,8 @@ export function mountFeedbackUI(
     }
   }
 
-  // ---- activity control and panel ----
-  function activityItem(entry: ActivityEntry): HTMLElement {
-    const item = node('li', 'activity-item');
-    item.dataset.phase = entry.phase;
-    const head = node('div', 'activity-item-head');
-    head.appendChild(node('span', 'activity-ref', refText(entry.ref)));
-    head.appendChild(node('span', 'activity-phase', PHASE_LABELS[entry.phase]));
-    item.appendChild(head);
-    const body = node(
-      'p',
-      'activity-message',
-      `${entry.label}: ${entry.message}`,
-    );
-    if (entry.phase === 'queued') {
-      body.appendChild(document.createTextNode(' '));
-      body.appendChild(countdownNode());
-    }
-    item.appendChild(body);
-    const show = button('feedback-link', 'Show row');
-    show.addEventListener('click', () => {
-      closePanel(false);
-      showRow(entry.ref);
-    });
-    item.appendChild(show);
-    return item;
-  }
-
-  const bar = toggle?.closest<HTMLElement>('.activity-bar') ?? null;
-  let queuedCount = 0;
-  function syncVisibility(entryCount: number) {
-    if (!bar) return;
-    const show = activityControlVisible(entryCount, queuedCount);
-    if (!show && !bar.hidden && bar.contains(document.activeElement)) {
-      // A control that vanishes under focus would drop it to the body.
-      document.getElementById('force-refresh-button')?.focus();
-    }
-    if (!show && panel && !panel.hidden) closePanel(false);
-    bar.hidden = !show;
-  }
-
-  function setQueuedCount(count: number) {
-    queuedCount = count;
-    syncVisibility(store.entries().length);
-  }
-
-  let panelSig = '';
-  function renderPanel() {
-    const entries = store.entries();
-    if (toggle) toggle.textContent = `Activity ${entries.length}`;
-    syncVisibility(entries.length);
-    if (clearButton)
-      clearButton.disabled = !entries.some((e) => isFinished(e.phase));
-    if (!panelList) return;
-    const sig = entries.map((e) => `${e.id}|${e.phase}|${e.message}`).join(';');
-    if (sig === panelSig) return;
-    panelSig = sig;
-    panelList.replaceChildren();
-    if (entries.length === 0) {
-      panelList.appendChild(node('li', 'activity-empty', 'No actions yet.'));
-      return;
-    }
-    for (const entry of entries) panelList.appendChild(activityItem(entry));
-  }
-
-  function openPanel() {
-    if (!panel || !toggle) return;
-    panel.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
-  }
-
-  function closePanel(returnFocus: boolean) {
-    if (!panel || !toggle || panel.hidden) return;
-    panel.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-    if (returnFocus) toggle.focus();
-  }
-
-  toggle?.addEventListener('click', () => {
-    if (panel?.hidden) openPanel();
-    else closePanel(true);
-  });
-  clearButton?.addEventListener('click', () => store.clearFinished());
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && panel && !panel.hidden) closePanel(true);
-  });
-  document.addEventListener('click', (event) => {
-    if (!panel || panel.hidden) return;
-    const target = event.target as Node;
-    if (panel.contains(target) || toggle?.contains(target)) return;
-    closePanel(false);
-  });
-
   function render() {
     renderToasts();
-    renderPanel();
     syncRows();
   }
   store.subscribe(render);
@@ -900,6 +790,5 @@ export function mountFeedbackUI(
     syncRows,
     tick,
     inlineLines: (key: string) => buildInline(key, true),
-    setQueuedCount,
   };
 }

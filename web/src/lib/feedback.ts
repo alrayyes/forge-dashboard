@@ -73,7 +73,7 @@ export type ActivityEntry = {
   // server, or a forge answered 502, 503 or 504. Its row line clears itself
   // (#1206). A refusal that needs a person is not, and stays.
   transient?: boolean;
-  // The row line has cleared itself. The entry stays in Activity.
+  // The row line has cleared itself. The entry stays in the store.
   inlineCleared?: boolean;
   // The raw answer behind a failure, for Copy (#1323).
   details?: FailureDetails;
@@ -133,14 +133,14 @@ export type NoticeInput = {
 };
 
 export const MAX_VISIBLE_TOASTS = 3;
-// Keeps a long session's activity list from growing without bound.
+// Keeps a long session's action history from growing without bound.
 const MAX_ENTRIES = 40;
 
 export function isFinished(phase: FeedbackPhase): boolean {
   return phase === 'done' || phase === 'failed' || phase === 'expired';
 }
 
-export const PHASE_LABELS: Record<FeedbackPhase, string> = {
+const PHASE_LABELS: Record<FeedbackPhase, string> = {
   working: 'In progress',
   queued: 'Queued',
   rebasing: 'Rebasing',
@@ -334,12 +334,12 @@ export function createFeedbackStore(
     },
 
     // One polite sentence for the live region and nothing else: no toast,
-    // no Activity entry (an armed confirm step, say).
+    // no stored entry (an armed confirm step, say).
     announce(message: string) {
       for (const fn of Array.from(announcers)) fn(message);
     },
 
-    // A success toast that isn't tied to a pull request or an Activity
+    // A success toast that isn't tied to a pull request or a stored
     // entry (a rate limit that has reset, say).
     notify(input: NoticeInput) {
       toasts = [
@@ -358,7 +358,7 @@ export function createFeedbackStore(
       emit();
     },
 
-    // The row's failure line goes, the entry stays in Activity, and nothing is
+    // The row's failure line goes, the entry stays in the store, and nothing is
     // announced (#1206).
     clearInline(id: number) {
       const entry = entries.find((e) => e.id === id);
@@ -403,11 +403,6 @@ export function createFeedbackStore(
       const before = toasts.length;
       toasts = toasts.filter((t) => t.id !== id);
       if (toasts.length !== before) emit();
-    },
-
-    clearFinished() {
-      entries = entries.filter((e) => !isFinished(e.phase));
-      emit();
     },
 
     // Newest first.

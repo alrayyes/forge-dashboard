@@ -7,11 +7,10 @@ import { test } from './server-fixture';
 import { settle } from './settle-helper';
 import { setTheme } from './theme-helper';
 
-// A phone held sideways is 390px (or 375px) tall. The header, Activity row,
-// status row and filter bar used to fill that, so no list row showed on the
-// first screen. At a short height the chrome folds up: the Activity control
-// and Refresh join the status row, search and the quick filters share a line,
-// and the sticky Activity bar scrolls away with the rest.
+// A phone held sideways is 390px (or 375px) tall. The header, status row and
+// filter bar used to fill that, so no list row showed on the first screen. At
+// a short height the chrome folds up: search and the quick filters share a
+// line, and the filter bar scrolls away with the rest.
 // https://github.com/alrayyes/forge-dashboard/issues/3406
 //
 // Pull requests and issues stand for every board: Releases and Bots render the
@@ -223,7 +222,7 @@ for (const size of LANDSCAPE) {
 }
 
 // Portrait phones and desktop windows keep the layout they had: the same
-// sticky Activity bar and the same chrome heights, measured at a few sizes.
+// chrome heights, measured at a few sizes.
 // Heights are those of main before #3406.
 const UNCHANGED = [
   { width: 390, height: 844 },
@@ -246,15 +245,11 @@ for (const size of UNCHANGED) {
             document.querySelector(s)?.getBoundingClientRect().height ?? -1,
           );
         return {
-          activityPosition: getComputedStyle(
-            document.querySelector('.activity-bar') as Element,
-          ).position,
           header: h('header'),
           toolbar: h('.dashboard-toolbar'),
           filterBar: h('.filter-bar'),
         };
       });
-    await expect.poll(measure).toMatchObject({ activityPosition: 'sticky' });
     // The bar's height is a fractional sum of wrapped rows rounded to a pixel,
     // and the mock here has one repo, so Group is not drawn (#4680). That
     // can land on either side of the integer, so the bar is checked to a
@@ -273,14 +268,12 @@ for (const size of UNCHANGED) {
 const EXPECTED: Record<
   string,
   {
-    activityPosition: string;
     header: number;
     toolbar: number;
     filterBar: number;
   }
 > = {
   '390x844': {
-    activityPosition: 'sticky',
     header: 84,
     toolbar: 24,
     // The result bar adds one 44px line with Filters, the count and the sort
@@ -290,7 +283,6 @@ const EXPECTED: Record<
   // The header is one row here, not two: Releases and Bots draw 2 passing
   // without a repeated total (#3489), so the nav pills fit beside the brand.
   '820x1180': {
-    activityPosition: 'sticky',
     header: 82,
     toolbar: 24,
     // One row shorter since the page offers no Show drafts when no draft
@@ -300,7 +292,6 @@ const EXPECTED: Record<
     filterBar: 140,
   },
   '1280x800': {
-    activityPosition: 'sticky',
     header: 82,
     toolbar: 24,
     // Two pixels taller: the pills are 32px high (#4611).

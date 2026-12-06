@@ -15,7 +15,7 @@ import { dismissToasts } from './toast-helper';
 // answer with "Queued…" the instant they're clicked and hold that state
 // until the next refresh (or a failure). The row says so with its waiting
 // chip (#1229), and Update branch's counts down to the next poll; a toast
-// and the Activity panel carry the same events. The top banner is not used.
+// carries the same events. The top banner is not used.
 
 // A negative check's stand-in for a sleep (#1378): one round trip through the
 // route handlers after the click. Nothing guarantees an earlier request is
@@ -421,7 +421,7 @@ for (const s of scenarios) {
         expect(fell).toBeLessThanOrEqual(4);
       });
 
-      test('a toast confirms the request and Activity lists it as queued', async ({
+      test('a toast confirms the request and the row shows it queued', async ({
         page,
       }) => {
         const { row } = await prepare(page);
@@ -430,10 +430,9 @@ for (const s of scenarios) {
         const toast = page.locator('#feedback-toasts .feedback-toast').first();
         await expect(toast).toContainText('alrayyes/forge-dashboard#42');
         await expect(toast).toContainText(s.toast);
-        await page.locator('#activity-toggle').click();
-        const item = page.locator('#activity-panel .activity-item').first();
-        await expect(item).toContainText('Queued');
-        await expect(item).toContainText(s.toast);
+        await expect(chip(page).locator('.wait-chip-label')).toHaveText(
+          s.waiting,
+        );
       });
 
       test('the countdown is outside the live region, so it does not chatter', async ({
@@ -588,7 +587,6 @@ for (const s of scenarios) {
         await expect(chip(page).locator('.wait-chip-label')).toHaveText(
           s.waiting,
         );
-        await page.locator('#activity-toggle').click();
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

@@ -737,35 +737,33 @@ other codes in the spec, `forge_unreachable` is a blocked reason (see above),
 line, and `not_open` is how a queued action that found its pull request gone is
 recorded; none of them comes back as a refused action's answer. A code the page
 doesn't know is shown like `unknown`: the server's sentence, action clickable.
-Update branch is tried a second time on the server first, after a short
-wait, since asking again changes nothing it shouldn't; every other action is
-left for you to retry. A request that gets no answer is not taken as a failure
-straight away. Update branch, Merge, Close, Enable auto-merge and Cancel
-auto-merge read the pull request again first and, when it shows the action ran
-(no longer behind, gone from the board, closed, or with auto-merge on or off),
-settle on that with no error. Rerun failed checks does not: a rerun leaves
-nothing in a snapshot that tells it from a pull request whose checks changed for
-another reason, so a rerun request that gets no answer says so and can be
-retried. The refresh an action asks for once the forge has accepted it never
-reports an error of its own: if that call drops, the action still counts as
-done and the next poll brings the board up to date. Copy holds the status the forge
-answered with
+Update branch is tried a second time on the server first, after a short wait,
+since asking again changes nothing it shouldn't; every other action is left for
+you to retry. A request that gets no answer is not taken as a failure straight
+away. Update branch, Merge, Close, Enable auto-merge and Cancel auto-merge read
+the pull request again first and, when it shows the action ran (no longer
+behind, gone from the board, closed, or with auto-merge on or off), settle on
+that with no error. Rerun failed checks does not: a rerun leaves nothing in a
+snapshot that tells it from a pull request whose checks changed for another
+reason, so a rerun request that gets no answer says so and can be retried. The
+refresh an action asks for once the forge has accepted it never reports an error
+of its own: if that call drops, the action still counts as done and the next
+poll brings the board up to date. Copy holds the status the forge answered with
 (`upstreamStatus`) and, from GitHub, its request id (`requestId`), which is what
 its support asks for, and the server log line carries both. That line clears
-itself after ten seconds, holds while you hover it or have focus inside it,
-and when it clears the row is read again from the server, since the write may
-have landed before the connection dropped. Nothing is announced when it
-clears, the failure stays in Activity, and an error toast waits for you as
-before. A 429 on a click the snapshot hadn't foreseen still greys that one
-action out with its reason until the next snapshot. The header shows each
-forge's remaining budget and reset time as text, one line per budget and
-labelled ("GH GraphQL", "GH REST"), since GitHub keeps the two apart. A
-remaining count over its limit shows how many are left and no ratio. Which
-locks offer Retry follows the refusal's `code` (`rate_limited` and
-`permission` don't), not the words in its message. The banner at the top of
-the page follows how much of each budget is left (see [Rate
-limits](rate-limits.md#what-the-dashboard-shows)). The server sends the
-numbers and the page grades them against its own clock.
+itself after ten seconds, holds while you hover it or have focus inside it, and
+when it clears the row is read again from the server, since the write may have
+landed before the connection dropped. Nothing is announced when it clears, and
+an error toast waits for you as before. A 429 on a click the snapshot hadn't
+foreseen still greys that one action out with its reason until the next
+snapshot. The header shows each forge's remaining budget and reset time as text,
+one line per budget and labelled ("GH GraphQL", "GH REST"), since GitHub keeps
+the two apart. A remaining count over its limit shows how many are left and no
+ratio. Which locks offer Retry follows the refusal's `code` (`rate_limited` and
+`permission` don't), not the words in its message. The banner at the top of the
+page follows how much of each budget is left (see [Rate
+limits](rate-limits.md#what-the-dashboard-shows)). The server sends the numbers
+and the page grades them against its own clock.
 
 While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`
 or `Renovate: Rebase` to run when its budget comes back, instead of returning to
@@ -808,10 +806,9 @@ On the page, a pull request that is behind its base on a forge whose REST budget
 is spent gets a button where Update branch would have been: "Queue update for
 14:32", or `Queue rebase for 14:32` for a Dependabot or Renovate pull request.
 Queueing posts to `/api/v1/queued-actions`. The row then says "Update branch
-queued for 14:32" with a Cancel button, and Activity lists the item with Cancel
-(or Clear, once it has finished). When an outcome arrives while the page is
-open, a polite toast and the Activity list say whether it was done, skipped with
-the reason ("Already merged") or failed. No queue button is offered for Merge or
+queued for 14:32" with a Cancel button. When an outcome arrives while the page
+is open, a polite toast says whether it was done, skipped with the reason
+("Already merged") or failed. No queue button is offered for Merge or
 Close, for a pull request that isn't behind, or while the forge has budget left.
 
 A forge that fails a refresh keeps showing its last good pull requests and
@@ -950,8 +947,7 @@ copies the action's context and the browser's own error. Where the clipboard
 can't be written (an insecure page, a refused permission), the same text shows
 in a box to select. Retry shows only for a failure that can pass by itself, such
 as the forge not answering. The line clears when you dismiss it, when you start
-another action on the row, with "Clear finished", or when a refresh shows the
-pull request gone.
+another action on the row, or when a refresh shows the pull request gone.
 
 A toast appears bottom-right when something completes or fails: up to three at a
 time, the newest on top, with the `owner/repo#N`, a one-line message, "Show row"
@@ -962,23 +958,14 @@ after about six seconds and wait while you hover or focus them. Error toasts
 stay until you dismiss them. With a finger or a pen, swipe a toast sideways,
 more than about a third of its width, to close it. A shorter swipe springs back,
 and a finger held on a toast pauses its timer. The dismiss button still works,
-and a mouse doesn't drag. The sticky "Activity" control keeps a count and
-opens a panel of in-flight and recent actions per pull request, with "Show row"
-and "Clear finished", so a dismissed toast isn't lost. The control is hidden
-while there is nothing to list (no recent, in-flight or queued action). On a
-phone it stays pinned 8px from the top and is held in the toolbar's line at the
-right, so showing it for the first time doesn't move the list. Its offsets follow
-from the control's tap size and the toolbar's padding, so changing either keeps
-that true. Clearing the last
-entry closes the panel and moves focus to Refresh. A reload keeps the finished
-entries for as long as the tab stays open, up to 40, until you use "Clear
-finished" (they live in the tab's `sessionStorage`; with storage blocked the
-list starts empty). A restored failure has no Retry. A request still queued
-comes back from the server, which holds it on the pull request until a refresh
-shows it landed or the wait runs out. One polite live region announces each
-event once and never reads out the countdown, and with reduced motion on, toasts
-appear without animation. The banner at the top is left for global conditions
-such as a rate limit or an unreachable forge.
+and a mouse doesn't drag. A reload keeps a row's failure line for as long as the
+tab stays open, up to 40 entries (they live in the tab's `sessionStorage`; with
+storage blocked nothing is restored). A restored failure has no Retry. A request
+still queued comes back from the server, which holds it on the pull request
+until a refresh shows it landed or the wait runs out. One polite live region
+announces each event once and never reads out the countdown, and with reduced
+motion on, toasts appear without animation. The banner at the top is left for
+global conditions such as a rate limit or an unreachable forge.
 
 The waiting chip is how a row says "something is happening, hold on". It is one
 chip in a slot in the row's action area. The slot takes room only while a chip

@@ -73,13 +73,13 @@ async function open(page: Page) {
 
 const titles = (page: Page) => page.locator('#pr-rows > .row .title-text');
 
-// Queues an action on pull request 1 so Activity has an entry for it.
+// Queues an action on pull request 1 so a toast with Show row is up for it.
 async function queueOnFirst(page: Page) {
   await page
     .locator('#pr-rows .row', { hasText: /Pull request 1(?!\d)/ })
     .getByRole('button', { name: 'Update branch' })
     .click();
-  await expect(page.locator('#activity-toggle')).toContainText('Activity 1');
+  await expect(page.locator('#feedback-toasts .feedback-toast')).toHaveCount(1);
 }
 
 async function filtersByAuthor(page: Page) {
@@ -87,9 +87,8 @@ async function filtersByAuthor(page: Page) {
 }
 
 async function showRow(page: Page) {
-  await page.locator('#activity-toggle').click();
   await page
-    .locator('#activity-panel .activity-item')
+    .locator('#feedback-toasts .feedback-toast')
     .first()
     .getByRole('button', { name: 'Show row' })
     .click();

@@ -148,20 +148,6 @@ test.describe('row failure lines (#752)', () => {
     await expect(page.locator('#pr-rows .row-feedback-line')).toHaveCount(0);
   });
 
-  test('Clear finished in Activity clears the failure line too', async ({
-    page,
-  }) => {
-    await prepare(page, { status: 500, body: { error: RAW } });
-    await fail(page);
-
-    await page.locator('#activity-toggle').click();
-    await page
-      .locator('#activity-panel')
-      .getByRole('button', { name: 'Clear finished' })
-      .click();
-    await expect(page.locator('#pr-rows .row-feedback-line')).toHaveCount(0);
-  });
-
   test('the line clears by itself once a snapshot shows the pull request gone', async ({
     page,
   }) => {
@@ -174,8 +160,7 @@ test.describe('row failure lines (#752)', () => {
     setSnapshot([]);
     await page.locator('#force-refresh-button').click();
     await expect(page.locator('#pr-rows .row')).toHaveCount(0);
-    // Nothing is left to list, so the Activity control goes too (#3684).
-    await expect(page.locator('#activity-toggle')).toBeHidden();
+    await expect(page.locator('#pr-rows .row-feedback-line')).toHaveCount(0);
   });
 
   test('acting on the row again clears the earlier failure line', async ({

@@ -50,7 +50,7 @@ type queuedActionsConfig struct {
 
 const (
 	// queuedFinishedKeep is how long a final outcome stays listed, so a client
-	// that wasn't looking can still show it in its Activity list.
+	// that wasn't looking can still show it.
 	queuedFinishedKeep = 24 * time.Hour
 	// queuedUnreachableRetry is how long a forge that doesn't answer at the
 	// reset is left before the next try, and queuedUnreachableGiveUp how long

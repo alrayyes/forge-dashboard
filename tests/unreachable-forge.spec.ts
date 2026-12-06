@@ -394,8 +394,7 @@ test.describe('the pinned controls stay clear of the unreachable banner (#3720)'
     test(`at ${width}px, scrolled`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       const prs = Array.from({ length: 40 }, (_, i) => makePR(i + 1));
-      // The Activity control shows once something was done in this tab; the
-      // action runs while the forge answers, then the forge goes down.
+      // The action runs while the forge answers, then the forge goes down.
       const state = { current: { forges: [up()] as unknown[] } };
       await mockDashboard(page, [up()], prs, state);
       await page.route('**/api/v1/pull-requests/update-branch', (route) =>
@@ -416,7 +415,6 @@ test.describe('the pinned controls stay clear of the unreachable banner (#3720)'
       );
       state.current.forges = [down()];
       await page.reload();
-      await expect(page.locator('#activity-toggle')).toBeVisible();
       const banner = page.locator('#unreachable-banner');
       await expect(banner).toBeVisible();
       const parts = banner.locator('p, button, a');
@@ -450,9 +448,7 @@ test.describe('the pinned controls stay clear of the unreachable banner (#3720)'
         expect(b.width).toBeGreaterThanOrEqual(24);
       }
 
-      const pinned = await boxes(
-        page.locator('#force-refresh-button, .activity-toggle'),
-      );
+      const pinned = await boxes(page.locator('#force-refresh-button'));
       const content = await boxes(parts);
       expect(content.length).toBeGreaterThan(0);
       for (const p of pinned)

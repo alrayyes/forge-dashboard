@@ -13,8 +13,8 @@ import { test } from './server-fixture';
 // #756: while a forge is rate limited (read-only, #755), a behind pull
 // request can queue Update branch (or a bot rebase) to run at the reset. The
 // server keeps the queue (api/openapi.yaml, /api/v1/queued-actions); the page
-// offers the control, shows the queued line with Cancel, lists the item in
-// Activity, and says when it ran or why it didn't. Merge and Close are never
+// offers the control, shows the queued line with Cancel, and says
+// when it ran or why it didn't. Merge and Close are never
 // queueable.
 
 type Queued = {
@@ -167,7 +167,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     ).toHaveCount(0);
   });
 
-  test('queueing stores it, and the row says it is queued with Cancel, and Activity lists it', async ({
+  test('queueing stores it, and the row says it is queued with Cancel', async ({
     page,
   }) => {
     const state = await setup(page, limited(), makePR());
@@ -196,17 +196,9 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(
       row(page).getByRole('button', { name: /^Queue update for/ }),
     ).toHaveCount(0);
-
-    await page.locator('#activity-toggle').click();
-    await expect(page.locator('#activity-panel')).toContainText(
-      'alrayyes/forge-dashboard#42',
-    );
-    await expect(page.locator('#activity-panel')).toContainText(
-      /Update branch queued for/,
-    );
   });
 
-  test('Activity shows for a queued item alone and goes when the queue empties (#3684)', async ({
+  test('an action already queued on the server shows on its row with Cancel, and Cancel from the row removes it', async ({
     page,
   }) => {
     const state = await setup(page, limited(), makePR());
@@ -224,20 +216,19 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     ];
     await page.goto('/pull-requests.html');
 
-    const toggle = page.locator('#activity-toggle');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toContainText('Activity 0');
-    await toggle.click();
-    const cancel = page
-      .locator('#activity-queued-list')
-      .getByRole('button', { name: /^Cancel/ });
-    await cancel.focus();
-    await cancel.click();
+    const chip = row(page).locator('.wait-chip');
+    await expect(chip.locator('.wait-chip-label')).toHaveText(
+      /^Queued · \d{1,2}:\d{2}$/,
+    );
+    await chip
+      .getByRole('button', { name: /^Cancel queued update for/ })
+      .click();
 
     await expect.poll(() => state.deletes).toEqual(['q1']);
-    await expect(toggle).toBeHidden();
-    await expect(page.locator('#activity-panel')).toBeHidden();
-    await expect(page.locator('#force-refresh-button')).toBeFocused();
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('button', { name: /^Queue update for/ }),
+    ).toBeVisible();
   });
 
   test('Cancel removes it and the control returns', async ({ page }) => {
@@ -303,7 +294,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     );
   });
 
-  test('an outcome arrives as a polite toast and stays in Activity, with why when it was skipped', async ({
+  test('an outcome arrives as a polite toast, with why when it was skipped', async ({
     page,
   }) => {
     const state = await setup(page, limited(), makePR());
@@ -335,15 +326,14 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(page.locator('#feedback-live')).toContainText(
       'Already merged',
     );
-    await page.locator('#activity-toggle').click();
-    await expect(page.locator('#activity-panel')).toContainText(
-      /Update branch skipped: Already merged/,
-    );
+    await expect(
+      page.locator('#feedback-toasts .feedback-toast'),
+    ).toContainText(/Update branch skipped: Already merged/);
   });
 
-  // #5431: the queued run stores the forge refusal's own sentence, so the list
-  // and the toast name the missing permission, not "check your token".
-  test('a queued update refused for a missing permission shows the server sentence in the toast and Activity (#5431)', async ({
+  // #5431: the queued run stores the forge refusal's own sentence, so the toast
+  // names the missing permission, not "check your token".
+  test('a queued update refused for a missing permission shows the server sentence in the toast (#5431)', async ({
     page,
   }) => {
     const sentence =
@@ -374,13 +364,12 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(
       page.locator('#feedback-toasts .feedback-toast'),
     ).toContainText('needs the Workflows permission');
-    await page.locator('#activity-toggle').click();
-    await expect(page.locator('#activity-queued-list')).toContainText(
-      `Update branch failed: ${sentence}`,
-    );
+    await expect(
+      page.locator('#feedback-toasts .feedback-toast'),
+    ).toContainText(`Update branch failed: ${sentence}`);
   });
 
-  test('has no axe-core violations queued, with Activity open, at desktop and 375px', async ({
+  test('has no axe-core violations queued, at desktop and 375px', async ({
     page,
   }) => {
     await setup(page, limited(), makePR());
@@ -389,7 +378,6 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       .getByRole('button', { name: /^Queue update for/ })
       .click();
     await expect(row(page).locator('.wait-chip')).toBeVisible();
-    await page.locator('#activity-toggle').click();
 
     expect(
       (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations,

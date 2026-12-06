@@ -135,3 +135,28 @@ for (const banner of ['unreachable', 'rate-limit'] as const) {
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 }
+
+// A degraded forge shows the most content in the toolbar. At 320px and 400%
+// text none of it may clip or sit past the viewport edge (#4619, kept after
+// the Activity control that shared this toolbar was removed in #6052).
+test('unreachable forge at 320px and 400% text: nothing in the toolbar clips', async ({
+  page,
+}) => {
+  await open(page, 'unreachable', 320);
+  await page.addStyleTag({ content: 'html { font-size: 400% !important; }' });
+  const m = await page.evaluate(() => {
+    const tb = document.querySelector('.dashboard-toolbar');
+    const leaves = [...(tb?.querySelectorAll('*') ?? [])]
+      .filter((e) => e.children.length === 0)
+      .map((e) => ({ e, r: e.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && r.height > 0);
+    return {
+      shown: leaves.length,
+      clipped: leaves
+        .filter(({ r }) => r.right > innerWidth + 0.5 || r.left < -0.5)
+        .map(({ e }) => e.className || e.tagName),
+    };
+  });
+  expect(m.shown, 'the toolbar shows content').toBeGreaterThan(0);
+  expect(m.clipped).toEqual([]);
+});
