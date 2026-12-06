@@ -22,14 +22,21 @@ afterEach(() => {
 });
 
 // The chip sits in a row's status cell, which is where its colours come from.
+let drawn = 0;
 function draw(chip: Chip, source: 'auto-merge' | 'feedback' = 'auto-merge') {
+  drawn += 1;
   const list = document.body.appendChild(document.createElement('div'));
   list.id = 'pr-rows';
   const row = list.appendChild(document.createElement('div'));
   row.className = 'row';
   const cell = row.appendChild(document.createElement('div'));
   cell.className = 'status-cell';
-  const el = buildWaitChip(chip, { source, subject: 'Pull request 1' });
+  const el = buildWaitChip(chip, {
+    source,
+    subject: `demo-owner/demo-repo#${drawn}`,
+    // As the board names it: one id per row, so rows never share a tooltip.
+    tipId: `wait-chip-tip-demo-owner-demo-repo-${drawn}`,
+  });
   cell.appendChild(el);
   return el;
 }
@@ -151,3 +158,16 @@ for (const scheme of ['light', 'dark']) {
     });
   }
 }
+
+test('two chips on a page each describe themselves with their own tooltip', () => {
+  const first = draw(mergeWaitChip('ci'));
+  const second = draw(mergeWaitChip('status-unknown'));
+  expect(first.getAttribute('aria-describedby')).not.toBe(
+    second.getAttribute('aria-describedby'),
+  );
+  expect(described(first)).toMatch(/CI is still running/);
+  expect(described(second)).toMatch(/hasn't said yet/);
+  expect(first.getAttribute('aria-label')).not.toBe(
+    second.getAttribute('aria-label'),
+  );
+});
