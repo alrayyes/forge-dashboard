@@ -131,8 +131,18 @@ func (run *webhookRun) addTo(c *dashboard.RepoChange) {
 
 // addTo records a release, naming the tag of one that is never listed as the
 // latest. A release just published as a full one also states its tag and when,
-// for a later read to be set against.
+// for a later read to be set against. A full one that was deleted states the
+// same, as a removal, for a read to be set against the other way round.
 func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
+	if at := unixOf(r.PublishedAt); action == "deleted" && !r.Draft && !r.Prerelease && r.TagName != "" && at != 0 {
+		// A deletion has no time of its own, so the release's publish time is the
+		// one stated: it tells this release from a later one with the same tag.
+		addFact(c, dashboard.FactReleaseRemoved, "", "")
+		last := &c.Facts[len(c.Facts)-1]
+		last.Tag, last.At = r.TagName, at
+
+		return
+	}
 	addFact(c, dashboard.FactRelease, "", "")
 	if (action == "published" || action == "released") && !r.Draft && !r.Prerelease {
 		last := &c.Facts[len(c.Facts)-1]

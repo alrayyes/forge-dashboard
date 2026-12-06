@@ -50,7 +50,7 @@ func (b *board) noteRelease(c factArrived, at time.Time) {
 	if f.Kind != FactRelease || f.Tag == "" {
 		return
 	}
-	if b.alreadyComparedRelease(f, at) {
+	if b.alreadyComparedRelease(f, at) || b.alreadyComparedRemoval(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {
@@ -67,6 +67,9 @@ func (b *board) noteRelease(c factArrived, at time.Time) {
 			c.seq = max(c.seq, o.seq)
 			c.fact.Tag = max(f.Tag, o.fact.Tag)
 		}
+	}
+	if b.meetsRemoval(c) {
+		ambiguous = true
 	}
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous

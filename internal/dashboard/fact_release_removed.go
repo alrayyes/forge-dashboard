@@ -1,0 +1,150 @@
+package dashboard
+
+import (
+	"slices"
+	"time"
+)
+
+// A release deleted after it was published as a full one is a statement about
+// the latest release too: its tag can no longer be the one a read names. Like a
+// publish, that is shown nowhere: it is remembered and compared with the next
+// complete read that began after it. The read may legitimately name the tag
+// again when another release was made with it in the meantime, so a difference
+// is a thing to look at, not yet a fault. A draft or a pre-release was never
+// the latest, so deleting one states nothing, and the adapter says none.
+//
+// The removal is stated with the time its release was published, since a
+// deletion carries no time of its own. That orders it against a publish of the
+// same tag: the later release is the one the tag now names.
+
+// removalKey says two facts are about the same tag of the same repository.
+func removalKey(a, b Fact) bool {
+	return a.Forge == b.Forge && a.Repo == b.Repo && a.Tag == b.Tag
+}
+
+// rememberComparedRemoval keeps p, the newest per tag, and forgets what has
+// expired.
+func (b *board) rememberComparedRemoval(p pendingFact, at time.Time) {
+	kept := slices.DeleteFunc(slices.Clone(b.comparedRemovals), func(o pendingFact) bool {
+		return at.Sub(o.at) >= pendingLife || removalKey(o.fact, p.fact)
+	})
+	if len(kept) >= maxComparedFacts {
+		kept = kept[len(kept)-maxComparedFacts+1:]
+	}
+	b.comparedRemovals = slices.Concat(kept, []pendingFact{p})
+}
+
+// alreadyComparedRemoval says whether a removal compared lately was of a release
+// as new as f's, or newer. For a removal that is a copy or an older one; for a
+// publish, only one of a later release says anything about what a read names.
+func (b *board) alreadyComparedRemoval(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedRemovals, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && removalKey(o.fact, f) && f.At <= o.fact.At
+	})
+}
+
+// publishedSince says whether a publish compared lately was of a release newer
+// than the one the removal f is of.
+func (b *board) publishedSince(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedReleases, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && removalKey(o.fact, f) && f.At < o.fact.At
+	})
+}
+
+// pendingPublish is the index of the publish waiting for a read that names f's
+// tag, or -1.
+func (b *board) pendingPublish(f Fact) int {
+	return slices.IndexFunc(b.pending, func(p pendingFact) bool {
+		return p.fact.Kind == FactRelease && removalKey(p.fact, f)
+	})
+}
+
+// pendingRemoval is the index of the removal waiting for a read that names f's
+// tag, or -1.
+func (b *board) pendingRemoval(f Fact) int {
+	return slices.IndexFunc(b.pending, func(p pendingFact) bool {
+		return p.fact.Kind == FactReleaseRemoved && removalKey(p.fact, f)
+	})
+}
+
+// forgetPending drops the pending fact at i. The slice is replaced, never
+// edited.
+func (b *board) forgetPending(i int) {
+	b.pending = slices.Delete(slices.Clone(b.pending), i, i+1)
+}
+
+// doubtPending marks the pending fact at i as one whose newest state can't be
+// told, and makes it wait for a read that began after seq as well.
+func (b *board) doubtPending(i int, seq uint64) {
+	b.pending = slices.Clone(b.pending)
+	b.pending[i].ambiguous = true
+	b.pending[i].seq = max(b.pending[i].seq, seq)
+}
+
+// meetsRemoval settles the publish f against a removal of the same tag still
+// waiting for a read. A publish of a later release than the removed one leaves
+// the removal saying nothing of it, so the removal is forgotten. Otherwise the
+// two can't be put in order, so neither is compared, and it says whether the
+// publish is one of them.
+func (b *board) meetsRemoval(c factArrived) (ambiguous bool) {
+	i := b.pendingRemoval(c.fact)
+	if i < 0 {
+		return false
+	}
+	o := b.pending[i]
+	if c.fact.At > o.fact.At {
+		b.forgetPending(i)
+
+		return false
+	}
+	b.doubtPending(i, c.seq)
+
+	return true
+}
+
+// noteReleaseRemoved remembers the removal of a release that states its tag
+// and when it was published, once per tag. A copy of it, or a removal of an
+// older release, is dropped; a removal that can't be put in order against a
+// publish of the same tag is forgotten unseen, together with it.
+func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
+	f := c.fact
+	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 {
+		return
+	}
+	if b.alreadyComparedRemoval(f, at) || b.publishedSince(f, at) {
+		return
+	}
+	same := func(p pendingFact) bool { return p.fact.Kind == FactReleaseRemoved && removalKey(p.fact, f) }
+	if i := slices.IndexFunc(b.pending, same); i >= 0 && f.At <= b.pending[i].fact.At {
+		return
+	}
+	ambiguous := false
+	if i := b.pendingPublish(f); i >= 0 {
+		o := b.pending[i]
+		if o.fact.At > f.At {
+			return
+		}
+		b.doubtPending(i, c.seq)
+		c.seq = max(c.seq, o.seq)
+		ambiguous = true
+	}
+	b.keepPending(c, at, same)
+	b.pending[len(b.pending)-1].ambiguous = ambiguous
+}
+
+// compareRemoval sets the removal against the latest release a read has of the
+// repository. A row with none says nothing to compare: the read may be one that
+// makes no request for it.
+func (p pendingFact) compareRemoval(mains []MainBranch) []Comparison {
+	f := p.fact
+	if p.ambiguous {
+		return nil
+	}
+	for _, m := range mains {
+		if m.Forge == f.Forge && m.FullName == f.Repo && m.LatestRelease != nil {
+			return []Comparison{{Fact: f, Row: ItemMainBranch, Stated: f.Tag, Read: m.LatestRelease.Tag, Differs: m.LatestRelease.Tag == f.Tag}}
+		}
+	}
+
+	return nil
+}

@@ -43,6 +43,9 @@ const (
 	FactIssueReopened FactKind = "issueReopened"
 	// FactRelease is a release.
 	FactRelease FactKind = "release"
+	// FactReleaseRemoved is a release that was deleted, naming its tag and the
+	// time it was published.
+	FactReleaseRemoved FactKind = "releaseRemoved"
 	// FactAdvisory is an advisory alert.
 	FactAdvisory FactKind = "advisory"
 	// FactBranchRule is a change to a branch rule.
@@ -176,6 +179,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.notePush(c, at)
 	b.noteConversation(c, at)
 	b.noteRelease(c, at)
+	b.noteReleaseRemoved(c, at)
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
 
@@ -256,7 +260,7 @@ func (b *board) reach(f Fact) []Item {
 			r.add(Item{ItemIssueRow, f.Repo, f.Number})
 		}
 		r.linking()
-	case FactRelease, FactAdvisory:
+	case FactRelease, FactReleaseRemoved, FactAdvisory:
 		r.mainBranch(func(MainBranch) bool { return true })
 	case FactBranchRule:
 		r.pullRequests(func(pr PullRequest) bool { return matchesBranch(f.Branch, pr.BaseBranch) })

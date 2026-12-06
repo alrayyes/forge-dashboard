@@ -157,6 +157,13 @@ nothing, because nothing on the board can have changed:
 - a Forgejo release.
 
 Any other delivery about a repository that isn't on the board yet refreshes it.
+A release GitHub says was deleted, after being published as a full one, is
+compared with the next read of its repository: the latest release must no
+longer carry that tag. It only adds to the record of how often a delivery and
+a read agree, and the row still comes from the read. A deleted draft or
+pre-release says nothing, as neither was ever the latest, and a tag made again
+afterwards counts as a difference.
+
 A delivery for a Dependabot alert, a branch rule or a held run first drops the
 answer the dashboard had cached for it, so the refresh reads it again.
 

@@ -62,6 +62,21 @@ One Go binary serves all of it. `web/` builds to static files that
   The release compared last per repository is kept a day, so GitHub's
   second delivery of one publish, or an older release, isn't counted again;
   a copy after that day is compared as new.
+  A GitHub release deleted after it was published as a full one (a deleted
+  draft or pre-release states nothing, as it was never the latest) states its
+  tag and the time its release was published, since a deletion carries none of
+  its own. It is a fact kind of its own, `releaseRemoved`, with its own count,
+  and is compared with the same read: the latest release must no longer be
+  that tag (`internal/dashboard/fact_release_removed.go`). One removal per tag
+  is remembered, and the one compared last per tag is kept a day against a
+  second delivery. A removal and a publish of the same tag are ordered by the
+  release's time: the later release is the one the tag names now, so a
+  removal of an older release is dropped, and a pair at the same time (or with
+  a publish that has none) can't be ordered, so neither is compared. A
+  removal of a tag whose release states no publish time states nothing, and a
+  read with no latest release says nothing to compare. A tag made again
+  after its release was deleted shows as a counted difference, not a fault.
+  Unpublishing a release is not read: its payload isn't confirmed yet.
   A GitHub Dependabot alert states its number, when it changed and, when just
   opened, its severity. One statement per alert is remembered, the later time
   winning, and compared with the next complete read: at least one open
@@ -85,10 +100,10 @@ One Go binary serves all of it. `web/` builds to static files that
   repository row holds its `visibility` (`public`, `private` or `internal`,
   read from the forge's listing), but a repository delivery does not update it
   yet, so there is nothing for such a statement to be set against yet.
-  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules
-  and conversation facts each keep at most a thousand pending, so a burst of
-  one never evicts another. Repository deliveries reach their rows but state
-  nothing yet to compare.
+  Not proven, so not shown. Pushes, releases, removed releases, advisory
+  alerts, branch rules and conversation facts each keep at most a thousand
+  pending, so a burst of one never evicts another. Repository deliveries
+  reach their rows but state nothing yet to compare.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
