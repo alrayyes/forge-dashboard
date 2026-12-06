@@ -234,7 +234,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		hookSet := true
 		if attempt.webhook {
-			hookSet = setManifestWebhook(ctx, deps, &app)
+			hookSet = setAppWebhook(ctx, deps, &app)
 		}
 
 		if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
@@ -253,29 +253,6 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		redirectAppCreated(w, r, attempt.to, hookSet)
 	}
-}
-
-// setManifestWebhook points the new App's webhook at this board with the
-// board's own secret, so deliveries verify like every other forge's. It
-// reports whether it did; on false the App keeps no webhook secret.
-func setManifestWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) bool {
-	token, secret, err := deps.SettingsStore.EnsureWebhookCredentials(ctx)
-	if err != nil {
-		slog.Error("github app: could not read the webhook credentials", "error", err)
-
-		return false
-	}
-
-	hookURL := strings.TrimSuffix(deps.PublicOrigin, "/") + githubWebhookPathStart + token
-	if err := deps.GitHubAppCreator.SetHookConfig(ctx, app.ID, app.PrivateKeyPEM, hookURL, secret); err != nil {
-		slog.Warn("github app: could not set the webhook address on the new App")
-
-		return false
-	}
-
-	app.WebhookSecret = secret
-
-	return true
 }
 
 // redirectAppCreated sends the browser back once the App is saved. A webhook
