@@ -86,6 +86,14 @@ func TestStreamSnapshots_ASnapshotOlderThanTheLastOneWrittenIsDropped(t *testing
 	assert.NotContains(t, body, `"title":"b"`)
 }
 
+func TestStreamSnapshots_ADroppedSnapshotDoesNotEndTheStream(t *testing.T) {
+	t.Parallel()
+
+	body := streamed(t, snapshotAt(2, "b"), snapshotAt(1, "a"), snapshotAt(3, "c"))
+
+	assert.Contains(t, body, `"title":"c"`)
+}
+
 func TestStreamSnapshots_ARepublishedSnapshotStillRenders(t *testing.T) {
 	t.Parallel()
 
