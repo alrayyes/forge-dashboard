@@ -53,6 +53,11 @@ func (p pendingFact) compareIssueComment(prs []PullRequest, issues []Issue) []Co
 	return nil
 }
 
+// commentedIssue says whether p is a comment that a read set against an issue.
+func (p pendingFact) commentedIssue(results []Comparison) bool {
+	return p.fact.Kind == FactComment && slices.ContainsFunc(results, func(c Comparison) bool { return c.Row == ItemIssueRow })
+}
+
 // rememberComparedComment keeps p, the newest per issue, and forgets what has
 // expired.
 func (b *board) rememberComparedComment(p pendingFact, at time.Time) {

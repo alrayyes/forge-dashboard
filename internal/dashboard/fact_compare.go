@@ -212,7 +212,7 @@ func (b *board) rememberComparedFact(p pendingFact, results []Comparison, at tim
 		b.rememberComparedRule(p, at)
 	case p.fact.Kind == FactVisibility && passed:
 		b.rememberComparedVisibility(p, at)
-	case p.fact.Kind == FactComment && slices.ContainsFunc(results, func(c Comparison) bool { return c.Row == ItemIssueRow }):
+	case p.commentedIssue(results):
 		b.rememberComparedComment(p, at)
 	case p.fact.statesSubject():
 		b.rememberComparedState(p, at)
