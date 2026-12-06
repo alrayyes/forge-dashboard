@@ -56,7 +56,7 @@ async function open(
     const { fullName } = route.request().postDataJSON();
     if (failing.includes(fullName))
       return route.fulfill({
-        status: 409,
+        status: 400,
         contentType: reason === null ? 'text/plain' : 'application/json',
         body: reason === null ? 'not json' : JSON.stringify({ error: reason }),
       });
@@ -149,7 +149,7 @@ for (const size of SIZES) {
           .getByRole('button', { name: 'Turn on auto-update for 1 repo' })
           .click();
         await expect(status(page)).toHaveText(
-          "Couldn't turn auto-update on for example/one: the server refused the change (status 409)",
+          "Couldn't turn auto-update on for example/one: the server refused the change (status 400)",
         );
       });
 
