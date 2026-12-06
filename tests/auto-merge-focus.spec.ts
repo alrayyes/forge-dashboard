@@ -88,8 +88,9 @@ const scenarios: Scenario[] = [
     before: ARMED,
     after: IDLE,
     endpoint: '/api/v1/pull-requests/auto-merge/cancel',
-    // The row's toggle is named Auto-merge, on or off (#5886).
-    label: /Auto-merge/,
+    // The row's toggle is named Auto-merge, on or off (#5886); its text starts
+    // with the check while it is on.
+    label: /^✓?Auto-merge$/,
     pending: /^Cancelling…$/,
     inDialog: false,
   },
@@ -422,7 +423,11 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await page.goto('/pull-requests.html');
   const row = page.locator('#pr-rows .row').first();
   await expect(row).toBeVisible();
-  const cancel = row.getByRole('button', { name: 'Auto-merge', exact: true });
+  const cancel = row.getByRole('button', {
+    name: 'Auto-merge',
+    exact: true,
+    pressed: true,
+  });
 
   // An earlier close on the row finished and left a done entry behind.
   await page.route('**/api/v1/pull-requests/close', (route: Route) =>

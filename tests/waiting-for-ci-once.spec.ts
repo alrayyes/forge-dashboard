@@ -271,7 +271,7 @@ for (const scheme of ['light', 'dark'] as const) {
         );
       });
 
-      test('a stale armed row keeps Cancel auto-merge beside the chip, which says why', async ({
+      test('a stale armed row keeps the pressed Auto-merge toggle beside the chip, which says why', async ({
         page,
       }) => {
         await open(page, [ARMED_PR], 'success');
@@ -374,7 +374,7 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
     ['stacked', 'Waiting for parent'],
     ['behind', 'Waiting for update'],
   ] as const) {
-    test(`a ${code} wait keeps its chip beside a Passed pill, with no stale Cancel auto-merge in its place`, async ({
+    test(`a ${code} wait keeps its chip beside a Passed pill, with no stale Auto-merge toggle in its place`, async ({
       page,
     }) => {
       await open(page, [armedWith('Armed', code)], 'success');
@@ -386,8 +386,12 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
         'Auto-merge on',
       );
       await expect(chip).toContainText(label);
-      // The action column carries the one Cancel auto-merge; a stale rule would add another.
-      const disarm = r.getByRole('button', { name: 'Auto-merge', exact: true });
+      // The action column carries the one pressed Auto-merge toggle; a stale rule would add another.
+      const disarm = r.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      });
       await expect(disarm).toHaveCount(1);
       await expect(chip.getByRole('button')).toHaveCount(0);
     });

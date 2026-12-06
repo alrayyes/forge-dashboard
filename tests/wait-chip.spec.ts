@@ -578,7 +578,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed pull request reads Auto-merge on, with Cancel auto-merge in the action column and the reason in the tooltip', async ({
+  test('an armed pull request reads Auto-merge on, with the pressed Auto-merge toggle in the action column and the reason in the tooltip', async ({
     page,
   }) => {
     await open(page, armed());
@@ -589,7 +589,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await expect(chip.locator('.wait-chip-tip')).toHaveText(
       'Waiting for CI. Auto-merge is waiting for checks to finish.',
     );
-    // Cancel auto-merge is the row's action, not part of the chip (#4971).
+    // The pressed toggle is the row's action, not part of the chip (#4971, #5886).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
       firstRow(page).locator('.row-action-bar').getByRole('button', {
@@ -618,7 +618,9 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     );
   });
 
-  test('Cancel auto-merge posts for that pull request', async ({ page }) => {
+  test('pressing the Auto-merge toggle posts a cancel for that pull request', async ({
+    page,
+  }) => {
     let posted: unknown = null;
     await page.route(
       '**/api/v1/pull-requests/auto-merge/cancel',
@@ -747,7 +749,7 @@ test.describe('the waiting chip on an action queued for a reset (#756)', () => {
 });
 
 // #1293: GitHub's own auto-merge reads like Forgejo's, with the same chip and
-// a Cancel auto-merge that goes to GitHub through the same endpoint.
+// a cancel of auto-merge that goes to GitHub through the same endpoint.
 test.describe('the waiting chip on GitHub auto-merge', () => {
   const armed = (overrides: MockPR = {}) =>
     makePR({
@@ -781,7 +783,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed GitHub pull request reads Auto-merge on, with Cancel auto-merge in the action column', async ({
+  test('an armed GitHub pull request reads Auto-merge on, with the pressed Auto-merge toggle in the action column', async ({
     page,
   }) => {
     await open(page, armed());
@@ -790,7 +792,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(chip.locator('.wait-chip-tip')).toHaveText(
       'Waiting for CI. Auto-merge is on. GitHub merges it when the checks pass.',
     );
-    // Cancel auto-merge is the row's action, not part of the chip (#4971).
+    // The pressed toggle is the row's action, not part of the chip (#4971, #5886).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
       firstRow(page).locator('.row-action-bar').getByRole('button', {
@@ -802,7 +804,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
 
-  test('Cancel auto-merge posts for that GitHub pull request', async ({
+  test('pressing the Auto-merge toggle posts a cancel for that GitHub pull request', async ({
     page,
   }) => {
     let posted: unknown = null;

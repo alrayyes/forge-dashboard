@@ -338,6 +338,11 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       'title',
       'Cancels the merge scheduled on Forgejo.',
     );
+    // The name is the same everywhere, so the hover text is what a screen
+    // reader gets as its description.
+    await expect(cancel).toHaveAccessibleDescription(
+      'Cancels the merge scheduled on Forgejo.',
+    );
     await cancel.click();
     await expect(
       page

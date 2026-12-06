@@ -452,8 +452,8 @@ for (const width of [1000, 1280, 1503]) {
 // #4971, whatever an armed row waits for: where its chip fits beside the pills
 // it and Cancel stay on the CI pill's line, and otherwise they make one line
 // under the pills, since the list's columns are shared (#5006). Either way
-// the CI pill and Cancel start where a Merge row's CI pill and Merge button do,
-// and the order on screen is the order Tab takes: the CI pill, the pills, the
+// the CI pill starts where a Merge row's does and the toggle ends at one right
+// edge on every armed row (it is right-anchored, #5886), and the order on screen is the order Tab takes: the CI pill, the pills, the
 // chip, Cancel. `label` is the wait in full, which the chip's tooltip has.
 const green = {
   ci: 'success',
@@ -533,6 +533,9 @@ for (const width of [1280, 1503, 1920]) {
           const flags = box('.status-flags');
           const chip = box('.wait-chip');
           const button = box('.row-action-bar button')!;
+          const lastButton = [
+            ...r.querySelectorAll('.row-action-bar button'),
+          ].pop()!;
           return {
             title: r.querySelector('.title-text')?.textContent ?? '',
             cell: box('.status-cell')!.height,
@@ -545,6 +548,7 @@ for (const width of [1280, 1503, 1920]) {
             ciCentre: ci.top + ci.height / 2,
             ciLeft: ci.left,
             actionLeft: button.left,
+            actionRight: lastButton.getBoundingClientRect().right,
             // The foot of the first line: the CI pill and the other pills.
             pillsBottom: Math.max(
               ci.bottom,
@@ -561,17 +565,20 @@ for (const width of [1280, 1503, 1920]) {
         }),
       );
       const merge = rows.find((r) => r.title.endsWith('Merge'))!;
+      const armed = rows.find((r) => r.chip)!;
       const trace = JSON.stringify(rows);
       for (const r of rows) {
         const at = `${r.title}: ${trace}`;
         expect(r.titleWidth, at).toBeGreaterThanOrEqual(200);
         expect(r.overflow, at).toBeLessThanOrEqual(0);
         expect(Math.abs(r.ciLeft - merge.ciLeft), at).toBeLessThanOrEqual(1);
+        if (!r.chip) continue;
+        // A lone toggle is right-anchored (#5886): every armed row's ends at
+        // the same edge, whatever the wait.
         expect(
-          Math.abs(r.actionLeft - merge.actionLeft),
+          Math.abs(r.actionRight - armed.actionRight),
           at,
         ).toBeLessThanOrEqual(1);
-        if (!r.chip) continue;
         expect(
           Math.abs(r.chip.centre - r.actionCentre),
           at,
@@ -594,13 +601,45 @@ for (const width of [1280, 1503, 1920]) {
 }
 
 // The "Cancelling" chip has a detail and no button beside it, and the row it
-// stands in grows no taller while the request runs.
-test('cancelling auto-merge does not make the armed row taller', async ({
+// stands in grows no taller while the request runs. Beside it, an idle row's
+// toggle is as wide as the armed one and ends at the same right edge: the
+// action column does not move when auto-merge goes on (#5886).
+test('cancelling auto-merge does not make the armed row taller, and the toggle holds its place', async ({
   page,
 }) => {
   await page.route('**/api/v1/pull-requests/auto-merge/cancel', () => {});
-  await open(page, 1280, [pr(2, { ...ARMED, ...COMMENTS })]);
-  const row = page.locator('#pr-rows > .row');
+  await open(page, 1280, [
+    pr(1, {
+      ...RUNNING,
+      ...COMMENTS,
+      status: { code: 'checks_pending', message: 'Waiting for CI to finish' },
+      allowedActions: [
+        BLOCKED('checks_pending'),
+        { action: 'auto_merge' },
+        { action: 'close' },
+      ],
+    }),
+    pr(2, { ...ARMED, ...COMMENTS }),
+  ]);
+  const idle = page.locator('#pr-rows > .row').first();
+  const row = page.locator('#pr-rows > .row').nth(1);
+  const box = (r: typeof row, pressed: boolean) =>
+    r
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed })
+      .evaluate((b) => {
+        const { left, right, width } = b.getBoundingClientRect();
+        return { left, right, width };
+      });
+  const off = await box(idle, false);
+  const on = await box(row, true);
+  expect(
+    Math.abs(on.width - off.width),
+    `${JSON.stringify({ off, on })}`,
+  ).toBeLessThanOrEqual(TOLERANCE);
+  expect(
+    Math.abs(on.right - off.right),
+    `${JSON.stringify({ off, on })}`,
+  ).toBeLessThanOrEqual(TOLERANCE);
   const height = async () => (await row.boundingBox())?.height ?? 0;
   const armed = await height();
   await row
@@ -610,8 +649,6 @@ test('cancelling auto-merge does not make the armed row taller', async ({
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
 });
 
-// #4971: Cancel auto-merge is the row's action, in the column Merge sits in,
-// not a button inside the chip. The chip keeps its state text.
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [360, 390, 1280, 1503]) {
     test(`an armed chip keeps only its text, and Cancel is the row's one action at ${width}px, ${scheme}`, async ({
@@ -989,11 +1026,13 @@ for (const width of [320, 360, 390, 760]) {
           chip: chip && {
             top: chip.top,
             bottom: chip.bottom,
+            left: chip.left,
             right: chip.right,
             centre: chip.top + chip.height / 2,
           },
           cancel: cancel && {
             left: cancel.left,
+            bottom: cancel.bottom,
             height: cancel.height,
             centre: cancel.top + cancel.height / 2,
           },
@@ -1013,6 +1052,12 @@ for (const width of [320, 360, 390, 760]) {
       // the chip, full width, as at large text (#5171, #5886).
       if (width === 320) {
         expect(r.cancel!.centre, at).toBeGreaterThan(r.chip!.bottom);
+        // Under the chip it starts where the chip starts, and nothing takes a
+        // line under it.
+        expect(Math.abs(r.cancel!.left - r.chip!.left), at).toBeLessThanOrEqual(
+          TOLERANCE,
+        );
+        expect(r.cellBottom - r.cancel!.bottom, at).toBeLessThanOrEqual(16);
         continue;
       }
       expect(
