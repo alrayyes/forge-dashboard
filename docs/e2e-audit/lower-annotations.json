@@ -17,6 +17,9 @@
   "insights-webhooks-read-failure.spec.ts": [
     "ReadFailureAlert.stories.svelte (proven)"
   ],
+  "inline-feedback.spec.ts": [
+    "web/src/lib/feedback-toasts.component.ts (proven)"
+  ],
   "live-control.spec.ts": ["LiveControl.stories.svelte (proven)"],
   "main-branch-advisories.spec.ts": [
     "AdvisoriesNotice.stories.svelte (proven)"
