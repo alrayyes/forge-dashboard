@@ -54,6 +54,11 @@ const (
 	FactRepository FactKind = "repository"
 	// FactVisibility is a repository stated to be public, private or internal.
 	FactVisibility FactKind = "visibility"
+	// FactPullRequestLabels is a pull request stated to carry exactly these
+	// labels.
+	FactPullRequestLabels FactKind = "pullRequestLabels"
+	// FactIssueLabels is an issue stated to carry exactly these labels.
+	FactIssueLabels FactKind = "issueLabels"
 )
 
 // Fact names a repository and, as its kind needs, a number, a branch or a
@@ -94,6 +99,10 @@ type Fact struct {
 	UpToDate UpToDateRule `json:"upToDate,omitempty"`
 	// Visibility is who a visibility fact states can see the repository.
 	Visibility Visibility `json:"visibility,omitempty"`
+	// Labels is the set of every label a labels fact states its pull request or
+	// issue carries, as LabelSet writes it. Empty is a statement too: the set
+	// was emptied.
+	Labels string `json:"labels,omitempty"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
@@ -201,6 +210,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
 	b.noteVisibility(c, at)
+	b.noteLabels(c, at)
 
 	var eff effects
 	switch f.Kind {

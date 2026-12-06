@@ -239,6 +239,15 @@ One Go binary serves all of it. `web/` builds to static files that
   the waiting nor the compared pull request states, and the reverse. It waits
   on the repository's issue listing alone (`issuesCompleteFor`), not on the
   pull request or branch read.
+  A label added to or removed from a pull request or an issue is kept and
+  compared the same way (`internal/dashboard/fact_labels.go`). The delivery
+  states the whole set the subject carries after the change, and the next
+  complete read that began after it should list the row with that set (case
+  and order ignored). Pull requests and issues each have their own pending
+  class and record of what was compared. Two statements of one subject at the
+  same time that differ are remembered unseen, since neither can be told to be
+  the later. Nothing shows the set. GitHub reads at most 20 labels of a row,
+  so a row with more can compare as different with nothing wrong.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past
