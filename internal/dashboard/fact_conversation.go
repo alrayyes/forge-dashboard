@@ -9,8 +9,8 @@ import (
 // submitted review its verdict, and a comment, or a comment on a diff, when it
 // was written. Like a push, that is remembered and compared with the next
 // complete read that began after it, and shown nowhere. Edits, deletions,
-// threads and comments on issues state nothing a row holds, so nothing is
-// remembered for them.
+// and threads state nothing a row holds, so nothing is remembered for them. A
+// comment on an issue is remembered the same way (fact_issue_comment.go).
 
 // states reports whether f says something to compare. A review's verdict wins
 // over its time, since a review is not counted among the comments a row dates.
@@ -36,7 +36,7 @@ func (f Fact) byVerdict() bool { return f.Kind == FactReview && f.Verdict != "" 
 // came first, and is forgotten at the next read without being compared.
 func (b *board) noteConversation(c factArrived, at time.Time) {
 	f := c.fact
-	if !f.states() {
+	if !f.states() || b.alreadyComparedComment(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {

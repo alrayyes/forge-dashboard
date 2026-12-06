@@ -52,8 +52,17 @@ One Go binary serves all of it. `web/` builds to static files that
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
-  thread) and a comment mark nothing. A GitHub release published as a
-  full one (not a draft, pre-release, edit or deletion) states its tag and
+  thread) and a comment mark nothing. A new comment on an issue is compared
+  the same way, with the update time the next complete read lists for that
+  issue: it should be no earlier than the comment
+  (`internal/dashboard/fact_issue_comment.go`). The number says whether a
+  comment is on a pull request or an issue, so a comment waits for a read that
+  listed both the repository's pull requests and its issues. Comments on issues
+  are counted under a kind of their own, apart from comments on pull requests,
+  and the newest one compared for each issue is kept for a day so a delivery
+  sent twice is counted once. A read with no update time for the issue, or
+  that no longer lists it, says nothing to compare. A GitHub release published
+  as a full one (not a draft, pre-release, edit or deletion) states its tag and
   publish time the same way: one is remembered per repository, the later time
   winning, and compared with the latest release of the next complete read
   (`internal/dashboard/fact_release.go`). A read with no latest release says
