@@ -40,6 +40,8 @@ type webhookBody struct {
 	Repository struct {
 		FullName      string `json:"full_name"`
 		DefaultBranch string `json:"default_branch"`
+		Visibility    string `json:"visibility"`
+		UpdatedAt     string `json:"updated_at"`
 	} `json:"repository"`
 	Release *webhookRelease `json:"release"`
 	Alert   *struct {
@@ -92,9 +94,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		p.addPush(&c)
 	case p.addItem(&c):
-	case relists(p.Action, body):
-		c.Relisted = true
-		addFact(&c, dashboard.FactRepository, "", "")
+	case p.addRepositoryChange(&c, body):
 	default:
 		return dashboard.RepoChange{}, false
 	}
@@ -355,6 +355,61 @@ func relists(action string, body []byte) bool {
 	default:
 		return false
 	}
+
+	return repositoryOnly(body)
+}
+
+// addRepositoryChange records a change to a repository itself, and reports
+// whether the delivery was one: a change to which repositories there are, or to
+// who can see one.
+func (p *webhookBody) addRepositoryChange(c *dashboard.RepoChange, body []byte) bool {
+	if relists(p.Action, body) {
+		c.Relisted = true
+		addFact(c, dashboard.FactRepository, "", "")
+
+		return true
+	}
+
+	return p.addVisibility(c, body)
+}
+
+// addVisibility records a repository made public or private, and reports
+// whether the delivery was one. The action says which way; the body's own word
+// for the visibility may only refine a privatization to internal, and one that
+// contradicts the action, or that isn't one of the three, states nothing, so
+// the fact is still sent to have the repository fetched.
+func (p *webhookBody) addVisibility(c *dashboard.RepoChange, body []byte) bool {
+	if (p.Action != "publicized" && p.Action != "privatized") || !repositoryOnly(body) {
+		return false
+	}
+	addFact(c, dashboard.FactVisibility, "", "")
+	last := &c.Facts[len(c.Facts)-1]
+	last.At = unixOf(p.Repository.UpdatedAt)
+	last.Visibility = statedVisibility(p.Action, p.Repository.Visibility)
+
+	return true
+}
+
+// statedVisibility is what a publicized or privatized action, and the body's
+// own word for the visibility, agree on, empty when the word isn't one of the
+// three or contradicts the action. A privatization may be to internal.
+func statedVisibility(action, said string) dashboard.Visibility {
+	got := normaliseVisibility(said)
+	switch {
+	case said == "" && action == "publicized", got == dashboard.VisibilityPublic && action == "publicized":
+		return dashboard.VisibilityPublic
+	case said == "" && action == "privatized":
+		return dashboard.VisibilityPrivate
+	case action == "privatized" && got != dashboard.VisibilityPublic:
+		return got
+	default:
+		return ""
+	}
+}
+
+// repositoryOnly reports whether a body has no key but a repository
+// delivery's.
+func repositoryOnly(body []byte) bool {
 	var keys map[string]json.RawMessage
 	if err := json.Unmarshal(body, &keys); err != nil {
 		return false
