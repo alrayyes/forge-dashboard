@@ -1,8 +1,9 @@
 // What a CI pill listens for, once per element: a click on a pill that has an
 // opener opens the pipeline, and the caller's own listeners (`wire`) are added
-// alongside. Pills have no hover tip: what the counts mean is in the pill's
-// name, and a tip that only a pointer can reach is not a way to read it
-// (WCAG 1.4.13, https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html).
+// alongside. The popover a button pill shows on hover and focus is wired in
+// ci-pill-tip.ts; it only repeats what the pill's name says, and it is hidden
+// from a screen reader (WCAG 1.4.13, hoverable, dismissible and persistent:
+// https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html).
 
 const listening = new WeakSet<HTMLElement>();
 
