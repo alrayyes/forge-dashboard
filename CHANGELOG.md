@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.14.0](https://github.com/alrayyes/forge-dashboard/compare/v14.13.1...v14.14.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare an issue comment's time with the next read ([#6044](https://github.com/alrayyes/forge-dashboard/issues/6044)) ([1aa98af](https://github.com/alrayyes/forge-dashboard/commit/1aa98af6b673d17741320f4a1bebfcef3af8019e))
+
 ## [14.13.1](https://github.com/alrayyes/forge-dashboard/compare/v14.13.0...v14.13.1) (2026-12-06)
 
 
