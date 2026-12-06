@@ -20,6 +20,7 @@
   "main-branch-advisories.spec.ts": [
     "AdvisoriesNotice.stories.svelte (proven)"
   ],
+  "merge-wait-chip.spec.ts": ["web/src/lib/wait-chip.component.ts (proven)"],
   "nav-branches-pills.spec.ts": ["NavPills.stories.svelte (proven)"],
   "pipeline-run-output.spec.ts": [
     "CheckRunOutput.stories.svelte (proven)",
