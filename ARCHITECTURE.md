@@ -140,10 +140,30 @@ One Go binary serves all of it. `web/` builds to static files that
   older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
+  An edit of a pull request's or an issue's title is remembered the same way
+  (`internal/dashboard/fact_title.go`). A GitHub or Forgejo `pull_request` or
+  `issues` delivery with the action `edited` whose `changes` name the title
+  also becomes a title fact, naming the new title and the subject's
+  `updated_at`; a delivery with no title or no time states none. Pull requests
+  and issues are separate kinds, each counted apart and kept in a list of its
+  own, and a title is set only against the row of its own kind, forge,
+  repository and number. The next complete read that began after it
+  compares it, and a read that doesn't list the row (it was closed) or gives
+  it no title says nothing to compare. A pull request's title needs the pull
+  requests and the branch read, an issue's only the issues. A scoped read
+  answers for the listings it read. Ordering, two answers at one time and the
+  day a compared statement is kept are as for visibilities. The comparison is
+  counted per forge under its own kind and shows and changes nothing; the
+  row's title still comes from the next read, and the delivery still has the
+  row fetched. A read that began after one delivery but saw a later edit,
+  whose delivery arrives after that read is applied, compares the earlier
+  title against the newer one: a counted difference only, nothing shown or
+  changed.
   Not proven, so not shown. Pushes, releases, removed releases, advisory
-  alerts, branch rules, visibilities, pull request states (closed, merged and
-  reopened), issue states (closed and reopened) and conversation facts each
-  keep at most a thousand pending, so a burst of one never evicts another.
+  alerts, branch rules, visibilities, titles, pull request states (closed,
+  merged and reopened), issue states (closed and reopened) and conversation
+  facts each keep at most a thousand pending, so a burst of one never evicts
+  another.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
