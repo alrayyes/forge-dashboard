@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.16.0](https://github.com/alrayyes/forge-dashboard/compare/v14.15.1...v14.16.0) (2026-12-06)
+
+
+### Features
+
+* **web:** show a popover with check counts on the CI pill ([#6061](https://github.com/alrayyes/forge-dashboard/issues/6061)) ([8191c67](https://github.com/alrayyes/forge-dashboard/commit/8191c67d1fb9b25d716ee57d70eac0d444bc36a8))
+
 ## [14.15.1](https://github.com/alrayyes/forge-dashboard/compare/v14.15.0...v14.15.1) (2026-12-06)
 
 
