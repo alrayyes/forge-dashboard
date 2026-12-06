@@ -218,6 +218,17 @@ func TestTargetedFetch_EachEventInTheTableReachesItsRowsWithoutARepositoryRefetc
 		assert.Equal(t, 1, f.src.branchReads())
 		assert.Zero(t, f.src.repoFetchCallCount(tfRepo))
 	})
+	t.Run("a removed release reads the main branch only", func(t *testing.T) {
+		t.Parallel()
+		f := newTargetFixture(t)
+
+		ok := f.deliver(t, tf(dashboard.FactReleaseRemoved))
+
+		assert.True(t, ok)
+		assert.Zero(t, f.src.batchCount())
+		assert.Equal(t, 1, f.src.branchReads())
+		assert.Zero(t, f.src.repoFetchCallCount(tfRepo))
+	})
 	t.Run("an advisory reads the main branch only", func(t *testing.T) {
 		t.Parallel()
 		f := newTargetFixture(t)

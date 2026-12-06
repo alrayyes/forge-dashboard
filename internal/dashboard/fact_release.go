@@ -16,7 +16,11 @@ import (
 // was compared may arrive again. The release compared last for each repository
 // is kept for a day, and a delivery with its tag and time, or an older time, is
 // dropped. The limit: a copy arriving after that day, or an older release when
-// none was compared (or the compared one was ambiguous), is compared as new.
+// none was compared, is compared as new. A publish and a removal of one tag that
+// couldn't be put in order are kept as compared too, so a copy of either
+// arriving after the read that passed them isn't compared alone. Two publishes
+// of different tags at one time keep one record, of the greater tag, so a late
+// copy of the other is compared alone, as it always was.
 
 // rememberComparedRelease keeps p, the newest per repository, and forgets what
 // has expired.
@@ -50,7 +54,7 @@ func (b *board) noteRelease(c factArrived, at time.Time) {
 	if f.Kind != FactRelease || f.Tag == "" {
 		return
 	}
-	if b.alreadyComparedRelease(f, at) {
+	if b.alreadyComparedRelease(f, at) || b.alreadyComparedRemoval(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {
@@ -68,6 +72,11 @@ func (b *board) noteRelease(c factArrived, at time.Time) {
 			c.fact.Tag = max(f.Tag, o.fact.Tag)
 		}
 	}
+	drop, doubt := b.meetsRemoval(&c)
+	if drop {
+		return
+	}
+	ambiguous = ambiguous || doubt
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
 }

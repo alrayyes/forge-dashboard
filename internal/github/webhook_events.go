@@ -82,9 +82,14 @@ var webhookHandlings = dashboard.EventHandlings{
 		Reason: "A tag, or a branch that isn't the default and that no row has as base or head, fetches nothing: no row shows it.",
 	},
 	{
-		Event: "release", Actions: []string{"created", "deleted", "edited", "prereleased", "published", "released", "unpublished"},
+		Event: "release", Actions: []string{"created", "edited", "prereleased", "published", "released", "unpublished"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRelease},
 		Reason: "A draft or pre-release fetches nothing unless a row shows its tag: it is never the latest release.",
+	},
+	{
+		Event: "release", Actions: []string{"deleted"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRelease, dashboard.FactReleaseRemoved},
+		Reason: "Fetches the default branch row. A deleted full release is compared with the next read, and counts only if it was the latest on the board; a draft or pre-release states nothing.",
 	},
 	{
 		Event: "dependabot_alert",

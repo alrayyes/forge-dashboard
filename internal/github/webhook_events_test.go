@@ -84,6 +84,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		ignored      = "ignored"
 		push         = "translated push"
 		release      = "translated release"
+		deleted      = "translated release,releaseRemoved"
 		advisory     = "translated advisory"
 		rule         = "translated branchRule"
 		repositories = "translated repository"
@@ -159,7 +160,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"installation.new_permissions_accepted": ignored,
 		"push.":                                 push,
 		"release.created":                       release,
-		"release.deleted":                       release,
+		"release.deleted":                       deleted,
 		"release.edited":                        release,
 		"release.prereleased":                   release,
 		"release.published":                     release,

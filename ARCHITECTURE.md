@@ -62,6 +62,32 @@ One Go binary serves all of it. `web/` builds to static files that
   The release compared last per repository is kept a day, so GitHub's
   second delivery of one publish, or an older release, isn't counted again;
   a copy after that day is compared as new.
+  A GitHub release deleted after it was published as a full one (a deleted
+  draft or pre-release states nothing, as it was never the latest) states its
+  tag and the time its release was published, since a deletion carries none of
+  its own. It is a fact kind of its own, `releaseRemoved`, with its own count,
+  and is compared with the same read: the latest release must no longer be
+  that tag (`internal/dashboard/fact_release_removed.go`). It is remembered
+  only if the board showed that tag as the repository's latest release when
+  the delivery arrived: the deletion of any other release agrees with every
+  read, so counting it would inflate the evidence. One removal per tag
+  is remembered, and the one compared last per tag is kept a day against a
+  second delivery. A removal and a publish of the same tag are ordered by the
+  release's time: the later release is the one the tag names now, so a
+  removal of an older release is dropped. At the same time they are one
+  release, published and then deleted, so the removal stands and the publish
+  is dropped. A removal of a newer release than the publish, or a publish
+  with no time, can't be ordered, so neither is compared and both wait for a
+  read that began after both, and a copy of either arriving after that read
+  isn't compared alone. A publish still waiting only says the release was
+  published, not that it was the latest, so a removal at the same time stands
+  (and the publish is dropped) only if the board's row shows no other latest:
+  with another latest the removal is dropped and the publish is compared as
+  before. A
+  removal of a tag whose release states no publish time states nothing, and a
+  read with no latest release says nothing to compare. A tag made again
+  after its release was deleted shows as a counted difference, not a fault.
+  Unpublishing a release is not read: its payload isn't confirmed yet.
   A GitHub Dependabot alert states its number, when it changed and, when just
   opened, its severity. One statement per alert is remembered, the later time
   winning, and compared with the next complete read: at least one open
@@ -104,9 +130,9 @@ One Go binary serves all of it. `web/` builds to static files that
   older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
-  Not proven, so not shown. Pushes, releases, advisory alerts, branch rules,
-  visibilities and conversation facts each keep at most a thousand pending, so
-  a burst of one never evicts another.
+  Not proven, so not shown. Pushes, releases, removed releases, advisory
+  alerts, branch rules, visibilities and conversation facts each keep at most
+  a thousand pending, so a burst of one never evicts another.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or

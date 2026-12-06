@@ -358,6 +358,17 @@ kind. That comparison shows and changes nothing: the row's visibility still
 comes from the next read, and the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
+A release GitHub says was deleted is compared the same way, after it fetches
+the repository's default branch row like any release. Only the deletion of a
+release that was published as a full one and that the dashboard showed as the
+repository's latest counts: the next read must name another release. (When the
+publish of the same release is still waiting for a read and the board shows no
+latest for the repository at all, the deletion counts too.) A deleted
+draft or pre-release, or an older release while a newer one is the latest,
+agrees with any read, so it is not compared. A tag made again afterwards counts
+as a difference. The comparison only adds to the record of how often a delivery
+and a read agree, and the row still comes from the read.
+
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows
