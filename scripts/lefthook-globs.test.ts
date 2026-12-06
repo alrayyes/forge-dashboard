@@ -18,6 +18,7 @@ type Job = {
   name?: string;
   glob?: string | string[];
   exclude?: string | string[];
+  run?: string;
   jobs?: Job[];
   group?: { jobs: Job[] };
 };
@@ -531,6 +532,11 @@ const formerlyBare: Record<string, string[]> = {
     'scripts/check-forge-names.ts',
     'scripts/forge-names-baseline.json',
   ],
+  'dashboard size': [
+    'web/src/lib/Dashboard.svelte',
+    'scripts/check-dashboard-size.ts',
+    'scripts/dashboard-size-baseline.json',
+  ],
   'svelte-check': [
     'web/src/lib/a.ts',
     'web/src/routes/+page.svelte',
@@ -587,4 +593,18 @@ test('unit skips images under docs, and doc links still sees screenshots', () =>
   ])
     expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
   expect(matches('doc links', 'docs/screenshots/d.png')).toBe(true);
+});
+
+test('the dashboard size job runs the package script CI runs', () => {
+  const job = jobs.find((j) => j.name === 'dashboard size');
+  expect(job?.run).toBe('bun run lint:dashboard-size');
+  const pkg = JSON.parse(read('package.json')) as {
+    scripts: Record<string, string>;
+  };
+  expect(pkg.scripts['lint:dashboard-size']).toBe(
+    'bun scripts/check-dashboard-size.ts',
+  );
+  expect(read('.github/workflows/ci.yml')).toContain(
+    'run: bun run lint:dashboard-size',
+  );
 });
