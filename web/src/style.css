@@ -236,8 +236,7 @@ a {
      spare. */
   --repo-free: calc(100cqi - max(1270px, 79.375rem));
   --repo-cap: 23.5rem;
-  /* The toolbar's padding. The phone Activity control's offsets follow from
-     these and --tap (#4591, #4619). */
+  /* The toolbar's padding. */
   --toolbar-pad-top: 4px;
   --toolbar-pad-bottom: 20px;
 }
@@ -2820,156 +2819,12 @@ select.col-filter {
 }
 
 /* #714: per-pull-request action feedback. The inline line sits under a
-   row's actions, toasts stack bottom-right, and the Activity control stays
-   in view with a panel of recent actions. The top banners above are for
+   row's actions and toasts stack bottom-right. The top banners above are for
    global conditions only. */
-.activity-bar {
-  position: sticky;
-  top: 8px;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-  pointer-events: none;
-}
-
-.activity-bar[hidden] {
-  display: none;
-}
-
-.activity-bar > * {
-  pointer-events: auto;
-}
-
-/* #4591: on a phone the control takes no room of its own. It is a zero-height
-   sticky slot just above the toolbar, and the 44px control hangs from it, its
-   bottom edge on the toolbar's, so the 20px it is taller than the toolbar go
-   up into the gap under the header, not down over the first card. As a block
-   above the list it pushed every card down by its height the first time an
-   action revealed it, under the user's thumb. The slot stays a plain block,
-   not a grid cell, so it keeps pinning for the whole page and the stuck
-   banners keep their own containing block. The control's overhang is how much
-   taller it is than the empty toolbar, whose height is its two paddings
-   (4px and 20px, 24px): --tap less those. The slot's top is that overhang
-   plus the 8px the control keeps from the top, so a change to --tap or the
-   paddings moves both together. The toolbar keeps its height and
-   leaves the control's width clear at its end, in px so a larger text size
-   doesn't widen it. The short-landscape layout below has its own. */
-@media (width <= 760px) and (
-    not ((max-height: 440px) and (orientation: landscape))
-  ) {
-  .activity-bar {
-    --activity-overhang: calc(
-      var(--tap) -
-      var(--toolbar-pad-top) -
-      var(--toolbar-pad-bottom)
-    );
-    /* 8px from the top when stuck, once the control's overhang is taken up. */
-    top: calc(8px + var(--activity-overhang));
-    height: 0;
-    margin: 0;
-  }
-  .activity-bar > .activity-toggle {
-    min-height: var(--tap);
-    margin-top: calc(-1 * var(--activity-overhang));
-  }
-  .dashboard-toolbar {
-    padding-inline-end: calc(var(--tap) * 2.5);
-  }
-}
-
-.activity-toggle {
-  font-family: inherit;
-  font-size: 0.78125rem;
-  font-weight: 500;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.activity-panel {
-  position: absolute;
-  top: 40px;
-  right: 0;
-  width: min(380px, calc(100vw - 32px));
-  max-height: min(60vh, 480px);
-  overflow-y: auto;
-  padding: 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-}
-
-.activity-panel[hidden] {
-  display: none;
-}
-
-.activity-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.activity-title {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.activity-clear {
-  font-family: inherit;
-  font-size: 0.75rem;
-  min-height: 28px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-sunken);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.activity-clear:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.activity-list,
 .feedback-toasts {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.activity-item,
-.activity-empty {
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: 0.78125rem;
-}
-
-.activity-item-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.activity-item[data-phase="failed"] .activity-phase,
-.activity-item[data-phase="expired"] .activity-phase {
-  color: var(--critical);
-}
-
-.activity-message {
-  margin: 2px 0 4px;
-  color: var(--ink-2);
 }
 
 .feedback-link {
@@ -3571,13 +3426,6 @@ select.col-filter {
   to {
     transform: none;
   }
-}
-
-/* The pinned Activity control (44px tall on a phone, 8px from the top) is
-   drawn above a stuck banner, so a stuck banner stops below it (#3720). */
-.wrap:has(> .activity-bar:not([hidden])) .rate-limit-banner,
-.wrap:has(> .activity-bar:not([hidden])) .unreachable-banner {
-  top: 60px;
 }
 
 footer {
@@ -4878,8 +4726,7 @@ button.pipeline-check-link:disabled {
 }
 
 /* A short, wide window (a phone held sideways) is mostly chrome. Fold it up so
-   the first list row shows (#3406): the Activity control joins the status
-   row beside Refresh instead of sticking on a row of its own, Pause live
+   the first list row shows (#3406): Pause live
    updates sits beside the filter bar, search and the quick filters share a
    line, and the header and filter bar scroll away with the page. Keyed to
    height, so a short desktop window gets the same treatment. */
@@ -4895,38 +4742,6 @@ button.pipeline-check-link:disabled {
   }
   .app-nav {
     gap: 2px;
-  }
-  .wrap:has(> .activity-bar) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    align-items: start;
-  }
-  .wrap:has(> .activity-bar) > * {
-    grid-column: 1 / -1;
-  }
-  .wrap:has(> .activity-bar) > .dashboard-toolbar,
-  .wrap:has(> .activity-bar) > .filter-bar {
-    grid-column: 1;
-  }
-  .wrap:has(> .activity-bar) > .activity-bar {
-    grid-column: 2;
-  }
-  .wrap:has(> .activity-bar) > .activity-bar,
-  .wrap:has(> .activity-bar) > .dashboard-toolbar {
-    grid-row: 1;
-  }
-  .wrap:has(> .activity-bar) > .filter-bar {
-    grid-row: 2;
-  }
-  .activity-bar {
-    position: relative;
-    top: auto;
-    margin: 0;
-  }
-  .wrap:has(> .activity-bar:not([hidden])) .rate-limit-banner,
-  .wrap:has(> .activity-bar:not([hidden])) .unreachable-banner {
-    top: 0;
   }
   .dashboard-toolbar {
     padding: 0;
@@ -5084,35 +4899,6 @@ button.pipeline-check-link:disabled {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-}
-
-.activity-queued {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.activity-queued-list {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.activity-queued-item {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  font-size: 0.78125rem;
-  color: var(--ink-2);
-}
-
-.activity-queued-ref {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  color: var(--ink);
 }
 
 /* Hiding one pull request (#841): a status message that stays until the next
@@ -5423,7 +5209,6 @@ footer a[aria-current="page"] {
       .error-brand,
       .error-links a,
       .theme-toggle,
-      .activity-toggle,
       .live-pause,
       .live-refresh,
       .segment button,
