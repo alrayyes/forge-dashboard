@@ -530,6 +530,11 @@ const formerlyBare: Record<string, string[]> = {
     'scripts/check-forge-names.ts',
     'scripts/forge-names-baseline.json',
   ],
+  'dashboard size': [
+    'web/src/lib/Dashboard.svelte',
+    'scripts/check-dashboard-size.ts',
+    'scripts/dashboard-size-baseline.json',
+  ],
   'svelte-check': [
     'web/src/lib/a.ts',
     'web/src/routes/+page.svelte',

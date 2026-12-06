@@ -144,6 +144,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # no new line in web/src decides from a forge's name
+bun run lint:dashboard-size # Dashboard.svelte is no longer than its baseline
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
@@ -608,6 +609,13 @@ skipped without a word.
   in each file still name a forge or product. A file can't gain one and a new
   file can't have one; when lines go, run
   `bun scripts/check-forge-names.ts --update` to lower the baseline.
+- `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
+  `bun run lint:dashboard-size` compares its line count (`wc -l`) with
+  `scripts/dashboard-size-baseline.json`. It is a ratchet, not a cap: the split
+  has no line limit, so the number is whatever the file is today. A longer
+  file fails: extract a job instead of adding to it. A shorter one fails too,
+  until you run `bun scripts/check-dashboard-size.ts --update` and commit the
+  lower baseline. If a merge from `main` changes the count, update it again.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The
