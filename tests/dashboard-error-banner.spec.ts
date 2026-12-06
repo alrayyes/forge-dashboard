@@ -4,7 +4,8 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The error banner on the list pages says what went wrong (an HTTP error is
-// not "could not reach") and carries a Retry button that re-reads the board.
+// not "could not reach"; a read that got no answer is the dashboard updating,
+// #5739) and carries a Retry button that re-reads the board.
 // https://github.com/alrayyes/forge-dashboard/issues/3211
 
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
@@ -63,7 +64,7 @@ test.describe('Dashboard error banner', () => {
     expect(state.reads).toBeGreaterThan(before);
   });
 
-  test('a network failure still says the backend could not be reached, with Retry', async ({
+  test('a network failure says the dashboard is updating, with Retry (#5739)', async ({
     page,
   }) => {
     const state = await serve(page);
@@ -71,8 +72,8 @@ test.describe('Dashboard error banner', () => {
     await page.goto('/pull-requests.html');
 
     const banner = page.locator('#error-banner');
-    await expect(banner).toContainText('Could not reach the backend');
-    await expect(banner).not.toContainText('answered with an error');
+    await expect(banner).toContainText('Updating. Back in a moment.');
+    await expect(banner).not.toContainText('Could not reach');
 
     state.mode = 'ok';
     await banner.getByRole('button', { name: 'Retry' }).click();
