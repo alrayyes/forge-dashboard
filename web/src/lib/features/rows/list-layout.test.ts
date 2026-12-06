@@ -1,6 +1,11 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from '../../forges';
+import { teachShippedForges } from '../../forges-fixture';
 import { listEntries, listGroups, pageHolding } from './list-layout';
+
+beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // What the list holds, in the order it is drawn. The browser tests cover the
 // elements the board makes of it.

@@ -82,6 +82,7 @@ async function mockBranches(page: Page, rows: ReturnType<typeof branch>[]) {
     '**/api/v1/main-branches',
     json(
       mainBranchesBody({
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
         generatedAt: new Date().toISOString(),
         counts: {
           failed: 0,

@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 import {
   autoUpdateName,
   barShown,
@@ -25,6 +26,8 @@ import {
   type ViewGroup,
   viewChoices,
 } from './repositories';
+
+beforeEach(teachShippedForges);
 
 function repo(
   forge: string,

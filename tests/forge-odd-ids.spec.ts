@@ -26,6 +26,7 @@ const unlabelled = (forge: string, over: Record<string, unknown> = {}) =>
     capabilities: {
       ...forgeHealth('github').capabilities,
       label: '',
+      shortLabel: '',
       badgeTone: 'unknown',
       advisorySource: 'dependabot',
       advisorySourceLabel: 'Dependabot',

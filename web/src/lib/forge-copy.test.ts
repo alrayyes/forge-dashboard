@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   appConnectionCopy,
   appHeldAutoMergeCopy,
@@ -17,6 +17,9 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 afterEach(resetForgeCapabilities);
 
@@ -140,6 +143,19 @@ describe('settings copy comes from the label', () => {
     );
     expect(c.items.join(' ')).not.toContain('Forgejo');
     expect(c.items.join(' ')).toContain('Codeberg');
+  });
+});
+
+describe('copy before the first read names no forge', () => {
+  test('no sentence has a gap where the forges would be', () => {
+    resetForgeCapabilities();
+
+    expect(pageDescription('issues')).toBe(
+      'Open issues across your repositories, in one list.',
+    );
+    expect(noReposCopy()).toBe(
+      'Nothing tracked yet — save credentials in Settings first.',
+    );
   });
 });
 

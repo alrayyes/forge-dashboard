@@ -1,6 +1,5 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
-import './forge-labels-fixture';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   applyServerState,
   authorChoices,
@@ -14,6 +13,8 @@ import {
   type SharedFilterState,
   saveState,
 } from './filters';
+import { teachForgeLabels } from './forge-labels-fixture';
+import { resetForgeCapabilities } from './forges';
 import { initialOf, pickSummary, REPO_CONFIG } from './label-filter';
 
 // The Repo and Author filters hold a list, like the Label filter: saved as one
@@ -37,8 +38,11 @@ const item = (
 const run = (shared: Record<string, string>, i: FilterableItem) =>
   matchesFilters(i, true, shared, undefined);
 
+beforeEach(teachForgeLabels);
+
 afterEach(() => {
   releaseAllHeld();
+  resetForgeCapabilities();
 });
 
 describe('matching any of the picked repos', () => {

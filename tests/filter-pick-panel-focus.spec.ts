@@ -34,7 +34,7 @@ function pr(
 const snapshot = (prs: Record<string, unknown>[]) =>
   dashboardBody({
     generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github', { repoCount: 2 })],
+    forges: [forgeHealth('github', { repoCount: 2 }), forgeHealth('forgejo')],
     pullRequests: prs,
     issues: [],
     repos: [],
