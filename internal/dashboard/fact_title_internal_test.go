@@ -504,6 +504,10 @@ func TestApply_ComparedTitlesAreBoundedPrunedAndApartFromOthers(t *testing.T) {
 		require.LessOrEqual(t, len(b.comparedPullRequestTitles), maxComparedFacts)
 	}
 	assert.Len(t, b.comparedPullRequestTitles, maxComparedFacts)
+	assert.False(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100, "x", thenUnix), applyNow),
+		"the oldest record went when the bound was passed, so a copy of its delivery is compared again")
+	assert.True(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100+maxComparedFacts+4, "x", thenUnix), applyNow),
+		"the newest record stays, so a copy of its delivery is still dropped")
 	assert.Empty(t, b.comparedIssueTitles, "a burst of pull request titles leaves the issue ones alone")
 	assert.Empty(t, b.comparedStates)
 	assert.Empty(t, b.comparedIssueStates)

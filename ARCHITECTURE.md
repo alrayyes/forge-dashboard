@@ -155,7 +155,10 @@ One Go binary serves all of it. `web/` builds to static files that
   day a compared statement is kept are as for visibilities. The comparison is
   counted per forge under its own kind and shows and changes nothing; the
   row's title still comes from the next read, and the delivery still has the
-  row fetched.
+  row fetched. A read that began after one delivery but saw a later edit,
+  whose delivery arrives after that read is applied, compares the earlier
+  title against the newer one: a counted difference only, nothing shown or
+  changed.
   Not proven, so not shown. Pushes, releases, removed releases, advisory
   alerts, branch rules, visibilities, titles, pull request states (closed,
   merged and reopened), issue states (closed and reopened) and conversation
