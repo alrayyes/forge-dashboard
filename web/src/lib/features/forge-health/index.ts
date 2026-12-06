@@ -20,6 +20,8 @@ export {
 } from './unreachable-banner.js';
 export {
   isUpdating,
+  NO_FAILED_READS,
+  nextReadRun,
   readDownGaveUp,
   readFailureIsRestart,
   UPDATING_LOCK,

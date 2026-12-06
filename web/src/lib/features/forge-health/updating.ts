@@ -63,6 +63,31 @@ export function readFailureIsRestart(err: Error, timedOut: boolean): boolean {
 export const UPDATING_MAX_FAILED_READS = 3;
 export const UPDATING_MAX_MS = 60_000;
 
+// The run of failed reads behind the banner: how many, and when the first one
+// failed.
+export type ReadRun = { failures: number; firstFailureAt: number };
+
+export const NO_FAILED_READS: ReadRun = { failures: 0, firstFailureAt: 0 };
+
+// What a read came to: it failed the way a restart does, it failed with a real
+// error, or it worked.
+export type ReadOutcome = 'restart' | 'other' | 'success';
+
+// Only failures that look like a restart build the run. A read that worked, or
+// one the backend answered with a real error, ends it, so a later restart
+// counts from one again.
+export function nextReadRun(
+  run: ReadRun,
+  outcome: ReadOutcome,
+  now: number,
+): ReadRun {
+  if (outcome !== 'restart') return NO_FAILED_READS;
+  return {
+    failures: run.failures + 1,
+    firstFailureAt: run.failures === 0 ? now : run.firstFailureAt,
+  };
+}
+
 export function readDownGaveUp(run: {
   failures: number;
   firstFailureAt: number;
