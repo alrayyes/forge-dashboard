@@ -33,13 +33,16 @@ func (b *board) rememberComparedVisibility(p pendingFact, at time.Time) {
 	b.comparedVisibilities = slices.Concat(kept, []pendingFact{p})
 }
 
-// alreadyComparedVisibility says whether f is the statement compared last for
-// its repository, or an older one. A statement whose time couldn't be read
-// (At 0) is older than any with a real time.
+// alreadyComparedVisibility says whether f is no newer than the statement
+// compared last for its repository: a copy, an older one, or one at the same
+// time that can't be put in order with it. The record also holds a pair that
+// was dropped unseen as unorderable, so neither side can be compared later on
+// its own. A statement whose time couldn't be read (At 0) is older than any
+// with a real time.
 func (b *board) alreadyComparedVisibility(f Fact, at time.Time) bool {
 	return slices.ContainsFunc(b.comparedVisibilities, func(o pendingFact) bool {
 		return at.Sub(o.at) < pendingLife && visibilityKey(o.fact, f) &&
-			(f.At < o.fact.At || f.At == o.fact.At && f.Visibility == o.fact.Visibility)
+			f.At <= o.fact.At
 	})
 }
 
@@ -77,9 +80,20 @@ func (p pendingFact) compareVisibility(repos []Repo) []Comparison {
 	}
 	for _, r := range repos {
 		if r.Forge == f.Forge && r.FullName == f.Repo && r.Visibility != "" {
-			return []Comparison{{Fact: f, Row: ItemRepository, Stated: string(f.Visibility), Read: string(r.Visibility), Differs: f.Visibility != r.Visibility}}
+			return []Comparison{{Fact: f, Row: ItemRepository, Stated: string(f.Visibility), Read: string(r.Visibility), Differs: seenAs(f.Visibility) != seenAs(r.Visibility)}}
 		}
 	}
 
 	return nil
+}
+
+// seenAs is who can see a repository, as far as a delivery can tell. A
+// privatization that doesn't say more states private, and the forge's own
+// listing may call that repository internal, so the two are one class.
+func seenAs(v Visibility) Visibility {
+	if v == VisibilityInternal {
+		return VisibilityPrivate
+	}
+
+	return v
 }

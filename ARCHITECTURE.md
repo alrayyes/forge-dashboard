@@ -92,9 +92,16 @@ One Go binary serves all of it. `web/` builds to static files that
   with the repository row of the next complete read of the forge that began
   after it (`internal/dashboard/fact_visibility.go`). A scoped read lists no
   repository row and never answers for it, and a read whose row has no
-  visibility says nothing to compare. The comparison is counted under its own
-  kind per forge and sets and shows nothing. The statement compared last per
-  repository is kept a day so a redelivery isn't counted again. Forgejo sends
+  visibility says nothing to compare. A pair at one time is answered only by a
+  read that began after both statements. Repositories are matched by the name
+  as the forge gives it, which GitHub spells the same in a delivery and in its
+  listing. `private` and `internal` count as one class, because a
+  privatization that says no more states `private` and the listing may say
+  `internal`. The comparison is counted under its own kind per forge and sets
+  and shows nothing. The statement compared last per repository is kept a day
+  so a redelivery isn't counted again, and so is a pair dropped unseen at one
+  time: after a read has passed them, no statement of either side or any
+  older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
   Not proven, so not shown. Pushes, releases, advisory alerts, branch rules,

@@ -346,7 +346,13 @@ and the repository's update time. The newest statement per repository is kept,
 and two different answers at one time are dropped unseen. It is compared with
 the repository row of the next complete read of the forge that began after it. A
 read of only some repositories never answers, and neither does a row with no
-visibility. Agreements and differences are counted per forge under their own
+visibility. A pair of different answers at one time is answered only by a read
+that began after both, and once a read has passed it, no statement of
+either side or any older is compared on its own for a day. Repositories are
+matched by the name as the forge gives it, which GitHub spells the same in a
+delivery and in its listing. `private` and `internal` count as the same,
+because a privatization that says no more states `private` and the listing may
+say `internal`. Agreements and differences are counted per forge under their own
 kind. That comparison shows and changes nothing: the row's visibility still
 comes from the next read, and the delivery still has the repository fetched.
 Forgejo sends no such delivery.

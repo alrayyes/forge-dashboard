@@ -35,7 +35,7 @@ func readVisibility(seq uint64, v Visibility) fullRead {
 }
 
 func TestApply_AStatedVisibilityIsRememberedAndShownNowhere(t *testing.T) {
-	got, eff := apply(factBoard(), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 5}, applyNow)
+	got, eff := apply(factBoard(), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
 
 	assert.Equal(t, factBoard().snap, got.snap)
 	assert.False(t, eff.wrote)
@@ -225,7 +225,6 @@ func TestApply_ALaterStatementOfAComparedVisibilityIsCompared(t *testing.T) {
 	elsewhere.Forge = ForgeForgejo
 	for name, f := range map[string]Fact{
 		"stated later":       seen(VisibilityPrivate, thenUnix+60),
-		"same time, other":   seen(VisibilityPublic, thenUnix),
 		"another repository": other,
 		"another forge":      elsewhere,
 	} {
@@ -233,6 +232,87 @@ func TestApply_ALaterStatementOfAComparedVisibilityIsCompared(t *testing.T) {
 			b, _ := apply(comparedVisibility(t), factArrived{fact: f, seq: 7}, applyNow)
 
 			assert.Len(t, b.pending, 1)
+		})
+	}
+}
+
+// A statement at the time of the one compared, with another answer, can't be put
+// in order with it, so it is not compared against a later read either.
+func TestApply_AnotherStatementAtTheTimeOfAComparedVisibilityIsNotComparedAgain(t *testing.T) {
+	b, _ := apply(comparedVisibility(t), factArrived{fact: seen(VisibilityPublic, thenUnix), seq: 7}, applyNow)
+
+	assert.Empty(t, b.pending)
+}
+
+// Two statements at one time are forgotten unseen once a read has passed them,
+// and a redelivery of either must not then be compared as if it stood alone.
+func TestApply_ARedeliveryOfAnUnorderablePairIsNotComparedAfterwards(t *testing.T) {
+	a, c := seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix)
+
+	for name, again := range map[string]Fact{"first side": a, "second side": c} {
+		t.Run(name, func(t *testing.T) {
+			b := visibilityBoard(t, a, c)
+			b, eff := apply(b, readVisibility(6, VisibilityPublic), applyNow)
+			require.Empty(t, eff.compared)
+
+			b, _ = apply(b, factArrived{fact: again, seq: 7}, applyNow)
+
+			assert.Empty(t, b.pending)
+		})
+	}
+}
+
+func TestApply_ARedeliveryOfAnUnorderablePairADayLaterIsComparedAsNew(t *testing.T) {
+	b := visibilityBoard(t, seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix))
+	b, _ = apply(b, readVisibility(6, VisibilityPublic), applyNow)
+
+	b, _ = apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7}, applyNow.Add(pendingLife))
+
+	assert.Len(t, b.pending, 1)
+}
+
+// A pair is answered only by a read that began after both of its statements, whichever order they were noted in.
+func TestApply_AnUnorderablePairIsNotAnsweredByAReadThatBeganBetweenThem(t *testing.T) {
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
+	b, _ = apply(b, factArrived{fact: seen(VisibilityPublic, thenUnix), seq: 5}, applyNow)
+
+	b, eff := apply(b, readVisibility(6, VisibilityPublic), applyNow)
+	assert.Empty(t, eff.compared)
+	require.Len(t, b.pending, 1, "the read began before one of the statements, so it leaves the pair waiting")
+
+	b, _ = apply(b, readVisibility(9, VisibilityPublic), applyNow)
+	assert.Empty(t, b.pending)
+}
+
+// A repository is matched by the name the forge gives it, so a name in another
+// case is another repository. GitHub names a repository the same way in a
+// delivery and in its listing.
+func TestApply_AVisibilityIsNotSetAgainstARepositoryNamedInAnotherCase(t *testing.T) {
+	_, eff := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), completeRead(6, func(r *Result) {
+		r.Repos = []Repo{{Forge: ForgeGitHub, FullName: "O/A", Visibility: VisibilityPublic}}
+	}), applyNow)
+
+	assert.Empty(t, eff.compared)
+}
+
+// A privatization that says nothing more states private, and the listing may say
+// internal for the same repository.
+func TestApply_PrivateAndInternalAreOneClassOfVisibility(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stated, read Visibility
+		differs      bool
+	}{
+		"private, read internal": {VisibilityPrivate, VisibilityInternal, false},
+		"internal, read private": {VisibilityInternal, VisibilityPrivate, false},
+		"internal, read public":  {VisibilityInternal, VisibilityPublic, true},
+		"public, read internal":  {VisibilityPublic, VisibilityInternal, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, eff := apply(visibilityBoard(t, seen(tc.stated, thenUnix)), readVisibility(6, tc.read), applyNow)
+
+			require.Len(t, eff.compared, 1)
+			assert.Equal(t, tc.differs, eff.compared[0].Differs)
 		})
 	}
 }

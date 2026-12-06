@@ -158,25 +158,32 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		}
 		compared := p.compare(a.prs, a.mains, a.repos)
 		out = append(out, compared...)
-		switch {
-		case p.fact.Kind == FactPush:
-			b.rememberCompared(p, at)
-		case p.fact.Kind == FactRelease && len(compared) > 0:
-			b.rememberComparedRelease(p, at)
-		case p.fact.Kind == FactAdvisory && len(compared) > 0:
-			b.rememberComparedAlert(p, at)
-		case p.fact.Kind == FactBranchRule && len(compared) > 0:
-			b.rememberComparedRule(p, at)
-		case p.fact.Kind == FactVisibility && len(compared) > 0:
-			b.rememberComparedVisibility(p, at)
-		case p.fact.statesPullRequest():
-			b.rememberComparedState(p, at)
-		}
+		b.rememberComparedFact(p, len(compared) > 0, at)
 
 		return true
 	})
 
 	return out
+}
+
+// rememberComparedFact keeps p in the record of its kind once a read has
+// answered it. A visibility pair dropped unseen as unorderable is kept too, so
+// neither side is compared alone afterwards.
+func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time) {
+	switch {
+	case p.fact.Kind == FactPush:
+		b.rememberCompared(p, at)
+	case p.fact.Kind == FactRelease && compared:
+		b.rememberComparedRelease(p, at)
+	case p.fact.Kind == FactAdvisory && compared:
+		b.rememberComparedAlert(p, at)
+	case p.fact.Kind == FactBranchRule && compared:
+		b.rememberComparedRule(p, at)
+	case p.fact.Kind == FactVisibility && (compared || p.ambiguous):
+		b.rememberComparedVisibility(p, at)
+	case p.fact.statesPullRequest():
+		b.rememberComparedState(p, at)
+	}
 }
 
 // compare sets the push against the rows a read has of its branch. A pull
