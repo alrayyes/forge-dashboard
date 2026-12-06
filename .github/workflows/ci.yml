@@ -851,6 +851,10 @@ jobs:
       # (scripts/check-forge-names.ts).
       - name: forge names
         run: bun run lint:forges
+      # Dashboard.svelte only gets shorter while #5182 splits it
+      # (scripts/check-dashboard-size.ts).
+      - name: dashboard size
+        run: bun run lint:dashboard-size
       - name: package.json order
         run: bun run lint:pkg
       - name: specs name versioned api routes
