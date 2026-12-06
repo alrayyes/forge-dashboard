@@ -129,6 +129,32 @@ test.describe('the restarting event (#5739)', () => {
     await expect(merge).toBeVisible();
   });
 
+  test('a read that keeps failing stops saying Updating: the real error, Retry and open actions', async ({
+    page,
+  }) => {
+    const state = {
+      failing: false,
+      body: { pullRequests: [fullPullRequest(row)] },
+    };
+    await open(page, state);
+    const merge = page.getByRole('button', { name: 'Merge', exact: true });
+    await expect(merge).toBeVisible();
+
+    state.failing = true;
+    await expect(banner(page)).toHaveText(/Updating\./);
+    await expect(merge).toHaveCount(0);
+
+    // The poll runs every second; a few failed reads in a row is an outage.
+    await expect(banner(page)).toContainText('answered with an error (503)', {
+      timeout: 15_000,
+    });
+    await expect(banner(page)).toHaveAttribute('role', 'alert');
+    await expect(
+      banner(page).getByRole('button', { name: 'Retry' }),
+    ).toBeVisible();
+    await expect(merge).toBeVisible();
+  });
+
   test('a first refresh still running says Updating, not that a forge is unreachable', async ({
     page,
   }) => {
@@ -144,6 +170,11 @@ test.describe('the restarting event (#5739)', () => {
     await open(page, state);
     await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
     await expect(page.locator('#unreachable-banner')).toHaveCount(0);
+    // The banner beside the loading skeleton has nothing for axe to flag.
+    const cold = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(cold.violations).toEqual([]);
 
     // The first refresh finishes: the words go, and the forge is named.
     state.body = { ...state.body, firstRefreshDone: true };

@@ -20,7 +20,10 @@ export {
 } from './unreachable-banner.js';
 export {
   isUpdating,
+  readDownGaveUp,
   readFailureIsRestart,
   UPDATING_LOCK,
+  UPDATING_MAX_FAILED_READS,
+  UPDATING_MAX_MS,
   UPDATING_MESSAGE,
 } from './updating.js';

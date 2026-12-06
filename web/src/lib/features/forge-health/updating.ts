@@ -42,12 +42,34 @@ export function isUpdating(facts: UpdatingFacts): boolean {
   );
 }
 
-// A read that got no answer (a network error or the timeout), or that a proxy
-// in front of a restarting server answered with 502, 503 or 504. Any other
-// answer came from a backend that is up, so it is a real error.
+// A read that got no answer: the network failed (fetch throws a TypeError) or
+// the page gave up on it at its own timeout. Or a gateway in front of a
+// restarting server answered 502, 503 or 504. Any other answer, including a
+// 200 whose body is not JSON, came from a backend that is up, so it is a real
+// error.
 export function readFailureIsRestart(err: Error, timedOut: boolean): boolean {
   if (timedOut) return true;
   if (err instanceof BackendStatusError)
     return err.status === 502 || err.status === 503 || err.status === 504;
-  return true;
+  return err instanceof TypeError;
+}
+
+// A restart is over within seconds: the server drains open streams for 5 s
+// (`defaultShutdownDrain` in cmd/forge-dashboard/main.go) and its stop grace is
+// 10 s more, and a start's first read is held 15 s at most. So a read that
+// keeps failing after that is an outage, and the page says so in the real
+// error banner, with Retry and with actions open. It gives up after this many
+// failed reads in a row, or once this long has passed since the first.
+export const UPDATING_MAX_FAILED_READS = 3;
+export const UPDATING_MAX_MS = 60_000;
+
+export function readDownGaveUp(run: {
+  failures: number;
+  firstFailureAt: number;
+  now: number;
+}): boolean {
+  return (
+    run.failures >= UPDATING_MAX_FAILED_READS ||
+    run.now - run.firstFailureAt >= UPDATING_MAX_MS
+  );
 }

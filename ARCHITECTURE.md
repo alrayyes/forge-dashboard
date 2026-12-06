@@ -306,8 +306,11 @@ One Go binary serves all of it. `web/` builds to static files that
   forge is named (the banner for a forge that is down waits for the first
   refresh), the last data stays and row actions are paused. A restart that
   starts from the saved snapshot sends the flag as true, so only the first two
-  can show it. The timer that lifts the locks at the reset time is still the
-  page's.
+  can show it. A read that keeps failing is an outage, not a restart: after
+  three failed reads in a row, or 60 s since the first, the board shows the real
+  error with Retry and its actions open. An answer that is not a 502, 503 or
+  504, or that is not JSON, is a real error at once. The timer that lifts the
+  locks at the reset time is still the page's.
 - **The filter bar** is moving to `web/src/lib/features/filters/`. The note
   under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
   dashboard and Insights alike: it keeps a line while its pick is held, and

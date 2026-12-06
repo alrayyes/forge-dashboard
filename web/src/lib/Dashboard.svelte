@@ -200,6 +200,7 @@
     type RateLimitAlert,
     UnreachableBanner,
     isUpdating,
+    readDownGaveUp,
     readFailureIsRestart,
     UPDATING_LOCK,
     UPDATING_MESSAGE,
@@ -711,6 +712,10 @@
   let readDown = false;
   // What Retry does on the banner while a failed read is why it shows.
   let readRetry: (() => void) | undefined;
+  // The run of failed reads behind readDown, so a real outage stops saying
+  // Updating (#5739).
+  let readFailures = 0;
+  let firstReadFailureAt = 0;
   let updatingOn = false;
   let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
@@ -787,10 +792,23 @@
         // updating, not that the backend could not be reached. Any other
         // answer is a real error.
         if (readFailureIsRestart(err, timedOut)) {
-          readDown = true;
+          if (readFailures === 0) firstReadFailureAt = Date.now();
+          readFailures++;
+          const gaveUp = readDownGaveUp({
+            failures: readFailures,
+            firstFailureAt: firstReadFailureAt,
+            now: Date.now(),
+          });
+          readDown = !gaveUp;
+          // Past the cap it is an outage, whatever the stream last said.
+          if (gaveUp) restartingNow = false;
           readRetry = retry;
           syncUpdating();
-          return;
+          if (!gaveUp) return;
+        } else {
+          readFailures = 0;
+          readDown = false;
+          syncUpdating();
         }
         showError(dashboardReadFailureMessage(err, timedOut), retry);
       },
@@ -10165,6 +10183,7 @@
       paused: () => updatesPaused(),
       accept: () => {
         readDown = false;
+        readFailures = 0;
         syncUpdating();
         if (errorBanner !== updatingBanner) clearError();
       },
