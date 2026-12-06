@@ -12,6 +12,10 @@ The name is the pill's own content: the visible word and a hidden line such as
 "12 of 44 checks done" (WCAG 2.5.3 label in name). "Open pipeline" is its
 description. The fill and the second copy of the word, which is the ink on the
 fill, are hidden from a screen reader; nothing is announced on a poll.
+A button pill also opens a popover under it on hover and keyboard focus (#6059):
+the model's summary and a line per state, hidden from a screen reader since the
+name already says them, drawn only while open and out of the flow. It is the
+button's own child, so the pointer can move onto it.
 While the forge can't be asked, `earlier` marks it as an earlier answer, in the
 name after its words, with no tooltip: a hover-only line is out of reach for a
 keyboard and a touch screen (WCAG 1.4.13). A badge nothing announces keeps it as
@@ -23,6 +27,7 @@ its tooltip.
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
   import { listenCiPill } from "./ci-pill-listen.js";
+  import { listenCiTip, tipPlacement } from "./ci-pill-tip.js";
 
   let {
     model,
@@ -42,6 +47,8 @@ its tooltip.
   } = $props();
 
   const uid = $props.id();
+  // Whether the popover is open (#6059): on hover, and on keyboard focus.
+  let open = $state(false);
   // A pill that announces itself says the earlier answer in its name, so it
   // has no tooltip (WCAG 1.4.13). A badge nothing announces keeps it as its
   // only words; the link around it carries its own name.
@@ -54,13 +61,44 @@ its tooltip.
 
   // The click reads `onopen` when it happens, so a redraw's own takes over.
   const listen = (element: HTMLElement) =>
-    untrack(() =>
+    untrack(() => {
       listenCiPill(
         element,
         onopen ? (button) => onopen?.(button) : undefined,
         wire,
-      ),
+      );
+      // Only a button that announces itself: a badge opens nothing.
+      if (onopen && announce) {
+        return listenCiTip(element, (now) => (open = now));
+      }
+    });
+
+  // Keeps the popover on the screen. It is measured as it opens, in the turn
+  // it is drawn, and moved with a transform, so nothing in the row shifts.
+  const place = (tip: HTMLElement) => {
+    const button = tip.parentElement;
+    if (!button) return;
+    // A tab bar fixed along the bottom of a phone is not room for it.
+    const bar = document.querySelector(".bottom-nav");
+    const barBox = bar?.getBoundingClientRect();
+    const barTop =
+      bar &&
+      barBox &&
+      barBox.height > 0 &&
+      getComputedStyle(bar).position === "fixed"
+        ? barBox.top
+        : window.innerHeight;
+    const { shift, above } = tipPlacement(
+      tip.getBoundingClientRect(),
+      {
+        width: document.documentElement.clientWidth,
+        height: Math.min(window.innerHeight, barTop),
+      },
+      button.getBoundingClientRect().height,
     );
+    tip.style.setProperty("--ci-tip-shift", `${shift}px`);
+    if (above) tip.dataset.above = "";
+  };
 </script>
 
 {#snippet label(
@@ -104,10 +142,27 @@ its tooltip.
     style:--fill={fill}
     aria-describedby="{uid}-open"
     data-claim={earlier ? "carried_over" : undefined}
+    data-tip-open={open && model.tip ? "" : undefined}
     title={tip}
     {@attach listen}
   >
-    {@render inside()}<span id="{uid}-open" hidden>Open pipeline</span>
+    {@render inside()}<span id="{uid}-open" hidden>
+      Open pipeline
+    </span>{#if open && model.tip}<span
+        class="ci-tip"
+        aria-hidden="true"
+        {@attach place}
+      >
+        <span class="ci-tip-box">
+          <span class="ci-tip-summary">{model.tip.summary}</span>
+          {#each model.tip.rows as row (row.kind)}<span
+              class="ci-tip-row"
+              data-kind={row.kind}
+            >
+              <CheckGlyphs state={row.glyph} />{row.text}
+            </span>{/each}
+        </span>
+      </span>{/if}
   </button>{:else}<span
     class={model.classes}
     style:--fill={fill}
@@ -173,11 +228,73 @@ its tooltip.
     filter: brightness(0.95);
   }
 
+  /* The popover (#6059): it hangs under the pill, drawn only while it is open,
+     so it is no text of the pill's when it is shut, and out of the flow, so it
+     moves nothing. It is the button's own child, so the pointer can cross onto
+     it and the pill stays hovered (WCAG 1.4.13); the box starts right at the
+     button's edge, its gap inside it, so there is no dead strip between them.
+     Aria-hidden: the pill's name already says it. */
+  :global(.ci-pill[data-tip-open]) {
+    /* Over the next row's pill, which sits at 1 too. */
+    z-index: 5;
+  }
+  :global(.ci-tip) {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1;
+    transform: translateX(var(--ci-tip-shift, 0px));
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 16px));
+    cursor: default;
+    text-align: left;
+    white-space: normal;
+    font-weight: 500;
+  }
+  :global(.ci-tip[data-above]) {
+    top: auto;
+    bottom: 100%;
+  }
+  :global(.ci-tip-box) {
+    display: block;
+    margin-top: 4px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    color: var(--ink-2);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+  :global(.ci-tip[data-above] .ci-tip-box) {
+    margin-top: 0;
+    margin-bottom: 4px;
+  }
+  :global(.ci-tip-summary) {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  :global(.ci-tip-row) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.ci-tip-row .check-glyph) {
+    flex: none;
+  }
+
   /* A press lands on the button itself, never on a glyph or count inside it. A
      poll changes those in place, and a browser drops the click when the node
      that was pressed has gone. */
   :global(button.ci-pill > *) {
     pointer-events: none;
+  }
+  :global(button.ci-pill > .ci-tip) {
+    pointer-events: auto;
   }
 
   /* A link pill underlines on hover rather than dimming: a filter would take

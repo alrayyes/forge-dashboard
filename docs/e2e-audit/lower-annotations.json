@@ -1,4 +1,5 @@
 {
+  "ci-pill-popover.spec.ts": ["web/src/lib/ui/ci-pill.component.ts (proven)"],
   "copy-failure.spec.ts": ["CopyDetails.stories.svelte (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],
   "filter-every-control.spec.ts": [

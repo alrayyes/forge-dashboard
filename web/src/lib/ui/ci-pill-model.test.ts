@@ -365,3 +365,138 @@ describe('isRechecking', () => {
     expect(isRechecking({})).toBe(false);
   });
 });
+
+// What the pill's popover says (#6059): the same facts as the name, laid out
+// as a summary and one line per non-zero state. It only repeats; the checks
+// dialog stays the way to the full list.
+describe('ciPillModel tip', () => {
+  const failing = (counts: object, extra: object = {}) =>
+    ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      counts: { passed: 0, running: 0, waiting: 0, failed: 0, ...counts },
+      ...extra,
+    });
+  const lines = (m: ReturnType<typeof ciPillModel>) =>
+    m.tip?.rows.map((r) => `${r.glyph}|${r.text}`);
+
+  test('a finished failure says how many failed and lists every non-zero state', () => {
+    const m = failing({ passed: 40, failed: 4 });
+
+    expect(m.tip?.summary).toBe('4 of 44 checks failed');
+    expect(lines(m)).toEqual([
+      'failure|4 checks failed',
+      'success|40 checks passed',
+    ]);
+  });
+
+  test('draws the states in severity order, failed first and skipped last', () => {
+    const m = failing(
+      {
+        passed: 20,
+        skipped: 5,
+        running: 2,
+        waiting: 3,
+        failed: 1,
+        cancelled: 4,
+      },
+      { reportsQueued: true },
+    );
+
+    expect(lines(m)).toEqual([
+      'failure|1 check failed',
+      'running|2 checks running',
+      'queued|3 checks queued',
+      'cancelled|4 checks cancelled',
+      'success|15 checks passed',
+      'skipped|5 checks skipped',
+    ]);
+  });
+
+  test('never lists a zero, and says "1 check" in the singular', () => {
+    const m = failing({ passed: 1, failed: 1 });
+
+    expect(lines(m)).toEqual([
+      'failure|1 check failed',
+      'success|1 check passed',
+    ]);
+  });
+
+  test('a run still going says how far it got, and the failures so far', () => {
+    const m = failing({ passed: 10, running: 3, waiting: 28, failed: 3 });
+
+    expect(m.tip?.summary).toBe('13 of 44 checks done, 3 failed');
+    expect(m.tip?.summary).toBe(m.detail);
+  });
+
+  test('a running pill says "12 of 44 checks done"', () => {
+    const m = running({ passed: 12, running: 2, waiting: 30 });
+
+    expect(m.tip?.summary).toBe('12 of 44 checks done');
+    expect(lines(m)).toEqual([
+      'running|2 checks running',
+      'queued|30 checks waiting',
+      'success|12 checks passed',
+    ]);
+  });
+
+  test('a forge that cannot tell queued from running says waiting', () => {
+    const m = running({ passed: 1, running: 0, waiting: 2 });
+
+    expect(lines(m)).toContain('queued|2 checks waiting');
+  });
+
+  test('has no popover when it would only repeat its one line', () => {
+    const passed = ciPillModel({
+      cls: 'success',
+      glyph: 'success',
+      word: 'Passed',
+      counts: { passed: 44, running: 0, waiting: 0, failed: 0 },
+    });
+
+    expect(passed.tip).toBeUndefined();
+  });
+
+  test('has none without counts, for a held run or an unsegmented state', () => {
+    expect(running({}, { counts: undefined }).tip).toBeUndefined();
+    expect(
+      failing({ passed: 1, failed: 1 }, { awaiting: true }).tip,
+    ).toBeUndefined();
+    expect(
+      failing({ passed: 1, failed: 1 }, { segmented: false }).tip,
+    ).toBeUndefined();
+    expect(
+      failing({ passed: 1, failed: 1 }, { segmented: false, incomplete: true })
+        .tip,
+    ).toBeUndefined();
+  });
+
+  test('a list that is not complete says so as its summary', () => {
+    const m = failing({ passed: 3, failed: 1 }, { incomplete: true });
+
+    expect(m.tip?.summary).toBe('The list of checks is not complete yet.');
+    expect(lines(m)).toEqual([
+      'failure|1 check failed',
+      'success|3 checks passed',
+    ]);
+  });
+
+  test('draws held, unknown and not-started checks too, so every check is in a line', () => {
+    const m = failing({
+      passed: 1,
+      failed: 1,
+      notStarted: 2,
+      held: 1,
+      unknown: 3,
+    });
+
+    expect(lines(m)).toEqual([
+      'failure|1 check failed',
+      'not_started|2 checks not started',
+      'awaiting_approval|1 check held',
+      'unknown|3 checks unknown',
+      'success|1 check passed',
+    ]);
+  });
+});

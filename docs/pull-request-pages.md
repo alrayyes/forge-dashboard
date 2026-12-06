@@ -4,13 +4,26 @@
 
 Clicking a pull request row, anywhere on it, opens a pop-up. The row's title is
 the button that does it, stretched over the row; the CI pill, the labels, and
-the row's own buttons stay clickable on top of it. Pointing at a part of the CI
-pill, or focusing the pill with the keyboard, shows what that part counts, such
-as "7 checks passed". The arrow keys move between the parts, Escape closes the
-text, and scrolling closes it too. On a touch screen a tap anywhere on the pill,
-a count included, opens the pipeline; a badge that opens nothing shows the
-count's text on a tap. The Main
-branches page and the issue and bot rows show the same text. On a phone the
+the row's own buttons stay clickable on top of it. Pointing at the CI pill, or
+focusing it with the keyboard, opens a small popover under it that sums up what
+the checks did: one line such as "13 of 44 checks done, 3 failed", then a line
+for each state that has any checks, by urgency (failed, running, queued, not
+started, held, unknown, cancelled, passed, skipped), each with its glyph, a
+number and a word, as in "1 check failed". Escape closes it and leaves focus on
+the pill; moving the pointer off or tabbing away closes it too, and the pointer
+can move onto it without it closing. It names no checks, because the list
+doesn't fetch their names: the pipeline dialog the pill opens has the full list,
+and the popover only repeats and summarises. It is hidden from a screen
+reader: the pill's own name already carries the summary line ("13 of 44 checks
+done, 3 failed"), and the per-state lines are in the pipeline dialog. It does
+not repeat the pill's "earlier answer" and "reading again" notes; those stay in
+the name. When the dialog it opened closes by Escape and focus returns to the
+pill, the popover opens again under the keyboard focus ring. It draws only
+while open, hangs outside the row so nothing moves, and shifts or flips to stay
+on the screen. A pill with a single line that would say what the summary says
+(a plain pass) has no popover. On a touch screen a tap anywhere on the pill
+opens the pipeline and never the popover. The Main branches page and the bot
+rows show the same popover; a badge that opens nothing has none. On a phone the
 row's buttons
 (Merge, and Update branch when the pull request is behind) are the last tier of
 the card: after a divider, in a row that wraps, each as wide as its label and 44

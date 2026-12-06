@@ -1,6 +1,7 @@
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import CheckGlyphs from './CheckGlyphs.svelte';
 import CiPill from './CiPill.svelte';
@@ -370,4 +371,359 @@ test('the cue and the line go when a later model drops the flag', async () => {
   );
   expect(target.querySelector('.ci-recheck')).toBeNull();
   await unmount(shown);
+});
+
+// The popover under a button pill (#6059): drawn only while it is open, and
+// never the pill's own words.
+const tipOf = (pill: Element) => pill.querySelector('.ci-tip');
+const drawButton = (model = failing()) => {
+  const host = document.createElement('div');
+  host.style.padding = '60px 20px';
+  document.body.appendChild(host);
+  parts.drawCi(host, { model, onopen: () => {} });
+
+  return host.firstElementChild as HTMLButtonElement;
+};
+
+test('the popover is not drawn until the pill is hovered or focused', () => {
+  const pill = drawButton();
+
+  expect(tipOf(pill)).toBeNull();
+  expect(pill.textContent).not.toContain('checks failed');
+});
+
+test('hovering opens it with the summary and a line per state, and leaving closes it', async () => {
+  const pill = drawButton();
+
+  await userEvent.hover(pill);
+
+  const tip = one(pill, '.ci-tip');
+  expect(one(tip, '.ci-tip-summary').textContent).toBe(
+    '13 of 44 checks done, 3 failed',
+  );
+  expect(
+    [...tip.querySelectorAll('.ci-tip-row')].map((r) => r.textContent?.trim()),
+  ).toEqual([
+    '3 checks failed',
+    '3 checks running',
+    '28 checks waiting',
+    '10 checks passed',
+  ]);
+  // A glyph, the number and the word: never colour alone.
+  expect(one(tip, '.ci-tip-row svg').getAttribute('data-glyph')).toBe('cross');
+
+  await userEvent.unhover(pill);
+
+  expect(tipOf(pill)).toBeNull();
+});
+
+test('opens on keyboard focus and closes on blur', async () => {
+  const pill = drawButton();
+
+  await userEvent.tab();
+  expect(document.activeElement).toBe(pill);
+  expect(tipOf(pill)).not.toBeNull();
+
+  pill.blur();
+  await tick();
+  expect(tipOf(pill)).toBeNull();
+});
+
+test('a click focuses the pill without leaving the popover open behind it', async () => {
+  const pill = drawButton();
+
+  await userEvent.click(pill);
+  await userEvent.unhover(pill);
+
+  expect(document.activeElement).toBe(pill);
+  expect(tipOf(pill)).toBeNull();
+});
+
+test('stays open while the pointer is over the popover itself', async () => {
+  const pill = drawButton();
+  await userEvent.hover(pill);
+
+  await userEvent.hover(one(pill, '.ci-tip-box'));
+
+  expect(tipOf(pill)).not.toBeNull();
+});
+
+test('Escape closes it and keeps focus, and it comes back on the next focus', async () => {
+  const pill = drawButton();
+  await userEvent.tab();
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(tipOf(pill)).toBeNull();
+  expect(document.activeElement).toBe(pill);
+
+  pill.blur();
+  await tick();
+  pill.focus();
+  await tick();
+  expect(tipOf(pill)).not.toBeNull();
+});
+
+test('Escape that closes the popover goes no further, so it does not close a dialog around the pill', async () => {
+  const pill = drawButton();
+  const seen: string[] = [];
+  const note = (e: KeyboardEvent) => seen.push(e.key);
+  document.addEventListener('keydown', note);
+  await userEvent.hover(pill);
+
+  await userEvent.keyboard('{Escape}');
+  document.removeEventListener('keydown', note);
+
+  expect(tipOf(pill)).toBeNull();
+  expect(seen).toEqual([]);
+});
+
+test('Escape with the popover shut is left for the dialog around the pill', async () => {
+  const pill = drawButton();
+  const seen: string[] = [];
+  const note = (e: KeyboardEvent) => seen.push(e.key);
+  document.addEventListener('keydown', note);
+  // A click focuses without :focus-visible, so the popover stays shut.
+  await userEvent.click(pill);
+  await userEvent.unhover(pill);
+  expect(tipOf(pill)).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+  document.removeEventListener('keydown', note);
+
+  expect(seen).toContain('Escape');
+});
+
+test('the popover is hidden from a screen reader, so the name speaks once', async () => {
+  const pill = drawButton();
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').getAttribute('aria-hidden')).toBe('true');
+  expect(sr(pill)).toEqual(['13 of 44 checks done, 3 failed']);
+  expect(pill.getAttribute('aria-describedby')).toBe(one(pill, '[hidden]').id);
+});
+
+test('opening it moves nothing: the pill and the row keep their size', async () => {
+  const pill = drawButton();
+  const host = pill.parentElement as HTMLElement;
+  const before = [pill.getBoundingClientRect(), host.getBoundingClientRect()];
+
+  await userEvent.hover(pill);
+
+  const after = [pill.getBoundingClientRect(), host.getBoundingClientRect()];
+  expect(after.map((r) => [r.width, r.height])).toEqual(
+    before.map((r) => [r.width, r.height]),
+  );
+});
+
+test('stays inside the screen when the pill sits at its right edge', async () => {
+  const pill = drawButton();
+  (pill.parentElement as HTMLElement).style.paddingLeft =
+    `${document.documentElement.clientWidth - 90}px`;
+
+  await userEvent.hover(pill);
+
+  const box = one(pill, '.ci-tip-box').getBoundingClientRect();
+  expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  expect(box.left).toBeGreaterThanOrEqual(0);
+});
+
+test('a badge, and a pill with nothing to add, have no popover', async () => {
+  const badge = draw({ model: failing() });
+  await userEvent.hover(badge);
+  expect(tipOf(badge)).toBeNull();
+
+  const clean = drawButton(passed());
+  await userEvent.hover(clean);
+  expect(tipOf(clean)).toBeNull();
+});
+
+test('a touch tap does not open it, so the tap goes to the dialog', () => {
+  const pill = drawButton();
+
+  pill.dispatchEvent(
+    new PointerEvent('pointerenter', { pointerType: 'touch' }),
+  );
+
+  expect(tipOf(pill)).toBeNull();
+});
+
+// The Escape listener a popover adds to the document lives only as long as
+// the pill: a redraw or a release while it is open must not leave it behind to
+// swallow the next Escape, a dialog's included.
+const escapes = async (): Promise<string[]> => {
+  const seen: string[] = [];
+  const note = (e: KeyboardEvent) => seen.push(e.key);
+  document.addEventListener('keydown', note);
+  await userEvent.keyboard('{Escape}');
+  document.removeEventListener('keydown', note);
+
+  return seen;
+};
+
+test('a pill released while its popover is open leaves Escape for the page', async () => {
+  const pill = drawButton();
+  const host = pill.parentElement as HTMLElement;
+  await userEvent.hover(pill);
+  expect(tipOf(pill)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+
+  expect(await escapes()).toEqual(['Escape']);
+});
+
+test('a pill released while it holds keyboard focus leaves Escape for the page', async () => {
+  const pill = drawButton();
+  const host = pill.parentElement as HTMLElement;
+  await userEvent.tab();
+  expect(tipOf(pill)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+
+  expect(await escapes()).toEqual(['Escape']);
+});
+
+const dialogWith = (inside: HTMLElement) => {
+  const dialog = document.createElement('dialog');
+  const close = document.createElement('button');
+  close.textContent = 'Close';
+  dialog.append(close, inside);
+  document.body.appendChild(dialog);
+  dialog.showModal();
+
+  return dialog;
+};
+
+test('Escape closes a dialog around a pill whose popover is shut', async () => {
+  const host = document.createElement('div');
+  parts.drawCi(host, { model: failing(), onopen: () => {} });
+  const dialog = dialogWith(host);
+  expect(tipOf(host.firstElementChild as Element)).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});
+
+test('a pill released while open does not keep a dialog from closing on Escape', async () => {
+  const host = document.createElement('div');
+  parts.drawCi(host, { model: failing(), onopen: () => {} });
+  const dialog = dialogWith(host);
+  await userEvent.hover(host.firstElementChild as Element);
+  expect(tipOf(host.firstElementChild as Element)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});
+
+test('the popover reopens when the dialog it opened closes and focus returns to the pill', async () => {
+  const pill = drawButton();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(pill);
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = '<button>Close</button>';
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  await tick();
+  expect(tipOf(pill)).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+  await tick();
+
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(pill);
+  expect(tipOf(pill)).not.toBeNull();
+});
+
+// A tab bar fixed along the bottom of a phone is not room for the popover.
+const nearBottom = (fromBottom: number) => {
+  const host = document.createElement('div');
+  host.style.cssText = `position:absolute;left:20px;top:${window.innerHeight - fromBottom}px`;
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: failed(), onopen: () => {} });
+
+  return host.firstElementChild as HTMLButtonElement;
+};
+const bottomNav = (height: number) => {
+  const bar = document.createElement('nav');
+  bar.className = 'bottom-nav';
+  bar.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${height}px`;
+  document.body.appendChild(bar);
+
+  return bar;
+};
+const tipHeight = async (pill: HTMLElement) => {
+  await userEvent.hover(pill);
+  const height = one(pill, '.ci-tip-box').getBoundingClientRect().height;
+  await userEvent.unhover(pill);
+
+  return height;
+};
+
+// How far from the bottom a pill sits so its popover ends 30px above it.
+const roomFor = async (probe: HTMLElement) =>
+  (await tipHeight(probe)) + probe.getBoundingClientRect().height + 30;
+
+test('flips above the pill when it would run off the bottom and there is more room above', async () => {
+  const pill = nearBottom(40);
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(true);
+  expect(one(pill, '.ci-tip-box').getBoundingClientRect().top).toBeLessThan(
+    pill.getBoundingClientRect().top,
+  );
+});
+
+test('stays below the pill when it fits', async () => {
+  const pill = nearBottom(400);
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+test('a fixed bottom bar takes room from the popover, so it flips above', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  await userEvent.hover(pill);
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+  await userEvent.unhover(pill);
+
+  bottomNav(60);
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(true);
+});
+
+test('a bottom bar that is not shown, as on a desktop, takes no room', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  bottomNav(60).style.display = 'none';
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+test('a bottom bar that is not fixed takes no room', async () => {
+  const probe = nearBottom(300);
+  const room = await roomFor(probe);
+  document.body.replaceChildren();
+  const pill = nearBottom(room);
+  const bar = bottomNav(60);
+  bar.style.position = 'static';
+
+  await userEvent.hover(pill);
+
+  expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
 });

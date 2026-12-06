@@ -9,7 +9,12 @@
 // in full says so (`incomplete`), so a total is shown only as "12 of 44 checks
 // done" and never as a percentage.
 
-import { type CheckCounts, checkSegments, onlySkipped } from '../check-counts';
+import {
+  type CheckCounts,
+  type CheckKind,
+  checkSegments,
+  onlySkipped,
+} from '../check-counts';
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
   cls: string;
@@ -33,6 +38,17 @@ export type CiPillInput = {
   reportsQueued?: boolean;
 };
 
+/** One line of the popover: a glyph, the number and the state, in words. */
+export type CiTipRow = {
+  kind: CheckKind;
+  glyph: string;
+  n: number;
+  text: string;
+};
+
+/** What the popover under a pill says. It only repeats the name's facts. */
+export type CiTip = { summary: string; rows: CiTipRow[] };
+
 export type CiPillModel = {
   classes: string;
   glyph: string;
@@ -54,6 +70,8 @@ export type CiPillModel = {
   hidden: string;
   // The accessible name, without the "Open pipeline" a button adds.
   name: string;
+  // The popover's text; undefined when it would only repeat the pill.
+  tip?: CiTip;
 };
 
 export const COUNTING_NOTE = 'The list of checks is not complete yet.';
@@ -97,6 +115,8 @@ type Shape = Pick<
 > & {
   live: boolean;
   queued: boolean;
+  // The detail without the counts said after it: the popover's first line.
+  summary: string;
 };
 
 // Cancelled with a count says how far the run got; without one it is the word.
@@ -131,6 +151,7 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     fill: undefined,
     count: '',
     detail: '',
+    summary: '',
     live: false,
     queued: false,
   };
@@ -138,12 +159,14 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     return { ...plain, word: 'Approval', detail: input.word };
   }
   if (input.cls === 'cancelled') {
-    return { ...plain, detail: cancelledDetail(input) };
+    const detail = cancelledDetail(input);
+
+    return { ...plain, detail, summary: detail };
   }
   if (input.cls === 'unknown') {
     const said = input.counts ? aside(input.counts).slice(2) : '';
 
-    return { ...plain, detail: said };
+    return { ...plain, detail: said, summary: said };
   }
   if (input.incomplete === true) {
     const said = input.counts ? aside(input.counts).slice(2) : '';
@@ -161,6 +184,7 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
       word: going ? 'Failing' : plain.word,
       live: going,
       detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
+      summary: COUNTING_NOTE,
     };
   }
   const known = ['pending', 'failure', 'success'].includes(input.cls);
@@ -175,26 +199,30 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   if (input.cls === 'success') {
     const segments = checkSegments(input.counts);
     if (onlySkipped('success', segments)) {
-      return { ...plain, word: 'Skipped', detail: `${checks(passed)} skipped` };
-    }
+      const detail = `${checks(passed)} skipped`;
 
-    return { ...plain, fill: 1, detail: `${checks(passed)} passed${extra}` };
+      return { ...plain, word: 'Skipped', detail, summary: detail };
+    }
+    const summary = `${checks(passed)} passed`;
+
+    return { ...plain, fill: 1, detail: `${summary}${extra}`, summary };
   }
   if (input.cls === 'failure') {
+    const summary = going
+      ? `${done}, ${failed} failed`
+      : `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed`;
+
     return going
       ? {
           ...plain,
           word: 'Failing',
           fill: fill.fraction,
           count: `${fill.done}/${fill.total}`,
-          detail: `${done}, ${failed} failed${extra}`,
+          detail: `${summary}${extra}`,
+          summary,
           live: true,
         }
-      : {
-          ...plain,
-          fill: 1,
-          detail: `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed${extra}`,
-        };
+      : { ...plain, fill: 1, detail: `${summary}${extra}`, summary };
   }
   const queued = input.reportsQueued === true && running === 0 && waiting > 0;
 
@@ -205,8 +233,45 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     fill: fill.fraction,
     count: going ? `${fill.done}/${fill.total}` : '',
     detail: `${done}${extra}`,
+    summary: done,
     queued,
   };
+}
+
+// The popover lists the states worst first and skipped last. Each is a check
+// kind with the glyph the pipeline dialog draws it with and the word it says.
+const TIP_ORDER: { kind: CheckKind; glyph: string; word: string }[] = [
+  { kind: 'failed', glyph: 'failure', word: 'failed' },
+  { kind: 'running', glyph: 'running', word: 'running' },
+  { kind: 'waiting', glyph: 'queued', word: 'queued' },
+  { kind: 'notStarted', glyph: 'not_started', word: 'not started' },
+  { kind: 'held', glyph: 'awaiting_approval', word: 'held' },
+  { kind: 'unknown', glyph: 'unknown', word: 'unknown' },
+  { kind: 'cancelled', glyph: 'cancelled', word: 'cancelled' },
+  { kind: 'passed', glyph: 'success', word: 'passed' },
+  { kind: 'skipped', glyph: 'skipped', word: 'skipped' },
+];
+
+// A forge that cannot tell queued from running has only waiting checks.
+function tipOf(input: CiPillInput, summary: string): CiTip | undefined {
+  if (!summary || input.segmented === false) {
+    return undefined;
+  }
+  const segments = checkSegments(input.counts);
+  const rows = TIP_ORDER.flatMap(({ kind, glyph, word }) => {
+    const n = segments.find((s) => s.kind === kind)?.n;
+    if (n === undefined) return [];
+    const said =
+      kind === 'waiting' && input.reportsQueued !== true ? 'waiting' : word;
+
+    return [{ kind, glyph, n, text: `${checks(n)} ${said}` }];
+  });
+  // One line that says what the summary says adds nothing to the pill.
+  if (rows.length === 0 || (rows.length === 1 && rows[0].text === summary)) {
+    return undefined;
+  }
+
+  return { summary, rows };
 }
 
 export function ciPillModel(input: CiPillInput): CiPillModel {
@@ -236,6 +301,7 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     rechecking,
     hidden: parts.slice(1).join(' '),
     name,
+    tip: tipOf(input, s.summary),
   };
 }
 

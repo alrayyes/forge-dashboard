@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/addon-svelte-csf";
   import axe from "axe-core";
-  import { expect } from "storybook/test";
+  import { expect, userEvent } from "storybook/test";
   import CiPill from "./CiPill.svelte";
   import { ciPillModel } from "./ci-pill-model.js";
 
@@ -161,6 +161,40 @@
     };
   }
 
+  // The popover (#6059): hover or keyboard focus opens it with the summary and
+  // a line per state; axe finds nothing with it open, and it moves nothing.
+  async function expectPopover(
+    el: HTMLElement,
+    summary: string,
+    rows: string[],
+    open: (pill: HTMLElement) => Promise<void>,
+  ) {
+    const pill = el.querySelector<HTMLElement>(".ci-pill")!;
+    const before = pill.getBoundingClientRect();
+    await open(pill);
+    const tip = el.querySelector(".ci-tip");
+    await expect(tip?.getAttribute("aria-hidden")).toBe("true");
+    await expect(el.querySelector(".ci-tip-summary")?.textContent).toBe(
+      summary,
+    );
+    await expect(
+      [...el.querySelectorAll(".ci-tip-row")].map((r) => r.textContent?.trim()),
+    ).toEqual(rows);
+    const after = pill.getBoundingClientRect();
+    await expect([after.width, after.height]).toEqual([
+      before.width,
+      before.height,
+    ]);
+    const results = await axe.run(el, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+    });
+    await expect(results.violations).toEqual([]);
+  }
+  const hover = (pill: HTMLElement) => userEvent.hover(pill);
+  const focus = async () => {
+    await userEvent.tab();
+  };
+
   // Every state is the same box, and none has an axe violation.
   async function expectEvery(el: HTMLElement) {
     const boxes = [...el.querySelectorAll<HTMLElement>(".ci-pill")].map((p) => {
@@ -270,4 +304,62 @@
   args={{ model: STATES[9].model, onopen: () => {} }}
   play={async ({ canvasElement }) =>
     expectState(canvasElement, STATES[9].word, STATES[9].name)}
+/>
+
+<!-- Room under the pill for the popover, so the story shows all of it. -->
+<Story
+  name="Popover, failed"
+  args={{ model: STATES[3].model, onopen: () => {} }}
+  parameters={{ layout: "padded" }}
+  play={async ({ canvasElement }) =>
+    expectPopover(
+      canvasElement,
+      "4 of 44 checks failed",
+      ["4 checks failed", "40 checks passed"],
+      hover,
+    )}
+/>
+
+<Story
+  name="Popover, failing"
+  args={{ model: STATES[4].model, onopen: () => {} }}
+  parameters={{ layout: "padded" }}
+  play={async ({ canvasElement }) =>
+    expectPopover(
+      canvasElement,
+      "13 of 44 checks done, 3 failed",
+      [
+        "3 checks failed",
+        "3 checks running",
+        "28 checks waiting",
+        "10 checks passed",
+      ],
+      hover,
+    )}
+/>
+
+<Story
+  name="Popover, running, on keyboard focus"
+  args={{ model: STATES[0].model, onopen: () => {} }}
+  parameters={{ layout: "padded" }}
+  play={async ({ canvasElement }) =>
+    expectPopover(
+      canvasElement,
+      "12 of 44 checks done",
+      ["2 checks running", "30 checks waiting", "12 checks passed"],
+      focus,
+    )}
+/>
+
+<Story
+  name="Popover, list not complete"
+  args={{ model: STATES[9].model, onopen: () => {} }}
+  parameters={{ layout: "padded" }}
+  play={async ({ canvasElement }) =>
+    expectPopover(
+      canvasElement,
+      "The list of checks is not complete yet.",
+      ["1 check running", "2 checks waiting", "1 check passed"],
+      hover,
+    )}
 />
