@@ -31,5 +31,8 @@
   "pr-list-columns.spec.ts": [
     "web/src/lib/features/rows/list-columns.component.ts (proven)"
   ],
-  "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"]
+  "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"],
+  "settings-repositories-offered-filters.spec.ts": [
+    "web/src/lib/RepositoriesSection.component.ts (proven)"
+  ]
 }
