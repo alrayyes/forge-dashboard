@@ -436,6 +436,29 @@ One ticket per group, each doing moves with its own mutation proof:
   offered, an unoffered saved choice shown, the group select always drawn, the
   sort drawn over one row, a select that never hides, and the group and date
   selects without a name (axe).
+- The seventeenth move, from `pr-list-columns`: the page's own row component
+  already drew every cell, so no component changed.
+  `web/src/lib/features/rows/list-columns.component.ts` draws the rows in the
+  app's `.wrap` and list region at each list width and reads what the page
+  tests read: every column starts at the same x on rows that fill the same
+  columns, nothing overlaps or scrolls sideways, titles keep 200px, and axe is
+  clean in the light and dark themes. It also holds the release rows with
+  differing status areas, stacked rows, the empty-column rows (the author closer
+  to the arrow as columns empty, the repository whole, a long title wrapping to
+  a second line), rows beside a long CI pill, and the repository column that
+  takes what its longest name needs. Sixty-two runs are gone: the 48-run matrix
+  of two lists, two schemes and four widths is now one run per list in the page
+  (pull requests in light at 1280px, bots in dark at 1920px), the releases
+  matrix is one run, the stacked run is at 1280px only, and the empty-column
+  describe keeps its two live-update tests at 1280px. The row height records,
+  the live updates, the late font, the long pill that changes in place and the
+  resize stay, since they read the stream, the page's own fit or a real
+  resize. On one worker the spec went from about 72 s over 94 runs to about
+  17 s over 32 locally; `tests/e2e-durations.json` refreshes the next time a
+  green `main` run is recorded. Each rule was proven red by breaking the code:
+  the rows and then the status cell no longer sharing the list's columns, a repo
+  track that takes the title under its floor, the fit of the repository length
+  off, and a low-contrast author colour (axe).
 - trim the proven partial overlaps: `first-refresh-loading`, `rerun-all`,
   `cancel-run`, `settings-groups` (done: six tests that only restated
   a lib predicate or wording are gone, and the durations in
