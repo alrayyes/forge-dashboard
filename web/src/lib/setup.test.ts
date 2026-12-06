@@ -75,6 +75,8 @@ describe('error codes', () => {
       'installations_unavailable',
       'app_creation_failed',
       'app_invalid_state',
+      'app_save_failed',
+      'apply_failed',
     ]) {
       expect(setupErrorMessage(code)).not.toBe(UNKNOWN_ERROR_MESSAGE);
     }
@@ -87,6 +89,18 @@ describe('error codes', () => {
     const stale = setupErrorMessage('app_invalid_state');
     expect(stale).toContain('nothing was saved');
     expect(stale).toContain('Create a GitHub App');
+  });
+
+  test('a saved-but-not-applied app never says nothing was saved', () => {
+    const lost = setupErrorMessage('app_save_failed');
+    expect(lost).toContain('GitHub created the app');
+    expect(lost).toContain('could not save it');
+    expect(lost).toContain('Delete the app on GitHub');
+    expect(lost).toContain('Create a GitHub App');
+    const unapplied = setupErrorMessage('apply_failed');
+    expect(unapplied).toContain('saved');
+    expect(unapplied).toContain('could not apply it');
+    expect(unapplied).not.toContain('nothing was saved');
   });
 
   test('a code the table has never heard of falls back, and so do prototype names', () => {

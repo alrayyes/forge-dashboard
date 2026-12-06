@@ -239,6 +239,29 @@ test('a failed app creation says so instead of the fallback and passes axe', asy
   }
 });
 
+test('a saved or unsaved app says which, never the fallback, and passes axe at 390 and 1280', async ({
+  page,
+}) => {
+  await answerWith(page, base);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/setup?error=app_save_failed');
+    const lost = page.getByRole('alert');
+    await expect(lost).toContainText('GitHub created the app');
+    await expect(lost).toContainText('could not save it');
+    await expect(lost).toContainText('Delete the app on GitHub');
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expectNoViolations(page);
+
+    await page.goto('/setup?error=apply_failed');
+    const unapplied = page.getByRole('alert');
+    await expect(unapplied).toContainText('could not apply it');
+    await expect(unapplied).not.toContainText('nothing was saved');
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expectNoViolations(page);
+  }
+});
+
 test('installations_unavailable goes once Check again reads them', async ({
   page,
 }) => {
