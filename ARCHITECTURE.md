@@ -92,9 +92,9 @@ One Go binary serves all of it. `web/` builds to static files that
   published, not that it was the latest, so a removal at the same time stands
   (and the publish is dropped) only if the board's row shows no other latest:
   with another latest the removal is dropped and the publish is compared as
-  before. A
-  removal of a tag whose release states no publish time states nothing, and a
-  read with no latest release says nothing to compare. A tag made again
+  before. A removal of a tag whose release states no publish time states
+  nothing, and a read with no latest release says nothing to compare. A tag
+  made again
   after its release was deleted shows as a counted difference, not a fault.
   Unpublishing a release is not read: its payload isn't confirmed yet.
   A GitHub Dependabot alert states its number, when it changed and, when just
@@ -132,16 +132,18 @@ One Go binary serves all of it. `web/` builds to static files that
   as the forge gives it, which GitHub spells the same in a delivery and in its
   listing. `private` and `internal` count as one class, because a
   privatization that says no more states `private` and the listing may say
-  `internal`. The comparison is counted under its own kind per forge and sets
-  and shows nothing. The statement compared last per repository is kept a day
-  so a redelivery isn't counted again, and so is a pair dropped unseen at one
+  `internal`. The comparison is counted under its own kind per forge. It is
+  compare-only: it shows nothing and changes nothing. The statement compared
+  last per repository is kept a day so a redelivery isn't counted again, and
+  so is a pair dropped unseen at one
   time: after a read has passed them, no statement of either side or any
   older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
   Not proven, so not shown. Pushes, releases, removed releases, advisory
-  alerts, branch rules, visibilities and conversation facts each keep at most
-  a thousand pending, so a burst of one never evicts another.
+  alerts, branch rules, visibilities, pull request states (closed, merged and
+  reopened), issue states (closed and reopened) and conversation facts each
+  keep at most a thousand pending, so a burst of one never evicts another.
 - **Forge capabilities** are one `dashboard.ForgeCapabilities` value per forge
   (`internal/dashboard/forge_capabilities.go`): who manages auto-merge
   (`autoMergeManager`: `app`, `forge` or
