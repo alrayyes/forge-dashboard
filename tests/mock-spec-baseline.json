@@ -12230,8 +12230,7 @@
     "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos/*/forge enum"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/settings-repositories-one-line.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
