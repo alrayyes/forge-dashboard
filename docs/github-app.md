@@ -425,6 +425,10 @@ come back with an error, the section says what happened:
 | `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
 | `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
 
+The setup page words `app_save_failed` and `apply_failed` the same way, for when
+creation started there and no app is in effect yet: it never says "nothing was
+saved" for `apply_failed`, since the app is saved.
+
 An unknown, used or expired state cannot say where it came from, so
 `app_invalid_state` lands on the setup page, not on Settings. Start again from
 Settings, **Create a GitHub App**.
