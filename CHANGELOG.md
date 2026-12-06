@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.12.0](https://github.com/alrayyes/forge-dashboard/compare/v14.11.0...v14.12.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare a deleted release's tag with the next read ([#6035](https://github.com/alrayyes/forge-dashboard/issues/6035)) ([504e006](https://github.com/alrayyes/forge-dashboard/commit/504e0062cb6e6694a4d22896d4dc3b614b032190))
+
 ## [14.11.0](https://github.com/alrayyes/forge-dashboard/compare/v14.10.0...v14.11.0) (2026-12-06)
 
 
