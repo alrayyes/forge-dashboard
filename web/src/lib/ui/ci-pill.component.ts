@@ -544,3 +544,76 @@ test('a touch tap does not open it, so the tap goes to the dialog', () => {
 
   expect(tipOf(pill)).toBeNull();
 });
+
+// The Escape listener a popover adds to the document lives only as long as
+// the pill: a redraw or a release while it is open must not leave it behind to
+// swallow the next Escape, a dialog's included.
+const escapes = async (): Promise<string[]> => {
+  const seen: string[] = [];
+  const note = (e: KeyboardEvent) => seen.push(e.key);
+  document.addEventListener('keydown', note);
+  await userEvent.keyboard('{Escape}');
+  document.removeEventListener('keydown', note);
+
+  return seen;
+};
+
+test('a pill released while its popover is open leaves Escape for the page', async () => {
+  const pill = drawButton();
+  const host = pill.parentElement as HTMLElement;
+  await userEvent.hover(pill);
+  expect(tipOf(pill)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+
+  expect(await escapes()).toEqual(['Escape']);
+});
+
+test('a pill released while it holds keyboard focus leaves Escape for the page', async () => {
+  const pill = drawButton();
+  const host = pill.parentElement as HTMLElement;
+  await userEvent.tab();
+  expect(tipOf(pill)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+
+  expect(await escapes()).toEqual(['Escape']);
+});
+
+const dialogWith = (inside: HTMLElement) => {
+  const dialog = document.createElement('dialog');
+  const close = document.createElement('button');
+  close.textContent = 'Close';
+  dialog.append(close, inside);
+  document.body.appendChild(dialog);
+  dialog.showModal();
+
+  return dialog;
+};
+
+test('Escape closes a dialog around a pill whose popover is shut', async () => {
+  const host = document.createElement('div');
+  parts.drawCi(host, { model: failing(), onopen: () => {} });
+  const dialog = dialogWith(host);
+  expect(tipOf(host.firstElementChild as Element)).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});
+
+test('a pill released while open does not keep a dialog from closing on Escape', async () => {
+  const host = document.createElement('div');
+  parts.drawCi(host, { model: failing(), onopen: () => {} });
+  const dialog = dialogWith(host);
+  await userEvent.hover(host.firstElementChild as Element);
+  expect(tipOf(host.firstElementChild as Element)).not.toBeNull();
+
+  parts.release(host);
+  host.remove();
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});

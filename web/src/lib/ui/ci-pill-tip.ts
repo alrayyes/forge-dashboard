@@ -77,7 +77,8 @@ export function tipPlacement(
  * only by keyboard (:focus-visible at the moment of focus), so a click does
  * not leave it open, and a touch never hovers: a tap opens the dialog. Escape
  * is heard on the document while it is open, so it closes a popover that only
- * the pointer opened, where the key goes to the page and not the pill.
+ * the pointer opened, where the key goes to the page and not the pill. Returns
+ * what undoes it, for when the pill goes while open.
  */
 export function listenCiTip(
   pill: HTMLElement,
@@ -102,4 +103,11 @@ export function listenCiTip(
     state.focus(pill.matches(':focus-visible')),
   );
   pill.addEventListener('blur', () => state.focus(false));
+
+  // A pill released while open must not leave the key listener on the
+  // document, or it swallows every later Escape, a dialog's included.
+  return () => {
+    state.hover(false);
+    state.focus(false);
+  };
 }

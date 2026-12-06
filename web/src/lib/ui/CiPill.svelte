@@ -68,7 +68,9 @@ its tooltip.
         wire,
       );
       // Only a button that announces itself: a badge opens nothing.
-      if (onopen && announce) listenCiTip(element, (now) => (open = now));
+      if (onopen && announce) {
+        return listenCiTip(element, (now) => (open = now));
+      }
     });
 
   // Keeps the popover on the screen. It is measured as it opens, in the turn
