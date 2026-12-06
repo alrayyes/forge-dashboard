@@ -5,6 +5,9 @@
     "web/src/lib/filters-cookie-roundtrip.test.ts (proven)",
     "internal/api/filter_state_test.go (proven)"
   ],
+  "filter-bar-single-row.spec.ts": [
+    "web/src/lib/features/filters/list-controls.component.ts (proven)"
+  ],
   "first-refresh-loading.spec.ts": [
     "FirstRefreshStatus.stories.svelte (proven)",
     "NavPills.stories.svelte (proven)"

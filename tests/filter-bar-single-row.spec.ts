@@ -7,8 +7,9 @@ import { test } from './server-fixture';
 // With the filters at one row, or none, the sort and grouping selects and
 // the Created and Updated filters go, and so does the label filter unless it
 // holds a pick (#3886, #4680). A control that is set stays, so it can be
-// undone. The decisions are unit-tested in single-row-controls.test.ts; this
-// is the wiring.
+// undone. The decisions are unit-tested in single-row-controls.test.ts, and what
+// the bar's selects do with them is in list-controls.component.ts; this is the
+// wiring.
 // https://github.com/alrayyes/forge-dashboard/issues/4680
 
 function issue(number: number, forge: 'github' | 'forgejo') {
@@ -81,17 +82,6 @@ test.describe('filter bar over one row (#3886)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
-  test('AC1: many rows offer sort, grouping and labels', async ({ page }) => {
-    await open(page);
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(4);
-    await expect(sort(page)).toBeVisible();
-    await expect(group(page)).toBeVisible();
-    await expect(created(page)).toBeVisible();
-    await expect(updated(page)).toBeVisible();
-    await expect(labels(page)).toBeVisible();
-    await expect(note(page)).toHaveCount(0);
-  });
-
   test('AC1: one row drops sort, grouping, the dates and the note', async ({
     page,
   }) => {
@@ -110,20 +100,6 @@ test.describe('filter bar over one row (#3886)', () => {
     await expect(pill(page, 'Forgejo')).toBeVisible();
   });
 
-  test('a set Created filter stays over one row and can be undone', async ({
-    page,
-  }) => {
-    await open(page);
-    await created(page).selectOption('1440');
-    await pill(page, 'Forgejo').click();
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    await expect(created(page)).toBeVisible();
-    await expect(updated(page)).toBeHidden();
-    await expect(sort(page)).toBeHidden();
-    await created(page).selectOption('');
-    await expect(created(page)).toBeHidden();
-  });
-
   test('a saved grouping is kept, and the one row renders flat', async ({
     page,
   }) => {
@@ -138,15 +114,6 @@ test.describe('filter bar over one row (#3886)', () => {
     await expect(page.locator('#issue-rows > .row')).toHaveCount(4);
     await expect(group(page)).toHaveValue('repo');
     await expect(page.locator('#issue-rows .group-heading')).not.toHaveCount(0);
-  });
-
-  test('AC2: one row hides the label filter when no label is picked', async ({
-    page,
-  }) => {
-    await open(page);
-    await pill(page, 'Forgejo').click();
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    await expect(labels(page)).toBeHidden();
   });
 
   test('AC2: a picked label keeps its filter so it can be cleared', async ({
@@ -207,32 +174,14 @@ test.describe('filter bar over one row (#3886)', () => {
     });
   }
 
-  test('AC4: the change is not announced as an alert', async ({ page }) => {
-    await open(page);
-    await pill(page, 'Forgejo').click();
-    await expect(sort(page)).toBeHidden();
-    await expect(page.locator('.filter-bar [role="alert"]')).toHaveCount(0);
-  });
-
-  test('AC5: zero rows behave like one', async ({ page }) => {
-    await open(page);
-    // Text in the box keeps it drawn over one row, so it can be changed.
-    await page.locator('#title-filter').fill('Issue');
-    await pill(page, 'Forgejo').click();
-    await page.locator('#title-filter').fill('no such issue');
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(0);
-    await expect(sort(page)).toBeHidden();
-    await expect(group(page)).toBeHidden();
-  });
-
+  // Light and dark run over the bar's own markup in list-controls.component.ts.
+  // Forced colours can't be emulated there, so they stay on the page.
   for (const state of ['many', 'one', 'zero'] as const) {
-    for (const mode of ['light', 'dark', 'forced-colors'] as const) {
+    for (const mode of ['forced-colors'] as const) {
       test(`AC4: axe is clean over ${state} rows in ${mode}`, async ({
         page,
       }) => {
-        if (mode === 'forced-colors')
-          await page.emulateMedia({ forcedColors: 'active' });
-        else await page.emulateMedia({ colorScheme: mode });
+        await page.emulateMedia({ forcedColors: 'active' });
         await open(page);
         if (state === 'zero') await page.locator('#title-filter').fill('Issue');
         if (state !== 'many') await pill(page, 'Forgejo').click();
@@ -317,41 +266,6 @@ test.describe('each option is offered only where it makes a difference (#4680)',
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
-  const offered = (page: Page, select: typeof sort) =>
-    select(page).evaluate((el) =>
-      [...(el as HTMLSelectElement).options]
-        .filter((o) => !o.hidden && !o.disabled)
-        .map((o) => o.value),
-    );
-
-  test('several rows from one repo hide Group and the Repository sort', async ({
-    page,
-  }) => {
-    await open(page, [
-      issue(1, 'github'),
-      issue(2, 'github'),
-      issue(3, 'github'),
-    ]);
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(3);
-    await expect(group(page)).toBeHidden();
-    await expect(sort(page)).toBeVisible();
-    expect(await offered(page, sort)).toEqual(['', 'created']);
-  });
-
-  test('two repos on one forge offer grouping by repository only', async ({
-    page,
-  }) => {
-    await open(page, REPOS.slice(0, 3));
-    await expect(group(page)).toBeVisible();
-    expect(await offered(page, group)).toEqual(['', 'repo']);
-    expect(await offered(page, sort)).toEqual(['', 'created', 'repo']);
-  });
-
-  test('two forges offer both', async ({ page }) => {
-    await open(page, REPOS);
-    expect(await offered(page, group)).toEqual(['', 'repo', 'forge']);
-  });
-
   test('a repo filter that leaves one repo hides Group, Clear brings it back', async ({
     page,
   }) => {
@@ -369,12 +283,6 @@ test.describe('each option is offered only where it makes a difference (#4680)',
     ).toBeVisible();
     await page.locator('#clear-filters-button').click();
     await expect(group(page)).toBeVisible();
-  });
-
-  test('axe is clean with the bar trimmed', async ({ page }) => {
-    await open(page, [issue(1, 'github'), issue(2, 'github')]);
-    await expect(group(page)).toBeHidden();
-    expect((await axe(page)).violations).toEqual([]);
   });
 });
 

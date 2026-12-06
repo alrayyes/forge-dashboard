@@ -108,7 +108,11 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     AutoMergeSegment,
+    DateFilters,
+    drawListControls,
+    GroupSelect,
     HeldPicks,
+    SortSelect,
     TitleSearch,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -9168,58 +9172,15 @@
     // or grouping is kept for when the select is back. Focus a control held
     // moves to one still drawn.
     function syncListControls() {
-      const rows = visibleResultCount;
-      const choices = Filters.groupChoices(visibleRows);
-      const repos = new Set(
-        visibleRows.map((r) => Filters.repoKey(r.forge, r.repo)),
-      ).size;
-      const sortChoices = Filters.sortChoices(repos);
-      const saved = {
-        sort: sharedState.view.sort || "",
-        group: sharedState.shared.groupBy || "",
-      };
-      const showOnly = (select: HTMLSelectElement, offered: boolean) => {
-        if (select.hidden === !offered) return;
-        const hadFocus = document.activeElement === select;
-        select.hidden = !offered;
-        if (hadFocus && !offered) focusFilterBar(select);
-      };
-      const optionsOf = (
-        select: HTMLSelectElement,
-        allowed: Record<string, boolean>,
-        value: string,
-      ) => {
-        for (const option of select.options) {
-          const off = allowed[option.value] === false;
-          option.hidden = off;
-          option.disabled = off;
-        }
-        // A saved choice that is not on offer shows as the default.
-        select.value = allowed[value] === false ? "" : value;
-      };
-      const sortSelect = document.getElementById(
-        "pr-sort-select",
-      ) as HTMLSelectElement | null;
-      if (sortSelect) {
-        optionsOf(sortSelect, { repo: sortChoices.repo }, saved.sort);
-        showOnly(sortSelect, Filters.sortOffered(rows));
-      }
-      const groupSelect = document.getElementById(
-        "shared-group-select",
-      ) as HTMLSelectElement | null;
-      if (groupSelect) {
-        optionsOf(
-          groupSelect,
-          { repo: choices.repo, forge: choices.forge },
-          saved.group,
-        );
-        showOnly(groupSelect, Filters.groupOffered(choices));
-      }
-      for (const id of ["created-filter", "updated-filter"]) {
-        const select = document.getElementById(id) as HTMLSelectElement | null;
-        if (select)
-          showOnly(select, Filters.dateFilterOffered(rows, select.value));
-      }
+      drawListControls(document, {
+        rows: visibleResultCount,
+        visibleRows,
+        saved: {
+          sort: sharedState.view.sort || "",
+          group: sharedState.shared.groupBy || "",
+        },
+        focusFilterBar,
+      });
     }
 
     // The title search hides over one row left by the other filters, unless it
@@ -10598,15 +10559,7 @@
         </button>
       {/if}
       {@render refsSegment(true)}
-      <select
-        class="group-select"
-        id="shared-group-select"
-        aria-label="Group rows by"
-      >
-        <option value="">Flat list</option>
-        <option value="repo">Group by repository</option>
-        <option value="forge">Group by forge</option>
-      </select>
+      <GroupSelect />
       <!-- The sheet names each dropdown above it (#4611); in the bar the
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
@@ -10623,30 +10576,7 @@
         <span class="sheet-field-label" aria-hidden="true">Label</span>
         <div id="shared-label-filter"></div>
       </div>
-      <select
-        class="col-filter"
-        id="created-filter"
-        data-col="created"
-        aria-label="Filter by created"
-      >
-        <option value="">Created</option>
-        <option value="60">&lt; 1 hour</option>
-        <option value="1440">&lt; 24 hours</option>
-        <option value="10080">&lt; 7 days</option>
-        <option value="43200">&lt; 30 days</option>
-      </select>
-      <select
-        class="col-filter"
-        id="updated-filter"
-        data-col="updated"
-        aria-label="Filter by updated"
-      >
-        <option value="">Updated</option>
-        <option value="60">&lt; 1 hour</option>
-        <option value="1440">&lt; 24 hours</option>
-        <option value="10080">&lt; 7 days</option>
-        <option value="43200">&lt; 30 days</option>
-      </select>
+      <DateFilters />
     </div>
     <!-- Last in the bar, so the pills above it appearing or going moves
          nothing but this segment and the bar keeps its height. -->
@@ -10670,17 +10600,7 @@
       <p class="result-count" id="result-count"></p>
       <span class="result-tag" id="result-tag" hidden>Filtered</span>
       <label class="result-sort-wrap">
-        <select
-          class="group-select result-sort"
-          id="pr-sort-select"
-          aria-label={view === "issues"
-            ? "Sort issues by"
-            : "Sort pull requests by"}
-        >
-          <option value="">Sorted by Last activity</option>
-          <option value="created">Sorted by Created</option>
-          <option value="repo">Sorted by Repository</option>
-        </select>
+        <SortSelect noun={view === "issues" ? "issues" : "pull requests"} />
       </label>
       <button
         type="button"
