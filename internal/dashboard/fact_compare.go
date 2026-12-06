@@ -15,11 +15,12 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class (pushes, releases,
-// removed releases, alerts, rules, visibilities, titles of pull requests and of
-// issues, pull request states, issue states, conversation facts) apiece, so a
-// burst of one never evicts another. A fact beyond it takes the place of the
-// oldest of its class.
+// maxPendingFacts bounds what is remembered of each class apiece, so a burst
+// of one never evicts another. A class is what pendingClass names: pushes,
+// releases, removed releases, alerts, rules, visibilities, titles of pull
+// requests and of issues, pull request states, issue states, and the
+// conversation facts (comments, reviews and any kind not named before). A fact
+// beyond the limit takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
@@ -47,10 +48,10 @@ type pendingFact struct {
 	ambiguous bool
 }
 
-// Comparison is what a push said about one row, set against what a later read
+// Comparison is what a fact said about one row, set against what a later read
 // of the repository says.
 type Comparison struct {
-	// Fact is the push.
+	// Fact is the fact compared: a push, or any other kind pendingClass keeps.
 	Fact Fact
 	// Row is the kind of row compared, and Number its pull request, if it is one.
 	Row    ItemKindRow
@@ -111,14 +112,15 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 	b.pending = next
 }
 
-// compareFactsWith compares the pushes to the repository c read with what c
-// says of it. A scoped read answers for a push, a release, a pull request and
-// the rest only when it read the repository's pull requests and its main
-// branch, and for an issue's state only while open still has its issues part:
-// a newer full read that shut it leaves the board's rows, not c's listing. That
-// full read need not have compared the issue: it may have skipped the
-// repository as unchanged or failed its issues, so the rows can still be the
-// old ones.
+// compareFactsWith compares the pending facts of the repository c read (every
+// kind pendingClass keeps: pushes, releases, alerts, rules, titles, states,
+// comments and reviews, but not visibilities) with what c says of it. A scoped
+// read answers for a push, a release, a pull request and the rest only when it
+// read the repository's pull requests and its main branch, and for an issue's
+// state only while open still has its issues part: a newer full read that shut
+// it leaves the board's rows, not c's listing. That full read need not have
+// compared the issue: it may have skipped the repository as unchanged or failed
+// its issues, so the rows can still be the old ones.
 func (b *board) compareFactsWith(c repoRead, open openParts, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		// A scoped read lists no repository row, so it can't answer for a visibility.
@@ -163,10 +165,10 @@ func (a factAnswer) completeFor(f Fact) bool {
 	return a.complete
 }
 
-// compareFacts compares each pending fact with what answer says of its
-// repository, and forgets the push once it is compared, or its repository is
-// gone, or it is old. answer's second result is false for a push the read
-// can't answer for.
+// compareFacts compares each pending fact, of whatever kind, with what answer
+// says of its repository, and forgets the fact once it is compared, or its
+// repository is gone, or it is old. answer's second result is false for a fact
+// the read can't answer for.
 func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer, bool)) []Comparison {
 	var out []Comparison
 	b.pending = slices.DeleteFunc(slices.Clone(b.pending), func(p pendingFact) bool {
