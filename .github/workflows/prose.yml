@@ -1,6 +1,7 @@
 # The two tiers markdownlint doesn't cover.
 #
-# Layout is Prettier and structure is markdownlint, both in the ci workflow.
+# Layout is Biome (Prettier for .svelte) and structure is markdownlint, both in
+# the ci workflow.
 # Those pass a document that reads badly: neither notices "an university",
 # "the the", or a paragraph that has quietly gone passive.
 #

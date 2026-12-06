@@ -6,8 +6,8 @@
 #
 # The areas are what a job reads, not what it is called: the Go tests open
 # api/openapi.yaml and the embedded internal/api/static, the image and the
-# end-to-end run build the whole app, and prettier checks every yml and
-# svelte file, not only Markdown.
+# end-to-end run build the whole app, and the format check covers every yml
+# and svelte file, not only Markdown.
 #
 # A path no rule below knows runs everything. A new top-level file then costs
 # a full run instead of a skipped job that could have failed.
@@ -88,7 +88,7 @@ while IFS= read -r path; do
       all
       ;;
   esac
-  # Prettier and markdownlint cover these wherever they sit, so they count
+  # The formatters and markdownlint cover these wherever they sit, so they count
   # as prose on top of whatever area the path belongs to above.
   case "$path" in
     *.md | *.yml | *.yaml | *.svelte) prose=true ;;

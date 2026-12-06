@@ -418,7 +418,7 @@ To use it:
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
-   event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
+event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Checks for `check_run`, Commit statuses for `status`, Contents for
    `push` and `release`, Metadata for `repository`,
    Dependabot alerts for `dependabot_alert`, Administration for
