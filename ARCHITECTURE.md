@@ -154,8 +154,10 @@ One Go binary serves all of it. `web/` builds to static files that
   points at. It sets no row: the tip is remembered, and compared with the next
   complete read that began after it, with every agreement and difference
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip,
-  and the fetch a push causes happens as before. Once a forge's record has
-  twenty agreeing reads and no difference since the process started, a push
+  and the fetch a push causes happens as before. Once a forge's pushes
+  have been compared with a pull request's head twenty times with no difference
+  since the process started (a separate count from the pushes compared with the
+  main branch row, which say nothing of a head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
   to a base branch marks nothing: no row holds a base commit to compare it with.
