@@ -1,0 +1,328 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import AdvisoriesDialog, {
+  type AdvisoriesTarget,
+} from './AdvisoriesDialog.svelte';
+import type { AdvisoryList } from './advisories-dialog.js';
+
+// The advisories dialog opens at once: the row's count and severity sit in its
+// header before any list arrives, a kept list shows without a loading line, a
+// refresh loads behind the list that is already there, and none of it moves
+// the text under the reader. This is the dialog doing it, with the app's
+// styles, at the four sizes the no-jump rule has to hold at.
+// Moved from tests/advisories-dialog-cached-list.spec.ts (#5931). What stays
+// there is the Branches page handing the dialog its row.
+// Ticket #4192.
+
+const REPO = 'acme/critical';
+const URL_OF = `https://example.com/${REPO}/security/dependabot`;
+
+function advisory(n: number, severity: string) {
+  return {
+    number: n,
+    state: 'open',
+    severity,
+    summary: `Flaw number ${n} in a dependency`,
+    ghsaId: `GHSA-aaaa-bbbb-${n}`,
+    package: `pkg-${n}`,
+    ecosystem: 'pip',
+    scope: 'runtime',
+    relationship: 'direct',
+    manifestPath: 'requirements.txt',
+    openedAt: new Date(Date.now() - n * 86_400_000).toISOString(),
+    url: `${URL_OF}/${n}`,
+  };
+}
+
+const ITEMS = Array.from({ length: 12 }, (_, i) =>
+  advisory(i + 1, i === 0 ? 'critical' : i < 4 ? 'high' : 'low'),
+);
+
+// The read is four minutes old when the test starts.
+const readAt = () => new Date(Date.now() - 4 * 60_000).toISOString();
+
+const list = (over: Partial<AdvisoryList> | object = {}): AdvisoryList =>
+  ({
+    state: 'known',
+    url: URL_OF,
+    readAt: readAt(),
+    advisories: ITEMS,
+    ...over,
+  }) as AdvisoryList;
+
+const answer = (body: object) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// A hold the test releases when it is ready for the list to arrive.
+function hold() {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  return { gate, release };
+}
+
+const realFetch = window.fetch;
+
+// The list is answered by `first`; a read that carries refresh=true by
+// `refresh`. Either may wait on a hold.
+function serve(
+  first: () => Promise<Response> | Response,
+  refresh?: () => Promise<Response> | Response,
+) {
+  window.fetch = ((input: RequestInfo | URL) =>
+    String(input).includes('refresh=true') && refresh
+      ? refresh()
+      : first()) as typeof fetch;
+}
+
+const target = (warm: boolean): AdvisoriesTarget => ({
+  forge: 'alpha',
+  fullName: REPO,
+  branch: 'main',
+  advisories: {
+    state: 'known',
+    count: 12,
+    highest: 'critical',
+    url: URL_OF,
+    ...(warm ? { listReadAt: readAt() } : {}),
+  } as AdvisoriesTarget['advisories'],
+});
+
+async function openDialog(
+  viewport: { width: number; height: number },
+  warm: boolean,
+) {
+  await page.viewport(viewport.width, viewport.height);
+  document.body.style.minHeight = '0';
+  const screen = await render(AdvisoriesDialog);
+  // The dialog measures once its fonts are in; a late one would move a line.
+  await document.fonts.ready;
+  screen.component.open(target(warm));
+  await expect.element(page.getByTestId('advisories-dialog')).toBeVisible();
+  // The first draw asks for the fonts its text uses; a late one would move a
+  // line after the test took its first measure.
+  await document.fonts.ready;
+}
+
+beforeEach(() => {
+  document.documentElement.setAttribute('data-theme', 'light');
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  document.querySelector('dialog')?.close();
+  document.documentElement.removeAttribute('data-theme');
+  document.body.style.minHeight = '';
+});
+
+const rows = () => page.getByTestId('advisory-row');
+const byId = (id: string) => page.getByTestId(id);
+const manyRows = (n: number) =>
+  expect.poll(() => rows().elements().length).toBe(n);
+const none = (id: string) =>
+  expect.poll(() => byId(id).elements().length).toBe(0);
+const boxOf = (id: string) => {
+  const box = byId(id).element().getBoundingClientRect();
+  return { x: box.x, y: box.y, width: box.width, height: box.height };
+};
+const textOf = (id: string) => byId(id).element().textContent?.trim();
+
+const clean = async () =>
+  (
+    await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    })
+  ).violations.map((v) => `${v.id}: ${v.help}`);
+
+const body = () => document.querySelector('.adv-body') as HTMLElement;
+const rowBoxes = () =>
+  rows()
+    .elements()
+    .map((r) => JSON.stringify(r.getBoundingClientRect()));
+
+// Desktop and phone, at a tall and a short height: the no-jump rule holds at
+// every one of them.
+const VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 375, height: 800 },
+  { width: 1366, height: 600 },
+  { width: 375, height: 667 },
+];
+
+for (const viewport of VIEWPORTS) {
+  const at = `advisories dialog, cached list, ${viewport.width}x${viewport.height}`;
+
+  test(`${at}: the header says the count and severity before the list arrives`, async () => {
+    const h = hold();
+    serve(async () => {
+      await h.gate;
+      return answer(list());
+    });
+    await openDialog(viewport, false);
+
+    await expect
+      .poll(() => textOf('advisories-summary'))
+      .toBe('12 advisories, critical');
+    await expect.element(byId('advisories-loading')).toBeVisible();
+    await none('advisory-row');
+    expect(await clean(), 'loading').toEqual([]);
+    const loadingDialog = boxOf('advisories-dialog');
+    const loadingHeader = boxOf('advisories-header');
+
+    h.release();
+    await manyRows(12);
+
+    expect(boxOf('advisories-dialog')).toEqual(loadingDialog);
+    expect(boxOf('advisories-header')).toEqual(loadingHeader);
+    expect(await clean(), 'ready').toEqual([]);
+  });
+
+  test(`${at}: a row with a kept list shows no loading line`, async () => {
+    const h = hold();
+    serve(async () => {
+      await h.gate;
+      return answer(list());
+    });
+    await openDialog(viewport, true);
+
+    await expect.element(byId('advisories-summary')).toBeVisible();
+    await none('advisories-loading');
+    h.release();
+    await manyRows(12);
+    await none('advisories-loading');
+  });
+
+  test(`${at}: a refresh with the same content changes no DOM and moves nothing`, async () => {
+    const h = hold();
+    serve(
+      () => answer(list()),
+      async () => {
+        await h.gate;
+        return answer(list({ readAt: new Date().toISOString() }));
+      },
+    );
+    await openDialog(viewport, true);
+    await manyRows(12);
+    rows().nth(5).element().scrollIntoView({ block: 'center' });
+    const top = body().scrollTop;
+    const html = body().innerHTML;
+    const boxes = rowBoxes();
+
+    await userEvent.click(byId('advisories-refresh'));
+    await expect
+      .poll(() =>
+        byId('advisories-refresh').element().getAttribute('aria-busy'),
+      )
+      .toBe('true');
+    // The list stays up while the read is out.
+    await manyRows(12);
+    h.release();
+    await expect
+      .poll(() =>
+        byId('advisories-refresh').element().getAttribute('aria-busy'),
+      )
+      .not.toBe('true');
+
+    expect(body().innerHTML).toBe(html);
+    expect(body().scrollTop).toBe(top);
+    expect(rowBoxes()).toEqual(boxes);
+  });
+
+  test(`${at}: changed content keeps the row being read where it was`, async () => {
+    const added = [advisory(20, 'critical'), advisory(21, 'critical')];
+    serve(
+      () => answer(list()),
+      () => answer(list({ advisories: [...added, ...ITEMS] })),
+    );
+    await openDialog(viewport, true);
+    await manyRows(12);
+    const reading = () =>
+      document.querySelector('[data-number="6"]') as HTMLElement;
+    reading().scrollIntoView({ block: 'center' });
+    const before = reading().getBoundingClientRect().y;
+
+    await userEvent.click(byId('advisories-refresh'));
+    await manyRows(14);
+
+    await expect
+      .poll(() => Math.abs(reading().getBoundingClientRect().y - before))
+      .toBeLessThan(1.5);
+  });
+
+  test(`${at}: a failed refresh keeps the list and says it is older`, async () => {
+    serve(
+      () => answer(list()),
+      () => answer(list({ refreshFailed: 'failed' })),
+    );
+    await openDialog(viewport, true);
+    await manyRows(12);
+    const slot = boxOf('advisories-older');
+    const firstRow = rows().first().element().getBoundingClientRect();
+
+    await userEvent.click(byId('advisories-refresh'));
+
+    await expect
+      .poll(() => textOf('advisories-older'))
+      .toContain("Couldn't refresh. Showing the list read 4 min ago.");
+    await manyRows(12);
+    // The line had its room reserved, so the list did not drop.
+    expect(boxOf('advisories-older').height).toBe(slot.height);
+    expect(rows().first().element().getBoundingClientRect()).toEqual(firstRow);
+    expect(await clean(), 'older').toEqual([]);
+  });
+
+  test(`${at}: the list has room to scroll at this height`, async () => {
+    serve(() => answer(list()));
+    await openDialog(viewport, true);
+    await manyRows(12);
+
+    const dialog = boxOf('advisories-dialog');
+    expect(dialog.y).toBeGreaterThanOrEqual(0);
+    expect(dialog.y + dialog.height).toBeLessThanOrEqual(viewport.height);
+    expect(body().getBoundingClientRect().height).toBeGreaterThan(120);
+    expect(await clean(), 'ready at this height').toEqual([]);
+  });
+
+  test(`${at}: an aged-out list that could not be read is shown as older on open`, async () => {
+    const h = hold();
+    serve(async () => {
+      await h.gate;
+      return answer(list({ refreshFailed: 'failed' }));
+    });
+    await openDialog(viewport, true);
+    const slot = boxOf('advisories-older');
+    const header = boxOf('advisories-header');
+
+    h.release();
+
+    await expect
+      .poll(() => textOf('advisories-older'))
+      .toContain("Couldn't refresh. Showing the list read 4 min ago.");
+    await manyRows(12);
+    expect(boxOf('advisories-older').height).toBe(slot.height);
+    expect(boxOf('advisories-header')).toEqual(header);
+    expect(await clean(), 'older on open').toEqual([]);
+  });
+
+  test(`${at}: after a refresh the header says what the list says`, async () => {
+    serve(
+      () => answer(list()),
+      () => answer(list({ advisories: ITEMS.slice(0, 3) })),
+    );
+    await openDialog(viewport, true);
+    await expect
+      .poll(() => textOf('advisories-summary'))
+      .toBe('12 advisories, critical');
+
+    await userEvent.click(byId('advisories-refresh'));
+
+    await manyRows(3);
+    await expect
+      .poll(() => textOf('advisories-summary'))
+      .toBe('3 advisories, critical');
+  });
+}
