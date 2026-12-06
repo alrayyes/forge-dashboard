@@ -309,16 +309,37 @@ func TestApply_TwoStatementsOfATitleAtTheSameTimeAreNotCompared(t *testing.T) {
 // A pair is answered only by a read that began after both of its statements,
 // whichever order they were noted in.
 func TestApply_AnUnorderablePairOfTitlesIsNotAnsweredByAReadThatBeganBetweenThem(t *testing.T) {
+	for name, seqs := range map[string][2]uint64{"newer delivery last": {5, 8}, "older delivery last": {8, 5}} {
+		t.Run(name, func(t *testing.T) {
+			b := factBoard()
+			b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "a", thenUnix), seq: seqs[0]}, applyNow)
+			b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "b", thenUnix), seq: seqs[1]}, applyNow)
+
+			b, eff := apply(b, titleRead(6, nil), applyNow)
+			assert.Empty(t, eff.compared)
+			require.Len(t, b.pending, 1, "the read began before one of the statements, so it leaves the pair waiting")
+
+			b, _ = apply(b, titleRead(9, nil), applyNow)
+			assert.Empty(t, b.pending)
+		})
+	}
+}
+
+// The same title said again at a later time is the newest statement: it takes
+// the time and the delivery's place, so a read that began between the two
+// deliveries no longer answers for it.
+func TestApply_ALaterStatementOfTheSameTitleRefreshesItsTimeAndPlace(t *testing.T) {
 	b := factBoard()
-	b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "a", thenUnix), seq: 8}, applyNow)
-	b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "b", thenUnix), seq: 5}, applyNow)
+	b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "read", thenUnix), seq: 5}, applyNow)
+	b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "read", thenUnix+60), seq: 8}, applyNow)
+
+	require.Len(t, b.pending, 1)
+	assert.Equal(t, thenUnix+60, b.pending[0].fact.At)
+	assert.Equal(t, uint64(8), b.pending[0].seq)
 
 	b, eff := apply(b, titleRead(6, nil), applyNow)
 	assert.Empty(t, eff.compared)
-	require.Len(t, b.pending, 1, "the read began before one of the statements, so it leaves the pair waiting")
-
-	b, _ = apply(b, titleRead(9, nil), applyNow)
-	assert.Empty(t, b.pending)
+	assert.Len(t, b.pending, 1)
 }
 
 // Titles of one number in another repository, forge or kind are other
