@@ -246,7 +246,7 @@ One Go binary serves all of it. `web/` builds to static files that
   and order ignored). Pull requests and issues each have their own pending
   class and record of what was compared. Two statements of one subject at the
   same time that differ are remembered unseen, since neither can be told to be
-  the later. Nothing shows the set. GitHub reads at most 20 labels of a row,
+  the newer one. Nothing shows the set. GitHub reads at most 20 labels of a row,
   so a row with more can compare as different with nothing wrong.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
