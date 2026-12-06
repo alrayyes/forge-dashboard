@@ -127,9 +127,19 @@ func TestAggregator_AWholeBodyThatIsNotJSONIsShownAtOnce(t *testing.T) {
 			a.Refresh(t.Context())
 			a.Refresh(t.Context())
 
-			assert.False(t, shownHealth(t, a, src.Forge()).Reachable)
+			h := shownHealth(t, a, src.Forge())
+			assert.False(t, h.Reachable)
+			assert.Equal(t, wholeBodyKind[name], h.ErrorKind)
 		})
 	}
+}
+
+// wholeBodyKind is the kind each client files a whole body that is not JSON
+// under. The GitHub REST client calls it unreachable, with no fault to hold it.
+var wholeBodyKind = map[string]dashboard.ForgeErrorKind{
+	"GitHub GraphQL": dashboard.ForgeErrorUnknown,
+	"GitHub REST":    dashboard.ForgeErrorUnreachable,
+	"Forgejo":        dashboard.ForgeErrorUnknown,
 }
 
 // serverAnswering sends status and a body cut off after its headers.
