@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -48,4 +49,51 @@ func TestCheckSavedAppPermissions_WithoutNewMux_AFailedReadDoesNotPanic(t *testi
 	assert.NotPanics(t, func() {
 		assert.Nil(t, checkSavedAppPermissions(t.Context(), deps, 1, "key"))
 	})
+}
+
+// liveContextVerifier fails when the context it is handed is already done, like
+// a GitHub client that honours the bound.
+type liveContextVerifier struct{}
+
+func (liveContextVerifier) Verify(ctx context.Context, _ int64, _ string) (GitHubAppIdentity, error) {
+	if ctx.Err() != nil {
+		return GitHubAppIdentity{}, ErrGitHubAppUnreachable
+	}
+
+	return GitHubAppIdentity{}, nil
+}
+
+func TestPermissionCheckBound_ZeroIsTheFiveSecondDefault(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 5*time.Second, permissionCheckBound(0))
+}
+
+func TestPermissionCheckBound_NegativeIsTheFiveSecondDefault(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 5*time.Second, permissionCheckBound(-time.Second))
+}
+
+func TestPermissionCheckBound_APositiveValueIsKept(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 50*time.Millisecond, permissionCheckBound(50*time.Millisecond))
+}
+
+func TestCheckSavedAppPermissions_ANegativeTimeoutDoesNotExpireTheReadAtOnce(t *testing.T) {
+	t.Parallel()
+
+	deps := Deps{GitHubAppVerifier: liveContextVerifier{}, PermissionCheckTimeout: -time.Second}
+
+	assert.NotNil(t, checkSavedAppPermissions(t.Context(), deps, 1, "key"), "the read was checked")
+}
+
+func TestPermissionOutage_ANilOutageWarnsOnEveryFailure(t *testing.T) {
+	t.Parallel()
+
+	var outage *permissionOutage
+
+	assert.True(t, outage.failed(), "first failure")
+	assert.True(t, outage.failed(), "second failure")
 }

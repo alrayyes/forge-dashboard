@@ -150,7 +150,7 @@ type Deps struct {
 	// leaves the creation routes answering 500.
 	GitHubAppCreator GitHubAppCreator
 	// PermissionCheckTimeout is how long the read of a saved app's permissions
-	// may take; zero means the default (5s). Only tests set it.
+	// may take; zero or negative means the default (5s). Only tests set it.
 	PermissionCheckTimeout time.Duration
 	// ManifestNow replaces the clock the manifest flow's states and the cached
 	// app names expire by.
