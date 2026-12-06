@@ -623,11 +623,20 @@ async function seedForgejo(page: Page) {
 }
 
 // The fixture answers "linked"; this lets the gate see the server's own answer,
-// so a board with nothing left goes to /setup.
+// so a board with nothing left goes to /setup. The test server has no GitHub
+// App, and a board with none keeps Settings open (#5988), so one is laid over
+// the answer: these specs are about a board with an App configured and nothing
+// linked.
 async function realSetupAnswer(page: Page) {
   await page.route(
     (url) => url.pathname === '/api/v1/setup',
-    (route) => route.continue(),
+    async (route) => {
+      const response = await route.fetch();
+      const facts = await response.json();
+      await route.fulfill({
+        json: { ...facts, github: { ...facts.github, configured: true } },
+      });
+    },
   );
 }
 

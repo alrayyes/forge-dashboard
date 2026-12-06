@@ -429,8 +429,10 @@
                 <p>
                   Sign-in with GitHub is not set up on this server. It needs
                   <code>GITHUB_APP_CLIENT_ID</code> and
-                  <code>GITHUB_APP_CLIENT_SECRET</code>. Use Forgejo, or see the
-                  configuration guide.
+                  <code>GITHUB_APP_CLIENT_SECRET</code>. Use Forgejo,
+                  <a href="/settings.html#connections">
+                    Create a GitHub App in Settings
+                  </a>, or see the configuration guide.
                 </p>
               {/if}
             </div>
