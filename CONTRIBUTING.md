@@ -623,7 +623,8 @@ skipped without a word.
   has no line limit, so the number is whatever the file is today. A longer
   file fails: extract a job instead of adding to it. A shorter one fails too,
   until you run `bun scripts/check-dashboard-size.ts --update` and commit the
-  lower baseline. If a merge from `main` changes the count, update it again.
+  lower baseline. `--update` refuses to raise the baseline: if a merge from
+  `main` changed the count upwards, re-sync with `--update --allow-grow`.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The
