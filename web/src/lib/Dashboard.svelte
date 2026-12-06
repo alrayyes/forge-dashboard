@@ -221,6 +221,7 @@
     listGroups,
     ListPager,
     pageHolding,
+    type AutoMergeOffer,
     type CloseOffer,
     createFooterButtons,
     type DependabotCommand,
@@ -1521,8 +1522,8 @@
     // button: Enable auto-merge is the row's action (#5064). The extra words
     // are its tooltip, on hover and on keyboard focus, and its accessible
     // description.
-    function unarmedEnableCell(pr: PullRequestItem): HTMLElement | null {
-      return rowWaitOf(pr) ? autoMergeActionCell(pr, true) : null;
+    function unarmedEnableCell(pr: PullRequestItem): AutoMergeOffer | null {
+      return rowWaitOf(pr) ? rowEnableOffer(pr) : null;
     }
 
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
@@ -3105,10 +3106,7 @@
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
-      const rowCancel =
-        armed && cancelAutoMergeState[prKey(pr)]?.phase !== "requesting"
-          ? cancelAutoMergeCell(pr, true)
-          : null;
+      const rowCancel = armed ? rowCancelOffer(pr) : null;
       // An unarmed wait says its status in the chip and keeps the action out
       // of it: Enable auto-merge sits in the action column (#5064).
       const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
@@ -3122,7 +3120,7 @@
         !(mergeAction instanceof HTMLElement)
           ? mergeAction
           : null;
-      const controls = [merge ? null : rowAction, rowCancel, rowEnable, rebase];
+      const controls = [merge ? null : rowAction, rebase];
       const renovateAt = controls.findIndex(
         (control) => control !== null && !(control instanceof HTMLElement),
       );
@@ -3181,6 +3179,7 @@
           // the same way: a chip and one secondary button share the CI
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
+          autoMerge: rowCancel ?? rowEnable,
           blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
@@ -4321,12 +4320,15 @@
     // itself, the same reasoning doUpdateBranch's own comment gives.
     function doEnableAutoMerge(
       item: PullRequestItem,
-      button: HTMLButtonElement,
+      button?: HTMLButtonElement,
     ) {
       const key = prKey(item);
       autoMergeState[key] = { phase: "enabling" };
-      markPending(button, true);
-      button.textContent = "Enabling…";
+      // The row's own button says it itself, as a component.
+      if (button) {
+        markPending(button, true);
+        button.textContent = "Enabling…";
+      }
       const fkey = `auto-merge:${key}`;
       feedback.start({
         actionKey: fkey,
@@ -4421,21 +4423,14 @@
     // feature, not a state to wait out first. item.empty is excluded the
     // same way mergeActionCell excludes it: nothing to merge, so nothing
     // to arm either.
-    function autoMergeActionCell(
-      item: PullRequestItem,
-      liveOnly = false,
-    ): HTMLElement | null {
+    function autoMergeActionCell(item: PullRequestItem): HTMLElement | null {
       if (!findAction(item, "auto_merge")) return null;
 
       const key = prKey(item);
       const entry = autoMergeState[key] || { phase: "idle" };
 
-      // The row draws a live button only: a locked one keeps its reason in
-      // the dialog's footer.
       if (entry.phase === "locked")
-        return liveOnly
-          ? null
-          : lockedActionButton("Enable auto-merge", lockOf(entry));
+        return lockedActionButton("Enable auto-merge", lockOf(entry));
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(
@@ -4444,27 +4439,14 @@
         );
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
-          return liveOnly
-            ? null
-            : lockedActionButton("Enable auto-merge", proactiveReason);
+          return lockedActionButton("Enable auto-merge", proactiveReason);
       }
 
       const enabling = entry.phase === "enabling";
       const button = buttonEl(
-        liveOnly
-          ? "row-action row-action-secondary row-action-enable"
-          : "row-action",
+        "row-action",
         enabling ? "Enabling…" : "Enable auto-merge",
       );
-      if (liveOnly) {
-        // Once armed, Cancel auto-merge takes the same place, and focus with
-        // it (#3279).
-        button.setAttribute(
-          "aria-label",
-          enabling ? "Enabling auto-merge" : "Enable auto-merge",
-        );
-        button.dataset.focusSlot = "cancel-auto-merge";
-      }
       button.type = "button";
       markPending(button, enabling);
       button.addEventListener("click", () => {
@@ -4472,6 +4454,24 @@
         doEnableAutoMerge(item, button);
       });
       return button;
+    }
+
+    // The row's Enable auto-merge, drawn by the row. It draws a live button
+    // only: a locked one keeps its reason in the dialog's footer.
+    function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
+      if (!findAction(item, "auto_merge")) return null;
+      const entry = autoMergeState[prKey(item)] || { phase: "idle" };
+      if (entry.phase === "locked") return null;
+      if (
+        entry.phase === "idle" &&
+        proactiveActionLockReason(item.forge, "graphql")
+      )
+        return null;
+      return {
+        kind: "enable",
+        enabling: entry.phase === "enabling",
+        press: () => doEnableAutoMerge(item),
+      };
     }
 
     // ---- cancel an armed auto-merge ----
@@ -4576,28 +4576,17 @@
         });
     }
 
-    function cancelAutoMergeCell(
-      item: PullRequestItem,
-      secondary = false,
-    ): HTMLElement | null {
+    function cancelAutoMergeCell(item: PullRequestItem): HTMLElement | null {
       if (!findAction(item, "cancel_auto_merge")) return null;
 
       const requesting =
         cancelAutoMergeState[prKey(item)]?.phase === "requesting";
-      // One word for it everywhere: Cancel auto-merge (#4663). On an armed
-      // row it is the row's action, beside the chip (#4971).
+      // One word for it everywhere: Cancel auto-merge (#4663).
       const button = buttonEl(
-        secondary ? "row-action row-action-secondary" : "row-action",
-        requesting ? "Cancelling…" : secondary ? "Cancel" : "Cancel auto-merge",
+        "row-action",
+        requesting ? "Cancelling…" : "Cancel auto-merge",
       );
-      button.setAttribute(
-        "aria-label",
-        requesting
-          ? "Cancelling auto-merge"
-          : forgeHolds(item)
-            ? scheduledOnCopy(item.forge).cancelLabel
-            : "Cancel auto-merge",
-      );
+      button.setAttribute("aria-label", cancelAutoMergeLabel(item, requesting));
       if (forgeHolds(item))
         button.title = scheduledOnCopy(item.forge).cancelTitle;
       button.type = "button";
@@ -4610,6 +4599,33 @@
         doCancelAutoMerge(item);
       });
       return button;
+    }
+
+    function cancelAutoMergeLabel(
+      item: PullRequestItem,
+      requesting: boolean,
+    ): string {
+      return requesting
+        ? "Cancelling auto-merge"
+        : forgeHolds(item)
+          ? scheduledOnCopy(item.forge).cancelLabel
+          : "Cancel auto-merge";
+    }
+
+    // The row's Cancel auto-merge, drawn by the row beside the armed chip
+    // (#4971). While the request runs the "Cancelling" chip stands in for it.
+    function rowCancelOffer(item: PullRequestItem): AutoMergeOffer | null {
+      if (!findAction(item, "cancel_auto_merge")) return null;
+      if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
+        return null;
+      return {
+        kind: "cancel",
+        label: cancelAutoMergeLabel(item, false),
+        title: forgeHolds(item)
+          ? scheduledOnCopy(item.forge).cancelTitle
+          : undefined,
+        press: () => doCancelAutoMerge(item),
+      };
     }
 
     // ---- pull request close action ----

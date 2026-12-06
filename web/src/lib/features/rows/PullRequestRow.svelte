@@ -35,6 +35,7 @@
     release,
     armed,
     actions,
+    autoMerge,
     mergeAction,
     blockedReason,
     chips,
@@ -103,6 +104,7 @@
       {item}
       {armed}
       {actions}
+      {autoMerge}
       {mergeAction}
       {blockedReason}
       {chips}
