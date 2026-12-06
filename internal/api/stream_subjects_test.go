@@ -1,9 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -33,6 +37,86 @@ func decode(t *testing.T, e streamEvent) subjectEvent {
 	require.NoError(t, json.Unmarshal(e.data, &s))
 
 	return s
+}
+
+// snapshotAt is a snapshot whose only pull request carries title, made at day.
+func snapshotAt(day int, title string) dashboard.Snapshot {
+	return dashboard.Snapshot{
+		GeneratedAt:  time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC),
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1, Title: title}},
+	}
+}
+
+func renderTitles(snap dashboard.Snapshot) dashboardResponse {
+	r := respWith([]pullRequestView{prView(1, snap.PullRequests[0].Title)}, nil)
+	r.GeneratedAt = snap.GeneratedAt
+
+	return r
+}
+
+func streamed(t *testing.T, initial dashboard.Snapshot, queued ...dashboard.Snapshot) string {
+	t.Helper()
+	ch := make(chan dashboard.Snapshot, len(queued))
+	for _, s := range queued {
+		ch <- s
+	}
+	close(ch)
+	rec := httptest.NewRecorder()
+	streamSnapshots(context.Background(), nil, rec, rec, initial, ch, renderTitles, nil, nil)
+
+	return rec.Body.String()
+}
+
+func TestStreamSnapshots_ASnapshotOlderThanTheInitialOneIsDropped(t *testing.T) {
+	t.Parallel()
+
+	// The snapshot was queued on the channel before the initial one was read,
+	// so it arrives after a newer one and would revert the subject.
+	body := streamed(t, snapshotAt(2, "new"), snapshotAt(1, "old"))
+
+	assert.NotContains(t, body, "event: subject")
+	assert.NotContains(t, body, `"old"`)
+}
+
+func TestStreamSnapshots_ASnapshotOlderThanTheLastOneWrittenIsDropped(t *testing.T) {
+	t.Parallel()
+
+	body := streamed(t, snapshotAt(1, "a"), snapshotAt(3, "c"), snapshotAt(2, "b"))
+
+	assert.NotContains(t, body, `"title":"b"`)
+}
+
+func TestStreamSnapshots_ARepublishedSnapshotStillRenders(t *testing.T) {
+	t.Parallel()
+
+	// Same time: Republish sends the current snapshot again for a change that
+	// sits beside it, so an equal time is not stale.
+	body := streamed(t, snapshotAt(2, "same"), snapshotAt(2, "same"))
+
+	assert.Equal(t, 2, strings.Count(body, "data: {\"generatedAt\""), "the whole snapshot is written again")
+}
+
+func TestStreamSnapshots_ANewerSnapshotStillSendsItsChange(t *testing.T) {
+	t.Parallel()
+
+	body := streamed(t, snapshotAt(1, "old"), snapshotAt(2, "new"))
+
+	assert.Contains(t, body, "event: subject")
+}
+
+func TestSubjectFeed_RemovedMainBranchKeepsItsBranch(t *testing.T) {
+	t.Parallel()
+
+	var f subjectFeed
+	f.next(respWith(nil, nil, branchRow("main", "passing"), branchRow("release", "passing")))
+
+	events := f.next(respWith(nil, nil, branchRow("main", "passing")))
+
+	require.Len(t, events, 1)
+	s := decode(t, events[0])
+	assert.True(t, s.Removed)
+	assert.Equal(t, "mainBranch", s.Kind)
+	assert.Equal(t, "release", s.Branch)
 }
 
 func TestSubjectFeed_FirstResponseOnlySetsTheBaseline(t *testing.T) {

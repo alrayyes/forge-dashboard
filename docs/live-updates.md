@@ -201,7 +201,12 @@ The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
 lets in arrives as changed. The server compares each snapshot with what that
 connection was last sent, so a slow reader that misses a snapshot still gets
-every difference in the next events. The default message stays, so a client
+every difference in the next events. A snapshot that is older than one already
+sent on the connection is dropped, so a subject never goes back to an earlier
+state when a stale snapshot was queued before the connection's first one. To
+make those comparisons, each connection keeps one serialised copy of the
+snapshot it last sent, so the memory the stream uses grows with the number of
+open connections. The default message stays, so a client
 that only listens for it keeps working.
 
 The page applies these events to the snapshot it holds: a `subject` event
