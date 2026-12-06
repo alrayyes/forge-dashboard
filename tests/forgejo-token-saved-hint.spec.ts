@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // The Forgejo token input used to carry "Leave blank to keep the saved token"
 // only as its placeholder: clipped to "Leave blank to keep" at 320px, gone on
@@ -16,21 +17,23 @@ async function standIn(page: Page, forgejoTokenSet: boolean) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          githubUsername: '',
-          githubTokenSet: false,
-          githubAppInstallationId: 0,
-          githubAppConfigured: false,
-          forgejoUrl: 'https://git.example.com',
-          forgejoUsername: '',
-          forgejoTokenSet,
-          renovateRebaseLabel: '',
-          renovateAuthors: [],
-          theme: '',
-          hideDependencyDashboard: false,
-          ignoredTitles: [],
-          ignoredTitleCounts: [],
-        }),
+        body: JSON.stringify(
+          settingsBody({
+            githubUsername: '',
+            githubTokenSet: false,
+            githubAppInstallationId: 0,
+            githubAppConfigured: false,
+            forgejoUrl: 'https://git.example.com',
+            forgejoUsername: '',
+            forgejoTokenSet,
+            renovateRebaseLabel: '',
+            renovateAuthors: [],
+            theme: '',
+            hideDependencyDashboard: false,
+            ignoredTitles: [],
+            ignoredTitleCounts: [],
+          }),
+        ),
       }),
   );
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
+import { settingsBody } from './settings-body-helper';
 
 // The GitHub token kept its "leave blank to keep the saved one" instruction in
 // a paragraph above the field, while the Forgejo token says it in a helper
@@ -9,7 +10,7 @@ import { test } from './server-fixture';
 // https://github.com/alrayyes/forge-dashboard/issues/3409
 
 function settings(githubTokenSet: boolean, forgejoTokenSet: boolean) {
-  return {
+  return settingsBody({
     githubUsername: '',
     githubTokenSet,
     githubAppInstallationId: 0,
@@ -23,7 +24,7 @@ function settings(githubTokenSet: boolean, forgejoTokenSet: boolean) {
     hideDependencyDashboard: false,
     ignoredTitles: [],
     ignoredCounts: [],
-  };
+  });
 }
 
 async function standIn(
