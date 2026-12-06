@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.15.0](https://github.com/alrayyes/forge-dashboard/compare/v14.14.2...v14.15.0) (2026-12-06)
+
+
+### Features
+
+* compare an edited pull request or issue title with the next read ([#6056](https://github.com/alrayyes/forge-dashboard/issues/6056)) ([3611880](https://github.com/alrayyes/forge-dashboard/commit/3611880c2cc88597e74034052c21e09f9501648c))
+
 ## [14.14.2](https://github.com/alrayyes/forge-dashboard/compare/v14.14.1...v14.14.2) (2026-12-06)
 
 
