@@ -3,7 +3,7 @@
 // element, so the last draw's work on it is undone first.
 
 import { type ComponentProps, mount } from 'svelte';
-import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
+import { listenCiPill } from '#lib/ui/ci-pill-listen.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import type { Dated } from './activity.js';
 import { type HeadingProps, headingLine } from './heading-line.js';

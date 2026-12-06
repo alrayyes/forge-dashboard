@@ -6,7 +6,6 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
-import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createRowCells, type IssuePart } from './index.js';
 
 vi.mock('svelte', async (original) => {
@@ -45,20 +44,6 @@ const pull = (number: number, draft = false): LinkedPullRequest => ({
   checksIncomplete: false,
   pageUrl: `/pull-requests.html?pr=${number}`,
 });
-
-const ci = (pr: LinkedPullRequest) => {
-  const model = ciPillModel({
-    cls: 'success',
-    glyph: 'success',
-    word: 'Passed',
-    counts: pr.checks,
-  });
-  return {
-    badge: { model, earlier: undefined },
-    label: model.word,
-    segments: model.segments,
-  };
-};
 
 type Props = Extract<IssuePart<LinkedPullRequest>, { kind: 'row' }>['row'];
 
@@ -153,31 +138,6 @@ test('the title, a label chip and a linked pill each answer a click', () => {
   expect(opened).toEqual(['details-trigger-x']);
   expect(picked).toEqual(['Bug']);
   expect(linked).toEqual([[21, linkedPillId('x:refs', pull(21))]]);
-});
-
-// In the turn the row is drawn, not a flush later.
-test("a linked pill's CI badge shows its tip on a tap at once", () => {
-  const { row, linked } = draw({
-    pills: [linkedRow('x', item.repo, [pull(20)], ci)],
-  });
-  const badge = row.querySelector('.linked-pr .ci-pill') as HTMLElement;
-  const box = (
-    badge.querySelector('.ci-seg[data-tip]') as HTMLElement
-  ).getBoundingClientRect();
-  const at = {
-    bubbles: true,
-    pointerType: 'touch',
-    clientX: box.left + box.width / 2,
-    clientY: box.top + box.height / 2,
-  };
-
-  badge.dispatchEvent(new PointerEvent('pointerdown', at));
-  badge.dispatchEvent(new PointerEvent('click', at));
-
-  expect(
-    document.querySelector('[role="tooltip"]:not(.when-tip)')?.textContent,
-  ).toBe('2 checks passed');
-  expect(linked).toEqual([]);
 });
 
 test("the row's last cell takes no part in what is seen", () => {

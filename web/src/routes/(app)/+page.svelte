@@ -9,7 +9,7 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
-  import { splitStaleRows } from "#lib/forge-starting.js";
+  import { quietRestart, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import { ciPillModel } from "#lib/ui/ci-pill-model.js";
@@ -405,7 +405,11 @@
     held = null;
     if (!supersedes(next, data)) return;
     data = next;
-    const said = announceCauses(causesSeen, next.forges, forgeLabelOf);
+    const said = announceCauses(
+      causesSeen,
+      quietRestart(next.forges),
+      forgeLabelOf,
+    );
     causesSeen = said.seen;
     if (said.text !== null) healthNote = said.text;
     failure = null;
@@ -946,45 +950,16 @@
       grid-column: 1;
       grid-row: 1 / span 2;
     }
-    /* The pill is the row's one way to the pipeline, so it is a real control:
-       a taller pill with a larger label, 32px on a desktop and 44px on a
-       phone, in the same colours as the pull request board's. */
+    /* The pill is the row's one way to the pipeline. It is the same fixed-width
+       pill the pull request board draws, so nothing here restyles it. */
     .mb-row .ci-host {
       display: contents;
-    }
-    .mb-row .ci-slot {
-      width: auto;
-      min-width: 120px;
-    }
-    .mb-row .ci-pill {
-      box-sizing: border-box;
-      justify-content: center;
-      min-height: 32px;
-      padding: 6px 14px;
-      font-size: 0.8125rem;
-    }
-    .mb-row .ci-pill .check-glyph {
-      width: 14px;
-      height: 14px;
-    }
-    /* A pill with counts is a capsule of segments that carry their own
-       padding, and its slot grows to it, as on the pull request pages. */
-    .mb-row .ci-pill.segmented {
-      padding: 0;
-      justify-content: flex-start;
-    }
-    .mb-row .ci-pill.segmented .check-glyph {
-      width: 12px;
-      height: 12px;
-    }
-    .mb-row .ci-slot:has(.ci-pill.segmented) {
-      width: max-content;
     }
     /* Right edge on the slot's right edge, as tall as the pills beside it, so
        no state moves the row. */
     .mb-nopipe {
       margin-left: auto;
-      min-height: 32px;
+      min-height: 24px;
       align-items: center;
     }
     /* The 44px phone policy (#1753) runs to 760px, past the 420px layout
@@ -1015,8 +990,8 @@
         height: 44px;
         right: 0;
       }
-      /* The capsule is about 200px wide. Beside the name it leaves the name
-         102px and breaks it inside a word, so on a phone it sits above. */
+      /* Beside the name the pill leaves the name too little room and breaks it
+         inside a word, so on a phone it sits above. */
       .mb-row {
         grid-template-columns: minmax(0, 1fr);
         padding: 12px;
@@ -1031,11 +1006,6 @@
         grid-row: 2;
       }
     }
-    @media (width <= 760px) {
-      .mb-row .ci-pill {
-        min-height: 44px;
-      }
-    }
   </style>
 </svelte:head>
 
@@ -1044,7 +1014,7 @@
     <h1>Main branches</h1>
     <div class="mb-header-controls">
       <LiveControl
-        forges={data?.forges}
+        forges={quietRestart(data?.forges)}
         {paused}
         updatedAt={pending ? null : (data?.generatedAt ?? null)}
         onpause={togglePause}
@@ -1278,6 +1248,9 @@
                     cls: slot.cls,
                     glyph: slot.glyphs,
                     word: STATUS_LABEL[pill.status],
+                    // The short word fits the track; the whole phrase stays in
+                    // the name, as on the pull request rows.
+                    awaiting: pill.status === "awaiting_approval",
                     counts: pill.counts,
                     segmented: SEGMENTED_STATUSES.has(pill.status),
                   })}

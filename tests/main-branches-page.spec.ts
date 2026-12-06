@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { checkLinkName } from './check-link-name-helper';
 import { type Reply, serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
@@ -483,9 +484,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     const asked = await mockChecks(page);
     await page.goto('/');
     const failed = rows(page).first();
-    const pill = failed.getByRole('button', {
-      name: /^Failed.* Open pipeline/,
-    });
+    const pill = failed.getByRole('button', PIPELINE);
     // The row is watched live, so the pill carries the job counts beside it.
     await expect(pill).toContainText('Failed');
     await expect(page.getByRole('button', { name: /re-run/i })).toHaveCount(0);
@@ -533,10 +532,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       if (theme === 'dark') {
         await setTheme(page, theme);
         await page.reload();
-        await rows(page)
-          .first()
-          .getByRole('button', { name: /open pipeline/i })
-          .click();
+        await rows(page).first().getByRole('button', PIPELINE).click();
         await expect(dialog(page).getByRole('listitem')).toHaveCount(3);
       }
       for (const size of [
@@ -600,9 +596,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(
       failed.getByRole('button', { name: /failing jobs/i }),
     ).toHaveCount(0);
-    await failed
-      .getByRole('button', { name: /^Failed.* Open pipeline/ })
-      .click();
+    await failed.getByRole('button', PIPELINE).click();
 
     const run = dialog(page).getByRole('link', {
       name: /open run on github/i,
@@ -641,7 +635,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       [3, 'Passed'],
     ] as const) {
       const control = rows(page).nth(n).locator('.ci-slot .ci-pill');
-      await expect(control).toHaveAccessibleName(`${word}. Open pipeline`);
+      await expect(control).toHaveAccessibleName(new RegExp(`^${word}\\b`));
       expect(await control.evaluate((el) => el.tagName)).toBe('BUTTON');
     }
   });
@@ -661,10 +655,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       }),
     );
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
 
     await dialog(page)
       .getByRole('button', { name: 'Copy output: lint' })
@@ -695,10 +686,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     );
     await page.goto('/');
     await expect(page.locator('a[href=""]')).toHaveCount(0);
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     await expect(dialog(page).getByRole('listitem')).toHaveCount(3);
     await expect(
       dialog(page).getByRole('link', { name: /open run on/i }),
@@ -714,10 +702,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     );
     await mockChecks(page);
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     await expect(
       dialog(page).getByRole('link', { name: /open run on/i }),
     ).toHaveAttribute(
@@ -734,10 +719,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       call === 1 ? { error: 'token cannot read checks' } : JOBS,
     );
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     const alert = dialog(page).getByRole('alert');
     await expect(alert).toContainText('token cannot read checks');
 
@@ -758,10 +740,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       { name: 'build', status: 'completed', conclusion: 'failure', url: '' },
     ]);
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     await expect(dialog(page).getByRole('listitem')).toHaveCount(2);
   });
 
@@ -773,10 +752,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       error: 'github rate limit exceeded, resets in 12 minutes',
     });
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     const alert = dialog(page).getByRole('alert');
     await expect(alert).toContainText('rate limit exceeded, resets in 12');
     await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();
@@ -804,17 +780,11 @@ test.describe('Main branches page (#1224, #1279)', () => {
       ];
     });
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     await dialog(page).getByRole('button', { name: /close/i }).click();
     await expect(dialog(page)).toBeHidden();
 
-    await rows(page)
-      .nth(2)
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).nth(2).getByRole('button', PIPELINE).click();
     await expect(dialog(page)).toContainText('from-the-second-row');
 
     releaseSlow();
@@ -829,10 +799,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await mock(page, snapshot(MIXED));
     await mockChecks(page, []);
     await page.goto('/');
-    await rows(page)
-      .first()
-      .getByRole('button', { name: /open pipeline/i })
-      .click();
+    await rows(page).first().getByRole('button', PIPELINE).click();
     await expect(dialog(page)).toContainText('No jobs were found');
   });
 
@@ -880,7 +847,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(pill).toBeFocused();
   });
 
-  test('the status pill is larger than the pull request board pill: 32px on desktop, 44px on a phone', async ({
+  test('the status pill is the pull request board pill: 24px on desktop, 44px on a phone', async ({
     page,
   }) => {
     await mock(page, snapshot(MIXED));
@@ -890,18 +857,18 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(pill).toBeVisible();
     await expect
       .poll(async () => (await pill.boundingBox())?.height ?? 0, {
-        message: 'status pill is 32px tall on desktop',
+        message: 'status pill is 24px tall on desktop',
       })
-      .toBeGreaterThanOrEqual(32);
+      .toBeGreaterThanOrEqual(24);
     for (const n of [0, 2, 3]) {
       await expect
         .poll(
           async () =>
             (await rows(page).nth(n).locator('.ci-slot .ci-pill').boundingBox())
               ?.width ?? 0,
-          { message: `row ${n} status pill is 32px wide on desktop` },
+          { message: `row ${n} status pill is 24px wide on desktop` },
         )
-        .toBeGreaterThanOrEqual(32);
+        .toBeGreaterThanOrEqual(24);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
@@ -921,9 +888,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await page.goto('/');
     const only = rows(page).first();
     await expect(only.locator('.mb-status')).toContainText('No pipeline');
-    await expect(
-      only.getByRole('button', { name: /open pipeline/i }),
-    ).toHaveCount(0);
+    await expect(only.getByRole('button', PIPELINE)).toHaveCount(0);
     await expect(only.locator('.mb-status a, .mb-status button')).toHaveCount(
       0,
     );
@@ -1110,9 +1075,16 @@ test.describe('Main branches page (#1224, #1279)', () => {
     ];
     for (const c of cases) {
       const pill = slotOf(page, c.n).locator('.ci-pill');
-      await expect(pill).toHaveText(c.word);
+      await expect(
+        pill.locator('.ci-label:not(.ci-label-over) .ci-word'),
+      ).toHaveText(c.word);
+      await expect(pill).toHaveAccessibleName(new RegExp(`^${c.word}\\b`));
       await expect(pill).toHaveClass(new RegExp(`\\b${c.cls}\\b`));
-      await expect(pill.locator(`svg[data-glyph="${c.glyph}"]`)).toBeAttached();
+      await expect(
+        pill.locator(
+          `.ci-label:not(.ci-label-over) svg[data-glyph="${c.glyph}"]`,
+        ),
+      ).toBeAttached();
       await expect(pill.locator('.dot')).toHaveCount(0);
     }
     const readBoxes = async () => {
@@ -1182,11 +1154,13 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(rows(page)).toHaveCount(2);
 
     const cancelled = rows(page).filter({ hasText: 'acme/superseded' });
-    const control = cancelled.getByRole('button', {
-      name: /Cancelled\. Open pipeline/,
-    });
-    await expect(control).toHaveText('Cancelled');
-    await expect(control.locator('svg[data-glyph="stop"]')).toBeAttached();
+    const control = cancelled.getByRole('button', PIPELINE);
+    await expect(
+      control.locator('.ci-label:not(.ci-label-over) .ci-word'),
+    ).toHaveText('Cancelled');
+    await expect(
+      control.locator('.ci-label:not(.ci-label-over) svg[data-glyph="stop"]'),
+    ).toBeAttached();
 
     await expect(pill(page, /^Failing \d/)).toContainText('1');
     await expect(pill(page, /^Cancelled \d/)).toContainText('1');
@@ -1220,12 +1194,16 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(rows(page)).toHaveCount(3);
 
     const held = rows(page).filter({ hasText: 'acme/held' });
-    const control = held.getByRole('button', {
-      name: /Waiting for approval\. Open pipeline/,
-    });
-    await expect(control).toHaveText('Waiting for approval');
+    const control = held.getByRole('button', PIPELINE);
+    // The short word fits the track; the whole phrase is in the name.
+    await expect(
+      control.locator('.ci-label:not(.ci-label-over) .ci-word'),
+    ).toHaveText('Approval');
+    await expect(control).toHaveAccessibleName('Approval Waiting for approval');
     await expect(control).toHaveClass(/\bawaiting\b/);
-    await expect(control.locator('svg[data-glyph="pause"]')).toBeAttached();
+    await expect(
+      control.locator('.ci-label:not(.ci-label-over) svg[data-glyph="pause"]'),
+    ).toBeAttached();
 
     await expect(pill(page, /^Waiting for approval \d/)).toContainText('1');
     await expect(pill(page, /^Failing \d/)).toContainText('1');
@@ -1260,11 +1238,15 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(rows(page)).toHaveCount(3);
 
     const odd = rows(page).filter({ hasText: 'acme/odd' });
-    const control = odd.getByRole('button', {
-      name: /Unknown\. Open pipeline/,
-    });
-    await expect(control).toHaveText('Unknown');
-    await expect(control.locator('svg[data-glyph="question"]')).toBeAttached();
+    const control = odd.getByRole('button', PIPELINE);
+    await expect(
+      control.locator('.ci-label:not(.ci-label-over) .ci-word'),
+    ).toHaveText('Unknown');
+    await expect(
+      control.locator(
+        '.ci-label:not(.ci-label-over) svg[data-glyph="question"]',
+      ),
+    ).toBeAttached();
 
     await expect(pill(page, /^Unknown \d/)).toContainText('1');
     await expect(pill(page, /^Running \d/)).toContainText('1');
@@ -1366,8 +1348,12 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await mock(page, snapshot(MIXED));
     await page.goto('/');
     const pill = slotOf(page, 2).locator('.ci-pill');
-    await expect(pill.locator('svg[data-glyph="arc"]')).toBeHidden();
-    await expect(pill.locator('svg[data-glyph="clock"]')).toBeVisible();
+    await expect(
+      pill.locator('.ci-label:not(.ci-label-over) svg[data-glyph="arc"]'),
+    ).toBeHidden();
+    await expect(
+      pill.locator('.ci-label:not(.ci-label-over) svg[data-glyph="clock"]'),
+    ).toBeVisible();
     const playing = await page.evaluate(() =>
       document
         .getAnimations()

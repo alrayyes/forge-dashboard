@@ -681,7 +681,7 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
       REPO,
       [pull(41, { repo: 'demo-owner/other', draft: true }), pull(42)],
       (pr) =>
-        pr.number === 42 ? { badge, label: 'Passed', segments: [] } : null,
+        pr.number === 42 ? { badge, label: 'Passed', said: 'Passed' } : null,
     ),
     (pr) => opened.push(pr.number),
   );
@@ -715,55 +715,6 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   expect(drawn?.isConnected).toBe(false);
 });
 
-const failedChecks = () =>
-  ciPillModel({
-    cls: 'failure',
-    glyph: 'failure',
-    word: 'Failed',
-    counts: { passed: 8, running: 0, waiting: 0, failed: 3 },
-  });
-const checkedPull = (expandKey: string) =>
-  linkedRow(expandKey, REPO, [pull(1)], () => ({
-    badge: { model: failedChecks() },
-    label: 'Failed',
-    segments: [],
-  }));
-
-test("a badge's tips listen in the turn the row is drawn", () => {
-  const el = host();
-  cells.issueList<LinkedPullRequest>(el).draw([
-    {
-      kind: 'row',
-      row: {
-        rowKey: 'github/demo-owner/demo-repo#12',
-        item: { ...item, repo: REPO, number: 12, title: 'A bug', labels: [] },
-        logoUrl: undefined,
-        triggerId: 'details-trigger-tips',
-        activeLabel: '',
-        detailsRef: ref,
-        pills: [checkedPull('issue-tips')],
-        onOpen: () => {},
-        onLabelClick: () => {},
-        onOpenLinked: () => {},
-      },
-    },
-  ]);
-
-  const badge = el.querySelector('.ci-pill') as HTMLElement;
-  badge.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
-  );
-
-  expect(badge.getAttribute('aria-describedby')).toBe('ci-pill-tip');
-  expect(document.querySelector('#ci-pill-tip')?.textContent).toBe(
-    failedChecks().tips[0],
-  );
-  // One tip serves the page, so close it for the tests after this one.
-  badge.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-  );
-});
-
 // The caller reads the page's live state to build a badge. A row held still
 // must not move with it, and only the board's redraw may replace a badge.
 test('a drawn badge stays until the row is drawn again', () => {
@@ -772,7 +723,7 @@ test('a drawn badge stays until the row is drawn again', () => {
   const renderCi = () => {
     const word = live.get('state') ?? '';
     const model = ciPillModel({ cls: 'none', glyph: '', word });
-    return { badge: { model }, label: word, segments: [] };
+    return { badge: { model }, label: word, said: word };
   };
   drawPills(
     el,

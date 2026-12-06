@@ -3,33 +3,22 @@
 // the classes, the counts and the spoken name); CiPill.svelte draws it, so a
 // pill cannot be worded or classed differently on one page.
 //
-// The spoken word for queued checks stays "waiting". The pipeline dialog says
-// "Queued" for one check, but the pill's count joins queued and pending checks,
-// and GitHub itself keeps "waiting" (held for an environment) apart from
-// "queued" in its status values:
-// https://docs.github.com/en/rest/checks/runs#create-a-check-run
-// Naming the whole count after one of the states it holds would misname the
-// other.
+// The pill is one fixed-width capsule: a word, a fill that grows as checks
+// finish, and one count beside it while a run is going. The count is not
+// final: a forge can list more checks mid-run, and one that could not be read
+// in full says so (`incomplete`), so a total is shown only as "12 of 44 checks
+// done" and never as a percentage.
 
-import {
-  type CheckCounts,
-  type CheckSegment,
-  checkSegments,
-  onlySkipped,
-  pillName,
-  pillWord,
-  segmentTip,
-} from '../check-counts';
-
+import { type CheckCounts, checkSegments, onlySkipped } from '../check-counts';
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
   cls: string;
-  // The pipeline dialog's glyph for the state, drawn when there are no counts.
+  // The pipeline dialog's glyph for the state, drawn beside the word.
   glyph: string;
   word: string;
   awaiting?: boolean;
   // The server's fact that the forge hasn't listed every check yet, so the
-  // counts are some of them. The pill says it is counting and keeps the counts.
+  // total is not final: the pill draws no fill and no count, and says so.
   incomplete?: boolean;
   // The server's fact that a finished check has moved what the counts, the word
   // and the merge state were read from, and the pull request is being read
@@ -37,59 +26,37 @@ export type CiPillInput = {
   rechecking?: boolean;
   counts?: CheckCounts;
   // False for a state that has its own word and no counts (held, a branch's
-  // cancelled). A pull request's cancelled pill is the exception: it words its
-  // counts after the state (#3395).
+  // cancelled).
   segmented?: boolean;
+  // True only for a forge that tells a queued check from a running one. The
+  // others say pending for both, so their pill says Running, never Queued.
+  reportsQueued?: boolean;
 };
 
 export type CiPillModel = {
   classes: string;
   glyph: string;
+  // The word the pill shows.
   word: string;
-  segments: CheckSegment[];
-  // What each segment says when pointed at, in the segments' order (#4422).
-  tips: string[];
+  // How much of the pill is filled, 0 to 1; undefined draws no fill.
+  fill?: number;
+  // The visible count while a run is going ("12/44"), empty otherwise. The
+  // element that shows it stays drawn, so the pill never changes width.
+  count: string;
+  // What a screen reader hears after the word ("12 of 44 checks done").
+  detail: string;
   // A failed pill whose pipeline has checks running or queued: the failure
-  // stands, but the run can still change, so the pill says it is not over.
+  // stands, but the run can still change, so the pill says Failing.
   live: boolean;
   // Whether the pill carries the quiet "rechecking" cue.
   rechecking: boolean;
-  // Set on a Cancelled pill that says how far the run got (#3395): the checks
-  // that passed before the stop, skipped ones included, and the ones it
-  // cancelled. The pill draws and names every count it was sent.
-  cancelled?: { passed: number; cancelled: number };
+  // The hidden line after the word: the detail and the rechecking note.
+  hidden: string;
   // The accessible name, without the "Open pipeline" a button adds.
   name: string;
 };
 
-// Whether the pill is a Cancelled one that says how far the run got. Needs the
-// server's cancelled count; without it the pill is the word alone.
-function cancelledCounts(
-  input: CiPillInput,
-  awaiting: boolean,
-): CiPillModel['cancelled'] {
-  const n = input.counts?.cancelled;
-  if (input.cls !== 'cancelled' || input.segmented === false || awaiting) {
-    return undefined;
-  }
-  if (!input.counts || n === undefined || !Number.isInteger(n) || n <= 0) {
-    return undefined;
-  }
-
-  return { passed: Math.max(0, input.counts.passed), cancelled: n };
-}
-
-// "13 checks", or "1 check": every check the segments count, so the total is
-// the number of jobs the dialog lists (#4064).
-function checkTotal(segments: CheckSegment[]): string {
-  const total = segments.reduce((sum, s) => sum + s.n, 0);
-
-  return `${total} ${total === 1 ? 'check' : 'checks'}`;
-}
-
-export const COUNTING = 'Counting checks…';
 export const COUNTING_NOTE = 'The list of checks is not complete yet.';
-export const RECHECKING = 'Rechecking';
 export const RECHECKING_NOTE = 'The checks are being read again.';
 
 /**
@@ -101,55 +68,173 @@ export function isRechecking(item: { rechecking?: unknown }): boolean {
   return item.rechecking === true;
 }
 
+const whole = (n: number | undefined): n is number =>
+  n !== undefined && Number.isInteger(n) && n >= 0;
+
+/**
+ * How far a run is: (passed + failed) over (passed + running + waiting +
+ * failed). Skipped is already inside passed; held, cancelled, unknown and
+ * not-started checks are outside it. Undefined with no checks to count.
+ */
+export function ciFill(
+  counts: CheckCounts | undefined,
+): { done: number; total: number; fraction: number } | undefined {
+  if (!counts) return undefined;
+  const { passed, running, waiting, failed } = counts;
+  if (![passed, running, waiting, failed].every(whole)) return undefined;
+  const total = passed + running + waiting + failed;
+  if (total === 0) return undefined;
+  const done = passed + failed;
+
+  return { done, total, fraction: done / total };
+}
+
+const checks = (n: number) => `${n} ${n === 1 ? 'check' : 'checks'}`;
+
+type Shape = Pick<
+  CiPillModel,
+  'word' | 'glyph' | 'fill' | 'count' | 'detail'
+> & {
+  live: boolean;
+  queued: boolean;
+};
+
+// Cancelled with a count says how far the run got; without one it is the word.
+function cancelledDetail(input: CiPillInput): string {
+  const n = input.counts?.cancelled;
+  if (!input.counts || !whole(n) || n <= 0 || input.segmented === false) {
+    return '';
+  }
+
+  return `${input.counts.passed} passed, ${n} cancelled`;
+}
+
+// The counts outside the fill, said after it so a screen reader still hears
+// them: checks nobody can read, stopped ones and ones held for approval.
+function aside(counts: CheckCounts): string {
+  const said: [number | undefined, string][] = [
+    [counts.unknown, 'unknown'],
+    [counts.cancelled, 'cancelled'],
+    [counts.held, 'held'],
+  ];
+
+  return said
+    .filter(([n]) => whole(n) && n > 0)
+    .map(([n, word]) => `, ${n} ${word}`)
+    .join('');
+}
+
+function shape(input: CiPillInput, awaiting: boolean): Shape {
+  const plain = {
+    word: input.word,
+    glyph: input.glyph,
+    fill: undefined,
+    count: '',
+    detail: '',
+    live: false,
+    queued: false,
+  };
+  if (awaiting) {
+    return { ...plain, word: 'Approval', detail: input.word };
+  }
+  if (input.cls === 'cancelled') {
+    return { ...plain, detail: cancelledDetail(input) };
+  }
+  if (input.cls === 'unknown') {
+    const said = input.counts ? aside(input.counts).slice(2) : '';
+
+    return { ...plain, detail: said };
+  }
+  if (input.incomplete === true) {
+    const said = input.counts ? aside(input.counts).slice(2) : '';
+
+    // The list is not final, so there is no fill and no count. A failure
+    // with checks still going is still Failing, with its live marker, as it is
+    // when the list is complete.
+    const going =
+      input.cls === 'failure' &&
+      !!input.counts &&
+      input.counts.running + input.counts.waiting > 0;
+
+    return {
+      ...plain,
+      word: going ? 'Failing' : plain.word,
+      live: going,
+      detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
+    };
+  }
+  const known = ['pending', 'failure', 'success'].includes(input.cls);
+  const fill =
+    known && input.segmented !== false ? ciFill(input.counts) : undefined;
+  if (!fill || !input.counts) return plain;
+
+  const { passed, running, waiting, failed } = input.counts;
+  const going = running + waiting > 0;
+  const done = `${fill.done} of ${fill.total} checks done`;
+  const extra = aside(input.counts);
+  if (input.cls === 'success') {
+    const segments = checkSegments(input.counts);
+    if (onlySkipped('success', segments)) {
+      return { ...plain, word: 'Skipped', detail: `${checks(passed)} skipped` };
+    }
+
+    return { ...plain, fill: 1, detail: `${checks(passed)} passed${extra}` };
+  }
+  if (input.cls === 'failure') {
+    return going
+      ? {
+          ...plain,
+          word: 'Failing',
+          fill: fill.fraction,
+          count: `${fill.done}/${fill.total}`,
+          detail: `${done}, ${failed} failed${extra}`,
+          live: true,
+        }
+      : {
+          ...plain,
+          fill: 1,
+          detail: `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed${extra}`,
+        };
+  }
+  const queued = input.reportsQueued === true && running === 0 && waiting > 0;
+
+  return {
+    ...plain,
+    word: queued ? 'Queued' : input.word,
+    glyph: queued ? 'queued' : input.glyph,
+    fill: fill.fraction,
+    count: going ? `${fill.done}/${fill.total}` : '',
+    detail: `${done}${extra}`,
+    queued,
+  };
+}
+
 export function ciPillModel(input: CiPillInput): CiPillModel {
   const awaiting = input.awaiting === true;
-  const counting =
-    input.incomplete === true && !awaiting && input.cls !== 'cancelled';
-  const cancelled = cancelledCounts(input, awaiting);
-  // A Cancelled pill with counts draws the same parts a failed or passed one
-  // does (#4323). Without a cancelled count it is the word alone.
-  const plain =
-    input.segmented === false ||
-    awaiting ||
-    (input.cls === 'cancelled' && !cancelled);
-  const segments = plain ? [] : checkSegments(input.counts);
-  const word = counting ? COUNTING : pillWord(input.cls, input.word, segments);
-  const segmented = segments.length > 0;
-  const live =
-    input.cls === 'failure' &&
-    segments.some((s) => s.kind === 'running' || s.kind === 'waiting');
-  const held = awaiting ? ' awaiting' : '';
-  // A fully skipped pass keeps its state class but must not read as a pass.
-  const quiet = onlySkipped(input.cls, segments) ? ' all-skipped' : '';
+  const s = shape(input, awaiting);
   const rechecking = input.rechecking === true;
-  const classes = `ci-pill ${input.cls}${held}${quiet}${segmented ? ' segmented' : ''}${counting ? ' counting' : ''}${rechecking ? ' rechecking' : ''}`;
-
-  const base = cancelled
-    ? // The visible word and counts first, as the neighbours' names lead
-      // (WCAG 2.5.3), then how many checks the run held.
-      `${pillName(word, segments)} out of ${checkTotal(segments)}.`
-    : segmented
-      ? `${pillName(word, segments)}${live ? ', still running' : ''}`
-      : word;
-  // The name holds the visible words (WCAG 2.5.3) and says what the ellipsis
-  // only hints at.
-  const counted = counting
-    ? `${base}${base.endsWith('…') ? '' : '.'} ${COUNTING_NOTE}`
-    : base;
-  // The visible cue leads the pill, so its word leads the name (WCAG 2.5.3).
-  const name = rechecking
-    ? `${RECHECKING} ${counted}${counted.endsWith('.') || counted.endsWith('…') ? '' : '.'} ${RECHECKING_NOTE}`
-    : counted;
+  const skipped = s.word === 'Skipped' ? ' all-skipped' : '';
+  const classes = `ci-pill ${input.cls}${awaiting ? ' awaiting' : ''}${s.queued ? ' queued' : ''}${skipped}${s.fill === undefined ? '' : ' filled'}${rechecking ? ' rechecking' : ''}`;
+  const parts = [s.word, s.detail, rechecking ? RECHECKING_NOTE : ''].filter(
+    Boolean,
+  );
+  // Each part but the last is a sentence of its own.
+  const name = parts
+    .map((part, i) =>
+      i < parts.length - 1 && !part.endsWith('.') ? `${part}.` : part,
+    )
+    .join(' ');
 
   return {
     classes,
-    glyph: input.glyph,
-    word,
-    segments,
-    tips: segments.map(segmentTip),
-    live,
+    glyph: s.glyph,
+    word: s.word,
+    fill: s.fill,
+    count: s.count,
+    detail: s.detail,
+    live: s.live,
     rechecking,
-    cancelled,
+    hidden: parts.slice(1).join(' '),
     name,
   };
 }

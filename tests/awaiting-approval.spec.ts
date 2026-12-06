@@ -66,10 +66,9 @@ test.describe('Awaiting workflow approval (#1280)', () => {
     ).toBeVisible();
     await expect(held.locator('.ci-pill')).not.toContainText('Failed');
     // The pause glyph, not the queued hourglass or the failure cross.
-    await expect(held.locator('.ci-pill [data-glyph]')).toHaveAttribute(
-      'data-glyph',
-      'pause',
-    );
+    await expect(
+      held.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
+    ).toHaveAttribute('data-glyph', 'pause');
     const link = held.getByRole('link', { name: /approve.*GitHub/i });
     await expect(link).toHaveAttribute(
       'href',
@@ -179,7 +178,7 @@ test.describe('Awaiting workflow approval (#1280)', () => {
         // https://www.w3.org/TR/WCAG22/#contrast-minimum
         // https://github.com/alrayyes/forge-dashboard/issues/1527
         const contrast = () =>
-          pill.evaluate((el) => {
+          pill.locator('.ci-track').evaluate((el) => {
             const channels = (css: string) =>
               (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
             const luminance = (rgb: number[]) => {
@@ -189,10 +188,10 @@ test.describe('Awaiting workflow approval (#1280)', () => {
               });
               return 0.2126 * r + 0.7152 * g + 0.0722 * b;
             };
-            const style = getComputedStyle(el);
+            const label = el.querySelector('.ci-label') as Element;
             const [hi, lo] = [
-              luminance(channels(style.color)),
-              luminance(channels(style.backgroundColor)),
+              luminance(channels(getComputedStyle(label).color)),
+              luminance(channels(getComputedStyle(el).backgroundColor)),
             ].sort((a, b) => b - a);
             return (hi + 0.05) / (lo + 0.05);
           });
@@ -205,11 +204,13 @@ test.describe('Awaiting workflow approval (#1280)', () => {
   test('a failing row without the flag is unchanged', async ({ page }) => {
     await open(page);
     const failing = row(page, 'Really failing');
-    await expect(failing.locator('.ci-pill')).toHaveText('Failed');
-    await expect(failing.locator('.ci-pill [data-glyph]')).not.toHaveAttribute(
-      'data-glyph',
-      'pause',
-    );
+    await expect(
+      failing.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
+    ).toHaveText('Failed');
+    await expect(failing.locator('.ci-pill')).toHaveAccessibleName('Failed');
+    await expect(
+      failing.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
+    ).not.toHaveAttribute('data-glyph', 'pause');
     await expect(
       failing.getByRole('link', { name: /approve.*GitHub/i }),
     ).toHaveCount(0);

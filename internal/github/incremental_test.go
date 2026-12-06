@@ -33,6 +33,7 @@ type incrementalServer struct {
 	probeFails bool
 	pullTotal  map[string]int // repo name -> open pull requests it reports beyond the empty page sent
 	archived   map[string]bool
+	visibility map[string]string // repo name -> visibility the probe reports when asked for it
 	probes     int
 	listings   int
 	batches    [][]string // repo names per batch call
@@ -43,7 +44,7 @@ type incrementalServer struct {
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
 	t.Helper()
 
-	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}, archived: map[string]bool{}}
+	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}, archived: map[string]bool{}, visibility: map[string]string{}}
 	for _, r := range repos {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
@@ -96,14 +97,8 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var nodes []map[string]any
-		for name, pushed := range s.pushedAt {
-			nodes = append(nodes, map[string]any{
-				"name": name, "url": "https://github.com/alrayyes/" + name, "isArchived": s.archived[name], "isFork": false,
-				"viewerPermission": "ADMIN", "owner": map[string]any{"login": "alrayyes"},
-				"pushedAt": pushed, "updatedAt": pushed,
-				"openPRs":    map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
-				"openIssues": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
-			})
+		for name := range s.pushedAt {
+			nodes = append(nodes, s.probeNode(name, body.Query))
 		}
 		writeJSON(s.t, w, reposPage(nodes...))
 	case strings.Contains(body.Query, "repositories("):
@@ -140,6 +135,24 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 		s.sinces = append(s.sinces, body.Variables["since"])
 		writeJSON(s.t, w, map[string]any{"data": data})
 	}
+}
+
+// probeNode is one repo's answer to the probe, with only the fields the query
+// selects, as GitHub does.
+func (s *incrementalServer) probeNode(name, query string) map[string]any {
+	pushed := s.pushedAt[name]
+	node := map[string]any{
+		"name": name, "url": "https://github.com/alrayyes/" + name, "isArchived": s.archived[name], "isFork": false,
+		"viewerPermission": "ADMIN", "owner": map[string]any{"login": "alrayyes"},
+		"pushedAt": pushed, "updatedAt": pushed,
+		"openPRs":    map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
+		"openIssues": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
+	}
+	if v, ok := s.visibility[name]; ok && strings.Contains(query, "visibility") {
+		node["visibility"] = v
+	}
+
+	return node
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }

@@ -6,7 +6,7 @@
 // Update branch, and Close's confirm step, by hand, and hands them over to be
 // put into the row.
 import type { ComponentProps } from 'svelte';
-import { listenCiPill } from '#lib/ui/ci-pill-tip.js';
+import { listenCiPill } from '#lib/ui/ci-pill-listen.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
 import type { Dated } from './activity.js';
 import { createIssueList } from './issue-list.svelte.js';

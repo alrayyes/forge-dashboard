@@ -147,7 +147,7 @@ Cancel, wherever it fits there without lying over a pill, which the page
 measures in the browser. Where it doesn't fit, the chip and Cancel make a second
 line, and the row is taller than one with Merge (about 28px more at 1280px). At
 the default text size, from 1280px of window width, that happens beside a
-comment pill, and beside a CI pill with several long counts. The Pull requests,
+comment pill. The Pull requests,
 Releases and Bots pages share the row, so they share the chip. When the forge
 allows the merge, Merge takes the slot back, and a screen reader hears "Merge is
 available." only if focus is in that row. The pop-up's footer has no chip, so it
@@ -247,9 +247,9 @@ open. Neither is ever sent alone.
 On Forgejo, while a run that is still going has jobs the counts leave out (it
 has none yet, or no status points at it), the server sets `checksIncomplete` on
 the pull request. The CI pill on the row, the pop-up header and the Bots page
-then says "Counting checks…" in place of its state word, on a phone too, keeps
-the counts it has so they don't shrink when the rest arrive, and its accessible
-name says the list isn't complete yet. The pills on an issue row, and in the
+then shows its state word with no count and no fill, on a phone too, so a total
+that is still growing is never shown, and its accessible name says the list
+isn't complete yet. The pills on an issue row, and in the
 Related band, carry the field too. GitHub's rollup says nothing about checks
 still to be created, so it is always false there.
 
@@ -426,21 +426,18 @@ grows for every row at once when one row needs more. The action column grows
 until the buttons of a row sit side by side, and the reason printed under a
 locked Merge can widen it too, up to 13.5rem. Where that would take the title
 under 200px, as with Merge beside a bot's rebase in a 1280px window, the second
-button wraps under the first and that row is taller. A CI pill with many counts
-(a Failed pill with four, say) takes room from the title of every row, as far as
-the title can keep 200px, and past that the pill wraps its counts onto a second
-line. On the narrowest of these lists, 1191px to 1207px wide, the title can go
+button wraps under the first and that row is taller. The CI pill has one width
+in every state, so it takes the same room from the title of every row. On the
+narrowest of these lists, 1191px to 1207px wide, the title can go
 down to about 183px. A row with nothing in the comment column, the action
 column or both does not keep the room for them: its other columns move
 to the arrow and its repository name and title take what is freed. The
 repository column grows until the longest name in the list is whole, up to the
 same cap as a wide list's, and the title gets the rest. That row no longer lines
 up with rows that fill those columns, but rows that fill the same columns do:
-the CI column is as wide as the longest CI pill among the rows with an empty
-column, as far as the name and a 200px title leave room, and past that the pill
-wraps. A live update that empties or fills a column moves that row's pills
-across. It moves no other row's unless it also changes which CI pill is the
-longest among those rows, or the longest repository name. A row with a waiting
+the CI column is as wide as a CI pill, which is the same in every state. A live
+update that empties or fills a column moves that row's pills across. It moves no
+other row's unless it also changes the longest repository name. A row with a waiting
 chip, a note or an armed auto-merge keeps the list's columns.
 A title still too long wraps to a second line and is cut only there. The
 attribute chips and the status note ("Behind the base branch", say) sit under
@@ -522,7 +519,8 @@ restart, when every forge with saved rows is still starting, the notice says For
 Board is starting up and the rows are saved until those forges answer, with no
 forge blamed. "Isn't answering yet" is kept for a forge that was asked and missed,
 and when a starting forge shares the notice it is said to be starting up, not
-failing. The marker
+failing. When the saved rows are
+less than five minutes old, neither the notice nor the marker shows. The marker
 keeps the server's sentence for a screen reader and as a tooltip, and it
 describes the row's title button and any locked Merge or Dependabot button. The
 page stops naming a forge as soon as it answers, without moving focus, even while
@@ -532,9 +530,9 @@ the sentence, and a row waiting on something of its own keeps its words.
 
 Four limits to know:
 
-- The interactive CI pill carries the words in its accessible name, the other
-  pills in hidden text, and a pill whose caller names it (the one on an issue's
-  linked pull request) only in its tooltip.
+- The interactive CI pill carries its words and its count in its accessible
+  name, the other pills in hidden text, and a pill whose caller names it (the
+  one on an issue's linked pull request) in that name.
 - With two hosts of one kind and one down, a row may be on the healthy host: its
   controls stay on, yet its pills read as carried over and say "no action can
   run", so the tooltip can overstate. The page can't tell which host a row is
@@ -1434,20 +1432,19 @@ it is Failed, and beside passed jobs alone it is Cancelled, counting how many of
 them passed and how many were cancelled. Close the panel and the row goes back
 to what the server sent.
 
-Each count on a CI pill says what it is when you point at it. Hover a count with
-a mouse, or focus the pill with the keyboard and press the left and right arrow
-keys, and a small tooltip names it: "7 checks passed", "1 check running", "3
-checks cancelled". The wording is the same for every state (passed, skipped,
-running, waiting, not started, failed, unknown, cancelled, held), singular for
-one check and plural otherwise, and the number is the one on the pill. Escape
-closes the tooltip without moving focus, and you can move the pointer onto it
-without it going away. On a touch screen, a tap anywhere on a pill that
-opens the pipeline, a count included, opens the pipeline panel. A badge that
-opens nothing (the pill on an issue row) shows the count's text on a tap
-instead, and a tap anywhere else closes it. The Cancelled pill uses the same
-tooltip, and so do the pills on the Bots page, the issue rows and Main
-branches. A screen reader still hears the whole pill as one button, with its
-counts in its name.
+The CI pill is one fixed-size pill, the same width and height in every state, so
+a refresh never moves its neighbours. It shows a word and, while a run goes, one
+count. The pill fills from the left as checks finish: "Running 12/44" is filled
+by 12 of 44. A finished pill is filled whole and shows the word alone, "Passed"
+or "Failed". A failure with checks still going says "Failing" and keeps its
+running marker. A pass of only skipped checks says "Skipped" and is not filled,
+a cancelled run keeps its word and is not filled, and a run held for approval
+says "Approval", with the whole phrase in its accessible name. A forge that
+reports queued jobs says "Queued" while nothing has started. The pill has no
+tooltip, so nothing depends on hovering: its accessible name carries the same
+facts in words, "Running. 12 of 44 checks done", and a screen reader still hears
+one button. The same pill is on the Bots page, the issue rows and Main branches.
+A tap anywhere on a pill that has checks opens the pipeline panel.
 
 Where branch protection also holds the merge, the row's status line says
 "Blocked, the only run was cancelled" beside the Cancelled pill, because the
