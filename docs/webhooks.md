@@ -339,8 +339,9 @@ hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
 
-An issue that a delivery closes, deletes, transfers or reopens is treated the
-same way: the next complete read of its repository should no longer list it, or
+An issue that a delivery closes or reopens is treated the same way, and so is
+one GitHub reports deleted or transferred, which Forgejo has no delivery for:
+the next complete read of its repository should no longer list it, or
 should list it again. Only that repository's issue listing has to have
 succeeded, so a failed pull request or branch read doesn't hold the comparison
 back. As with pull requests, the comparison shows and changes nothing; the issue

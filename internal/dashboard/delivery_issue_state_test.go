@@ -386,6 +386,41 @@ func TestAggregator_Delivered_ABurstOfOneStateClassKeepsTheOtherWaiting(t *testi
 	}
 }
 
+// What was compared is kept per class too: after a burst of the other class has
+// been compared, a copy of the state compared first is still counted once.
+func TestAggregator_Delivered_ABurstOfOneStateClassComparedKeepsTheOtherNotCountedTwice(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		burst, first dashboard.FactKind
+	}{
+		"issue states do not make a pull request state count twice":  {dashboard.FactIssueClosed, dashboard.FactPullRequestClosed},
+		"pull request states do not make an issue state count twice": {dashboard.FactPullRequestClosed, dashboard.FactIssueClosed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := issueRepoSource()
+			agg := dashboard.NewAggregator([]dashboard.Source{src})
+			agg.Refresh(t.Context())
+			unlist(src)
+			unlistIssues(src)
+			numbers := make([]int, 0, 1100)
+			for n := 2; n < 1102; n++ {
+				numbers = append(numbers, n)
+			}
+
+			agg.Delivered(issueStateDelivery(dashboard.ForgeGitHub, "o/r", tc.first, 1))
+			agg.Refresh(t.Context())
+			agg.Delivered(issueStateDelivery(dashboard.ForgeGitHub, "o/r", tc.burst, numbers...))
+			agg.Refresh(t.Context())
+			agg.Delivered(issueStateDelivery(dashboard.ForgeGitHub, "o/r", tc.first, 1))
+			agg.Refresh(t.Context())
+
+			assert.Equal(t, dashboard.FactComparisonCount{Agreed: 1}, agg.FactComparisons(dashboard.ForgeGitHub, tc.first))
+		})
+	}
+}
+
 // A burst of issue states does not push a review out of what is waiting.
 func TestAggregator_Delivered_ABurstOfIssueStatesKeepsAWaitingReview(t *testing.T) {
 	t.Parallel()

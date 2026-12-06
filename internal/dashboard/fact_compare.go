@@ -15,9 +15,10 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class, pushes, releases,
-// advisory alerts, branch rules, pull request states, issue states and conversation facts
-// (reviews and comments) apiece, so a burst of one never evicts another. A fact beyond it takes the place of the oldest of its class.
+// maxPendingFacts bounds what is remembered of each class (pushes, releases,
+// alerts, rules, pull request states, issue states, conversation facts)
+// apiece, so a burst of one never evicts another. A fact beyond it takes the
+// place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
@@ -112,14 +113,16 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 // compareFactsWith compares the pushes to the repository c read with what c
 // says of it. A scoped read answers for a push, a release, a pull request and
 // the rest only when it read the repository's pull requests and its main
-// branch, and for an issue's state always, since a scoped read lists all of the
-// issues or fails whole.
-func (b *board) compareFactsWith(c repoRead, pulls bool, at time.Time) []Comparison {
+// branch, and for an issue's state only while open still has its issues part:
+// a newer full read that shut it leaves the board's rows, not c's listing. No
+// test reaches that: such a full read is later than the delivery too and has
+// compared it already, so the guard only keeps the answer honest.
+func (b *board) compareFactsWith(c repoRead, open openParts, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		if p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
 			return factAnswer{}, false
 		}
-		answer := factAnswer{listed: true, complete: pulls && c.branchOK, prs: c.pullRequests, issuesComplete: true, issues: c.issues}
+		answer := factAnswer{listed: true, complete: open.pulls && c.branchOK, prs: c.pullRequests, issuesComplete: open.issues, issues: c.issues}
 		if c.branch != nil {
 			answer.mains = []MainBranch{*c.branch}
 		}

@@ -23,8 +23,7 @@ func (f Fact) statesPullRequest() bool {
 	}
 }
 
-// reportState hands a delivery's state of a pull request or an issue to the board to be
-// compared with a later read.
+// reportState hands a delivery's state to the board to be compared later.
 func (a *Aggregator) reportState(f Fact) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -42,10 +41,10 @@ func (f Fact) statesOpen() bool {
 	return f.Kind == FactPullRequestReopened || f.Kind == FactIssueReopened
 }
 
-// isPullRequest says whether f and o state something of the same pull request,
+// sameSubject says whether f and o state something of the same pull request,
 // or of the same issue: one number can name both on a forge that numbers them
 // apart, and a state of one says nothing of the other.
-func (f Fact) isPullRequest(o Fact) bool {
+func (f Fact) sameSubject(o Fact) bool {
 	return o.statesSubject() && f.statesPullRequest() == o.statesPullRequest() &&
 		o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
 }
@@ -60,20 +59,31 @@ func (f Fact) isPullRequest(o Fact) bool {
 // rememberComparedState keeps p, the newest per pull request, and forgets what
 // has expired.
 func (b *board) rememberComparedState(p pendingFact, at time.Time) {
-	kept := slices.DeleteFunc(slices.Clone(b.comparedStates), func(o pendingFact) bool {
-		return at.Sub(o.at) >= pendingLife || p.fact.isPullRequest(o.fact)
+	room := b.comparedRoom(p.fact)
+	kept := slices.DeleteFunc(slices.Clone(*room), func(o pendingFact) bool {
+		return at.Sub(o.at) >= pendingLife || p.fact.sameSubject(o.fact)
 	})
 	if len(kept) >= maxComparedFacts {
 		kept = kept[len(kept)-maxComparedFacts+1:]
 	}
-	b.comparedStates = slices.Concat(kept, []pendingFact{p})
+	*room = slices.Concat(kept, []pendingFact{p})
+}
+
+// comparedRoom is the list of compared states f belongs in: pull requests and
+// issues each have one.
+func (b *board) comparedRoom(f Fact) *[]pendingFact {
+	if f.statesIssue() {
+		return &b.comparedIssueStates
+	}
+
+	return &b.comparedStates
 }
 
 // alreadyComparedState says whether f states what was compared last for its
 // pull request.
 func (b *board) alreadyComparedState(f Fact, at time.Time) bool {
-	return slices.ContainsFunc(b.comparedStates, func(o pendingFact) bool {
-		return at.Sub(o.at) < pendingLife && f.isPullRequest(o.fact) && f.sameStateAs(o.fact)
+	return slices.ContainsFunc(*b.comparedRoom(f), func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && f.sameSubject(o.fact) && f.sameStateAs(o.fact)
 	})
 }
 
@@ -82,19 +92,19 @@ func (b *board) alreadyComparedState(f Fact, at time.Time) bool {
 // compared last, so f is a new state and not a copy of the compared one.
 func (b *board) supersedesPending(f Fact) bool {
 	return slices.ContainsFunc(b.pending, func(p pendingFact) bool {
-		return f.isPullRequest(p.fact) && !f.sameStateAs(p.fact)
+		return f.sameSubject(p.fact) && !f.sameStateAs(p.fact)
 	})
 }
 
-// notePullRequestState remembers c, one per pull request or issue: the newest arrival
+// noteState remembers c, one per pull request or issue: the newest arrival
 // wins. A state already compared is not remembered again, unless a different
 // state of the pull request has arrived since and is still waiting.
-func (b *board) notePullRequestState(c factArrived, at time.Time) {
+func (b *board) noteState(c factArrived, at time.Time) {
 	f := c.fact
 	if !f.statesSubject() || b.alreadyComparedState(f, at) && !b.supersedesPending(f) {
 		return
 	}
-	b.keepPending(c, at, func(p pendingFact) bool { return f.isPullRequest(p.fact) })
+	b.keepPending(c, at, func(p pendingFact) bool { return f.sameSubject(p.fact) })
 }
 
 // compareState sets the stated state against whether a read lists the pull

@@ -80,8 +80,9 @@ type board struct {
 	comparedAdvisories []pendingFact
 	// comparedRules is the rule statement compared last for each rule.
 	comparedRules []pendingFact
-	// comparedStates is the state compared last for each pull request.
-	comparedStates []pendingFact
+	// comparedStates is the state compared last for each pull request, and
+	// comparedIssueStates the same for each issue, so neither bounds the other.
+	comparedStates, comparedIssueStates []pendingFact
 	// rechecking is the pull requests a trusted check fact made doubtful, keyed
 	// by pullRequestKey, until a later read replaces them.
 	rechecking map[string]recheck
@@ -671,7 +672,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open.pulls, at)}
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open, at)}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless
