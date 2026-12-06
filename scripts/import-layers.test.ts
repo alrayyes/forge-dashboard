@@ -328,7 +328,7 @@ test('no file sits more than two folders below a feature folder', () => {
 // file (lint/plugin/import-layers), so anything after lint/plugin/ counts: a
 // rename of the file must not open a gap. Comments for other rules are fine.
 const silencesPlugin =
-  /biome-ignore(?:-all|-start)?\s+(?:lint(?:\/plugin(?:\/[^\s:]*)?)?|plugin)(?=[\s:]|$)/;
+  /biome-ignore(?:-all|-start)?\s+(?:lint(?:\/plugin(?:\/[^\s:(]*)?)?|plugin)(?:\([^)]*\))?(?=[\s:]|$)/;
 
 const suppressionsIn = (webSrc: string) =>
   (readdirSync(webSrc, { recursive: true }) as string[])
@@ -348,6 +348,13 @@ test.each([
   '// biome-ignore-all lint/plugin/import-layers: x',
   '// biome-ignore-start lint/plugin/import-layers: x',
   '// biome-ignore lint/plugin/import-layers',
+  '// biome-ignore lint(x): x',
+  '// biome-ignore lint/plugin(x): x',
+  '// biome-ignore lint/plugin(x y): x',
+  '// biome-ignore lint/plugin(): x',
+  '// biome-ignore lint/plugin/import-layers(x): x',
+  '// biome-ignore-all lint(x): x',
+  '// biome-ignore-start lint/plugin(x): x',
 ])('%s is a comment that silences the plugin', (comment) => {
   expect(silencesPlugin.test(comment)).toBe(true);
 });
@@ -357,6 +364,9 @@ test.each([
   '// biome-ignore lint/style/useConst: x',
   '// biome-ignore lint/pluginish: x',
   '// biome-ignore format: x',
+  '// biome-ignore lint/suspicious(x): x',
+  '// biome-ignore lint/suspicious/noExplicitAny(x): x',
+  '// biome-ignore lint/pluginish(x): x',
 ])('%s is left alone', (comment) => {
   expect(silencesPlugin.test(comment)).toBe(false);
 });
