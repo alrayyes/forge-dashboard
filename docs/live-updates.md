@@ -195,7 +195,8 @@ can redraw only that:
   lost connection, keeps the last data on screen and reconnects as usual. The
   banner clears when the stream opens again, and a failed read while it shows
   doesn't replace it. Anything else in that event is ignored, and so is the
-  event for a client that doesn't know it.
+  event for a client that doesn't know it. A read that gets no answer or a 502,
+  503 or 504 says the same, and clears when the next read answers.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now

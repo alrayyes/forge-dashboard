@@ -199,6 +199,10 @@
     RateLimitBanner,
     type RateLimitAlert,
     UnreachableBanner,
+    isUpdating,
+    readFailureIsRestart,
+    UPDATING_LOCK,
+    UPDATING_MESSAGE,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -700,9 +704,13 @@
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   let errorBanner = $state.raw<BannerError | null>(null);
-  // The calm banner the server's restarting event put up (#5739), if it is up.
-  let restartingBanner: BannerError | null = null;
-  const RESTARTING_MESSAGE = "Updating. Back in a moment.";
+  // The three things that say the dashboard is updating (#5739): the server's
+  // restarting event, a read of its own that failed the way a restart fails,
+  // and its first refresh still running. The calm banner is up while any holds.
+  let restartingNow = false;
+  let readDown = false;
+  let updatingOn = false;
+  let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
@@ -773,23 +781,19 @@
         // No answer means no flag: show the real state, not a skeleton that
         // would never end.
         settleFirstRefresh();
-        // The server said it is restarting: its calm banner stays, a failed
-        // read is what a restart looks like.
-        if (restartingBanner !== null && errorBanner === restartingBanner)
+        // No answer, or a gateway's, is what a restart looks like: say it is
+        // updating, not that the backend could not be reached. Any other
+        // answer is a real error.
+        if (readFailureIsRestart(err, timedOut)) {
+          readDown = true;
+          syncUpdating();
           return;
+        }
         showError(dashboardReadFailureMessage(err, timedOut), retry);
       },
       restarting: (on) => {
-        if (on) {
-          restartingBanner = { message: RESTARTING_MESSAGE, calm: true };
-          errorBanner = restartingBanner;
-          drawNow();
-        } else if (errorBanner === restartingBanner) {
-          restartingBanner = null;
-          clearError();
-        } else {
-          restartingBanner = null;
-        }
+        restartingNow = on;
+        syncUpdating();
       },
       sessionExpired: () => {
         window.location.href = "/login.html";
@@ -3643,6 +3647,8 @@
       // calls, so REST's budget decides them; auto-merge is a GraphQL
       // mutation and asks for that budget instead. An unreachable forge
       // (#1199) draws no controls, and one banner says why, once (#360, #755).
+      // So does an updating dashboard (#5739), whatever the forge.
+      if (updatingOn) return UPDATING_LOCK;
       return forgeLockReason(dashboard.forges, forgeName, { budget });
     }
 
@@ -9623,14 +9629,18 @@
     function renderUnreachableBanner() {
       // A new list each time, so the banner's age counts.
       bannerShared = dashboard.sharedFailure;
-      bannerForges = downForges(dashboard.forges, {
-        recentlyStarted: dashboard.recentlyStarted,
-        readOnly: new Set(
-          rateLimitAlerts
-            .filter((a) => a.kind === "readonly")
-            .map((a) => a.label),
-        ),
-      });
+      // Until the first refresh has finished no forge has been asked, so none
+      // is down yet, and the "updating" banner is the one that speaks (#5739).
+      bannerForges = firstRefreshPending(firstRefresh.done)
+        ? []
+        : downForges(dashboard.forges, {
+            recentlyStarted: dashboard.recentlyStarted,
+            readOnly: new Set(
+              rateLimitAlerts
+                .filter((a) => a.kind === "readonly")
+                .map((a) => a.label),
+            ),
+          });
       drawNow();
     }
 
@@ -9703,6 +9713,31 @@
       if (destroyed) return;
       errorBanner = { message, onretry: onRetry };
       drawNow();
+    }
+
+    // Puts the calm "Updating" banner up while the dashboard is updating and
+    // takes it down when it is not. The rows are drawn again when that changes,
+    // since their actions are paused while it shows.
+    function syncUpdating() {
+      if (destroyed) return;
+      const on = isUpdating({
+        restarting: restartingNow,
+        readDown,
+        firstRefreshDone: firstRefresh.done,
+      });
+      const changed = on !== updatingOn;
+      updatingOn = on;
+      if (on) {
+        if (!changed && errorBanner === updatingBanner) return;
+        updatingBanner = { message: UPDATING_MESSAGE, calm: true };
+        errorBanner = updatingBanner;
+      } else {
+        if (!changed) return;
+        if (errorBanner === updatingBanner) errorBanner = null;
+        updatingBanner = null;
+      }
+      drawNow();
+      if (changed) renderPRBoard();
     }
 
     function clearError() {
@@ -10121,7 +10156,11 @@
     > = {
       kind: () => viewKind,
       paused: () => updatesPaused(),
-      accept: () => clearError(),
+      accept: () => {
+        readDown = false;
+        syncUpdating();
+        if (errorBanner !== updatingBanner) clearError();
+      },
       forgesSent(data) {
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
@@ -10139,6 +10178,10 @@
             announce: `${label} is reachable again, actions available`,
           });
         }
+        // First, so the banner for a forge that is down waits for the first
+        // refresh, and the "updating" one shows in its place (#5739).
+        setFirstRefresh(data.firstRefreshDone);
+        syncUpdating();
         rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
         renderRateLimitBanner();
         scheduleRateLimitReset();
@@ -10154,7 +10197,6 @@
         clearStaleLocksOnSnapshot();
         announceAutoMerged(data.autoMerged ?? []);
         // The nav counts both kinds of pull request from the full list.
-        setFirstRefresh(data.firstRefreshDone);
         setNavCounts(
           data.navCounts,
           data.firstRefreshDone,

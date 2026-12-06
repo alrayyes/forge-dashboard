@@ -7,13 +7,38 @@ import {
   pushNamedStream,
 } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { fullPullRequest } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // #5739 and #5740: the server tells an open stream it is restarting, just
 // before it closes it. The page says so calmly, names no forge, and clears the
-// words when the stream is back.
+// words when the stream is back. A read of its own that fails, or a first
+// refresh still running, say the same (the pure rules are in updating.test.ts).
 
-async function open(page: Page, state = { failing: false }) {
+const row = {
+  forge: 'github',
+  repo: 'acme/app',
+  number: 7,
+  title: 'Add a thing',
+  url: 'https://example.com/pull/7',
+  author: 'alice',
+  draft: false,
+  ci: 'success',
+  labels: [],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  mergeStatus: 'mergeable',
+  behind: false,
+  kind: 'regular',
+  allowedActions: [{ action: 'merge', primary: true }, { action: 'close' }],
+};
+
+async function open(
+  page: Page,
+  state: { failing: boolean; body?: Record<string, unknown> } = {
+    failing: false,
+  },
+) {
   await installFakeStream(page);
   await page.route(/\/api\/v1\/dashboard(\?.*)?$/, (route) =>
     state.failing
@@ -27,6 +52,7 @@ async function open(page: Page, state = { failing: false }) {
             issues: [],
             repos: [],
             hiddenDrafts: 0,
+            ...state.body,
           }),
         }),
   );
@@ -77,6 +103,52 @@ test.describe('the restarting event (#5739)', () => {
     await page.waitForTimeout(300);
     await expect(banner(page)).toHaveText(/Updating\./);
     await expect(banner(page)).not.toContainText('Could not refresh');
+  });
+
+  test('a read that fails says Updating, pauses actions, and clears when it answers', async ({
+    page,
+  }) => {
+    const state = {
+      failing: false,
+      body: { pullRequests: [fullPullRequest(row)] },
+    };
+    await open(page, state);
+    const merge = page.getByRole('button', { name: 'Merge', exact: true });
+    await expect(merge).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+
+    state.failing = true;
+    await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
+    await expect(banner(page)).not.toContainText(/backend|GitHub|Forgejo/);
+    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
+    await expect(merge).toHaveCount(0);
+
+    // The server is back: the next poll answers and the words go by themselves.
+    state.failing = false;
+    await expect(banner(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(merge).toBeVisible();
+  });
+
+  test('a first refresh still running says Updating, not that a forge is unreachable', async ({
+    page,
+  }) => {
+    const state = {
+      failing: false,
+      body: {
+        firstRefreshDone: false,
+        forges: [
+          forgeHealth('github', { reachable: false, errorKind: 'unreachable' }),
+        ],
+      },
+    };
+    await open(page, state);
+    await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
+    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
+
+    // The first refresh finishes: the words go, and the forge is named.
+    state.body = { ...state.body, firstRefreshDone: true };
+    await expect(banner(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator('#unreachable-banner')).toBeVisible();
   });
 
   test('ignores an event that is not exactly {"restarting":true}', async ({
