@@ -18,3 +18,9 @@ export {
   downForges,
   type SharedFailure,
 } from './unreachable-banner.js';
+export {
+  isUpdating,
+  readFailureIsRestart,
+  UPDATING_LOCK,
+  UPDATING_MESSAGE,
+} from './updating.js';
