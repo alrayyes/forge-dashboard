@@ -536,3 +536,100 @@ func TestApply_ComparedRemovalsAreRememberedPerTag(t *testing.T) {
 
 	assert.Empty(t, b.pending)
 }
+
+// A publish still waiting is proof the release was the latest candidate, so a
+// removal of it is settled against the publish whatever the board's row says:
+// a stale row, one with no latest, or none at all.
+func TestApply_ARemovalMeetingAPendingPublishIsSettledWhateverTheRowShows(t *testing.T) {
+	for name, row := range map[string]func(board) board{
+		"no latest on the row": func(b board) board { return b },
+		"a stale latest":       func(b board) board { return latestIs(b, released("v1", 0)) },
+		"no row at all": func(b board) board {
+			b.snap.MainBranches = nil
+
+			return b
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := row(factBoard())
+			b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 5}, applyNow)
+
+			b, _ = apply(b, factArrived{fact: removed("v2", thenUnix), seq: 5}, applyNow)
+
+			require.Len(t, b.pending, 1)
+			assert.Equal(t, FactReleaseRemoved, b.pending[0].fact.Kind, "the publish is dropped, not left to differ")
+			_, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v1"}), applyNow)
+			require.Len(t, eff.compared, 1)
+			assert.False(t, eff.compared[0].Differs)
+		})
+	}
+}
+
+func TestApply_ARemovalOfAnOlderReleaseThanAPendingPublishLeavesItAlone(t *testing.T) {
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix+60), seq: 5}, applyNow)
+
+	b, _ = apply(b, factArrived{fact: removed("v2", thenUnix), seq: 5}, applyNow)
+
+	require.Len(t, b.pending, 1)
+	assert.Equal(t, FactRelease, b.pending[0].fact.Kind)
+}
+
+func TestApply_ARemovalOfANewerReleaseThanAPendingPublishMakesAnAmbiguousPairWhateverTheRowShows(t *testing.T) {
+	b := factBoard()
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 5}, applyNow)
+
+	b, _ = apply(b, factArrived{fact: removed("v2", thenUnix+60), seq: 5}, applyNow)
+
+	require.Len(t, b.pending, 2)
+	assert.True(t, b.pending[0].ambiguous)
+	assert.True(t, b.pending[1].ambiguous)
+}
+
+// A read that answers an ambiguous pair compares neither, but passes both: a
+// copy of either arriving afterwards (GitHub sends published and released for
+// one publish) is not compared alone against the next read.
+func TestApply_ACopyOfEitherAfterAnAmbiguousPairWasAnsweredIsNotComparedAlone(t *testing.T) {
+	for name, f := range map[string]Fact{
+		"the publish": released("v2", thenUnix),
+		"the removal": removed("v2", thenUnix+60),
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := removedBoard(t, released("v2", thenUnix), removed("v2", thenUnix+60))
+			b, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v1"}), applyNow)
+			require.Empty(t, eff.compared)
+
+			b = arrive(b, f, 7, applyNow)
+			_, eff = apply(b, readLatest(8, &MainBranchRelease{Tag: "v1"}), applyNow)
+
+			assert.Empty(t, b.pending)
+			assert.Empty(t, eff.compared)
+		})
+	}
+}
+
+// What an answered ambiguous pair leaves is bounded and expires like the rest.
+func TestApply_AnAnsweredAmbiguousPairIsForgottenADayLater(t *testing.T) {
+	b := removedBoard(t, released("v2", thenUnix), removed("v2", thenUnix+60))
+	b, _ = apply(b, readLatest(6, &MainBranchRelease{Tag: "v1"}), applyNow)
+
+	b = arrive(b, released("v2", thenUnix), 9, applyNow.Add(pendingLife+time.Minute))
+
+	assert.Len(t, b.pending, 1)
+}
+
+// Two publishes of different tags at one time can't be put in order either. A
+// read that answers them compares neither, and a copy of the one kept is not
+// compared alone against the next read.
+func TestApply_ACopyOfAnAnsweredAmbiguousPublishIsNotComparedAlone(t *testing.T) {
+	b := removedBoard(t, released("v2", thenUnix), released("v3", thenUnix))
+	require.Len(t, b.pending, 1)
+	b, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v1"}), applyNow)
+	require.Empty(t, eff.compared)
+
+	b = arrive(b, released("v3", thenUnix), 7, applyNow)
+	_, eff = apply(b, readLatest(8, &MainBranchRelease{Tag: "v1"}), applyNow)
+
+	assert.Empty(t, b.pending)
+	assert.Empty(t, eff.compared)
+}

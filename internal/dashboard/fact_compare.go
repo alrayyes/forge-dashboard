@@ -167,21 +167,23 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 }
 
 // rememberComparedFact keeps p in the record of its kind once a read has
-// answered it. A visibility pair dropped unseen as unorderable is kept too, so
-// neither side is compared alone afterwards.
+// answered it. A visibility, release or removal pair that couldn't be put in
+// order is kept too, so neither side is compared alone afterwards.
 func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time) {
+	passed := compared || p.ambiguous
+
 	switch {
 	case p.fact.Kind == FactPush:
 		b.rememberCompared(p, at)
-	case p.fact.Kind == FactRelease && compared:
+	case p.fact.Kind == FactRelease && passed:
 		b.rememberComparedRelease(p, at)
-	case p.fact.Kind == FactReleaseRemoved && compared:
+	case p.fact.Kind == FactReleaseRemoved && passed:
 		b.rememberComparedRemoval(p, at)
 	case p.fact.Kind == FactAdvisory && compared:
 		b.rememberComparedAlert(p, at)
 	case p.fact.Kind == FactBranchRule && compared:
 		b.rememberComparedRule(p, at)
-	case p.fact.Kind == FactVisibility && (compared || p.ambiguous):
+	case p.fact.Kind == FactVisibility && passed:
 		b.rememberComparedVisibility(p, at)
 	case p.fact.statesPullRequest():
 		b.rememberComparedState(p, at)

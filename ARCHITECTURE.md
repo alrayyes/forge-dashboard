@@ -78,7 +78,10 @@ One Go binary serves all of it. `web/` builds to static files that
   release, published and then deleted, so the removal stands and the publish
   is dropped. A removal of a newer release than the publish, or a publish
   with no time, can't be ordered, so neither is compared and both wait for a
-  read that began after both. A
+  read that began after both, and a copy of either arriving after that read
+  isn't compared alone. A removal that meets a publish still waiting for a
+  read counts whatever the board's row shows, since the publish already says
+  the release was the latest candidate. A
   removal of a tag whose release states no publish time states nothing, and a
   read with no latest release says nothing to compare. A tag made again
   after its release was deleted shows as a counted difference, not a fault.

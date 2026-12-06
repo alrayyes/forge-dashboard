@@ -119,13 +119,18 @@ func (b *board) wasLatest(f Fact) bool {
 }
 
 // noteReleaseRemoved remembers the removal of a release that states its tag
-// and when it was published, once per tag, if the board shows that release as
-// the latest. A copy of it, or a removal of an older release, is dropped. A
-// publish of the same release is dropped for it; one that can't be put in
-// order is forgotten unseen, together with it.
+// and when it was published, once per tag. A copy of it, or a removal of an
+// older release, is dropped. A publish of the same tag still waiting for a read
+// settles the removal before the board is asked: it shows the release was the
+// latest candidate, even when the board's row is stale or empty. The same time
+// is one release, so the publish is dropped and the removal stands; a removal
+// of an older release than the publish is dropped; a newer one can't be put in
+// order with it, so the pair waits for a read that began after both. Without a
+// pending publish the removal counts only if the board shows its release as
+// the latest.
 func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 	f := c.fact
-	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 || !b.wasLatest(f) {
+	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 {
 		return
 	}
 	if b.alreadyComparedRemoval(f, at) || b.publishedSince(f, at) {
@@ -148,6 +153,8 @@ func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 			c.seq = max(c.seq, o.seq)
 			ambiguous = true
 		}
+	} else if !b.wasLatest(f) {
+		return
 	}
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
