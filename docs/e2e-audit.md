@@ -448,7 +448,7 @@ One ticket per group, each doing moves with its own mutation proof:
   a second line), rows beside a long CI pill, and the repository column that
   takes what its longest name needs. Sixty-two runs are gone: the 48-run matrix
   of two lists, two schemes and four widths is now one run per list in the page
-  (pull requests in light at 1280px, bots in dark at 1920px), the releases
+  (pull requests in light at 1280px, bots in dark at 1920px), the release
   matrix is one run, the stacked run is at 1280px only, and the empty-column
   describe keeps its two live-update tests at 1280px. The row height records,
   the live updates, the late font, the long pill that changes in place and the
