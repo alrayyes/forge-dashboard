@@ -80,7 +80,7 @@ func (a *Aggregator) reportDelivered(f Fact) {
 	if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
 		a.Report(f)
 	}
-	if f.statesPullRequest() {
+	if f.statesSubject() {
 		a.reportState(f)
 	}
 }

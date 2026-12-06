@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.13.1](https://github.com/alrayyes/forge-dashboard/compare/v14.13.0...v14.13.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **github:** hold a reply cut off while it is read like a reset connection ([#6039](https://github.com/alrayyes/forge-dashboard/issues/6039)) ([493e112](https://github.com/alrayyes/forge-dashboard/commit/493e112fd90b34a311d5ed0db274410916648925))
+
+## [14.13.0](https://github.com/alrayyes/forge-dashboard/compare/v14.12.0...v14.13.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare an issue's closed or reopened delivery with the next read ([#6037](https://github.com/alrayyes/forge-dashboard/issues/6037)) ([d4f3d9e](https://github.com/alrayyes/forge-dashboard/commit/d4f3d9e4a77b3be2957bd507f823353b1474ce5d))
+
 ## [14.12.0](https://github.com/alrayyes/forge-dashboard/compare/v14.11.0...v14.12.0) (2026-12-06)
 
 
