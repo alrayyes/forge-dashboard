@@ -314,8 +314,9 @@ set at those three; widening it means changing that list in the same commit.
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses two workers per shard and one retry. A red run that passes
 alone usually means a test raced the page, so fix the wait rather than adding
-a retry. A test that stays flaky gets `test.fixme`/an annotation naming the
-reason and a linked issue.
+a retry. The `e2e` job names every test that passed only on its retry on the
+run summary (`scripts/e2e-flaky.ts`). A test that stays flaky gets
+`test.fixme`/an annotation naming the reason and a linked issue.
 
 Every spec runs in the `single-user` Playwright project (`playwright.config.ts`),
 listed by name in the config. A spec missing from the list fails the run, naming
