@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -124,20 +125,21 @@ const reactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
-const detailsOf = (text: string) => ({
-  description: {
-    text,
-    format: 'markdown',
-    truncated: false,
-    edited: false,
-    reactions,
-  },
-  comments: [],
-  commentCount: 0,
-  commentsTruncated: false,
-  releaseNotes: null,
-  state: 'open',
-});
+const detailsOf = (text: string) =>
+  pullRequestDetailsBody({
+    description: {
+      text,
+      format: 'markdown',
+      truncated: false,
+      edited: false,
+      reactions,
+    },
+    comments: [],
+    commentCount: 0,
+    commentsTruncated: false,
+    releaseNotes: null,
+    state: 'open',
+  });
 
 const snapshot = (world: World) =>
   dashboardBody({

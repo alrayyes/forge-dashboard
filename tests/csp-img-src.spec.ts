@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -91,30 +92,32 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: `![shot](${EMBEDDED})\n\n![tracker](${STRANGER})\n\n- [x] ticked item`,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions,
-        },
-        comments: [
-          {
-            id: 'c1',
-            author: { login: 'alice', avatarUrl: AVATAR, url: '' },
-            text: 'Looks good.',
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: `![shot](${EMBEDDED})\n\n![tracker](${STRANGER})\n\n- [x] ticked item`,
             format: 'markdown',
-            createdAt: new Date().toISOString(),
-            edited: false,
             truncated: false,
+            edited: false,
             reactions,
           },
-        ],
-        commentCount: 1,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+          comments: [
+            {
+              id: 'c1',
+              author: { login: 'alice', avatarUrl: AVATAR, url: '' },
+              text: 'Looks good.',
+              format: 'markdown',
+              createdAt: new Date().toISOString(),
+              edited: false,
+              truncated: false,
+              reactions,
+            },
+          ],
+          commentCount: 1,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     }),
   );
 }

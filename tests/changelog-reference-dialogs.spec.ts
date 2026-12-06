@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { test } from './server-fixture';
 
 // #3764: an issue or pull request number in a release note opens its dialog
@@ -22,13 +23,14 @@ const body = (text: string) => ({
   edited: false,
   reactions: noReactions,
 });
-const details = (text: string) => ({
-  description: body(text),
-  comments: [],
-  commentCount: 0,
-  commentsTruncated: false,
-  releaseNotes: null,
-});
+const details = (text: string) =>
+  pullRequestDetailsBody({
+    description: body(text),
+    comments: [],
+    commentCount: 0,
+    commentsTruncated: false,
+    releaseNotes: null,
+  });
 
 const NOTES = [
   '### Bug Fixes',

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -104,19 +105,21 @@ async function start(
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        description: {
-          text: state.description,
-          format: 'markdown',
-          truncated: false,
-          edited: false,
-          reactions: noReactions,
-        },
-        comments: [],
-        commentCount: 0,
-        commentsTruncated: false,
-        releaseNotes: null,
-      }),
+      body: JSON.stringify(
+        pullRequestDetailsBody({
+          description: {
+            text: state.description,
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
+          comments: [],
+          commentCount: 0,
+          commentsTruncated: false,
+          releaseNotes: null,
+        }),
+      ),
     });
   });
   await page.route(/\/api\/v1\/pull-requests\/[a-z-]+(\/cancel)?$/, (route) => {

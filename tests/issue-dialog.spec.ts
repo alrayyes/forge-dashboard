@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { proxiedImage, routeImage } from './proxied-image';
 import { test } from './server-fixture';
@@ -207,12 +208,16 @@ test.describe('an issue row opens its dialog', () => {
     page,
   }) => {
     await mockDashboard(page);
-    await mockDetails(page, 200, {
-      ...details,
-      description: { ...details.description, text: '' },
-      comments: [],
-      commentCount: 0,
-    });
+    await mockDetails(
+      page,
+      200,
+      issueDetailsBody({
+        ...details,
+        description: { ...details.description, text: '' },
+        comments: [],
+        commentCount: 0,
+      }),
+    );
     await page.goto('/issues.html');
     await titleButton(page).click();
 
