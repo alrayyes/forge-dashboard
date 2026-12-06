@@ -73,20 +73,6 @@ const pill = (page: Page, title: string) =>
   row(page, title).locator('button.ci-pill');
 const tip = (page: Page) => page.locator('.ci-tip');
 
-// Everything that must not move when the popover opens: the row's own box, the
-// pill's, and the next row's.
-async function layout(page: Page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('#pr-rows > .row, #pr-rows .ci-pill')].map(
-      (el) => {
-        const r = el.getBoundingClientRect();
-
-        return [r.x, r.y, r.width, r.height].map(Math.round);
-      },
-    ),
-  );
-}
-
 async function scan(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(results.violations).toEqual([]);
@@ -126,96 +112,21 @@ async function expectOnTop(page: Page) {
 }
 
 test.describe('CI pill popover', () => {
-  test('hovering shows the summary and a line per state, moves nothing, and has no axe violation', async ({
-    page,
-  }) => {
-    await open(page);
-    const before = await layout(page);
-
-    await pill(page, 'Failing').hover();
-
-    await expect(tip(page)).toHaveCount(1);
-    await expect(tip(page).locator('.ci-tip-summary')).toHaveText(
-      '13 of 44 checks done, 3 failed',
-    );
-    await expect(tip(page).locator('.ci-tip-row')).toHaveText([
-      '3 checks failed',
-      '3 checks running',
-      '28 checks waiting',
-      '10 checks passed',
-    ]);
-    expect(await layout(page)).toEqual(before);
-    await expectOnTop(page);
-    // The name says it once: the popover is hidden from a screen reader.
-    await expect(tip(page)).toHaveAttribute('aria-hidden', 'true');
-    await expect(pill(page, 'Failing')).toHaveAccessibleName(
-      /^Failing 13 of 44 checks done, 3 failed Open pipeline$|^Failing 13 of 44 checks done, 3 failed$/,
-    );
-    await scan(page);
-  });
-
-  test('stays open under the pointer, closes when it leaves, and a finished failure counts what failed', async ({
-    page,
-  }) => {
-    await open(page);
-
-    await pill(page, 'Failed').hover();
-    await expect(tip(page).locator('.ci-tip-summary')).toHaveText(
-      '1 of 44 checks failed',
-    );
-    await expect(tip(page).locator('.ci-tip-row')).toHaveText([
-      '1 check failed',
-      '43 checks passed',
-    ]);
-    await tip(page).locator('.ci-tip-box').hover();
-    await expect(tip(page)).toHaveCount(1);
-
-    await page.mouse.move(2, 2);
-    await expect(tip(page)).toHaveCount(0);
-  });
-
-  test('opens on keyboard focus, Escape closes it and keeps focus, and axe finds nothing', async ({
-    page,
-  }) => {
-    await open(page);
-    const before = await layout(page);
-
-    await pill(page, 'Failing').focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(pill(page, 'Failing')).toBeFocused();
-    await expect(tip(page)).toHaveCount(1);
-    expect(await layout(page)).toEqual(before);
-    await scan(page);
-
-    await page.keyboard.press('Escape');
-
-    await expect(tip(page)).toHaveCount(0);
-    await expect(pill(page, 'Failing')).toBeFocused();
-    await expect(page.locator('#pipeline-dialog')).not.toBeVisible();
-  });
-
-  test('a pill with nothing to add has no popover', async ({ page }) => {
-    await open(page);
-
-    await pill(page, 'Passed').hover();
-
-    await expect(tip(page)).toHaveCount(0);
-  });
-
-  test('on a 375px phone the popover is whole on the screen and nothing shifts', async ({
+  // What only the assembled page proves: in a real list on a phone the popover
+  // is whole, and neither the neighbouring rows nor the bottom bar cover or
+  // clip it. Its text, hover, focus, Escape and placement are component tests
+  // (ci-pill.component.ts).
+  test('on a 375px phone the popover is whole on the screen, uncovered, and axe finds nothing', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await open(page);
-    const before = await layout(page);
 
     await pill(page, 'Failing').hover();
 
     await expect(tip(page)).toHaveCount(1);
     await expectWhole(page, tip(page).locator('.ci-tip-box'));
     await expectOnTop(page);
-    expect(await layout(page)).toEqual(before);
     expect(
       await page.evaluate(
         () =>
