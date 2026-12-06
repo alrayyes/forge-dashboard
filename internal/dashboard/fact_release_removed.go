@@ -118,16 +118,27 @@ func (b *board) wasLatest(f Fact) bool {
 	})
 }
 
+// latestElsewhere says whether the board shows another tag than f's as the
+// latest release of its repository. A row with no latest, or no row at all,
+// contradicts nothing.
+func (b *board) latestElsewhere(f Fact) bool {
+	return slices.ContainsFunc(b.snap.MainBranches, func(m MainBranch) bool {
+		return m.Forge == f.Forge && m.FullName == f.Repo && m.LatestRelease != nil && m.LatestRelease.Tag != f.Tag
+	})
+}
+
 // noteReleaseRemoved remembers the removal of a release that states its tag
 // and when it was published, once per tag. A copy of it, or a removal of an
-// older release, is dropped. A publish of the same tag still waiting for a read
-// settles the removal before the board is asked: it shows the release was the
-// latest candidate, even when the board's row is stale or empty. The same time
-// is one release, so the publish is dropped and the removal stands; a removal
-// of an older release than the publish is dropped; a newer one can't be put in
-// order with it, so the pair waits for a read that began after both. Without a
-// pending publish the removal counts only if the board shows its release as
-// the latest.
+// older release, is dropped. A removal counts only if the board shows its
+// release as the latest, since the deletion of any other agrees with every
+// read. A publish of the same tag still waiting for a read only says GitHub
+// published it, not that it was the latest, so it doesn't stand in for that: at
+// the same time they are one release, and the removal stands, with the publish
+// dropped, only if the board's row doesn't show another latest (one with none,
+// or no row, contradicts nothing). Otherwise the removal is dropped and the
+// publish is left to be compared as it would be. A removal of a newer release
+// than the publish can't be put in order with it, so the pair waits for a read
+// that began after both.
 func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 	f := c.fact
 	if f.Kind != FactReleaseRemoved || f.Tag == "" || f.At == 0 {
@@ -147,6 +158,9 @@ func (b *board) noteReleaseRemoved(c factArrived, at time.Time) {
 		case o.fact.At > f.At:
 			return
 		case o.fact.At == f.At:
+			if b.latestElsewhere(f) {
+				return
+			}
 			b.forgetPending(i)
 		default:
 			b.doubtPending(i, c.seq)

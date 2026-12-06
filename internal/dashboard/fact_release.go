@@ -16,9 +16,11 @@ import (
 // was compared may arrive again. The release compared last for each repository
 // is kept for a day, and a delivery with its tag and time, or an older time, is
 // dropped. The limit: a copy arriving after that day, or an older release when
-// none was compared, is compared as new. A pair that couldn't be put in order is
-// kept as compared too, so a copy of either arriving after the read that
-// passed them isn't compared alone.
+// none was compared, is compared as new. A publish and a removal of one tag that
+// couldn't be put in order are kept as compared too, so a copy of either
+// arriving after the read that passed them isn't compared alone. Two publishes
+// of different tags at one time keep one record, of the greater tag, so a late
+// copy of the other is compared alone, as it always was.
 
 // rememberComparedRelease keeps p, the newest per repository, and forgets what
 // has expired.

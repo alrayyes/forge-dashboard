@@ -537,13 +537,12 @@ func TestApply_ComparedRemovalsAreRememberedPerTag(t *testing.T) {
 	assert.Empty(t, b.pending)
 }
 
-// A publish still waiting is proof the release was the latest candidate, so a
-// removal of it is settled against the publish whatever the board's row says:
-// a stale row, one with no latest, or none at all.
-func TestApply_ARemovalMeetingAPendingPublishIsSettledWhateverTheRowShows(t *testing.T) {
+// A publish still waiting says only that GitHub published the release, but a
+// row that shows no latest at all, or no row, contradicts nothing: the removal
+// of the same release stands and the publish is dropped.
+func TestApply_ARemovalMeetingAPendingPublishStandsWhenTheRowContradictsNothing(t *testing.T) {
 	for name, row := range map[string]func(board) board{
 		"no latest on the row": func(b board) board { return b },
-		"a stale latest":       func(b board) board { return latestIs(b, released("v1", 0)) },
 		"no row at all": func(b board) board {
 			b.snap.MainBranches = nil
 
@@ -632,4 +631,31 @@ func TestApply_ACopyOfAnAnsweredAmbiguousPublishIsNotComparedAlone(t *testing.T)
 
 	assert.Empty(t, b.pending)
 	assert.Empty(t, eff.compared)
+}
+
+// A publish of an older line's release was never the latest, so deleting it
+// agrees with any read that names the latest. The removal is dropped and the
+// publish is left to differ, as it would without the removal.
+func TestApply_ARemovalMeetingAPendingPublishIsDroppedWhenTheRowShowsAnotherLatest(t *testing.T) {
+	b := latestIs(factBoard(), released("v3", 0))
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 5}, applyNow)
+
+	b, _ = apply(b, factArrived{fact: removed("v2", thenUnix), seq: 5}, applyNow)
+
+	require.Len(t, b.pending, 1)
+	assert.Equal(t, FactRelease, b.pending[0].fact.Kind)
+	_, eff := apply(b, readLatest(6, &MainBranchRelease{Tag: "v3"}), applyNow)
+	require.Len(t, eff.compared, 1)
+	assert.Equal(t, FactRelease, eff.compared[0].Fact.Kind, "no removal comparison")
+	assert.True(t, eff.compared[0].Differs)
+}
+
+func TestApply_ARemovalMeetingAPendingPublishStandsWhenTheRowShowsItAsTheLatest(t *testing.T) {
+	b := latestIs(factBoard(), released("v2", 0))
+	b, _ = apply(b, factArrived{fact: released("v2", thenUnix), seq: 5}, applyNow)
+
+	b, _ = apply(b, factArrived{fact: removed("v2", thenUnix), seq: 5}, applyNow)
+
+	require.Len(t, b.pending, 1)
+	assert.Equal(t, FactReleaseRemoved, b.pending[0].fact.Kind)
 }
