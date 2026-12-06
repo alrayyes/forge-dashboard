@@ -89,9 +89,7 @@
 {/if}
 
 <style>
-  /* :global(...):where(*), as in features/rows/AuthorAndTimes.svelte. Where a
-     stuck banner stops below the pinned Activity control stays in style.css,
-     with the unreachable banner's. */
+  /* :global(...):where(*), as in features/rows/AuthorAndTimes.svelte. */
 
   /* The critical, unmissable-at-the-top-of-the-page weight (#361), since a
      spent budget blocks real actions silently until it resets. */

@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 import { settle } from './settle-helper';
 
 // #714: per-pull-request action feedback lives on the row (an inline
-// status line), in a bottom-right toast stack, and in an Activity panel.
+// status line) and in a bottom-right toast stack.
 // The top banner is left for global conditions.
 
 interface MockUpdateRequest {
@@ -824,6 +824,50 @@ test.describe('feedback leaves the page layout alone', () => {
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ];
+
+  // #6052: the Activity button and its panel are gone, so the first action on
+  // a phone has nothing to reveal and moves nothing (#4591).
+  for (const width of [320, 390]) {
+    test(`${width}px: the first action moves no card and draws no Activity control`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await setup(page, [makePR(1), makePR(2)]);
+      const top = () =>
+        rowFor(page, 2).evaluate((r) => r.getBoundingClientRect().top);
+      const before = await top();
+      await rowFor(page, 1)
+        .getByRole('button', { name: 'Update branch' })
+        .evaluate((b: HTMLElement) => b.click());
+      await expect(rowFor(page, 1).locator('.wait-chip-label')).toHaveText(
+        'Updating branch',
+      );
+      expect(await top()).toBe(before);
+      await expect(
+        page.locator('#activity-toggle, #activity-panel, .activity-bar'),
+      ).toHaveCount(0);
+    });
+  }
+
+  for (const path of [
+    '/pull-requests.html',
+    '/issues.html',
+    '/releases.html',
+    '/bots.html',
+  ]) {
+    test(`${path} draws no Activity control, before or after an action`, async ({
+      page,
+    }) => {
+      await setup(page, [makePR(1)]);
+      await updateBranch(rowFor(page, 1));
+      await expect(rowFor(page, 1).locator('.wait-chip')).toBeVisible();
+      await page.goto(path);
+      await expect(page.locator('#force-refresh-button')).toBeVisible();
+      await expect(
+        page.locator('#activity-toggle, #activity-panel, .activity-bar'),
+      ).toHaveCount(0);
+    });
+  }
 
   for (const scheme of ['light', 'dark'] as const) {
     test(`has no axe violations before and after an action, ${scheme}`, async ({

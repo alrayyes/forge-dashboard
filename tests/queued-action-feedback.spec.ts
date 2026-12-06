@@ -15,7 +15,7 @@ import { dismissToasts } from './toast-helper';
 // answer with "Queued…" the instant they're clicked and hold that state
 // until the next refresh (or a failure). The row says so with its waiting
 // chip (#1229), and Update branch's counts down to the next poll; a toast
-// and the Activity panel carry the same events. The top banner is not used.
+// carries the same events. The top banner is not used.
 
 // A negative check's stand-in for a sleep (#1378): one round trip through the
 // route handlers after the click. Nothing guarantees an earlier request is

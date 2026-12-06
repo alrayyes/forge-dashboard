@@ -237,8 +237,8 @@ test.describe('phone row status gap (#3834)', () => {
         window.scrollTo(0, 40);
       });
       // Offsets are read from the row's own top, so the check holds even if
-      // something above the card moves. The Activity control no longer does
-      // (#4591), and phone-activity-no-push.spec.ts pins that.
+      // something above the card moves. Nothing above it moves when an action
+      // starts (#4591), and inline-feedback.spec.ts pins that.
       // A read can land on a row the board has just replaced and let go of,
       // which no longer holds its parts. That reads as null, and the poll
       // below reads again.

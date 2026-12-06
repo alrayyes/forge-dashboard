@@ -795,11 +795,11 @@
         checkFeed.attach(source as unknown as FeedSource),
     });
 
-    // Per-pull-request action feedback (#714): inline row lines, toasts
-    // and the Activity panel. State lives here, outside the DOM, so it
+    // Per-pull-request action feedback (#714): inline row lines and the
+    // toast stack. State lives here, outside the DOM, so it
     // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
-    // sessionStorage just means an empty list.
+    // sessionStorage just means nothing is restored.
     const feedback = createFeedbackStore(
       Date.now,
       (() => {
@@ -7634,9 +7634,9 @@
         });
     }
 
-    // The Activity panel's list of queued actions, and the one polite toast
-    // for each outcome that arrives while the page is open. What was
-    // already final when the page loaded is only listed.
+    // The one polite toast for each queued-action outcome that arrives while
+    // the page is open. What was already final when the page loaded is not
+    // announced.
     const announcedQueued = new Set<string>();
     let queuedSeen = false;
 
@@ -7653,33 +7653,6 @@
         });
       }
       queuedSeen = true;
-      const wrap = document.getElementById("activity-queued");
-      const list = document.getElementById("activity-queued-list");
-      if (!wrap || !list) return;
-      wrap.hidden = items.length === 0;
-      feedbackUI.setQueuedCount(items.length);
-      list.replaceChildren();
-      for (const q of items) {
-        const li = el("li", "activity-queued-item");
-        li.dataset.status = q.status;
-        li.appendChild(
-          el("span", "activity-queued-ref", `${q.fullName}#${q.number}`),
-        );
-        li.appendChild(document.createTextNode(" "));
-        li.appendChild(el("span", "activity-queued-text", queuedText(q)));
-        const button = buttonEl(
-          "row-action",
-          q.status === "queued" ? "Cancel" : "Clear",
-        );
-        button.type = "button";
-        button.setAttribute(
-          "aria-label",
-          `${q.status === "queued" ? "Cancel" : "Clear"} ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}`,
-        );
-        button.addEventListener("click", () => cancelQueued(q));
-        li.appendChild(button);
-        list.appendChild(li);
-      }
     }
 
     // ---- pipeline checks dialog ----
@@ -10510,39 +10483,6 @@
     above it (see .dashboard-toolbar in style.css) without actually being
     one.
   -->
-  <!-- #714: the Activity control stays in view while the page scrolls;
-       its panel lists in-flight and recent per-pull-request actions. -->
-  <div class="activity-bar" hidden>
-    <button
-      type="button"
-      class="activity-toggle"
-      id="activity-toggle"
-      aria-expanded="false"
-      aria-controls="activity-panel"
-    >
-      Activity 0
-    </button>
-    <div
-      class="activity-panel"
-      id="activity-panel"
-      role="region"
-      aria-label="Activity"
-      hidden
-    >
-      <div class="activity-panel-head">
-        <p class="activity-title">Recent actions</p>
-        <button type="button" class="activity-clear" disabled>
-          Clear finished
-        </button>
-      </div>
-      <ul class="activity-list"></ul>
-      <!-- Actions queued for a rate limit reset (#756), from the snapshot. -->
-      <div class="activity-queued" id="activity-queued" hidden>
-        <p class="activity-title">Queued for a rate limit reset</p>
-        <ul class="activity-queued-list" id="activity-queued-list"></ul>
-      </div>
-    </div>
-  </div>
   <div class="dashboard-toolbar">
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
@@ -10945,8 +10885,8 @@
 {/if}
 
 <!-- #714: the one polite live region for per-pull-request feedback, and
-     the toast stack. Neither the toasts nor the Activity panel is live
-     itself, so each event is spoken once. -->
+     the toast stack. The toasts aren't live
+     themselves, so each event is spoken once. -->
 <div
   id="feedback-live"
   class="sr-only"
