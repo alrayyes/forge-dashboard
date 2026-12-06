@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.9.1](https://github.com/alrayyes/forge-dashboard/compare/v14.9.0...v14.9.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **dashboard:** hold one transient no-response failure like a 5xx ([#6015](https://github.com/alrayyes/forge-dashboard/issues/6015)) ([24e951b](https://github.com/alrayyes/forge-dashboard/commit/24e951bb03e34fdc2f96b0fb9605e1a2b72fee4e))
+
 ## [14.9.0](https://github.com/alrayyes/forge-dashboard/compare/v14.8.0...v14.9.0) (2026-12-06)
 
 
