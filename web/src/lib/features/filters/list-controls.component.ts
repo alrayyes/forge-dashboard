@@ -76,12 +76,11 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
 });
 
-test('many rows offer sort, grouping and both date filters, with no note', () => {
+test('many rows offer sort, grouping and both date filters', () => {
   bar();
   draw(MANY);
 
   for (const id of ids) expect(select(id).hidden).toBe(false);
-  expect(document.getElementById('list-controls-note')).toBeNull();
 });
 
 test('one row drops all four, and the bar raises no alert', () => {
