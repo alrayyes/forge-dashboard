@@ -387,6 +387,31 @@ One ticket per group, each doing moves with its own mutation proof:
   check real buttons, requests, focus, live regions, the sticky footer and axe.
   Each rule was proven red by breaking it: a primary that is not first, Close
   ahead of the extras, a null cell kept, and the others reversed.
+- The fifteenth move, from `merge-wait-chip`: the wait chip is built by
+  `buildWaitChip` from a `Chip` that `mergeWaitChip` and `autoMergeChip` make,
+  so no component changed. `wait-chip.component.ts` draws the real chip in a
+  row's status cell and checks what the page tests read off it: the words of
+  each wait (Waiting for CI, Checking for conflicts, Status unknown, Still
+  waiting, Auto-merge on), no button inside the chip, the tooltip as its
+  accessible description, no `title`, the tooltip shut until keyboard focus
+  opens it, no offer of auto-merge in a tooltip for a row that cannot arm, the
+  chip as one tab stop that is not a locked control, and axe on each chip in
+  both colour schemes, with the tooltip shut and open. The scheme-and-width
+  matrix (thirteen checks in six projects, 78 runs) became nine wiring checks
+  at 1280px (does the row draw the chip for the server's offer, with the row's
+  own button beside it), the three row-height checks at 1280, 1024 and 390px
+  (a layout check that doesn't change with the scheme), and an axe run of the page
+  per scheme at 1280 and 390px over a page with waiting, unknown, and armed
+  rows. The tooltip test is gone and the accessible description checks left
+  the page tests. The page tests for the unlock announcement, the bot row and
+  the Still waiting clock stay, since they read the live page. On one worker
+  with the machine idle, the spec took 29.8 s over 94 runs before and 12.4 s
+  over 38 after; the new tests take about 0.5 s. Each assertion was proven red
+  by breaking the code: the chip's `aria-describedby`, a `title` on the chip,
+  the focus rule in `style.css`, the arming hint shown to a row that cannot
+  arm, the chip taken out of the tab order, the armed word, and a low-contrast
+  colour and background for the chip in both schemes. The CSV row for
+  `merge-wait-chip` is updated.
 - trim the proven partial overlaps: `first-refresh-loading`, `rerun-all`,
   `cancel-run`, `settings-groups` (done: six tests that only restated
   a lib predicate or wording are gone, and the durations in
