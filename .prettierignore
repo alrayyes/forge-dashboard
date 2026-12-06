@@ -1,18 +1,13 @@
-# Prettier is here to fill Biome's gaps, which this repo doesn't otherwise use
-# — today that means Markdown, YAML, and Svelte components (Biome can't parse
-# .svelte). Everything below is either somebody else's file, generated build
-# output, or a format Prettier has no business reformatting.
+# Prettier formats .svelte files and nothing else; Biome handles the rest,
+# Markdown and YAML included (Biome can't parse .svelte). Everything below is
+# a directory that can hold .svelte files Prettier has no business
+# reformatting: dependencies, generated build output, or somebody else's files.
 node_modules/
 web/node_modules/
 web/.svelte-kit/
 web/build/
 .bun-cache/
 dist/
-bun.lock
-go.sum
-
-# Written by the release job, not by hand.
-CHANGELOG.md
 
 # `openspec init`'s generated skill/command docs — somebody else's docs,
 # held to somebody else's rules.

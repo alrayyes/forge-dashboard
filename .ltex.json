@@ -13,6 +13,7 @@
       "EPSS",
       "ETag",
       "ETags",
+      "loopback",
       "lookahead",
       "lookbehind",
       "backreferences",

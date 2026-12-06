@@ -128,6 +128,42 @@ func TestSettings_SkippedAvatarHosts_ClearsOnceNothingIsSkippedForAWhile(t *test
 	assert.Empty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
 }
 
+// A note aged exactly the TTL is dropped; one a nanosecond younger is kept.
+// The clock is fixed, so the age is exact rather than a real-time guess.
+func TestSettings_SkippedAvatarHosts_TheTTLBoundary(t *testing.T) {
+	t.Parallel()
+	const ttl = 3 * time.Second
+	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+
+	for name, tc := range map[string]struct {
+		age  time.Duration
+		kept bool
+	}{
+		"aged exactly the TTL is dropped":       {age: ttl, kept: false},
+		"one nanosecond younger is kept":        {age: ttl - time.Nanosecond, kept: true},
+		"one nanosecond older is still dropped": {age: ttl + time.Nanosecond, kept: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var offset atomic.Int64
+			srv, cookie := skippedServer(t, func(d *api.Deps) {
+				d.SkippedAvatarTTL = ttl
+				d.SkippedAvatarNow = func() time.Time { return start.Add(time.Duration(offset.Load())) }
+			})
+			refuseAvatar(t, srv, cookie, "forgejo", "http://gravatar.example/a.png", "avatar")
+			offset.Store(int64(tc.age))
+
+			got := getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts
+
+			if tc.kept {
+				assert.Equal(t, []string{"gravatar.example"}, got)
+			} else {
+				assert.Empty(t, got)
+			}
+		})
+	}
+}
+
 // Every way of reading the settings carries the list, the PUT response the
 // Settings page reads after a save included, and they agree.
 func TestSettings_SkippedAvatarHosts_EveryReadOfTheSettingsAgrees(t *testing.T) {

@@ -4,6 +4,8 @@ import { BackendStatusError } from '../../dashboard-read-error';
 import { isReadOnlyLock } from '../../lock-info';
 import {
   isUpdating,
+  NO_FAILED_READS,
+  nextReadRun,
   readDownGaveUp,
   readFailureIsRestart,
   UPDATING_LOCK,
@@ -100,6 +102,54 @@ test('gives up once it has been failing for the time cap', () => {
   expect(
     readDownGaveUp({ failures: 1, firstFailureAt: 0, now: UPDATING_MAX_MS }),
   ).toBe(true);
+});
+
+// The run of failed reads is what the cap counts, so a read that works, or one
+// the backend answered with a real error, has to end it.
+test('a failed read starts a run at one failure, stamped with its time', () => {
+  expect(nextReadRun(NO_FAILED_READS, 'restart', 5000)).toEqual({
+    failures: 1,
+    firstFailureAt: 5000,
+  });
+});
+
+test('later failed reads add to the run and keep its first time', () => {
+  const first = nextReadRun(NO_FAILED_READS, 'restart', 5000);
+  expect(nextReadRun(first, 'restart', 9000)).toEqual({
+    failures: 2,
+    firstFailureAt: 5000,
+  });
+});
+
+test('a good read ends the run, so the next failure counts from one', () => {
+  let run = nextReadRun(NO_FAILED_READS, 'restart', 1000);
+  run = nextReadRun(run, 'restart', 2000);
+  run = nextReadRun(run, 'success', 3000);
+  expect(run).toEqual(NO_FAILED_READS);
+  expect(nextReadRun(run, 'restart', 4000)).toEqual({
+    failures: 1,
+    firstFailureAt: 4000,
+  });
+});
+
+test('a failure that is not a restart ends the run too', () => {
+  let run = nextReadRun(NO_FAILED_READS, 'restart', 1000);
+  run = nextReadRun(run, 'restart', 2000);
+  run = nextReadRun(run, 'other', 3000);
+  expect(run).toEqual(NO_FAILED_READS);
+  expect(nextReadRun(run, 'restart', 4000).failures).toBe(1);
+});
+
+test('a run still gives up at the failure count or the time cap', () => {
+  let run = NO_FAILED_READS;
+  for (let i = 0; i < UPDATING_MAX_FAILED_READS; i++)
+    run = nextReadRun(run, 'restart', 1000 + i);
+  expect(readDownGaveUp({ ...run, now: 1000 + 3 })).toBe(true);
+  const slow = nextReadRun(NO_FAILED_READS, 'restart', 1000);
+  expect(readDownGaveUp({ ...slow, now: 1000 + UPDATING_MAX_MS })).toBe(true);
+  expect(readDownGaveUp({ ...slow, now: 1000 + UPDATING_MAX_MS - 1 })).toBe(
+    false,
+  );
 });
 
 test('the words name no forge', () => {
