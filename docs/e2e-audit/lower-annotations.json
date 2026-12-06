@@ -28,5 +28,8 @@
   ],
   "nav-empty-links.spec.ts": ["web/src/lib/nav-link-shown.test.ts (proven)"],
   "pr-dialog-actions.spec.ts": ["web/src/lib/footer-order.test.ts (proven)"],
+  "pr-list-columns.spec.ts": [
+    "web/src/lib/features/rows/list-columns.component.ts (proven)"
+  ],
   "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"]
 }
