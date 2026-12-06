@@ -153,6 +153,11 @@ func (a factAnswer) completeFor(f Fact) bool {
 	if f.statesIssue() {
 		return a.issuesComplete
 	}
+	// A comment is on an issue or on a pull request, and nothing says which until
+	// the read is set against both.
+	if f.Kind == FactComment {
+		return a.complete && a.issuesComplete
+	}
 
 	return a.complete
 }
@@ -179,7 +184,7 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		}
 		compared := p.compare(a)
 		out = append(out, compared...)
-		b.rememberComparedFact(p, len(compared) > 0, at)
+		b.rememberComparedFact(p, compared, at)
 
 		return true
 	})
@@ -190,7 +195,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 // rememberComparedFact keeps p in the record of its kind once a read has
 // answered it. A visibility, release or removal pair that couldn't be put in
 // order is kept too, so neither side is compared alone afterwards.
-func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time) {
+func (b *board) rememberComparedFact(p pendingFact, results []Comparison, at time.Time) {
+	compared := len(results) > 0
 	passed := compared || p.ambiguous
 
 	switch {
@@ -206,6 +212,8 @@ func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time)
 		b.rememberComparedRule(p, at)
 	case p.fact.Kind == FactVisibility && passed:
 		b.rememberComparedVisibility(p, at)
+	case p.commentedIssue(results):
+		b.rememberComparedComment(p, at)
 	case p.fact.statesSubject():
 		b.rememberComparedState(p, at)
 	}
@@ -233,6 +241,12 @@ func (p pendingFact) compare(a factAnswer) []Comparison {
 		return p.compareState(prs)
 	case FactIssueClosed, FactIssueReopened:
 		return p.compareIssueState(a.issues)
+	case FactComment:
+		if out := p.compareConversation(prs); out != nil {
+			return out
+		}
+
+		return p.compareIssueComment(prs, a.issues)
 	default:
 		return p.compareConversation(prs)
 	}
@@ -382,6 +396,9 @@ func pushHeadOutcomes(compared []Comparison) []Comparison {
 
 // comparisonKeys is every count c belongs to.
 func comparisonKeys(c Comparison) []comparisonKey {
+	if c.Fact.Kind == FactComment && c.Row == ItemIssueRow {
+		return []comparisonKey{{c.Fact.Forge, factIssueComment}}
+	}
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
 	if c.Fact.byVerdict() {
 		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
