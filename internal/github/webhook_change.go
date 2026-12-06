@@ -59,12 +59,20 @@ type webhookBody struct {
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
 	PullRequest *struct {
-		Number int   `json:"number"`
-		Merged *bool `json:"merged"`
+		Number    int    `json:"number"`
+		Merged    *bool  `json:"merged"`
+		Title     string `json:"title"`
+		UpdatedAt string `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number int `json:"number"`
+		Number    int    `json:"number"`
+		Title     string `json:"title"`
+		UpdatedAt string `json:"updated_at"`
 	} `json:"issue"`
+	// Changes names what an edit changed, and holds the old value of each.
+	Changes struct {
+		Title *struct{} `json:"title"`
+	} `json:"changes"`
 	// Comment, Review and Thread are the keys of a delivery about a comment, a
 	// review or a thread, which may name the same pull request or issue.
 	Comment, Review, Thread json.RawMessage
@@ -234,18 +242,27 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return p.addConversation(c)
 	}
-	var kind dashboard.FactKind
+	var kind, titled dashboard.FactKind
 	var number int
+	var title, updated string
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
 		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
+		titled, title, updated = dashboard.FactPullRequestTitle, p.PullRequest.Title, p.PullRequest.UpdatedAt
 	case p.Issue != nil && p.Issue.Number > 0:
 		number, kind = p.Issue.Number, issueKind(p.Action)
+		titled, title, updated = dashboard.FactIssueTitle, p.Issue.Title, p.Issue.UpdatedAt
 	}
 	if kind == "" {
 		return false
 	}
 	addNumbered(c, kind, number)
+	// An edit that changed the title states the new one, and when.
+	if at := unixOf(updated); p.Action == "edited" && p.Changes.Title != nil && title != "" && at != 0 {
+		addNumbered(c, titled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Title, last.At = title, at
+	}
 
 	return true
 }

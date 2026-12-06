@@ -14,11 +14,16 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "pull_request",
 		Actions: []string{
-			"assigned", "auto_merge_disabled", "auto_merge_enabled", "converted_to_draft", "demilestoned", "dequeued", "edited",
+			"assigned", "auto_merge_disabled", "auto_merge_enabled", "converted_to_draft", "demilestoned", "dequeued",
 			"enqueued", "labeled", "locked", "milestoned", "opened", "ready_for_review", "review_request_removed",
 			"review_requested", "stacked", "synchronize", "unassigned", "unlabeled", "unlocked",
 		},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+	},
+	{
+		Event: "pull_request", Actions: []string{"edited"},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestChanged, dashboard.FactPullRequestTitle},
 	},
 	{
 		Event: "pull_request", Actions: []string{"closed"},
@@ -48,10 +53,15 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "issues",
 		Actions: []string{
-			"assigned", "demilestoned", "edited", "field_added", "field_removed", "labeled", "locked", "milestoned",
+			"assigned", "demilestoned", "field_added", "field_removed", "labeled", "locked", "milestoned",
 			"opened", "pinned", "status_changed", "typed", "unassigned", "unlabeled", "unlocked", "unpinned", "untyped",
 		},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
+	{
+		Event: "issues", Actions: []string{"edited"},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactIssueChanged, dashboard.FactIssueTitle},
 	},
 	{
 		Event: "issues", Actions: []string{"closed", "deleted", "transferred"},

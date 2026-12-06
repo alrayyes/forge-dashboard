@@ -83,21 +83,23 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 
 	const (
-		push     = "translated push"
-		changed  = "translated pullRequestChanged"
-		closed   = "translated pullRequestClosed,pullRequestMerged"
-		reopened = "translated pullRequestReopened"
-		review   = "translated review"
-		issue    = "translated issueChanged"
-		issueEnd = "translated issueClosed"
-		issueNew = "translated issueReopened"
-		comment  = "translated comment"
-		check    = "refetched check"
-		ignored  = "ignored"
+		push        = "translated push"
+		pullTitled  = "translated pullRequestChanged,pullRequestTitle"
+		issueTitled = "translated issueChanged,issueTitle"
+		changed     = "translated pullRequestChanged"
+		closed      = "translated pullRequestClosed,pullRequestMerged"
+		reopened    = "translated pullRequestReopened"
+		review      = "translated review"
+		issue       = "translated issueChanged"
+		issueEnd    = "translated issueClosed"
+		issueNew    = "translated issueReopened"
+		comment     = "translated comment"
+		check       = "refetched check"
+		ignored     = "ignored"
 	)
 	want := map[string]string{
 		"push.":                                              push,
-		"pull_request.edited":                                changed,
+		"pull_request.edited":                                pullTitled,
 		"pull_request.opened":                                changed,
 		"pull_request_assign.assigned":                       changed,
 		"pull_request_assign.unassigned":                     changed,
@@ -114,7 +116,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"pull_request_review_rejected.reviewed":              review,
 		"pull_request_review_comment.reviewed":               review,
 		"issues.closed":                                      issueEnd,
-		"issues.edited":                                      issue,
+		"issues.edited":                                      issueTitled,
 		"issues.opened":                                      issue,
 		"issues.reopened":                                    issueNew,
 		"issue_assign.assigned":                              issue,

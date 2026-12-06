@@ -14,8 +14,13 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 var webhookHandlings = dashboard.EventHandlings{
 	{Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
 	{
-		Event: "pull_request", Actions: []string{"edited", "opened"},
+		Event: "pull_request", Actions: []string{"opened"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+	},
+	{
+		Event: "pull_request", Actions: []string{"edited"},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestChanged, dashboard.FactPullRequestTitle},
 	},
 	{
 		Event: "pull_request", Actions: []string{"closed"},
@@ -59,8 +64,13 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactReview},
 	},
 	{
-		Event: "issues", Actions: []string{"edited", "opened"},
+		Event: "issues", Actions: []string{"opened"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
+	{
+		Event: "issues", Actions: []string{"edited"},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactIssueChanged, dashboard.FactIssueTitle},
 	},
 	{
 		Event: "issues", Actions: []string{"closed"},
