@@ -324,6 +324,11 @@ test.describe('a row that waits, 1280px', () => {
     await expect(chip).toHaveCount(1);
     await expect(chip.locator('.wait-chip-label')).toHaveText('Waiting for CI');
     await expect(chip.getByRole('button')).toHaveCount(0);
+    // The page decides whether the row can arm; the tooltip follows it.
+    await expect(chip).toHaveAccessibleDescription(/CI is still running/);
+    await expect(chip.locator('.wait-chip-tip')).not.toContainText(
+      /auto-merge/i,
+    );
   });
 
   test('a queued action keeps its chip while CI is still running', async ({
