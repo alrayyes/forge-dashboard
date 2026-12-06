@@ -119,6 +119,26 @@ func TestAggregator_Delivered_ClosingAgainAfterAComparedReopeningIsCompared(t *t
 	assert.Equal(t, dashboard.FactComparisonCount{Agreed: 2}, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactPullRequestClosed))
 }
 
+// A reopening that is still waiting for a read is newer than the closing
+// compared before it, so a closing that follows is a new state and not a copy.
+func TestAggregator_Delivered_AClosingAfterAWaitingReopeningIsNotTakenForACopy(t *testing.T) {
+	t.Parallel()
+
+	src := shownRepoSource()
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	unlist(src)
+	agg.Delivered(stateDelivery(dashboard.ForgeGitHub, "o/r", dashboard.FactPullRequestClosed, 1))
+	agg.Refresh(t.Context())
+
+	agg.Delivered(stateDelivery(dashboard.ForgeGitHub, "o/r", dashboard.FactPullRequestReopened, 1))
+	agg.Delivered(stateDelivery(dashboard.ForgeGitHub, "o/r", dashboard.FactPullRequestClosed, 1))
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, dashboard.FactComparisonCount{}, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactPullRequestReopened), "the reopening was replaced")
+	assert.Equal(t, dashboard.FactComparisonCount{Agreed: 2}, agg.FactComparisons(dashboard.ForgeGitHub, dashboard.FactPullRequestClosed))
+}
+
 // Another pull request of the repository, compared before, is not the same one.
 func TestAggregator_Delivered_AComparedStateOfAnotherPullRequestDoesNotHideThisOne(t *testing.T) {
 	t.Parallel()
@@ -346,7 +366,7 @@ func TestAggregator_Delivered_AScopedReadComparesAPullRequestState(t *testing.T)
 // The delivery handler reports a closing to the board, which takes the row off
 // at once, and then asks whether the delivery moves anything. The comparison is
 // a separate record of the same delivery: it shows nothing of its own, and the
-// row is back off the board's hold once a read stops listing it.
+// hold on the row ends once a read stops listing it.
 func TestAggregator_Delivered_ComparesTheStateTheSettlePathAlreadyActedOn(t *testing.T) {
 	t.Parallel()
 

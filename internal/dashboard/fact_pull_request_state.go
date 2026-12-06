@@ -9,8 +9,9 @@ import (
 // forge lists it as open. That is remembered and compared with the next complete
 // read of its repository that began after it, as a push is. The comparison
 // shows and changes nothing; the row is taken off or let back by the settle
-// path, which is separate, and the delivery still has the repository fetched. A closed or merged pull request
-// should be absent from the read, a reopened one present.
+// path, which is separate, and the delivery still has the repository fetched.
+// A closed or merged pull request should be absent from the read, a reopened
+// one present.
 
 // statesPullRequest reports whether f says a pull request is open or not.
 func (f Fact) statesPullRequest() bool {
@@ -68,11 +69,21 @@ func (b *board) alreadyComparedState(f Fact, at time.Time) bool {
 	})
 }
 
+// supersedesPending says whether a state waiting for a read says something
+// other than f about the same pull request. Such a state is newer than the one
+// compared last, so f is a new state and not a copy of the compared one.
+func (b *board) supersedesPending(f Fact) bool {
+	return slices.ContainsFunc(b.pending, func(p pendingFact) bool {
+		return f.isPullRequest(p.fact) && !f.sameStateAs(p.fact)
+	})
+}
+
 // notePullRequestState remembers c, one per pull request: the newest arrival
-// wins. A state already compared is not remembered again.
+// wins. A state already compared is not remembered again, unless a different
+// state of the pull request has arrived since and is still waiting.
 func (b *board) notePullRequestState(c factArrived, at time.Time) {
 	f := c.fact
-	if !f.statesPullRequest() || b.alreadyComparedState(f, at) {
+	if !f.statesPullRequest() || b.alreadyComparedState(f, at) && !b.supersedesPending(f) {
 		return
 	}
 	b.keepPending(c, at, func(p pendingFact) bool { return f.isPullRequest(p.fact) })
