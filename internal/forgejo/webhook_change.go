@@ -145,6 +145,11 @@ func (p *webhookBody) labelsFact(f dashboard.Fact) (dashboard.Fact, bool) {
 	case p.Issue != nil:
 		labels, updated = p.Issue.Labels, p.Issue.UpdatedAt
 	}
+	// A clear leaves no label, whatever the body lists: Forgejo builds it from
+	// the subject as loaded before the clear, which still carries them.
+	if p.Action == "label_cleared" {
+		labels = &webhookLabels{}
+	}
 	at, err := time.Parse(time.RFC3339, updated)
 	if err != nil || labels == nil {
 		return dashboard.Fact{}, false

@@ -32,9 +32,7 @@ func TestWebhookChange_ALabelChangeStatesTheWholeSet(t *testing.T) {
 		kind, item  dashboard.FactKind
 	}{
 		"pull request updated": {"pull_request", "label_updated", dashboard.FactPullRequestLabels, dashboard.FactPullRequestChanged},
-		"pull request cleared": {"pull_request", "label_cleared", dashboard.FactPullRequestLabels, dashboard.FactPullRequestChanged},
 		"issue updated":        {"issue", "label_updated", dashboard.FactIssueLabels, dashboard.FactIssueChanged},
-		"issue cleared":        {"issue", "label_cleared", dashboard.FactIssueLabels, dashboard.FactIssueChanged},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -55,15 +53,37 @@ func TestWebhookChange_ALabelChangeStatesTheWholeSet(t *testing.T) {
 	}
 }
 
-func TestWebhookChange_AnEmptiedSetIsStated(t *testing.T) {
+// Forgejo builds the label_cleared payload from the subject as loaded before the
+// clear, and its clear never resets the labels on that object, so the body can
+// still list what was removed. The action itself says the set is empty.
+func TestWebhookChange_AClearedSetIsStatedEmptyWhateverTheBodyLists(t *testing.T) {
 	t.Parallel()
 
-	got, ok := forgejo.WebhookChange([]byte(labelBody("issue", "label_cleared", `[]`, labelsWhen)))
+	for name, tc := range map[string]struct {
+		key, labels string
+		kind, item  dashboard.FactKind
+	}{
+		"pull request, stale labels": {"pull_request", twoLabels, dashboard.FactPullRequestLabels, dashboard.FactPullRequestChanged},
+		"pull request, empty":        {"pull_request", `[]`, dashboard.FactPullRequestLabels, dashboard.FactPullRequestChanged},
+		"issue, stale labels":        {"issue", twoLabels, dashboard.FactIssueLabels, dashboard.FactIssueChanged},
+		"issue, empty":               {"issue", `[]`, dashboard.FactIssueLabels, dashboard.FactIssueChanged},
+		"issue, null":                {"issue", `null`, dashboard.FactIssueLabels, dashboard.FactIssueChanged},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	require.True(t, ok)
-	require.Len(t, got.Facts, 2)
-	assert.Equal(t, dashboard.FactIssueLabels, got.Facts[1].Kind)
-	assert.Empty(t, got.Facts[1].Labels)
+			got, ok := forgejo.WebhookChange([]byte(labelBody(tc.key, "label_cleared", tc.labels, labelsWhen)))
+
+			require.True(t, ok)
+			require.Len(t, got.Facts, 2)
+			assert.Equal(t, tc.item, got.Facts[0].Kind, "the row is still fetched")
+			f := got.Facts[1]
+			assert.Equal(t, tc.kind, f.Kind)
+			assert.Equal(t, 4, f.Number)
+			assert.Empty(t, f.Labels)
+			assert.Equal(t, whenUnix, f.At)
+		})
+	}
 }
 
 func TestWebhookChange_ADeliveryThatStatesNoLabelSetAddsNoLabelFact(t *testing.T) {

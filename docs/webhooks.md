@@ -250,6 +250,8 @@ Both GitHub and Forgejo deliver the comment's time, so both are compared.
 A label added to or removed from a pull request or an issue is compared the
 same way: the delivery gives the labels the subject has afterwards, and the
 next complete read of its repository should list the same ones, in any order.
+Forgejo's clear-all delivery counts as the empty set, even where its body
+still lists the cleared labels.
 Pull requests and issues are counted apart, a delivery sent twice is counted
 once, and nothing shows or changes. GitHub's read lists at most 20 labels of a
 row, so a row with more can be counted as different. Forgejo gives the time
