@@ -189,6 +189,7 @@ func TestAggregator_Report_IssueClosedHold(t *testing.T) {
 		agg := dashboard.NewAggregator([]dashboard.Source{src})
 		agg.Refresh(t.Context())
 		agg.Report(issueFact(dashboard.FactIssueClosed))
+		require.Equal(t, []int{2}, boardIssueNumbers(agg.Get()), "the close should start the hold")
 
 		return agg, src
 	}
@@ -210,6 +211,7 @@ func TestAggregator_Report_IssueClosedHold(t *testing.T) {
 		agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSettleWindow(-time.Second))
 		agg.Refresh(t.Context())
 		agg.Report(issueFact(dashboard.FactIssueClosed))
+		require.Equal(t, []int{2}, boardIssueNumbers(agg.Get()), "the close should start the hold")
 
 		agg.Refresh(t.Context())
 
