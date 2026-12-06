@@ -1158,15 +1158,12 @@ func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch 
 		slog.Debug("github branch protection unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 	}
 
-	rulesPath := fmt.Sprintf("/repos/%s/%s/rules/branches/%s", owner, name, branch)
-	slog.Debug("github request", "method", http.MethodGet, "url", rulesPath)
-	rules, rulesResp, err := c.restClient.Repositories.GetRulesForBranch(ctx, owner, name, branch, nil)
+	rules, err := c.branchRules(ctx, owner, name, branch)
 	if err != nil {
 		slog.Debug("github rulesets unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 
 		return false
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, rulesPath, rulesResp)
 
 	return len(rules.RequiredLinearHistory) > 0
 }
@@ -5220,15 +5217,12 @@ func (c *Client) protectionContexts(ctx context.Context, owner, name, base strin
 // rulesetContexts adds the active rulesets' required_status_checks to
 // required, and reports whether the lookup gave a real answer.
 func (c *Client) rulesetContexts(ctx context.Context, owner, name, base string, required map[string]bool) bool {
-	path := fmt.Sprintf("/repos/%s/%s/rules/branches/%s", owner, name, base)
-	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	rules, resp, err := c.restClient.Repositories.GetRulesForBranch(ctx, owner, name, base, nil)
+	rules, err := c.branchRules(ctx, owner, name, base)
 	if err != nil {
 		slog.Debug("github rulesets unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 
 		return false
 	}
-	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	for _, rule := range rules.RequiredStatusChecks {
 		for _, rc := range rule.Parameters.RequiredStatusChecks {
 			required[rc.Context] = true
