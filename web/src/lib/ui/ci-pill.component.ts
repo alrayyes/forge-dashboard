@@ -483,7 +483,10 @@ test('Escape with the popover shut is left for the dialog around the pill', asyn
   const seen: string[] = [];
   const note = (e: KeyboardEvent) => seen.push(e.key);
   document.addEventListener('keydown', note);
-  pill.focus();
+  // A click focuses without :focus-visible, so the popover stays shut.
+  await userEvent.click(pill);
+  await userEvent.unhover(pill);
+  expect(tipOf(pill)).toBeNull();
 
   await userEvent.keyboard('{Escape}');
   document.removeEventListener('keydown', note);
