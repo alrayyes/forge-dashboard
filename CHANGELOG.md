@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.9.0](https://github.com/alrayyes/forge-dashboard/compare/v14.8.0...v14.9.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** mark a pull request doubtful when a review states a verdict ([#6019](https://github.com/alrayyes/forge-dashboard/issues/6019)) ([28e31c2](https://github.com/alrayyes/forge-dashboard/commit/28e31c27bc5818f367801104e03225c2fc9510e4))
+
 ## [14.8.0](https://github.com/alrayyes/forge-dashboard/compare/v14.7.1...v14.8.0) (2026-12-06)
 
 
