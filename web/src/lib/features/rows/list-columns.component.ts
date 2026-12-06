@@ -85,7 +85,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
   const ci = spec.ci ?? 'success';
   const counts = spec.counts ?? (ci === 'pending' ? RUNNING : SUCCESS);
   const repo = spec.repo ?? REPO;
-  const forge = spec.forge ?? 'github';
+  const forge = spec.forge ?? 'alpha';
   const actions = spec.actions ?? 'merge';
   const bot = spec.author?.endsWith('[bot]') ?? false;
   const item = {
@@ -326,7 +326,7 @@ const EMPTY_ROWS = [
   pr(56, 'Another bare row', {
     actions: 'none',
     repo: 'example-org/web',
-    forge: 'forgejo',
+    forge: 'beta',
   }),
 ];
 const LONG_PILL_ROWS = [
