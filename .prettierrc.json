@@ -1,8 +1,5 @@
 {
   "proseWrap": "preserve",
   "plugins": ["prettier-plugin-svelte"],
-  "overrides": [
-    { "files": "*.md", "options": { "tabWidth": 2 } },
-    { "files": "*.svelte", "options": { "parser": "svelte" } }
-  ]
+  "overrides": [{ "files": "*.svelte", "options": { "parser": "svelte" } }]
 }

@@ -480,7 +480,27 @@ One ticket per group, each doing moves with its own mutation proof:
   kept, and an unnamed sort select (axe). The status line held in place is
   proven at 390px only, where a failure wraps to a second line; at 1280px it
   fits on one and nothing moves.
-- The nineteenth move, from `inline-feedback`: no component changed.
+- The nineteenth move, from `advisories-dialog-cached-list`: the dialog
+  already drew everything, so no component changed.
+  `web/src/lib/AdvisoriesDialog.component.ts` mounts `AdvisoriesDialog` with the
+  app's styles at the four sizes the no-jump rule is held at (1280×800,
+  375×800, 1366×600 and 375×667) and holds what the page tests read: the header
+  says the count and severity before the list arrives and does not move when it
+  does, a kept list shows no loading line, a refresh with the same content
+  leaves the DOM, scroll and boxes alone, changed content keeps the row being
+  read where it was, a failed refresh and an aged-out list say they are older
+  in room that was held, the list has room to scroll at each height, the header
+  follows the list after a refresh, and axe is clean. The 32 runs became 4: the
+  header test and the kept-list test at 1280×800 and 375×667, since they read
+  the Branches page's own row handing the dialog its count, severity and
+  `listReadAt`. Each rule was proven red by breaking the code: the header
+  drawn from the list only, a kept list treated as cold, the reading position
+  not put back, the room for the older line dropped (at both widths), the older
+  note dropped on open, a dialog taller than the window, and the list cleared
+  while a refresh is out. The same-content refresh is not proven for its
+  `sameContent` guard: without it the keyed list still draws the same DOM, so
+  no test can see the difference.
+- The twentieth move, from `inline-feedback`: no component changed.
   `web/src/lib/feedback-toasts.component.ts` mounts the feedback layer on a
   store, in the markup `Dashboard.svelte` gives it, with the app's styles, and
   holds the toast stack and the row's own state: a success toast with its
