@@ -588,7 +588,11 @@ listing of its jobs and one for each of those newer runs. When the statuses
 were read in full, a failed, cancelled, running or waiting run that started
 after a newer run of its workflow and event had stopped, as a rerun one does,
 costs a listing of its jobs and one read for each failed job no status points
-at, to see whether that job was run again since. A run's jobs are listed once
+at, to see whether that job was run again since. When that read fails, each
+replaced run kept unread for it has its jobs listed, and one with no failed job
+is dropped:
+the rerun goes on without the statuses if no run left has a newer one, and
+stops with the read error if one has. A run's jobs are listed once
 to find the failures, however many of those reasons ask for them. The bulk
 control's check for something to rerun costs the same up to there. Each read of
 a pull request's checks list pays for those job reads too. A run with two or
