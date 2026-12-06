@@ -85,6 +85,18 @@ type subjectFeed struct {
 	primed bool
 	known  map[string]sentSubject
 	board  []byte
+	newest time.Time
+}
+
+// stale reports whether a snapshot made at t is older than the newest one this
+// connection has been sent, and otherwise makes it the newest.
+func (f *subjectFeed) stale(t time.Time) bool {
+	if t.Before(f.newest) {
+		return true
+	}
+	f.newest = t
+
+	return false
 }
 
 // sentSubject is what a connection last heard about one subject: its identity,

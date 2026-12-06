@@ -106,3 +106,37 @@ func TestAggregator_AFullRefreshSettlingAfterWebhooksClearedTheForge_KeepsTheLat
 		assert.True(t, since.After(fullReadAt), "%s is dated from the webhook, not the last full read", name)
 	}
 }
+
+// A snapshot is never dated before one an earlier subscriber was sent: the
+// stream drops a snapshot older than the newest it has written, so a full
+// refresh that took its time before a webhook's refresh landed, and settled
+// after it, would otherwise be lost to every open stream.
+func TestAggregator_AFullRefreshSettlingAfterAWebhook_IsNotDatedBeforeIt(t *testing.T) {
+	t.Parallel()
+	src := &pausingSource{forge: dashboard.ForgeGitHub}
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	src.goDown()
+	agg.Refresh(t.Context())
+	ch, unsubscribe := agg.Subscribe()
+	defer unsubscribe()
+
+	entered, release := src.pauseNext()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		agg.Refresh(t.Context())
+	}()
+	<-entered
+	require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "a", "o/a"))
+	webhookAt := agg.Get().GeneratedAt
+	release()
+	<-done
+
+	var last dashboard.Snapshot
+	for len(ch) > 0 {
+		last = <-ch
+	}
+	assert.False(t, last.GeneratedAt.Before(webhookAt), "the refresh that settled last is not older than the webhook's")
+	assert.False(t, agg.Get().GeneratedAt.Before(webhookAt))
+}
