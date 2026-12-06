@@ -502,10 +502,18 @@ func TestApply_ComparedTitlesAreBoundedPrunedAndApartFromOthers(t *testing.T) {
 	for i := range maxComparedFacts + 5 {
 		b.rememberComparedTitle(pendingFact{fact: prTitled(ForgeGitHub, i+100, "x", thenUnix), at: applyNow}, applyNow)
 		require.LessOrEqual(t, len(b.comparedPullRequestTitles), maxComparedFacts)
+		if i >= maxComparedFacts {
+			require.Len(t, b.comparedPullRequestTitles, maxComparedFacts,
+				"passing the bound drops exactly one record, the oldest, every time")
+		}
 	}
 	assert.Len(t, b.comparedPullRequestTitles, maxComparedFacts)
+	// The board held one record before the burst, so six went: it, then 100 to 104.
 	assert.False(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100, "x", thenUnix), applyNow),
 		"the oldest record went when the bound was passed, so a copy of its delivery is compared again")
+	assert.False(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100+4, "x", thenUnix), applyNow))
+	assert.True(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100+5, "x", thenUnix), applyNow),
+		"the oldest record that stays is the one after the last dropped")
 	assert.True(t, b.alreadyComparedTitle(prTitled(ForgeGitHub, 100+maxComparedFacts+4, "x", thenUnix), applyNow),
 		"the newest record stays, so a copy of its delivery is still dropped")
 	assert.Empty(t, b.comparedIssueTitles, "a burst of pull request titles leaves the issue ones alone")
