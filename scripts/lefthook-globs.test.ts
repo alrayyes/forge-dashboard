@@ -407,7 +407,7 @@ test('no job runs for a tracked image under docs/design', () => {
 test('a Markdown push runs the Markdown jobs', () => {
   for (const f of ['README.md', 'docs/running.md', 'docs/adr/0001-x.md'])
     for (const name of [
-      'prettier',
+      'format',
       'markdownlint',
       'vale',
       'doc ticket refs',
@@ -424,7 +424,8 @@ test('a Markdown push runs the Markdown jobs', () => {
 // Jobs that once had no glob and ran on every push. A change to a file they
 // read keeps them running.
 const formerlyBare: Record<string, string[]> = {
-  prettier: [
+  format: [
+    'biome.json',
     '.editorconfig',
     '.gitignore',
     'README.md',

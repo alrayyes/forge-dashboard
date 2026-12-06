@@ -1,7 +1,7 @@
 {
   "name": "forge-dashboard-tooling",
   "private": true,
-  "description": "The Go backend is the real application; this covers its frontend -- a SvelteKit app (see web/) being migrated to incrementally, alongside the vanilla-JS/CSS pages it hasn't replaced yet -- and the surrounding tooling: commitlint's shared config, Prettier, markdownlint, Redocly, the Playwright accessibility journey tests, and the Lighthouse CI audit, both run against the built binary.",
+  "description": "The Go backend is the real application; this covers its frontend -- a SvelteKit app (see web/) being migrated to incrementally, alongside the vanilla-JS/CSS pages it hasn't replaced yet -- and the surrounding tooling: commitlint's shared config, Biome, Prettier (for Svelte), markdownlint, Redocly, the Playwright accessibility journey tests, and the Lighthouse CI audit, both run against the built binary.",
   "workspaces": [
     "web"
   ],
@@ -10,7 +10,7 @@
     "capture-screenshots": "tsx scripts/capture-screenshots.ts",
     "check:tests": "tsc -p tsconfig.json",
     "check:web": "bun run --filter web check",
-    "format:check": "prettier --check \"**/*.{md,yml,yaml,svelte}\"",
+    "format:check": "biome format . && prettier --check \"**/*.svelte\"",
     "lint:api": "redocly lint",
     "lint:api:security": "spectral lint api/openapi.yaml",
     "lint:dashboard-size": "bun scripts/check-dashboard-size.ts",

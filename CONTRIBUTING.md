@@ -4,7 +4,7 @@
 
 - **Go 1.27 or newer.**
 - **[bun](https://bun.sh)** for the tooling that isn't Go — commitlint,
-  Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and
+  Biome, Prettier, markdownlint, [Redocly](https://redocly.com/docs/cli), and
   [Playwright](https://playwright.dev) for the accessibility journey test.
 - **[golangci-lint](https://golangci-lint.run) v2.14.0**, which the
   pre-commit hook runs from your `PATH` while CI runs it pinned. Install
@@ -147,6 +147,14 @@ bun run lint:forges        # no new line in web/src decides from a forge's name
 bun run lint:dashboard-size # Dashboard.svelte is no longer than its baseline
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
+
+### Formatting
+
+Biome formats everything it can read: TypeScript, JavaScript, JSON, CSS,
+Markdown and YAML. Prettier formats `.svelte` files and nothing else, because
+the Svelte support in Biome is still experimental. `bun run format:check` runs both,
+and the pre-commit hook rewrites staged files with whichever tool owns them.
+markdownlint then judges the Markdown the formatter produced.
 
 ### Dependency advisories
 
