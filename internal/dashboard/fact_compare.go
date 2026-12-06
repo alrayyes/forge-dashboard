@@ -357,23 +357,24 @@ func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonC
 	return a.comparisons.counts[comparisonKey{forge, kind}]
 }
 
-// trusted says whether the record so far proves forge's pushes reliable enough to mark a pull request:
-// trustedAgreements reads agreed and none differed since the process started.
+// trusted says whether the record so far proves forge's pushes reliable enough
+// to mark a pull request.
 func (l *comparisonLog) trusted(forge Forge) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	n := l.counts[comparisonKey{forge, factPushHead}]
-
-	return n.Agreed >= trustedAgreements && n.Differed == 0
+	return l.proven(forge, factPushHead)
 }
 
 // verdictsProven says whether the record so far shows forge's review verdicts
-// reliable enough to mark a pull request: trustedAgreements agreed and none
-// differed since the process started.
+// reliable enough to mark a pull request.
 func (l *comparisonLog) verdictsProven(forge Forge) bool {
+	return l.proven(forge, factReviewVerdict)
+}
+
+// proven is the rule both kinds of marking rest on: trustedAgreements
+// comparisons of kind agreed and none differed since the process started.
+func (l *comparisonLog) proven(forge Forge, kind FactKind) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	n := l.counts[comparisonKey{forge, factReviewVerdict}]
+	n := l.counts[comparisonKey{forge, kind}]
 
 	return n.Agreed >= trustedAgreements && n.Differed == 0
 }
