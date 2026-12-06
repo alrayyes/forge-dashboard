@@ -140,3 +140,16 @@ func TestAggregator_AVerdictAgreesWithALaterCompleteReadOfTheSameVersion(t *test
 
 	assert.Equal(t, FactComparisonCount{Agreed: 1}, agg.comparisons.counts[comparisonKey{ForgeGitHub, factReviewVerdict}])
 }
+
+func TestPendingFact_AReviewIsComparedOnlyWithTheRowOfItsOwnForge(t *testing.T) {
+	t.Parallel()
+	forgejo := PullRequest{Forge: ForgeForgejo, Repo: "o/a", Number: 1, Review: &ReviewState{Decision: ReviewChangesRequested}}
+	github := PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 1, Review: &ReviewState{Decision: ReviewApproved, Approvals: 1}}
+	p := pendingFact{fact: reviewArrived(ForgeGitHub, VerdictApproved, false).fact}
+
+	compared := p.compareConversation([]PullRequest{forgejo, github})
+
+	require.Len(t, compared, 1)
+	assert.False(t, compared[0].Differs, "GitHub's own row agrees; Forgejo's row of the same number is not read")
+	assert.Equal(t, string(ReviewApproved), compared[0].Read)
+}

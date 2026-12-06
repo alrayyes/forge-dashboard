@@ -323,11 +323,12 @@ refresh straight away.
 
 A push to a pull request's head branch also draws that pull request's CI pill
 with the quiet "being rechecked" cue until the fetch lands, once the dashboard
-has compared pushes from that forge with later reads of a pull request's head
-branch twenty times, with every comparison agreeing. Pushes to the default
-branch are compared with its row and don't count towards this, and a push that
-names no commit is never compared, so it never marks. Until then a push shows
-nothing. A push to a base branch never does.
+has seen pushes compared with a pull request's head agree twenty times for that
+forge, with none differing. A push counts once, however many pull requests have
+its branch as their head, and counts as a difference if any of them differs.
+Pushes to the default branch are compared with its row and don't count towards
+this, and a push that names no commit is never compared, so it never marks.
+Until then a push shows nothing. A push to a base branch never does.
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
 once the next complete read of the repository has finished, compared with it: a

@@ -397,9 +397,11 @@ type PullRequest struct {
 	// instead of "check failed". Always present; false on Forgejo.
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
 	// Rechecking is true while the checks, CI state and merge state shown were
-	// read before a check delivery the server trusts said they moved, and the
-	// pull request is being read again. Those values are not guessed from the
-	// delivery. Left out when false.
+	// read before a delivery the server trusts said they moved, and the pull
+	// request is being read again. A check delivery sets it, and so does a push
+	// to the pull request's head branch or a review that states a verdict, once
+	// the forge's comparisons of that kind are proven. Those values are not
+	// guessed from the delivery. Left out when false.
 	Rechecking bool `json:"rechecking,omitempty"`
 	// RunAwaitingApproval is the same fact as waiting, not_waiting or unknown: unknown when
 	// the forge's rollup was of an earlier commit or was not read, never not_waiting.
