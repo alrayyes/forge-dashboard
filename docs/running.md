@@ -55,9 +55,11 @@ you sign in, but a slow forge never holds the container back. Ready means the
 app can serve its last saved view, and tying it to a third-party outage would
 take the dashboard down with the forge. After a restart the page shows the
 saved rows with a "Starting up, showing data from" line and a "starting up"
-chip for each forge, until a fetch from the forge has answered in time. A forge
-is drawn as unreachable when a fetch fails, or when three passes in a row have
-gone unanswered.
+chip for each forge, until a fetch from the forge has answered in time. When
+the saved rows are less than five minutes old the page shows none of that and
+looks as it did before the restart; it shows the wording only for older rows.
+A forge is drawn as unreachable when a fetch fails, or when three passes in a
+row have gone unanswered.
 
 How long each forge's first read takes is logged at the start, as `first full
 read since start` with its `duration` and `since_start`. A pass that misses its

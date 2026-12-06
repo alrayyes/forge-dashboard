@@ -252,6 +252,7 @@
   "pulls-dialog-close-fallback.spec.ts": 1.841,
   "queued-action-feedback.spec.ts": 14.522,
   "queued-for-reset.spec.ts": 3.536,
+  "quiet-restart.spec.ts": 2.5,
   "rate-limit-actions.spec.ts": 2.023,
   "rate-limit-readonly.spec.ts": 4.019,
   "rate-limit-severity.spec.ts": 8.448,

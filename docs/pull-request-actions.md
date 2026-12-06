@@ -522,7 +522,8 @@ restart, when every forge with saved rows is still starting, the notice says For
 Board is starting up and the rows are saved until those forges answer, with no
 forge blamed. "Isn't answering yet" is kept for a forge that was asked and missed,
 and when a starting forge shares the notice it is said to be starting up, not
-failing. The marker
+failing. When the saved rows are
+less than five minutes old, neither the notice nor the marker shows. The marker
 keeps the server's sentence for a screen reader and as a tooltip, and it
 describes the row's title button and any locked Merge or Dependabot button. The
 page stops naming a forge as soon as it answers, without moving focus, even while

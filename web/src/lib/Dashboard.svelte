@@ -370,8 +370,10 @@
   import {
     chipClass,
     chipLabel,
+    isQuietRestart,
     isUnreachable,
     needsChip,
+    quietRestart,
     staleNote,
   } from "#lib/forge-starting.js";
   import {
@@ -1127,6 +1129,10 @@
     // it to everyone else. No icon: an empty one would leave a gap.
     function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
       if (!isEarlierData(item.status)) return null;
+      // Saved rows moments old need no marker (#5995).
+      const hosts = dashboard.forges.filter((f) => f.forge === item.forge);
+      if (hosts.length > 0 && hosts.every((f) => isQuietRestart(f, Date.now())))
+        return null;
       return {
         name: "earlier-data",
         label: EARLIER_DATA_LABEL,
@@ -9657,13 +9663,14 @@
     function renderEarlierData() {
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
-      const kinds = earlierForges(prShown.items, dashboard.forges);
+      const asked = quietRestart(dashboard.forges);
+      const kinds = earlierForges(prShown.items, asked);
       const inBanner = bannerForges.map((f) => f.forge);
       bannerEarlier = kinds.some((kind) => inBanner.includes(kind));
       // A new list each time, so the notice's age counts.
       noticeList = noticeForges(
         kinds.filter((kind) => !inBanner.includes(kind)),
-        dashboard.forges,
+        asked,
       );
       drawNow();
     }
@@ -10174,7 +10181,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        healthForges = data.forges || [];
+        healthForges = quietRestart(data.forges);
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
