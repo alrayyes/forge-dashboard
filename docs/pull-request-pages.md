@@ -13,27 +13,25 @@ number and a word, as in "1 check failed". Each line uses the pipeline dialog
 state colours (red for failed, amber for running, blue for queued and held,
 green for passed, grey for the rest), so colour is never the only cue. "Not
 started" has no dialog state and keeps the plain ink. Escape closes it and
-leaves focus on
-the pill; moving the pointer off or tabbing away closes it too, and the pointer
-can move onto it without it closing. It names no checks, because the list
-doesn't fetch their names: the pipeline dialog the pill opens has the full list,
-and the popover only repeats and summarises. It is hidden from a screen
-reader: the pill's own name already carries the summary line ("13 of 44 checks
-done, 3 failed"), and the per-state lines are in the pipeline dialog. It does
-not repeat the pill's "earlier answer" and "reading again" notes; those stay in
-the name. When the dialog it opened closes by Escape and focus returns to the
-pill, the popover opens again under the keyboard focus ring. It draws only
-while open, hangs outside the row so nothing moves, and shifts or flips to stay
-on the screen. A pill with a single line that would say what the summary says
-(a plain pass) has no popover. On a touch screen a tap anywhere on the pill
+leaves focus on the pill; moving the pointer off or tabbing away closes it too,
+and the pointer can move onto it without it closing. It names no checks, because
+the list doesn't fetch their names: the pipeline dialog the pill opens has the
+full list, and the popover only repeats and summarises. It is hidden from a
+screen reader: the pill's own name already carries the summary line ("13 of 44
+checks done, 3 failed"), and the per-state lines are in the pipeline dialog. It
+does not repeat the pill's "earlier answer" and "reading again" notes; those
+stay in the name. When the dialog it opened closes by Escape and focus returns
+to the pill, the popover opens again under the keyboard focus ring. It draws
+only while open, hangs outside the row so nothing moves, and shifts or flips to
+stay on the screen. A pill with a single line that would say what the summary
+says (a plain pass) has no popover. On a touch screen a tap anywhere on the pill
 opens the pipeline and never the popover. The Main branches page and the bot
 rows show the same popover; a badge that opens nothing has none. On a phone the
-row's buttons
-(Merge, and Update branch when the pull request is behind) are the last tier of
-the card: after a divider, in a row that wraps, each as wide as its label and 44
-pixels tall. A locked Merge stays there greyed, except on a confirmed conflict,
-which shows its warning alone; the status block directly on top of it says why,
-and the button is described by it. The pop-up has the pull
+row's buttons (Merge, and Update branch when the pull request is behind) are the
+last tier of the card: after a divider, in a row that wraps, each as wide as its
+label and 44 pixels tall. A locked Merge stays there greyed, except on a
+confirmed conflict, which shows its warning alone; the status block directly on
+top of it says why, and the button is described by it. The pop-up has the pull
 request's description, its comments and the thumbs up and thumbs down reactions
 on each, and an **Open on GitHub** (or Forgejo) link. On the Releases page the
 pop-up shows the release notes in place of the description. A Dependabot or
