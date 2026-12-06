@@ -200,6 +200,8 @@
     type RateLimitAlert,
     UnreachableBanner,
     isUpdating,
+    NO_FAILED_READS,
+    nextReadRun,
     readDownGaveUp,
     readFailureIsRestart,
     UPDATING_LOCK,
@@ -715,8 +717,7 @@
   let readRetry: (() => void) | undefined;
   // The run of failed reads behind readDown, so a real outage stops saying
   // Updating (#5739).
-  let readFailures = 0;
-  let firstReadFailureAt = 0;
+  let readRun = NO_FAILED_READS;
   let updatingOn = false;
   let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
@@ -793,13 +794,9 @@
         // updating, not that the backend could not be reached. Any other
         // answer is a real error.
         if (readFailureIsRestart(err, timedOut)) {
-          if (readFailures === 0) firstReadFailureAt = Date.now();
-          readFailures++;
-          const gaveUp = readDownGaveUp({
-            failures: readFailures,
-            firstFailureAt: firstReadFailureAt,
-            now: Date.now(),
-          });
+          const now = Date.now();
+          readRun = nextReadRun(readRun, "restart", now);
+          const gaveUp = readDownGaveUp({ ...readRun, now });
           readDown = !gaveUp;
           // Past the cap it is an outage, whatever the stream last said.
           if (gaveUp) restartingNow = false;
@@ -807,7 +804,7 @@
           syncUpdating();
           if (!gaveUp) return;
         } else {
-          readFailures = 0;
+          readRun = nextReadRun(readRun, "other", Date.now());
           readDown = false;
           syncUpdating();
         }
@@ -10200,7 +10197,7 @@
       paused: () => updatesPaused(),
       accept: () => {
         readDown = false;
-        readFailures = 0;
+        readRun = nextReadRun(readRun, "success", Date.now());
         syncUpdating();
         if (errorBanner !== updatingBanner) clearError();
       },
