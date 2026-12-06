@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.8.0](https://github.com/alrayyes/forge-dashboard/compare/v14.7.1...v14.8.0) (2026-12-06)
+
+
+### Features
+
+* **web:** draw the CI pill as one fixed-width fill pill ([#5938](https://github.com/alrayyes/forge-dashboard/issues/5938)) ([2c6f093](https://github.com/alrayyes/forge-dashboard/commit/2c6f093fad2b9d8fca769a4204fbed21f3bd451e)), closes [#5877](https://github.com/alrayyes/forge-dashboard/issues/5877) [#5858](https://github.com/alrayyes/forge-dashboard/issues/5858) [#5883](https://github.com/alrayyes/forge-dashboard/issues/5883)
+
 ## [14.7.1](https://github.com/alrayyes/forge-dashboard/compare/v14.7.0...v14.7.1) (2026-12-06)
 
 
