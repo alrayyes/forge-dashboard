@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.7.0](https://github.com/alrayyes/forge-dashboard/compare/v14.6.0...v14.7.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** mark a pull request doubtful when its head branch is pushed to ([#6011](https://github.com/alrayyes/forge-dashboard/issues/6011)) ([7ce147f](https://github.com/alrayyes/forge-dashboard/commit/7ce147f62a6dec26f45c962706cfb511d4244382))
+
 ## [14.6.0](https://github.com/alrayyes/forge-dashboard/compare/v14.5.0...v14.6.0) (2026-12-06)
 
 
