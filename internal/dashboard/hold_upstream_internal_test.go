@@ -157,3 +157,57 @@ func TestHoldUpstreamErrorShowsAFaultThatIsNotTransientAtOnce(t *testing.T) {
 		})
 	}
 }
+
+const otherHoldForge = Forge("holdGitHub")
+
+func TestHoldUpstreamErrorCountsEachForgeOnItsOwn(t *testing.T) {
+	earlier := Snapshot{Forges: []ForgeHealth{{Forge: holdForge, Reachable: true}, {Forge: otherHoldForge, Reachable: true}}}
+	goodAt := map[Forge]time.Time{holdForge: time.Unix(1, 0), otherHoldForge: time.Unix(1, 0)}
+	streaks := map[Forge]int{}
+	other := noResponse(FaultTimeout)
+	other.Health.Forge = otherHoldForge
+
+	for range ForgeFailureThreshold - 1 {
+		holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+	}
+	_, held := holdUpstreamError(other, true, false, earlier, goodAt, streaks, otherHoldForge)
+	_, shown := holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+
+	assert.True(t, held, "the other forge's first failure is its own")
+	assert.False(t, shown, "the first forge's third failure still surfaces")
+}
+
+func TestHoldUpstreamErrorStartsCountingAgainAfterAGoodRead(t *testing.T) {
+	earlier, goodAt := heldFixture()
+	streaks := map[Forge]int{}
+	good := Result{Health: ForgeHealth{Forge: holdForge, Reachable: true}}
+
+	holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+	holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+	holdUpstreamError(good, true, false, earlier, goodAt, streaks, holdForge)
+	_, ok := holdUpstreamError(noResponse(FaultTimeout), true, false, earlier, goodAt, streaks, holdForge)
+
+	assert.True(t, ok)
+}
+
+func TestHoldUpstreamErrorDoesNotHoldWhatIsAlreadyShownDown(t *testing.T) {
+	earlier, goodAt := heldFixture()
+	streaks := map[Forge]int{}
+
+	_, first := holdUpstreamError(noResponse(FaultDNS), true, false, earlier, goodAt, streaks, holdForge)
+	shownDown := Snapshot{Forges: []ForgeHealth{{Forge: holdForge, ErrorKind: ForgeErrorUnreachable}}}
+	_, second := holdUpstreamError(noResponse(FaultTimeout), true, false, shownDown, goodAt, streaks, holdForge)
+
+	assert.False(t, first)
+	assert.False(t, second, "a timeout after a dns failure does not bring the rows back")
+}
+
+func TestHoldUpstreamErrorToleratesAnUnreachableResultWithNoFailure(t *testing.T) {
+	earlier, goodAt := heldFixture()
+	bare := Result{Health: ForgeHealth{Forge: holdForge, ErrorKind: ForgeErrorUnreachable}}
+
+	assert.NotPanics(t, func() {
+		_, ok := holdUpstreamError(bare, true, false, earlier, goodAt, map[Forge]int{}, holdForge)
+		assert.False(t, ok)
+	})
+}
