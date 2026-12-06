@@ -12,6 +12,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestListRepos_PayloadWithoutTheInternalField_ReadsAsPublic(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/user/repos", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") != "1" {
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{{
+			"full_name": "alrayyes/a", "name": "a",
+			"owner":       map[string]any{"login": "alrayyes"},
+			"permissions": map[string]bool{"push": true},
+		}})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, repos, 1)
+	assert.Equal(t, dashboard.VisibilityPublic, repos[0].Visibility)
+}
+
 func TestListRepos_CarriesVisibilityFromThePrivateAndInternalFlags(t *testing.T) {
 	t.Parallel()
 
