@@ -15,9 +15,10 @@ import (
 // pendingLife is how long a fact waits for a read to compare it with.
 const pendingLife = 24 * time.Hour
 
-// maxPendingFacts bounds what is remembered of each class, pushes, releases,
-// removed releases, advisory alerts, branch rules, pull request states and conversation facts
-// (reviews and comments) apiece, so a burst of one never evicts another. A fact beyond it takes the place of the oldest of its class.
+// maxPendingFacts bounds what is remembered of each class (pushes, releases,
+// removed releases, alerts, rules, pull request states, issue states,
+// conversation facts) apiece, so a burst of one never evicts another. A fact
+// beyond it takes the place of the oldest of its class.
 const maxPendingFacts = 1000
 
 // pendingClass is the room a fact of kind is kept in.
@@ -27,6 +28,8 @@ func pendingClass(kind FactKind) FactKind {
 		return kind
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return FactPullRequestChanged
+	case FactIssueClosed, FactIssueReopened:
+		return FactIssueChanged
 	default:
 		return FactComment
 	}
@@ -108,15 +111,20 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 }
 
 // compareFactsWith compares the pushes to the repository c read with what c
-// says of it. A scoped read answers only when it read the repository's pull
-// requests and its main branch.
-func (b *board) compareFactsWith(c repoRead, pulls bool, at time.Time) []Comparison {
+// says of it. A scoped read answers for a push, a release, a pull request and
+// the rest only when it read the repository's pull requests and its main
+// branch, and for an issue's state only while open still has its issues part:
+// a newer full read that shut it leaves the board's rows, not c's listing. That
+// full read need not have compared the issue: it may have skipped the
+// repository as unchanged or failed its issues, so the rows can still be the
+// old ones.
+func (b *board) compareFactsWith(c repoRead, open openParts, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		// A scoped read lists no repository row, so it can't answer for a visibility.
-		if p.fact.Kind == FactVisibility || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq || !pulls || !c.branchOK {
+		if p.fact.Kind == FactVisibility || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
 			return factAnswer{}, false
 		}
-		answer := factAnswer{listed: true, complete: true, prs: c.pullRequests}
+		answer := factAnswer{listed: true, complete: open.pulls && c.branchOK, prs: c.pullRequests, issuesComplete: open.issues, issues: c.issues}
 		if c.branch != nil {
 			answer.mains = []MainBranch{*c.branch}
 		}
@@ -133,7 +141,20 @@ type factAnswer struct {
 	complete bool
 	prs      []PullRequest
 	mains    []MainBranch
-	repos    []Repo
+	// issuesComplete says issues are all of the repository's open ones, whether
+	// or not the pull requests and the branch were read.
+	issuesComplete bool
+	issues         []Issue
+	repos          []Repo
+}
+
+// completeFor says whether the read read all that f is compared with.
+func (a factAnswer) completeFor(f Fact) bool {
+	if f.statesIssue() {
+		return a.issuesComplete
+	}
+
+	return a.complete
 }
 
 // compareFacts compares each pending fact with what answer says of its
@@ -153,10 +174,10 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		if !a.listed {
 			return true
 		}
-		if !a.complete {
+		if !a.completeFor(p.fact) {
 			return false
 		}
-		compared := p.compare(a.prs, a.mains, a.repos)
+		compared := p.compare(a)
 		out = append(out, compared...)
 		b.rememberComparedFact(p, len(compared) > 0, at)
 
@@ -185,7 +206,7 @@ func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time)
 		b.rememberComparedRule(p, at)
 	case p.fact.Kind == FactVisibility && passed:
 		b.rememberComparedVisibility(p, at)
-	case p.fact.statesPullRequest():
+	case p.fact.statesSubject():
 		b.rememberComparedState(p, at)
 	}
 }
@@ -193,7 +214,8 @@ func (b *board) rememberComparedFact(p pendingFact, compared bool, at time.Time)
 // compare sets the push against the rows a read has of its branch. A pull
 // request's base says nothing of the commit, and a fork's head branch is
 // another repository's, so neither is compared.
-func (p pendingFact) compare(prs []PullRequest, mains []MainBranch, repos []Repo) []Comparison {
+func (p pendingFact) compare(a factAnswer) []Comparison {
+	prs, mains, repos := a.prs, a.mains, a.repos
 	switch p.fact.Kind {
 	case FactPush:
 		return p.comparePush(prs, mains)
@@ -209,6 +231,8 @@ func (p pendingFact) compare(prs []PullRequest, mains []MainBranch, repos []Repo
 		return p.compareVisibility(repos)
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
 		return p.compareState(prs)
+	case FactIssueClosed, FactIssueReopened:
+		return p.compareIssueState(a.issues)
 	default:
 		return p.compareConversation(prs)
 	}
@@ -246,7 +270,17 @@ func (r forgeRead) answerOf(p pendingFact, seq uint64) (factAnswer, bool) {
 	}
 	listed, complete := r.completeFor(p.fact.Repo)
 
-	return factAnswer{listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches, repos: r.result.Repos}, true
+	return factAnswer{
+		listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches,
+		repos: r.result.Repos, issuesComplete: r.issuesCompleteFor(p.fact.Repo), issues: r.result.Issues,
+	}, true
+}
+
+// issuesCompleteFor says whether r read all of repo's issues: it did not skip it
+// as unchanged, and its issues did not fail.
+func (r forgeRead) issuesCompleteFor(repo string) bool {
+	return !slices.Contains(r.result.Unchanged, repo) &&
+		!slices.ContainsFunc(r.result.FailedRepos, func(f FailedRepo) bool { return f.FullName == repo && f.Issues })
 }
 
 // completeFor says whether r lists repo, and whether it read all of it: not

@@ -222,6 +222,12 @@ One Go binary serves all of it. `web/` builds to static files that
   (`settleFromDelivery`). A state already compared is remembered, so a delivery
   sent twice is counted once; the facts carry no time, so the newest arrival is
   taken as the newest state.
+  An issue that a delivery closes or reopens is kept and compared the same way
+  (`internal/dashboard/fact_issue_state.go`), with its own pending class and its
+  own record of what was compared, so a burst of issue states evicts neither
+  the waiting nor the compared pull request states, and the reverse. It waits
+  on the repository's issue listing alone (`issuesCompleteFor`), not on the
+  pull request or branch read.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past
