@@ -156,6 +156,12 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip
   until that record has proven it, and the fetch a push causes happens as
   before.
+  A delivery that closes, merges or reopens a pull request is kept the same way
+  (`internal/dashboard/fact_pull_request_state.go`): it removes or restores
+  nothing, and the next complete read that began after it is compared, with a
+  closed or merged pull request expected to be missing from that read and a
+  reopened one expected to be listed. Until that record has proven it, the
+  repository is fetched as before.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past

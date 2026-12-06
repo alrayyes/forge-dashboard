@@ -316,6 +316,13 @@ is running is not lost; it causes exactly one more refresh when the running one
 finishes. A delivery with no repository (the "ping") falls back to a full
 refresh straight away.
 
+A delivery that closes, merges or reopens a pull request changes nothing on the
+board by itself. The dashboard remembers it and, once the next complete read of
+the repository has finished, compares the two: a closed or merged pull request
+should be missing from the read, a reopened one listed. Every agreement and
+difference is counted, so a forge that reports state late shows up before
+anything depends on it.
+
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows

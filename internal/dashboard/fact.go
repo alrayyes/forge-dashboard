@@ -148,6 +148,9 @@ type factArrived struct {
 	// trusted says the record proves facts of this kind and forge reliable
 	// enough to show.
 	trusted bool
+	// noteOnly says a delivery brought the fact: it is remembered to be compared
+	// with the next read, and sets and fetches nothing.
+	noteOnly bool
 }
 
 func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
@@ -155,6 +158,11 @@ func (c factArrived) whileOpen(map[Forge]uint64) change   { return c }
 
 func (b *board) applyFact(c factArrived, at time.Time) effects {
 	f := c.fact
+	if c.noteOnly {
+		b.notePullRequestState(c, at)
+
+		return effects{}
+	}
 	reached := b.reach(f)
 	matched := len(reached) > 0
 
