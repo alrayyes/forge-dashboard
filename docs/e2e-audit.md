@@ -459,6 +459,27 @@ One ticket per group, each doing moves with its own mutation proof:
   the rows and then the status cell no longer sharing the list's columns, a repo
   track that takes the title under its floor, the fit of the repository length
   off, and a low-contrast author colour (axe).
+- The eighteenth move, from `settings-repositories-offered-filters`: the
+  section already drew everything, so no component changed.
+  `web/src/lib/RepositoriesSection.component.ts` mounts `RepositoriesSection`
+  with the app's styles at 390px and 1280px and holds what the page tests
+  read: no group is drawn that cannot change the list, the groups follow a
+  toggled row and go with it, focus lands on a pressed pill, the search box or
+  the first row when what held it leaves the bar, a row stays put through a
+  toggle, the Ignore menu and a pending or failed write, the blank room goes
+  with the next filter change, and axe is clean in both themes. The 60 runs
+  became 4: one run per width in light for the groups, one at 390px for the
+  toggled control on a page that scrolls, and the tall window at 1280×1440. They
+  stay since they read the Settings page's own height and scroll. On one worker
+  the spec took about 55 s on a green `main` run over 60 runs and about 3 s over
+  4 locally, and the component tests take about 6 s; `tests/e2e-durations.json`
+  refreshes the next time a green `main` run is recorded. Each rule was proven
+  red by breaking the code: a group drawn that cannot change the list, the
+  scroll after a write dropped, the room kept past a filter change, no focus
+  placed when a control leaves, no search fallback for it, a toggled row not
+  kept, and an unnamed sort select (axe). The status line held in place is
+  proven at 390px only, where a failure wraps to a second line; at 1280px it
+  fits on one and nothing moves.
 - trim the proven partial overlaps: `first-refresh-loading`, `rerun-all`,
   `cancel-run`, `settings-groups` (done: six tests that only restated
   a lib predicate or wording are gone, and the durations in
