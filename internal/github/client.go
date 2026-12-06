@@ -1255,7 +1255,7 @@ func (c *Client) EnableAutoMerge(ctx context.Context, owner, name string, number
 	if vars["method"] == "SQUASH" {
 		vars["headline"] = fmt.Sprintf("%s (#%d)", lookup.Repository.PullRequest.Title, number)
 	}
-	if err := c.graphqlDo(ctx, enablePullRequestAutoMergeMutation, vars, nil); err != nil {
+	if err := c.graphqlMutate(ctx, enablePullRequestAutoMergeMutation, vars); err != nil {
 		return asClientError(err)
 	}
 
@@ -1302,7 +1302,7 @@ func (c *Client) DisableAutoMerge(ctx context.Context, owner, name string, numbe
 	if err := c.graphqlDo(ctx, pullRequestIDQuery, map[string]any{"owner": owner, "name": name, "number": number}, &lookup); err != nil {
 		return asClientError(err)
 	}
-	if err := c.graphqlDo(ctx, disablePullRequestAutoMergeMutation, map[string]any{"id": lookup.Repository.PullRequest.ID}, nil); err != nil {
+	if err := c.graphqlMutate(ctx, disablePullRequestAutoMergeMutation, map[string]any{"id": lookup.Repository.PullRequest.ID}); err != nil {
 		return asClientError(err)
 	}
 
@@ -2872,6 +2872,17 @@ func (c *Client) graphqlDo(ctx context.Context, query string, variables map[stri
 	return err
 }
 
+// graphqlMutate posts one GraphQL mutation, once. A mutation that failed after
+// it was sent (a reply cut off, a 502, 503 or 504 from the edge) may still have
+// been applied, so sending it again can answer "already enabled" for an action
+// that worked. The caller sees the failure and decides; a read is the only
+// thing graphqlExec sends again.
+func (c *Client) graphqlMutate(ctx context.Context, mutation string, variables map[string]any) error {
+	_, err := c.graphqlSend(ctx, mutation, variables, nil, nil)
+
+	return err
+}
+
 // graphqlDoPartial is graphqlDo for an aliased query where one branch failing
 // must not fail the rest. An error tied to one of the requested aliases is
 // returned in failed, keyed by alias, while the other aliases decode into out as
@@ -2911,7 +2922,7 @@ func transientFailure(err error) bool {
 	return apiErr.status == 0 && apiErr.kind == dashboard.ForgeErrorUnreachable
 }
 
-// graphqlExec posts the request, sending it again after a transient failure.
+// graphqlExec posts a read, sending it again after a transient failure.
 // partial names the aliases whose errors are reported in the returned set
 // rather than failing the call; nil makes every error fail it.
 func (c *Client) graphqlExec(ctx context.Context, query string, variables map[string]any, partial map[string]struct{}, out any) (map[string]struct{}, error) {
