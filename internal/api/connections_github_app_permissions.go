@@ -11,6 +11,16 @@ import (
 // GitHub makes them unchecked instead of holding the page. Deps can shorten it.
 const appPermissionCheckTimeout = 5 * time.Second
 
+// permissionCheckBound resolves Deps.PermissionCheckTimeout: zero or negative
+// means the default, so a bad value can't expire every read at once.
+func permissionCheckBound(configured time.Duration) time.Duration {
+	if configured <= 0 {
+		return appPermissionCheckTimeout
+	}
+
+	return configured
+}
+
 // appPermissionWarnWindow is how long a failed read is not warned about again,
 // so a GitHub outage logs once, not once per status read.
 const appPermissionWarnWindow = time.Minute
@@ -116,12 +126,7 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 		return nil
 	}
 
-	bound := deps.PermissionCheckTimeout
-	if bound == 0 {
-		bound = appPermissionCheckTimeout
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, bound)
+	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
 	defer cancel()
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)
