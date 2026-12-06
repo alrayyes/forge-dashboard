@@ -303,7 +303,11 @@ One Go binary serves all of it. `web/` builds to static files that
   the single quick pill, an author as a bare login) is not converted: it reads
   as the defaults and is not saved back. `filters.ts` is now only the
   compatibility entry that re-exports all of this, so callers and tests keep
-  their imports. The rest of the bar's controls are still the page's.
+  their imports. `SortSelect.svelte`, `GroupSelect.svelte` and
+  `DateFilters.svelte` are the sort, grouping, Created and Updated selects, and
+  `list-controls.ts` (`drawListControls`) shows or hides them over the rows in
+  view and hands focus on from one that hides. The rest of the bar's controls
+  are still the page's.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:

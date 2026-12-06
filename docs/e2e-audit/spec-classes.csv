@@ -76,7 +76,7 @@ failure-line-stays.spec.ts,5.516,9,3,C,,3.7
 filter-bar-one-control.spec.ts,5.962,6,5,A,,1.0
 filter-bar-overlap.spec.ts,2.145,1,1,A,,0.0
 filter-bar-short-list.spec.ts,27.316,8,7,A,,3.4
-filter-bar-single-row.spec.ts,51.67,24,14,A,,21.5
+filter-bar-single-row.spec.ts,51.67,15,12,A,web/src/lib/features/filters/list-controls.component.ts (proven),10.3
 filter-bar-widths.spec.ts,1.204,1,1,A,,0.0
 filter-choices-board.spec.ts,6.323,5,0,C,,6.3
 filter-choices-edges.spec.ts,1.484,4,2,A,,0.7
