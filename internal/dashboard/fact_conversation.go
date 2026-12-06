@@ -36,7 +36,7 @@ func (f Fact) byVerdict() bool { return f.Kind == FactReview && f.Verdict != "" 
 // came first, and is forgotten at the next read without being compared.
 func (b *board) noteConversation(c factArrived, at time.Time) {
 	f := c.fact
-	if !f.states() {
+	if !f.states() || b.alreadyComparedComment(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {

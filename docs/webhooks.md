@@ -242,6 +242,11 @@ compared that forge's review verdicts with later reads twenty times, with every
 comparison agreeing, it also marks the pull request as being rechecked until
 the fetch lands, and sets nothing else on the row. A review that only comments,
 a dismissed or edited review, a review thread and a comment never mark.
+A new comment on an issue is also compared with the next complete read of its
+repository: the issue should be listed as updated no earlier than the comment.
+That comparison is counted on its own, apart from comments on pull requests, and
+a comment delivered a second time is counted once. It shows and changes nothing.
+Both GitHub and Forgejo deliver the comment's time, so both are compared.
 On GitHub, a review or a comment on a pull request the board holds fetches
 only that pull request. A comment on an issue, a comment or review on a number
 the board doesn't hold (an unknown number or a pull request not on the board),
