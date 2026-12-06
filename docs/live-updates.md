@@ -208,7 +208,10 @@ connection was last sent, so a slow reader that misses a snapshot still gets
 every difference in the next events. A snapshot that is older than one already
 sent on the connection is dropped, so a subject never goes back to an earlier
 state. The aggregator never dates a snapshot before the one it replaces, even
-when the clock steps back, so a drop only means a snapshot lost the race. If one
+when the clock steps back, so a drop only means a snapshot lost the race. After
+a forward jump or a step back, the stamp holds at the later time until the clock
+catches up, and a held time saved to the snapshot cache comes back after a
+restart. Nothing is lost or reordered. If one
 were ever dated earlier, a client would see no event for it and the page would
 keep the earlier state until the next snapshot dated at or after the newest one
 sent. To make those comparisons, each connection keeps one serialised copy of
