@@ -122,7 +122,10 @@ fact. Until twenty reads have agreed and none of the same attempt has differed
 since the server started, nothing is shown from these facts: the panel, the rows
 and the stream read as they did without them. After that, a delivery that names
 a pull request's head commit sets that row's `rechecking` flag and has the pull
-request read again. The counts, CI state and merge state stay as read until it
+request read again. A push to a pull request's head branch and a review that
+states a verdict set the same flag, once the forge's pushes compared with a head,
+or its verdicts compared with a read, have each agreed twenty times with none
+differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery. A
 restart starts the count again. Forgejo deliveries are not read this way yet.
 
