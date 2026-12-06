@@ -9,7 +9,11 @@ focusing it with the keyboard, opens a small popover under it that sums up what
 the checks did: one line such as "13 of 44 checks done, 3 failed", then a line
 for each state that has any checks, by urgency (failed, running, queued, not
 started, held, unknown, cancelled, passed, skipped), each with its glyph, a
-number and a word, as in "1 check failed". Escape closes it and leaves focus on
+number and a word, as in "1 check failed". Each line uses the pipeline dialog
+state colours (red for failed, amber for running, blue for queued and held,
+green for passed, grey for the rest), so colour is never the only cue. "Not
+started" has no dialog state and keeps the plain ink. Escape closes it and
+leaves focus on
 the pill; moving the pointer off or tabbing away closes it too, and the pointer
 can move onto it without it closing. It names no checks, because the list
 doesn't fetch their names: the pipeline dialog the pill opens has the full list,

@@ -727,3 +727,66 @@ test('a bottom bar that is not fixed takes no room', async () => {
 
   expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
 });
+
+// The popover's rows wear the pipeline dialog's state colours (#6099). Each
+// kind is compared with the dialog's status badge for the same state, so a
+// colour changed in one place and not the other turns this red.
+const DIALOG_STATE: Record<string, string> = {
+  failed: 'failure',
+  running: 'running',
+  waiting: 'queued',
+  held: 'awaiting_approval',
+  unknown: 'unknown',
+  cancelled: 'cancelled',
+  passed: 'success',
+  skipped: 'skipped',
+};
+
+test.each(Object.entries(DIALOG_STATE))(
+  'the %s row is drawn in the pipeline dialog colour for %s',
+  async (kind, state) => {
+    const counts = {
+      passed: 10,
+      running: 1,
+      waiting: 1,
+      failed: 1,
+      skipped: 1,
+      unknown: 1,
+      cancelled: 1,
+      held: 1,
+    };
+    const pill = drawButton(
+      ciPillModel({
+        cls: 'failure',
+        glyph: 'failure',
+        word: 'Failed',
+        reportsQueued: true,
+        counts,
+      }),
+    );
+    const badge = document.createElement('span');
+    badge.className = `pipeline-check-status ${state}`;
+    document.body.appendChild(badge);
+
+    await userEvent.hover(pill);
+
+    const row = one(pill, `.ci-tip-row[data-kind="${kind}"]`);
+    const want = getComputedStyle(badge).color;
+    expect(getComputedStyle(row).color).toBe(want);
+    // The glyph strokes in currentColor, so it follows the row.
+    expect(getComputedStyle(one(row, 'svg')).stroke).toBe(want);
+  },
+);
+
+test('the rows keep their glyph and word under forced colours', async () => {
+  const pill = drawButton();
+  await userEvent.hover(pill);
+
+  const rows = [...pill.querySelectorAll('.ci-tip-row')];
+  const seen = rows.map((r) => [
+    r.querySelector('svg')?.getAttribute('data-glyph'),
+    r.textContent?.trim().replace(/^\d+ checks? /, ''),
+  ]);
+  expect(new Set(seen.map((s) => s.join())).size).toBe(rows.length);
+  expect(seen.every(([g, w]) => g && w)).toBe(true);
+});
