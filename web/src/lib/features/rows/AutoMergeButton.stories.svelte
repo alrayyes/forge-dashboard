@@ -1,0 +1,77 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import axe from "axe-core";
+  import { expect, fn } from "storybook/test";
+  import AutoMergeButton, {
+    type AutoMergeOffer,
+  } from "./AutoMergeButton.svelte";
+
+  // The row's auto-merge toggle (#5886): one name, pressed or not. Off, on, and
+  // on while the cancel request is out.
+  const { Story } = defineMeta({
+    title: "Rows/AutoMergeButton",
+    component: AutoMergeButton,
+  });
+
+  const offer = (over: Partial<AutoMergeOffer> = {}): AutoMergeOffer => ({
+    on: false,
+    busy: false,
+    press: fn(),
+    ...over,
+  });
+
+  // The stylesheet's dark tokens hang on the root's data-theme.
+  function theme(value: "light" | "dark") {
+    const root = document.documentElement;
+    const before = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", value);
+
+    return () => {
+      if (before === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before);
+    };
+  }
+
+  async function expectStates(el: HTMLElement) {
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")];
+    await expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "true",
+    ]);
+    // The name never changes with the state.
+    await expect(
+      buttons.map((b) => b.textContent?.replace(/✓/, "").trim()),
+    ).toEqual(["Auto-merge", "Auto-merge", "Auto-merge"]);
+    await expect(buttons[2].getAttribute("aria-disabled")).toBe("true");
+    const { violations } = await axe.run(el);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  }
+</script>
+
+{#snippet states()}
+  <div style="display: flex; gap: 12px">
+    <AutoMergeButton offer={offer()} />
+    <AutoMergeButton offer={offer({ on: true })} />
+    <AutoMergeButton offer={offer({ on: true, busy: true })} />
+  </div>
+{/snippet}
+
+<!-- Off, on, and on with the cancel request out. -->
+<Story
+  asChild
+  name="Off, on and busy, light"
+  beforeEach={() => theme("light")}
+  play={async ({ canvasElement }) => expectStates(canvasElement)}
+>
+  {@render states()}
+</Story>
+
+<Story
+  asChild
+  name="Off, on and busy, dark"
+  beforeEach={() => theme("dark")}
+  play={async ({ canvasElement }) => expectStates(canvasElement)}
+>
+  {@render states()}
+</Story>

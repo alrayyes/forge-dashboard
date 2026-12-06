@@ -151,9 +151,11 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       'Waiting for CI. Waiting for checks to finish.',
     );
     await expect(
-      row
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Cancel auto-merge' }),
+      row.locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
   });
 
@@ -213,7 +215,9 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await row.getByRole('button', { name: 'Cancel auto-merge' }).click();
+    await row
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+      .click();
 
     await expect(row.locator('.attr-chip.auto-merge')).toHaveCount(0);
     expect(posted).toEqual({
@@ -322,14 +326,14 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     );
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    // The visible word is short, since the chip beside it says what is on. The
-    // accessible name adds where the merge is scheduled, and the hover text
-    // says what cancelling does.
+    // The name stays Auto-merge, on or off (#5886). The hover text says where
+    // the merge is scheduled and what pressing it does.
     const cancel = row.getByRole('button', {
-      name: 'Cancel auto-merge scheduled on Forgejo',
+      name: 'Auto-merge',
       exact: true,
+      pressed: true,
     });
-    await expect(cancel).toHaveText('Cancel');
+    await expect(cancel).toContainText('Auto-merge');
     await expect(cancel).toHaveAttribute(
       'title',
       'Cancels the merge scheduled on Forgejo.',

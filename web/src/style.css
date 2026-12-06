@@ -1340,7 +1340,8 @@ section.board {
        the track's end and the chip's slot reaches over the spare width. */
     .row:not(.issue-row)
       .status-cell-armed:has(> .wait-slot:not(:empty)):has(
-        > .row-action-bar > .row-action-enable:only-child
+        > .row-action-bar
+          > .row-action-enable:only-child:not([aria-pressed="true"])
       ) {
       > .wait-slot {
         grid-column: 1 / 4;
@@ -2937,6 +2938,18 @@ select.col-filter {
   color: var(--ink);
   border-color: var(--border-strong);
 }
+/* #5886: auto-merge is a toggle. Its label never changes; on, it shows a check
+   and a teal tint with a teal border, and aria-pressed says it to a screen
+   reader, so colour is not all there is. --ink stays the text, as the accent
+   on the tint is under 4.5:1. */
+.row-action.row-action-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: var(--accent);
+}
+.row-action-check {
+  margin-inline-end: 0.3em;
+  font-weight: 700;
+}
 /* Cancel is a 44px target and Merge's button is 30px. On a table row the
    target reaches into the row's padding, so an armed row is as tall as one
    with Merge (#4945). In a stacked cell it reaches 5px up, 1px short of the
@@ -3513,8 +3526,10 @@ footer a.mono:focus-visible {
       }
     }
   }
-  /* #5064: Enable auto-merge is wider than Cancel (131px against 61px), so
-     the button takes 8.5rem and the chip the rest of the line. The CI pill's
+  /* #5064: the auto-merge toggle (131px, the same on or off, #5886) is wider
+     than the Cancel it replaced (61px), so the button takes 8.5rem and the
+     chip the rest of the line. Under 17.5rem of card the pair wraps and the
+     toggle takes the line, as the fallback above does. The CI pill's
      box reaches past what is left of the line beside the chip, which keeps
      the chip and the button together under the pills. */
   .row:not(.issue-row)
@@ -3528,7 +3543,7 @@ footer a.mono:focus-visible {
       flex-basis: min(100%, max(100% - 8.5rem - 6px, 9rem));
     }
     > .row-action-bar {
-      flex-basis: 8.5rem;
+      flex-basis: min(100%, 8.5rem);
     }
   }
   /* One line of pills: the CI pill, then the merge-state and comment pills

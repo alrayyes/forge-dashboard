@@ -18,10 +18,10 @@ Merge back, Update branch is primary, or the Renovate or Dependabot rebase for a
 bot pull request. A behind bot pull request has its rebase as primary whatever
 else holds Merge back (checks running or failing, auto-merge armed), so a stale
 bot branch can be fixed from the row. An armed row is the exception: it draws
-Cancel auto-merge only, and the rebase is in the pop-up. A conflict, a draft, or
-a stacked pull
-request never qualifies, and neither does one whose checks are held for workflow
-approval, which a rebase can't release. Update branch is offered while checks run
+the pressed Auto-merge toggle only, and the rebase is in the pop-up. A conflict,
+a draft, or a stacked pull request never qualifies, and neither does one whose
+checks are held for workflow approval, which a rebase can't release. Update
+branch is offered while checks run
 too, but never as the primary action, since the reason Merge is waiting is the status
 then. Like it, the rebase is
 offered while checks run: it does restart them, but only when someone clicks
@@ -121,13 +121,15 @@ A wait that passes by itself, CI running, Forgejo checking for conflicts or a
 merge status the forge hasn't reported yet, is said once, as the same one-line
 chip an armed auto-merge uses: "Waiting for CI" or "Checking for conflicts".
 The chip reports status only. Where the server offers auto-merge (it does while
-CI runs), the `Enable auto-merge` button is the row's action, in the column
-Merge sits in, and focus moves to `Cancel` in the same place once it is armed
-(and back on cancel). Armed, the chip holds one short word, `Auto-merge on`,
-`Merging` or `Stopped`, and a `Cancel` button is the row's action, where Merge
-sits on other rows. What the pull request waits for is in the chip's tooltip
-and in the pop-up. There is no locked Merge and no dashed placeholder. Where an
-armed chip is waiting on CI and Update branch is offered, the two share the chip's
+CI runs), the `Auto-merge` toggle is the row's action, in the column Merge
+sits in. It is one button with one name, whether auto-merge is off or on: off, it
+is a plain button with `aria-pressed="false"`; on, it shows a check and a teal
+tint, with `aria-pressed="true"`, and pressing it cancels. Focus stays on the
+same button across the change. Armed, the chip holds one short word,
+`Auto-merge on`, `Merging` or `Stopped`. What the pull request waits for is in
+the chip's tooltip and in the pop-up. There is no locked Merge and no dashed
+placeholder. Where an armed chip is waiting on CI and Update branch is offered,
+the two share the chip's
 one slot: its label is the Update branch button. It reads "Auto-merge on" and
 swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
 no change in width. Enter, Space and a screen reader's click run it at once, a
@@ -152,8 +154,8 @@ Releases and Bots pages share the row, so they share the chip. When the forge
 allows the merge, Merge takes the slot back, and a screen reader hears "Merge is
 available." only if focus is in that row. The pop-up's footer has no chip, so it
 keeps the words as a line of text. Reasons a person can act on keep their locked
-Merge and printed words. The tooltip only names `Enable auto-merge` when
-the row has the button; a row where the server doesn't offer it, or the forge
+Merge and printed words. The tooltip only names `Auto-merge` when
+the row has the toggle; a row where the server doesn't offer it, or the forge
 is rate limited, says only that Merge unlocks by itself. A queued action (Update
 branch waiting for a rate limit to reset) keeps its own chip and Cancel in place
 of the waiting chip. On an armed row that chip has no Cancel of its own: it is
@@ -180,13 +182,13 @@ the pipeline doesn't list", and the locked Merge in the pop-up says the same.
 With no name, which is the case when Forgejo's branch rules can't be read
 without admin on the repository, the tooltip points at the pull request on the
 forge instead. An armed row follows the pill the same way, whatever its status
-says, when the last refresh read CI as pending: the same chip, with Cancel still
-on the row.
+says, when the last refresh read CI as pending: the same chip, with the pressed
+toggle still on the row.
 
 Known limit: on a list 761px to 819px wide a waiting row that offers
-`Enable auto-merge` is 120px tall, not 85px, because the chip and the button do
-not fit side by side and the title cannot give up room. From 820px up the row
-keeps its old height.
+the `Auto-merge` toggle is 120px tall, not 85px, because the chip and the
+button do not fit side by side and the title cannot give up room. From 820px
+up the row keeps its old height.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It

@@ -279,9 +279,11 @@ for (const scheme of ['light', 'dark'] as const) {
         const chip = r.locator('.wait-chip');
         await expect(chip).toHaveCount(1);
         await expect(
-          r
-            .locator('.row-action-bar')
-            .getByRole('button', { name: 'Cancel auto-merge' }),
+          r.locator('.row-action-bar').getByRole('button', {
+            name: 'Auto-merge',
+            exact: true,
+            pressed: true,
+          }),
         ).toBeVisible();
         await expect(chip).toHaveAccessibleDescription(
           /updating from the latest ci results/i,
@@ -385,13 +387,9 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
       );
       await expect(chip).toContainText(label);
       // The action column carries the one Cancel auto-merge; a stale rule would add another.
-      const disarm = r.getByRole('button', {
-        name: /disarm|cancel auto-merge/i,
-      });
+      const disarm = r.getByRole('button', { name: 'Auto-merge', exact: true });
       await expect(disarm).toHaveCount(1);
-      await expect(
-        chip.getByRole('button', { name: /disarm|cancel auto-merge/i }),
-      ).toHaveCount(0);
+      await expect(chip.getByRole('button')).toHaveCount(0);
     });
   }
 

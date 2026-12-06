@@ -341,8 +341,8 @@ for (const variant of VARIANTS) {
     const row = page.locator('#pr-rows > .row');
     const buttons = row.locator('.row-action-bar button');
     await expect(buttons).toHaveCount(1);
-    await expect(buttons).toHaveAccessibleName('Cancel auto-merge');
-    await expect(buttons).toHaveText('Cancel');
+    await expect(buttons).toHaveAccessibleName('Auto-merge');
+    await expect(buttons).toContainText('Auto-merge');
     // Nowhere else on the row either: the behind warning keeps its words and
     // leaves its fix to the dialog.
     await expect(
@@ -603,7 +603,9 @@ test('cancelling auto-merge does not make the armed row taller', async ({
   const row = page.locator('#pr-rows > .row');
   const height = async () => (await row.boundingBox())?.height ?? 0;
   const armed = await height();
-  await row.getByRole('button', { name: 'Cancel auto-merge' }).click();
+  await row
+    .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+    .click();
   await expect(row.locator('.wait-chip-label')).toHaveText('Cancelling');
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
 });
@@ -624,12 +626,16 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row.locator('.wait-chip')).toBeVisible();
       await expect(row.locator('.wait-chip button')).toHaveCount(0);
       const bar = row.locator('.row-action-bar');
-      const cancel = bar.getByRole('button', { name: 'Cancel auto-merge' });
+      const cancel = bar.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      });
       await expect(bar.getByRole('button')).toHaveCount(1);
       await expect(cancel).toBeVisible();
       // The chip says auto-merge is on, so the button's own word is short;
       // its name is the full one (label in name, WCAG 2.5.3).
-      await expect(cancel).toHaveText('Cancel');
+      await expect(cancel).toContainText('Auto-merge');
       // A secondary button: not the teal of a primary action.
       const background = await cancel.evaluate(
         (b) => getComputedStyle(b).backgroundColor,
@@ -671,7 +677,11 @@ for (const width of [390, 1280]) {
     await row.locator('.wait-chip').focus();
     await page.keyboard.press('Tab');
     await expect(
-      row.getByRole('button', { name: 'Cancel auto-merge' }),
+      row.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeFocused();
   });
 }
@@ -758,7 +768,7 @@ test('a rate limited armed row offers no queue button, the dialog does', async (
   const row = page.locator('#pr-rows > .row');
   await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
   await expect(
-    row.getByRole('button', { name: 'Cancel auto-merge' }),
+    row.getByRole('button', { name: 'Auto-merge', exact: true, pressed: true }),
   ).toBeVisible();
   await row.locator("button[id^='details-trigger-']").click();
   await expect(
@@ -804,7 +814,11 @@ for (const state of ['stopped', 'waiting']) {
     await expect(row.locator('.wait-chip')).toBeVisible();
     await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
     await expect(
-      row.getByRole('button', { name: 'Cancel auto-merge' }),
+      row.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await row.locator("button[id^='details-trigger-']").click();
     await page
@@ -943,10 +957,10 @@ for (const width of [390, 1024, 1191, 1280, 1440]) {
   });
 }
 
-// On a phone card the chip and Cancel share one line, so an armed card is no
-// taller for it.
+// On a phone card the chip and the auto-merge toggle share one line, so an
+// armed card is no taller for it. At 320px they wrap and the toggle is full width.
 for (const width of [320, 360, 390, 760]) {
-  test(`a phone card has Cancel beside the armed chip at ${width}px`, async ({
+  test(`a phone card has the toggle beside the armed chip at ${width}px`, async ({
     page,
   }) => {
     const shapes = [
@@ -995,6 +1009,12 @@ for (const width of [320, 360, 390, 760]) {
       expect(r.cut, at).toBeLessThanOrEqual(0);
       expect(r.cancel!.height, at).toBeGreaterThanOrEqual(44);
       expect(r.chip!.top, at).toBeGreaterThanOrEqual(r.ciBottom);
+      // At 320px the card has under 17.5rem: the toggle takes the line under
+      // the chip, full width, as at large text (#5171, #5886).
+      if (width === 320) {
+        expect(r.cancel!.centre, at).toBeGreaterThan(r.chip!.bottom);
+        continue;
+      }
       expect(
         Math.abs(r.chip!.centre - r.cancel!.centre),
         at,

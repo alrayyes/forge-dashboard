@@ -4,9 +4,10 @@ import { createTitleHover } from '#lib/title-hover.js';
 import { type AutoMergeOffer, createRowCells } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 
-// A row's Enable auto-merge and its Cancel are one control in one place, drawn
-// by the row from what the board offers: the one takes the other's slot, and
-// the focus with it. A kept row keeps its button.
+// A row's auto-merge is one toggle in one place, drawn by the row from what the
+// board offers. Its label never changes: pressed or not says whether it is on,
+// with a check and a tint, so colour does not carry it alone. A kept row keeps
+// its button, and the focus with it.
 
 const cells = createRowCells({
   ago: (iso) => iso,
@@ -16,27 +17,14 @@ const cells = createRowCells({
 
 const wide = { oneLine: false, phone: false };
 
-/** An offer to turn auto-merge on, that counts its presses. */
-function enable(enabling = false) {
+/** An offer of the toggle, that counts its presses. */
+function toggle(over: Partial<AutoMergeOffer> = {}) {
   const pressed: HTMLButtonElement[] = [];
   return {
-    kind: 'enable' as const,
-    enabling,
+    on: false,
+    busy: false,
     pressed,
     press: (button: HTMLButtonElement) => void pressed.push(button),
-  };
-}
-
-/** An offer to turn it off, that counts its presses. */
-function cancel(
-  over: Partial<Extract<AutoMergeOffer, { kind: 'cancel' }>> = {},
-) {
-  const pressed = { count: 0 };
-  return {
-    kind: 'cancel' as const,
-    label: 'Cancel auto-merge',
-    pressed,
-    press: () => void pressed.count++,
     ...over,
   };
 }
@@ -65,56 +53,83 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('Enable auto-merge is a secondary button in the action bar, ahead of what the board builds', () => {
+test('is a secondary button in the action bar, ahead of what the board builds', () => {
   const { draw, find, button } = setup();
 
-  draw(row(1, { autoMerge: enable(), built: { actions: [built('rebase')] } }));
+  draw(row(1, { autoMerge: toggle(), built: { actions: [built('rebase')] } }));
 
   expect([...find('.row-action-bar').children].map((c) => c.className)).toEqual(
-    ['row-action row-action-secondary row-action-enable', 'rebase'],
+    [
+      'row-action row-action-secondary row-action-toggle row-action-enable',
+      'rebase',
+    ],
   );
-  expect(button().textContent).toBe('Enable auto-merge');
-  expect(button().getAttribute('aria-label')).toBe('Enable auto-merge');
   expect(button().type).toBe('button');
   expect(button().dataset.focusSlot).toBe('cancel-auto-merge');
 });
 
-test('Cancel says Cancel on the row and Cancel auto-merge to a screen reader', () => {
+test('off: says Auto-merge and is not pressed, with no check', () => {
   const { draw, button } = setup();
 
-  draw(row(1, { autoMerge: cancel() }));
+  draw(row(1, { autoMerge: toggle() }));
 
-  expect(button().className).toBe('row-action row-action-secondary');
-  expect(button().textContent).toBe('Cancel');
-  expect(button().getAttribute('aria-label')).toBe('Cancel auto-merge');
-  expect(button().title).toBe('');
-  expect(button().dataset.focusSlot).toBe('cancel-auto-merge');
+  expect(button().textContent?.trim()).toBe('Auto-merge');
+  expect(button().getAttribute('aria-pressed')).toBe('false');
+  expect(button().querySelector('.row-action-check')).toBeNull();
+  expect(button().getAttribute('aria-label')).toBeNull();
 });
 
-test('Cancel carries the board’s label and tip where the forge holds the merge', () => {
+test('on: says the same, is pressed and shows a check the screen reader skips', () => {
   const { draw, button } = setup();
 
-  draw(
-    row(1, {
-      autoMerge: cancel({ label: 'Cancel on Forgejo', title: 'Removes it' }),
-    }),
-  );
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
 
-  expect(button().getAttribute('aria-label')).toBe('Cancel on Forgejo');
-  expect(button().title).toBe('Removes it');
+  const check = button().querySelector('.row-action-check');
+  expect(check?.textContent).toBe('✓');
+  expect(check?.getAttribute('aria-hidden')).toBe('true');
+  expect(button().textContent?.replace('✓', '').trim()).toBe('Auto-merge');
+  expect(button().getAttribute('aria-pressed')).toBe('true');
+  // On or off, it takes the same room, so a row never changes height.
+  expect(button().classList.contains('row-action-enable')).toBe(true);
+});
+
+test('the label is the same on and off, and while a press is out', async () => {
+  const { draw, button } = setup();
+  const name = () => button().textContent?.replace('✓', '').trim();
+
+  draw(row(1, { autoMerge: toggle() }));
+  const off = name();
+  button().click();
+  await tick();
+  const pending = name();
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
+
+  expect([off, pending, name()]).toEqual([
+    'Auto-merge',
+    'Auto-merge',
+    'Auto-merge',
+  ]);
+});
+
+test('carries the tip where the forge holds the merge', () => {
+  const { draw, button } = setup();
+
+  draw(row(1, { autoMerge: toggle({ on: true, title: 'Cancels it' }) }));
+
+  expect(button().title).toBe('Cancels it');
 });
 
 test('makes the action bar by itself', () => {
   const { draw, find, button } = setup();
 
-  draw(row(1, { autoMerge: cancel() }));
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
 
   expect(find('.row-action-bar').firstElementChild).toBe(button());
 });
 
-test('a pressed Enable says Enabling and is sent once until the row is drawn again', async () => {
+test('a press is sent once and says it is busy until the row is drawn again', async () => {
   const { draw, button } = setup();
-  const said = enable();
+  const said = toggle();
   draw(row(1, { autoMerge: said }));
   button().focus();
 
@@ -123,69 +138,55 @@ test('a pressed Enable says Enabling and is sent once until the row is drawn aga
   button().click();
 
   expect(said.pressed).toEqual([button()]);
-  expect(button().textContent).toBe('Enabling…');
-  expect(button().getAttribute('aria-label')).toBe('Enabling auto-merge');
   expect(button().getAttribute('aria-disabled')).toBe('true');
+  expect(button().getAttribute('aria-pressed')).toBe('false');
   expect(button().disabled).toBe(false);
   expect(document.activeElement).toBe(button());
 
-  draw(row(1, { autoMerge: enable() }));
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
 
-  expect(button().textContent).toBe('Enable auto-merge');
   expect(button().getAttribute('aria-disabled')).toBeNull();
+  expect(button().getAttribute('aria-pressed')).toBe('true');
 });
 
-test('an Enable the board says is under way is drawn so, and ignores a press', () => {
+test('one the board says is under way is drawn so, and ignores a press', () => {
   const { draw, button } = setup();
-  const said = enable(true);
+  const said = toggle({ busy: true });
 
   draw(row(1, { autoMerge: said }));
   button().click();
 
-  expect(button().textContent).toBe('Enabling…');
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(said.pressed).toEqual([]);
 });
 
-test('a pressed Cancel is sent once until the row is drawn again', async () => {
-  const { draw, button } = setup();
-  const said = cancel();
-  draw(row(1, { autoMerge: said }));
-
-  button().click();
-  await tick();
-  button().click();
-
-  expect(said.pressed.count).toBe(1);
-});
-
 test('is the same button after a redraw, with its focus, and presses go to the new offer', () => {
   const { draw, button } = setup();
-  draw(row(1, { autoMerge: cancel() }), row(2));
+  draw(row(1, { autoMerge: toggle({ on: true }) }), row(2));
   const held = button();
   held.focus();
-  const next = cancel();
+  const next = toggle({ on: true });
 
   draw(row(2), row(1, { autoMerge: next }));
 
   expect(button()).toBe(held);
   expect(document.activeElement).toBe(held);
   held.click();
-  expect(next.pressed.count).toBe(1);
+  expect(next.pressed).toEqual([held]);
 });
 
 test('keeps its focus slot when a draw takes back the slots it lent', () => {
   const { draw, button } = setup();
-  draw(row(1, { autoMerge: enable() }));
+  draw(row(1, { autoMerge: toggle() }));
 
-  draw(row(1, { autoMerge: enable() }));
+  draw(row(1, { autoMerge: toggle() }));
 
   expect(button().dataset.focusSlot).toBe('cancel-auto-merge');
 });
 
 test('goes, and its bar with it, when nothing is offered', () => {
   const { draw, find, button } = setup();
-  draw(row(1, { autoMerge: cancel() }));
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
 
   draw(row(1));
 

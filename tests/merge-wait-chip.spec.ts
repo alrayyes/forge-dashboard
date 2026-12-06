@@ -239,10 +239,12 @@ test.describe('a row that waits, 1280px', () => {
     // The chip reports status only; the action is the row's (#5064).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      r
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Enable auto-merge' }),
-    ).toHaveText('Enable auto-merge');
+      r.locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: false,
+      }),
+    ).toContainText('Auto-merge');
     await expect(mergeButton(r)).toHaveCount(0);
     await expect(r.locator('.merge-wait')).toHaveCount(0);
     await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
@@ -262,7 +264,11 @@ test.describe('a row that waits, 1280px', () => {
     await expect(chip.locator('.wait-chip-label')).toHaveText('Status unknown');
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      r.getByRole('button', { name: 'Enable auto-merge' }),
+      r.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: false,
+      }),
     ).toBeVisible();
     await expect(mergeButton(r)).toHaveCount(0);
     await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
@@ -290,12 +296,18 @@ test.describe('a row that waits, 1280px', () => {
     // Cancel auto-merge is the row's action beside the chip (#4971).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      row(page, 'Armed')
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Cancel auto-merge' }),
-    ).toHaveText('Cancel');
+      row(page, 'Armed').locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
+    ).toContainText('Auto-merge');
     await expect(
-      row(page, 'Armed').getByRole('button', { name: 'Enable auto-merge' }),
+      row(page, 'Armed').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: false,
+      }),
     ).toHaveCount(0);
   });
 
@@ -592,9 +604,11 @@ for (const width of [1280, 1024]) {
     const r = row(page, 'Waiting bump');
     await expect(r.locator('.wait-chip')).toHaveCount(1);
     await expect(
-      r
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Enable auto-merge' }),
+      r.locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: false,
+      }),
     ).toBeVisible();
     await expect(r.locator('.wait-chip').getByRole('button')).toHaveCount(0);
     await expect(
@@ -634,7 +648,11 @@ test.describe('a status that stays unknown', () => {
     );
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      row(page, 'Unknown').getByRole('button', { name: 'Enable auto-merge' }),
+      row(page, 'Unknown').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: false,
+      }),
     ).toBeVisible();
     await axeClean(page);
   });
@@ -787,7 +805,9 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         await expect(
           row(page, 'Unknown').getByRole('button', {
-            name: 'Enable auto-merge',
+            name: 'Auto-merge',
+            exact: true,
+            pressed: false,
           }),
         ).toBeVisible();
         expect(

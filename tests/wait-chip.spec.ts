@@ -592,9 +592,11 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     // Cancel auto-merge is the row's action, not part of the chip (#4971).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      firstRow(page)
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Cancel auto-merge' }),
+      firstRow(page).locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(firstRow(page)).not.toContainText('Waiting:');
@@ -637,7 +639,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await open(page, armed());
     await firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Cancel auto-merge' })
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
       .click();
     await expect
       .poll(() => posted)
@@ -791,9 +793,11 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     // Cancel auto-merge is the row's action, not part of the chip (#4971).
     await expect(chip.getByRole('button')).toHaveCount(0);
     await expect(
-      firstRow(page)
-        .locator('.row-action-bar')
-        .getByRole('button', { name: 'Cancel auto-merge' }),
+      firstRow(page).locator('.row-action-bar').getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
@@ -823,7 +827,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await open(page, armed());
     await firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Cancel auto-merge' })
+      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
       .click();
     await expect
       .poll(() => posted)

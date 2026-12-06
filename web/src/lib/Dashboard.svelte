@@ -4456,7 +4456,7 @@
       return button;
     }
 
-    // The row's Enable auto-merge, drawn by the row. It draws a live button
+    // The row's auto-merge toggle while it is off. It draws a live button
     // only: a locked one keeps its reason in the dialog's footer.
     function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
       if (!findAction(item, "auto_merge")) return null;
@@ -4468,8 +4468,8 @@
       )
         return null;
       return {
-        kind: "enable",
-        enabling: entry.phase === "enabling",
+        on: false,
+        busy: entry.phase === "enabling",
         press: () => doEnableAutoMerge(item),
       };
     }
@@ -4612,15 +4612,16 @@
           : "Cancel auto-merge";
     }
 
-    // The row's Cancel auto-merge, drawn by the row beside the armed chip
-    // (#4971). While the request runs the "Cancelling" chip stands in for it.
+    // The row's auto-merge toggle while it is on, drawn by the row beside the
+    // armed chip (#4971). While the cancel runs the "Cancelling" chip stands in
+    // for it.
     function rowCancelOffer(item: PullRequestItem): AutoMergeOffer | null {
       if (!findAction(item, "cancel_auto_merge")) return null;
       if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
         return null;
       return {
-        kind: "cancel",
-        label: cancelAutoMergeLabel(item, false),
+        on: true,
+        busy: false,
         title: forgeHolds(item)
           ? scheduledOnCopy(item.forge).cancelTitle
           : undefined,

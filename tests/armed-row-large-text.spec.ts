@@ -115,7 +115,11 @@ for (const [name, pr] of CASES) {
   }) => {
     const row = await open(page, pr, 200);
     await expect(
-      row.getByRole('button', { name: 'Cancel auto-merge' }),
+      row.getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await expect
       .poll(() => row.evaluate(measure))
@@ -134,7 +138,9 @@ test('320px, 200% text: the cancelling chip is readable (#5171)', async ({
 }) => {
   await page.route('**/api/v1/pull-requests/auto-merge/cancel', () => {});
   const row = await open(page, ARMED, 200);
-  await row.getByRole('button', { name: 'Cancel auto-merge' }).click();
+  await row
+    .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+    .click();
   await expect(row.getByRole('group', { name: /^Cancelling,/ })).toBeVisible();
   await expect
     .poll(() => row.evaluate(measure))
