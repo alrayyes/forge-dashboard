@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -232,7 +233,7 @@ test.describe('a forge named like an inherited key (#4179)', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
 
     await expect(page.locator('#pipeline-dialog .pipeline-check')).toHaveCount(

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-// The CI pills' counts and words against the pill's own background, in both themes,
+// The CI pill's words against its track and against its fill, in both themes,
 // read straight from the stylesheet. axe-core files these as "incomplete", never
 // as a violation (a single digit can't be told from decoration), so a pill
 // with an unreadable colour passes every axe journey; the ratio is measured
@@ -21,23 +21,6 @@ const componentCss = (path: string) =>
     '$1',
   );
 const css = read('../style.css') + componentCss('./ui/CiPill.svelte');
-
-// The selectors whose colour is drawn on the pill: the counts, and the word,
-// which takes its state's colour (the Passed and Failed pills as well as the
-// Running one).
-const SEGMENTS = [
-  '.ci-seg-label',
-  '.ci-pill.success .ci-seg-label',
-  '.ci-pill.failure .ci-seg-label',
-  '.ci-pill.unknown .ci-seg-label',
-  '.ci-pill.success.all-skipped .ci-seg-label',
-  '.ci-seg-passed',
-  '.ci-seg-skipped',
-  '.ci-seg-running',
-  '.ci-live',
-  '.ci-seg-waiting',
-  '.ci-seg-failed',
-];
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
@@ -107,25 +90,116 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
-// Ratios below 4.5:1 for the segments of a stylesheet, per theme.
-function failures(source: string, theme: Map<string, string>): string[] {
-  const bg = resolve(
-    declared(block(source, '.ci-pill.segmented {'), 'background') ?? '',
-    theme,
+// The custom properties a state rule sets: --ci-ink (the word on an empty
+// track), --ci-fill (the fill) and --ci-bg (the plain pill's own background).
+// A rule can list several selectors (cancelled and unknown share one), so the
+// rule is found by the selector list it holds the selector in.
+const prop = (source: string, selector: string, name: string) => {
+  for (const m of source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const list = m[1].split(',').map((x) => x.trim());
+    if (list.includes(selector)) {
+      const found = declared(m[2], name);
+      if (found) return found;
+    }
+  }
+
+  return undefined;
+};
+
+// A pill with a fill draws the word twice: in the state's ink over the empty
+// track, and in the ink-on-fill token over the fill. The overlay is clipped at
+// the fill's edge, so every fill level shows some mix of the two pairs and
+// each pair is measured whole.
+const FILLED = [
+  '.ci-pill.success',
+  '.ci-pill.failure',
+  '.ci-pill.pending',
+  '.ci-pill.pending.queued',
+];
+// The pills with no fill: the state's own pair.
+const PLAIN = [
+  ...FILLED,
+  '.ci-pill.success.all-skipped',
+  '.ci-pill.cancelled',
+  '.ci-pill.unknown',
+  '.ci-pill.none',
+  '.ci-pill.awaiting',
+];
+
+type Pair = [label: string, fg: string, bg: string];
+
+function pairs(source: string, theme: Map<string, string>): Pair[] {
+  const r = (v: string | undefined) => resolve(v ?? '', theme);
+  const track = r(
+    declared(block(source, '.ci-pill.filled .ci-track {'), 'background'),
   );
-  return SEGMENTS.flatMap((selector) => {
-    const color = declared(block(source, `${selector} {`), 'color');
-    if (!color) return [`${selector} sets no color`];
-    const r = ratio(resolve(color, theme), bg);
-    return r >= 4.5 ? [] : [`${selector} is ${r.toFixed(2)}:1`];
-  });
+  const onFill = r('var(--ci-ink-on-fill)');
+  const list: Pair[] = [];
+  for (const sel of FILLED) {
+    const ink = r(prop(source, sel, '--ci-ink'));
+    const fill = r(prop(source, sel, '--ci-fill'));
+    list.push([`${sel} word on the empty track`, ink, track]);
+    list.push([`${sel} word on its fill`, onFill, fill]);
+  }
+  for (const sel of PLAIN) {
+    list.push([
+      `${sel} plain pill`,
+      r(prop(source, sel, '--ci-ink')),
+      r(prop(source, sel, '--ci-bg')),
+    ]);
+  }
+  const count = r(declared(block(source, '.ci-count {'), 'color'));
+  list.push(['the count on the row', count, r('var(--surface)')]);
+  // A row's hover and focus tint (.row:hover, .row:focus-within).
+  list.push([
+    'the count on a hovered or focused row',
+    count,
+    r('var(--surface-sunken)'),
+  ]);
+
+  return list;
 }
 
-// The pill is a button and dims on hover with a brightness filter, which scales
-// the colours of the text and of its background alike. A filter takes the
-// ratio down a little, so the hovered pair is measured too (#2004).
+const below = (list: Pair[], min: number, scale = (c: string) => c) =>
+  list.flatMap(([label, fg, bg]) => {
+    const n = ratio(scale(fg), scale(bg));
+
+    return n >= min ? [] : [`${label} is ${n.toFixed(2)}:1`];
+  });
+
+describe('CI pill colours', () => {
+  for (const [name, theme] of themes) {
+    test(`every word reads at 4.5:1 on its track and on its fill in the ${name} theme`, () => {
+      expect(below(pairs(css, theme), 4.5)).toEqual([]);
+    });
+  }
+
+  test('Queued is blue, never --neutral (3.52:1 on white)', () => {
+    expect(prop(css, '.ci-pill.pending.queued', '--ci-ink')).toBe(
+      'var(--queued)',
+    );
+    expect(prop(css, '.ci-pill.pending.queued', '--ci-fill')).toBe(
+      'var(--queued)',
+    );
+  });
+
+  test('fails when the ink on the fill is made unreadable', () => {
+    const bad = new Map(light).set('--ci-ink-on-fill', '#000000');
+
+    expect(below(pairs(css, bad), 4.5).length).toBeGreaterThan(0);
+  });
+});
+
+// The track dims on hover with a brightness filter, which scales the word, the
+// fill and the track alike. A filter takes a ratio down a little, so the
+// hovered pairs are measured too (#2004).
 function hoverFactor(source: string): number {
-  const rule = declared(block(source, 'button.ci-pill:hover {'), 'filter');
+  const rule = declared(
+    block(source, 'button.ci-pill:hover .ci-track {'),
+    'filter',
+  );
   const factor = rule?.match(/^brightness\(([\d.]+)\)$/)?.[1];
   if (!factor) throw new Error(`the hover filter is not a brightness: ${rule}`);
 
@@ -147,84 +221,32 @@ function dim(hex: string, factor: number): string {
   return `#${parts.join('')}`;
 }
 
-function hoverFailures(source: string, theme: Map<string, string>): string[] {
-  const factor = hoverFactor(source);
-  const bg = dim(
-    resolve(
-      declared(block(source, '.ci-pill.segmented {'), 'background') ?? '',
-      theme,
-    ),
-    factor,
+// The count sits beside the track, outside the filter, and the No checks pill
+// is a badge, which opens nothing and so never dims.
+const hoverable = (list: Pair[]) =>
+  list.filter(
+    ([l]) => !l.startsWith('the count') && !l.startsWith('.ci-pill.none'),
   );
 
-  return SEGMENTS.flatMap((selector) => {
-    const color = declared(block(source, `${selector} {`), 'color') ?? '';
-    const r = ratio(dim(resolve(color, theme), factor), bg);
-
-    return r >= 4.5 ? [] : [`${selector} on hover is ${r.toFixed(2)}:1`];
-  });
-}
-
-describe('Segmented pill colours on hover', () => {
+describe('CI pill colours on hover', () => {
   for (const [name, theme] of themes) {
-    test(`every segment still reads at 4.5:1 while hovered in the ${name} theme`, () => {
-      expect(hoverFailures(css, theme)).toEqual([]);
+    test(`every word still reads at 4.5:1 while hovered in the ${name} theme`, () => {
+      const factor = hoverFactor(css);
+      const inTrack = hoverable(pairs(css, theme));
+
+      expect(below(inTrack, 4.5, (c) => dim(c, factor))).toEqual([]);
     });
   }
 
   test('fails when the hover dims the pill too far', () => {
     const bad = css.replace(
-      /(button\.ci-pill:hover \{[^}]*filter:)\s*[^;]+;/,
+      /(button\.ci-pill:hover \.ci-track \{[^}]*filter:)\s*[^;]+;/,
       '$1 brightness(0.5);',
     );
-    expect(hoverFailures(bad, light).length).toBeGreaterThan(0);
-  });
-});
+    const inTrack = hoverable(pairs(bad, light));
 
-// The Cancelled pill is not segmented: its words sit on the neutral pair of
-// .ci-pill.cancelled (#3395), not on the segmented pill's own background.
-describe('Cancelled pill colours', () => {
-  const cancelled = (source: string, theme: Map<string, string>) => {
-    const body = block(source, '.ci-pill.cancelled {');
-    const bg = resolve(declared(body, 'background') ?? '', theme);
-    const color = resolve(declared(body, 'color') ?? '', theme);
-
-    return ratio(color, bg);
-  };
-
-  for (const [name, theme] of themes) {
-    test(`the Cancelled pill's words read at 4.5:1 in the ${name} theme`, () => {
-      expect(cancelled(css, theme)).toBeGreaterThanOrEqual(4.5);
-    });
-  }
-
-  test('fails when the Cancelled colour is made unreadable', () => {
-    const bad = css.replace(
-      /(\.ci-pill\.cancelled \{[^}]*color:)\s*[^;]+;/,
-      '$1 #ffff00;',
-    );
-    expect(cancelled(bad, light)).toBeLessThan(4.5);
-  });
-});
-
-describe('Segmented pill colours', () => {
-  test('the pill draws its own background, never a state tint', () => {
-    expect(declared(block(css, '.ci-pill.segmented {'), 'background')).toBe(
-      'var(--surface-sunken)',
-    );
-  });
-
-  for (const [name, theme] of themes) {
-    test(`every segment reads at 4.5:1 on the pill in the ${name} theme`, () => {
-      expect(failures(css, theme)).toEqual([]);
-    });
-  }
-
-  test('fails when a segment colour is made unreadable', () => {
-    const bad = css.replace(
-      /(\.ci-seg-waiting \{[^}]*color:)\s*[^;]+;/,
-      '$1 #ffff00;',
-    );
-    expect(failures(bad, light)).toEqual(['.ci-seg-waiting is 1.00:1']);
+    expect(
+      below(inTrack, 4.5, (c) => dim(c, hoverFactor(bad))).length,
+    ).toBeGreaterThan(0);
   });
 });

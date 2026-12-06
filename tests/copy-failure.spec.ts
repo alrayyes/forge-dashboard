@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { viaActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -386,7 +387,7 @@ test.describe('Copy error details on a failed Rerun failed checks (#1323)', () =
         allowedActions: [{ action: 'merge' }, { action: 'rerun_checks' }],
       }),
     );
-    await row.getByRole('button', { name: /Open pipeline/ }).click();
+    await row.getByRole('button', PIPELINE).click();
     return page.getByRole('dialog', { name: 'Pipeline checks' });
   }
 

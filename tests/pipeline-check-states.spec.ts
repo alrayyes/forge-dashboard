@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { factsOf } from './check-facts';
 import { serveChecks } from './checks-feed-helper';
+import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -67,7 +68,7 @@ async function open(page: Page) {
   await page
     .locator('#pr-rows .row')
     .first()
-    .getByRole('button', { name: 'Open pipeline' })
+    .getByRole('button', PIPELINE)
     .click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await expect(dialog.locator('.pipeline-check')).toHaveCount(STATES.length);
@@ -261,7 +262,7 @@ test.describe('pipeline check states (#1473)', () => {
     await page
       .locator('#pr-rows .row')
       .first()
-      .getByRole('button', { name: 'Open pipeline' })
+      .getByRole('button', PIPELINE)
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const queued = dialog.locator('.pipeline-check', {

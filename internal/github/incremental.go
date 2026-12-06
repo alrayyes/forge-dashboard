@@ -65,6 +65,7 @@ query($cursor: String) {
         url
         isArchived
         isFork
+        visibility
         viewerPermission
         owner {
           login
@@ -378,7 +379,7 @@ func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]p
 // since the repo row is built from it on a skipped repo.
 func appRepoIdentity(r *ghsdk.Repository, probe probeNode) graphqlRepo {
 	repo := graphqlRepo{
-		Name: r.GetName(), URL: r.GetHTMLURL(), ViewerPermission: "WRITE",
+		Name: r.GetName(), URL: r.GetHTMLURL(), ViewerPermission: "WRITE", Visibility: r.GetVisibility(),
 		UsesCustomOpenGraphImage: probe.UsesCustomOpenGraphImage, OpenGraphImageURL: probe.OpenGraphImageURL,
 	}
 	repo.Owner.Login = r.GetOwner().GetLogin()
