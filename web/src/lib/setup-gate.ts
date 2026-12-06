@@ -15,7 +15,8 @@ function nonEmpty(v: unknown): boolean {
 //
 // Settings can connect a forge itself, so it keeps a person who is partway
 // through that: back from a failed or pending sign-in (`at.search`), or signed
-// in to GitHub with the app still to install.
+// in to GitHub with the app still to install, or on a server with no GitHub
+// App at all, where Settings is the only place to create one (#5988).
 //
 // This is a convenience, not a server rule: it runs in the browser after the
 // first paint, and a page opened directly still loads. The server only gates
@@ -34,7 +35,9 @@ export async function boardNeedsSetup(
     if (!res.ok) return false;
     const facts = readSetupFacts(await res.json());
     if (!facts || isLinked(facts)) return false;
-    if (onSettings && facts.github.authorized) return false;
+    if (onSettings && (facts.github.authorized || !facts.github.configured)) {
+      return false;
+    }
     const settings = await fetcher('/api/v1/settings', {
       headers: { Accept: 'application/json' },
     });

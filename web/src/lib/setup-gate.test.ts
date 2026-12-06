@@ -108,6 +108,23 @@ describe('boardNeedsSetup', () => {
     ).toBe(true);
   });
 
+  test('Settings with no GitHub App in effect opens, so the owner can create one (#5988)', async () => {
+    const noApp = {
+      ...unlinked,
+      github: { ...unlinked.github, configured: false },
+    };
+    expect(
+      await boardNeedsSetup(answering(noApp), {
+        pathname: '/settings.html',
+        search: '',
+      }),
+    ).toBe(false);
+    // Every other page still goes to setup, and so does Settings once an App is in effect.
+    expect(
+      await boardNeedsSetup(answering(noApp), { pathname: '/', search: '' }),
+    ).toBe(true);
+  });
+
   test('settings that cannot be read: no, an upgraded owner is not bounced', async () => {
     expect(await boardNeedsSetup(answering(unlinked, {}, false))).toBe(false);
   });

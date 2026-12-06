@@ -39,18 +39,12 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
 `RP_ORIGIN` (see [Before you start](#before-you-start)).
 
-You have to be able to open Settings first, and a new board won't let you. A
-signed-in board with nothing linked sends every page, Settings included, to the
-setup page (see [First-login setup](accounts.md#first-login-setup)), and that
-page can't create an App. Without `GITHUB_APP_CLIENT_ID` and
-`GITHUB_APP_CLIENT_SECRET` set on the server, its GitHub block only says that
-sign-in with GitHub is not set up. So on a new board, do one of these first:
-
-- Link Forgejo on the setup page, which needs no GitHub App, then open Settings.
-  Once a forge is linked, the board is no longer sent back to the setup page.
-- Skip this section and make the App yourself, from
-  [Create the App on GitHub](#create-the-app-on-github). Setting the server
-  variables turns on **Authorize with GitHub** on the setup page.
+A new board with nothing linked sends every page to the setup page (see
+[First-login setup](accounts.md#first-login-setup)), but Settings is left open
+while the server has no GitHub App of its own (no `GITHUB_APP_CLIENT_ID` and
+`GITHUB_APP_CLIENT_SECRET`). So you can open it straight after signing in, with
+nothing linked. Once an App is saved, the setup page offers **Authorize with
+GitHub**.
 
 A board that already has a saved token, a username or an installation is never
 sent to the setup page, so Settings opens for it.
