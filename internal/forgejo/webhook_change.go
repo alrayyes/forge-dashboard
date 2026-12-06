@@ -30,12 +30,20 @@ type webhookBody struct {
 	After       string    `json:"after"`
 	Release     *struct{} `json:"release"`
 	PullRequest *struct {
-		Number int   `json:"number"`
-		Merged *bool `json:"merged"`
+		Number    int       `json:"number"`
+		Merged    *bool     `json:"merged"`
+		Title     string    `json:"title"`
+		UpdatedAt time.Time `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number int `json:"number"`
+		Number    int       `json:"number"`
+		Title     string    `json:"title"`
+		UpdatedAt time.Time `json:"updated_at"`
 	} `json:"issue"`
+	// Changes names what an edit changed, and holds the old value of each.
+	Changes struct {
+		Title *struct{} `json:"title"`
+	} `json:"changes"`
 	// Comment and Review are the keys of a delivery about a comment or a
 	// review, which name the pull request or issue they are on.
 	Comment, Review json.RawMessage
@@ -101,8 +109,30 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
 	p.state(&f)
 	c.Facts = []dashboard.Fact{f}
+	if t, ok := p.titleFact(f); ok {
+		c.Facts = append(c.Facts, t)
+	}
 
 	return c, true
+}
+
+// titleFact is what an edit that changed the title of f's pull request or issue
+// states: the new title, and when the subject was updated.
+func (p *webhookBody) titleFact(f dashboard.Fact) (dashboard.Fact, bool) {
+	if p.Action != "edited" || p.Changes.Title == nil || p.Review != nil || p.Comment != nil {
+		return dashboard.Fact{}, false
+	}
+	f.Kind, f.Title = dashboard.FactIssueTitle, ""
+	var updated time.Time
+	switch {
+	case p.PullRequest != nil:
+		f.Kind, f.Title, updated = dashboard.FactPullRequestTitle, p.PullRequest.Title, p.PullRequest.UpdatedAt
+	case p.Issue != nil:
+		f.Title, updated = p.Issue.Title, p.Issue.UpdatedAt
+	}
+	f.At = updated.Unix()
+
+	return f, f.Title != "" && !updated.IsZero()
 }
 
 // pullRequestKind is what an action did to a pull request, empty for one nothing
