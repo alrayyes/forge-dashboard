@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.10.0](https://github.com/alrayyes/forge-dashboard/compare/v14.9.3...v14.10.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** compare a pull request's closed, merged or reopened delivery with the next read ([#6029](https://github.com/alrayyes/forge-dashboard/issues/6029)) ([8e89284](https://github.com/alrayyes/forge-dashboard/commit/8e892843920eeb11098556f492a48554257f9c5d))
+
+
+### Bug Fixes
+
+* **web:** word app_save_failed and apply_failed on the setup page ([#6024](https://github.com/alrayyes/forge-dashboard/issues/6024)) ([d44ee19](https://github.com/alrayyes/forge-dashboard/commit/d44ee194f479a77dcbbe052d7be4e18c2b3abe74)), closes [#5989](https://github.com/alrayyes/forge-dashboard/issues/5989)
+
 ## [14.9.3](https://github.com/alrayyes/forge-dashboard/compare/v14.9.2...v14.9.3) (2026-12-06)
 
 
