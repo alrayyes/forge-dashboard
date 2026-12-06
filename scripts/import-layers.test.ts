@@ -310,16 +310,42 @@ test('no file sits more than two folders below a feature folder', () => {
 });
 
 // A comment that names the plugin, or all of lint, switches the import rules
-// off for its file or its next line. Comments for any other rule are fine.
+// off for its file or its next line. Biome names the plugin's rule after its
+// file (lint/plugin/import-layers), so anything after lint/plugin/ counts: a
+// rename of the file must not open a gap. Comments for other rules are fine.
+const silencesPlugin =
+  /biome-ignore(?:-all|-start)?\s+(?:lint(?:\/plugin(?:\/[^\s:]*)?)?|plugin)(?=[\s:]|$)/;
+
 const suppressionsIn = (webSrc: string) =>
   (readdirSync(webSrc, { recursive: true }) as string[])
     .filter((f) => /\.(?:[cm]?[jt]sx?|svelte)$/.test(f))
     .filter((f) =>
-      /biome-ignore(?:-all|-start)?\s+(?:lint(?:\/plugin)?|plugin)(?![\w/-])/.test(
-        readFileSync(path.join(webSrc, f), 'utf8'),
-      ),
+      silencesPlugin.test(readFileSync(path.join(webSrc, f), 'utf8')),
     )
     .sort((a, b) => a.localeCompare(b));
+
+test.each([
+  '// biome-ignore lint: x',
+  '// biome-ignore lint/plugin: x',
+  '// biome-ignore lint/plugin/import-layers: x',
+  '// biome-ignore lint/plugin/renamed: x',
+  '// biome-ignore lint/plugin/: x',
+  '// biome-ignore plugin: x',
+  '// biome-ignore-all lint/plugin/import-layers: x',
+  '// biome-ignore-start lint/plugin/import-layers: x',
+  '// biome-ignore lint/plugin/import-layers',
+])('%s is a comment that silences the plugin', (comment) => {
+  expect(silencesPlugin.test(comment)).toBe(true);
+});
+
+test.each([
+  '// biome-ignore lint/suspicious/noExplicitAny: x',
+  '// biome-ignore lint/style/useConst: x',
+  '// biome-ignore lint/pluginish: x',
+  '// biome-ignore format: x',
+])('%s is left alone', (comment) => {
+  expect(silencesPlugin.test(comment)).toBe(false);
+});
 
 test('no file silences the import rules', () => {
   expect(suppressionsIn(path.join(root, 'web/src'))).toEqual([]);
