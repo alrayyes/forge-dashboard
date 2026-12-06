@@ -410,6 +410,13 @@ pre-push:
               - "scripts/forge-names-baseline.json"
             run: bun run lint:forges
 
+          - name: dashboard size
+            glob:
+              - "web/src/lib/Dashboard.svelte"
+              - "scripts/check-dashboard-size.ts"
+              - "scripts/dashboard-size-baseline.json"
+            run: bun run lint:dashboard-size
+
           # Biome excludes .svelte entirely (biome.json) -- this is that file
           # type's own check, same reasoning ci.yml's svelte-check job comment
           # gives.
