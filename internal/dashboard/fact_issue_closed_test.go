@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -175,5 +176,55 @@ func TestAggregator_Report_IssueClosed(t *testing.T) {
 		agg.Refresh(t.Context())
 
 		assert.Equal(t, []int{2}, boardIssueNumbers(agg.Get()))
+	})
+}
+
+func TestAggregator_Report_IssueClosedHold(t *testing.T) {
+	t.Parallel()
+
+	held := func(t *testing.T) (*dashboard.Aggregator, *issueSource) {
+		t.Helper()
+		src := &issueSource{}
+		src.list(1, 2)
+		agg := dashboard.NewAggregator([]dashboard.Source{src})
+		agg.Refresh(t.Context())
+		agg.Report(issueFact(dashboard.FactIssueClosed))
+
+		return agg, src
+	}
+
+	t.Run("keeps it off across reads that begin after the close and still list it", func(t *testing.T) {
+		t.Parallel()
+		agg, _ := held(t)
+		agg.Refresh(t.Context())
+
+		agg.Refresh(t.Context())
+
+		assert.Equal(t, []int{2}, boardIssueNumbers(agg.Get()))
+	})
+
+	t.Run("lets it back once the window has passed, though a read still lists it", func(t *testing.T) {
+		t.Parallel()
+		src := &issueSource{}
+		src.list(1, 2)
+		agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithSettleWindow(-time.Second))
+		agg.Refresh(t.Context())
+		agg.Report(issueFact(dashboard.FactIssueClosed))
+
+		agg.Refresh(t.Context())
+
+		assert.Equal(t, []int{1, 2}, boardIssueNumbers(agg.Get()))
+	})
+
+	t.Run("releases the hold when a later read no longer lists it", func(t *testing.T) {
+		t.Parallel()
+		agg, src := held(t)
+		src.list(2)
+		agg.Refresh(t.Context())
+
+		src.list(1, 2)
+		agg.Refresh(t.Context())
+
+		assert.Equal(t, []int{1, 2}, boardIssueNumbers(agg.Get()))
 	})
 }
