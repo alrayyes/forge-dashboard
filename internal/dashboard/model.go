@@ -793,6 +793,17 @@ func (e *ClientError) Unwrap() error {
 	return e.Err
 }
 
+// Visibility is who can see a repository on its forge. Matches
+// components.schemas.RepoStatus.visibility.
+type Visibility string
+
+// The visibilities a forge can state for a repository.
+const (
+	VisibilityPublic   Visibility = "public"
+	VisibilityPrivate  Visibility = "private"
+	VisibilityInternal Visibility = "internal"
+)
+
 // Repo names one tracked repository, independent of whether it currently
 // has any open pull request or issue — RepoCount alone can only answer
 // "how many," and some consumers (webhook-coverage reporting) need
@@ -813,6 +824,10 @@ type Repo struct {
 	// for a repository with none and never the owner's avatar. Always an
 	// https URL, passed through unchanged.
 	LogoURL string `json:"logoUrl,omitempty"`
+	// Visibility is who can see the repository, as the forge states it:
+	// GitHub's own visibility, or Forgejo's private and internal flags.
+	// Empty when the forge did not say, never a guessed public.
+	Visibility Visibility `json:"visibility,omitempty"`
 	// HasWebhook is a live signal from the Source itself — the forge's
 	// own webhook list, matched against this app's expected URL — not
 	// the settings.Store delivery table. False here doesn't mean "no
