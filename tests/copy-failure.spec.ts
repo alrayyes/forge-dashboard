@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
@@ -75,7 +76,7 @@ const refuse = (page: Page, endpoint: string, status: number, body: object) =>
     }),
   );
 
-const REFUSAL = { error: RAW, code: 'unknown' };
+const REFUSAL = actionError({ error: RAW, code: 'unknown' });
 
 // Every way to start an action that can fail, ending with the failure showing.
 const ACTIONS: {

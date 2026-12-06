@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -486,7 +487,9 @@ async function holdUpdates(page: Page, refuse = false) {
       return route.fulfill({
         status: 409,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 'unknown', message: 'Try again.' }),
+        body: JSON.stringify(
+          actionError({ code: 'unknown', message: 'Try again.' }),
+        ),
       });
     },
   );

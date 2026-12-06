@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import {
   actionsFooter,
   closeActionsDialog,
@@ -158,7 +159,7 @@ test.describe('a network failure line clears itself (#1206)', () => {
       route.fulfill({
         status: 502,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 'unknown', message: 'EOF' }),
+        body: JSON.stringify(actionError({ code: 'unknown', message: 'EOF' })),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -176,10 +177,12 @@ test.describe('a network failure line clears itself (#1206)', () => {
       route.fulfill({
         status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({
-          code: 'permission',
-          message: 'Missing permission',
-        }),
+        body: JSON.stringify(
+          actionError({
+            code: 'permission',
+            message: 'Missing permission',
+          }),
+        ),
       }),
     );
     await page.goto('/pull-requests.html');

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { actionError } from './action-error-helper';
 import {
   actionsFooter,
   openActionsDialog,
@@ -150,11 +151,11 @@ const drivers: Driver[] = [
     find: async (row) =>
       (await footerOf(row)).getByRole('button', { name: 'Update branch' }),
     retryOnLock: true,
-    specific: {
+    specific: actionError({
       code: 'conflict',
       message: "Can't update cleanly. Resolve the conflict on the forge.",
       locks: true,
-    },
+    }),
   },
   {
     name: 'Enable auto-merge',
@@ -167,12 +168,12 @@ const drivers: Driver[] = [
       ),
     find: async (row) =>
       (await footerOf(row)).getByRole('button', { name: 'Enable auto-merge' }),
-    specific: {
+    specific: actionError({
       code: 'auto_merge_not_allowed',
       message:
         "Auto-merge isn't allowed for this pull request. Turn it on in the repo's settings.",
       locks: true,
-    },
+    }),
   },
   {
     name: 'Dependabot: Rebase',
@@ -197,12 +198,12 @@ const drivers: Driver[] = [
       ),
     find: async (row) =>
       (await footerOf(row)).getByRole('button', { name: 'Renovate: Rebase' }),
-    specific: {
+    specific: actionError({
       code: 'label_missing',
       message:
         "The rebase label doesn't exist on this repo. Create it there first.",
       locks: true,
-    },
+    }),
   },
 ];
 
