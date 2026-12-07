@@ -20,7 +20,7 @@ async function loadedFaces(page: Page): Promise<string[]> {
 // for client-side navigation; those don't block. Only the login page is
 // checked: every page shares the one layout, so the others inline the same
 // sheets, but nothing here asserts it.
-test.describe('render-blocking stylesheets (#1069)', () => {
+test.describe('render-blocking stylesheets (#1069)', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ context }) => {
     await context.clearCookies();
   });

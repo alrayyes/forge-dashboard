@@ -228,7 +228,7 @@ type Check struct {
 	WorkflowID int64  `json:"-"`
 	Event      string `json:"-"`
 	// FailedStep names the step of a failed job that broke, and Excerpt is
-	// the tail of its log as plain text, capped in length (#697). Both are
+	// part of its log around the failure as plain text, capped in length (#697). Both are
 	// empty when the forge can't provide them (permission, expired logs, a
 	// check that is not a job); nothing is invented. On Forgejo the failed
 	// step is never set, and the excerpt costs one log read per failed job.

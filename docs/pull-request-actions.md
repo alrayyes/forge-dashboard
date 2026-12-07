@@ -1197,20 +1197,23 @@ with the `already_requested` code and the page shows the command as requested,
 not as a failure. Both commands come back once the bot has acted or the request
 has expired.
 
-A Dependabot or Renovate pull request gets no Update branch button: each
-has its own `Rebase` action instead (below). A pull request counts as
-Renovate's when its author is GitHub's Renovate App (`renovate`,
-`renovate[bot]`), is an account named `renovatebot`, or when its head branch
-starts with `renovate/`, Renovate's default prefix, whoever the author is. A
-Forgejo or GitLab instance can name its Renovate account anything, so if
-neither default catches it, list it in Settings under `Renovate logins`
-(`renovateAuthors` in the API). Until you do, that account's pull requests
-look like a person's. A release-please pull request
-does get one, because release-please has no `rebase` command. It only
-regenerates its pull request when the release notes change. A release
-pull request can therefore fall behind with nothing else to catch it up. When
-release-please does regenerate it, it force-pushes the branch, so the
-merge commit Update branch adds is overwritten rather than conflicting.
+A Dependabot or Renovate pull request gets no Update branch button: each has
+its own `Rebase` action instead (below). A pull request counts as Renovate's
+when its author is GitHub's Renovate App (`renovate`, `renovate[bot]`), is an
+account named `renovatebot`, or when its head branch starts with `renovate/`,
+Renovate's default prefix, whoever the author is. A Forgejo or GitLab instance
+can name its Renovate account anything, so if neither default catches it, save
+its login as `renovateAuthors` with `PUT /api/v1/settings`. The Settings page
+has no field for it, and saving that page keeps the list. The request replaces
+most other settings, so send your current `githubUsername`, `forgejoUrl`,
+`forgejoUsername`, `renovateRebaseLabel`, `hideDependencyDashboard` and
+`ignoredTitles` along with it. Until you do, that account's pull requests look
+like a person's. A release-please pull request does get one, because
+release-please has no `rebase` command. It only regenerates its pull request
+when the release notes change. A release pull request can therefore fall
+behind with nothing else to catch it up. When release-please does regenerate
+it, it force-pushes the branch, so the merge commit Update branch adds is
+overwritten rather than conflicting.
 
 A Dependabot-authored pull request on GitHub instead gets its own pair of
 buttons — `Dependabot: Rebase` and `Dependabot: Recreate` — that trigger
@@ -1552,11 +1555,15 @@ the dialog, except on a screen under 480px tall (a phone on its side, text at
 400%), where the dialog scrolls as one.
 
 On GitHub, each failed Actions job also carries how long it ran, the step that
-failed and an excerpt: the last lines of its log as plain text, with
-timestamps and colour codes removed, capped at 2,000 characters. Those cost up
-to three extra requests per failed job (at most five jobs), made only when the
-panel opens. A check that isn't an Actions job, or a log the token can't read
-or that has expired, shows without them, and keeps its link.
+failed and an excerpt: up to 20 lines of its log as plain text, with
+timestamps and colour codes removed, capped at 2,000 characters. The lines lead
+up to the runner's last error before clean-up, or its last one anywhere if only
+the clean-up failed, with the rest of a multi-line error after it. A log with no
+error line ends where the clean-up starts. Only the last
+64 KB of a log is read, so an error further back than that is missed. Those
+cost up to three extra requests per failed job (at most five jobs), made only
+when the panel opens. A check that isn't an Actions job, or a log the token
+can't read or that has expired, shows without them, and keeps its link.
 
 On Forgejo, a failed job carries the same kind of excerpt, but no failed step.
 A finished job's start and finish come from its steps, which the list reads one
