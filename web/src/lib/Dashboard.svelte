@@ -1437,8 +1437,8 @@
 
     // The chip for an armed auto-merge: one short word, so the pills beside it
     // never shrink; the details dialog has the rest. The button that turns it
-    // off is not in it (#4971). null when there is nothing to say, or the row
-    // is settled.
+    // off is not in it (#4971). null when there is nothing to say, and for a
+    // plain wait, which the pressed toggle says (#5886).
     function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
       const chip = armedChipOf(pr);
       if (!pr.autoMerge || !chip) return null;
@@ -1511,7 +1511,7 @@
       };
     }
 
-    // The armed chip's whole wording, in the details dialog (#4971). The Merge
+    // The armed state's whole wording, in the details dialog (#4971). The Merge
     // block's reason is left out when the status under it already says it.
     function autoMergeDetails(
       item: PullRequestItem,

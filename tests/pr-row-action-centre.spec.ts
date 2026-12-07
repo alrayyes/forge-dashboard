@@ -902,8 +902,9 @@ for (const state of ['stopped', 'waiting']) {
   });
 }
 
-// #4971: the armed chip draws one short word, so a pill beside it never
-// shrinks, and the rest of what it had to say is in the details dialog.
+// #4971: an armed chip draws one short word, so a pill beside it never
+// shrinks, and the rest of what it had to say is in the details dialog. A plain
+// wait draws no chip at all (#5886).
 const GREEN = {
   ci: 'success',
   checks: { passed: 13, running: 0, waiting: 0, failed: 0 },
@@ -966,7 +967,7 @@ const SAYS = [
 ];
 
 for (const state of SAYS) {
-  test(`${state.name}: the row says "${state.word}" and the dialog says why`, async ({
+  test(`${state.name}: the dialog says why, with the row's part short`, async ({
     page,
   }) => {
     await open(page, 1280, [pr(7, state.pr)]);

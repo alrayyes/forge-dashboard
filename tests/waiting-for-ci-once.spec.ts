@@ -9,15 +9,17 @@ import { test } from './server-fixture';
 
 // The wait for CI is said once on a row, in the same place whether or not
 // auto-merge is armed, and only while the CI pill says the checks are still
-// running. The status line, the locked Merge and the armed chip all read the
+// running. The status line, the locked Merge and the armed wait all read the
 // snapshot while the pill can read the live jobs, so a row could say both
 // "Passed" and "Waiting for CI".
 // https://github.com/alrayyes/forge-dashboard/issues/4408
 //
 // Merge's slot carries the wait as one line of text, not a locked button
-// (#4528); an armed row's chip is that one place.
+// (#4528). A wait on CI draws no chip (#5886): the CI pill says it, and an
+// armed row's pressed toggle describes the wait. The exception is the armed
+// chip that doubles as Update branch.
 //
-// The edges (#4435): the armed chip follows the pill whatever the status says,
+// The edges (#4435): the armed wait follows the pill whatever the status says,
 // a stale armed row keeps a way to disarm, and every case says why Merge is
 // locked: live Running keeps the wait, `checking` is no wait on CI.
 
@@ -53,7 +55,7 @@ const ARMED = {
 
 const PLAIN = pr(1, 'Plain');
 const ARMED_PR = pr(2, 'Armed', ARMED);
-// The armed chip's code says CI, but the status is another wait.
+// The armed wait's code says CI, but the status is another wait.
 const ARMED_DRAFT = pr(4, 'Armed draft', {
   ...ARMED,
   draft: true,
@@ -370,9 +372,10 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-// The stale-CI rule hides the armed chip only for a snapshot that read CI as
-// pending (#4482). The other waits are not about CI, and a run that already
-// ended is what the chip names, so a Passed pill never hides them.
+// The stale-CI rule swaps the armed wait's words for refresh words only for a
+// snapshot that read CI as pending (#4482). The other waits are not about CI,
+// and a run that already ended is what the wait names, so a Passed pill leaves
+// them on the toggle's description. None of them draws a chip (#5886).
 test.describe('the stale-CI rule hides only a pending CI wait', () => {
   const armedWith = (title: string, code: string, over = {}) =>
     pr(10, title, {

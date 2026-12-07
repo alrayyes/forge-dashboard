@@ -5,7 +5,8 @@
 // A row that only waits on the forge (checking for conflicts, say) gets
 // mergeWaitChip(), the same chip, with its button in the action column (#4663,
 // #5064). A plain armed wait and a wait on CI draw none: the toggle and the CI
-// pill say those (#5886).
+// pill say those (#5886). The exception is an armed wait on CI where the chip
+// doubles as Update branch (#4942).
 //
 // All of the wording lives here, so the states read alike: an icon, a bold
 // label of at most three words, a lighter second line naming the actor or the

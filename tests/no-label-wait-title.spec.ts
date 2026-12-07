@@ -11,7 +11,8 @@ import { test } from './server-fixture';
 // drawn on one line at 1280px, and the status track took the whole row: the
 // title track was 0px wide. The fixture is the one from label-chip-one-line
 // with its labels dropped. The same row with an unarmed chip (Auto-merge
-// button) left the title 70px, so both stack the chip on a line of its own.
+// button) left the title 70px, so both stacked the chip on a line of its own.
+// Neither row draws that chip now (#5886); the title is still measured.
 // A row with labels already did, and is pinned here so it stays so.
 
 function makePR(number: number, overrides: Record<string, unknown> = {}) {

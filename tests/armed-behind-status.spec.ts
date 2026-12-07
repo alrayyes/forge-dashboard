@@ -8,11 +8,12 @@ import { test } from './server-fixture';
 
 // #3428: an armed pull request that is behind says whether being behind is
 // what holds it. Where the repo requires up-to-date branches the forge waits
-// for someone to update the branch, so the chip says so and Update branch is
-// offered. Where it doesn't, being behind is noise and the real hold (here a
-// cancelled run) is named. The server sends the facts and the status code;
-// the wording is checked in web/src/lib/wait-chip.test.ts and the rule in the
-// Go tests.
+// for someone to update the branch, so the toggle's description says so and
+// Update branch is offered in the pop-up. Where it doesn't, being behind is
+// noise and the real hold (here a cancelled run) is named. The row has a chip
+// only where it waits on CI and the chip doubles as Update branch (#5886).
+// The server sends the facts and the status code; the wording is checked in
+// web/src/lib/wait-chip.test.ts and the rule in the Go tests.
 
 type MockPR = Record<string, unknown>;
 

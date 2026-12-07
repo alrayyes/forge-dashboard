@@ -290,9 +290,9 @@ test.describe('reaching the swap without a mouse (#4942, #4531)', () => {
   });
 });
 
-// The swap is only for a wait on CI (#4942). Any other armed chip is no
-// button and has no chip: the toggle's description has the wait, and Update
-// branch is in the dialog.
+// The swap is only for a wait on CI (#4942). Any other armed wait draws no
+// chip: the toggle's description has the wait, and Update branch is in the
+// dialog.
 for (const [code, label] of [
   ['stacked', 'Waiting for parent'],
   ['review_required', 'Waiting for'],

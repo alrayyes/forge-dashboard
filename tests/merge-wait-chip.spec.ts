@@ -4,10 +4,10 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// A pull request that only waits (CI running, or Forgejo checking for
-// conflicts) shows the same one-line chip an armed auto-merge does: "Waiting
-// for CI", with the Auto-merge toggle as the row's action, off, or pressed once it
-// is armed. The extra words are the chip's tooltip, on hover and on keyboard
+// A pull request that only waits on the forge (checking for conflicts, say)
+// shows a one-line chip, with the Auto-merge toggle as the row's action, off,
+// or pressed once it is armed. A wait on CI draws no chip: the CI pill says it
+// (#5886). The extra words are the chip's tooltip, on hover and on keyboard
 // focus, and its accessible description. No locked Merge, no dashed
 // placeholder, and no row taller than a normal one. The Merge button takes
 // the slot back when the forge allows the merge, announced only to a person

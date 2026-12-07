@@ -125,7 +125,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     });
   });
 
-  test('an armed pull request says in words that Forge Dashboard does the merging, and why it waits', async ({
+  test('an armed pull request draws no chip, and its toggle says why it waits', async ({
     page,
   }) => {
     await mockDashboard(
