@@ -33,6 +33,8 @@ type Follow = {
   // The stream opened again after being down: read the page once, for what
   // changed in the gap.
   onUp: () => void;
+  // The stream errored or gave up (true), or opened (false) (#6135).
+  onStream?: (down: boolean) => void;
   schedule?: (fn: () => void, ms: number) => () => void;
 };
 
@@ -60,6 +62,7 @@ export function followMainBranchPage({
   onPage,
   onDown,
   onUp,
+  onStream,
   schedule = scheduleTimeout,
 }: Follow): () => void {
   let source: StreamSource | null = null;
@@ -81,6 +84,7 @@ export function followMainBranchPage({
     }, CONNECT_MS);
     next.onopen = () => {
       cancelWatchdog();
+      onStream?.(false);
       retryMs = RETRY_MIN_MS;
       failures = 0;
       if (wasDown) onUp();
@@ -101,6 +105,7 @@ export function followMainBranchPage({
       // Not closed means the browser is retrying on its own. It reopens the
       // same stream, so the gap still needs a catch-up read on open.
       if (next.readyState !== CLOSED) {
+        onStream?.(true);
         wasDown = true;
         return;
       }
@@ -112,6 +117,7 @@ export function followMainBranchPage({
   function fail(from: StreamSource) {
     if (from !== source || stopped) return;
     wasDown = true;
+    onStream?.(true);
     failures++;
     onDown();
     if (failures >= FAILURE_LIMIT) return;

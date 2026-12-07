@@ -182,3 +182,29 @@ describe('followMainBranchPage', () => {
     expect(h.down()).toBe(5);
   });
 });
+
+// #6135
+describe('followMainBranchPage, whether the stream is down', () => {
+  test('says so on each error and open, retried by the browser or not', () => {
+    const downs: boolean[] = [];
+    const sources: FakeSource[] = [];
+    const stop = followMainBranchPage({
+      open: () => {
+        const source = new FakeSource();
+        sources.push(source);
+        return source;
+      },
+      onPage: () => {},
+      onDown: () => {},
+      onUp: () => {},
+      onStream: (down) => downs.push(down),
+      schedule: () => () => {},
+    });
+    sources[0].onopen?.();
+    sources[0].onerror?.();
+    sources[0].onopen?.();
+    sources[0].fail();
+    expect(downs).toEqual([false, true, false, true]);
+    stop();
+  });
+});

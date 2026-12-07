@@ -23,7 +23,8 @@ when the list redraws. When rows land, one polite line tells a screen reader
 what changed ("List updated: 1 added, 2 removed"). One live control leads the
 right-hand controls in the header of every list card (Pull requests, Bots,
 Issues, Releases and Main branches): a status dot reading "Live", "Paused",
-"Slow to answer" or "Starting up", "updated 12 seconds ago", **Pause**
+"Slow to answer", "Starting up" or "Not updating", "updated 12 seconds ago",
+**Pause**
 (**Resume** while paused) and a refresh button. Pause is your own control: it
 stops every automatic update until you resume, which applies what waited
 (Refresh now still works). The time is the snapshot's own: it holds still while
@@ -33,7 +34,12 @@ none is slow to answer. It doesn't promise that every
 row is fresh, because a held server error, an unreachable forge's last rows and
 a spent rate limit can all leave older rows under "Live". While a forge has a
 cause, the control reads "Slow to answer" or "Starting up" (starting up wins
-when both apply) with an amber dot. "Paused" wins over both. On Pull requests,
+when both apply) with an amber dot. It reads "Not updating", also with an amber
+dot, when the server hasn't answered for twice `readIntervalSeconds` or the
+live stream has been down for longer than one (never less than 30 seconds). It
+goes back by itself when updates arrive, and a screen reader hears each change
+once. Main branches has no poll, so only the stream rule applies there. "Paused"
+wins over all of these, and "Not updating" over the forge states. On Pull requests,
 Bots, Issues and Releases that forge's chip says the same and a screen reader
 hears it. The Main branches page has no forge health chips, so only the control
 shows it there, and one polite line tells a screen reader which forge is "slow

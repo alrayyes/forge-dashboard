@@ -4,6 +4,7 @@
   // page owns what pausing and refreshing do; this draws them. The ids stay
   // because the dashboard wires the two buttons itself.
   import { onMount } from "svelte";
+  import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
   import {
     isHeld,
     liveStatus,
@@ -19,6 +20,7 @@
     onrefresh,
     refreshing = false,
     forges = [],
+    freshness = FRESH,
   }: {
     paused: boolean;
     updatedAt: string | null;
@@ -29,6 +31,9 @@
     refreshing?: boolean;
     // The forges' health: a cause on any of them means the rows aren't live.
     forges?: CausedForges;
+    // When the page last heard from the server, and since when the stream has
+    // been down (#6135).
+    freshness?: Freshness;
   } = $props();
 
   let now = $state(Date.now());
@@ -39,8 +44,18 @@
 
   const updated = $derived(updatedText(updatedAt, now));
   const pause = $derived(pauseLabel(paused));
-  const status = $derived(liveStatus(paused, forges));
-  const held = $derived(isHeld(paused, forges));
+  const stale = $derived(isNotUpdating(freshness, now));
+  const status = $derived(liveStatus(paused, forges, stale));
+  const held = $derived(isHeld(paused, forges, stale));
+
+  // Said once on each change, and not at all on a page that never stopped.
+  let announced = $state("");
+  let wasStale = false;
+  $effect(() => {
+    if (stale === wasStale) return;
+    wasStale = stale;
+    announced = stale ? "Not updating" : "Updates resumed";
+  });
 </script>
 
 <div
@@ -90,3 +105,7 @@
     </svg>
   </button>
 </div>
+<!-- Always mounted, so it is empty before it speaks (WCAG 4.1.3). -->
+<span class="sr-only" data-testid="live-stale-status" role="status">
+  {announced}
+</span>
