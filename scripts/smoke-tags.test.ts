@@ -1,40 +1,48 @@
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { smokeTagged } from './smoke-tags';
+import { specTests } from './smoke-tags';
 
-// `./tests/run-local.sh --grep @smoke` is the quick check of a build. The set
-// is three journeys on purpose: widening it makes the quick check slow, so a
-// new tag has to change this list in the same commit.
-const tests = path.resolve(import.meta.dir, '../tests');
+// @smoke is the real-stack set: the specs that mock nothing, so a pass means
+// the page and the real server agree, plus three core journeys from specs that
+// also mock.
+const testsDir = path.join(import.meta.dir, '..', 'tests');
+const mocks = /\.(route|routeFromHAR|routeWebSocket)\(/;
 
-test('a tag in an array is found', () => {
+const coreJourneys = [
+  'auth-single-user.spec.ts: an unauthenticated visitor is redirected to the login page',
+  'auth-single-user.spec.ts: log out, then log back in with the same passkey',
+  'dashboard.spec.ts: renders the board and answers real data from /api/v1/dashboard',
+];
+
+test('reads a tag on a test or on a describe around it', () => {
   expect(
-    smokeTagged(`test('a', { tag: ['@smoke', '@x'] }, async () => {});`),
-  ).toEqual(['a']);
-});
-
-test('a tag on a describe is found', () => {
-  expect(
-    smokeTagged(`test.describe('group', { tag: '@smoke' }, () => {});`),
-  ).toEqual(['group']);
-});
-
-test('a test without the tag is not found', () => {
-  expect(smokeTagged(`test('a', { tag: '@slow' }, async () => {});`)).toEqual(
-    [],
-  );
-});
-
-test('exactly the three core journeys carry @smoke', () => {
-  const found: string[] = [];
-  for (const file of readdirSync(tests).filter((f) => f.endsWith('.spec.ts'))) {
-    const source = readFileSync(path.join(tests, file), 'utf8');
-    for (const title of smokeTagged(source)) found.push(`${file}: ${title}`);
-  }
-  expect(found.sort((a, b) => a.localeCompare(b))).toEqual([
-    'auth-single-user.spec.ts: an unauthenticated visitor is redirected to the login page',
-    'auth-single-user.spec.ts: log out, then log back in with the same passkey',
-    'dashboard.spec.ts: renders the board and answers real data from /api/v1/dashboard',
+    specTests(`
+      test('a', { tag: ['@smoke', '@x'] }, async () => {});
+      test.describe('g', { tag: '@smoke' }, () => {
+        for (const n of [1]) test(\`b \${n}\`, async () => {});
+      });
+      test('c', { tag: '@slow' }, async () => { test.skip(true, 'why'); });
+    `),
+  ).toEqual([
+    { title: 'a', smoke: true },
+    { title: 'b ${n}', smoke: true },
+    { title: 'c', smoke: false },
   ]);
+});
+
+test('@smoke is every test of an unmocked spec plus the core journeys', () => {
+  const untagged: string[] = [];
+  const others: string[] = [];
+  for (const file of readdirSync(testsDir).sort()) {
+    if (!file.endsWith('.spec.ts')) continue;
+    const source = readFileSync(path.join(testsDir, file), 'utf8');
+    const unmocked = !mocks.test(source);
+    for (const { title, smoke } of specTests(source)) {
+      if (unmocked && !smoke) untagged.push(`${file}: ${title}`);
+      if (!unmocked && smoke) others.push(`${file}: ${title}`);
+    }
+  }
+  expect(untagged).toEqual([]);
+  expect(others).toEqual(coreJourneys);
 });

@@ -28,9 +28,9 @@ function inside(inner: Box, outer: Box, pad = 0) {
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of WIDTHS) {
     for (const text of TEXT) {
-      test(`the buttons in Settings fields sit inside them at ${width}px, ${text}% text, ${scheme}`, async ({
-        page,
-      }) => {
+      test(`the buttons in Settings fields sit inside them at ${width}px, ${text}% text, ${scheme}`, {
+        tag: '@smoke',
+      }, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: 900 });
         let checked = 0;
