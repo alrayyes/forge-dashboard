@@ -126,6 +126,8 @@ type checkLedger struct {
 	// reads that said what a fact said and the ones that described the same
 	// attempt differently. They are what trust rests on.
 	agreed, differed map[Forge]int
+	// tally also takes each count, to be read back.
+	tally *factTally
 }
 
 // trustedAgreements is how many agreeing comparisons a forge's check facts
@@ -225,6 +227,7 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 			})
 			if same {
 				l.count(&l.differed, forge)
+				l.tally.add(comparisonKey{forge, FactCheck}, field, true)
 			}
 		case says(f, c):
 			l.agree(key, forge)
@@ -278,6 +281,7 @@ func (l *checkLedger) agree(key checkFactKey, forge Forge) {
 	stored.agreed = true
 	l.held[key] = stored
 	l.count(&l.agreed, forge)
+	l.tally.add(comparisonKey{forge, FactCheck}, "", false)
 }
 
 // count adds one to forge's tally in m. The caller holds l.mu.
