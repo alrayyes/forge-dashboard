@@ -203,6 +203,7 @@ The endpoint offers these tools:
 | `list_queued_actions`          | Actions waiting on a rate-limited forge, and the recently done.            |
 | `get_version`                  | The running server's release tag.                                          |
 | `get_forge_api_stats`          | The forge request counters and budgets.                                    |
+| `get_webhook_fact_stats`       | How often reads agreed and differed with webhook deliveries.               |
 | `get_settings`                 | Your settings. The webhook token and secret stay out.                      |
 | `set_pull_request_auto_update` | Turns automatic branch update on or off for one pull request.              |
 

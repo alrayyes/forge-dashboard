@@ -397,6 +397,7 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 		for _, key := range comparisonKeys(c) {
 			a.comparisons.count(key, c)
 		}
+		a.tally.add(comparisonKeys(c)[0], comparedField(c), c.Differs)
 		if c.Differs {
 			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read)

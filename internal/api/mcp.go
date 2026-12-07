@@ -165,6 +165,16 @@ func addStoreTools(server *mcp.Server, deps Deps) {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_webhook_fact_stats",
+		Description: "Report how often reads of the forges agreed and differed with what " +
+			"webhook deliveries said, since the server started, by forge and kind of fact, " +
+			"with the fields that differed. A kind never compared has no row. Read-only, " +
+			"served from memory, and it costs no forge budget.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboard.FactReport, error) {
+		return nil, deps.Service.FactReport(), nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_version",
 		Description: "Report the version of the running forge-dashboard server: the " +
 			"release tag its binary was built from (\"dev\" for a build outside the " +

@@ -4894,6 +4894,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/stats/webhook-facts:
+    get:
+      operationId: getWebhookFactStats
+      summary: How often reads agreed and differed with webhook facts
+      description: |
+        What a webhook delivery says is compared with a later read of the
+        forge before anything is shown from it. This reports those
+        comparisons since `since`, which is when the server last started: for
+        each forge and `kind` of fact, how many agreed, how many differed and
+        which fields differed. A forge and kind never compared has no row,
+        which is not agreement.
+
+        A check fact is counted as agreeing once however many reads meet it,
+        and counts as differing only against a read of the same run attempt,
+        once for each such read. A comment on an issue is `issueComment`,
+        apart from `comment` on a pull request. Saving settings keeps the
+        counts. They live in memory, and reading them calls no forge.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The comparisons since the server started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookFactStats"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/webhooks/github/{webhookToken}:
     post:
       operationId: receiveGitHubWebhook
@@ -8172,6 +8205,69 @@ components:
           items:
             type: string
           description: Titles of the open incidents on those components.
+
+    WebhookFactStats:
+      type: object
+      required: [since, comparisons]
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: When counting began, which is when the server last started.
+        comparisons:
+          type: array
+          description: >-
+            One row per forge and kind that has been compared, ordered by forge
+            and kind.
+          items:
+            $ref: "#/components/schemas/WebhookFactComparison"
+
+    WebhookFactComparison:
+      type: object
+      required: [forge, kind, agreed, differed, differedFields]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        kind:
+          type: string
+          maxLength: 32
+          description: >-
+            The kind of fact. Open-ended, so a new kind is not a breaking
+            change; today `check`, `push`, `review`, `comment`, `issueComment`,
+            `release`, `releaseRemoved`, `advisory`, `branchRule`,
+            `visibility`, `pullRequestClosed`, `pullRequestMerged`,
+            `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`,
+            `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
+        agreed:
+          type: integer
+          minimum: 0
+          description: Comparisons where the read said what the fact said.
+        differed:
+          type: integer
+          minimum: 0
+          description: Comparisons where it did not.
+        differedFields:
+          type: array
+          description: >-
+            The fields that differed, ordered by name. Empty when none did.
+          items:
+            $ref: "#/components/schemas/WebhookFactFieldDifference"
+
+    WebhookFactFieldDifference:
+      type: object
+      required: [field, differed]
+      properties:
+        field:
+          type: string
+          maxLength: 32
+          description: >-
+            What was compared. Open-ended; today `commit`, `release`,
+            `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`,
+            `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`.
+        differed:
+          type: integer
+          minimum: 1
+          description: How many comparisons of it differed.
 
     ForgeApiStats:
       type: object
