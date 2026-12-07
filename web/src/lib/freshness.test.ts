@@ -33,4 +33,14 @@ describe('isNotUpdating', () => {
     expect(isNotUpdating(heard(FRESH, 0, 2), 60_001)).toBe(true);
     expect(isNotUpdating(heard(FRESH, 0, 120), 60_001)).toBe(false);
   });
+
+  // A hidden tab's timers run about once a minute, so the gap between polls
+  // says nothing until the tab has been in view again.
+  test('counts the silence from when the tab came back into view', () => {
+    const f = heard(FRESH, 0);
+    expect(isNotUpdating(f, 300_000, 300_000)).toBe(false);
+    expect(isNotUpdating(f, 360_001, 300_000)).toBe(true);
+    // A stream that is down was down all along.
+    expect(isNotUpdating(streamDown(f, 0), 300_000, 300_000)).toBe(true);
+  });
 });

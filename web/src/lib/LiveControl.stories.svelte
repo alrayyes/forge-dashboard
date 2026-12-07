@@ -63,7 +63,9 @@
     );
     // Status, time, Pause, refresh: in that order.
     await expect(
-      [...live.children].map((c) => c.getAttribute("class")?.split(" ")[0]),
+      [...live.querySelectorAll(".live-status, .live-updated, button")].map(
+        (c) => c.getAttribute("class")?.split(" ")[0],
+      ),
     ).toEqual(["live-status", "live-updated", "live-pause", "live-refresh"]);
 
     const pause = within(live).getByRole("button", {
@@ -280,6 +282,27 @@
     {onrefresh}
   />
 </Story>
+
+<!-- Paused wins on screen, so the line says nothing the control does not
+     show. -->
+<Story
+  name="Paused while nothing arrives"
+  args={{
+    paused: true,
+    updatedAt: ago(300),
+    freshness: { heardAt: Date.now() - 300_000, downSince: null },
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("Paused");
+    await expect(within(canvasElement).getByRole("status").textContent).toBe(
+      "",
+    );
+  }}
+/>
 
 <!-- No accessibility violations in either theme, live and paused. -->
 <Story

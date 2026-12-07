@@ -39,10 +39,13 @@ export const streamUp = (f: Freshness): Freshness => ({
 export function isNotUpdating(
   { heardAt, downSince, intervalSeconds }: Freshness,
   now: number,
+  // When the tab was last out of view. A hidden tab's timers run about once a
+  // minute, so the quiet up to then says nothing.
+  seenSince = 0,
 ): boolean {
   const interval = Math.max(intervalSeconds ?? 0, MIN_INTERVAL_SECONDS) * 1000;
   return (
-    (heardAt !== null && now - heardAt > 2 * interval) ||
+    (heardAt !== null && now - Math.max(heardAt, seenSince) > 2 * interval) ||
     (downSince !== null && now - downSince > interval)
   );
 }

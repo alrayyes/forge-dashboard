@@ -37,14 +37,29 @@
   } = $props();
 
   let now = $state(Date.now());
+  // The clock stands still while the tab is hidden, so what the control says
+  // can't flap on throttled timers (#6135). Coming back, a page that was
+  // updating gets the full wait again.
+  let seenSince = $state(0);
   onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (!document.hidden) now = Date.now();
+    }, 1000);
+    const returned = () => {
+      if (document.hidden) return;
+      now = Date.now();
+      if (!stale) seenSince = now;
+    };
+    document.addEventListener("visibilitychange", returned);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", returned);
+    };
   });
 
   const updated = $derived(updatedText(updatedAt, now));
   const pause = $derived(pauseLabel(paused));
-  const stale = $derived(isNotUpdating(freshness, now));
+  const stale = $derived(isNotUpdating(freshness, now, seenSince));
   const status = $derived(liveStatus(paused, forges, stale));
   const held = $derived(isHeld(paused, forges, stale));
 
@@ -52,6 +67,12 @@
   let announced = $state("");
   let wasStale = false;
   $effect(() => {
+    // The control says "Paused" then, so the line says nothing else.
+    if (paused) {
+      wasStale = false;
+      announced = "";
+      return;
+    }
     if (stale === wasStale) return;
     wasStale = stale;
     announced = stale ? "Not updating" : "Updates resumed";
@@ -65,10 +86,12 @@
   role="group"
   aria-label="Live updates"
 >
-  <span class="live-status">
-    <span class="live-dot" aria-hidden="true"></span>{status}
+  <span class="live-text">
+    <span class="live-status">
+      <span class="live-dot" aria-hidden="true"></span>{status}
+    </span>
+    {#if updated}<span class="live-updated">{updated}</span>{/if}
   </span>
-  {#if updated}<span class="live-updated">{updated}</span>{/if}
   <button
     type="button"
     class="live-pause"

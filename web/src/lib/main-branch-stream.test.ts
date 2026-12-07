@@ -169,16 +169,21 @@ describe('followMainBranchPage', () => {
     expect(watchdog?.live).toBe(false);
   });
 
-  test('gives up after five streams in a row fail to open', () => {
+  // #6135: this page has no poll to start the stream again, so giving up would
+  // leave it behind for good.
+  test('keeps trying, no further apart than 30 seconds', () => {
     const h = harness();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       h.sources[i].fail();
       h.retries()
         .findLast((t) => t.live)
         ?.fn();
     }
-    expect(h.sources).toHaveLength(5);
-    expect(h.retries().some((t) => t.live)).toBe(false);
+    expect(h.sources).toHaveLength(9);
+    expect(h.retries().map((t) => t.ms)).toEqual([
+      2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000,
+    ]);
+    // The fallback read stops after five.
     expect(h.down()).toBe(5);
   });
 });
