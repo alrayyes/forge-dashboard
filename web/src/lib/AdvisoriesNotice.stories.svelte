@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
   import AdvisoriesNotice from "./AdvisoriesNotice.svelte";
   import { teachShippedForges } from "./forges-fixture";
