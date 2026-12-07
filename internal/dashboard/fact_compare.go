@@ -399,6 +399,10 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 // request. The time of a review says nothing of a verdict.
 const factReviewVerdict FactKind = "reviewVerdict"
 
+// factReviewThread counts the review threads compared with a pull request's
+// open ones, apart from FactReview.
+const factReviewThread FactKind = "reviewThread"
+
 // pushHeadOutcomes reduces the comparisons of pushes with pull request heads to
 // one per push: a push that reaches many pull requests is one piece of evidence,
 // and it differed if any of them did.
@@ -426,6 +430,9 @@ func pushHeadOutcomes(compared []Comparison) []Comparison {
 func comparisonKeys(c Comparison) []comparisonKey {
 	if c.Fact.Kind == FactComment && c.Row == ItemIssueRow {
 		return []comparisonKey{{c.Fact.Forge, factIssueComment}}
+	}
+	if c.Fact.Thread != "" {
+		return []comparisonKey{{c.Fact.Forge, factReviewThread}}
 	}
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
 	if c.Fact.byVerdict() {

@@ -71,9 +71,9 @@ each; their specs are written when the ticket starts.
 - [ ] 7.1 Pull request and issue changes (#5251, after #5250).
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
       into facts and apply reaches the rows. A submitted review's verdict and a
-      new comment's time are compared with later reads and recorded. Left: show
-      a kind from its delivery, and mark what it doesn't state doubtful, once
-      the comparison record proves it reliable.
+      new comment's time are compared with later reads and recorded, and so is
+      a thread opened again. Left: show a kind from its delivery, and mark what
+      it doesn't state doubtful, once the comparison record proves it reliable.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted. Left: show a tip from a push once the
