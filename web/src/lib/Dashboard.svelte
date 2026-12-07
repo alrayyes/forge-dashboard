@@ -93,6 +93,11 @@
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
   import {
+    createListAnnouncer,
+    createUnlockWatch,
+    keepCancelFocus,
+  } from "#lib/list-announcer.js";
+  import {
     ADDRESS_CANDIDATES,
     chainedReturn,
     POPUP_CANDIDATES,
@@ -317,7 +322,6 @@
   import {
     autoMergeChip,
     reviewDecisionOf,
-    MERGE_AVAILABLE,
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
@@ -4610,29 +4614,18 @@
               return;
             }
           }
-          // The Cancelling chip holds focus in place of the toggle, and goes
-          // when the refusal lands, before the toggle is drawn again: with no
-          // chip of its own on the row (#5886) nothing else catches it, so
-          // the toggle gets it back once drawn.
-          const onChip =
-            document.activeElement instanceof HTMLElement &&
-            document.activeElement.dataset.focusSlot === "cancel-auto-merge";
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "cancel auto-merge",
-            (next) => {
-              cancelAutoMergeState[key] = next;
-            },
-            { budget: "graphql" },
+          keepCancelFocus(key, () =>
+            renderActionRefusal(
+              item,
+              err,
+              fkey,
+              "cancel auto-merge",
+              (next) => {
+                cancelAutoMergeState[key] = next;
+              },
+              { budget: "graphql" },
+            ),
           );
-          if (onChip && document.activeElement === document.body)
-            document
-              .querySelector<HTMLElement>(
-                `#pr-rows .row[data-pr-key="${CSS.escape(key)}"] button[data-focus-slot="cancel-auto-merge"]`,
-              )
-              ?.focus({ preventScroll: true });
         });
     }
 
@@ -5705,7 +5698,7 @@
         keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
       adopt: () => prBoard.replaceItems(prRows.shown.items),
       announce: (diff) => {
-        if (view !== "issues") announceListUpdate(diff);
+        if (view !== "issues") announcer.listUpdated(diff);
       },
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
@@ -5736,7 +5729,7 @@
       draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
-      announce: (diff) => announceListUpdate(diff),
+      announce: (diff) => announcer.listUpdated(diff),
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
       holds: () => issuesHeld(),
@@ -5887,74 +5880,14 @@
       else reconcilePRs();
     }
 
-    // A polite status for sighted-less readers: rows were added, removed or
-    // moved. One line per applied change, never per poll and never for a
-    // row changed in place.
-    const listUpdates = document.getElementById("list-updates-status");
-    let listUpdatesTimer: ReturnType<typeof setTimeout> | undefined;
-    function announceText(text: string) {
-      if (!listUpdates) return;
-      listUpdates.replaceChildren(document.createTextNode(text));
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
-    // The rows that waited on CI when the list was last drawn: the pill says
-    // it and the row draws no chip, so the row itself can't tell (#5886).
-    let rowsWaitingOnCi = new Set<string>();
-
-    // The key of the row that holds focus and is waiting, or null. Read before
-    // the list is drawn again, which can drop focus.
-    function rowWaitingUnderFocus(container: HTMLElement): string | null {
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !container.contains(active))
-        return null;
-      const row = active.closest<HTMLElement>(".row");
-      const key = row?.dataset.prKey ?? null;
-      return row && key && (rowHasWaitChip(row) || rowsWaitingOnCi.has(key))
-        ? key
-        : null;
-    }
-
-    function rowHasWaitChip(row: HTMLElement): boolean {
-      return !!row.querySelector(
-        ".merge-wait, .wait-chip:not([data-state=stopped])",
-      );
-    }
-
-    function announceIfUnlocked(container: HTMLElement, key: string) {
-      const row = Array.from(
-        container.querySelectorAll<HTMLElement>(".row"),
-      ).find((r) => r.dataset.prKey === key);
-      if (!row || rowHasWaitChip(row)) return;
-      const pr = dashboard.pulls.find((p) => prKey(p) === key);
-      if (pr && rowWaitOf(pr)) return;
-      if (row.querySelector('button[id^="merge-arm-"]'))
-        announceText(MERGE_AVAILABLE);
-    }
-
-    function announceListUpdate(diff: {
-      added: number;
-      removed: number;
-      moved: number;
-    }) {
-      if (!listUpdates) return;
-      const parts: string[] = [];
-      if (diff.added > 0) parts.push(`${diff.added} added`);
-      if (diff.removed > 0) parts.push(`${diff.removed} removed`);
-      if (parts.length === 0 && diff.moved > 0) parts.push("reordered");
-      if (parts.length === 0) return;
-      listUpdates.replaceChildren(
-        document.createTextNode(`List updated: ${parts.join(", ")}`),
-      );
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
+    const announcer = createListAnnouncer(
+      document.getElementById("list-updates-status"),
+    );
+    const unlock = createUnlockWatch({
+      waitsOnCi: (key) =>
+        dashboard.pulls.some((p) => prKey(p) === key && !!rowWaitOf(p)),
+      say: announcer.say,
+    });
 
     function updatesPaused(): boolean {
       return sharedState.view.paused === "1";
@@ -8725,9 +8658,7 @@
           ),
         );
 
-        // A person on a row whose Merge was a line of text and now is a
-        // button hears it once; a row nobody is on stays quiet (#4528).
-        const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
+        const unlockWatch = isPR ? unlock.before(container) : null;
         const draw = (parts: Part[]) =>
           isPR ? drawPulls(parts) : drawIssues(parts);
 
@@ -8763,11 +8694,10 @@
           fitArmedChips(container);
         }
 
-        if (unlockWatch) announceIfUnlocked(container, unlockWatch);
-        if (isPR)
-          rowsWaitingOnCi = new Set(
-            dashboard.pulls.filter((p) => rowWaitOf(p)).map(prKey),
-          );
+        if (isPR) {
+          unlock.after(container, unlockWatch);
+          unlock.drawn(dashboard.pulls.map(prKey));
+        }
         if (isPR) renderEarlierData();
 
         const emptyEl = document.getElementById(emptyId);
@@ -8957,7 +8887,7 @@
       setPaused(sharedState, !updatesPaused());
       Filters.saveState(sharedState);
       syncPauseControl();
-      announceText(
+      announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
       if (!updatesPaused()) dashboard.resume();
