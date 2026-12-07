@@ -633,7 +633,7 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		hooks, resp, err := c.restClient.Repositories.ListHooks(ctx, owner, name, opts)
 		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, err)
+			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, h := range hooks {
@@ -704,7 +704,7 @@ func (c *Client) EnsureWebhook(ctx context.Context, owner, name, targetURL, secr
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
 	_, resp, err := c.restClient.Repositories.CreateHook(ctx, owner, name, hook)
 	if err != nil {
-		return c.appAware(asClientError(c.restError(ctx, http.MethodPost, path, err)))
+		return c.appAware(asClientError(c.restError(ctx, http.MethodPost, path, resp, err)))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPost, path, resp)
 
@@ -746,7 +746,7 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, hoo
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
 	edited, resp, err := c.restClient.Repositories.EditHook(ctx, owner, name, id, hook)
 	if err != nil {
-		return nil, c.appAware(asClientError(c.restError(ctx, http.MethodPatch, path, err)))
+		return nil, c.appAware(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
 
@@ -880,7 +880,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	slog.Debug("github request", "method", http.MethodGet, "url", repoPath)
 	repo, repoResp, err := c.restClient.Repositories.Get(ctx, owner, name)
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodGet, repoPath, err))
+		return asClientError(c.restError(ctx, http.MethodGet, repoPath, repoResp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, repoPath, repoResp)
 
@@ -903,7 +903,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	}
 	_, mergeResp, err := c.restClient.PullRequests.Merge(ctx, owner, name, number, "", opts)
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPut, path, err))
+		return asClientError(c.restError(ctx, http.MethodPut, path, mergeResp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPut, path, mergeResp)
 
@@ -990,7 +990,7 @@ func (c *Client) DeletePullRequestBranch(ctx context.Context, owner, name string
 		return dashboard.BranchDeletion{Outcome: dashboard.BranchDeleted}
 	case err != nil:
 		slog.Warn("reading the branch before deleting it failed", "repo", owner+"/"+name, "branch", branch,
-			"error", c.restError(ctx, http.MethodGet, branchPath, err))
+			"error", c.restError(ctx, http.MethodGet, branchPath, resp, err))
 
 		return failed
 	}
@@ -1031,7 +1031,7 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	pr, resp, err := c.restClient.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
-		return dashboard.PullRequestState{}, asClientError(c.restError(ctx, http.MethodGet, path, err))
+		return dashboard.PullRequestState{}, asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 
@@ -1086,7 +1086,7 @@ func (c *Client) ClosePullRequest(ctx context.Context, owner, name string, numbe
 	state := "closed"
 	_, resp, err := c.restClient.PullRequests.Edit(ctx, owner, name, number, &ghsdk.PullRequest{State: &state})
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPatch, path, err))
+		return asClientError(c.restError(ctx, http.MethodPatch, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
 
@@ -1103,7 +1103,7 @@ func (c *Client) ReopenPullRequest(ctx context.Context, owner, name string, numb
 	state := "open"
 	_, resp, err := c.restClient.PullRequests.Edit(ctx, owner, name, number, &ghsdk.PullRequest{State: &state})
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPatch, path, err))
+		return asClientError(c.restError(ctx, http.MethodPatch, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
 
@@ -1397,7 +1397,7 @@ func (c *Client) updateBranchOnce(ctx context.Context, owner, name string, numbe
 		// updated cleanly. That's a conflict here, but 422 stays unclassified
 		// in forgeErrorKindFromStatus, where it can mean any validation
 		// failure on other endpoints.
-		restErr := c.restError(ctx, http.MethodPut, path, err)
+		restErr := c.restError(ctx, http.MethodPut, path, resp, err)
 		if apiErr, ok := errors.AsType[*apiError](restErr); ok && apiErr.kind == dashboard.ForgeErrorUnknown {
 			if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && errResp.Response != nil && errResp.Response.StatusCode == http.StatusUnprocessableEntity {
 				apiErr.kind = dashboard.ForgeErrorConflict
@@ -1432,7 +1432,7 @@ func (c *Client) postComment(ctx context.Context, owner, name string, number int
 	}
 	_, resp, err := rest.Issues.CreateComment(ctx, owner, name, number, &ghsdk.IssueComment{Body: &body})
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPost, path, err))
+		return asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
 	}
 	if c.commentRestClient != nil {
 		// The personal token has its own budget; recording it as the App's
@@ -1453,7 +1453,7 @@ func (c *Client) AddLabel(ctx context.Context, owner, name string, number int, l
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
 	_, resp, err := c.restClient.Issues.AddLabelsToIssue(ctx, owner, name, number, []string{label})
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPost, path, err))
+		return asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPost, path, resp)
 
@@ -2701,7 +2701,7 @@ func (c *Client) listInstallationRepos(ctx context.Context) ([]*ghsdk.Repository
 	for {
 		page, resp, err := c.restClient.Apps.ListRepos(ctx, opts)
 		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, installPath, err)
+			return nil, c.restError(ctx, http.MethodGet, installPath, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, installPath, resp)
 		for _, r := range page.Repositories {
@@ -4438,7 +4438,7 @@ func restErrorReason(errResp *ghsdk.ErrorResponse) string {
 // through, which makes it the natural place to persist that call's own
 // request_log entry (#482) rather than repeating the same call at every
 // site.
-func (c *Client) restError(ctx context.Context, method, path string, err error) error {
+func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk.Response, err error) error {
 	if rateLimitErr, ok := errors.AsType[*ghsdk.RateLimitError](err); ok {
 		c.recordRESTRate(rateLimitErr.Rate)
 		c.recordRequest(ctx, method, path, statusCodeOf(rateLimitErr.Response), string(dashboard.ForgeErrorRateLimited), rateLimitOf(rateLimitErr.Rate))
@@ -4488,9 +4488,46 @@ func (c *Client) restError(ctx context.Context, method, path string, err error) 
 		}
 	}
 
+	if repliedInFull(resp, err) {
+		return c.unreadableReply(ctx, method, path, resp, err)
+	}
 	c.recordRequest(ctx, method, path, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
 	return noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+}
+
+// repliedInFull reports a success reply that arrived whole, so what failed is
+// reading it. One cut off, timed out or given up on mid-body did not arrive.
+// A 202 is the SDK's own AcceptedError, not a reply it could not read.
+func repliedInFull(resp *ghsdk.Response, err error) bool {
+	if resp == nil || resp.Response == nil || resp.StatusCode/100 != 2 {
+		return false
+	}
+	if _, accepted := errors.AsType[*ghsdk.AcceptedError](err); accepted {
+		return false
+	}
+
+	return dashboard.FaultOf(err) == "" && !errors.Is(err, context.Canceled)
+}
+
+// unreadableReply is the error of a reply that arrived but could not be read,
+// such as a page that is not JSON. The message deliberately does not take the
+// "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
+// the forge speaking, so it must not be shown to a person as its reason.
+func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error) *apiError {
+	rl := rateLimitFromHeaders(resp.Header)
+	if rl != nil {
+		c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+	}
+	c.recordRequest(ctx, method, path, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rl)
+	_, requestID := forgeFailure(resp.Response)
+
+	return &apiError{
+		msg:       fmt.Sprintf("github: unreadable reply to %s %s: %s", method, path, err),
+		kind:      dashboard.ForgeErrorUnknown,
+		rateLimit: rl,
+		requestID: requestID,
+	}
 }
 
 // noResponse is the error of a request that got no response. Its fault is read
@@ -4605,7 +4642,7 @@ func (c *Client) listPublicRepos(ctx context.Context) ([]*ghsdk.Repository, erro
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.restClient.Repositories.ListByUser(ctx, c.username, opts)
 		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, err)
+			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, r := range batch {
@@ -4644,7 +4681,7 @@ func (c *Client) listOpenPullRequestsREST(ctx context.Context, owner, name, repo
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.restClient.PullRequests.List(ctx, owner, name, opts)
 		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, err)
+			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, p := range batch {
@@ -4723,7 +4760,7 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 				return nil, nil
 			}
 
-			return nil, c.restError(ctx, http.MethodGet, path, err)
+			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, i := range batch {
@@ -4778,7 +4815,7 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	slog.Debug("github request", "method", http.MethodGet, "url", statusPath)
 	combined, statusResp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, nil)
 	if err != nil {
-		refused := c.restError(ctx, http.MethodGet, statusPath, err)
+		refused := c.restError(ctx, http.MethodGet, statusPath, statusResp, err)
 		// Runs that haven't passed still describe the row. Passing ones
 		// alone don't prove the commit passed.
 		if len(runs) > 0 && fromRuns != dashboard.CISuccess {
@@ -4838,7 +4875,7 @@ func (c *Client) allCheckRuns(ctx context.Context, owner, name, sha string) ([]*
 		slog.Debug("github request", "method", http.MethodGet, "url", path, "page", opts.Page)
 		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, opts)
 		if err != nil {
-			return all, c.restError(ctx, http.MethodGet, path, err)
+			return all, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		all = append(all, runs.CheckRuns...)
@@ -4898,7 +4935,7 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	slog.Debug("github request", "method", http.MethodGet, "url", prPath)
 	pr, prResp, err := c.restClient.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
-		return nil, asClientError(c.restError(ctx, http.MethodGet, prPath, err))
+		return nil, asClientError(c.restError(ctx, http.MethodGet, prPath, prResp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, prPath, prResp)
 	sha := pr.GetHead().GetSHA()
@@ -4978,7 +5015,7 @@ func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (s
 			return "", nil, nil
 		}
 
-		return "", nil, asClientError(c.restError(ctx, http.MethodGet, commitsPath, err))
+		return "", nil, asClientError(c.restError(ctx, http.MethodGet, commitsPath, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, commitsPath, resp)
 
@@ -5037,7 +5074,7 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	runs, resp, err := c.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, name, opts)
 	if err != nil {
 		// Through restError so a rate limit is recorded as for any other call.
-		clientErr := c.restError(ctx, http.MethodGet, path, err)
+		clientErr := c.restError(ctx, http.MethodGet, path, resp, err)
 		// Logged once per head commit while the failure is remembered, not on
 		// every panel open.
 		if !cached || !previous.unknown {
