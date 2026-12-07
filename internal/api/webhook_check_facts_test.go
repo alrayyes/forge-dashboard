@@ -78,3 +78,33 @@ func TestWebhook_CheckFactsAreComparedWithALaterReadAndNeverShown(t *testing.T) 
 	}}, plainStructured(t, result), "what the read said is what is returned")
 	assert.Equal(t, before, service.Get().PullRequests[0], "no row moved")
 }
+
+func TestWebhook_AWorkflowRunDeliveryNamesWhatStartedItsChecks(t *testing.T) {
+	t.Parallel()
+
+	source := &boardWithChecks{fakeCheckerSource{forge: dashboard.ForgeGitHub}}
+	srvURL, cookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
+		return time.AfterFunc(time.Hour, f).Stop
+	})
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, time.Second, 5*time.Millisecond)
+	token, secret := webhookCredentials(t, srvURL, cookie)
+	const repo = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","owner":{"login":"alrayyes"}}}`
+	send := func(event, body string) {
+		req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC([]byte(body), secret))
+		req.Header.Set("X-GitHub-Event", event)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	}
+
+	send("workflow_run", `{"action":"in_progress","workflow_run":{"id":5,"event":"pull_request","status":"in_progress"},`+repo)
+	send("check_run", `{"action":"completed","check_run":{"id":1,"name":"build","status":"completed","conclusion":"failure","head_sha":"`+headSHA+
+		`","html_url":"https://github.com/alrayyes/tempus-fugit/actions/runs/5/job/1","app":{"slug":"github-actions"}},`+repo)
+
+	got := service.CheckFacts()
+	require.Len(t, got, 1)
+	assert.Equal(t, "pull_request", got[0].Event)
+}

@@ -15,8 +15,11 @@ The fact SHALL carry the attempt and how far the check got, and SHALL NOT carry
 a payload shape or an event name. A field the delivery does not say SHALL stay
 empty. A body that cannot carry a whole fact SHALL give none.
 
-For now only GitHub `check_run` deliveries are translated, and the starting
-event of every GitHub fact is empty, because that delivery does not carry it.
+For now only GitHub `check_run` deliveries are translated into facts. That
+delivery does not carry the starting event, so it is filled in from a
+`workflow_run` delivery of the same repository and run, whichever of the two
+arrives first. It stays empty while no such delivery has been seen. What
+started a run is bounded by age and count like the facts.
 A check that belongs to no run, such as another app's, is told apart from its
 rerun by the forge's id for the check, and a rerun with a greater id replaces
 the earlier one.
@@ -26,6 +29,12 @@ the earlier one.
 - **WHEN** a signed delivery reports a job of a workflow run
 - **THEN** the fact names the commit, the check, the run and its attempt, and
   its status and conclusion
+
+#### Scenario: Run delivery after its checks
+
+- **WHEN** a delivery about a workflow run names what started it after the
+  run's check facts arrived
+- **THEN** those facts carry the starting event, as if it had arrived first
 
 #### Scenario: Body too thin
 

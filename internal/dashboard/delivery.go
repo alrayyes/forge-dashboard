@@ -140,6 +140,9 @@ type Delivery struct {
 	// CheckFacts is what a check delivery says about its check, for comparing
 	// with later reads. It decides nothing a refresh does and shows nowhere.
 	CheckFacts []CheckFact
+	// RunStart is what a delivery about a run says started it, for the run's
+	// check facts. Nil when it doesn't say.
+	RunStart *RunStart
 }
 
 // InstallationKind is what happened to an app installation.
