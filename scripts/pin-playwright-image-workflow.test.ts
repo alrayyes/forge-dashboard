@@ -177,11 +177,13 @@ const cleanEnv = (): Record<string, string | undefined> =>
   );
 
 type Repo = Record<string, string>;
+const lines = (image: string, count = 5) =>
+  Array.from({ length: count }, () => line(image));
 const defaults = (): Repo => ({
   'package.json': JSON.stringify({
     devDependencies: { '@playwright/test': '1.65.1' },
   }),
-  '.github/workflows/ci.yml': ciWith([line(OLD), line(OLD), line(OLD)]),
+  '.github/workflows/ci.yml': ciWith(lines(OLD)),
   '.github/workflows/release.yml': ciWith([line(OLD)]),
 });
 
@@ -236,10 +238,26 @@ function runRewrite(
 }
 
 describe('the rewrite step', () => {
-  test('moves all four image lines and reports the version', () => {
+  // The expected counts are written out in the workflow, so a new browser job
+  // has to move them. Running the step on the real files catches that here
+  // rather than on the next Dependabot bump.
+  test('accepts the real ci.yml and release.yml', () => {
+    const files = defaults();
+    for (const file of ['ci.yml', 'release.yml']) {
+      files[`.github/workflows/${file}`] = readFileSync(
+        path.join(path.dirname(workflowPath), file),
+        'utf8',
+      );
+    }
+    const r = runRewrite(files);
+    expect(r.stderr).not.toContain('::error::');
+    expect(r.status).toBe(0);
+  });
+
+  test('moves all six image lines and reports the version', () => {
     const r = runRewrite(defaults());
     expect(r.status).toBe(0);
-    expect(r.ci).toBe(ciWith([line(NEW), line(NEW), line(NEW)]));
+    expect(r.ci).toBe(ciWith(lines(NEW)));
     expect(r.release).toBe(ciWith([line(NEW)]));
     expect(r.output).toContain('version=1.65.1');
   });
@@ -248,8 +266,7 @@ describe('the rewrite step', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
       line(OLD, ' # keep me'),
-      line(OLD),
-      line(OLD),
+      ...lines(OLD, 4),
     ]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
@@ -258,11 +275,7 @@ describe('the rewrite step', () => {
 
   test('does nothing, and says so, when the pin is already right', () => {
     const files = defaults();
-    files['.github/workflows/ci.yml'] = ciWith([
-      line(NEW),
-      line(NEW),
-      line(NEW),
-    ]);
+    files['.github/workflows/ci.yml'] = ciWith(lines(NEW));
     files['.github/workflows/release.yml'] = ciWith([line(NEW)]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
@@ -272,12 +285,7 @@ describe('the rewrite step', () => {
 
   test('fails on an extra image line', () => {
     const files = defaults();
-    files['.github/workflows/ci.yml'] = ciWith([
-      line(OLD),
-      line(OLD),
-      line(OLD),
-      line(OLD),
-    ]);
+    files['.github/workflows/ci.yml'] = ciWith(lines(OLD, 6));
     const r = runRewrite(files);
     expect(r.status).not.toBe(0);
     expect(r.changed).toBe('');
@@ -292,8 +300,7 @@ describe('the rewrite step', () => {
   test('fails on an image line the sed would skip', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
-      line(OLD),
-      line(OLD),
+      ...lines(OLD, 4),
       `      image: "${OLD}"\n`,
     ]);
     const r = runRewrite(files);
