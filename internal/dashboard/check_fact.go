@@ -122,6 +122,8 @@ type checkLedger struct {
 	mu    sync.Mutex
 	held  map[checkFactKey]storedCheckFact
 	found []CheckDisagreement
+	// starts is what is known to have started a run.
+	starts map[runKey]storedRunStart
 	// agreed and differed count, per forge since the process started, the
 	// reads that said what a fact said and the ones that described the same
 	// attempt differently. They are what trust rests on.
@@ -150,14 +152,10 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	if l.held == nil {
 		l.held = map[checkFactKey]storedCheckFact{}
 	}
-	old, ok := l.held[f.key()]
-	switch {
-	case !ok || f.newer(old.CheckFact):
-		l.held[f.key()] = storedCheckFact{CheckFact: f, at: at}
-	case f == old.CheckFact && at.Before(old.at):
-		old.at = at
-		l.held[f.key()] = old
+	if s, ok := l.starts[runKey{f.Forge, f.Repo, f.RunID}]; ok {
+		f.Event = s.event
 	}
+	l.put(storedCheckFact{CheckFact: f, at: at})
 	for len(l.held) > maxCheckFacts {
 		var oldest checkFactKey
 		var oldestAt time.Time
@@ -170,11 +168,33 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	}
 }
 
+// put holds v unless a fact of its key that is further along is held. The same
+// fact twice keeps its first arrival and whether it was counted. The caller
+// holds l.mu.
+func (l *checkLedger) put(v storedCheckFact) {
+	old, ok := l.held[v.key()]
+	switch {
+	case !ok || v.newer(old.CheckFact):
+		l.held[v.key()] = v
+	case v.CheckFact == old.CheckFact:
+		old.agreed = old.agreed || v.agreed
+		if v.at.Before(old.at) {
+			old.at = v.at
+		}
+		l.held[v.key()] = old
+	}
+}
+
 // expire drops what is a day old. The caller holds l.mu.
 func (l *checkLedger) expire(at time.Time) {
 	for k, v := range l.held {
 		if at.Sub(v.at) >= heldFactLife {
 			delete(l.held, k)
+		}
+	}
+	for k, v := range l.starts {
+		if at.Sub(v.at) >= heldFactLife {
+			delete(l.starts, k)
 		}
 	}
 }

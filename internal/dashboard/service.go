@@ -724,6 +724,24 @@ func (s *Service) RecordCheckFacts(facts []CheckFact) {
 	}
 }
 
+// RecordRunStart delegates to the Aggregator — see Aggregator.RecordRunStart. A
+// no-op if none is running.
+func (s *Service) RecordRunStart(start *RunStart) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRunStart(start)
+	}
+}
+
+// CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
+// none is running.
+func (s *Service) CheckFacts() []CheckFact {
+	if agg := s.aggregator(); agg != nil {
+		return agg.CheckFacts()
+	}
+
+	return nil
+}
+
 // CompareChecks delegates to the Aggregator — see Aggregator.CompareChecks. A
 // no-op if none is running.
 func (s *Service) CompareChecks(forge Forge, repo string, number int, read []Check, began time.Time) {
