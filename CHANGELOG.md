@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.19.3](https://github.com/alrayyes/forge-dashboard/compare/v14.19.2...v14.19.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* keep stored Renovate logins when a save omits them ([#6223](https://github.com/alrayyes/forge-dashboard/issues/6223)) ([4e225bc](https://github.com/alrayyes/forge-dashboard/commit/4e225bcd02e4040247b8024e3a30abf21ccfbf98)), closes [#6204](https://github.com/alrayyes/forge-dashboard/issues/6204)
+
 ## [14.19.2](https://github.com/alrayyes/forge-dashboard/compare/v14.19.1...v14.19.2) (2026-12-07)
 
 
