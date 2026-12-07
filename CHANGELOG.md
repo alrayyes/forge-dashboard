@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.19.1](https://github.com/alrayyes/forge-dashboard/compare/v14.19.0...v14.19.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** change the CI pill's ink where its fill ends ([#6154](https://github.com/alrayyes/forge-dashboard/issues/6154)) ([a6b3778](https://github.com/alrayyes/forge-dashboard/commit/a6b37783526bb8108765c99849014cf84bee51c9))
+* **web:** let Escape close the pipeline dialog right after a CI pill click ([#6152](https://github.com/alrayyes/forge-dashboard/issues/6152)) ([0010edb](https://github.com/alrayyes/forge-dashboard/commit/0010edb359f1cfafc0176e869eda64a2c4115f2b))
+
 ## [14.19.0](https://github.com/alrayyes/forge-dashboard/compare/v14.18.0...v14.19.0) (2026-12-07)
 
 
