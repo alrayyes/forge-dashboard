@@ -47,8 +47,10 @@
     }, 1000);
     const returned = () => {
       if (document.hidden) return;
+      // Read before the clock moves: stale follows it.
+      const wasUpdating = !stale;
       now = Date.now();
-      if (!stale) seenSince = now;
+      if (wasUpdating) seenSince = now;
     };
     document.addEventListener("visibilitychange", returned);
     return () => {
