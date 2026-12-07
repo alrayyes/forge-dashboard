@@ -856,3 +856,63 @@ test('the rows keep their glyph and word under forced colours', async () => {
     });
   }
 });
+
+// The ink on the fill is clipped by a percentage of its own box, so that box
+// must be the track's, or the ink changes away from the fill's edge (#6131).
+test.each([1, 11, 22, 33, 43])(
+  'the ink changes where the fill ends, with %i of 44 checks done',
+  (done) => {
+    const pill = draw({
+      model: ciPillModel({
+        cls: 'pending',
+        glyph: 'running',
+        word: 'Running',
+        counts: { passed: done, running: 1, waiting: 43 - done, failed: 0 },
+      }),
+    });
+    const over = one(pill, '.ci-label-over');
+    const box = over.getBoundingClientRect();
+    // inset(0px calc(100% - 25%) 0px 0px): the share of the box left showing.
+    const share =
+      Number.parseFloat(pill.style.getPropertyValue('--fill')) / 100;
+    const clipEdge = box.left + box.width * share;
+    const fillEdge = one(pill, '.ci-fill').getBoundingClientRect().right;
+
+    expect(getComputedStyle(over).clipPath).toContain('inset(');
+    expect(Math.abs(clipEdge - fillEdge)).toBeLessThan(0.5);
+  },
+);
+
+test('the ink still changes where the fill ends at 200% text', () => {
+  document.documentElement.style.fontSize = '200%';
+  try {
+    const pill = draw({ model: running(20) });
+    const track = one(pill, '.ci-track') as HTMLElement;
+    const over = one(pill, '.ci-label-over').getBoundingClientRect();
+
+    expect(over.width).toBeCloseTo(track.clientWidth, 0);
+    expect(over.left).toBeCloseTo(
+      track.getBoundingClientRect().left + track.clientLeft,
+      0,
+    );
+  } finally {
+    document.documentElement.style.fontSize = '';
+  }
+});
+
+// A linked pull request's capsule is only as wide as its words.
+test('a pill inside a linked pull request does not widen', () => {
+  const host = document.createElement('div');
+  host.className = 'linked-pr with-ci';
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: running() });
+  const track = one(host, '.ci-track');
+  const label = one(host, '.ci-label');
+  const content = [...label.children].reduce(
+    (sum, child) => sum + child.getBoundingClientRect().width,
+    0,
+  );
+
+  // The glyph and the word, one 6px gap and 4px of padding each side.
+  expect(track.clientWidth).toBeCloseTo(content + 14, -0.5);
+});

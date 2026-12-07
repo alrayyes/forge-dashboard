@@ -359,9 +359,14 @@ its tooltip.
   :global(.ci-label-over .ci-word::after) {
     content: attr(data-word);
   }
+  /* Each copy spans the track, as the fill does: the ink on the fill is
+     clipped by a percentage of its own box, so a word-wide box would change
+     ink away from the fill's edge (#6131). */
   :global(.ci-label) {
     grid-area: 1 / 1;
+    justify-self: stretch;
     display: inline-flex;
+    justify-content: center;
     align-items: center;
     gap: 6px;
     padding: 0 8px;
