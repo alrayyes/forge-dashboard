@@ -1530,6 +1530,8 @@ type apiError struct {
 	// fault is how a request that got no response came to none, read from the
 	// transport error before msg flattened it (#4977).
 	fault dashboard.Fault
+	// unreadable marks a success reply that could not be read.
+	unreadable bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1546,7 +1548,7 @@ func asClientError(err error) error {
 		return nil
 	}
 	if apiErr, ok := errors.AsType[*apiError](err); ok {
-		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault}
+		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault, UnreadableReply: apiErr.unreadable}
 	}
 
 	return err
@@ -4530,10 +4532,11 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 	_, requestID := forgeFailure(resp.Response)
 
 	return &apiError{
-		msg:       fmt.Sprintf("github: unreadable reply to %s %s: %s", method, path, err),
-		kind:      dashboard.ForgeErrorUnknown,
-		rateLimit: rl,
-		requestID: requestID,
+		unreadable: true,
+		msg:        fmt.Sprintf("github: unreadable reply to %s %s: %s", method, path, err),
+		kind:       dashboard.ForgeErrorUnknown,
+		rateLimit:  rl,
+		requestID:  requestID,
 	}
 }
 
