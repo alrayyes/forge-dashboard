@@ -33,9 +33,9 @@ async function tabStops(page: Page, max: number): Promise<Stop[]> {
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const path of ['/issues.html', '/settings.html#connections']) {
-    test(`every Tab stop on ${path} shows the accent ring in ${scheme}`, async ({
-      page,
-    }) => {
+    test(`every Tab stop on ${path} shows the accent ring in ${scheme}`, {
+      tag: '@smoke',
+    }, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(path);
