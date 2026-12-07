@@ -85,6 +85,10 @@ type board struct {
 	comparedRules []pendingFact
 	// comparedVisibilities is the visibility compared last for each repository.
 	comparedVisibilities []pendingFact
+	// comparedPullRequestLabels is the label set compared last for each pull
+	// request, and comparedIssueLabels the same for each issue, so neither bounds
+	// the other.
+	comparedPullRequestLabels, comparedIssueLabels []pendingFact
 	// comparedStates is the state compared last for each pull request, and
 	// comparedIssueStates the same for each issue, so neither bounds the other.
 	comparedStates, comparedIssueStates []pendingFact

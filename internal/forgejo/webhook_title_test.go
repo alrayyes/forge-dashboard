@@ -62,6 +62,7 @@ func TestWebhookChange_AnEditThatStatesNoTitleAddsNoTitleFact(t *testing.T) {
 		"not an edit":       titleBody("pull_request", "label_updated", titleEdit, "new"),
 		"issue not an edit": titleBody("issue", "label_updated", titleEdit, "new"),
 		"issue body edited": titleBody("issue", "edited", `"changes":{"body":{"from":"x"}},`, "new"),
+		"zero time":         fmt.Sprintf(`{"action":"edited",%s"pull_request":{"number":4,"title":"new","updated_at":"0001-01-01T00:00:00Z"},"repository":{"full_name":"o/r"}}`, titleEdit),
 		"no time":           fmt.Sprintf(`{"action":"edited",%s"pull_request":{"number":4,"title":"new"},"repository":{"full_name":"o/r"}}`, titleEdit),
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -37,7 +37,8 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "pull_request_label", Actions: []string{"label_cleared", "label_updated"},
-		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactPullRequestChanged, dashboard.FactPullRequestLabels},
 	},
 	{
 		Event: "pull_request_milestone", Actions: []string{"demilestoned", "milestoned"},
@@ -86,7 +87,8 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "issue_label", Actions: []string{"label_cleared", "label_updated"},
-		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+		Handling: dashboard.HandlingTranslated,
+		Reaches:  []dashboard.FactKind{dashboard.FactIssueChanged, dashboard.FactIssueLabels},
 	},
 	{
 		Event: "issue_milestone", Actions: []string{"demilestoned", "milestoned"},
