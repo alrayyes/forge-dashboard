@@ -2,22 +2,28 @@ package dashboard
 
 import (
 	"slices"
+	"strconv"
 	"time"
 )
 
 // A review or a comment states something a later read can be set against: a
 // submitted review its verdict, and a comment, or a comment on a diff, when it
 // was written. Like a push, that is remembered and compared with the next
-// complete read that began after it, and shown nowhere. Edits, deletions,
-// and threads state nothing a row holds, so nothing is remembered for them. A
-// comment on an issue is remembered the same way (fact_issue_comment.go).
+// complete read that began after it, and shown nowhere. Edits and deletions
+// state nothing a row holds, so nothing is remembered for them. A comment on an
+// issue is remembered the same way (fact_issue_comment.go).
+//
+// A thread opened again states that its pull request has at least one open
+// thread. A resolved one doesn't say how many are left, so it only takes back
+// an unresolved one still waiting, which may be the same thread. No delivery
+// says when, so a pair that arrives out of order counts as a difference.
 
 // states reports whether f says something to compare. A review's verdict wins
 // over its time, since a review is not counted among the comments a row dates.
 func (f Fact) states() bool {
 	switch f.Kind {
 	case FactReview:
-		return f.Verdict != "" || f.At != 0
+		return f.Verdict != "" || f.At != 0 || f.Thread == ThreadUnresolved
 	case FactComment:
 		return f.At != 0
 	default:
@@ -36,13 +42,16 @@ func (f Fact) byVerdict() bool { return f.Kind == FactReview && f.Verdict != "" 
 // came first, and is forgotten at the next read without being compared.
 func (b *board) noteConversation(c factArrived, at time.Time) {
 	f := c.fact
+	if f.Thread == ThreadResolved {
+		b.takeBackThread(f)
+	}
 	if !f.states() || b.alreadyComparedComment(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool {
 		o := p.fact
 
-		return o.Kind == f.Kind && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number && o.byVerdict() == f.byVerdict()
+		return o.Kind == f.Kind && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number && o.byVerdict() == f.byVerdict() && o.Thread == f.Thread
 	}
 	ambiguous := false
 	if i := slices.IndexFunc(b.pending, same); i >= 0 {
@@ -60,6 +69,15 @@ func (b *board) noteConversation(c factArrived, at time.Time) {
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
 }
 
+// takeBackThread forgets the unresolved thread waiting on f's pull request.
+func (b *board) takeBackThread(f Fact) {
+	b.pending = slices.DeleteFunc(slices.Clone(b.pending), func(p pendingFact) bool {
+		o := p.fact
+
+		return o.Thread != "" && o.Forge == f.Forge && o.Repo == f.Repo && o.Number == f.Number
+	})
+}
+
 // compareConversation sets a review or comment against the row of its pull
 // request in a read. A read that doesn't report what the fact states, such as
 // review state a forge can't give or the time of the newest comment, says
@@ -75,9 +93,12 @@ func (p pendingFact) compareConversation(prs []PullRequest) []Comparison {
 		}
 		var c Comparison
 		var ok bool
-		if f.byVerdict() {
+		switch {
+		case f.byVerdict():
 			c, ok = p.compareVerdict(pr)
-		} else {
+		case f.Thread != "":
+			c, ok = p.compareThread(pr)
+		default:
 			c, ok = p.compareTime(pr)
 		}
 		if ok {
@@ -103,6 +124,17 @@ func (p pendingFact) compareVerdict(pr PullRequest) (Comparison, bool) {
 	}
 
 	return c, true
+}
+
+func (p pendingFact) compareThread(pr PullRequest) (Comparison, bool) {
+	if pr.UnresolvedThreads == nil {
+		return Comparison{}, false
+	}
+
+	return Comparison{
+		Fact: p.fact, Row: ItemPullRequest, Number: pr.Number, Stated: string(p.fact.Thread), Read: strconv.Itoa(*pr.UnresolvedThreads),
+		Differs: *pr.UnresolvedThreads < 1,
+	}, true
 }
 
 func (p pendingFact) compareTime(pr PullRequest) (Comparison, bool) {

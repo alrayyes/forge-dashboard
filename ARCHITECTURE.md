@@ -52,9 +52,11 @@ One Go binary serves all of it. `web/` builds to static files that
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
-  thread) and a comment mark nothing. A new comment on an issue is compared
-  the same way, with the update time the next complete read lists for that
-  issue: it should be no earlier than the comment
+  thread) and a comment mark nothing. A thread opened again is compared with
+  the open threads the next complete read counts, which should be at least one,
+  under its own count; a thread resolved before then takes it back. A new
+  comment on an issue is compared the same way, with the update time the next
+  complete read lists for that issue: it should be no earlier than the comment
   (`internal/dashboard/fact_issue_comment.go`). The number says whether a
   comment is on a pull request or an issue, so a comment waits for a read that
   listed both the repository's pull requests and its issues. Comments on issues
@@ -243,7 +245,9 @@ One Go binary serves all of it. `web/` builds to static files that
   pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
-  to a base branch marks nothing: no row holds a base commit to compare it with.
+  to a base branch marks nothing. It is compared with the commit each pull
+  request's base branch is at, a server-side field of the row, and counted apart
+  from the heads.
   A delivery that closes, merges or reopens a pull request is also kept the same
   way (`internal/dashboard/fact_pull_request_state.go`): the next complete read
   that began after it is compared, with a closed or merged pull request expected
@@ -666,6 +670,9 @@ and the cost are in
   tag, under a `version` key). It costs no forge budget.
   `get_forge_api_stats` mirrors `GET /api/v1/stats/forge-api` (the forge request
   counters and budgets). It costs no forge budget.
+  `get_webhook_fact_stats` mirrors `GET /api/v1/stats/webhook-facts` (how
+  often reads agreed and differed with webhook facts). It costs no forge
+  budget.
   `get_settings` mirrors `GET /api/v1/settings` without the webhook token and
   secret, which are never sent over MCP; it reports `webhookConfigured`
   instead, and unlike the HTTP read it never creates them. It carries
@@ -785,12 +792,14 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/bulk-button.ts` draws one of those buttons (`drawBulkButton`):
   whether its block shows, its label, and whether it reads as pending or busy,
   moving focus off a button that hides under it. The page passes the document
-  and its focus move. The confirm steps and the plans are still in `initDashboard`.
+  and its focus move. The plans are still in `initDashboard`.
   `web/src/lib/features/bulk-actions` draws the surrounding markup: `BulkButtons.svelte`
-  is the three header buttons and their hidden blocks, and `BulkDialogs.svelte`
-  is the three confirm steps, each with its status line. Which of them a page
-  draws follows its view. The page still finds each part by id, fills the lists
-  and wires the buttons.
+  is the three header buttons and their hidden blocks, which the page still wires
+  by id. `BulkDialogs.svelte` holds the three confirm steps, each with its
+  status line, and which of them a page draws follows its view.
+  `UpdateAllDialog.svelte`, `RebaseAllDialog.svelte` and `RerunAllDialog.svelte`
+  fill their own lists and wire their own buttons; the last two share the
+  `ConfirmDialog.svelte` frame. The page hands them the rows.
 
 ### Which hosts a log download may reach
 

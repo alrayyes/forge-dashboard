@@ -1,5 +1,49 @@
 # Changelog
 
+## [14.22.0](https://github.com/alrayyes/forge-dashboard/compare/v14.21.0...v14.22.0) (2026-12-07)
+
+
+### Features
+
+* fill in what started a run on its check facts ([#6255](https://github.com/alrayyes/forge-dashboard/issues/6255)) ([5bc8c2e](https://github.com/alrayyes/forge-dashboard/commit/5bc8c2e1090dc14922e1bf1effb6d4422aeec933))
+
+
+### Bug Fixes
+
+* **deps-dev:** bump js-yaml ([#6147](https://github.com/alrayyes/forge-dashboard/issues/6147)) ([3b8ab24](https://github.com/alrayyes/forge-dashboard/commit/3b8ab24ecea37bc8ce642cfe0f5026aad1f70a33))
+
+## [14.21.0](https://github.com/alrayyes/forge-dashboard/compare/v14.20.0...v14.21.0) (2026-12-07)
+
+
+### Features
+
+* **api:** report how often webhook facts agreed and differed ([#6243](https://github.com/alrayyes/forge-dashboard/issues/6243)) ([4557b40](https://github.com/alrayyes/forge-dashboard/commit/4557b40676ef4a47e372a0ab6ae635cae8d02606)), closes [#6217](https://github.com/alrayyes/forge-dashboard/issues/6217)
+* **dashboard:** compare a reopened review thread with the next read ([#6241](https://github.com/alrayyes/forge-dashboard/issues/6241)) ([fc671a9](https://github.com/alrayyes/forge-dashboard/commit/fc671a9fcb964bb86edcb9e7cfaba5557d90c983))
+
+
+### Bug Fixes
+
+* **api:** read the stream's first snapshot before its headers ([#6237](https://github.com/alrayyes/forge-dashboard/issues/6237)) ([236b7b9](https://github.com/alrayyes/forge-dashboard/commit/236b7b9667f47aa723829081768226641952e0b7)), closes [#6227](https://github.com/alrayyes/forge-dashboard/issues/6227)
+
+## [14.20.0](https://github.com/alrayyes/forge-dashboard/compare/v14.19.5...v14.20.0) (2026-12-07)
+
+
+### Features
+
+* **dashboard:** compare pushes with pr bases ([#6232](https://github.com/alrayyes/forge-dashboard/issues/6232)) ([9a77144](https://github.com/alrayyes/forge-dashboard/commit/9a7714460b70cf1610203928cb887342be5024ea))
+
+
+### Bug Fixes
+
+* **web:** give each page one h1 and a main landmark ([#6240](https://github.com/alrayyes/forge-dashboard/issues/6240)) ([a9f6f12](https://github.com/alrayyes/forge-dashboard/commit/a9f6f1233289c623996397a1da526771e76cd7e8))
+
+## [14.19.5](https://github.com/alrayyes/forge-dashboard/compare/v14.19.4...v14.19.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** open the dialog from a Release history number at once ([#6235](https://github.com/alrayyes/forge-dashboard/issues/6235)) ([13e36f3](https://github.com/alrayyes/forge-dashboard/commit/13e36f301543bc5a644007f4ba311a952cd724e9))
+
 ## [14.19.4](https://github.com/alrayyes/forge-dashboard/compare/v14.19.3...v14.19.4) (2026-12-07)
 
 
