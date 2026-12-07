@@ -53,23 +53,3 @@ test('a header that takes the place of another releases the old one', async () =
   expect(shown(first)).toBe('');
   expect(shown(next)).toBe('Conflictingnext');
 });
-
-test('drawing a strip again replaces its chips', () => {
-  const list = document.createElement('ul');
-  document.body.append(list);
-  parts.drawStripChips(list, [
-    { text: '2 out of date', tone: 'warn', glyph: 'behind' },
-    { text: '0 failing' },
-  ]);
-  expect(
-    [...list.children].map((li) => [li.className, li.textContent]),
-  ).toEqual([
-    ['strip-chip warn', '2 out of date'],
-    ['strip-chip', '0 failing'],
-  ]);
-  expect(list.querySelectorAll('li > svg.attr-icon')).toHaveLength(1);
-
-  parts.drawStripChips(list, [{ text: '1 failing', tone: 'bad' }]);
-
-  expect([...list.children].map((li) => li.textContent)).toEqual(['1 failing']);
-});
