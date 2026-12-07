@@ -131,15 +131,15 @@ func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
 	assert.NoError(t, resp.Body.Close())
 }
 
-// awaitFirstEvent reads the body up to the end of its first event, the
-// snapshot a stream opens with, and fails if that takes longer than pollBudget.
-// Once it is read the handler is serving the stream, so a test can stop the
-// drain without guessing how long that takes.
-func awaitFirstEvent(t *testing.T, r *bufio.Reader) {
+// awaitSnapshot reads the stream up to the end of its next snapshot, the one
+// event without a name, and fails if that takes longer than pollBudget. The
+// caller must close the body in a cleanup, or the read outlives the failure.
+func awaitSnapshot(t *testing.T, r *bufio.Reader) {
 	t.Helper()
 
 	got := make(chan error, 1)
 	go func() {
+		named, data := false, false
 		for {
 			line, err := r.ReadString('\n')
 			if err != nil {
@@ -147,18 +147,26 @@ func awaitFirstEvent(t *testing.T, r *bufio.Reader) {
 
 				return
 			}
-			if strings.TrimRight(line, "\r\n") == "" {
+			line = strings.TrimRight(line, "\r\n")
+			switch {
+			case line == "" && data && !named:
 				got <- nil
 
 				return
+			case line == "":
+				named, data = false, false
+			case strings.HasPrefix(line, "event: "):
+				named = true
+			case strings.HasPrefix(line, "data: "):
+				data = true
 			}
 		}
 	}()
 	select {
 	case err := <-got:
-		require.NoError(t, err, "the stream ended before its first event")
+		require.NoError(t, err, "the stream ended before the awaited snapshot")
 	case <-time.After(pollBudget):
-		t.Fatal("the stream sent no first event")
+		t.Fatal("the stream sent no snapshot")
 	}
 }
 
@@ -170,19 +178,24 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 
 	drain := &api.Drain{}
 	srvURL, sessionCookie, _ := newTestServerWithDrain(t, &countingSource{calls: &atomic.Int64{}}, func(_ time.Duration, f func()) func() bool { return time.AfterFunc(time.Millisecond, f).Stop }, drain)
-	// open starts a stream and returns a channel that yields once it ends.
-	open := func() <-chan error {
+	// open starts a stream and reads its first snapshot.
+	open := func() *bufio.Reader {
 		req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)
 		require.NoError(t, err)
 		req.AddCookie(sessionCookie)
-		resp, err := testClient(t).Do(req) //nolint:bodyclose // closed by the goroutine below
+		resp, err := testClient(t).Do(req)
 		require.NoError(t, err)
+		t.Cleanup(func() { _ = resp.Body.Close() })
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		body := bufio.NewReader(resp.Body)
-		awaitFirstEvent(t, body)
+		awaitSnapshot(t, body)
+
+		return body
+	}
+	// ended returns a channel that yields once the stream ends.
+	ended := func(body *bufio.Reader) <-chan error {
 		done := make(chan error, 1)
 		go func() {
-			defer func() { _ = resp.Body.Close() }()
 			_, err := io.Copy(io.Discard, body)
 			done <- err
 		}()
@@ -190,12 +203,20 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 		return done
 	}
 
-	before := open()
-	select {
-	case err := <-before:
-		t.Fatalf("stream ended before the drain stopped it: %v", err)
-	default:
-	}
+	stream := open()
+	// A second snapshot, from a refresh made after the first one arrived, shows
+	// the stream stays open until the drain stops it.
+	token, secret := webhookCredentials(t, srvURL, sessionCookie)
+	payload := `{"action":"opened"}`
+	hook, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(payload))
+	require.NoError(t, err)
+	hook.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC([]byte(payload), secret))
+	hookResp, err := testClient(t).Do(hook)
+	require.NoError(t, err)
+	require.NoError(t, hookResp.Body.Close())
+	require.Equal(t, http.StatusNoContent, hookResp.StatusCode)
+	awaitSnapshot(t, stream)
+	before := ended(stream)
 
 	drain.StopStreams()
 
@@ -206,7 +227,7 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 		t.Fatal("an open stream outlived StopStreams")
 	}
 	select {
-	case err := <-open():
+	case err := <-ended(open()):
 		require.NoError(t, err)
 	case <-time.After(pollBudget):
 		t.Fatal("a stream opened after StopStreams was not ended at once")
@@ -225,7 +246,7 @@ func TestDashboardStream_TellsAnOpenStreamItIsRestartingBeforeItEnds(t *testing.
 	req.AddCookie(sessionCookie)
 	resp, err := testClient(t).Do(req)
 	require.NoError(t, err)
-	defer func() { _ = resp.Body.Close() }()
+	t.Cleanup(func() { _ = resp.Body.Close() })
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
 	type outcome struct {
@@ -233,7 +254,7 @@ func TestDashboardStream_TellsAnOpenStreamItIsRestartingBeforeItEnds(t *testing.
 		err  error
 	}
 	body := bufio.NewReader(resp.Body)
-	awaitFirstEvent(t, body)
+	awaitSnapshot(t, body)
 	read := make(chan outcome, 1)
 	go func() {
 		b, err := io.ReadAll(body)
