@@ -50,7 +50,7 @@ func TestAppNames_ALookupThatNeverAnswers_GivesUpAndIsNotRetriedAtOnce(t *testin
 	select {
 	case name := <-got:
 		assert.Empty(t, name)
-	case <-time.After(10 * time.Second):
+	case <-time.After(2 * time.Second):
 		t.Fatal("the lookup never gave up")
 	}
 
