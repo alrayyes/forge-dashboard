@@ -33,7 +33,7 @@ spec's file name and it appears in the `lower` column.
 
 - Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
   as a CI run on `main` records it with two workers per shard. It sums to about
-  4,095 s over 364 specs. One spec has no recorded
+  4,064 s over 363 specs. One spec has no recorded
   duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
@@ -62,12 +62,12 @@ spec's file name and it appears in the `lower` column.
 | ------------------------------- | ----- | --------------- |
 | A browser-only                  | 197   | 2,249 s         |
 | B Go covers the logic           | 3     | 21 s            |
-| C needs a lib or component test | 164   | 1,824 s         |
+| C needs a lib or component test | 163   | 1,793 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 1,312 s of the 4,095 s run, and almost
+upper bound over classes B and C is about 1,287 s of the 4,064 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -136,7 +136,7 @@ class B in the CSV until one does.
 
 ### UI over state a component test could cover (class C)
 
-164 specs, 1,824 s. No lower test exists for most. Where a lib test partly matches
+163 specs, 1,793 s. No lower test exists for most. Where a lib test partly matches
 (`dashboard`, `settings`), the CSV names it.
 Confidence is low wherever no lower test was found.
 
