@@ -3,9 +3,9 @@ import { afterEach, expect, test } from 'vitest';
 import BulkDialogs from './BulkDialogs.svelte';
 
 // The confirm dialogs behind the header's bulk buttons, with the status line
-// each one speaks through. Update all's own dialog is tested beside it. The page
-// finds the others' parts by id, fills the lists and opens them itself, so what
-// is pinned here is the markup it reads and writes: which dialogs a page draws, and the ids and the order they sit in.
+// each one speaks through. What each dialog does is tested beside it. What is
+// pinned here is which dialogs a page draws, how they are named and how they
+// stand before the first opening.
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -61,7 +61,7 @@ test('each dialog has a status line and a title that names it', () => {
   }
 });
 
-test('each dialog has the buttons and lists the page wires', () => {
+test('each dialog has its buttons and lists', () => {
   const pulls = draw('pulls');
   for (const id of [
     'update-all-cancel',
@@ -92,7 +92,7 @@ test('each dialog has the buttons and lists the page wires', () => {
   ).toBe('rebase-all-left-out-title');
 });
 
-test('Rerun has its intro, checking line, plan and result, as the page leaves them', () => {
+test('Rerun has its intro, checking line, plan and result before it opens', () => {
   const el = draw('bots');
 
   expect(el.querySelector('#rerun-all-intro')?.textContent?.trim()).toBe(

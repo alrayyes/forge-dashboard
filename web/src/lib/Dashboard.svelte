@@ -74,8 +74,6 @@
   } from "#lib/behind-signals.js";
   import { drawBulkButton } from "#lib/bulk-button.js";
   import {
-    bulkConfirmTitle,
-    bulkItemText,
     bulkRefusalLine,
     bulkRerunSummary,
     bulkRequestSummary,
@@ -151,7 +149,6 @@
   } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
-    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
@@ -411,7 +408,6 @@
     rerunProgressLabel,
     showRerunAll,
   } from "#lib/rerun-all.js";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import {
@@ -6786,64 +6782,10 @@
         ]);
     }
 
-    function rebaseAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rebase-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
-    let stopRebaseAllScroll: (() => void) | null = null;
     function openRebaseAll() {
-      const dialog = rebaseAllDialog();
       const plan = currentRebasePlan();
-      if (!dialog || plan.eligible.length === 0) return;
-      const count = plan.eligible.length;
-      const title = document.getElementById("rebase-all-title");
-      if (title) title.textContent = bulkConfirmTitle("Rebase", count);
-      const list = document.getElementById("rebase-all-list");
-      const rebaseAllItem = (item: PullRequestItem, why?: string) => {
-        const li = el("li", "rebase-all-item");
-        const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-        badge.appendChild(el("span", "dot"));
-        badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-        li.appendChild(badge);
-        li.appendChild(document.createTextNode(bulkItemText(item)));
-        if (why) li.appendChild(el("span", "rebase-all-why", why));
-        return li;
-      };
-      list?.replaceChildren(
-        ...plan.eligible.map(({ item }) => rebaseAllItem(item)),
-      );
-      const leftBlock = document.getElementById("rebase-all-left-out");
-      const leftTitle = document.getElementById("rebase-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Left out (${plan.leftOut.length})`;
-      document
-        .getElementById("rebase-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) =>
-            rebaseAllItem(item, reason),
-          ),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      dialog.showModal();
-      // Cancel is the safe default, whether or not the list becomes a stop.
-      document.getElementById("rebase-all-cancel")?.focus();
-      // A list that scrolls is a named tab stop, for as long as it scrolls
-      // (#3402): the viewport and text size can change while this is open.
-      stopRebaseAllScroll?.();
-      if (list) {
-        stopRebaseAllScroll = syncScrollRegion(list, {
-          label: `Pull requests to rebase (${count})`,
-        });
-        dialog.addEventListener(
-          "close",
-          () => {
-            stopRebaseAllScroll?.();
-            stopRebaseAllScroll = null;
-          },
-          { once: true },
-        );
-      }
+      if (plan.eligible.length === 0) return;
+      bulkDialogs?.openRebaseAll(plan, () => void runRebaseAll());
     }
 
     // One after another, so a forge sees a steady trickle and not a burst.
@@ -6878,15 +6820,6 @@
       ?.addEventListener("click", (event) => {
         if (isPending(event.currentTarget as HTMLButtonElement)) return;
         openRebaseAll();
-      });
-    document
-      .getElementById("rebase-all-cancel")
-      ?.addEventListener("click", () => rebaseAllDialog()?.close());
-    document
-      .getElementById("rebase-all-confirm")
-      ?.addEventListener("click", () => {
-        rebaseAllDialog()?.close();
-        void runRebaseAll();
       });
 
     // ---- update all, on the Pull requests page (#3011) ----
@@ -7046,7 +6979,8 @@
         {
           show: showRerunAll(
             plan,
-            rerunAllRun.active() || rerunAllDialog()?.open === true,
+            rerunAllRun.active() ||
+              bulkDialogs?.rerunDialog()?.isOpen() === true,
           ),
           label: run
             ? rerunProgressLabel(run.done, run.total)
@@ -7058,118 +6992,27 @@
       );
     }
 
-    function rerunAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rerun-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
+    function showRerunPlan() {
+      bulkDialogs
+        ?.rerunDialog()
+        ?.showPlan(currentRerunPlan(), () => void runRerunAll());
     }
 
-    let stopRerunAllScroll: (() => void) | null = null;
-
-    // The dialog shows one of three things: the probe running, the sorted
-    // rows, or what a finished run could not queue.
-    function rerunDialogMode(
-      mode: "checking" | "plan" | "result",
-      title: string,
-      cancel = "Cancel",
-    ) {
-      const show = (id: string, on: boolean) => {
-        const node = document.getElementById(id);
-        if (node) node.hidden = !on;
-      };
-      show("rerun-all-intro", mode !== "result");
-      show("rerun-all-checking", mode === "checking");
-      show("rerun-all-plan", mode === "plan");
-      show("rerun-all-result", mode === "result");
-      const heading = document.getElementById("rerun-all-title");
-      if (heading) heading.textContent = title;
-      const cancelButton = document.getElementById("rerun-all-cancel");
-      if (cancelButton) cancelButton.textContent = cancel;
-    }
-
-    const rerunItem = (item: PullRequestItem, why?: string) => {
-      const li = el("li", "rebase-all-item");
-      const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-      badge.appendChild(el("span", "dot"));
-      badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-      li.appendChild(badge);
-      li.appendChild(
-        document.createTextNode(
-          ` ${item.repo} #${item.number} · ${item.title}`,
-        ),
-      );
-      if (why) li.appendChild(el("span", "rebase-all-why", why));
-      return li;
-    };
-
-    function renderRerunPlan() {
-      const plan = currentRerunPlan();
-      const count = plan.eligible.length;
-      const noun = `pull request${count === 1 ? "" : "s"}`;
-      rerunDialogMode(
-        "plan",
-        count === 0 ? "Nothing to rerun" : `Rerun ${count} ${noun}?`,
-        count === 0 ? "Close" : "Cancel",
-      );
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) {
-        confirm.textContent = `Rerun ${count} ${noun}`;
-        confirm.hidden = count === 0;
-      }
-      const willTitle = document.getElementById("rerun-all-will-title");
-      if (willTitle) {
-        willTitle.textContent = `Will rerun (${count})`;
-        willTitle.hidden = count === 0;
-      }
-      const list = document.getElementById("rerun-all-list");
-      if (list) list.hidden = count === 0;
-      list?.replaceChildren(...plan.eligible.map((item) => rerunItem(item)));
-      const leftBlock = document.getElementById("rerun-all-left-out");
-      const leftTitle = document.getElementById("rerun-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Can't rerun (${plan.leftOut.length})`;
-      document
-        .getElementById("rerun-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) => rerunItem(item, reason)),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      stopRerunAllScroll?.();
-      stopRerunAllScroll =
-        list && count > 0
-          ? syncScrollRegion(list, {
-              label: `Pull requests to rerun (${count})`,
-            })
-          : null;
-    }
-
-    function showRerunDialog(dialog: HTMLDialogElement) {
-      if (dialog.open) return;
-      dialog.showModal();
-      document.getElementById("rerun-all-cancel")?.focus();
-      dialog.addEventListener(
-        "close",
-        () => {
-          rerunDialogRound++;
-          for (const [key, answer] of rerunProbes)
-            if ("unknown" in answer) rerunProbes.delete(key);
-          updateRerunAll();
-          stopRerunAllScroll?.();
-          stopRerunAllScroll = null;
-        },
-        { once: true },
-      );
+    // The check stops with the dialog.
+    function rerunDialogClosed() {
+      rerunDialogRound++;
+      for (const [key, answer] of rerunProbes)
+        if ("unknown" in answer) rerunProbes.delete(key);
+      updateRerunAll();
     }
 
     async function openRerunAll() {
-      const dialog = rerunAllDialog();
-      if (!dialog || dialog.open || rerunAllRun.active()) return;
+      const dialog = bulkDialogs?.rerunDialog();
+      if (!dialog || dialog.isOpen() || rerunAllRun.active()) return;
       const first = currentRerunPlan();
       // With nothing that can run the dialog still opens, to say why.
       if (first.failing === 0) return;
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) confirm.hidden = true;
-      rerunDialogMode("checking", "Checking pull requests");
-      showRerunDialog(dialog);
+      dialog.showChecking(rerunDialogClosed);
       const round = rerunDialogRound;
       const total = first.checking.length;
       let asked = 0;
@@ -7177,8 +7020,7 @@
         const next = currentRerunPlan().checking[0];
         if (!next) break;
         asked++;
-        const line = document.getElementById("rerun-all-checking");
-        if (line) line.textContent = `Checking ${asked} of ${total}.`;
+        dialog.progress(`Checking ${asked} of ${total}.`);
         const answer = await probeRerunnable(next);
         // A failed probe is kept only while the dialog is open (the row is
         // left in, and the forge decides). It is dropped when the dialog
@@ -7191,7 +7033,7 @@
           return;
         }
       }
-      renderRerunPlan();
+      showRerunPlan();
       updateRerunAll();
     }
 
@@ -7203,8 +7045,6 @@
       const { eligible } = currentRerunPlan();
       if (eligible.length === 0) return;
       const status = document.getElementById("rerun-all-status");
-      const result = document.getElementById("rerun-all-result");
-      result?.replaceChildren();
       const run = await runBulk(rerunAllRun, eligible, {
         key: prKey,
         send: (item) => sendRerun(item, false),
@@ -7218,14 +7058,10 @@
       renderPRBoard();
       const line = bulkRerunSummary(total, refused.length);
       if (status) status.textContent = line;
-      const dialog = rerunAllDialog();
-      if (result && dialog && refused.length > 0) {
-        result.replaceChildren(...refused.map((text) => el("li", "", text)));
-        rerunDialogMode("result", line, "Close");
-        const confirm = document.getElementById("rerun-all-confirm");
-        if (confirm) confirm.hidden = true;
-        showRerunDialog(dialog);
-      }
+      if (refused.length > 0)
+        bulkDialogs
+          ?.rerunDialog()
+          ?.showResult(line, refused, rerunDialogClosed);
     }
 
     document
@@ -7234,16 +7070,6 @@
         if (isPending(event.currentTarget as HTMLButtonElement)) return;
         openRerunAll();
       });
-    document
-      .getElementById("rerun-all-cancel")
-      ?.addEventListener("click", () => rerunAllDialog()?.close());
-    document
-      .getElementById("rerun-all-confirm")
-      ?.addEventListener("click", () => {
-        rerunAllDialog()?.close();
-        void runRerunAll();
-      });
-
     // ---- the Renovate control ----
     // The request and its cancel, as plain values: the row draws its own
     // (RenovateButton.svelte) and the pop-up's footer builds one here.

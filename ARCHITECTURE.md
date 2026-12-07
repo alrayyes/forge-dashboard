@@ -792,12 +792,14 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/bulk-button.ts` draws one of those buttons (`drawBulkButton`):
   whether its block shows, its label, and whether it reads as pending or busy,
   moving focus off a button that hides under it. The page passes the document
-  and its focus move. The confirm steps and the plans are still in `initDashboard`.
+  and its focus move. The plans are still in `initDashboard`.
   `web/src/lib/features/bulk-actions` draws the surrounding markup: `BulkButtons.svelte`
-  is the three header buttons and their hidden blocks, and `BulkDialogs.svelte`
-  is the three confirm steps, each with its status line. Which of them a page
-  draws follows its view. The page still finds each part by id, fills the lists
-  and wires the buttons.
+  is the three header buttons and their hidden blocks, which the page still wires
+  by id. `BulkDialogs.svelte` holds the three confirm steps, each with its
+  status line, and which of them a page draws follows its view.
+  `UpdateAllDialog.svelte`, `RebaseAllDialog.svelte` and `RerunAllDialog.svelte`
+  fill their own lists and wire their own buttons; the last two share the
+  `ConfirmDialog.svelte` frame. The page hands them the rows.
 
 ### Which hosts a log download may reach
 
