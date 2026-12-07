@@ -72,15 +72,6 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { drawBulkButton } from "#lib/bulk-button.js";
-  import {
-    bulkConfirmTitle,
-    bulkItemText,
-    bulkRefusalLine,
-    bulkRerunSummary,
-    bulkRequestSummary,
-  } from "#lib/bulk-copy.js";
-  import { createBulkRun, runBulk } from "#lib/bulk-run.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
@@ -105,6 +96,8 @@
   import {
     BulkButtons,
     BulkDialogs,
+    createBulkActions,
+    probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
     AutoMergeSegment,
@@ -151,7 +144,6 @@
   } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
-    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
@@ -389,29 +381,6 @@
     quietRestart,
     staleNote,
   } from "#lib/forge-starting.js";
-  import {
-    progressLabel,
-    leftOutLine,
-    rebaseAllLabel,
-    rebaseAllPlan,
-    showRebaseAll,
-    summaryLine,
-  } from "#lib/bot-rebase-all.js";
-  import {
-    chosenRows,
-    progressLabel as updateProgressLabel,
-    showUpdateAll,
-    updateAllLabel,
-    updateAllPlan,
-  } from "#lib/update-all.js";
-  import {
-    type Probe as RerunProbe,
-    rerunAllLabel,
-    rerunAllPlan,
-    rerunProgressLabel,
-    showRerunAll,
-  } from "#lib/rerun-all.js";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import {
@@ -621,6 +590,9 @@
   let detailsDialog = $state<PullRequestDetailsDialog>();
   let pipelineDialog = $state<PipelineDialog>();
   let bulkDialogs = $state<BulkDialogs>();
+  let bulkButtons = $state<BulkButtons>();
+  // Made by initDashboard, which knows the rows.
+  let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
   // The pull request the open dialog shows, by key (#943). Null while it is
   // closed; the footer follows this pull request's row.
   let dialogKey: string | null = null;
@@ -1579,7 +1551,7 @@
       };
     }
 
-    // What the details header and the Rebase all strip draw with components.
+    // What the details header draws with components.
     const headerParts = createHeaderParts();
 
     // The details header (#1563) follows the row's three tiers, built by the
@@ -1767,7 +1739,7 @@
       announce: boolean,
     ): Promise<string | null> {
       const key = prKey(item);
-      rerunAllRun.markSent(key);
+      bulkActions.markSent("rerun", key);
       rerunState[key] = { phase: "requesting" };
       const redraw = () => {
         if (pipelineRerun?.key === key) pipelineRerun.sync();
@@ -5057,7 +5029,7 @@
       { refresh = true }: { refresh?: boolean } = {},
     ): Promise<boolean> {
       const key = prKey(item);
-      updateAllRun.markSent(key);
+      bulkActions.markSent("update", key);
       updateBranchState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -5291,7 +5263,7 @@
     ): Promise<boolean> {
       const key = dependabotActionKey(prKey(item), action);
       // Either command takes the row from a Rebase all still on its way.
-      rebaseAllRun.markSent(prKey(item));
+      bulkActions.markSent("rebase", prKey(item));
       dependabotActionState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -6547,9 +6519,7 @@
     // own action calls this as it starts, so its count drops without waiting
     // for the answer or redrawing the row under the pointer.
     function updateBulkButtons() {
-      updateRebaseAll();
-      updateUpdateAll();
-      updateRerunAll();
+      bulkActions.draw();
     }
 
     function doRenovateRebase(
@@ -6558,7 +6528,7 @@
       hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
-      rebaseAllRun.markSent(key);
+      bulkActions.markSent("rebase", key);
       renovateRebaseState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -6636,13 +6606,6 @@
         });
     }
 
-    // ---- rebase all, on the Bots page (#2859) ----
-    // The rows the filters leave, set by the board's render(). The page asks
-    // for nothing the rows don't already offer: each one goes through its own
-    // Rebase action, so a failure shows on its row with that row's retry.
-    let visibleBotRows: PullRequestItem[] = [];
-    const rebaseAllRun = createBulkRun();
-
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).
@@ -6673,13 +6636,6 @@
         if (entry?.phase === "locked") return entry.reason ?? "";
       }
       return undefined;
-    }
-
-    function currentRebasePlan() {
-      return rebaseAllPlan(visibleBotRows, {
-        requested: rebaseRequested,
-        locked: rebaseLockReason,
-      });
     }
 
     // Where focus goes when a button under it hides: the All pill or, when
@@ -6735,514 +6691,46 @@
         focusFilterBar(focused);
     }
 
-    function updateRebaseAll() {
-      const button = document.getElementById("rebase-all-button");
-      const summary = document.getElementById("rebase-all-summary");
-      if (!(button instanceof HTMLButtonElement) || !summary) return;
-      const plan = currentRebasePlan();
-      const asking = plan.eligible.length;
-      const run = rebaseAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showRebaseAll(plan, rebaseAllRun.active()),
-          label: run
-            ? progressLabel(run.done, run.total)
-            : rebaseAllLabel(asking),
-          pending: rebaseAllRun.active() || asking === 0,
-          busy: rebaseAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-      const headline = summary.querySelector(".rebase-all-headline");
-      const reason = summary.querySelector<HTMLElement>(".rebase-all-reason");
-      const chips = document.querySelector<HTMLElement>(".rebase-all-chips");
-      if (headline) headline.textContent = summaryLine(plan.behind, plan.total);
-      const reasons = [...plan.blockedReasons];
-      if (plan.behind > 0 && asking === 0 && reasons.length === 0)
-        reasons.push("None can be asked to rebase now.");
-      const line =
-        asking > 0 && plan.leftOut.length > 0
-          ? leftOutLine(
-              asking,
-              plan.leftOut.map((l) => l.reason),
-            )
-          : reasons.join(" ");
-      if (reason) {
-        reason.textContent = line;
-        reason.hidden = line === "";
-      }
-      if (chips)
-        headerParts.drawStripChips(chips, [
-          {
-            text: `${plan.behind} out of date`,
-            tone: plan.behind > 0 ? "warn" : undefined,
-            glyph: "behind",
-          },
-          {
-            text: `${plan.failing} failing`,
-            tone: plan.failing > 0 ? "bad" : undefined,
-          },
-        ]);
-    }
-
-    function rebaseAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rebase-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
-    let stopRebaseAllScroll: (() => void) | null = null;
-    function openRebaseAll() {
-      const dialog = rebaseAllDialog();
-      const plan = currentRebasePlan();
-      if (!dialog || plan.eligible.length === 0) return;
-      const count = plan.eligible.length;
-      const title = document.getElementById("rebase-all-title");
-      if (title) title.textContent = bulkConfirmTitle("Rebase", count);
-      const list = document.getElementById("rebase-all-list");
-      const rebaseAllItem = (item: PullRequestItem, why?: string) => {
-        const li = el("li", "rebase-all-item");
-        const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-        badge.appendChild(el("span", "dot"));
-        badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-        li.appendChild(badge);
-        li.appendChild(document.createTextNode(bulkItemText(item)));
-        if (why) li.appendChild(el("span", "rebase-all-why", why));
-        return li;
-      };
-      list?.replaceChildren(
-        ...plan.eligible.map(({ item }) => rebaseAllItem(item)),
-      );
-      const leftBlock = document.getElementById("rebase-all-left-out");
-      const leftTitle = document.getElementById("rebase-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Left out (${plan.leftOut.length})`;
-      document
-        .getElementById("rebase-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) =>
-            rebaseAllItem(item, reason),
-          ),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      dialog.showModal();
-      // Cancel is the safe default, whether or not the list becomes a stop.
-      document.getElementById("rebase-all-cancel")?.focus();
-      // A list that scrolls is a named tab stop, for as long as it scrolls
-      // (#3402): the viewport and text size can change while this is open.
-      stopRebaseAllScroll?.();
-      if (list) {
-        stopRebaseAllScroll = syncScrollRegion(list, {
-          label: `Pull requests to rebase (${count})`,
-        });
-        dialog.addEventListener(
-          "close",
-          () => {
-            stopRebaseAllScroll?.();
-            stopRebaseAllScroll = null;
-          },
-          { once: true },
-        );
-      }
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst.
-    async function runRebaseAll() {
-      if (rebaseAllRun.active()) return;
-      const { eligible } = currentRebasePlan();
-      if (eligible.length === 0) return;
-      const status = document.getElementById("rebase-all-status");
-      const run = await runBulk(rebaseAllRun, eligible, {
-        key: ({ item }) => prKey(item),
-        send: ({ item, bot }) => {
-          const asked =
-            bot === "dependabot"
-              ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-              : doRenovateRebase(item);
-          // The row and its dialog say it is being asked for.
-          keepFocusAcross(renderPRBoard);
-          return asked;
-        },
-        changed: updateRebaseAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const failed = run.answers.filter((r) => !r.answer).length;
-      updateRebaseAll();
-      if (status)
-        status.textContent = bulkRequestSummary("Rebase", total, failed);
-    }
-
-    document
-      .getElementById("rebase-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openRebaseAll();
-      });
-    document
-      .getElementById("rebase-all-cancel")
-      ?.addEventListener("click", () => rebaseAllDialog()?.close());
-    document
-      .getElementById("rebase-all-confirm")
-      ?.addEventListener("click", () => {
-        rebaseAllDialog()?.close();
-        void runRebaseAll();
-      });
-
-    // ---- update all, on the Pull requests page (#3011) ----
-    // The rows the filters leave. Each chosen row goes through the same Update
-    // branch a row has, so the server's own refusal shows on that row of the
-    // board. Nothing shows while no listed row can be updated.
-    let visiblePullRows: PullRequestItem[] = [];
-    const updateAllRun = createBulkRun();
-    function currentUpdatePlan() {
-      return updateAllPlan(visiblePullRows, {
-        updating: (item) => updateBranchState[prKey(item)]?.phase === "queued",
-        // A refusal locked the row: it shows Retry, not Update branch (#5135).
+    // ---- the header's bulk actions ----
+    // Each row they ask for goes through its own action, so a failure shows
+    // on its row with that row's retry.
+    const bulkActions = createBulkActions<PullRequestItem>({
+      buttons: () => bulkButtons,
+      dialogs: () => bulkDialogs,
+      key: prKey,
+      say: (kind, line) => {
+        const status = document.getElementById(`${kind}-all-status`);
+        if (status) status.textContent = line;
+      },
+      focusElsewhere: () => focusFilterBar(),
+      redraw: () => keepFocusAcross(renderPRBoard),
+      rebase: {
+        requested: rebaseRequested,
+        locked: rebaseLockReason,
+        ask: (item, bot) =>
+          bot === "dependabot"
+            ? doDependabotAction(item, "rebase", buttonEl("row-action"))
+            : doRenovateRebase(item),
+      },
+      update: {
+        updating: updateRequested,
         locked: (item) => updateBranchState[prKey(item)]?.phase === "locked",
-        // Rows that draw no Update branch are not offered either (#3971).
         controlsHidden: updateBranchHidden,
-      });
-    }
-
-    function updateUpdateAll() {
-      const button = document.getElementById("update-all-button");
-      if (!(button instanceof HTMLButtonElement)) return;
-      const plan = currentUpdatePlan();
-      const ready = plan.eligible.length;
-      const run = updateAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showUpdateAll(plan, updateAllRun.active()),
-          label: run
-            ? updateProgressLabel(run.done, run.total)
-            : updateAllLabel(ready),
-          pending: updateAllRun.active(),
-          busy: updateAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-    }
-
-    function openUpdateAll() {
-      const { eligible } = currentUpdatePlan();
-      if (updateAllRun.active() || eligible.length === 0) return;
-      bulkDialogs?.openUpdateAll(
-        eligible,
-        (shown, unticked) => void runUpdateAll(shown, unticked),
-      );
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst. The
-    // plan is read again here, so a row the server stopped offering since the
-    // dialog opened is left alone.
-    async function runUpdateAll(
-      shown: PullRequestItem[],
-      unticked: PullRequestItem[],
-    ) {
-      if (updateAllRun.active()) return;
-      const chosen = chosenRows(
-        shown,
-        new Set(unticked.map(prKey)),
-        prKey,
-        currentUpdatePlan().eligible,
-      );
-      // The dialog closed itself on the yes. Progress lives on the header
-      // button and a refusal on its own board row, where doUpdateBranch puts it.
-      if (chosen.length === 0) return;
-      const status = document.getElementById("update-all-status");
-      const run = await runBulk(updateAllRun, chosen, {
-        key: prKey,
-        send: (item) => {
-          const requested = doUpdateBranch(item, buttonEl("row-action"), {
-            refresh: false,
-          });
-          // The row and its dialog say it is being asked for.
-          keepFocusAcross(renderPRBoard);
-          return requested;
-        },
-        changed: updateUpdateAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const failed = run.answers.filter((r) => !r.answer).length;
-      updateUpdateAll();
-      // One catch-up for the whole run. The run is over, so nothing waits on it.
-      if (failed < total) void refreshBoard();
-      if (status)
-        status.textContent = bulkRequestSummary("Update", total, failed);
-    }
-
-    document
-      .getElementById("update-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openUpdateAll();
-      });
-    // ---- rerun failed checks (all), on the Pull requests and Bots pages
-    // (#3236) ----
-    // The rows the filters leave that fail are sorted before anything is sent.
-    // Whether a failing row has a job a rerun can restart is the server's to
-    // say (GET /api/v1/pull-requests/rerunnable). Each answer costs the forge
-    // REST calls, so the page asks only once the button is pressed, one row at
-    // a time, and remembers an answer until the row's updatedAt moves. Each
-    // chosen row then goes through the same request as the row's own Rerun
-    // failed checks.
-    const rerunAllRun = createBulkRun();
-    // Bumped each time the dialog closes, so a probe pass stops with it.
-    let rerunDialogRound = 0;
-    const rerunProbes = new Map<string, RerunProbe>();
-    const rerunProbeKey = (item: PullRequestItem) =>
-      `${prKey(item)}@${item.updatedAt}`;
-
-    function currentRerunPlan() {
-      return rerunAllPlan(visiblePullRows, {
-        probe: (item) => rerunProbes.get(rerunProbeKey(item)),
-        // A forge with no rerun route lists the action blocked, which the
-        // plan reads before it asks this.
+        ask: (item) =>
+          doUpdateBranch(item, buttonEl("row-action"), { refresh: false }),
+        refresh: () => void refreshBoard(),
+      },
+      rerun: {
         lockReason: (forge) => proactiveActionLockReason(forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
-      });
-    }
-
-    async function probeRerunnable(item: PullRequestItem): Promise<RerunProbe> {
-      const query = new URLSearchParams({
-        forge: item.forge,
-        fullName: item.repo,
-        number: String(item.number),
-      } satisfies Query<"/api/v1/pull-requests/rerunnable">);
-      try {
-        const res = await fetch(
-          `/api/v1/pull-requests/rerunnable?${query.toString()}`,
-          { headers: { Accept: "application/json" } },
-        );
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          return { unknown: true };
-        }
-        if (!res.ok) return { unknown: true };
-        const body =
-          (await res.json()) as paths["/api/v1/pull-requests/rerunnable"]["get"]["responses"][200]["content"]["application/json"];
-        return body.rerunnable
-          ? { rerunnable: true }
-          : { rerunnable: false, reason: body.reason ?? "" };
-      } catch {
-        return { unknown: true };
-      }
-    }
-
-    function updateRerunAll() {
-      const button = document.getElementById("rerun-all-button");
-      if (!(button instanceof HTMLButtonElement)) return;
-      const plan = currentRerunPlan();
-      // Rows not asked about yet count: pressing the button asks.
-      const ready = plan.eligible.length + plan.checking.length;
-      const run = rerunAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showRerunAll(
-            plan,
-            rerunAllRun.active() || rerunAllDialog()?.open === true,
-          ),
-          label: run
-            ? rerunProgressLabel(run.done, run.total)
-            : rerunAllLabel(ready),
-          pending: rerunAllRun.active(),
-          busy: rerunAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-    }
-
-    function rerunAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rerun-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
-    let stopRerunAllScroll: (() => void) | null = null;
-
-    // The dialog shows one of three things: the probe running, the sorted
-    // rows, or what a finished run could not queue.
-    function rerunDialogMode(
-      mode: "checking" | "plan" | "result",
-      title: string,
-      cancel = "Cancel",
-    ) {
-      const show = (id: string, on: boolean) => {
-        const node = document.getElementById(id);
-        if (node) node.hidden = !on;
-      };
-      show("rerun-all-intro", mode !== "result");
-      show("rerun-all-checking", mode === "checking");
-      show("rerun-all-plan", mode === "plan");
-      show("rerun-all-result", mode === "result");
-      const heading = document.getElementById("rerun-all-title");
-      if (heading) heading.textContent = title;
-      const cancelButton = document.getElementById("rerun-all-cancel");
-      if (cancelButton) cancelButton.textContent = cancel;
-    }
-
-    const rerunItem = (item: PullRequestItem, why?: string) => {
-      const li = el("li", "rebase-all-item");
-      const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-      badge.appendChild(el("span", "dot"));
-      badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-      li.appendChild(badge);
-      li.appendChild(
-        document.createTextNode(
-          ` ${item.repo} #${item.number} · ${item.title}`,
-        ),
-      );
-      if (why) li.appendChild(el("span", "rebase-all-why", why));
-      return li;
-    };
-
-    function renderRerunPlan() {
-      const plan = currentRerunPlan();
-      const count = plan.eligible.length;
-      const noun = `pull request${count === 1 ? "" : "s"}`;
-      rerunDialogMode(
-        "plan",
-        count === 0 ? "Nothing to rerun" : `Rerun ${count} ${noun}?`,
-        count === 0 ? "Close" : "Cancel",
-      );
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) {
-        confirm.textContent = `Rerun ${count} ${noun}`;
-        confirm.hidden = count === 0;
-      }
-      const willTitle = document.getElementById("rerun-all-will-title");
-      if (willTitle) {
-        willTitle.textContent = `Will rerun (${count})`;
-        willTitle.hidden = count === 0;
-      }
-      const list = document.getElementById("rerun-all-list");
-      if (list) list.hidden = count === 0;
-      list?.replaceChildren(...plan.eligible.map((item) => rerunItem(item)));
-      const leftBlock = document.getElementById("rerun-all-left-out");
-      const leftTitle = document.getElementById("rerun-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Can't rerun (${plan.leftOut.length})`;
-      document
-        .getElementById("rerun-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) => rerunItem(item, reason)),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      stopRerunAllScroll?.();
-      stopRerunAllScroll =
-        list && count > 0
-          ? syncScrollRegion(list, {
-              label: `Pull requests to rerun (${count})`,
-            })
-          : null;
-    }
-
-    function showRerunDialog(dialog: HTMLDialogElement) {
-      if (dialog.open) return;
-      dialog.showModal();
-      document.getElementById("rerun-all-cancel")?.focus();
-      dialog.addEventListener(
-        "close",
-        () => {
-          rerunDialogRound++;
-          for (const [key, answer] of rerunProbes)
-            if ("unknown" in answer) rerunProbes.delete(key);
-          updateRerunAll();
-          stopRerunAllScroll?.();
-          stopRerunAllScroll = null;
-        },
-        { once: true },
-      );
-    }
-
-    async function openRerunAll() {
-      const dialog = rerunAllDialog();
-      if (!dialog || dialog.open || rerunAllRun.active()) return;
-      const first = currentRerunPlan();
-      // With nothing that can run the dialog still opens, to say why.
-      if (first.failing === 0) return;
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) confirm.hidden = true;
-      rerunDialogMode("checking", "Checking pull requests");
-      showRerunDialog(dialog);
-      const round = rerunDialogRound;
-      const total = first.checking.length;
-      let asked = 0;
-      for (;;) {
-        const next = currentRerunPlan().checking[0];
-        if (!next) break;
-        asked++;
-        const line = document.getElementById("rerun-all-checking");
-        if (line) line.textContent = `Checking ${asked} of ${total}.`;
-        const answer = await probeRerunnable(next);
-        // A failed probe is kept only while the dialog is open (the row is
-        // left in, and the forge decides). It is dropped when the dialog
-        // closes, so the next press asks again.
-        if (round === rerunDialogRound || !("unknown" in answer))
-          rerunProbes.set(rerunProbeKey(next), answer);
-        if (round !== rerunDialogRound) {
-          // The dialog closed while this was out; the count may have moved.
-          updateRerunAll();
-          return;
-        }
-      }
-      renderRerunPlan();
-      updateRerunAll();
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst. A
-    // refusal is listed in the dialog with its row, and the row keeps its own
-    // retry.
-    async function runRerunAll() {
-      if (rerunAllRun.active()) return;
-      const { eligible } = currentRerunPlan();
-      if (eligible.length === 0) return;
-      const status = document.getElementById("rerun-all-status");
-      const result = document.getElementById("rerun-all-result");
-      result?.replaceChildren();
-      const run = await runBulk(rerunAllRun, eligible, {
-        key: prKey,
-        send: (item) => sendRerun(item, false),
-        changed: updateRerunAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const refused = run.answers.flatMap(({ item, answer }) =>
-        answer === null ? [] : [bulkRefusalLine(item, answer)],
-      );
-      renderPRBoard();
-      const line = bulkRerunSummary(total, refused.length);
-      if (status) status.textContent = line;
-      const dialog = rerunAllDialog();
-      if (result && dialog && refused.length > 0) {
-        result.replaceChildren(...refused.map((text) => el("li", "", text)));
-        rerunDialogMode("result", line, "Close");
-        const confirm = document.getElementById("rerun-all-confirm");
-        if (confirm) confirm.hidden = true;
-        showRerunDialog(dialog);
-      }
-    }
-
-    document
-      .getElementById("rerun-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openRerunAll();
-      });
-    document
-      .getElementById("rerun-all-cancel")
-      ?.addEventListener("click", () => rerunAllDialog()?.close());
-    document
-      .getElementById("rerun-all-confirm")
-      ?.addEventListener("click", () => {
-        rerunAllDialog()?.close();
-        void runRerunAll();
-      });
+        probe: probeRerunnable,
+        ask: (item) => sendRerun(item, false),
+        finished: () => renderPRBoard(),
+      },
+    });
+    bulk = bulkActions;
 
     // ---- the Renovate control ----
     // The request and its cancel, as plain values: the row draws its own
@@ -8681,8 +8169,7 @@
         if (isPR === pullsView) {
           visibleResultCount = visible.length;
           visibleRows = visible;
-          visibleBotRows = visible as PullRequestItem[];
-          visiblePullRows = visibleBotRows;
+          bulkActions.setRows(visible as PullRequestItem[]);
           rowFoldsDirty = false;
           if (isPR && view === "pulls")
             watchVisiblePullRequests(
@@ -10671,7 +10158,11 @@
           >
             Hidden (0)
           </button>
-          <BulkButtons {view} />
+          <BulkButtons
+            bind:this={bulkButtons}
+            {view}
+            onpress={(kind) => bulk?.press(kind)}
+          />
         </div>
       </div>
 

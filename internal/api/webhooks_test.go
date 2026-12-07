@@ -188,6 +188,14 @@ func newTestServerWithService(t *testing.T, source dashboard.Source, after dashb
 // test's control, for a test that ends open streams the way shutdown does.
 func newTestServerWithDrain(t *testing.T, source dashboard.Source, after dashboard.AfterFunc, drain *api.Drain, configure ...func(*dashboard.Service)) (srv string, sessionCookie *http.Cookie, service *dashboard.Service) {
 	t.Helper()
+
+	return newTestServerWrapped(t, source, after, drain, func(h http.Handler) http.Handler { return h }, configure...)
+}
+
+// newTestServerWrapped is newTestServerWithDrain with the whole API behind wrap,
+// for a test that acts at a fixed point inside a request.
+func newTestServerWrapped(t *testing.T, source dashboard.Source, after dashboard.AfterFunc, drain *api.Drain, wrap func(http.Handler) http.Handler, configure ...func(*dashboard.Service)) (srv string, sessionCookie *http.Cookie, service *dashboard.Service) {
+	t.Helper()
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken == "" {
 			return nil
@@ -236,7 +244,7 @@ func newTestServerWithDrain(t *testing.T, source dashboard.Source, after dashboa
 		AppContext:    appCtx,
 		Drain:         drain,
 	})
-	testSrv := httptest.NewServer(mux)
+	testSrv := httptest.NewServer(wrap(mux))
 	t.Cleanup(testSrv.Close)
 	testSettingsStores.Store(testSrv.URL, settingsStore)
 	t.Cleanup(func() { testSettingsStores.Delete(testSrv.URL) })
