@@ -345,7 +345,9 @@ forge, with none differing. A push counts once, however many pull requests have
 its branch as their head, and counts as a difference if any of them differs.
 Pushes to the default branch are compared with its row and don't count towards
 this, and a push that names no commit is never compared, so it never marks.
-Until then a push shows nothing. A push to a base branch never does.
+Until then a push shows nothing. A push to a base branch never does. It's
+compared with the base commit of the pull requests that target the branch, and
+those comparisons don't count towards the twenty either.
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
 once the next complete read of the repository has finished, compared with it: a
