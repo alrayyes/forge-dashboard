@@ -532,7 +532,10 @@ its tooltip.
     :global(.ci-fill) {
       background: Highlight;
     }
+    /* No backplate: the plate forced colours puts behind text would hide
+       this word on the fill. */
     :global(.ci-label-over) {
+      forced-color-adjust: none;
       color: HighlightText;
     }
   }

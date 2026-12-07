@@ -916,3 +916,20 @@ test('a pill inside a linked pull request does not widen', () => {
   // The glyph and the word, one 6px gap and 4px of padding each side.
   expect(track.clientWidth).toBeCloseTo(content + 14, -0.5);
 });
+
+// Forced colours draws a Canvas plate behind text, which would hide the
+// HighlightText word on the Highlight fill.
+test('the ink on the fill gets no backplate under forced colours', async () => {
+  const pill = draw({ model: running(30) });
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    const over = one(pill, '.ci-label-over');
+    expect(getComputedStyle(over).forcedColorAdjust).toBe('none');
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
+});
