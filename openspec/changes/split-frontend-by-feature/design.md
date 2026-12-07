@@ -352,10 +352,8 @@ clear button and its list of titles, drawn as markup only while the page still
 fills and wires them. The bar's other controls follow, one part at a time;
 they are still the page's.
 
-The bulk actions (task 3.2) start the same way: `BulkButtons.svelte` is the header's
-Update all, Rebase all and Rerun failed checks, drawn as markup the page still
-wires by id, and `BulkDialogs.svelte` holds the confirm dialogs behind them. The
-page keeps the plans, the confirm steps and the run (`bulk-run.ts`). Update all's
+The bulk actions (task 3.2) started the same way, with `BulkButtons.svelte` and
+`BulkDialogs.svelte` drawn as markup the page wired by id. Update all's
 confirm was the first to be a component of its own (`UpdateAllDialog.svelte`):
 the page hands it the rows on offer and gets back the ones listed and the ones
 unticked. Rebase all's (`RebaseAllDialog.svelte`) and Rerun's
@@ -363,6 +361,10 @@ unticked. Rebase all's (`RebaseAllDialog.svelte`) and Rerun's
 tells Rerun's which of its three faces to show. Each takes its styles with it,
 and those two share a frame (`ConfirmDialog.svelte`). The forge badge the lists
 share with the rows is in `lib/ui`.
+Last, the header buttons and the runs left the page: `createBulkActions` holds
+the rows, the plans, the rerun checks and each run, and `BulkButtons.svelte`
+draws what it is told and answers a press. The page passes the rows' state and
+each row's own action. The dialogs' status lines are still written by id.
 
 ### Moves
 
