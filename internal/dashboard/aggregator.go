@@ -26,6 +26,8 @@ type Aggregator struct {
 
 	// comparisons is what reads said of the facts set against them.
 	comparisons comparisonLog
+	// tally is the same comparisons kept to be read back (fact_tally.go).
+	tally *factTally
 
 	// mu guards board, which only apply (apply.go), the confirmed actions and
 	// the start-up restore write.
@@ -306,6 +308,10 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a.fetching = make([]atomic.Bool, len(a.sources))
 	a.fetchStarted = make([]atomic.Int64, len(a.sources))
 	a.started = a.now()
+	if a.tally == nil {
+		a.tally = newFactTally(a.started)
+	}
+	a.checkFacts.tally = a.tally
 	a.fetchPasses = make([]atomic.Int64, len(a.sources))
 	a.firstRead = make([]atomic.Bool, len(a.sources))
 	a.flights = make([]atomic.Pointer[flight], len(a.sources))

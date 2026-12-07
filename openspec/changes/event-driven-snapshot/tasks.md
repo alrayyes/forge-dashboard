@@ -103,3 +103,8 @@ each; their specs are written when the ticket starts.
       from the whole snapshot.
 - [x] 9.2 Make the page update only what a message names: the feed applies
       `subject` and `board` events to its snapshot (`data/subject-events.ts`).
+
+## 10. Report the comparisons
+
+- [x] 10.1 Serve the agreed and differed counts per forge and kind, with the
+      differing fields, over HTTP and MCP, from memory.
