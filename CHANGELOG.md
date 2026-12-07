@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.19.5](https://github.com/alrayyes/forge-dashboard/compare/v14.19.4...v14.19.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** open the dialog from a Release history number at once ([#6235](https://github.com/alrayyes/forge-dashboard/issues/6235)) ([13e36f3](https://github.com/alrayyes/forge-dashboard/commit/13e36f301543bc5a644007f4ba311a952cd724e9))
+
 ## [14.19.4](https://github.com/alrayyes/forge-dashboard/compare/v14.19.3...v14.19.4) (2026-12-07)
 
 
