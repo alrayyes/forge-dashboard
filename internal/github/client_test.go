@@ -4382,6 +4382,15 @@ func TestListChecks_FailureDetail(t *testing.T) {
 		assert.LessOrEqual(t, len(excerpt), 2000)
 	})
 
+	t.Run("an error behind a long cleanup is still read", func(t *testing.T) {
+		t.Parallel()
+		cleanup := "2026-10-03T10:01:30.000000000Z Post job cleanup.\n" +
+			strings.Repeat("2026-10-03T10:01:31.000000000Z removing\n", 1200)
+		checks := setup(t, &failedCheckServer{log: log.String() + cleanup})
+
+		assert.True(t, strings.HasSuffix(checkNamed(t, checks, "test").Excerpt, "##[error]Process completed with exit code 1."))
+	})
+
 	t.Run("a passing check costs no extra calls and has no detail", func(t *testing.T) {
 		t.Parallel()
 		f := &failedCheckServer{log: log.String()}
