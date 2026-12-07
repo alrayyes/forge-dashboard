@@ -34,12 +34,89 @@ func readVisibility(seq uint64, v Visibility) fullRead {
 	})
 }
 
-func TestApply_AStatedVisibilityIsRememberedAndShownNowhere(t *testing.T) {
-	got, eff := apply(factBoard(), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
+// visibilityOf is what the board's row of repo says.
+func visibilityOf(b board, repo string) Visibility {
+	for _, r := range b.snap.Repos {
+		if r.Forge == ForgeGitHub && r.FullName == repo {
+			return r.Visibility
+		}
+	}
 
-	assert.Equal(t, factBoard().snap, got.snap)
-	assert.False(t, eff.wrote)
-	require.Len(t, got.pending, 1)
+	return ""
+}
+
+func TestApply_AStatedVisibilityChangesTheRepositoryRowInPlace(t *testing.T) {
+	before := factBoard()
+
+	got, eff := apply(before, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
+
+	assert.True(t, eff.wrote)
+	assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
+	assert.Empty(t, visibilityOf(got, "o/b"))
+	assert.Empty(t, visibilityOf(before, "o/a"), "the board it came from is left as it was")
+	require.Len(t, got.pending, 1, "it is still compared with the next read")
+}
+
+func TestApply_AStatedVisibilityThatMovesNoRowWritesNothing(t *testing.T) {
+	elsewhere := seen(VisibilityPrivate, thenUnix)
+	elsewhere.Repo = "o/unknown"
+	internal := factBoard()
+	internal.snap.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/a", Visibility: VisibilityInternal}}
+
+	for name, tc := range map[string]struct {
+		board board
+		fact  Fact
+	}{
+		"a repository not listed": {factBoard(), elsewhere},
+		// A privatization that says no more states private.
+		"private over internal": {internal, seen(VisibilityPrivate, thenUnix)},
+		"nothing stated":        {factBoard(), seen("", thenUnix)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, eff := apply(tc.board, factArrived{fact: tc.fact, seq: 8}, applyNow)
+
+			assert.False(t, eff.wrote)
+			assert.Equal(t, tc.board.snap.Repos, got.snap.Repos)
+		})
+	}
+}
+
+func TestApply_AnOlderStatementDoesNotUndoANewerVisibility(t *testing.T) {
+	b := visibilityBoard(t, seen(VisibilityPublic, thenUnix+60), seen(VisibilityPrivate, thenUnix))
+
+	assert.Equal(t, VisibilityPublic, visibilityOf(b, "o/a"))
+}
+
+func TestApply_AReadBegunBeforeAStatementDoesNotUndoIt(t *testing.T) {
+	older := readVisibility(5, VisibilityPublic)
+
+	for name, read := range map[string]change{
+		"full": older,
+		"late": lateRead{seq: 5, read: older.forges[0]},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, _ := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), read, applyNow)
+
+			assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
+		})
+	}
+}
+
+func TestApply_AReadBegunAfterAStatementIsBelieved(t *testing.T) {
+	b, _ := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPublic), applyNow)
+
+	assert.Equal(t, VisibilityPublic, visibilityOf(b, "o/a"))
+	assert.Empty(t, b.statedVisibility)
+}
+
+// Two answers at one time can't be put in order, so neither is held against a
+// read.
+func TestApply_AnUnorderablePairHoldsNothingAgainstARead(t *testing.T) {
+	b := visibilityBoard(t, seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix))
+
+	got, _ := apply(b, readVisibility(5, VisibilityPublic), applyNow)
+
+	assert.Equal(t, VisibilityPublic, visibilityOf(got, "o/a"))
 }
 
 func TestApply_AVisibilityThatStatesNothingIsNotRemembered(t *testing.T) {
@@ -349,10 +426,6 @@ func TestApply_AVisibilityReadWithNoAnswerIsNotRemembered(t *testing.T) {
 
 	assert.Len(t, b.pending, 1)
 	assert.Empty(t, b.comparedVisibilities)
-}
-
-func TestComparedOnly_VisibilitiesAreShownNowhere(t *testing.T) {
-	assert.True(t, comparedOnly(FactVisibility))
 }
 
 // Visibility comparisons count under their own kind, per forge, and add to no

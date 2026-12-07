@@ -352,7 +352,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere. A kind joins once its deliveries are translated; it leaves
 // when the record says it can be trusted to show a row.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility ||
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule ||
 		kind == FactPullRequestLabels || kind == FactIssueLabels || kind == FactPullRequestTitle || kind == FactIssueTitle
 }
 

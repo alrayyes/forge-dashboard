@@ -228,12 +228,13 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteReleaseRemoved(c, at)
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
-	b.noteVisibility(c, at)
 	b.noteLabels(c, at)
 	b.noteTitle(c, at)
 
 	var eff effects
 	switch f.Kind {
+	case FactVisibility:
+		eff.wrote = b.noteVisibility(c, at)
 	case FactPullRequestMerged, FactPullRequestClosed:
 		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, merged: f.Kind == FactPullRequestMerged, seq: c.seq}, at)
 		// It is gone, so there is nothing of it left to fetch.

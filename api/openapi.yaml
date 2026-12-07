@@ -10398,6 +10398,9 @@ components:
             server that sends no `internal` field. Forgejo always answers, so
             only a GitHub repository whose listing carried no visibility has
             none: absent, and a client must not read absence as `public`.
+            A GitHub delivery that makes a repository public or private
+            changes it at once, which the stream tells in a `board` event;
+            the next full read has the last word.
           examples: [private]
         ignored:
           type: boolean
