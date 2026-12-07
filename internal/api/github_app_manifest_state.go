@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"net/http"
 	"sync"
 	"time"
 
@@ -112,6 +113,26 @@ func (m *manifestStates) take(sessionToken, state string) (manifestAttempt, bool
 	delete(m.pending, key)
 
 	return found, true
+}
+
+// returnFor says where the pending creation named by the request's state goes
+// back to, and leaves it pending. It asks for no session, so the answer is only
+// the page's name. An unknown or expired state answers ReturnSetup.
+func (m *manifestStates) returnFor(r *http.Request) oauth.ReturnTo {
+	state := r.URL.Query().Get("state")
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	to := oauth.ReturnSetup
+
+	for candidate, a := range m.pending {
+		if subtle.ConstantTimeCompare([]byte(candidate), []byte(state)) == 1 && m.now().Before(a.expires) {
+			to = a.to
+		}
+	}
+
+	return to
 }
 
 // dropOldest forgets the pending state begun first. The caller holds the lock.

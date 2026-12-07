@@ -24,12 +24,24 @@ export function returnPath(next: string | null, origin: string): string {
   if (!next?.startsWith('/') || next.startsWith('//')) return '/';
   const url = new URL(next, origin);
   if (url.origin !== origin || !PAGES.has(url.pathname)) return '/';
-  return url.pathname + url.search;
+  // The one section carried over: where a forge connect ends.
+  const section =
+    url.pathname === '/settings.html' && url.hash === '#connections'
+      ? url.hash
+      : '';
+  return url.pathname + url.search + section;
+}
+
+/** What the card says about `?expired=`, or null. */
+export function expiredNotice(expired: string | null): string | null {
+  return expired === 'connect'
+    ? 'Your session ended before the connection was saved. Sign in and try again.'
+    : null;
 }
 
 /** What to call the page at `path`, or null when there's nothing to say. */
 export function returnPageName(path: string): string | null {
-  return PAGES.get(path.split('?')[0]) ?? null;
+  return PAGES.get(path.split(/[?#]/)[0]) ?? null;
 }
 
 /** The sign-in address that leads back to the page at `from`. */

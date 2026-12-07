@@ -852,9 +852,9 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored.
+          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -990,9 +990,9 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored.
+          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -1033,9 +1033,9 @@ paths:
           }
       responses:
         "303":
-          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored.
+          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -1415,9 +1415,9 @@ paths:
         - { name: state, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored.
+          description: Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
