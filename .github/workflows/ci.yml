@@ -56,7 +56,7 @@ jobs:
       # shards and the e2e job expects one blob report from each.
       - name: list the e2e shards
         id: shards
-        run: echo 'list=[1,2,3,4,5,6,7,8]' >> "$GITHUB_OUTPUT"
+        run: echo 'list=[1,2,3,4,5,6,7,8,9,10,11,12]' >> "$GITHUB_OUTPUT"
       - name: test the mapping
         run: scripts/test-changed-areas.sh
       - name: test that a failed diff fails the job
@@ -350,7 +350,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Four shards ran 5.1 to 6.9 minutes of tests plus about 70 seconds of
     # setup (run 43007742117), and a loaded runner pushed shard 2 past 10 (#3477).
-    # The suite is about 25 minutes of tests in all. Playwright's own --shard
+    # The suite is about 68 minutes of tests in all. Playwright's own --shard
     # splits by test count, not duration, and left six shards 2m25s apart
     # (#3492), so each shard runs the spec files scripts/e2e-shards.ts assigns
     # it from tests/e2e-durations.json (a new spec counts as the average one).
@@ -362,10 +362,14 @@ jobs:
     # runners run the same specs a third slower, which no split can plan for,
     # so each shard's share has to be small enough for a slow one. Hence ten,
     # then eleven once ten were planned more than 300 seconds each.
-    # Two workers per shard (#5034) cut the shard time by about a quarter and
-    # let eight shards do what eleven did, which is fewer jobs competing for
-    # the 20 runners the repo gets. The durations file is still recorded on
-    # one worker, so its seconds are a weight, not a prediction.
+    # Two workers per shard (#5034) let eight shards do what eleven did. The
+    # suite then grew until the slowest of eight ran 6 to 7.7 minutes, so
+    # twelve (#5931): over two runs each, the slowest shard job took 351s and
+    # 426s on eight, 309s and 295s on twelve, 257s and 261s on sixteen. Sixteen
+    # would take 16 of the 20 runners the repo gets, to get under other jobs
+    # the pipeline waits for anyway. The durations are per test as CI records
+    # them with two workers, so a shard's test step takes about two thirds of
+    # its summed seconds or less.
     # Refresh the durations file from a green run
     # (CONTRIBUTING.md), and raise the shard list (the `changes` job's
     # `e2e_shards` step is the only place) before this limit, never to hide a
@@ -379,7 +383,7 @@ jobs:
     # The image's Bun must be the one package.json names; a step below
     # checks that. Bump them together.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
       # Playwright's Docker guide recommends both: --ipc=host so Chromium doesn't run out
       # of memory, --init so PID 1 doesn't leave zombie processes. Actions has no way
       # to share a container block between jobs, so it is repeated; the image guard
@@ -463,7 +467,7 @@ jobs:
     # The image's Bun must be the one package.json names; a step below
     # checks that. Bump them together.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
       # Playwright's Docker guide recommends both: --ipc=host so Chromium doesn't run out
       # of memory, --init so PID 1 doesn't leave zombie processes. Actions has no way
       # to share a container block between jobs, so it is repeated; the image guard
@@ -776,7 +780,7 @@ jobs:
     # Our own CI image, as the e2e and Lighthouse jobs use it; see their
     # comment. scripts/test-playwright-image.sh checks this copy too.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -795,7 +799,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -822,7 +826,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

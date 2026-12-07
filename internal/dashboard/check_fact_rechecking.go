@@ -90,8 +90,8 @@ func (b *board) rereadSince(key string, r recheck) bool {
 }
 
 // headsOf is the pull requests whose head is the branch f pushed to, in the
-// same repository. Only these were compared with reads: a push to a base
-// branch is not, so it marks nothing.
+// same repository. Only these count towards trusting a push: a pull request's
+// base commit is compared too, but nothing marks on it yet.
 func (b *board) headsOf(f Fact) []Item {
 	var out []Item
 	for _, pr := range b.snap.PullRequests {

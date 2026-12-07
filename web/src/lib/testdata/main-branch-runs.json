@@ -21,6 +21,7 @@
           "jobId": 21,
           "runId": 2,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 2,
           "logAvailable": "yes"
@@ -33,6 +34,7 @@
           "jobId": 22,
           "runId": 2,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 2,
           "logAvailable": "no"
@@ -54,6 +56,7 @@
           "jobId": 11,
           "runId": 1,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
           "logAvailable": "yes"
@@ -66,6 +69,7 @@
           "jobId": 12,
           "runId": 1,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
           "logAvailable": "yes",
@@ -79,6 +83,7 @@
           "jobId": 13,
           "runId": 1,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
           "logAvailable": "no"

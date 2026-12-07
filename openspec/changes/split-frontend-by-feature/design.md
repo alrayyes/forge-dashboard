@@ -352,14 +352,29 @@ clear button and its list of titles, drawn as markup only while the page still
 fills and wires them. The bar's other controls follow, one part at a time;
 they are still the page's.
 
-The bulk actions (task 3.2) start the same way: `BulkButtons.svelte` is the header's
-Update all, Rebase all and Rerun failed checks, and `BulkDialogs.svelte` is the
-confirm dialogs behind them, drawn as markup only. The page still finds each part
-by id and keeps the plans, the confirm steps and the run (`bulk-run.ts`).
-Update all's confirm is the first to be a component of its own
-(`UpdateAllDialog.svelte`), with its styles: the page hands it the rows on offer
-and gets back the ones listed and the ones unticked. The forge badge it shares
-with the rows is in `lib/ui`.
+The bulk actions (task 3.2) started the same way, with `BulkButtons.svelte` and
+`BulkDialogs.svelte` drawn as markup the page wired by id. Update all's
+confirm was the first to be a component of its own (`UpdateAllDialog.svelte`):
+the page hands it the rows on offer and gets back the ones listed and the ones
+unticked. Rebase all's (`RebaseAllDialog.svelte`) and Rerun's
+(`RerunAllDialog.svelte`) followed: the page hands them the sorted rows, and
+tells Rerun's which of its three faces to show. Each takes its styles with it,
+and those two share a frame (`ConfirmDialog.svelte`). The forge badge the lists
+share with the rows is in `lib/ui`.
+Last, the header buttons and the runs left the page: `createBulkActions` holds
+the rows, the plans, the rerun checks and each run, and `BulkButtons.svelte`
+draws what it is told and answers a press. The page passes the rows' state and
+each row's own action. The dialogs' status lines are still written by id.
+
+### Hiding a pull request
+
+Part of the row actions area, but it has its own markup and state, so it is its
+own feature, `features/hidden-pulls`: `HiddenToggle.svelte` in the board's
+header, `HiddenPanel.svelte` for the status line and the list, and one
+`HiddenPulls` state they both draw. A change is flushed at once, since a
+successful hide focuses the Undo in the same turn. A new message and a newly read
+list are drawn anew, as the hand-built ones were. The footer's Hide buttons stay
+with the page, which knows when a forge's rows are read-only.
 
 ### Moves
 
