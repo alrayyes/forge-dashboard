@@ -52,9 +52,11 @@ One Go binary serves all of it. `web/` builds to static files that
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
-  thread) and a comment mark nothing. A new comment on an issue is compared
-  the same way, with the update time the next complete read lists for that
-  issue: it should be no earlier than the comment
+  thread) and a comment mark nothing. A thread opened again is compared with
+  the open threads the next complete read counts, which should be at least one,
+  under its own count; a thread resolved before then takes it back. A new
+  comment on an issue is compared the same way, with the update time the next
+  complete read lists for that issue: it should be no earlier than the comment
   (`internal/dashboard/fact_issue_comment.go`). The number says whether a
   comment is on a pull request or an issue, so a comment waits for a read that
   listed both the repository's pull requests and its issues. Comments on issues
