@@ -221,7 +221,7 @@ jobs:
     # tag in step with @playwright/test, and a step below checks the
     # image's Bun against package.json.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       options: --ipc=host --init
     permissions:
       contents: write

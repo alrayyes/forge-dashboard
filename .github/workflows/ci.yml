@@ -379,7 +379,7 @@ jobs:
     # The image's Bun must be the one package.json names; a step below
     # checks that. Bump them together.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       # Playwright's Docker guide recommends both: --ipc=host so Chromium doesn't run out
       # of memory, --init so PID 1 doesn't leave zombie processes. Actions has no way
       # to share a container block between jobs, so it is repeated; the image guard
@@ -463,7 +463,7 @@ jobs:
     # The image's Bun must be the one package.json names; a step below
     # checks that. Bump them together.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       # Playwright's Docker guide recommends both: --ipc=host so Chromium doesn't run out
       # of memory, --init so PID 1 doesn't leave zombie processes. Actions has no way
       # to share a container block between jobs, so it is repeated; the image guard
@@ -776,7 +776,7 @@ jobs:
     # Our own CI image, as the e2e and Lighthouse jobs use it; see their
     # comment. scripts/test-playwright-image.sh checks this copy too.
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -795,7 +795,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -822,7 +822,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.1@sha256:6cf8c9c09d45cecf6e6ae9482c4b69e8c4fe63d9284abecc1ef43ebe841cb890
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:b624fe5c787337b26cd3224890383cd3050ce8145a69b7dac1f9d0597343cd72
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
