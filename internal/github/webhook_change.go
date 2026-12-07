@@ -59,15 +59,17 @@ type webhookBody struct {
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
 	PullRequest *struct {
-		Number    int    `json:"number"`
-		Merged    *bool  `json:"merged"`
-		Title     string `json:"title"`
-		UpdatedAt string `json:"updated_at"`
+		Number    int            `json:"number"`
+		Merged    *bool          `json:"merged"`
+		Title     string         `json:"title"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number    int    `json:"number"`
-		Title     string `json:"title"`
-		UpdatedAt string `json:"updated_at"`
+		Number    int            `json:"number"`
+		Title     string         `json:"title"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
 	// Changes names what an edit changed, and holds the old value of each.
 	Changes struct {
@@ -242,29 +244,72 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return p.addConversation(c)
 	}
-	var kind, titled dashboard.FactKind
+	var kind dashboard.FactKind
 	var number int
-	var title, updated string
+	var s subjectStates
 	switch {
 	case p.PullRequest != nil && p.PullRequest.Number > 0:
 		number, kind = p.PullRequest.Number, pullRequestKind(p.Action, p.PullRequest.Merged)
-		titled, title, updated = dashboard.FactPullRequestTitle, p.PullRequest.Title, p.PullRequest.UpdatedAt
+		s = subjectStates{
+			titled: dashboard.FactPullRequestTitle, title: p.PullRequest.Title,
+			labelled: dashboard.FactPullRequestLabels, labels: p.PullRequest.Labels, updated: p.PullRequest.UpdatedAt,
+		}
 	case p.Issue != nil && p.Issue.Number > 0:
 		number, kind = p.Issue.Number, issueKind(p.Action)
-		titled, title, updated = dashboard.FactIssueTitle, p.Issue.Title, p.Issue.UpdatedAt
+		s = subjectStates{
+			titled: dashboard.FactIssueTitle, title: p.Issue.Title,
+			labelled: dashboard.FactIssueLabels, labels: p.Issue.Labels, updated: p.Issue.UpdatedAt,
+		}
 	}
 	if kind == "" {
 		return false
 	}
 	addNumbered(c, kind, number)
-	// An edit that changed the title states the new one, and when.
-	if at := unixOf(updated); p.Action == "edited" && p.Changes.Title != nil && title != "" && at != 0 {
-		addNumbered(c, titled, number)
-		last := &c.Facts[len(c.Facts)-1]
-		last.Title, last.At = title, at
-	}
+	p.addStates(c, number, s)
 
 	return true
+}
+
+// subjectStates is what a delivery of a pull request or an issue says the
+// subject is titled and labelled, and when it was updated.
+type subjectStates struct {
+	titled, labelled dashboard.FactKind
+	title, updated   string
+	labels           *webhookLabels
+}
+
+// addStates adds the compare-only facts an edit or a label change states of the
+// subject, each with the time the subject was updated.
+func (p *webhookBody) addStates(c *dashboard.RepoChange, number int, s subjectStates) {
+	at := unixOf(s.updated)
+	// An edit that changed the title states the new one, and when.
+	if p.Action == "edited" && p.Changes.Title != nil && s.title != "" && at != 0 {
+		addNumbered(c, s.titled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Title, last.At = s.title, at
+	}
+	// A label added or removed states the subject's labels now, and when.
+	if (p.Action == "labeled" || p.Action == "unlabeled") && s.labels != nil && at != 0 {
+		addNumbered(c, s.labelled, number)
+		last := &c.Facts[len(c.Facts)-1]
+		last.Labels, last.At = s.labels.set(), at
+	}
+}
+
+// webhookLabels is the labels a pull request or an issue carries, as the
+// delivery lists them: objects of which only the name is read.
+type webhookLabels []struct {
+	Name string `json:"name"`
+}
+
+// set is the labels as a fact states them.
+func (l webhookLabels) set() string {
+	names := make([]string, 0, len(l))
+	for _, label := range l {
+		names = append(names, label.Name)
+	}
+
+	return dashboard.LabelSet(names...)
 }
 
 // addConversation records a review, a review thread or a comment on a pull
