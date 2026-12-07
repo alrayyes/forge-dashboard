@@ -151,7 +151,7 @@ legal.spec.ts,3.231,4,2,A,,1.6
 linked-pull-request-pipeline.spec.ts,6.513,10,2,C,,5.2
 linked-pull-requests.spec.ts,5.533,14,5,C,web/src/lib/linked-pull-requests.test.ts,3.6
 list-date-columns-root-font-size.spec.ts,8.558,6,4,A,,2.9
-live-control.spec.ts,17.118,12,4,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),11.4
+live-control.spec.ts,17.118,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),11.4
 locked-note-align.spec.ts,15.783,6,4,A,,5.3
 long-label-card.spec.ts,5.18,1,1,A,,0.0
 long-label-dialog.spec.ts,8.555,1,1,A,,0.0
