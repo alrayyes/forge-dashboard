@@ -1399,6 +1399,7 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		Behind:                  isBehind(p),
 		HeadSHA:                 sha,
 		BaseBranch:              branchRef(p.Base),
+		BaseSHA:                 branchTip(p.Base),
 		HeadBranch:              branchRef(p.Head),
 		RenovateRebaseRequested: dashboard.RebaseCheckboxOf(p.Body) == dashboard.RebaseCheckboxTicked,
 		CrossRepository:         p.Head != nil && p.Base != nil && p.Head.RepoID != p.Base.RepoID,
@@ -2861,6 +2862,16 @@ func branchRef(b *gitea.PRBranchInfo) string {
 	}
 
 	return b.Ref
+}
+
+// branchTip is the commit a pull request branch points at now, empty when the
+// forge sent none.
+func branchTip(b *gitea.PRBranchInfo) string {
+	if b == nil {
+		return ""
+	}
+
+	return b.Sha
 }
 
 // withoutShadowedPushRuns drops the push runs when a pull request run is there

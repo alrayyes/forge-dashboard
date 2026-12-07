@@ -427,6 +427,10 @@ type PullRequest struct {
 	// request is still reported behind, or wasn't behind to begin with.
 	// Empty when the forge didn't say.
 	HeadSHA string `json:"headSha"`
+	// BaseSHA is the commit the base branch points at, not the one the pull
+	// request forked from. A push to that branch is compared with it. Empty
+	// when the forge didn't say. Server-side only.
+	BaseSHA string `json:"-"`
 	// LatestStatusID is the highest id among the head commit's statuses when the
 	// row was read, so a newer one shows a finished check was rerun. Set by
 	// Forgejo only (SettledCheckProber), 0 elsewhere. Server-side only.

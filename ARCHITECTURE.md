@@ -243,7 +243,9 @@ One Go binary serves all of it. `web/` builds to static files that
   pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
-  to a base branch marks nothing: no row holds a base commit to compare it with.
+  to a base branch marks nothing. It is compared with the commit each pull
+  request's base branch is at, a server-side field of the row, and counted apart
+  from the heads.
   A delivery that closes, merges or reopens a pull request is also kept the same
   way (`internal/dashboard/fact_pull_request_state.go`): the next complete read
   that began after it is compared, with a closed or merged pull request expected

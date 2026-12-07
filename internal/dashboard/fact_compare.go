@@ -57,6 +57,9 @@ type Comparison struct {
 	// Row is the kind of row compared, and Number its pull request, if it is one.
 	Row    ItemKindRow
 	Number int
+	// Base is set when the commit compared is the pull request's base, not its
+	// head.
+	Base bool
 	// Stated is the commit the push says the branch is at, and Read the one the
 	// row has.
 	Stated, Read string
@@ -242,9 +245,7 @@ func (b *board) rememberPassed(p pendingFact, at time.Time) bool {
 	return true
 }
 
-// compare sets the push against the rows a read has of its branch. A pull
-// request's base says nothing of the commit, and a fork's head branch is
-// another repository's, so neither is compared.
+// compare sets p against what a read says of the rows it is about.
 func (p pendingFact) compare(a factAnswer) []Comparison {
 	prs, mains, repos := a.prs, a.mains, a.repos
 	switch p.fact.Kind {
@@ -279,14 +280,23 @@ func (p pendingFact) compare(a factAnswer) []Comparison {
 	}
 }
 
-// comparePush sets the push against the heads and the default branch a read
-// has at the pushed branch.
+// comparePush sets the push against the heads, the bases and the default branch
+// a read has at the pushed branch. A fork's head branch is another repository's,
+// but its base is in this one.
 func (p pendingFact) comparePush(prs []PullRequest, mains []MainBranch) []Comparison {
 	f := p.fact
 	var out []Comparison
 	for _, pr := range prs {
-		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.HeadBranch == f.Branch && !pr.CrossRepository && pr.HeadSHA != "" {
+		if pr.Forge != f.Forge || pr.Repo != f.Repo {
+			continue
+		}
+		if pr.HeadBranch == f.Branch && !pr.CrossRepository && pr.HeadSHA != "" {
 			out = append(out, p.compared(ItemPullRequest, pr.Number, pr.HeadSHA))
+		}
+		if pr.BaseBranch == f.Branch && pr.BaseSHA != "" {
+			c := p.compared(ItemPullRequest, pr.Number, pr.BaseSHA)
+			c.Base = true
+			out = append(out, c)
 		}
 	}
 	for _, m := range mains {
@@ -389,7 +399,7 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 		}
 		if c.Differs {
 			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
-				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "stated", c.Stated, "read", c.Read)
+				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read)
 		}
 	}
 }
@@ -406,7 +416,7 @@ func pushHeadOutcomes(compared []Comparison) []Comparison {
 	var out []Comparison
 	at := map[Fact]int{}
 	for _, c := range compared {
-		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest {
+		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest || c.Base {
 			continue
 		}
 		i, seen := at[c.Fact]

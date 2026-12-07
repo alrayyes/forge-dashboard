@@ -62,8 +62,8 @@ func TestApply_APushIsComparedWithALaterCompleteRead(t *testing.T) {
 			push("main", factOtherSHA, ""),
 			[]Comparison{{Fact: push("main", factOtherSHA, ""), Row: ItemMainBranch, Stated: factOtherSHA, Read: ShortSHA(factSHA), Differs: true}},
 		},
-		// A pull request's base says nothing about the commit, and a fork's head
-		// branch is another repository's.
+		// No pull request here holds a base commit, and a fork's head branch is
+		// another repository's.
 		"a branch only bases and forks have": {push("release/1.0", factSHA, ""), nil},
 	} {
 		t.Run(name, func(t *testing.T) {

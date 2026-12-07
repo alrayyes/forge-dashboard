@@ -48,7 +48,7 @@ func TestApply_ATrustedPushToABaseBranchMarksNothing(t *testing.T) {
 	t.Parallel()
 	after, _ := apply(pushBoard(), pushArrived("main", true), applyNow)
 
-	assert.Empty(t, rechecking(after), "nothing compares a base push yet")
+	assert.Empty(t, rechecking(after), "nothing marks on a base push yet")
 }
 
 func TestApply_APushMarkIsClearedByTheNextCompleteRead(t *testing.T) {
