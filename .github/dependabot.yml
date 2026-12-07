@@ -141,9 +141,10 @@ updates:
   # spelled "." was tried and refused), so shipped and tooling bumps share
   # one entry and one prefix. They get fix:, which is safe for
   # what ships; a tooling bump costs a patch release it didn't strictly need.
-  # Groups can't split them: `dependency-type` in a group is documented for
-  # other ecosystems, not bun, and a config Dependabot rejects can't be
-  # checked before it merges.
+  # scripts/check-release-type.sh lets a fix(deps) or fix(deps-dev) through
+  # when it touches only package.json and bun.lock, for that reason.
+  # Neither `prefix-development` nor `dependency-type` in a group is
+  # documented for bun, so neither is relied on to split them.
   - package-ecosystem: bun
     directory: /
     schedule:

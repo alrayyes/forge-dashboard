@@ -55,6 +55,15 @@ check pass "fix: packaging" ".goreleaser.yml"
 check pass "fix(ci): and a handler" $'.github/workflows/ci.yml\ninternal/api/health.go'
 check pass "perf!: breaking" $'README.md\ncmd/forge-dashboard/main.go'
 
+# A Dependabot bun bump of root tooling keeps its fix: prefix, which one
+# entry in dependabot.yml can't vary. Only the manifest and lockfile pass.
+check pass "fix(deps-dev): bump js-yaml" $'bun.lock\npackage.json'
+check pass "fix(deps): bump a locked package" "bun.lock"
+check fail "fix: root package" $'bun.lock\npackage.json'
+check fail "feat(deps-dev): bump js-yaml" "package.json"
+check fail "fix(deps-dev): and a workflow" $'package.json\n.github/workflows/ci.yml'
+check fail "fix(deps): bump an action" ".github/workflows/ci.yml"
+
 # Not a release type, or not a conventional subject at all.
 check pass "Merge branch 'main' into x" "README.md"
 check pass "revert: undo a docs change" "README.md"
