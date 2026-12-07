@@ -256,7 +256,7 @@ On a Dependabot pull request that moves `@playwright/test`, the
 `pin-playwright-image` workflow updates the image pin for you. It reads the
 version from `package.json`, looks up the digest of `ci-playwright:<version>`
 and rewrites the image lines in `ci.yml` and `release.yml`. Then it checks it
-changed only those two files and the expected three and one lines. It pushes one
+changed only those two files and the expected five and one lines. It pushes one
 commit as `github-actions[bot]` with the `RELEASE_TOKEN` secret so the new head
 gets CI, and comments on the pull request. `RELEASE_TOKEN` only needs to be a
 Dependabot secret (`gh secret set RELEASE_TOKEN --app dependabot`), and it needs
