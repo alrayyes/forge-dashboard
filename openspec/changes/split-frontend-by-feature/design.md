@@ -364,6 +364,16 @@ tells Rerun's which of its three faces to show. Each takes its styles with it,
 and those two share a frame (`ConfirmDialog.svelte`). The forge badge the lists
 share with the rows is in `lib/ui`.
 
+### Hiding a pull request
+
+Part of the row actions area, but it has its own markup and state, so it is its
+own feature, `features/hidden-pulls`: `HiddenToggle.svelte` in the board's
+header, `HiddenPanel.svelte` for the status line and the list, and one
+`HiddenPulls` state they both draw. A change is flushed at once, since a
+successful hide focuses the Undo in the same turn. A new message and a newly read
+list are drawn anew, as the hand-built ones were. The footer's Hide buttons stay
+with the page, which knows when a forge's rows are read-only.
+
 ### Moves
 
 Two pull requests per area, as #5180 sets out: move the code with its old tests
