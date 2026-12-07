@@ -232,6 +232,11 @@ function taskLists(state: StateCore): void {
 export type ReferenceOptions = {
   forge: string;
   tracked: (repo: string) => boolean;
+  /**
+   * A plain click on an untracked reference always opens its dialog, so the
+   * link does not say it opens on the forge (#6149).
+   */
+  opensDialog?: boolean;
 };
 
 // A full item address on the forge the text came from, as a link target:
@@ -322,7 +327,7 @@ function references(state: StateCore): void {
         // forge, and says so like an untracked `#N` does. A click first tries
         // the dialog and falls back to this address (#4269).
         if (dashboard && item) {
-          child.meta = { opensOnForge: true };
+          child.meta = { opensOnForge: !dashboard.opensDialog };
           markUntracked(
             child,
             item.repo,
@@ -375,13 +380,17 @@ function references(state: StateCore): void {
           const open = new Token('link_open', 'a', 1);
           open.attrSet('href', forgeUrl);
           if (dashboard) markUntracked(open, repo, n, forgeUrl);
+          // The note is added here, so the link rule must not add a second.
+          open.meta = { opensOnForge: false };
           const label = new Token('text', '', 0);
           label.content = m[0];
           const note = new Token('html_inline', '', 0);
           note.content =
             '<span class="sr-only"> (opens on the forge in a new tab)</span>';
           const close = new Token('link_close', 'a', -1);
-          out.push(text, open, label, note, close);
+          out.push(text, open, label);
+          if (!dashboard?.opensDialog) out.push(note);
+          out.push(close);
         }
         last = m.index + m[0].length;
       }
@@ -819,7 +828,7 @@ function create(
       tokens[idx].attrSet('class', 'mono');
       // A pull request or issue number there has no dialog to open (#3764),
       // so it says where it goes.
-      if (/^#\d+$/.test(tokens[idx + 1]?.content ?? '')) {
+      if (!tokens[idx].meta && /^#\d+$/.test(tokens[idx + 1]?.content ?? '')) {
         tokens[idx].meta = { opensOnForge: true };
       }
     }
