@@ -3,9 +3,28 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
+
+// AppNames is the cache of GitHub App names, with the clock and the lookup
+// bound the tests set.
+type AppNames = appNames
+
+// NewAppNames builds the cache on the given clock.
+func NewAppNames(now func() time.Time) *AppNames { return newAppNames(now) }
+
+// NameOf reads the app's name through the cache.
+func (c *appNames) NameOf(ctx context.Context, deps Deps, appID int64, key string) string {
+	return c.nameOf(ctx, deps, appID, key)
+}
+
+// Timeout is the bound a name lookup runs under.
+func (c *appNames) Timeout() time.Duration { return c.timeout }
+
+// SetTimeout shortens the bound so a test needn't wait the real one.
+func (c *appNames) SetTimeout(d time.Duration) { c.timeout = d }
 
 // What the external tests (package api_test) may reach of the package's
 // unexported parsers, for fuzzing them without widening the real API.

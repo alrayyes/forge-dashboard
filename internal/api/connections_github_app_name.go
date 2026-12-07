@@ -30,6 +30,7 @@ type appNameEntry struct {
 // appNames keeps each app's name, read from GitHub, in memory per app ID.
 type appNames struct {
 	now     func() time.Time
+	timeout time.Duration
 	mu      sync.Mutex
 	entries map[int64]*appNameEntry
 }
@@ -39,7 +40,7 @@ func newAppNames(now func() time.Time) *appNames {
 		now = time.Now
 	}
 
-	return &appNames{now: now, entries: map[int64]*appNameEntry{}}
+	return &appNames{now: now, timeout: appNameTimeout, entries: map[int64]*appNameEntry{}}
 }
 
 func (c *appNames) entry(appID int64) *appNameEntry {
@@ -72,7 +73,7 @@ func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKe
 		return e.name
 	}
 
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), appNameTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.timeout)
 	defer cancel()
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)
