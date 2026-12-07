@@ -3,15 +3,13 @@
 // away with innerHTML or replaceWith would stay in memory.
 
 import { type ComponentProps, mount, tick, unmount } from 'svelte';
-import type { StripChip } from '../strip-chip.js';
 import AttrChips from './AttrChips.svelte';
-import type { AttrChipModel, AttrIconName } from './attr-chip-model.js';
+import type { AttrChipModel } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
 import { listenCiPill } from './ci-pill-listen.js';
 import MergeState from './MergeState.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
 import StatusBlock from './StatusBlock.svelte';
-import StripChips from './StripChips.svelte';
 
 export function createDrawnParts() {
   // A host can hold more than one part, though the page gives each its own today.
@@ -77,7 +75,7 @@ export function createDrawnParts() {
   };
 }
 
-// The details dialog's header and status block, and the Rebase all strip. The
+// The details dialog's header and status block. The
 // page builds a header and the dialog adopts it a flush later, and may be built
 // one it never shows; the same goes for the status block, which is built again
 // to compare on every update. So building releases nothing: after the flush,
@@ -107,15 +105,6 @@ export function createHeaderParts() {
     drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
       parts.drawCi(host, props);
       pruneAfterAdoption();
-    },
-    /** Replaces everything in `list` with the strip's count chips. */
-    drawStripChips(
-      list: HTMLElement,
-      chips: (StripChip & { glyph?: AttrIconName })[],
-    ) {
-      parts.release(list);
-      list.replaceChildren();
-      parts.keep(list, mount(StripChips, { target: list, props: { chips } }));
     },
     destroy: parts.destroy,
   };

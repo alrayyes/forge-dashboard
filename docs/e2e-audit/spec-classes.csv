@@ -39,7 +39,7 @@ branch-pipeline-panel-live.spec.ts,4.816,13,7,A,,2.2
 branch-rerun-checks.spec.ts,7.126,23,9,C,,4.3
 branches-load-failure.spec.ts,1.323,3,1,C,,0.9
 branches-skeleton-contrast.spec.ts,2.279,1,1,A,,0.0
-bulk-actions-header.spec.ts,15.928,9,9,A,,0.0
+bulk-actions-header.spec.ts,15.928,9,9,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancel-run.spec.ts,28.501,22,7,C,web/src/lib/cancel-run.test.ts,19.4
 cancelled-only-row.spec.ts,4.779,5,1,C,,3.8
 card-spacing.spec.ts,0.7,1,1,A,,0.0
