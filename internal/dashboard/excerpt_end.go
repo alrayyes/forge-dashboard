@@ -5,7 +5,52 @@ import (
 	"strings"
 )
 
-// excerptErrorLines is how many untimestamped lines after an error line stay
+// errorContinuations marks the lines that are the rest of a multi-line error:
+// GitHub timestamps only its first line. stamped says which lines carried a
+// timestamp.
+func errorContinuations(lines []string, stamped []bool) []bool {
+	rest := make([]bool, len(lines))
+	inError := false
+	for i, line := range lines {
+		if stamped[i] {
+			inError = reportsFailure(line)
+		} else {
+			rest[i] = inError
+		}
+	}
+
+	return rest
+}
+
+// capExcerpt joins lines within ExcerptBytes. It gives up the rest of
+// multi-line errors first, from the end, so that a long stack trace never
+// costs the error's own line, then the earliest lines. A single line still too
+// long keeps its start if it is an error, where the message is, and its end
+// otherwise.
+func capExcerpt(lines []string, rest []bool) string {
+	out := strings.Join(lines, "\n")
+	for len(lines) > 1 && len(out) > ExcerptBytes {
+		drop := 0
+		for i, more := range rest {
+			if more {
+				drop = i
+			}
+		}
+		lines = slices.Delete(lines, drop, drop+1)
+		rest = slices.Delete(rest, drop, drop+1)
+		out = strings.Join(lines, "\n")
+	}
+	if len(out) <= ExcerptBytes {
+		return out
+	}
+	if reportsFailure(out) {
+		return strings.ToValidUTF8(out[:ExcerptBytes], "")
+	}
+
+	return strings.ToValidUTF8(out[len(out)-ExcerptBytes:], "")
+}
+
+// excerptErrorLines is how many continuation lines after the failure stay
 // with it. It is half the excerpt, so a long stack trace leaves room for the
 // lines that led up to it.
 const excerptErrorLines = ExcerptLines / 2
@@ -13,9 +58,9 @@ const excerptErrorLines = ExcerptLines / 2
 // excerptEnd is how many of lines the excerpt may use, ending at the failure.
 // That is the last failure the runner reported before its cleanup began, or,
 // for a job that only broke while cleaning up, the last one anywhere. A log
-// with none ends where the cleanup begins. stamped says which lines carried a
-// timestamp.
-func excerptEnd(lines []string, stamped []bool) int {
+// with none ends where the cleanup begins. rest marks the continuation lines of
+// errors, which stay with the failure.
+func excerptEnd(lines []string, rest []bool) int {
 	// 0 also stands for "no cleanup seen": either way every line is searched
 	// and, with no failure, every line is kept.
 	cleanup := max(slices.IndexFunc(lines, startsCleanup), 0)
@@ -32,8 +77,7 @@ func excerptEnd(lines []string, stamped []bool) int {
 		return cleanup
 	}
 	end := failed + 1
-	// GitHub stamps only the first line of a multi-line error.
-	for stamped[failed] && end < len(lines) && !stamped[end] && end-failed <= excerptErrorLines {
+	for end < len(lines) && rest[end] && end-failed <= excerptErrorLines {
 		end++
 	}
 

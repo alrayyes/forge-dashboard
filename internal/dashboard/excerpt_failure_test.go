@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -144,6 +145,84 @@ func TestLogExcerpt_ALongErrorKeepsItsMessageLine(t *testing.T) {
 
 	assert.Equal(t, []string{"before", "##[error]message", "frame 1"}, got[:3])
 	assert.Equal(t, "frame 10", got[len(got)-1])
+}
+
+// longFrames is n untimestamped stack frames, long enough that ten of them
+// alone pass the byte cap.
+func longFrames(n int) string {
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		fmt.Fprintf(&b, "    at frame%d %s\n", i, strings.Repeat("x", 215))
+	}
+
+	return b.String()
+}
+
+func TestLogExcerpt_LongFramesGiveWayToTheError(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		after string
+		last  string
+	}{
+		"the error is the last one": {after: "", last: "    at frame8 "},
+		"the exit code line follows": {
+			after: stamped("##[error]Process completed with exit code 1."),
+			last:  "##[error]Process completed with exit code 1.",
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := dashboard.LogExcerpt(stamped("before", "##[error]TypeError: msg")+longFrames(10)+tc.after, false)
+			lines := strings.Split(got, "\n")
+
+			assert.LessOrEqual(t, len(got), dashboard.ExcerptBytes)
+			assert.Equal(t, []string{"before", "##[error]TypeError: msg"}, lines[:2])
+			assert.True(t, strings.HasPrefix(lines[2], "    at frame1 "), lines[2])
+			assert.True(t, strings.HasPrefix(lines[len(lines)-1], tc.last), lines[len(lines)-1])
+		})
+	}
+}
+
+func TestLogExcerpt_OnlyAnErrorsOwnLinesGiveWayFirst(t *testing.T) {
+	t.Parallel()
+
+	tail := stamped("earliest "+strings.Repeat("x", 1900), "ordinary") +
+		strings.Repeat("y", 100) + "\n" + stamped("##[error]bad")
+
+	got := dashboard.LogExcerpt(tail, false)
+
+	assert.Equal(t, joined("ordinary", strings.Repeat("y", 100), "##[error]bad"), got)
+}
+
+func TestLogExcerpt_ExactlyAtTheByteCapNothingIsDropped(t *testing.T) {
+	t.Parallel()
+
+	first := strings.Repeat("x", dashboard.ExcerptBytes-len("\n##[error]bad"))
+
+	got := dashboard.LogExcerpt(stamped(first, "##[error]bad"), false)
+
+	assert.Equal(t, joined(first, "##[error]bad"), got)
+}
+
+func TestLogExcerpt_AnOverlongErrorLineKeepsItsStart(t *testing.T) {
+	t.Parallel()
+
+	for _, marker := range []string{"##[error]", "⚙️ [runner]: "} {
+		t.Run(marker, func(t *testing.T) {
+			t.Parallel()
+
+			line := marker + "start " + strings.Repeat("é", 1500)
+
+			got := dashboard.LogExcerpt(stamped("before", line), false)
+
+			assert.LessOrEqual(t, len(got), dashboard.ExcerptBytes)
+			assert.True(t, strings.HasPrefix(got, marker+"start é"), got)
+			assert.True(t, utf8.ValidString(got))
+		})
+	}
 }
 
 func TestLogExcerpt_TheByteCapHoldsAroundAnError(t *testing.T) {
