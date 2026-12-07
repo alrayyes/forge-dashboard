@@ -2244,7 +2244,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
-		}, j), run.ID, workflowName(run), run.RunNumber)
+		}, j), run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 		checks = append(checks, withRunFacts(check, run.Status, run.StartedAt, run.CompletedAt))
 		probes = append(probes, workflowContext(run, j.Name))
 		excerptKeys[j.ID] = newExcerptKey(owner, name, j)
@@ -2366,7 +2366,7 @@ func queuedRunCheck(run *gitea.ActionWorkflowRun, jobs []*gitea.ActionWorkflowJo
 		return dashboard.Check{}, false
 	}
 
-	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowName(run), run.RunNumber)
+	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 
 	return withRunFacts(stand, run.Status, run.StartedAt, run.CompletedAt), true
 }

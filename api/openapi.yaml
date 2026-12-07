@@ -6846,6 +6846,16 @@ components:
             address. It tells two runs of one workflow apart. Present with
             `runId` when the forge says it; on GitHub it can be absent when
             the lookup of the commit's runs failed or didn't list the run.
+        workflow:
+          type: string
+          examples: [CI]
+          description: |
+            The workflow the check belongs to, for a client to tell two checks
+            of one name apart. GitHub sends the workflow's name; Forgejo sends
+            its file without the extension ("ci" for ci.yaml). Unlike
+            `runName`, it is never a run's own title. Absent for a check with
+            no workflow (another app's check, a commit status, a required
+            check nothing reported), and when the forge didn't say.
         required:
           type: boolean
           description: |
