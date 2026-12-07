@@ -16,8 +16,10 @@ type Service struct {
 	// ticket numbers every Ensure and EnsureFrom call as it begins, outside
 	// mu. applied is the highest number whose sources are running, under mu.
 	// A call whose number is below applied was overtaken and is dropped.
-	ticket          atomic.Uint64
-	applied         uint64
+	ticket  atomic.Uint64
+	applied uint64
+	// failed is the highest number whose load declined, under mu.
+	failed          uint64
 	current         *managedAggregator
 	refreshInterval time.Duration
 	// autoUpdateBranchLister is nil until SetAutoUpdateBranchLister is
@@ -255,19 +257,32 @@ func (s *Service) Ensure(ctx context.Context, sources []Source) {
 // later call has swapped in meanwhile, so the sources match what was saved
 // last. Reads of the saved credentials belong inside load, after the number is
 // taken. load returns the sources and true, or false to leave whatever is
-// running untouched (nothing saved, or the read failed).
+// running untouched because the saved settings could not be read, which Owed
+// then reports.
 func (s *Service) EnsureFrom(ctx context.Context, load func() ([]Source, bool)) {
 	n := s.ticket.Add(1)
 
 	sources, ok := load()
-	if !ok {
-		return
-	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !ok {
+		s.failed = max(s.failed, n)
+
+		return
+	}
+
 	s.swapLocked(ctx, n, sources)
+}
+
+// Owed reports whether a load failed that no later call has made up for, so
+// what is running may be older than what is saved.
+func (s *Service) Owed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.failed > s.applied
 }
 
 // swapLocked replaces the running Aggregator with one built from sources,

@@ -10,7 +10,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -517,25 +516,14 @@ func connectionChanged(before, after settings.Credentials) bool {
 		!slices.Equal(before.GitHubAppInstallationIDs, after.GitHubAppInstallationIDs)
 }
 
-// owedRebuild remembers a rebuild that failed, so the next save tries again even
-// though by then the saved connection no longer differs.
-type owedRebuild struct{ owed atomic.Bool }
-
-// run calls rebuild when one is needed now or still owed.
-func (o *owedRebuild) run(needed bool, rebuild func() error) error {
-	if !needed && !o.owed.Load() {
-		return nil
-	}
-
-	err := rebuild()
-	o.owed.Store(err != nil)
-
-	return err
+// sendsConnection reports whether the request carries any connection field,
+// changed or not. The Settings page always does.
+func (req settingsPutRequest) sendsConnection() bool {
+	return req.GitHubToken != "" || req.ForgejoToken != "" || req.GitHubUsername != nil ||
+		req.ForgejoURL != nil || req.ForgejoUsername != nil || req.GitHubAppInstallationID != nil
 }
 
 func handleSettingsPut(deps Deps) http.HandlerFunc {
-	var rebuilds owedRebuild
-
 	return func(w http.ResponseWriter, r *http.Request) {
 		req, ok := decodeSettingsPut(w, r)
 		if !ok {
@@ -561,9 +549,12 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 
 		// Built from what is saved by now, so a disconnect that landed since
 		// the save isn't undone. A client leaving doesn't cancel it.
-		if rebuilds.run(reconnect, func() error {
-			return rebuildSources(context.WithoutCancel(r.Context()), deps)
-		}) != nil {
+		//
+		// A GitHub App installation also rebuilds on an unchanged connection:
+		// only a new client has a new installation token, which is how a
+		// permission accepted on GitHub is read at once.
+		reread := len(saved.GitHubAppInstallationIDs) > 0 && req.sendsConnection() && deps.githubAppInUse().Configured
+		if (reconnect || reread || deps.Service.Owed()) && rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had"))
 
 			return

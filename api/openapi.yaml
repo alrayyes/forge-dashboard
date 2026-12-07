@@ -524,7 +524,11 @@ paths:
         installation, the dashboard rebuilds its forge connections and
         starts refreshing from them. Any other save keeps the running
         connections, and open dashboard streams are told the new choices.
-        A save after one whose rebuild failed rebuilds again.
+        Two saves rebuild without such a change. One comes after any rebuild
+        that failed, whatever asked for it. The other sends a token, a
+        username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+        App installation is in use, so a permission accepted on GitHub is
+        read at once.
 
         The response holds what is saved afterwards, as a following
         `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
@@ -5647,13 +5651,13 @@ components:
         here at all — see PUT /api/v1/settings/theme.
       properties:
         githubToken:
-          type: string
+          type: [string, "null"]
           maxLength: 512
         githubUsername:
-          type: string
+          type: [string, "null"]
           maxLength: 64
         githubAppInstallationId:
-          type: integer
+          type: [integer, "null"]
           format: int64
           minimum: 0
           maximum: 9007199254740991
@@ -5664,7 +5668,7 @@ components:
             this field, as is one that would add an installation on a server
             with no GitHub App configured.
         previousGithubAppInstallationId:
-          type: integer
+          type: [integer, "null"]
           format: int64
           minimum: 0
           maximum: 9007199254740991
@@ -5676,7 +5680,7 @@ components:
             githubAppInstallationId differs from it. A negative or
             non-integer value is a 400 naming this field.
         forgejoUrl:
-          type: string
+          type: [string, "null"]
           maxLength: 2048
           description: |
             Required, once the save is merged with what is already stored,
@@ -5690,16 +5694,16 @@ components:
             400 naming `forgejoUrl`, and nothing is saved. The error never
             repeats the URL.
         forgejoToken:
-          type: string
+          type: [string, "null"]
           maxLength: 512
         forgejoUsername:
-          type: string
+          type: [string, "null"]
           maxLength: 64
         renovateRebaseLabel:
-          type: string
+          type: [string, "null"]
           maxLength: 100
         renovateAuthors:
-          type: array
+          type: [array, "null"]
           maxItems: 20
           items:
             type: string
@@ -5710,12 +5714,12 @@ components:
             property keeps it. Entries are trimmed; blanks and repeats
             (ignoring case) are dropped.
         hideDependencyDashboard:
-          type: boolean
+          type: [boolean, "null"]
           description: |
             Replaces the saved choice; omitting the property keeps it. See
             SettingsResponse.hideDependencyDashboard.
         ignoredTitles:
-          type: array
+          type: [array, "null"]
           maxItems: 20
           items:
             type: string

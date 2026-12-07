@@ -1,30 +1,38 @@
 package api
 
 import (
-	"errors"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestOwedRebuild_IsOwedUntilOneWorks(t *testing.T) {
+// Whatever asked for the rebuild that failed (a disconnect, a sign-in, a
+// changed App), the next save tries again though it changes no connection.
+// HTTP alone can't make a rebuild fail and then work.
+func TestSettingsPut_AfterAnotherCallersRebuildFailed_Rebuilds(t *testing.T) {
 	t.Parallel()
 
-	var owed owedRebuild
-	runs := 0
-	failing := errors.New("no")
-	rebuild := func(err error) func() error {
-		return func() error {
-			runs++
+	deps, built := rebuildFixture(t)
+	late, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+	require.Error(t, rebuildSources(late, deps))
+	save := func() int {
+		w := httptest.NewRecorder()
+		handleSettingsPut(deps)(w, httptest.NewRequest(http.MethodPut, "/api/v1/settings", strings.NewReader(`{}`)))
 
-			return err
-		}
+		return w.Code
 	}
 
-	require.ErrorIs(t, owed.run(true, rebuild(failing)), failing)
-	require.NoError(t, owed.run(false, rebuild(nil)))
-	assert.Equal(t, 2, runs, "the failed one was owed")
-	require.NoError(t, owed.run(false, rebuild(nil)))
-	assert.Equal(t, 2, runs, "nothing is owed once one worked")
+	require.Equal(t, http.StatusOK, save())
+	require.NotNil(t, built.Load(), "the failed rebuild was owed")
+
+	built.Store(nil)
+	require.Equal(t, http.StatusOK, save())
+	assert.Nil(t, built.Load(), "nothing is owed once one worked")
 }
