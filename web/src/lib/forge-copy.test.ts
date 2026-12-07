@@ -102,7 +102,7 @@ describe('appConnectionCopy', () => {
   test('keeps the GitHub wording for GitHub', () => {
     expect(appConnectionCopy('github')).toEqual({
       dependabotNeedsToken:
-        'Dependabot needs a personal access token when a GitHub App is connected.',
+        'Dependabot ignores commands from a GitHub App. Connect your GitHub account or save a personal access token.',
     });
   });
 
@@ -112,7 +112,7 @@ describe('appConnectionCopy', () => {
     ]);
     const copy = appConnectionCopy('gitea');
     expect(copy.dependabotNeedsToken).toContain(
-      'when a Gitea App is connected',
+      'Connect your Gitea account or save a personal access token',
     );
     expect(JSON.stringify(copy)).not.toContain('GitHub');
   });

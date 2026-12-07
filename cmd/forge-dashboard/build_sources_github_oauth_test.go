@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -273,6 +274,55 @@ func TestBuildSources_ADependabotCommandUsesTheRenewedLinkedToken(t *testing.T) 
 	src := appSource(t, f.link(t, time.Now().Add(-time.Minute)), "")
 
 	assert.Equal(t, "Bearer ghu-2", f.postCommand(t, src, "@dependabot rebase"))
+}
+
+// behindDependabotSource is a real installation source whose read answers one
+// Dependabot pull request that is behind its base.
+type behindDependabotSource struct {
+	dashboard.Source
+	dashboard.PullRequestCommenter
+	dashboard.DependabotCommandBlocker
+}
+
+func (behindDependabotSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "octocat/one", Number: 7, Behind: true, Author: "dependabot"}},
+	}
+}
+
+// autoUpdateOne has auto-update on for octocat/one and nothing else.
+type autoUpdateOne struct{}
+
+func (autoUpdateOne) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
+	return map[string]struct{}{"github/octocat/one": {}}, nil
+}
+
+func (autoUpdateOne) PullRequestAutoUpdates(context.Context) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+
+func (autoUpdateOne) ForgetPullRequestAutoUpdates(context.Context, []string) error { return nil }
+
+func (autoUpdateOne) RenovateRebaseLabel(context.Context) (string, error) { return "rebase", nil }
+
+func (autoUpdateOne) RenovateAuthors(context.Context) ([]string, error) { return nil, nil }
+
+func TestBuildSources_AutoUpdateRebasesADependabotPullRequestAsTheLinkedAccount(t *testing.T) {
+	f := newLinkedGitHub(t)
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+	commenter, ok := src.(dashboard.PullRequestCommenter)
+	require.True(t, ok)
+	blocker, ok := src.(dashboard.DependabotCommandBlocker)
+	require.True(t, ok)
+
+	agg := dashboard.NewAggregator([]dashboard.Source{behindDependabotSource{src, commenter, blocker}})
+	agg.EnableAutoUpdateBranch(autoUpdateOne{})
+	agg.Refresh(t.Context())
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, []string{"Bearer ghu-1"}, f.commentAs)
 }
 
 func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
