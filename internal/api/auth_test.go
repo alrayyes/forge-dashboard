@@ -182,10 +182,47 @@ func migratedDatabaseTemplate(tb testing.TB) []byte {
 	tb.Helper()
 	templateOnce.Do(func() {
 		templateBytes, templateErr = buildDatabaseTemplate()
+		if templateErr == nil {
+			templateErr = checkDatabaseTemplate(templateBytes)
+		}
 	})
 	require.NoError(tb, templateErr)
 
 	return templateBytes
+}
+
+// checkDatabaseTemplate rejects a template that would hand every test a
+// database without its schema. It looks for two tables from each store.
+func checkDatabaseTemplate(data []byte) error {
+	dir, err := os.MkdirTemp("", "api-test-template-check-")
+	if err != nil {
+		return fmt.Errorf("make template check dir: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	path := filepath.Join(dir, "template.db")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return fmt.Errorf("write template copy: %w", err)
+	}
+	db, err := sql.Open("sqlite", dbdsn.For(path))
+	if err != nil {
+		return fmt.Errorf("open template copy: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	for _, table := range []string{"users", "sessions", "settings", "github_app"} {
+		var count int
+		err := db.QueryRowContext(context.Background(),
+			"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table).Scan(&count)
+		if err != nil {
+			return fmt.Errorf("migrated database template is unreadable: %w", err)
+		}
+		if count == 0 {
+			return fmt.Errorf("migrated database template lacks table %q", table)
+		}
+	}
+
+	return nil
 }
 
 func buildDatabaseTemplate() ([]byte, error) {

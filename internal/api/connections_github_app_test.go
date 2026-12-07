@@ -239,6 +239,8 @@ func TestGitHubApp_WithoutAnEncryptionKey_CannotSave(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = db.Close() })
 
+		// A fresh database of its own with a nil-cipher store, outside the server
+		// helper that copies the shared template, so it calls Init itself.
 		d.SettingsStore = settingspkg.NewStore(db, nil)
 		require.NoError(t, d.SettingsStore.Init(t.Context()))
 	})
