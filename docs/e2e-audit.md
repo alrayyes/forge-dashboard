@@ -584,6 +584,32 @@ One ticket per group, each doing moves with its own mutation proof:
   durations of the four summed to 128.9 s. The component file took 32 to 70 s
   locally, depending on load, and the trimmed spec 4.6 s, also locally. Each
   rule was proven red by breaking the style sheet or `reserve-buttons.ts`.
+- The twenty-first and twenty-second moves, from `activity-cell` and
+  `settings-repositories-auto-update-message`: no component changed.
+  `web/src/lib/features/rows/activity-cell.component.ts` draws the rows with
+  the Pull requests and Issues lists themselves, under the app's styles, in a
+  board it builds, and holds the one Activity cell, its width, the title's
+  width, the row's height, the bot tag and the link's name, the date's tip by
+  keyboard, hover and Escape, the tip staying whole on the first and last rows
+  at three widths, and axe in both themes. What stays in the spec is the sort
+  select dating the rows, and the last row's tip on each page's own board at
+  390px: 50 runs became 4.
+  `web/src/lib/RepositoriesSection-auto-update.component.ts` mounts the section
+  in a card over a stubbed API and holds every message the deleted spec read,
+  at 390px and 1280px in both themes, with its axe runs. It has no app chrome
+  around it, so these states are no longer scanned or checked for sideways
+  scroll with the page's header, footer and bottom nav. On one worker the two
+  specs took 27.0 s over 50 runs and 28.6 s over 37 runs locally; the trimmed
+  spec takes 8.0 s, and the two component files about 11 s together.
+  `tests/e2e-durations.json` refreshes the next time a green `main` run is
+  recorded. Each rule was proven red by breaking the code: the cell's width, a
+  tall row, the cell hidden on a phone, the tip opening downward or not lifted
+  or closed to the pointer, Escape ignored, a date out of the tab order, a time
+  missing from the tip, no bot tag, a renamed author link, faint text (axe),
+  the forge's words in a message, the wrong request path, no cap on skipped
+  repos, no trim, a trim that splits a character, no error style, the one-repo
+  and all-repos wording, the no-reason fallback, no wrapping and no live
+  region.
 
 ## Mocks match the spec
 
