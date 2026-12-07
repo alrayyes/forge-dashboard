@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
   // The page under test is a route; it is mounted from src/lib so it sits
