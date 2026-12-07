@@ -125,7 +125,7 @@ type themePutRequest struct {
 
 // handleThemePut is Settings' own dedicated, instant save for the Theme
 // control (#352) — deliberately not routed through the main
-// PUT /api/v1/settings, whose every other field is a plain replace rather
+// PUT /api/v1/settings, whose fields are mostly a plain replace rather
 // than a per-field merge (see settingsPutRequest's own doc comment): a
 // request carrying only {"theme":"dark"} through that handler would blank
 // every other saved field. Picking a theme should apply immediately, the
@@ -203,8 +203,8 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 // settingsPutRequest matches components.schemas.SettingsRequest. A blank
 // token field means "leave the saved one alone" — the only way a secret
 // field can behave once the browser can't be shown what's already saved.
-// Every other field is a plain replace: an intentionally blanked
-// GitHubUsername, say, really does clear it.
+// Every other field but RenovateAuthors is a plain replace: an intentionally
+// blanked GitHubUsername, say, really does clear it.
 type settingsPutRequest struct {
 	GitHubToken    string `json:"githubToken"`
 	GitHubUsername string `json:"githubUsername"`
@@ -218,10 +218,11 @@ type settingsPutRequest struct {
 	ForgejoToken                    string `json:"forgejoToken"`
 	ForgejoUsername                 string `json:"forgejoUsername"`
 	RenovateRebaseLabel             string `json:"renovateRebaseLabel"`
-	// RenovateAuthors replaces the saved list. Omitted or empty clears it.
+	// RenovateAuthors replaces the saved list; empty clears it. Omitted (nil)
+	// keeps it, since the Settings page has no input for it.
 	RenovateAuthors []string `json:"renovateAuthors"`
 	// HideDependencyDashboard and IgnoredTitles (#1630) replace the saved
-	// values; omitted means false and empty, like RenovateAuthors.
+	// values; omitted means false and empty.
 	HideDependencyDashboard bool     `json:"hideDependencyDashboard"`
 	IgnoredTitles           []string `json:"ignoredTitles"`
 }
@@ -266,7 +267,8 @@ func cleanTitlePatterns(w http.ResponseWriter, patterns []string) ([]string, boo
 
 // cleanLogins trims the logins, drops blanks and repeats (a forge login isn't
 // case sensitive), and answers whether the list is acceptable. A login holds
-// no comma, which is what the store joins on.
+// no comma, which is what the store joins on. A nil list stays nil and any
+// other comes back non-nil: mergeSettings tells omitted from empty by that.
 func cleanLogins(w http.ResponseWriter, logins []string) ([]string, bool) {
 	if len(logins) > maxRenovateAuthors {
 		writeJSON(w, http.StatusBadRequest, fieldErrorBody("renovateAuthors", "renovateAuthors lists too many logins"))
@@ -274,7 +276,11 @@ func cleanLogins(w http.ResponseWriter, logins []string) ([]string, bool) {
 		return nil, false
 	}
 
-	var out []string
+	if logins == nil {
+		return nil, true
+	}
+
+	out := []string{}
 	seen := map[string]struct{}{}
 	for _, l := range logins {
 		l = strings.TrimSpace(l)
@@ -386,8 +392,13 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 }
 
 // mergeSettings is what a save writes: the request's fields, with a blank token
-// left as it was.
+// left as it was, and so are omitted Renovate logins.
 func mergeSettings(req settingsPutRequest, existing settings.Credentials) settings.Credentials {
+	authors := req.RenovateAuthors
+	if authors == nil {
+		authors = existing.RenovateAuthors
+	}
+
 	return settings.Credentials{
 		GitHubToken:             coalesce(req.GitHubToken, existing.GitHubToken),
 		GitHubUsername:          req.GitHubUsername,
@@ -395,7 +406,7 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 		ForgejoToken:            coalesce(req.ForgejoToken, existing.ForgejoToken),
 		ForgejoUsername:         req.ForgejoUsername,
 		RenovateRebaseLabel:     req.RenovateRebaseLabel,
-		RenovateAuthors:         req.RenovateAuthors,
+		RenovateAuthors:         authors,
 		HideDependencyDashboard: req.HideDependencyDashboard,
 		IgnoredTitles:           req.IgnoredTitles,
 		// Theme isn't part of this request at all — it has its own
