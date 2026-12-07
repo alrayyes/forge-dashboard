@@ -1,6 +1,12 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { returnPageName, returnPath, signInPath } from './sign-in';
+import {
+  goToSignIn,
+  returnPageName,
+  returnPath,
+  signInPath,
+  signOut,
+} from './sign-in';
 
 const origin = 'https://board.example';
 
@@ -65,6 +71,11 @@ describe('returnPath', () => {
     '/app.js',
     '/changelog.json',
     '/nope',
+    // These don't parse as addresses at all.
+    '/\\',
+    '/\t/',
+    '/\\[',
+    '/\\evil.example:99999',
   ])('sends %p home', (next) => {
     expect(returnPath(next, origin)).toBe('/');
   });
@@ -91,5 +102,27 @@ describe('returnPageName', () => {
   test('says nothing for the front page', () => {
     expect(returnPageName('/')).toBeNull();
     expect(returnPageName('/?q=x')).toBeNull();
+  });
+});
+
+// Signing out lasts as long as the page does, so this stays the last test.
+describe('signing out', () => {
+  test('a read refused meanwhile does not ask to come back', () => {
+    const location = { origin, pathname: '/bots.html', search: '', href: '' };
+    const { window, fetch } = globalThis;
+    Object.assign(globalThis, {
+      window: { location },
+      fetch: () => new Promise(() => {}),
+    });
+    try {
+      goToSignIn();
+      expect(location.href).toBe('/login.html?next=%2Fbots.html');
+
+      signOut();
+      goToSignIn();
+      expect(location.href).toBe('/login.html');
+    } finally {
+      Object.assign(globalThis, { window, fetch });
+    }
   });
 });

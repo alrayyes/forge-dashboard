@@ -22,7 +22,13 @@ const PAGES = new Map<string, string | null>([
 /** The page to open after signing in: `next` rebuilt, or the front page. */
 export function returnPath(next: string | null, origin: string): string {
   if (!next?.startsWith('/') || next.startsWith('//')) return '/';
-  const url = new URL(next, origin);
+  let url: URL;
+  try {
+    url = new URL(next, origin);
+  } catch {
+    // `/\` and the like read as a host that isn't one.
+    return '/';
+  }
   if (url.origin !== origin || !PAGES.has(url.pathname)) return '/';
   return url.pathname + url.search;
 }
