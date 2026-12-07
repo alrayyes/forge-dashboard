@@ -9,7 +9,7 @@ const PAGES = [
   { path: '/privacy.html', title: 'Privacy' },
 ];
 
-test.describe('disclaimer and privacy pages', () => {
+test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
   for (const { path, title } of PAGES) {
     test(`${path} is reachable without a session and has no axe-core violations or horizontal scroll at desktop and phone width`, async ({
       page,
