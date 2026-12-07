@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.18.0](https://github.com/alrayyes/forge-dashboard/compare/v14.17.0...v14.18.0) (2026-12-07)
+
+
+### Features
+
+* **web:** colour the CI pill popover rows by state ([#6104](https://github.com/alrayyes/forge-dashboard/issues/6104)) ([c06eb44](https://github.com/alrayyes/forge-dashboard/commit/c06eb44b091d6f6a1bb103a9529923f3141ea0c8))
+
+
+### Bug Fixes
+
+* **deps:** bump the go-dependencies group with 2 updates ([#6117](https://github.com/alrayyes/forge-dashboard/issues/6117)) ([c045b5e](https://github.com/alrayyes/forge-dashboard/commit/c045b5ec2a90fd06d12d94268b4f7807a86f3351))
+
 ## [14.17.0](https://github.com/alrayyes/forge-dashboard/compare/v14.16.1...v14.17.0) (2026-12-06)
 
 
