@@ -18,21 +18,22 @@ func TestReadDelivery_ReviewsAndComments(t *testing.T) {
 		event, action, subject string
 		kind                   dashboard.FactKind
 		number                 int
+		thread                 dashboard.ThreadState
 	}{
-		{"pull_request_review", "submitted", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4},
-		{"pull_request_review", "edited", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4},
-		{"pull_request_review", "dismissed", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4},
-		{"pull_request_review_comment", "created", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5},
-		{"pull_request_review_comment", "edited", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5},
-		{"pull_request_review_comment", "deleted", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5},
-		{"pull_request_review_thread", "resolved", `"thread":{},"pull_request":{"number":6}`, dashboard.FactReview, 6},
-		{"pull_request_review_thread", "unresolved", `"thread":{},"pull_request":{"number":6}`, dashboard.FactReview, 6},
-		{"issue_comment", "created", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7},
-		{"issue_comment", "edited", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7},
-		{"issue_comment", "deleted", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7},
-		{"issue_comment", "pinned", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7},
-		{"issue_comment", "unpinned", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7},
-		{"issue_comment", "created", `"comment":{},"issue":{"number":8,"pull_request":{}}`, dashboard.FactComment, 8},
+		{"pull_request_review", "submitted", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4, ""},
+		{"pull_request_review", "edited", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4, ""},
+		{"pull_request_review", "dismissed", `"review":{},"pull_request":{"number":4}`, dashboard.FactReview, 4, ""},
+		{"pull_request_review_comment", "created", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5, ""},
+		{"pull_request_review_comment", "edited", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5, ""},
+		{"pull_request_review_comment", "deleted", `"comment":{},"pull_request":{"number":5}`, dashboard.FactReview, 5, ""},
+		{"pull_request_review_thread", "resolved", `"thread":{},"pull_request":{"number":6}`, dashboard.FactReview, 6, dashboard.ThreadResolved},
+		{"pull_request_review_thread", "unresolved", `"thread":{},"pull_request":{"number":6}`, dashboard.FactReview, 6, dashboard.ThreadUnresolved},
+		{"issue_comment", "created", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7, ""},
+		{"issue_comment", "edited", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7, ""},
+		{"issue_comment", "deleted", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7, ""},
+		{"issue_comment", "pinned", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7, ""},
+		{"issue_comment", "unpinned", `"comment":{},"issue":{"number":7}`, dashboard.FactComment, 7, ""},
+		{"issue_comment", "created", `"comment":{},"issue":{"number":8,"pull_request":{}}`, dashboard.FactComment, 8, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.event+" "+tc.action, func(t *testing.T) {
@@ -42,7 +43,7 @@ func TestReadDelivery_ReviewsAndComments(t *testing.T) {
 			assert.Nil(t, d.Unknown)
 			assert.Equal(t, &dashboard.RepoChange{
 				Forge: dashboard.ForgeGitHub, Repo: "o/r", DefaultBranch: "main",
-				Facts: []dashboard.Fact{{Kind: tc.kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: tc.number}},
+				Facts: []dashboard.Fact{{Kind: tc.kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: tc.number, Thread: tc.thread}},
 			}, d.Change)
 		})
 	}

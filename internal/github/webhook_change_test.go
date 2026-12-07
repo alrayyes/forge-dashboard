@@ -176,7 +176,7 @@ func TestWebhookChange_ReviewsAndComments(t *testing.T) {
 	}{
 		"review":                    {`{"action":"submitted","pull_request":{"number":4},"review":{},` + repo + `}`, dashboard.FactReview, 4},
 		"review comment":            {`{"action":"created","pull_request":{"number":4},"comment":{},` + repo + `}`, dashboard.FactReview, 4},
-		"review thread":             {`{"action":"resolved","pull_request":{"number":4},"thread":{},` + repo + `}`, dashboard.FactReview, 4},
+		"review thread":             {`{"action":"edited","pull_request":{"number":4},"thread":{},` + repo + `}`, dashboard.FactReview, 4},
 		"comment on an issue":       {`{"action":"created","issue":{"number":6},"comment":{},` + repo + `}`, dashboard.FactComment, 6},
 		"comment on a pull request": {`{"action":"edited","issue":{"number":7,"pull_request":{}},"comment":{},` + repo + `}`, dashboard.FactComment, 7},
 	}

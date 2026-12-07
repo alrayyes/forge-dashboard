@@ -242,6 +242,10 @@ compared that forge's review verdicts with later reads twenty times, with every
 comparison agreeing, it also marks the pull request as being rechecked until
 the fetch lands, and sets nothing else on the row. A review that only comments,
 a dismissed or edited review, a review thread and a comment never mark.
+A thread opened again (GitHub only) is compared with the next complete read: the
+pull request should have at least one open thread. It is counted on its own and
+shows nothing. A thread resolved before that read takes the comparison back, as
+it may be the same one.
 A new comment on an issue is also compared with the next complete read of its
 repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and

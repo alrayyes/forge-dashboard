@@ -335,8 +335,9 @@ func (p *webhookBody) addConversation(c *dashboard.RepoChange) bool {
 }
 
 // state adds to f what the body says of the review or comment being written:
-// a submitted review's verdict and time, and a new comment's time. An edit, a
-// deletion, a dismissal or a thread states nothing a row holds.
+// a submitted review's verdict and time, a new comment's time, and whether a
+// thread was resolved or opened again. An edit, a deletion or a dismissal
+// states nothing a row holds.
 func (p *webhookBody) state(f *dashboard.Fact) {
 	var review struct {
 		State       string `json:"state"`
@@ -346,6 +347,10 @@ func (p *webhookBody) state(f *dashboard.Fact) {
 		CreatedAt string `json:"created_at"`
 	}
 	switch {
+	case p.Thread != nil && p.Action == "resolved":
+		f.Thread = dashboard.ThreadResolved
+	case p.Thread != nil && p.Action == "unresolved":
+		f.Thread = dashboard.ThreadUnresolved
 	case p.Review != nil && p.Action == "submitted":
 		if json.Unmarshal(p.Review, &review) != nil {
 			return

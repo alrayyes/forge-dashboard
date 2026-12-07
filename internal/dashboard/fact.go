@@ -84,6 +84,9 @@ type Fact struct {
 	// Verdict is what a submitted review decided, empty for any other review
 	// event and for a review that only commented.
 	Verdict ReviewVerdict `json:"verdict,omitempty"`
+	// Thread is what a review thread delivery left the thread as, empty for
+	// any other review event.
+	Thread ThreadState `json:"thread,omitempty"`
 	// At is when the review, comment, release, alert or branch rule this fact is
 	// about was written, published or updated, in Unix seconds, or 0 when the
 	// delivery doesn't say or the event is not the writing of one (an edit, a
@@ -119,6 +122,16 @@ const (
 	VerdictApproved ReviewVerdict = "approved"
 	// VerdictChangesRequested is a review that asked for changes.
 	VerdictChangesRequested ReviewVerdict = "changesRequested"
+)
+
+// ThreadState is whether a review thread is open, in no forge's words.
+type ThreadState string
+
+const (
+	// ThreadResolved is a review thread just resolved.
+	ThreadResolved ThreadState = "resolved"
+	// ThreadUnresolved is a review thread just opened again.
+	ThreadUnresolved ThreadState = "unresolved"
 )
 
 // ItemKindRow says which kind of row an Item names.
