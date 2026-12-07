@@ -29,8 +29,19 @@ is_logic() {
   return 1
 }
 
-# check SUBJECT, files on stdin. Prints why to stderr and fails when SUBJECT is
-# a release type and no file is a logic path.
+# The root manifest and lockfile, which a dependency bump may touch alone.
+is_root_dependency_file() {
+  case $1 in
+    package.json | bun.lock) return 0 ;;
+  esac
+
+  return 1
+}
+
+# check SUBJECT, files on stdin. Fails when SUBJECT is a release type and no
+# file is a logic path. The exception is a fix(deps) or fix(deps-dev) that
+# touches only root dependency files: Dependabot's bun entry has one prefix for
+# everything (.github/dependabot.yml).
 check() {
   local subject=$1 file
   local release_type='^(feat|fix|perf)(\([^)]*\))?!?: '
@@ -39,8 +50,11 @@ check() {
 
     return 0
   fi
+  local dependency_fix='^fix\(deps(-dev)?\)!?: ' files=0 other=0
   while IFS= read -r file; do
     [ -n "$file" ] || continue
+    files=1
+    is_root_dependency_file "$file" || other=1
     if is_logic "$file"; then
       cat >/dev/null
 
@@ -48,7 +62,7 @@ check() {
     fi
   done
 
-  return 1
+  [[ $subject =~ $dependency_fix ]] && ((files && !other))
 }
 
 explain() {
