@@ -1,5 +1,18 @@
 # Changelog
 
+## [14.21.0](https://github.com/alrayyes/forge-dashboard/compare/v14.20.0...v14.21.0) (2026-12-07)
+
+
+### Features
+
+* **api:** report how often webhook facts agreed and differed ([#6243](https://github.com/alrayyes/forge-dashboard/issues/6243)) ([4557b40](https://github.com/alrayyes/forge-dashboard/commit/4557b40676ef4a47e372a0ab6ae635cae8d02606)), closes [#6217](https://github.com/alrayyes/forge-dashboard/issues/6217)
+* **dashboard:** compare a reopened review thread with the next read ([#6241](https://github.com/alrayyes/forge-dashboard/issues/6241)) ([fc671a9](https://github.com/alrayyes/forge-dashboard/commit/fc671a9fcb964bb86edcb9e7cfaba5557d90c983))
+
+
+### Bug Fixes
+
+* **api:** read the stream's first snapshot before its headers ([#6237](https://github.com/alrayyes/forge-dashboard/issues/6237)) ([236b7b9](https://github.com/alrayyes/forge-dashboard/commit/236b7b9667f47aa723829081768226641952e0b7)), closes [#6227](https://github.com/alrayyes/forge-dashboard/issues/6227)
+
 ## [14.20.0](https://github.com/alrayyes/forge-dashboard/compare/v14.19.5...v14.20.0) (2026-12-07)
 
 
