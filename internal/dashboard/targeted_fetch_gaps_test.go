@@ -222,6 +222,24 @@ func TestTargetedFetch_AReopenedIssueHasItsRepositoryRefetched(t *testing.T) {
 	}
 }
 
+func TestTargetedFetch_ALinkingPullRequestInAnotherRepositoryIsAskedAboutThere(t *testing.T) {
+	t.Parallel()
+	f := newTargetFixture(t)
+	f.src.setRepo("p/b", []dashboard.PullRequest{{
+		Forge: dashboard.ForgeGitHub, Repo: "p/b", Number: 1,
+		ClosesIssues: []dashboard.IssueRef{{Repo: tfRepo, Number: 7}},
+	}})
+	f.agg.Refresh(t.Context())
+
+	ok := f.deliver(t, dashboard.Fact{Kind: dashboard.FactIssueClosed, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 7})
+
+	require.True(t, ok)
+	assert.Equal(t, []dashboard.PullRequestRef{
+		{Forge: dashboard.ForgeGitHub, Owner: "o", Name: "a", FullName: tfRepo, Number: 1},
+		{Forge: dashboard.ForgeGitHub, Owner: "p", Name: "b", FullName: "p/b", Number: 1},
+	}, f.src.lastBatch())
+}
+
 // costlyTargets is a source whose answer about pull requests costs GraphQL
 // points, as GitHub's does.
 type costlyTargets struct {
