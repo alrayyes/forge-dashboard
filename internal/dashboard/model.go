@@ -501,6 +501,41 @@ type Issue struct {
 	Labels          []Label   `json:"labels"`
 	CreatedAt       time.Time `json:"createdAt"`
 	UpdatedAt       time.Time `json:"updatedAt"`
+	// Milestone is nil for an issue in none.
+	Milestone *Milestone `json:"milestone"`
+}
+
+// MilestoneState matches components.schemas.Milestone's state.
+type MilestoneState string
+
+// A milestone is open until someone closes it.
+const (
+	MilestoneOpen   MilestoneState = "open"
+	MilestoneClosed MilestoneState = "closed"
+)
+
+// Milestone matches components.schemas.Milestone in api/openapi.yaml.
+type Milestone struct {
+	Number int            `json:"number"`
+	Title  string         `json:"title"`
+	State  MilestoneState `json:"state"`
+	// DueOn is a calendar date (2006-01-02), nil when there is none.
+	DueOn *string `json:"dueOn"`
+	// OpenCount and ClosedCount are the forge's own, pull requests included.
+	OpenCount   int    `json:"openCount"`
+	ClosedCount int    `json:"closedCount"`
+	URL         string `json:"url"`
+}
+
+// DueDate is the calendar date of a forge's due time, read in the offset the
+// forge sent it with: converting it first can move it a day. Nil for no date.
+func DueDate(due *time.Time) *string {
+	if due == nil || due.IsZero() {
+		return nil
+	}
+	day := due.Format(time.DateOnly)
+
+	return &day
 }
 
 // RateLimit matches components.schemas.RateLimit — the forge API's own

@@ -9500,6 +9500,7 @@ components:
           authorAvatarUrl,
           authorUrl,
           labels,
+          milestone,
           housekeeping,
           linkedPullRequests,
           mentionedByPullRequests,
@@ -9579,12 +9580,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Label"
+        milestone:
+          description: |
+            The milestone the issue is in, or null when it is in none. It comes
+            with the issue list, so it costs the forge no request per issue.
+          oneOf:
+            - $ref: "#/components/schemas/Milestone"
+            - type: "null"
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+
+    Milestone:
+      type: object
+      required: [number, title, state, dueOn, openCount, closedCount, url]
+      properties:
+        number:
+          type: integer
+          description: |
+            The number in the milestone's own address. GitHub numbers
+            milestones per repository. Forgejo's is the milestone's ID, unique
+            across the instance.
+        title:
+          type: string
+          examples: [v2.0]
+        state:
+          type: string
+          enum: [open, closed]
+        dueOn:
+          type: [string, "null"]
+          format: date
+          description: |
+            The due date as a calendar date, or null when there is none. It is
+            the date the forge holds, so show it as it is and don't convert it
+            to another timezone.
+          examples: ["2026-03-31"]
+        openCount:
+          type: integer
+          minimum: 0
+          description: |
+            Open items in the milestone. The forge counts pull requests as well
+            as issues, so it can be more than the issues listed.
+        closedCount:
+          type: integer
+          minimum: 0
+          description: Closed items in the milestone, pull requests included.
+        url:
+          type: string
+          format: uri
+          description: The milestone's page on its forge.
 
     NavPullRequestCount:
       type: object
