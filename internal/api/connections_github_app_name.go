@@ -25,6 +25,8 @@ type appNameEntry struct {
 	mu      sync.Mutex
 	name    string
 	expires time.Time
+	// outage thins the warning for a failed read to one per outage.
+	outage *nameOutage
 }
 
 // appNames keeps each app's name, read from GitHub, in memory per app ID.
@@ -49,7 +51,7 @@ func (c *appNames) entry(appID int64) *appNameEntry {
 
 	e, ok := c.entries[appID]
 	if !ok {
-		e = &appNameEntry{}
+		e = &appNameEntry{outage: &nameOutage{}}
 		c.entries[appID] = e
 	}
 
@@ -78,12 +80,16 @@ func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKe
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)
 	if err != nil {
-		slog.Warn("github app: could not read the app's name", "app_id", appID, "error", err)
+		if e.outage.failed() {
+			slog.Warn("github app: could not read the app's name", "app_id", appID, "error", err)
+		}
 
 		e.name, e.expires = "", c.now().Add(appNameRetry)
 
 		return ""
 	}
+
+	e.outage.recovered()
 
 	e.name, e.expires = identity.Name, c.now().Add(appNameTTL)
 
