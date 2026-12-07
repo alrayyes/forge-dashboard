@@ -1,17 +1,13 @@
 // What the changelog page tells the Markdown renderer so an issue or pull
 // request number in a release note is a reference the page can open in a
 // dialog (#3764). The page has no snapshot of tracked repositories, so every
-// reference is treated as one the dashboard does not track: it is asked of
-// the forge, and a click opens the read-only dialog once that answer is in, or
-// follows the forge link (see reference-prefetch.ts).
+// reference is treated as one the dashboard does not track: it keeps its forge
+// address for a modified click, and a plain click opens the read-only dialog.
 
 import type { DetailsEntry } from './details-cache';
+import type { ReferenceOptions } from './markdown';
 
-export type ProjectReferences = {
-  repoUrl: string;
-  forge: string;
-  tracked: (repo: string) => boolean;
-};
+export type ProjectReferences = ReferenceOptions & { repoUrl: string };
 
 // "https://github.com/o/r/releases/tag/v1.2.3", as scripts/changelog-json.ts
 // writes it. Only GitHub is read: it is where this project's releases live,
@@ -23,7 +19,12 @@ export function projectReferences(
 ): ProjectReferences | null {
   const m = RELEASE.exec(releaseUrl);
   if (!m) return null;
-  return { repoUrl: m[1], forge: 'github', tracked: () => false };
+  return {
+    repoUrl: m[1],
+    forge: 'github',
+    tracked: () => false,
+    opensDialog: true,
+  };
 }
 
 // The title a reference's dialog shows until the forge's own title is drawn.

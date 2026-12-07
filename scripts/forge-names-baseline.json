@@ -4,6 +4,7 @@
   "web/src/lib/AdvisoriesDialog.svelte": 1,
   "web/src/lib/avatar-skipped.ts": 2,
   "web/src/lib/cancel-run.ts": 3,
+  "web/src/lib/changelog-reference-click.component.ts": 2,
   "web/src/lib/changelog-references.ts": 5,
   "web/src/lib/check-fold.ts": 2,
   "web/src/lib/closing-issues.ts": 1,

@@ -43,7 +43,7 @@ bulk-actions-header.spec.ts,15.928,9,9,A,,0.0
 cancel-run.spec.ts,28.501,22,7,C,web/src/lib/cancel-run.test.ts,19.4
 cancelled-only-row.spec.ts,4.779,5,1,C,,3.8
 card-spacing.spec.ts,0.7,1,1,A,,0.0
-changelog-reference-dialogs.spec.ts,12.875,9,6,A,,4.3
+changelog-reference-dialogs.spec.ts,12.875,7,6,A,,1.8
 changelog.spec.ts,22.35,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-references.test.ts,12.2
 checking-for-conflicts.spec.ts,6.203,2,1,A,,3.1
 checks-incomplete-pill.spec.ts,2.009,3,1,C,,1.3

@@ -18,15 +18,13 @@ shows a release's first 100 entries, with a button for the rest, so one huge
 release can't flood the page. A link labelled with a pull request number or a
 commit hash is set in the mono face. A pull request or issue number there
 (`#12`, `owner/repo#12`, or a link to an item's page on GitHub) opens that
-item's dialog where you are, read-only, with no actions: the page tracks no
-repositories, so it asks the forge, the same lookup a mention in a pull request
-description uses. The forge is asked while the pointer or keyboard focus rests
-on the link, and a click opens the dialog only once it has answered. Escape, the
-close button and the backdrop return focus to the link, and Enter on the focused
-link opens it. A modified or middle click, a click before the forge has
-answered, and an item the forge can't show (no access, a rate limit, missing)
-follow the link to the forge in a new tab, and the link's accessible name says
-so. A reference resolves against the repository it names, so `other/repo#9` is
+item's dialog where you are, read-only, with no actions. The page tracks no
+repositories, so the dialog asks the forge as it opens and shows it is loading.
+If the forge can't answer (no access, a rate limit, missing), the dialog says so
+and its footer links to the item on the forge. Escape, the close button and the
+backdrop return focus to the link, and Enter on the focused link opens the
+dialog. A modified or middle click follows the link to the forge in a new tab.
+A reference resolves against the repository it names, so `other/repo#9` is
 never read as the project's own. Every reference is read-only here, whether or
 not its repository is tracked. A release whose address isn't a GitHub release
 keeps plain forge links. The footer reads the running binary, so it lags the
