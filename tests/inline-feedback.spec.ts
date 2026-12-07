@@ -319,6 +319,10 @@ test.describe('inline feedback and toasts', () => {
     );
     await expect(rowFor(page, 9).locator('.row-feedback')).toHaveCount(0);
     await expect(toasts(page).first()).toContainText('Branch updated.');
+    // The real list must not be a live region, or a toast is announced twice.
+    await expect(
+      page.locator('#feedback-toasts[aria-live], #feedback-toasts [aria-live]'),
+    ).toHaveCount(0);
   });
 
   test('the banner still reports a global condition', async ({ page }) => {
