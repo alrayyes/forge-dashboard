@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.19.4](https://github.com/alrayyes/forge-dashboard/compare/v14.19.3...v14.19.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* hold a failed branch finish time while a run has no check ([#6209](https://github.com/alrayyes/forge-dashboard/issues/6209)) ([93e6ec7](https://github.com/alrayyes/forge-dashboard/commit/93e6ec73c70e46c2dc06cf9e5a902d07cbc3a608)), closes [#6174](https://github.com/alrayyes/forge-dashboard/issues/6174)
+
 ## [14.19.3](https://github.com/alrayyes/forge-dashboard/compare/v14.19.2...v14.19.3) (2026-12-07)
 
 
