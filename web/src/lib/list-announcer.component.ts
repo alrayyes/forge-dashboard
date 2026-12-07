@@ -49,7 +49,7 @@ const MERGE = '<button id="merge-arm-k">Merge</button>';
 function watching(waiting: Set<string>) {
   const said: string[] = [];
   const watch = createUnlockWatch({
-    waitsOnCi: (key) => waiting.has(key),
+    unarmedWaits: (keys) => new Set([...keys].filter((k) => waiting.has(k))),
     say: (text) => said.push(text),
   });
   return { watch, said };
@@ -59,7 +59,7 @@ test('the focused row that waited on CI hears Merge is available', () => {
   const waiting = new Set(['k']);
   const { watch, said } = watching(waiting);
   const container = list('');
-  watch.drawn(['k']);
+  watch.drawn(container);
   container.querySelector<HTMLElement>('.title')?.focus();
   const held = watch.before(container);
   waiting.clear();
@@ -71,7 +71,7 @@ test('the focused row that waited on CI hears Merge is available', () => {
 test('a row that still waits on CI says nothing', () => {
   const { watch, said } = watching(new Set(['k']));
   const container = list(MERGE);
-  watch.drawn(['k']);
+  watch.drawn(container);
   container.querySelector<HTMLElement>('.title')?.focus();
   watch.after(container, watch.before(container));
   expect(said).toEqual([]);
@@ -81,7 +81,7 @@ test('a row that stopped waiting but offers no Merge says nothing', () => {
   const waiting = new Set(['k']);
   const { watch, said } = watching(waiting);
   const container = list('');
-  watch.drawn(['k']);
+  watch.drawn(container);
   container.querySelector<HTMLElement>('.title')?.focus();
   const held = watch.before(container);
   waiting.clear();
@@ -101,8 +101,23 @@ test('a row with a wait chip is watched, and a stopped one is not', () => {
 test('a row nobody is on is not watched', () => {
   const { watch } = watching(new Set(['k']));
   const container = list('');
-  watch.drawn(['k']);
+  watch.drawn(container);
   expect(watch.before(container)).toBeNull();
+});
+
+// Asking about a row starts its status-unknown clock, so a row that isn't
+// drawn is never asked about.
+test('only the drawn rows are asked about, all at once', () => {
+  const asked: string[][] = [];
+  const watch = createUnlockWatch({
+    unarmedWaits: (keys) => {
+      asked.push([...keys]);
+      return new Set();
+    },
+    say: () => {},
+  });
+  watch.drawn(list(''));
+  expect(asked).toEqual([['k']]);
 });
 
 function cancelRow() {

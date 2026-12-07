@@ -35,9 +35,11 @@ function hasWaitChip(row: HTMLElement): boolean {
 
 // A person on a row whose Merge was a wait and now is a button hears it
 // once; a row nobody is on stays quiet (#4528). A CI wait draws no chip,
-// the pill says it, so the rows that had one are remembered per draw (#5886).
+// the pill says it, so the drawn rows that waited are remembered (#5886).
 export function createUnlockWatch(deps: {
-  waitsOnCi: (key: string) => boolean;
+  // Which of these rows are unarmed and waiting, on CI or on the forge. Asking
+  // starts a row's status-unknown clock, so only drawn rows are asked about.
+  unarmedWaits: (keys: ReadonlySet<string>) => ReadonlySet<string>;
   say: (text: string) => void;
 }) {
   let waited = new Set<string>();
@@ -57,12 +59,19 @@ export function createUnlockWatch(deps: {
       const row = Array.from(
         container.querySelectorAll<HTMLElement>('.row'),
       ).find((r) => r.dataset.prKey === key);
-      if (!row || hasWaitChip(row) || deps.waitsOnCi(key)) return;
+      if (
+        !row ||
+        hasWaitChip(row) ||
+        deps.unarmedWaits(new Set([key])).has(key)
+      )
+        return;
       if (row.querySelector('button[id^="merge-arm-"]'))
         deps.say(MERGE_AVAILABLE);
     },
-    drawn(keys: string[]) {
-      waited = new Set(keys.filter(deps.waitsOnCi));
+    drawn(container: HTMLElement) {
+      const rows = container.querySelectorAll<HTMLElement>('.row[data-pr-key]');
+      const keys = Array.from(rows, (row) => row.dataset.prKey ?? '');
+      waited = new Set(deps.unarmedWaits(new Set(keys)));
     },
   };
 }

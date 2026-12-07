@@ -2913,7 +2913,7 @@ select.col-filter {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A chip with no second line (Waiting for CI) is one line, with no gap. */
+/* A chip with no second line (Checking for conflicts) is one line, with no gap. */
 .wait-chip-detail:empty {
   display: none;
 }

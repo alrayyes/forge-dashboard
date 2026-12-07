@@ -122,82 +122,77 @@ hovering. A pull request with no status has no block.
 A wait on CI running is said once, by the CI pill (Running or Queued). The row
 draws no "Waiting for CI" chip or text, and the `Auto-merge` toggle is its only
 button. A wait the pill doesn't show, Forgejo checking for conflicts, a merge
-status the forge hasn't reported yet or CI results being refreshed, is said once
-as a one-line chip: "Checking for conflicts", say.
-The chip reports status only. Where the server offers auto-merge (it does while
-CI runs), the `Auto-merge` toggle is the row's action, in the column Merge
-sits in. It is one button with one name, whether auto-merge is off or on: off, it
-is a plain button with `aria-pressed="false"`; on, it shows a check and a teal
-tint, with `aria-pressed="true"`, and pressing it cancels. Focus stays on the
-same button when you turn it on; turning it off hands focus to the `Cancelling`
-chip (below). An armed wait draws no chip: the pressed toggle says it is on,
-and what the pull request waits for is the toggle's tooltip, which is its
+status the forge hasn't reported yet or CI results being refreshed, is said
+once as a one-line chip: "Checking for conflicts", say. The chip reports status
+only. Where the server offers auto-merge (it does while CI runs), the
+`Auto-merge` toggle is the row's action, in the column Merge sits in. It is one
+button with one name, whether auto-merge is off or on: off, it is a plain
+button with `aria-pressed="false"`; on, it shows a check and a teal tint, with
+`aria-pressed="true"`, and pressing it cancels. Focus stays on the same button
+when you turn it on; turning it off hands focus to the `Cancelling` chip
+(below). An armed wait draws no chip: the pressed toggle says it is on, and
+what the pull request waits for is the toggle's tooltip, which is its
 accessible description, and the pop-up. A chip stays for what the toggle can't
 show: `Merging` (a merge under way) and `Stopped` (it needs a person). There is
 no locked Merge and no dashed placeholder. Where an armed pull request is
 waiting on CI and Update branch is offered, the chip stays too, since it is the
 row's only way to that action until Update branch has a slot of its own, and
-the two share the chip's
-one slot: its label is the Update branch button. It reads "Auto-merge on" and
-swaps to "Update branch" on mouse hover, keyboard focus or a first touch tap, with
-no change in width. Enter, Space and a screen reader's click run it at once, a
-second touch tap runs it, and a locked Update branch keeps `aria-disabled` and
-gives its reason as the button's description and title. An armed row that can't
-offer that button (a lock that offers Retry, review, a parent, a draft, a rate
-limit) has no chip: the reason is on the toggle and in the pop-up, and Update
-branch is in the pop-up. A row that isn't armed has no such swap: its Update
-branch is a button of its own. The longer explanation of a chip is its tooltip,
-which opens on hover and on keyboard focus and is the chip's accessible
-description, so a keyboard, a touch screen and a screen reader all get it. A
-waiting row whose chip is its only extra, with no button and no merge-state or
-comment pill, is no taller than a normal one. On a list 1191px wide or more, a
-row with a button or such a pill beside the chip puts the chip on a line of its
-own, because every row shares the same columns. An armed row with a chip is the
-exception: its chip stays on the CI pill's line, beside the toggle, wherever it
-fits there without lying over a pill, which the page measures in the browser.
-Where it doesn't fit, the chip and the toggle make a second line, and the row
-is taller than one with Merge (about 28px more at 1280px). At the default text
-size, from 1280px of window width, that happens beside a comment pill. The Pull
-requests, Releases and Bots pages share the row, so they share the chip. When
-the forge allows the merge, Merge takes the slot back, and a screen reader
-hears "Merge is available." only if focus is in that row. The pop-up's footer
-has no chip, so it keeps the words as a line of text. Reasons a person can act
-on keep their locked Merge and printed words. The tooltip only names
-`Auto-merge` when the row has the toggle; a row where the server doesn't offer
-it, or the forge is rate limited, says only that Merge unlocks by itself. A
-queued action (Update branch waiting for a rate limit to reset) keeps its own
-chip and Cancel in place of the waiting chip. On an armed row that chip has no
-Cancel of its own: it is in the pop-up. A merge status the forge hasn't
-reported reads "Status unknown", with the code `status_unknown` behind it. If
-the forge still says unknown after two minutes on this page, the chip changes
-to "Still waiting", "Over 2 min", as soon as the two minutes have passed, and
-its tooltip says to open the pull request on the forge, since a forge that
-never reports (a pull request with no checks, say) shouldn't look as if it is
-about to. The count starts again if the forge reports a status or the pull
-request leaves this page's list. The `Auto-merge` toggle stays on the row
-throughout. A draft keeps its locked Merge. The words follow the CI pill: while
-the pill reads the live jobs and says they have finished, the row keeps the
-chip but says "Waiting for the forge", with "Updating from the latest CI
-results" in its tooltip, and the Merge button stays away until the next
-refresh. If the row still waits after one refresh, the forge is counting a
-check the jobs don't show, such as a status from an external CI. On Forgejo the
-pipeline list shows those statuses beside the jobs, so the pill waits with
-them. The server also sends `pendingChecks`, the names of the checks it waits
-on that no job shows: a pending status no job stands behind, and a check the
-branch rule requires that nothing has reported (on Forgejo that counts as
-waiting, so the row stays pending; on GitHub the name comes from the same
-lookup that keeps it pending). The tooltip names them, "The forge is waiting on
-deploy/gate, a check the pipeline doesn't list", and the locked Merge in the
-pop-up says the same. With no name, which is the case when Forgejo's branch
-rules can't be read without admin on the repository, the tooltip points at the
-pull request on the forge instead. An armed row follows the pill the same way,
-whatever its status says, when the last refresh read CI as pending: it draws no
-chip, and the refresh words are on the pressed toggle and in the pop-up.
-
-Known limit: on a list 761px to 819px wide a waiting row that offers
-the `Auto-merge` toggle is 120px tall, not 85px, because the chip and the
-button do not fit side by side and the title cannot give up room. From 820px
-up the row keeps its old height.
+the two share the chip's one slot: its label is the Update branch button. It
+reads "Auto-merge on" and swaps to "Update branch" on mouse hover, keyboard
+focus or a first touch tap, with no change in width. Enter, Space and a screen
+reader's click run it at once, a second touch tap runs it, and a locked Update
+branch keeps `aria-disabled` and gives its reason as the button's description
+and title. An armed row that can't offer that button (a lock that offers Retry,
+review, a parent, a draft, a rate limit) has no chip: the reason is on the
+toggle and in the pop-up, and Update branch is in the pop-up. A row that isn't
+armed has no such swap: its Update branch is a button of its own. The longer
+explanation of a chip is its tooltip, which opens on hover and on keyboard
+focus and is the chip's accessible description, so a keyboard, a touch screen
+and a screen reader all get it. A waiting row whose chip is its only extra,
+with no button and no merge-state or comment pill, is no taller than a normal
+one. On a list 1191px wide or more, a row with a button or such a pill beside
+the chip puts the chip on a line of its own, because every row shares the same
+columns. An armed row with a chip is the exception: its chip stays on the CI
+pill's line, beside the toggle, wherever it fits there without lying over a
+pill, which the page measures in the browser. Where it doesn't fit, the chip
+and the toggle make a second line, and the row is taller than one with Merge
+(about 28px more at 1280px). At the default text size, from 1280px of window
+width, that happens beside a comment pill. The Pull requests, Releases and Bots
+pages share the row, so they share the chip. When the forge allows the merge,
+Merge takes the slot back, and a screen reader hears "Merge is available." only
+if focus is in that row. The pop-up's footer has no chip, so it keeps the words
+as a line of text. Reasons a person can act on keep their locked Merge and
+printed words. The tooltip only names `Auto-merge` when the row has the toggle;
+a row where the server doesn't offer it, or the forge is rate limited, says
+only that Merge unlocks by itself. A queued action (Update branch waiting for a
+rate limit to reset) keeps its own chip and Cancel in place of the waiting
+chip. On an armed row that chip has no Cancel of its own: it is in the pop-up.
+A merge status the forge hasn't reported reads "Status unknown", with the code
+`status_unknown` behind it. If the forge still says unknown after two minutes
+on this page, the chip changes to "Still waiting", "Over 2 min", as soon as the
+two minutes have passed, and its tooltip says to open the pull request on the
+forge, since a forge that never reports (a pull request with no checks, say)
+shouldn't look as if it is about to. The count starts again if the forge
+reports a status or the pull request leaves this page's list. The `Auto-merge`
+toggle stays on the row throughout. A draft keeps its locked Merge. The words
+follow the CI pill: while the pill reads the live jobs and says they have
+finished, an unarmed row, which drew no chip while CI ran, gains one that says
+"Waiting for the forge", with "Updating from the latest CI results" in its
+tooltip, and the Merge button stays away until the next refresh. If the row
+still waits after one refresh, the forge is counting a check the jobs don't
+show, such as a status from an external CI. On Forgejo the pipeline list shows
+those statuses beside the jobs, so the pill waits with them. The server also
+sends `pendingChecks`, the names of the checks it waits on that no job shows: a
+pending status no job stands behind, and a check the branch rule requires that
+nothing has reported (on Forgejo that counts as waiting, so the row stays
+pending; on GitHub the name comes from the same lookup that keeps it pending).
+The tooltip names them, "The forge is waiting on deploy/gate, a check the
+pipeline doesn't list", and the locked Merge in the pop-up says the same. With
+no name, which is the case when Forgejo's branch rules can't be read without
+admin on the repository, the tooltip points at the pull request on the forge
+instead. An armed row follows the pill the same way, whatever its status says,
+when the last refresh read CI as pending: it draws no chip, and the refresh
+words are on the pressed toggle and in the pop-up.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It

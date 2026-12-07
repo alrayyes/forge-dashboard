@@ -1324,9 +1324,8 @@
       showBot = true,
       onRow = false,
     ): AttrChipModel[] {
-      // A row whose wait chip already says "armed" leaves the chip out, so
-      // the state is announced once and the row keeps a normal row's height
-      // (#4686). The dialog has no wait chip and keeps it.
+      // An armed row's pressed toggle says it, so the row has no Auto-merge
+      // chip (#4686, #5886). The dialog has no toggle and keeps it.
       const chips: (AttrChipModel | null)[] = [
         onRow ? earlierDataMarker(pr) : null,
         onRow && pr.autoMerge ? null : autoMergePill(pr),
@@ -1539,10 +1538,8 @@
       return both;
     }
 
-    // What an unarmed row waits on, when the row draws it as a chip: CI
-    // running, Forgejo checking for conflicts, or CI results being refreshed.
-    // null on the dialog's footer, which has no chip, and while an armed
-    // chip already says it (#4663).
+    // What an unarmed row waits on. The CI pill says a wait on CI, the others
+    // get a chip. null in the dialog and on an armed wait (#4663, #5886).
     function rowWaitOf(pr: PullRequestItem): MergeWait | null {
       if (idScope !== "" || isSettled(pr)) return null;
       if (pr.autoMerge?.state === "waiting") return null;
@@ -1557,10 +1554,7 @@
       return mergeWaitOf(pr);
     }
 
-    // The chip for a row that only waits. It reports status and holds no
-    // button: Enable auto-merge is the row's action (#5064). The extra words
-    // are its tooltip, on hover and on keyboard focus, and its accessible
-    // description.
+    // A row that only waits offers Enable auto-merge as its action (#5064).
     function unarmedEnableCell(pr: PullRequestItem): AutoMergeOffer | null {
       return rowWaitOf(pr) ? rowEnableOffer(pr) : null;
     }
@@ -4220,7 +4214,7 @@
         // Failing CI with auto-merge stopped: the status block or the
         // stopped line carries the reason, so no button and no note (#4944).
         if (stoppedBlockedReason(item)) return null;
-        // The row says it in the waiting chip, one place only (#4663).
+        // The CI pill or the waiting chip says it, once (#4663, #5886).
         if (rowWaitOf(item)) return null;
         // A behind Merge whose Update branch is on its way clears by itself:
         // the Updating branch chip is the one sign, no locked button (#4532).
@@ -4232,7 +4226,7 @@
           )
         )
           return null;
-        // An armed row's own chip already says it.
+        // An armed row's toggle already says it (#5886).
         if (
           idScope === "" &&
           item.autoMerge?.state === "waiting" &&
@@ -4663,9 +4657,8 @@
           : "Cancel auto-merge";
     }
 
-    // The row's auto-merge toggle while it is on, drawn by the row beside the
-    // armed chip (#4971). While the cancel runs the "Cancelling" chip stands in
-    // for it.
+    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
+    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,
@@ -5880,8 +5873,12 @@
       document.getElementById("list-updates-status"),
     );
     const unlock = createUnlockWatch({
-      waitsOnCi: (key) =>
-        dashboard.pulls.some((p) => prKey(p) === key && !!rowWaitOf(p)),
+      unarmedWaits: (keys) =>
+        new Set(
+          dashboard.pulls
+            .filter((p) => keys.has(prKey(p)) && rowWaitOf(p))
+            .map(prKey),
+        ),
       say: announcer.say,
     });
 
@@ -8692,7 +8689,7 @@
 
         if (isPR) {
           unlock.after(container, unlockWatch);
-          unlock.drawn(dashboard.pulls.map(prKey));
+          unlock.drawn(container);
         }
         if (isPR) renderEarlierData();
 
