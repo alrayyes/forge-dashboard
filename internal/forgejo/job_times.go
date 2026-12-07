@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -186,7 +185,7 @@ func (c *Client) readOneJob(ctx context.Context, owner, name string, id int64) (
 		return oneJob{}, false, c.forgejoError(ctx, http.MethodGet, jobPath, resp, err)
 	}
 	var job oneJob
-	if err := json.Unmarshal(body, &job); err != nil {
+	if err := decodeRaw(ctx, jobPath, resp, body, &job); err != nil {
 		return oneJob{}, false, fmt.Errorf("forgejo: unmarshal action job response: %w", err)
 	}
 	c.jobTimes.setRouteMissing(false)

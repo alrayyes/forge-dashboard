@@ -281,6 +281,11 @@ carries the forge and a `cause` (the error kind, such as `rate_limited` or
 `unreachable`), and `fetch deadline passed with the forge still fetching` names
 a forge that was only slow.
 
+When a forge's reply arrives whole and can't be read, say a proxy's HTML page
+with a 200, the log also has `forge reply could not be decoded`. It carries the
+forge, method, path, status, content type and body length, and nothing the reply
+said. You get it whether a refresh, an action or opening a row made the request.
+
 ## When a forge is slow
 
 The schedule waits three minutes for a forge, and so does the read made when a

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	ghsdk "github.com/google/go-github/v75/github"
 )
@@ -46,7 +47,7 @@ func NewBearerClient(bearer func() (string, error), login, baseURL string, recor
 
 	credential := apistats.AccountCredential("oauth:" + login)
 	etag := newETagTransport(nil, credential)
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: bearerTransport{base: etag, bearer: bearer}}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.Transport(bearerTransport{base: etag, bearer: bearer})}
 	restClient := ghsdk.NewClient(httpClient)
 	if u, err := url.Parse(baseURL + "/"); err == nil {
 		restClient.BaseURL = u

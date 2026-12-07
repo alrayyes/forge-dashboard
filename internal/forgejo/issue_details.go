@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -112,7 +111,7 @@ func (c *Client) timelineReferences(ctx context.Context, owner, name string, num
 			return events, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 		}
 		var batch []timelineReference
-		if err := json.Unmarshal(body, &batch); err != nil {
+		if err := decodeRaw(ctx, path, resp, body, &batch); err != nil {
 			return events, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
 		}
 		if len(batch) == 0 {
