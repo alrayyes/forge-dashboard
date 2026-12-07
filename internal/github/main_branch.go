@@ -325,6 +325,7 @@ func (c branchContext) asCheck() dashboard.Check {
 	run := c.CheckSuite.WorkflowRun
 	check.RunID, check.RunAttempt = run.DatabaseID, run.RunAttempt
 	check.RunNumber, check.RunName = run.RunNumber, run.Workflow.Name
+	check.Workflow = run.Workflow.Name
 	check.WorkflowID, check.Event = run.Workflow.DatabaseID, run.Event
 	suite := c.CheckSuite
 	facts := &dashboard.RunFacts{}
