@@ -89,11 +89,23 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 	case runs[0].HTMLURL != "":
 		row.RunURL = runs[0].HTMLURL
 	}
-	if row.Status != dashboard.MainBranchRunning {
+	if !leftToRun(runs, row.Checks) {
 		row.FinishedAt, row.DurationSeconds = runTimes(runs)
 	}
 
 	return row, nil
+}
+
+// leftToRun reports whether anything is still running or waiting, whatever the
+// status says, since a failure outranks both. The counts find a job still going
+// in a run that has failed. The runs find a run still going whose jobs all read
+// as finished, as a cut job list can.
+func leftToRun(runs []*branchRun, checks dashboard.CheckCounts) bool {
+	return checks.Running+checks.Waiting > 0 || slices.ContainsFunc(runs, func(r *branchRun) bool {
+		state := checkStateFromWorkflowStatus(r.Status)
+
+		return state == dashboard.CheckRunning || state == dashboard.CheckQueued
+	})
 }
 
 // ListDefaultBranchChecks implements dashboard.DefaultBranchChecker: the jobs of

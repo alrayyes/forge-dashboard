@@ -80,8 +80,8 @@ type MainBranch struct {
 	// FailingJobs names the failed jobs, or the failed workflow when its jobs
 	// couldn't be read. Never nil: the contract promises an array.
 	FailingJobs []string `json:"failingJobs"`
-	// FinishedAt and DurationSeconds are nil while the pipeline runs, and when
-	// the forge didn't say.
+	// FinishedAt and DurationSeconds are nil while anything is running or
+	// waiting, whatever Status says, and when the forge didn't say.
 	FinishedAt      *time.Time `json:"finishedAt"`
 	DurationSeconds *int       `json:"durationSeconds"`
 	// RunURL is where to see the run on the forge, falling back to URL.
