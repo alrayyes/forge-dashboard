@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,6 +96,106 @@ func TestPermissionOutage_ANilOutageWarnsOnEveryFailure(t *testing.T) {
 	t.Parallel()
 
 	var outage *permissionOutage
+
+	assert.True(t, outage.failed(), "first failure")
+	assert.True(t, outage.failed(), "second failure")
+}
+
+// flakyVerifier fails while err is set, and counts the asks.
+type flakyVerifier struct {
+	err   error
+	asked int
+}
+
+func (v *flakyVerifier) Verify(context.Context, int64, string) (GitHubAppIdentity, error) {
+	v.asked++
+
+	if v.err != nil {
+		return GitHubAppIdentity{}, v.err
+	}
+
+	return GitHubAppIdentity{Name: "An App"}, nil
+}
+
+// nameWarnings counts the warnings fn logs. The logger is process-wide, so
+// the tests using it are not parallel.
+func nameWarnings(fn func()) int {
+	var buf bytes.Buffer
+
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+
+	defer slog.SetDefault(prev)
+
+	fn()
+
+	return strings.Count(buf.String(), "could not read the app's name")
+}
+
+func TestAppNames_AFailureRepeatedThroughAnOutageWarnsOnce(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	names := newAppNames(func() time.Time { return now })
+	verifier := &flakyVerifier{err: ErrGitHubAppUnreachable}
+	deps := Deps{GitHubAppVerifier: verifier}
+
+	warned := nameWarnings(func() {
+		names.nameOf(t.Context(), deps, 1, "key")
+
+		now = now.Add(appNameRetry + time.Second)
+
+		names.nameOf(t.Context(), deps, 1, "key")
+	})
+
+	assert.Equal(t, 2, verifier.asked, "both lookups ran")
+	assert.Equal(t, 1, warned)
+}
+
+func TestAppNames_ASuccessEndsTheOutageSoTheNextFailureWarnsAgain(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	names := newAppNames(func() time.Time { return now })
+	verifier := &flakyVerifier{err: ErrGitHubAppUnreachable}
+	deps := Deps{GitHubAppVerifier: verifier}
+
+	warned := nameWarnings(func() {
+		names.nameOf(t.Context(), deps, 1, "key")
+
+		now = now.Add(appNameRetry + time.Second)
+		verifier.err = nil
+
+		names.nameOf(t.Context(), deps, 1, "key")
+
+		now = now.Add(appNameTTL + time.Second)
+		verifier.err = ErrGitHubAppUnreachable
+
+		names.nameOf(t.Context(), deps, 1, "key")
+	})
+
+	assert.Equal(t, 3, verifier.asked)
+	assert.Equal(t, 2, warned, "one per outage")
+}
+
+func TestAppNames_EachAppWarnsForItsOwnOutage(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	names := newAppNames(func() time.Time { return now })
+	deps := Deps{GitHubAppVerifier: &flakyVerifier{err: ErrGitHubAppUnreachable}}
+
+	warned := nameWarnings(func() {
+		names.nameOf(t.Context(), deps, 1, "key")
+		names.nameOf(t.Context(), deps, 2, "key")
+
+		now = now.Add(appNameRetry + time.Second)
+
+		names.nameOf(t.Context(), deps, 1, "key")
+		names.nameOf(t.Context(), deps, 2, "key")
+	})
+
+	assert.Equal(t, 2, warned)
+}
+
+func TestNameOutage_ANilOutageWarnsOnEveryFailure(t *testing.T) {
+	t.Parallel()
+
+	var outage *nameOutage
 
 	assert.True(t, outage.failed(), "first failure")
 	assert.True(t, outage.failed(), "second failure")
