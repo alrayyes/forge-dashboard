@@ -282,7 +282,7 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 		credential = apistats.AccountCredential(username)
 	}
 	etag := newETagTransport(nil, credential)
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.Transport(etag)}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
 	restClient := ghsdk.NewClient(httpClient)
 	if token != "" {
 		restClient = restClient.WithAuthToken(token)
@@ -378,7 +378,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	}
 	transport.BaseURL = baseURL
 
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.Transport(transport)}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
 	restClient := ghsdk.NewClient(httpClient)
 	if u, err := url.Parse(baseURL + "/"); err == nil {
 		restClient.BaseURL = u

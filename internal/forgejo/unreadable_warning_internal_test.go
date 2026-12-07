@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -70,6 +71,30 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 		"runs for a commit": {
 			call: func(c *Client) error {
 				_, _, err := c.listRunsForSHA(t.Context(), "o", "r", "abc")
+
+				return err
+			},
+			path: "/repos/o/r/actions/runs",
+		},
+		"a caller of the commit's runs": {
+			call: func(c *Client) error {
+				c.commitRuns(t.Context(), "o", "r", "abc")
+
+				return failed
+			},
+			path: "/repos/o/r/actions/runs",
+		},
+		"a commit's checks": {
+			call: func(c *Client) error {
+				_, _, err := c.listChecksForSHA(t.Context(), "o", "r", "abc")
+
+				return err
+			},
+			path: "/repos/o/r/actions/runs",
+		},
+		"a commit's failed runs": {
+			call: func(c *Client) error {
+				_, err := c.failedRunsOfCommit(t.Context(), "o", "r", "abc")
 
 				return err
 			},
@@ -157,5 +182,37 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 				assert.NotContains(t, lines[0], secret)
 			}
 		})
+	}
+}
+
+// A body over the read's cap is refused for its declared length, so closing it
+// must not go on to download it.
+func TestRawRequestMax_ARefusedBodyIsNotDownloaded(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000000")
+		_, _ = io.WriteString(w, "{")
+		_ = http.NewResponseController(w).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := NewClient(srv.URL, "", "").rawRequestMax(t.Context(), http.MethodGet, "/x", nil, 100)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		require.Error(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("still reading the refused body")
 	}
 }

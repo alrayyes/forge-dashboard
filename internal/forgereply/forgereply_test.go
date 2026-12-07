@@ -48,7 +48,8 @@ func warned(resp *http.Response, err error) string {
 
 // Not parallel: these swap the process's logger.
 func TestWarn(t *testing.T) {
-	whole := get(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") })
+	nope := func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") }
+	whole := get(t, nope)
 	refused := get(t, func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "nope", http.StatusBadGateway) }) //nolint:bodyclose // get closes it
 	cutOff := get(t, func(w http.ResponseWriter, _ *http.Request) {                                                  //nolint:bodyclose // get closes it
 		w.Header().Set("Content-Length", "100")
@@ -61,7 +62,7 @@ func TestWarn(t *testing.T) {
 
 	for name, err := range map[string]error{"syntax": syntax, "wrong type": wrongType, "bad time": badTime} {
 		t.Run(name+" is warned about", func(t *testing.T) {
-			assert.Contains(t, warned(whole, err), "body_length=4")
+			assert.Contains(t, warned(get(t, nope), err), "body_length=4")
 		})
 	}
 	for name, tc := range map[string]struct {
@@ -85,4 +86,69 @@ func TestWarn_WithoutTheTransportUsesTheDeclaredLength(t *testing.T) {
 	resp := &http.Response{StatusCode: http.StatusOK, ContentLength: 12, Header: http.Header{}}
 
 	assert.Contains(t, warned(resp, json.Unmarshal([]byte("nope"), &number)), "body_length=12")
+}
+
+// Two layers of a client can both see one failure.
+func TestWarn_OneReplyIsWarnedAboutOnce(t *testing.T) {
+	var number int
+	syntax := json.Unmarshal([]byte("nope"), &number)
+	resp := get(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") })
+	require.NotEmpty(t, warned(resp, syntax))
+
+	assert.Empty(t, warned(resp, syntax))
+}
+
+type unreadBody struct{ read int }
+
+func (b *unreadBody) Read(p []byte) (int, error) {
+	if b.read > 0 {
+		return 0, io.EOF
+	}
+	b.read += len(p)
+
+	return len(p), nil
+}
+
+func (b *unreadBody) Close() error { return nil }
+
+type replyWith struct {
+	status int
+	body   io.ReadCloser
+}
+
+func (r replyWith) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: r.status, Body: r.body, Header: http.Header{}}, nil
+}
+
+// readByClose is how much closing an unread body read of it.
+func readByClose(t *testing.T, wrap func(http.RoundTripper) http.RoundTripper, status int) int {
+	t.Helper()
+
+	body := &unreadBody{}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://forge.invalid", nil)
+	require.NoError(t, err)
+	resp, err := wrap(replyWith{status: status, body: body}).RoundTrip(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+
+	return body.read
+}
+
+// Only a warning needs the rest of a body, and only a success can be warned
+// about.
+func TestClose_ReadsTheRestOnlyWhereAWarningNeedsIt(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a draining transport, a success", func(t *testing.T) {
+		t.Parallel()
+		assert.Positive(t, readByClose(t, forgereply.DrainingTransport, http.StatusOK))
+	})
+	t.Run("a draining transport, an error status", func(t *testing.T) {
+		t.Parallel()
+		assert.Zero(t, readByClose(t, forgereply.DrainingTransport, http.StatusBadGateway))
+	})
+	t.Run("a counting transport", func(t *testing.T) {
+		t.Parallel()
+		assert.Zero(t, readByClose(t, forgereply.Transport, http.StatusOK))
+	})
 }
