@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.19.5](https://github.com/alrayyes/forge-dashboard/compare/v14.19.4...v14.19.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** open the dialog from a Release history number at once ([#6235](https://github.com/alrayyes/forge-dashboard/issues/6235)) ([13e36f3](https://github.com/alrayyes/forge-dashboard/commit/13e36f301543bc5a644007f4ba311a952cd724e9))
+
+## [14.19.4](https://github.com/alrayyes/forge-dashboard/compare/v14.19.3...v14.19.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* hold a failed branch finish time while a run has no check ([#6209](https://github.com/alrayyes/forge-dashboard/issues/6209)) ([93e6ec7](https://github.com/alrayyes/forge-dashboard/commit/93e6ec73c70e46c2dc06cf9e5a902d07cbc3a608)), closes [#6174](https://github.com/alrayyes/forge-dashboard/issues/6174)
+
 ## [14.19.3](https://github.com/alrayyes/forge-dashboard/compare/v14.19.2...v14.19.3) (2026-12-07)
 
 

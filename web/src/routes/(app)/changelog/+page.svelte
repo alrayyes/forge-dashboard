@@ -17,10 +17,7 @@
   } from "#lib/changelog-references.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { createDwell } from "#lib/reference-dwell.js";
-  import { referenceAt, referenceFromClick } from "#lib/reference-links.js";
-  import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
-  import { probeReference } from "#lib/reference-probe.js";
+  import { referenceFromClick } from "#lib/reference-links.js";
 
   // One entry per release in CHANGELOG.md, written to /changelog.json at
   // build time by scripts/changelog-json.ts (#813). This page makes no
@@ -94,7 +91,7 @@
         ...(project
           ? {
               repoUrl: project.repoUrl,
-              references: { forge: project.forge, tracked: project.tracked },
+              references: project,
             }
           : {}),
       }).then(demoteHeadings),
@@ -110,46 +107,20 @@
   // as the page is open.
   $effect(() => () => requestNotes.stop());
 
-  // A reference opens the item's read-only dialog once the forge has answered
-  // for it, the same lookup a mention in a description uses (#4269). The page
-  // tracks no repository, so every reference is asked of the forge: while the
-  // pointer or focus rests on a link, and a click opens the dialog only when
-  // that answer is in. Any other click, and every modified or middle click,
-  // follows the link to the forge in a new tab.
+  // A plain click or tap on a reference opens the item's read-only dialog at
+  // once, and the dialog reads the forge itself, so it says when it cannot
+  // (#6149). A modified or middle click follows the link to the forge.
   let dialog = $state<PullRequestDetailsDialog>();
   let anchorCount = 0;
-  const items = createReferencePrefetcher({
-    probe: (r) => probeReference(r),
-    isKnown: (r) =>
-      detailsCache.get(detailsKey({ ...r, subject: "issue" })) !== undefined,
-    remember: (r, details) =>
-      detailsCache.set(detailsKey({ ...r, subject: "issue" }), {
-        details,
-        readAt: Date.now(),
-      }),
-  });
-  const wanted = (repo: string, number: number) =>
-    project ? { forge: project.forge, repo, number } : null;
-  const dwell = createDwell<{ forge: string; repo: string; number: number }>(
-    (r) => void items.warm(r),
-  );
-  $effect(() => () => dwell.cancel());
-
-  function warm(event: Event, wait: boolean) {
-    const found = referenceAt(event.target);
-    const ref = found && wanted(found.repo, found.number);
-    if (!found || !ref) return dwell.cancel();
-    if (wait) dwell.rest(found.anchor, ref);
-    else {
-      dwell.cancel();
-      void items.warm(ref);
-    }
-  }
 
   function openReference(event: MouseEvent) {
     const found = referenceFromClick(event);
-    const ref = found && wanted(found.repo, found.number);
-    if (!found || !ref || !items.isReady(ref)) return;
+    if (!found || !project) return;
+    const ref = {
+      forge: project.forge,
+      repo: found.repo,
+      number: found.number,
+    };
     const anchor = found.anchor as HTMLElement;
     if (!anchor.id) anchor.id = `release-ref-${++anchorCount}`;
     event.preventDefault();
@@ -423,15 +394,8 @@
     {status}
   </p>
 
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <ul
-    class="release-list"
-    id="release-list"
-    onclick={openReference}
-    onpointerover={(e) => warm(e, true)}
-    onpointerdown={(e) => warm(e, false)}
-    onfocusin={(e) => warm(e, false)}
-  >
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <ul class="release-list" id="release-list" onclick={openReference}>
     {#each cards as r (r.version)}
       <li class="release">
         <div class="release-head">

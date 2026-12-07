@@ -857,3 +857,27 @@ describe('images', () => {
     expect(html).not.toContain('title=');
   });
 });
+
+// #6149: where a plain click always opens the dialog, the link's name says
+// nothing about the forge.
+describe('references that open a dialog', () => {
+  test('keep the forge address and add no forge note', async () => {
+    const repo = 'https://github.com/o/r';
+    const html = await renderMarkdown(
+      `([#12](${repo}/issues/12)) and #14 and other/repo#9`,
+      {
+        repoUrl: repo,
+        monoReferences: true,
+        references: {
+          forge: 'github',
+          tracked: () => false,
+          opensDialog: true,
+        },
+      },
+    );
+
+    expect(html).not.toContain('opens on the forge');
+    expect(html.match(/data-ref-number/g)).toHaveLength(3);
+    expect(html).toContain(`href="${repo}/issues/14"`);
+  });
+});
