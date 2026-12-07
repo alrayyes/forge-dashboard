@@ -6,9 +6,9 @@ import { test } from './server-fixture';
 // side is asserted in the Go tests, and the tab's visible/hidden reports in
 // web/src/lib/presence-browser.test.ts; this proves the layout's header.
 
-test('the nav read the page makes on its own timer is marked as a background read', async ({
-  page,
-}) => {
+test('the nav read the page makes on its own timer is marked as a background read', {
+  tag: '@smoke',
+}, async ({ page }) => {
   const read = page.waitForRequest(
     (req) => new URL(req.url()).pathname === '/api/v1/dashboard',
   );

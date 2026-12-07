@@ -265,6 +265,45 @@ func TestSettingsPut_ThenGet_RoundTripsRenovateAuthors(t *testing.T) {
 	assert.Equal(t, []string{"mend-bot", "other"}, got.RenovateAuthors, "trimmed")
 }
 
+// The Settings page has no input for the logins and leaves them out of a save.
+func TestSettingsPut_OmittedRenovateAuthorsKeepTheSavedOnes(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	status, _ := putSettings(t, srv.URL, `{"renovateAuthors":["mend-bot"]}`, cookie)
+	require.Equal(t, http.StatusOK, status)
+
+	status, saved := putSettings(t, srv.URL, `{"githubUsername":"octocat"}`, cookie)
+	require.Equal(t, http.StatusOK, status)
+
+	assert.Equal(t, []any{"mend-bot"}, saved["renovateAuthors"])
+	assert.Equal(t, []string{"mend-bot"}, getSettings(t, srv.URL, cookie).RenovateAuthors)
+}
+
+func TestSettingsPut_AnEmptyRenovateAuthorListClearsTheSavedOnes(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"no entries":  `{"renovateAuthors":[]}`,
+		"only blanks": `{"renovateAuthors":["  "]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := newTestServer(t)
+			cookie, _, _ := registerViaRealCeremony(t, srv)
+			status, _ := putSettings(t, srv.URL, `{"renovateAuthors":["mend-bot"]}`, cookie)
+			require.Equal(t, http.StatusOK, status)
+
+			status, _ = putSettings(t, srv.URL, body, cookie)
+			require.Equal(t, http.StatusOK, status)
+
+			assert.Empty(t, getSettings(t, srv.URL, cookie).RenovateAuthors)
+		})
+	}
+}
+
 func TestSettingsPut_RejectsAMalformedRenovateAuthorList(t *testing.T) {
 	t.Parallel()
 

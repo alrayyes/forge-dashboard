@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.19.3](https://github.com/alrayyes/forge-dashboard/compare/v14.19.2...v14.19.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* keep stored Renovate logins when a save omits them ([#6223](https://github.com/alrayyes/forge-dashboard/issues/6223)) ([4e225bc](https://github.com/alrayyes/forge-dashboard/commit/4e225bcd02e4040247b8024e3a30abf21ccfbf98)), closes [#6204](https://github.com/alrayyes/forge-dashboard/issues/6204)
+
+## [14.19.2](https://github.com/alrayyes/forge-dashboard/compare/v14.19.1...v14.19.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **api:** cut the failed check excerpt at the error ([#6193](https://github.com/alrayyes/forge-dashboard/issues/6193)) ([2f36676](https://github.com/alrayyes/forge-dashboard/commit/2f366760344f5521fbbf56143433fc07c311eb45)), closes [#6159](https://github.com/alrayyes/forge-dashboard/issues/6159)
+
 ## [14.19.1](https://github.com/alrayyes/forge-dashboard/compare/v14.19.0...v14.19.1) (2026-12-07)
 
 
