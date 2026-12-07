@@ -567,18 +567,22 @@ One ticket per group, each doing moves with its own mutation proof:
   the next refresh adds them).
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
-  `repositories-filter-box-fit` are deleted, and `repositories-table-reflow`
-  is trimmed. `web/src/lib/settings-page.component.ts` mounts the page itself
-  over a stubbed API, so no component changed. It keeps their widths, text
-  sizes, themes and axe runs, but without the app header and footer around the
-  page. The trimmed spec reads the real page with that chrome for sideways
-  scroll and axe on `#repositories` only, at 320px and 768px with 175% text, in
-  both themes. The header and footer are no longer checked by these tests at
-  390px or 1280px, at 100% text, or on the Connections, Behaviour and other
-  Settings groups. The recorded CI durations of the four summed to 128.9 s. The
-  component file took about 35 s locally, and the trimmed spec 4.6 s, also
-  locally. Each rule was proven red by breaking the style sheet or
-  `reserve-buttons.ts`.
+  `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is
+  trimmed. `web/src/lib/settings-page.component.ts` mounts the page itself over
+  a stubbed API, so no component changed. The stubs answer as a fresh server
+  with an encryption key and no saved app does, with one passkey, and a request
+  with no stub fails the test. It keeps their widths, text sizes, themes, and
+  axe runs, but without the app chrome around the page: the header, the footer,
+  and the mobile bottom nav. The trimmed spec reads the real page with that
+  chrome for sideways scroll and axe on `#repositories` only, at 320px and
+  768px with 175% text, in both themes; the bottom nav shows at 320px of those
+  two. The chrome is no longer checked by these tests at 390px or 1280px, at
+  100% text, or on the Connections, Behaviour, and other Settings groups.
+  `settings-field-buttons-inside` mocked nothing and was in the `@smoke` set,
+  which no longer reads those fields against the real server. The recorded CI
+  durations of the four summed to 128.9 s. The component file took 32 to 70 s
+  locally, depending on load, and the trimmed spec 4.6 s, also locally. Each
+  rule was proven red by breaking the style sheet or `reserve-buttons.ts`.
 
 ## Mocks match the spec
 

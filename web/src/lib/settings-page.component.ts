@@ -8,7 +8,7 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
 import { groupFromHash } from './settings-groups.js';
-import SETTINGS from './settings-page.fixture.json';
+import FIXTURE from './settings-page.fixture.json';
 
 // The Settings page's own layout, mounted with the app's styles over a stubbed
 // API: field buttons inside their borders (#4850, #4863), the room under Save
@@ -34,13 +34,24 @@ const json = (body: unknown, status = 200) =>
     }),
   );
 
+// The API answers as a fresh server with an encryption key and no saved app
+// gives them, with one passkey. A request with no answer here fails the test,
+// so no group can be measured in its error state unnoticed.
+const ANSWERS = new Map<string, unknown>(Object.entries(FIXTURE.answers));
+const tokens: object[] = [];
+const unstubbed: string[] = [];
+
 function answer(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
-  if (path === '/api/v1/settings') return json(SETTINGS);
-  if (path === '/api/v1/tokens' && init?.method === 'POST')
-    return json({ id: '1', label: 'ci script', token: `fb_${'x'.repeat(60)}` });
-  if (path === '/api/v1/tokens' || path === '/api/v1/auth/credentials')
-    return json([]);
+  const method = init?.method ?? 'GET';
+  if (path === '/api/v1/tokens' && method === 'POST') {
+    const { token, ...listed } = FIXTURE.newToken;
+    tokens.push(listed);
+    return json({ ...listed, token }, 201);
+  }
+  if (method === 'GET' && path === '/api/v1/tokens') return json(tokens);
+  if (method === 'GET' && ANSWERS.has(path)) return json(ANSWERS.get(path));
+  unstubbed.push(`${method} ${path}`);
   return json({ error: 'not stubbed' }, 404);
 }
 
@@ -128,16 +139,27 @@ async function open({
       ),
     )
     .toBe(true);
+  // Connections and the passkey list are drawn from their answers.
+  await expect
+    .poll(() => document.getElementById(FIXTURE.appCreateTitleId))
+    .not.toBeNull();
+  await expect
+    .poll(() => byId('passkey-list').textContent)
+    .toContain('Initial passkey');
+  expect(document.body.textContent).not.toContain('could not be loaded');
   await document.fonts.ready;
   return screen;
 }
 
 afterEach(() => {
+  const missed = unstubbed.splice(0);
+  tokens.length = 0;
   window.fetch = realFetch;
   resetDashboardRead();
   for (const style of styles.splice(0)) style.remove();
   document.documentElement.removeAttribute('data-theme');
   history.replaceState(history.state, '', window.location.pathname);
+  expect(missed, 'requests with no stubbed answer').toEqual([]);
 });
 
 const byId = (id: string) => {
@@ -196,6 +218,10 @@ for (const scheme of SCHEMES) {
             await expect
               .poll(() => visible(byId('token-reveal-field')))
               .toBe(true);
+            // The list is read again, so the made token has its row.
+            await expect
+              .poll(() => all('#api-token-list li').map((li) => li.textContent))
+              .toEqual([expect.stringContaining(FIXTURE.newToken.label)]);
           }
           for (const [i, wrap] of all('.token-input')
             .filter(visible)

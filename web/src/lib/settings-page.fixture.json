@@ -1,19 +1,77 @@
 {
-  "githubUsername": "somebody",
-  "githubTokenSet": false,
-  "githubAppInstallationId": 0,
-  "githubAppConfigured": false,
-  "forgejoUrl": "https://forge.example.test",
-  "forgejoUsername": "somebody",
-  "forgejoTokenSet": false,
-  "forgejoOAuthConfigured": false,
-  "forgejoOAuthConnected": false,
-  "githubOAuthConfigured": false,
-  "githubOAuthConnected": false,
-  "githubLogin": "",
-  "renovateRebaseLabel": "",
-  "renovateAuthors": [],
-  "ignoredTitleCounts": [],
-  "forgejoSkippedAvatarHosts": [],
-  "theme": ""
+  "appCreateTitleId": "github-app-create-title",
+  "answers": {
+    "/api/v1/settings": {
+      "githubUsername": "somebody",
+      "githubTokenSet": false,
+      "githubAppInstallationId": 0,
+      "githubAppConfigured": false,
+      "forgejoUrl": "https://forge.example.test",
+      "forgejoUsername": "somebody",
+      "forgejoTokenSet": false,
+      "forgejoOAuthConfigured": false,
+      "forgejoOAuthConnected": false,
+      "githubOAuthConfigured": false,
+      "githubOAuthConnected": false,
+      "githubLogin": "",
+      "renovateRebaseLabel": "",
+      "renovateAuthors": [],
+      "ignoredTitleCounts": [],
+      "forgejoSkippedAvatarHosts": [],
+      "theme": "",
+      "hideDependencyDashboard": false,
+      "ignoredTitles": [],
+      "timezone": ""
+    },
+    "/api/v1/settings/timezone": {
+      "timezone": ""
+    },
+    "/api/v1/setup": {
+      "github": {
+        "configured": false,
+        "installUrl": "",
+        "authorized": false,
+        "account": "",
+        "installations": [],
+        "installationsUnavailable": false,
+        "repositoryCount": 0
+      },
+      "forgejo": {
+        "redirectUri": "https://board.example.test/api/v1/connections/forgejo/callback",
+        "scopes": ["write:repository", "write:issue", "read:user"],
+        "instanceUrl": "",
+        "linked": false,
+        "account": "",
+        "repositoryCount": 0,
+        "reachable": true,
+        "choices": null
+      },
+      "refreshed": false
+    },
+    "/api/v1/connections/github/app": {
+      "app": null,
+      "canSave": true,
+      "publicAddress": false,
+      "urls": {
+        "homepage": "https://board.example.test",
+        "callback": "https://board.example.test/api/v1/connections/github/callback",
+        "setup": "https://board.example.test/api/v1/connections/github/installed"
+      },
+      "savedUnreadable": false
+    },
+    "/api/v1/auth/credentials": [
+      {
+        "id": "bq7Yu4Jz0jJ_tLYUkyBxpHdRE3_6XC4vKcBLj_lrKx8",
+        "label": "Initial passkey",
+        "createdAt": "2026-12-07T12:00:00Z"
+      }
+    ]
+  },
+  "newToken": {
+    "id": "T-JrDSDFJJJTUMFjLLS96Q",
+    "label": "ci script",
+    "createdAt": "2026-12-07T12:00:00Z",
+    "expiresAt": "2027-01-06T12:00:00Z",
+    "token": "fdb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
 }

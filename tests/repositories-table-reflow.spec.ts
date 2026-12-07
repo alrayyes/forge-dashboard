@@ -3,7 +3,8 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { test } from './server-fixture';
 
-// Settings, Repositories with the app header and footer around it: the whole
+// Settings, Repositories with the app header, footer and, at 320px, mobile
+// bottom nav around it: the whole
 // page never scrolls sideways and is axe clean, at 768px (the #4886 case) and
 // 320px with 175% text and five forges. The page without that chrome is checked
 // at every width and text size in web/src/lib/settings-page.component.ts.
@@ -62,6 +63,15 @@ for (const scheme of ['light', 'dark'] as const) {
         content: 'html { font-size: 175% !important; }',
       });
       await expect(page.locator('footer')).toBeVisible();
+      // The mobile bottom nav is fixed, so what overflows it never widens the
+      // page: read the nav itself.
+      if (width === 320) {
+        const nav = page.locator('.bottom-nav');
+        await expect(nav).toBeVisible();
+        expect(
+          await nav.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(0);
+      }
       const widths = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         client: document.documentElement.clientWidth,
