@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.22.0](https://github.com/alrayyes/forge-dashboard/compare/v14.21.0...v14.22.0) (2026-12-07)
+
+
+### Features
+
+* fill in what started a run on its check facts ([#6255](https://github.com/alrayyes/forge-dashboard/issues/6255)) ([5bc8c2e](https://github.com/alrayyes/forge-dashboard/commit/5bc8c2e1090dc14922e1bf1effb6d4422aeec933))
+
+
+### Bug Fixes
+
+* **deps-dev:** bump js-yaml ([#6147](https://github.com/alrayyes/forge-dashboard/issues/6147)) ([3b8ab24](https://github.com/alrayyes/forge-dashboard/commit/3b8ab24ecea37bc8ce642cfe0f5026aad1f70a33))
+
 ## [14.21.0](https://github.com/alrayyes/forge-dashboard/compare/v14.20.0...v14.21.0) (2026-12-07)
 
 
