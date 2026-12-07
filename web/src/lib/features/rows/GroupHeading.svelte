@@ -9,7 +9,7 @@ which the stylesheet alone spaces.
   import { appHoldsAutoMerge } from "#lib/auto-merge-adapter.js";
   import { hostFromUrl, type RepoRef, repoSyncStatus } from "#lib/filters.js";
   import { autoMergeGroupNote } from "#lib/forge-copy.js";
-  import ForgeBadge from "./ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
   import type { ListGroup } from "./list-layout.js";
 

@@ -1,0 +1,178 @@
+<!--
+@component
+The confirm behind Update all: the rows on offer, each with a box that starts
+ticked. `open` shows it. Update closes it and hands back the rows it listed and
+the ones unticked; Close and Escape ask for nothing.
+-->
+<script lang="ts" module>
+  export type UpdateAllRow = {
+    forge: string;
+    repo: string;
+    number: number;
+    title: string;
+  };
+</script>
+
+<script lang="ts" generics="Row extends UpdateAllRow">
+  import { flushSync } from "svelte";
+  import { bulkConfirmTitle, bulkItemText } from "#lib/bulk-copy.js";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+
+  type Line = { item: Row; unticked: boolean };
+
+  let dialog: HTMLDialogElement;
+  // Raw, so the rows handed back are the ones handed in.
+  let lines = $state.raw<Line[]>([]);
+  let confirmed: (shown: Row[], unticked: Row[]) => void = () => {};
+
+  export function open(
+    rows: readonly Row[],
+    onconfirm: (shown: Row[], unticked: Row[]) => void,
+  ) {
+    confirmed = onconfirm;
+    // New lines each time, so every box is drawn anew and ticked.
+    lines = rows.map((item) => ({ item, unticked: false }));
+    // The boxes must be there for showModal to focus the first.
+    flushSync();
+    dialog.showModal();
+  }
+
+  function confirm() {
+    dialog.close();
+    confirmed(
+      lines.map((line) => line.item),
+      lines.filter((line) => line.unticked).map((line) => line.item),
+    );
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  id="update-all-dialog"
+  class="update-all-dialog"
+  aria-labelledby="update-all-title"
+>
+  <h2 id="update-all-title">
+    {lines.length
+      ? bulkConfirmTitle("Update", lines.length)
+      : "Update pull requests?"}
+  </h2>
+  <ul class="update-all-list" id="update-all-list">
+    {#each lines as line (line)}
+      <li class="update-all-item">
+        <label class="update-all-label">
+          <input
+            type="checkbox"
+            checked
+            onchange={(event) => (line.unticked = !event.currentTarget.checked)}
+          /><span class="update-all-text">
+            <ForgeBadge forge={line.item.forge} />{bulkItemText(line.item)}
+          </span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+  <div class="update-all-actions">
+    <button type="button" id="update-all-cancel" onclick={() => dialog.close()}>
+      Close
+    </button>
+    <button type="button" id="update-all-confirm" onclick={confirm}>
+      Update
+    </button>
+  </div>
+  <p class="update-all-hint">Esc closes this.</p>
+</dialog>
+
+<style>
+  :global(.update-all-actions button):where(*) {
+    min-height: 44px;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  :global(#update-all-confirm):where(*) {
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  :global(#update-all-confirm:disabled):where(*) {
+    cursor: default;
+    opacity: 0.7;
+  }
+  :global(.update-all-dialog):where(*)::backdrop {
+    background: var(--backdrop);
+  }
+  :global(.update-all-dialog):where(*) {
+    width: min(36rem, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    padding: 16px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+  }
+  :global(.update-all-dialog h2):where(*) {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+  :global(.update-all-dialog p):where(*) {
+    margin: 0 0 12px;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  :global(.update-all-list):where(*) {
+    max-height: 40vh;
+    margin: 0 0 12px;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    font-size: 0.8125rem;
+  }
+  :global(.update-all-item):where(*) {
+    overflow-wrap: anywhere;
+  }
+  :global(.update-all-label):where(*) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  :global(.update-all-label input):where(*) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+  :global(.update-all-actions):where(*) {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  :global(.update-all-dialog .update-all-hint):where(*) {
+    margin: 12px 0 0;
+    font-size: 0.75rem;
+    color: var(--ink-3);
+  }
+  /* On a phone the confirm is a sheet pinned to the bottom edge. */
+  @media (max-width: 600px) {
+    :global(.update-all-dialog):where(*) {
+      width: 100vw;
+      max-width: 100vw;
+      margin: auto 0 0;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    :global(.update-all-list):where(*) {
+      max-height: 50vh;
+    }
+    :global(.update-all-actions button):where(*) {
+      flex: 1;
+    }
+  }
+</style>
