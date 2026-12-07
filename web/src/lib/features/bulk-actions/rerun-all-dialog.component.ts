@@ -104,6 +104,17 @@ test('shows the sorted rows', () => {
   ]);
 });
 
+test('a list that scrolls is a named tab stop', () => {
+  const view = draw();
+  view.checking();
+
+  view.plan(Array.from({ length: 80 }, (_, i) => i + 1));
+
+  const list = view.find('#rerun-all-list');
+  expect(list.getAttribute('tabindex')).toBe('0');
+  expect(list.getAttribute('aria-label')).toBe('Pull requests to rerun (80)');
+});
+
 test('with nothing to rerun it says so and offers only Close', () => {
   const view = draw();
   view.checking();
