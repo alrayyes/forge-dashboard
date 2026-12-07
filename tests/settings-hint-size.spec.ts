@@ -13,9 +13,9 @@ test.use({ viewport: { width: 320, height: 800 } });
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const group of GROUPS) {
-    test(`${group} helper text is smaller than the controls in ${scheme}`, async ({
-      page,
-    }) => {
+    test(`${group} helper text is smaller than the controls in ${scheme}`, {
+      tag: '@smoke',
+    }, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/settings.html#${group}`);
       await expect(page.locator(`#${group}`)).toBeVisible();

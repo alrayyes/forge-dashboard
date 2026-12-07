@@ -61,7 +61,7 @@ async function open(page: Page, width: number) {
   await expect(page.locator('#api-token-list li')).toHaveCount(2);
 }
 
-test.describe('Revoke button layout (#3188)', () => {
+test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ page }) => {
     await addVirtualAuthenticator(page);
   });

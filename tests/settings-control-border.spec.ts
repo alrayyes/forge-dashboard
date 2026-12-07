@@ -68,9 +68,9 @@ const CONTROLS: Record<string, [string, string][]> = {
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const [path, controls] of Object.entries(CONTROLS)) {
-    test(`the controls on ${path} have a 3:1 border in ${scheme}`, async ({
-      page,
-    }) => {
+    test(`the controls on ${path} have a 3:1 border in ${scheme}`, {
+      tag: '@smoke',
+    }, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       for (const [hash, selector] of controls) {
         await page.goto(`${path}${hash}`);
@@ -100,9 +100,9 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('a focused Settings field still shows the 2px accent outline', async ({
-  page,
-}) => {
+test('a focused Settings field still shows the 2px accent outline', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto('/settings.html#connections');
   const field = page.locator('#github-token');
   await field.focus();

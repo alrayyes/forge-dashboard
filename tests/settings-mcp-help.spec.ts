@@ -8,7 +8,7 @@ import { test } from './server-fixture';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-test.describe('Use with an AI client', () => {
+test.describe('Use with an AI client', { tag: '@smoke' }, () => {
   test('shows this page origin in the MCP URL and a placeholder token', async ({
     page,
     baseURL,

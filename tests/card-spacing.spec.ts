@@ -6,7 +6,9 @@ import { test } from './server-fixture';
 // states that borrowed the boards' 28px padding.
 const MAX_TRAILING_GAP = 8;
 
-test.describe('settings cards have no tall empty space (#1109)', () => {
+test.describe('settings cards have no tall empty space (#1109)', {
+  tag: '@smoke',
+}, () => {
   for (const path of ['/settings.html']) {
     test(`${path}: nothing but the card's own padding trails the content`, async ({
       page,

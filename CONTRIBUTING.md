@@ -313,11 +313,16 @@ step and says the cause is unknown unless that time alone reaches the limit.
 `scripts/test-e2e-shard-timeout.sh` checks the step, and that its limit
 matches the job's `timeout-minutes`.
 
-Three journeys carry the `@smoke` tag: the redirect to the login page, logging
-out and back in with the passkey, and the board answering real data. They are
-the quick check of a build, so run them alone with
-`./tests/run-local.sh --grep @smoke`. `scripts/smoke-tags.test.ts` pins the
-set at those three; widening it means changing that list in the same commit.
+The `@smoke` tag marks the real-stack set, the tests where the page talks to
+the real server's API. That's every test in a spec that routes nothing of its
+own, plus three journeys from specs that also mock: the redirect to the login
+page, logging out and back in with the passkey, and the board answering real
+data. (The shared fixture still answers `GET /api/v1/setup`, see
+`tests/fixtures.ts`.) CI runs them on every pull request that runs the browser
+tests, as part of the shards. Run them alone with
+`./tests/run-local.sh --grep @smoke`. `scripts/smoke-tags.test.ts` fails when a
+spec that mocks nothing has an untagged test, or a mocking spec gains a tag
+outside those three.
 
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses two workers per shard and one retry. A red run that passes

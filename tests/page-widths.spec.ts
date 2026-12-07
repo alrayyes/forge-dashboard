@@ -12,7 +12,7 @@ const NARROW_PAGES = [
   { path: '/privacy.html', wrap: '.legal-wrap' },
 ];
 
-test.describe('narrow pages share one width (#1109)', () => {
+test.describe('narrow pages share one width (#1109)', { tag: '@smoke' }, () => {
   test('every narrow page is 720px wide on a wide screen', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const widths: Record<string, number> = {};

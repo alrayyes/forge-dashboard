@@ -6,9 +6,9 @@ import { test } from './server-fixture';
 // that field's label, and tied to the input for a screen reader.
 // https://github.com/alrayyes/forge-dashboard/issues/3213
 
-test('a refused Forgejo URL is explained under the field, by its label', async ({
-  page,
-}) => {
+test('a refused Forgejo URL is explained under the field, by its label', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto('/settings.html#connections');
   const input = page.locator('#forgejo-url');
   await input.fill('ftp://nope');
@@ -38,7 +38,9 @@ test('a refused Forgejo URL is explained under the field, by its label', async (
   expect(described).toContain('forgejo-url-hint');
 });
 
-test('another Connections field gets the same wiring', async ({ page }) => {
+test('another Connections field gets the same wiring', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto('/settings.html#connections');
   await page.locator('#forgejo-url').fill('https://git.example.com');
   const input = page.locator('#forgejo-username');
@@ -54,7 +56,9 @@ test('another Connections field gets the same wiring', async ({ page }) => {
   ).toContain('forgejo-username-error');
 });
 
-test('a Behaviour field gets the same wiring', async ({ page }) => {
+test('a Behaviour field gets the same wiring', { tag: '@smoke' }, async ({
+  page,
+}) => {
   await page.goto('/settings.html#behaviour');
   const input = page.locator('#renovate-rebase-label');
   await input.fill('x'.repeat(101));
@@ -69,7 +73,9 @@ test('a Behaviour field gets the same wiring', async ({ page }) => {
   ).toContain('renovate-rebase-label-error');
 });
 
-test('correcting the field and saving removes the error', async ({ page }) => {
+test('correcting the field and saving removes the error', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto('/settings.html#connections');
   const input = page.locator('#forgejo-url');
   await input.fill('ftp://nope');
