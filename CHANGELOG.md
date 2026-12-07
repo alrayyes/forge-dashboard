@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.19.2](https://github.com/alrayyes/forge-dashboard/compare/v14.19.1...v14.19.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **api:** cut the failed check excerpt at the error ([#6193](https://github.com/alrayyes/forge-dashboard/issues/6193)) ([2f36676](https://github.com/alrayyes/forge-dashboard/commit/2f366760344f5521fbbf56143433fc07c311eb45)), closes [#6159](https://github.com/alrayyes/forge-dashboard/issues/6159)
+
 ## [14.19.1](https://github.com/alrayyes/forge-dashboard/compare/v14.19.0...v14.19.1) (2026-12-07)
 
 
