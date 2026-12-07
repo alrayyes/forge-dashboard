@@ -124,6 +124,41 @@ func (c *Client) withNewestRuns(ctx context.Context, tracked []graphqlRepo) {
 	}
 }
 
+// supersededSuites is each suite as a check, and whether a newer run of its
+// workflow replaces it.
+func supersededSuites(suites []branchSuite) ([]dashboard.Check, []bool) {
+	checks := make([]dashboard.Check, len(suites))
+	for i, s := range suites {
+		checks[i] = s.asCheck()
+	}
+
+	return checks, dashboard.SupersededRuns(checks)
+}
+
+// runWithoutCheck reports an unfinished workflow run the rollup lists no check
+// of, such as one waiting on its concurrency group: neither the status nor the
+// counts say it is there. A suite with no workflow run doesn't count, as GitHub
+// leaves one queued for good for an app that never reports. Nor does one whose
+// checks are listed: they say how far it got, and the suite can lag behind them.
+func runWithoutCheck(target graphqlCommit) bool {
+	if target.CheckSuites == nil {
+		return false
+	}
+	suites := target.CheckSuites.Nodes
+	_, superseded := supersededSuites(suites)
+	held := target.StatusCheckRollup.heldRuns()
+	for i, s := range suites {
+		if s.WorkflowRun == nil || s.WorkflowRun.Event == dynamicEvent || superseded[i] {
+			continue
+		}
+		if s.Status != "COMPLETED" && !held[s.WorkflowRun.DatabaseID] {
+			return true
+		}
+	}
+
+	return false
+}
+
 // suitesToRead is the newest suite of each workflow whose checks the rollup
 // doesn't hold in full: the run is absent from it, or the rollup was cut short.
 func suitesToRead(ref *graphqlBranchRef) []branchSuite {
@@ -132,11 +167,7 @@ func suitesToRead(ref *graphqlBranchRef) []branchSuite {
 	}
 	rollup := ref.Target.StatusCheckRollup
 	suites := ref.Target.CheckSuites.Nodes
-	checks := make([]dashboard.Check, len(suites))
-	for i, s := range suites {
-		checks[i] = s.asCheck()
-	}
-	superseded := dashboard.SupersededRuns(checks)
+	checks, superseded := supersededSuites(suites)
 
 	cut := rollup.cutShort()
 	held := rollup.heldRuns()
