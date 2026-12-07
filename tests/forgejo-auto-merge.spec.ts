@@ -470,7 +470,9 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     ).toBeVisible();
     await expect(section).toContainText(CALLOUT);
     await expect(section).toContainText('Enable auto-merge');
-    await expect(section).toContainText('Cancel auto-merge');
+    await expect(section).toContainText(
+      'Pressing "Auto-merge" again removes the intent',
+    );
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
