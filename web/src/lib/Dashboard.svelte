@@ -620,6 +620,7 @@
   // The read-only details dialog (#943); a pull request's title button opens it.
   let detailsDialog = $state<PullRequestDetailsDialog>();
   let pipelineDialog = $state<PipelineDialog>();
+  let bulkDialogs = $state<BulkDialogs>();
   // The pull request the open dialog shows, by key (#943). Null while it is
   // closed; the footer follows this pull request's row.
   let dialogKey: string | null = null;
@@ -6894,11 +6895,6 @@
     // board. Nothing shows while no listed row can be updated.
     let visiblePullRows: PullRequestItem[] = [];
     const updateAllRun = createBulkRun();
-    let updateAllShown: {
-      item: PullRequestItem;
-      box: HTMLInputElement;
-    }[] = [];
-
     function currentUpdatePlan() {
       return updateAllPlan(visiblePullRows, {
         updating: (item) => updateBranchState[prKey(item)]?.phase === "queued",
@@ -6929,69 +6925,32 @@
       );
     }
 
-    function updateAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("update-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
     function openUpdateAll() {
-      const dialog = updateAllDialog();
-      const plan = currentUpdatePlan();
-      if (!dialog || updateAllRun.active() || plan.eligible.length === 0)
-        return;
-      const count = plan.eligible.length;
-      const title = document.getElementById("update-all-title");
-      if (title) title.textContent = bulkConfirmTitle("Update", count);
-      updateAllShown = plan.eligible.map((item) => {
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = true;
-        return { item, box };
-      });
-      document.getElementById("update-all-list")?.replaceChildren(
-        ...updateAllShown.map(({ item, box }) => {
-          const li = el("li", "update-all-item");
-          const label = el("label", "update-all-label");
-          label.appendChild(box);
-          const text = el("span", "update-all-text");
-          const badge = el(
-            "span",
-            `forge-badge ${forgeToneClassOf(item.forge)}`,
-          );
-          badge.appendChild(el("span", "dot"));
-          badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-          text.appendChild(badge);
-          text.appendChild(document.createTextNode(bulkItemText(item)));
-          label.appendChild(text);
-          li.appendChild(label);
-          return li;
-        }),
+      const { eligible } = currentUpdatePlan();
+      if (updateAllRun.active() || eligible.length === 0) return;
+      bulkDialogs?.openUpdateAll(
+        eligible,
+        (shown, unticked) => void runUpdateAll(shown, unticked),
       );
-      dialog.showModal();
     }
 
     // One after another, so a forge sees a steady trickle and not a burst. The
     // plan is read again here, so a row the server stopped offering since the
     // dialog opened is left alone.
-    async function runUpdateAll() {
+    async function runUpdateAll(
+      shown: PullRequestItem[],
+      unticked: PullRequestItem[],
+    ) {
       if (updateAllRun.active()) return;
-      const left = new Set(
-        updateAllShown.filter((r) => !r.box.checked).map((r) => prKey(r.item)),
-      );
       const chosen = chosenRows(
-        updateAllShown.map((r) => r.item),
-        left,
+        shown,
+        new Set(unticked.map(prKey)),
         prKey,
         currentUpdatePlan().eligible,
       );
-      if (chosen.length === 0) {
-        updateAllDialog()?.close();
-        return;
-      }
-      // The dialog's job is done once the person says yes. Progress lives on
-      // the header button and a refusal on its own board row, where
-      // doUpdateBranch puts it. Closing hands focus back to the button.
-      updateAllDialog()?.close();
+      // The dialog closed itself on the yes. Progress lives on the header
+      // button and a refusal on its own board row, where doUpdateBranch puts it.
+      if (chosen.length === 0) return;
       const status = document.getElementById("update-all-status");
       const run = await runBulk(updateAllRun, chosen, {
         key: prKey,
@@ -7021,13 +6980,6 @@
         if (isPending(event.currentTarget as HTMLButtonElement)) return;
         openUpdateAll();
       });
-    document
-      .getElementById("update-all-cancel")
-      ?.addEventListener("click", () => updateAllDialog()?.close());
-    document
-      .getElementById("update-all-confirm")
-      ?.addEventListener("click", () => void runUpdateAll());
-
     // ---- rerun failed checks (all), on the Pull requests and Bots pages
     // (#3236) ----
     // The rows the filters leave that fail are sorted before anything is sent.
@@ -10723,7 +10675,7 @@
         </div>
       </div>
 
-      <BulkDialogs {view} />
+      <BulkDialogs bind:this={bulkDialogs} {view} />
 
       <p class="hide-status" id="hide-status" role="status" hidden></p>
       <div

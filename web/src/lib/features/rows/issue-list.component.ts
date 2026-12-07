@@ -7,7 +7,7 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { createTitleHover } from '#lib/title-hover.js';
-import ForgeBadge from './ForgeBadge.svelte';
+import ForgeBadge from '#lib/ui/ForgeBadge.svelte';
 import { createRowCells, type IssuePart } from './index.js';
 
 // The issue list is one keyed list: a draw with new data keeps the elements of

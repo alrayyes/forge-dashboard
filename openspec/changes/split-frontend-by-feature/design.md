@@ -356,6 +356,10 @@ The bulk actions (task 3.2) start the same way: `BulkButtons.svelte` is the head
 Update all, Rebase all and Rerun failed checks, and `BulkDialogs.svelte` is the
 confirm dialogs behind them, drawn as markup only. The page still finds each part
 by id and keeps the plans, the confirm steps and the run (`bulk-run.ts`).
+Update all's confirm is the first to be a component of its own
+(`UpdateAllDialog.svelte`), with its styles: the page hands it the rows on offer
+and gets back the ones listed and the ones unticked. The forge badge it shares
+with the rows is in `lib/ui`.
 
 ### Moves
 

@@ -9,7 +9,7 @@ would become text there.
   import type { FilterableItem } from "#lib/filters.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
-  import ForgeBadge from "./ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {
