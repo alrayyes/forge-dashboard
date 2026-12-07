@@ -9623,7 +9623,11 @@ components:
           minimum: 0
           description: |
             Open items in the milestone. The forge counts pull requests as well
-            as issues, so it can be more than the issues listed.
+            as issues, so it can be more than the issues listed. Both counts
+            are as of the last time one of the milestone's issues was read. A
+            GitHub poll between full reads asks only for changed issues, so a
+            pull request joining, leaving or closing moves the counts only once
+            one of those issues is read again.
         closedCount:
           type: integer
           minimum: 0
