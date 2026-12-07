@@ -1,7 +1,8 @@
+import axe from 'axe-core';
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import CheckGlyphs from './CheckGlyphs.svelte';
 import CiPill from './CiPill.svelte';
@@ -726,4 +727,132 @@ test('a bottom bar that is not fixed takes no room', async () => {
   await userEvent.hover(pill);
 
   expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+// The popover's rows wear the pipeline dialog's state colours (#6099). Each
+// kind is compared with the dialog's status badge for the same state, so a
+// colour changed in one place and not the other turns this red.
+const DIALOG_STATE: Record<string, string> = {
+  failed: 'failure',
+  running: 'running',
+  waiting: 'queued',
+  held: 'awaiting_approval',
+  unknown: 'unknown',
+  cancelled: 'cancelled',
+  passed: 'success',
+  skipped: 'skipped',
+};
+
+test.each(Object.entries(DIALOG_STATE))(
+  'the %s row is drawn in the pipeline dialog colour for %s',
+  async (kind, state) => {
+    const counts = {
+      passed: 10,
+      running: 1,
+      waiting: 1,
+      failed: 1,
+      skipped: 1,
+      unknown: 1,
+      cancelled: 1,
+      held: 1,
+    };
+    const pill = drawButton(
+      ciPillModel({
+        cls: 'failure',
+        glyph: 'failure',
+        word: 'Failed',
+        reportsQueued: true,
+        counts,
+      }),
+    );
+    const badge = document.createElement('span');
+    badge.className = `pipeline-check-status ${state}`;
+    document.body.appendChild(badge);
+
+    await userEvent.hover(pill);
+
+    const row = one(pill, `.ci-tip-row[data-kind="${kind}"]`);
+    const want = getComputedStyle(badge).color;
+    expect(getComputedStyle(row).color).toBe(want);
+    // The glyph strokes in currentColor, so it follows the row.
+    expect(getComputedStyle(one(row, 'svg')).stroke).toBe(want);
+  },
+);
+
+const allRows = () =>
+  drawButton(
+    ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      reportsQueued: true,
+      counts: {
+        passed: 10,
+        running: 1,
+        waiting: 1,
+        failed: 1,
+        skipped: 1,
+        unknown: 1,
+        cancelled: 1,
+        held: 1,
+      },
+    }),
+  );
+
+// The open popover under axe, in both themes: colour-contrast included, which
+// axe only checks when the rule really applies to the row.
+test.each(['light', 'dark'])(
+  'the open popover has no axe violations in the %s theme',
+  async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      const pill = allRows();
+      await userEvent.hover(pill);
+      const tip = one(pill, '.ci-tip');
+      expect(tip.querySelectorAll('.ci-tip-row')).toHaveLength(8);
+
+      // The popover is aria-hidden, which axe skips; scan a copy without it.
+      tip.removeAttribute('aria-hidden');
+      const result = await axe.run(tip, {
+        runOnly: ['color-contrast'],
+      });
+
+      expect(result.violations).toEqual([]);
+      expect(result.passes.length + result.incomplete.length).toBeGreaterThan(
+        0,
+      );
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
+test('the rows keep their glyph and word under forced colours', async () => {
+  const pill = allRows();
+  await userEvent.hover(pill);
+  const rows = [...pill.querySelectorAll('.ci-tip-row')];
+  const colours = () => rows.map((r) => getComputedStyle(r).color);
+  const stateColours = colours();
+
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+    // The state colours give way to system ones, so the rows no longer wear them.
+    for (const [i, c] of colours().entries()) {
+      expect(c).not.toBe(stateColours[i]);
+    }
+    // Glyph and word still tell the rows apart.
+    const seen = rows.map((r) => [
+      r.querySelector('svg')?.getAttribute('data-glyph'),
+      r.textContent?.trim().replace(/^\d+ checks? /, ''),
+    ]);
+    expect(new Set(seen.map((x) => x.join())).size).toBe(rows.length);
+    expect(seen.every(([g, w]) => g && w)).toBe(true);
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
 });

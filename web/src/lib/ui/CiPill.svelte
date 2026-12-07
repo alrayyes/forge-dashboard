@@ -286,6 +286,31 @@ its tooltip.
   :global(.ci-tip-row .check-glyph) {
     flex: none;
   }
+  /* Each row wears the pipeline dialog's colour for its state (#6099): the same
+     tokens as .pipeline-check-status in /style.css, never a second palette. The
+     glyph strokes in currentColor, so it follows. The glyph and the word stay,
+     so colour is never the only cue, and a forced-colours page drops the colour
+     for system ones. Not started has no dialog state, so it keeps the box's ink. */
+  :global(.ci-tip-row[data-kind="passed"]) {
+    color: var(--good);
+  }
+  :global(.ci-tip-row[data-kind="failed"]) {
+    color: var(--critical);
+  }
+  :global(.ci-tip-row[data-kind="running"]) {
+    color: var(--warning);
+  }
+  :global(.ci-tip-row[data-kind="waiting"]),
+  :global(.ci-tip-row[data-kind="held"]) {
+    color: var(--queued);
+  }
+  :global(.ci-tip-row[data-kind="cancelled"]),
+  :global(.ci-tip-row[data-kind="unknown"]) {
+    color: var(--ink-2);
+  }
+  :global(.ci-tip-row[data-kind="skipped"]) {
+    color: var(--ink-3);
+  }
 
   /* A press lands on the button itself, never on a glyph or count inside it. A
      poll changes those in place, and a browser drops the click when the node

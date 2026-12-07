@@ -250,3 +250,49 @@ describe('CI pill colours on hover', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+// The popover's rows (#6099) draw their word and glyph in the dialog's state
+// colours on the popover's own surface, so each kind is measured there: 4.5:1
+// for the word (1.4.3) and 3:1 for the glyph (1.4.11), in both themes.
+const TIP_ROWS = [
+  'passed',
+  'failed',
+  'running',
+  'waiting',
+  'held',
+  'cancelled',
+  'unknown',
+  'skipped',
+];
+const tipPairs = (source: string, theme: Map<string, string>): Pair[] =>
+  TIP_ROWS.map((kind) => {
+    const sel = `.ci-tip-row[data-kind="${kind}"]`;
+    const color = prop(source, sel, 'color');
+    if (!color) throw new Error(`${sel} sets no colour`);
+
+    return [
+      `the ${kind} row on the popover`,
+      resolve(color, theme),
+      resolve(
+        declared(block(source, '.ci-tip-box {'), 'background') ?? '',
+        theme,
+      ),
+    ];
+  });
+
+describe('CI pill popover row colours', () => {
+  for (const [name, theme] of themes) {
+    test(`every row reads at 4.5:1 on the popover in the ${name} theme`, () => {
+      expect(below(tipPairs(css, theme), 4.5)).toEqual([]);
+    });
+  }
+
+  test('fails when a row colour is unreadable on the popover', () => {
+    const bad = css.replace(
+      /(\.ci-tip-row\[data-kind="failed"\] \{\s*color:)[^;]+;/,
+      '$1 #ffff00;',
+    );
+
+    expect(below(tipPairs(bad, light), 4.5).length).toBeGreaterThan(0);
+  });
+});
