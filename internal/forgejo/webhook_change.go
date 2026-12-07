@@ -30,15 +30,17 @@ type webhookBody struct {
 	After       string    `json:"after"`
 	Release     *struct{} `json:"release"`
 	PullRequest *struct {
-		Number    int       `json:"number"`
-		Merged    *bool     `json:"merged"`
-		Title     string    `json:"title"`
-		UpdatedAt time.Time `json:"updated_at"`
+		Number    int            `json:"number"`
+		Merged    *bool          `json:"merged"`
+		Title     string         `json:"title"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
-		Number    int       `json:"number"`
-		Title     string    `json:"title"`
-		UpdatedAt time.Time `json:"updated_at"`
+		Number    int            `json:"number"`
+		Title     string         `json:"title"`
+		Labels    *webhookLabels `json:"labels"`
+		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
 	// Changes names what an edit changed, and holds the old value of each.
 	Changes struct {
@@ -109,11 +111,73 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
 	p.state(&f)
 	c.Facts = []dashboard.Fact{f}
-	if t, ok := p.titleFact(f); ok {
-		c.Facts = append(c.Facts, t)
-	}
+	c.Facts = append(c.Facts, p.statements(f)...)
 
 	return c, true
+}
+
+// statements are the compare-only facts a delivery states of the subject f
+// names: its new title and its labels, each only when the delivery is about
+// them.
+func (p *webhookBody) statements(f dashboard.Fact) []dashboard.Fact {
+	var out []dashboard.Fact
+	for _, statement := range []func(dashboard.Fact) (dashboard.Fact, bool){p.titleFact, p.labelsFact} {
+		if s, ok := statement(f); ok {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
+// labelsFact is what a label change states of the pull request or issue f
+// names: the labels it carries now, and when it was updated. A comment or a
+// review names a subject too, but says nothing of its labels.
+func (p *webhookBody) labelsFact(f dashboard.Fact) (dashboard.Fact, bool) {
+	if !labelsChanged(p.Action) || p.Review != nil || p.Comment != nil {
+		return dashboard.Fact{}, false
+	}
+	f.Kind, f.Labels, f.At = dashboard.FactIssueLabels, "", 0
+	labels, updated := (*webhookLabels)(nil), ""
+	switch {
+	case p.PullRequest != nil:
+		f.Kind, labels, updated = dashboard.FactPullRequestLabels, p.PullRequest.Labels, p.PullRequest.UpdatedAt
+	case p.Issue != nil:
+		labels, updated = p.Issue.Labels, p.Issue.UpdatedAt
+	}
+	// A clear leaves no label, whatever the body lists: Forgejo builds it from
+	// the subject as loaded before the clear, which still carries them.
+	if p.Action == "label_cleared" {
+		labels = &webhookLabels{}
+	}
+	at, err := time.Parse(time.RFC3339, updated)
+	if err != nil || labels == nil {
+		return dashboard.Fact{}, false
+	}
+	f.Labels, f.At = labels.set(), at.Unix()
+
+	return f, true
+}
+
+// labelsChanged is true for the actions that state a subject's labels.
+func labelsChanged(action string) bool {
+	return action == "label_updated" || action == "label_cleared"
+}
+
+// webhookLabels is the labels a pull request or an issue carries, as the
+// delivery lists them: objects of which only the name is read.
+type webhookLabels []struct {
+	Name string `json:"name"`
+}
+
+// set is the labels as a fact states them.
+func (l webhookLabels) set() string {
+	names := make([]string, 0, len(l))
+	for _, label := range l {
+		names = append(names, label.Name)
+	}
+
+	return dashboard.LabelSet(names...)
 }
 
 // titleFact is what an edit that changed the title of f's pull request or issue
@@ -123,16 +187,17 @@ func (p *webhookBody) titleFact(f dashboard.Fact) (dashboard.Fact, bool) {
 		return dashboard.Fact{}, false
 	}
 	f.Kind, f.Title = dashboard.FactIssueTitle, ""
-	var updated time.Time
+	var updated string
 	switch {
 	case p.PullRequest != nil:
 		f.Kind, f.Title, updated = dashboard.FactPullRequestTitle, p.PullRequest.Title, p.PullRequest.UpdatedAt
 	case p.Issue != nil:
 		f.Title, updated = p.Issue.Title, p.Issue.UpdatedAt
 	}
-	f.At = updated.Unix()
+	at, err := time.Parse(time.RFC3339, updated)
+	f.At = at.Unix()
 
-	return f, f.Title != "" && !updated.IsZero()
+	return f, f.Title != "" && err == nil && !at.IsZero()
 }
 
 // pullRequestKind is what an action did to a pull request, empty for one nothing
