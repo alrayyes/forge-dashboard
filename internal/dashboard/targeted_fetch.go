@@ -81,8 +81,8 @@ func (q *targetQueue) take(key string) repoTargets {
 // It reports false, arming nothing, whenever the targets can't be named, and
 // the caller then falls back to RefreshRepoDebounced: facts missing or not
 // matched to rows (Unfiltered, Relisted), a row the board doesn't hold yet (a
-// new or reopened pull request: nothing is created from a fact), an issue
-// (issues are only read with their repository), or a source that can't read
+// new or reopened pull request: nothing is created from a fact), a changed or
+// reopened issue (issues are only read with their repository), or a source that can't read
 // that row alone. A pull request's change reaches the issues it links, but an
 // issue row holds nothing of the pull request, so those need no fetch.
 //
@@ -114,7 +114,7 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 // when something it reaches can't be fetched alone.
 func (a *Aggregator) targetsOf(f Fact) ([]Item, bool) {
 	items := a.Report(f)
-	derived := f.Kind != FactIssueChanged && f.Kind != FactComment
+	derived := f.Kind != FactIssueChanged && f.Kind != FactIssueReopened && f.Kind != FactComment
 	held := a.Get()
 	out := items[:0:0]
 	for _, it := range items {

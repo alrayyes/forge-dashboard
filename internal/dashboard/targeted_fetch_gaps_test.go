@@ -200,6 +200,28 @@ func TestTargetedFetch_ABurstKeepsTheBranchReadALaterPullRequestFactDoesNotNeed(
 	f.wantTargeted(t, true, []int{3}, 1)
 }
 
+func TestTargetedFetch_AReopenedIssueHasItsRepositoryRefetched(t *testing.T) {
+	t.Parallel()
+
+	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
+		t.Run(string(forge), func(t *testing.T) {
+			t.Parallel()
+			src := newFakeRepoRefresherSource()
+			src.forge = forge
+			src.setRepo(tfRepo, nil)
+			agg := dashboard.NewAggregator([]dashboard.Source{src})
+			agg.Refresh(t.Context())
+
+			ok := agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{
+				Forge: forge, Repo: tfRepo,
+				Facts: []dashboard.Fact{{Kind: dashboard.FactIssueReopened, Forge: forge, Repo: tfRepo, Number: 7}},
+			}, "o", "a")
+
+			assert.False(t, ok, "only a repository read brings the issue back")
+		})
+	}
+}
+
 // costlyTargets is a source whose answer about pull requests costs GraphQL
 // points, as GitHub's does.
 type costlyTargets struct {
