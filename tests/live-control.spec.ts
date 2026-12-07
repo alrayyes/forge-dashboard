@@ -373,6 +373,13 @@ test('a refresh that fails with no rows on screen raises one alert, not two', as
 // has the feed, the stream and the control together.
 test.describe('Not updating (#6135)', () => {
   const word = (page: Page) => control(page).locator('.live-status');
+  // In steps: a retry or a read lands between timers, so one long jump can
+  // end before its answer does.
+  const backToLive = (page: Page) =>
+    expect(async () => {
+      await page.clock.runFor(10_000);
+      await expect(word(page)).toHaveText('Live', { timeout: 500 });
+    }).toPass();
 
   test('Pull requests says it when reads fail, and recovers', async ({
     page,
@@ -393,8 +400,7 @@ test.describe('Not updating (#6135)', () => {
     await expect(word(page)).toHaveText('Not updating');
 
     lost = false;
-    await page.clock.runFor(90_000);
-    await expect(word(page)).toHaveText('Live');
+    await backToLive(page);
   });
 
   for (const [name, path] of [
@@ -417,8 +423,7 @@ test.describe('Not updating (#6135)', () => {
       await expect(word(page)).toHaveText('Not updating');
 
       await setStreamDown(page, false);
-      await page.clock.runFor(90_000);
-      await expect(word(page)).toHaveText('Live');
+      await backToLive(page);
     });
   }
 });

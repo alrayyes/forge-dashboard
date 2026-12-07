@@ -1980,11 +1980,10 @@ select.col-filter {
    line, so the buttons stay beside them (#6135). */
 .live-text {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 9rem;
   flex-wrap: wrap;
   column-gap: 10px;
-  min-width: min-content;
-  white-space: nowrap;
+  min-width: 0;
 }
 .live-status {
   display: inline-flex;
