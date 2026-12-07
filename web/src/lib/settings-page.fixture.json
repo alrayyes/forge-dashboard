@@ -1,0 +1,19 @@
+{
+  "githubUsername": "owner",
+  "githubTokenSet": false,
+  "githubAppInstallationId": 0,
+  "githubAppConfigured": false,
+  "forgejoUrl": "https://forge.example.test",
+  "forgejoUsername": "owner",
+  "forgejoTokenSet": false,
+  "forgejoOAuthConfigured": false,
+  "forgejoOAuthConnected": false,
+  "githubOAuthConfigured": false,
+  "githubOAuthConnected": false,
+  "githubLogin": "",
+  "renovateRebaseLabel": "",
+  "renovateAuthors": [],
+  "ignoredTitleCounts": [],
+  "forgejoSkippedAvatarHosts": [],
+  "theme": ""
+}

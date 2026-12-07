@@ -565,6 +565,15 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+- A later move, of four whole specs on the Settings page:
+  `settings-field-buttons-inside`, `settings-save-gap`,
+  `repositories-filter-box-fit` and `repositories-table-reflow` are deleted.
+  `web/src/lib/settings-page.component.ts` mounts the page itself over a stubbed
+  API, so no component changed. It keeps the same widths, text sizes, themes, and
+  axe runs. What it no longer reads is the app header and footer
+  around the page, which other specs cover. Their recorded CI durations summed
+  to 128.9 s; the component file took about 35 s locally. Each rule was proven
+  red by breaking the style sheet or `reserve-buttons.ts`.
 
 ## Mocks match the spec
 
