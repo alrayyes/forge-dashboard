@@ -31,9 +31,10 @@ spec's file name and it appears in the `lower` column.
 
 ## Method
 
-- Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds. It
-  sums to about 1,543 s over 257 specs. Forty-six specs have no recorded
-  duration and count as 0; the CSV leaves the cell empty.
+- Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
+  as a CI run on `main` records it with two workers per shard. It sums to about
+  4,095 s over 364 specs. One spec has no recorded
+  duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
   component test could cover; **D** fully covered below. A spec takes A when
@@ -59,14 +60,14 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 156   | 733 s           |
-| B Go covers the logic           | 3     | 12 s            |
-| C needs a lib or component test | 144   | 798 s           |
+| A browser-only                  | 197   | 2,249 s         |
+| B Go covers the logic           | 3     | 21 s            |
+| C needs a lib or component test | 164   | 1,824 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 596 s of the 1,543 s run, and almost
+upper bound over classes B and C is about 1,312 s of the 4,095 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -135,19 +136,19 @@ class B in the CSV until one does.
 
 ### UI over state a component test could cover (class C)
 
-144 specs, 798 s. No lower test exists for most. Where a lib test partly matches
+164 specs, 1,824 s. No lower test exists for most. Where a lib test partly matches
 (`dashboard`, `settings`), the CSV names it.
 Confidence is low wherever no lower test was found.
 
 ### Browser-only (class A)
 
-156 specs, 733 s. These stay. Some still carry state-only tests beside the
+197 specs, 2,249 s. These stay. Some still carry state-only tests beside the
 layout ones; the upper bound counts those.
 
 ## Specs worth moving first
 
-Ranked by estimated movable seconds, class A excluded. The figures come from the
-CSV, so the table is the state at its last regeneration.
+Ranked by estimated movable seconds, class A excluded. The table is the first
+audit's, with durations recorded on one worker; the CSV holds today's figures.
 
 | #   | Spec                        | Duration | Tests | Browser-only | Est. movable | Lower test, or the missing one                          |
 | --- | --------------------------- | -------- | ----- | ------------ | ------------ | ------------------------------------------------------- |
