@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { reserveButtons } from './reserve-buttons';
 
 // The measuring is checked here with fake boxes; the real layout is
-// tests/settings-field-buttons-inside.spec.ts.
+// web/src/lib/settings-page.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/4863
 
 type Rect = { left: number; right: number; width: number };
