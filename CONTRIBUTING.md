@@ -653,6 +653,9 @@ Otherwise release-please cuts a version and a changelog entry for a change
 nobody gets. Type a docs, test, CI or tooling change `docs`, `test`, `ci`,
 `build` or `chore`. `scripts/check-release-type.sh` fails the commit at
 commit-msg, and in CI for each commit and for the pull request title.
+The one exception is a `fix(deps)` or `fix(deps-dev)` that touches only the
+root `package.json` and `bun.lock`: Dependabot gives every bun bump the same
+prefix.
 
 Name a ticket in a commit message only to close it, with `Closes #N`, one per
 line (`Closes #1, #2` renders nothing and closes nothing). A commit that
