@@ -86,7 +86,7 @@ test.describe('WebMCP tools', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/pull-requests.html');
 
-    await expect(page.locator('h1')).toHaveText('Forge Board');
+    await expect(page.locator('h1')).toHaveText('Pull requests');
     expect(
       errors,
       'registering threw on a browser without modelContext',

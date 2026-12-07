@@ -474,7 +474,7 @@ for (const [name, path] of [
           rowTop,
         );
         // The target never lands on the heading above it.
-        const h2 = await withIt.locator('.board-head h2').boundingBox();
+        const h2 = await withIt.locator('.board-head h1').boundingBox();
         const b = await button.boundingBox();
         if (width <= 560) expect(h2 && b && b.y >= h2.y + h2.height).toBe(true);
         await withIt.close();

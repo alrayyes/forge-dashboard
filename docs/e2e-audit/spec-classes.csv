@@ -192,6 +192,7 @@ one-line-wait.spec.ts,12.869,4,2,A,,6.4
 out-of-date-chip-fit.spec.ts,4.654,1,1,A,,0.0
 out-of-date-filter.spec.ts,8.984,10,3,C,,6.3
 overview-ci-filter-glyphs.spec.ts,16.532,16,8,A,,8.3
+page-landmarks.spec.ts,,1,1,A,,0.0
 page-tops.spec.ts,5.843,12,2,C,,4.9
 page-widths.spec.ts,0.857,1,1,A,,0.0
 pager-stepper.spec.ts,11.685,6,6,A,,0.0
