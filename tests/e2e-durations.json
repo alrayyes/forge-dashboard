@@ -274,6 +274,7 @@
   "repo-author-multi-select.spec.ts": 15.532,
   "repo-logo.spec.ts": 8.327,
   "repo-name-hover.spec.ts": 5.885,
+  "repositories-table-reflow.spec.ts": 4.6,
   "rerun-all.spec.ts": 16.466,
   "rerun-count.spec.ts": 11.848,
   "restarting-banner.spec.ts": 6.0,

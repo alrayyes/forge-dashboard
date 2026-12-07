@@ -1,10 +1,10 @@
 {
-  "githubUsername": "owner",
+  "githubUsername": "somebody",
   "githubTokenSet": false,
   "githubAppInstallationId": 0,
   "githubAppConfigured": false,
   "forgejoUrl": "https://forge.example.test",
-  "forgejoUsername": "owner",
+  "forgejoUsername": "somebody",
   "forgejoTokenSet": false,
   "forgejoOAuthConfigured": false,
   "forgejoOAuthConnected": false,

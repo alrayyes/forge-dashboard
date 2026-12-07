@@ -46,8 +46,8 @@ function answer(input: RequestInfo | URL, init?: RequestInit) {
 
 const repo = (forge: string, name: string, extra: object = {}) => ({
   forge,
-  fullName: `owner/${name}`,
-  url: `https://example.test/owner/${name}`,
+  fullName: `somebody/${name}`,
+  url: `https://example.test/somebody/${name}`,
   hasWebhook: true,
   canManageWebhooks: true,
   ignored: false,
@@ -59,21 +59,21 @@ const repo = (forge: string, name: string, extra: object = {}) => ({
 });
 
 const FIVE_FORGES = [
-  repo('alpha', 'app'),
-  repo('bravo', 'wiki'),
-  repo('gamma', 'tools'),
-  repo('delta', 'docs'),
-  repo('omega', 'site'),
+  repo('foundry', 'app'),
+  repo('citadel', 'wiki'),
+  repo('harbour', 'tools'),
+  repo('bastion', 'docs'),
+  repo('lantern', 'site'),
 ];
 
 // The values differ, so every filter group has something to offer.
 const OFFERED = [
-  repo('alpha', 'app', { autoUpdateBranch: true }),
-  repo('bravo', 'wiki', { rebaseBots: true }),
-  repo('gamma', 'tools'),
-  repo('delta', 'docs'),
-  repo('omega', 'site'),
-  repo('alpha', 'old', { ignored: true, ignoredPRs: true }),
+  repo('foundry', 'app', { autoUpdateBranch: true }),
+  repo('citadel', 'wiki', { rebaseBots: true }),
+  repo('harbour', 'tools'),
+  repo('bastion', 'docs'),
+  repo('lantern', 'site'),
+  repo('foundry', 'old', { ignored: true, ignoredPRs: true }),
 ];
 
 type Options = {
@@ -106,7 +106,7 @@ async function open({
     // A forge whose auto-merge the dashboard drives puts a card under Save.
     forges: [
       {
-        forge: 'alpha',
+        forge: 'foundry',
         reachable: true,
         repoCount: 1,
         capabilities: { autoMergeManager: 'app' },
@@ -124,7 +124,7 @@ async function open({
   await expect
     .poll(() =>
       all<HTMLInputElement>('#connections input').some(
-        (input) => input.value === 'owner',
+        (input) => input.value === 'somebody',
       ),
     )
     .toBe(true);
