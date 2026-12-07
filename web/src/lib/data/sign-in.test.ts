@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { returnPageName, returnPath, signInPath } from './sign-in';
+import {
+  expiredNotice,
+  returnPageName,
+  returnPath,
+  signInPath,
+} from './sign-in';
 
 const origin = 'https://board.example';
 
@@ -20,6 +25,7 @@ describe('returnPath', () => {
     ['/changelog.html', '/changelog.html'],
     ['/bots.html', '/bots.html'],
     ['/?q=x', '/?q=x'],
+    ['/settings.html#connections', '/settings.html#connections'],
   ])('keeps the known page %s', (next, want) => {
     expect(returnPath(next, origin)).toBe(want);
   });
@@ -30,6 +36,7 @@ describe('returnPath', () => {
     ['/%2e%2e/bots.html', '/bots.html'],
     ['/./issues.html', '/issues.html'],
     ['/settings.html#repositories', '/settings.html'],
+    ['/bots.html#connections', '/bots.html'],
     ['/bots.html?q=a b', '/bots.html?q=a%20b'],
   ])('rebuilds %s', (next, want) => {
     expect(returnPath(next, origin)).toBe(want);
@@ -86,10 +93,24 @@ describe('returnPageName', () => {
   test('names the page, whatever its query', () => {
     expect(returnPageName('/pull-requests.html?q=x')).toBe('Pull requests');
     expect(returnPageName('/setup')).toBe('board setup');
+    expect(returnPageName('/settings.html#connections')).toBe('Settings');
   });
 
   test('says nothing for the front page', () => {
     expect(returnPageName('/')).toBeNull();
     expect(returnPageName('/?q=x')).toBeNull();
+  });
+});
+
+describe('expiredNotice', () => {
+  test('says the session ended during a connect', () => {
+    expect(expiredNotice('connect')).toBe(
+      'Your session ended before the connection was saved. Sign in and try again.',
+    );
+  });
+
+  // The parameter is anyone's to write, so only the known value says anything.
+  test.each([null, '', 'other'])('says nothing for %p', (expired) => {
+    expect(expiredNotice(expired)).toBeNull();
   });
 });
