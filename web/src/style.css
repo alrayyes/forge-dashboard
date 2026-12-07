@@ -1984,6 +1984,8 @@ select.col-filter {
   flex-wrap: wrap;
   column-gap: 10px;
   min-width: 0;
+  /* Without this, words shorter than the basis push refresh onto a new line. */
+  max-width: max-content;
 }
 .live-status {
   display: inline-flex;
