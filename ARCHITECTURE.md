@@ -52,9 +52,11 @@ One Go binary serves all of it. `web/` builds to static files that
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
-  thread) and a comment mark nothing. A new comment on an issue is compared
-  the same way, with the update time the next complete read lists for that
-  issue: it should be no earlier than the comment
+  thread) and a comment mark nothing. A thread opened again is compared with
+  the open threads the next complete read counts, which should be at least one,
+  under its own count; a thread resolved before then takes it back. A new
+  comment on an issue is compared the same way, with the update time the next
+  complete read lists for that issue: it should be no earlier than the comment
   (`internal/dashboard/fact_issue_comment.go`). The number says whether a
   comment is on a pull request or an issue, so a comment waits for a read that
   listed both the repository's pull requests and its issues. Comments on issues
@@ -243,7 +245,9 @@ One Go binary serves all of it. `web/` builds to static files that
   pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
   their head in the same repository, the way a trusted check fact does. A push
-  to a base branch marks nothing: no row holds a base commit to compare it with.
+  to a base branch marks nothing. It is compared with the commit each pull
+  request's base branch is at, a server-side field of the row, and counted apart
+  from the heads.
   A delivery that closes, merges or reopens a pull request is also kept the same
   way (`internal/dashboard/fact_pull_request_state.go`): the next complete read
   that began after it is compared, with a closed or merged pull request expected

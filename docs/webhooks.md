@@ -242,6 +242,10 @@ compared that forge's review verdicts with later reads twenty times, with every
 comparison agreeing, it also marks the pull request as being rechecked until
 the fetch lands, and sets nothing else on the row. A review that only comments,
 a dismissed or edited review, a review thread and a comment never mark.
+A thread opened again (GitHub only) is compared with the next complete read: the
+pull request should have at least one open thread. It is counted on its own and
+shows nothing. A thread resolved before that read takes the comparison back, as
+it may be the same one.
 A new comment on an issue is also compared with the next complete read of its
 repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and
@@ -345,7 +349,9 @@ forge, with none differing. A push counts once, however many pull requests have
 its branch as their head, and counts as a difference if any of them differs.
 Pushes to the default branch are compared with its row and don't count towards
 this, and a push that names no commit is never compared, so it never marks.
-Until then a push shows nothing. A push to a base branch never does.
+Until then a push shows nothing. A push to a base branch never does. It's
+compared with the base commit of the pull requests that target the branch, and
+those comparisons don't count towards the twenty either.
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
 once the next complete read of the repository has finished, compared with it: a

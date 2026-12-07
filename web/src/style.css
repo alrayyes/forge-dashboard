@@ -1052,8 +1052,8 @@ section.board {
 @media (width >= 820px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
-        .status-cell > .row-action-bar > .row-action-enable
-      ) {
+      .status-cell > .row-action-bar > .row-action-enable
+    ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
     }
   }
@@ -1075,10 +1075,10 @@ section.board {
       --wide-status: max(280px, min(25rem, calc(100% - 480px)));
     }
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
-        :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
-      ):has(.status-cell > .row-action-bar):not(
-        :has(.status-cell > .row-action-bar > .row-action-secondary)
-      ) {
+      :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
+    ):has(.status-cell > .row-action-bar):not(
+      :has(.status-cell > .row-action-bar > .row-action-secondary)
+    ) {
       /* An armed row's Cancel takes the line under the chip instead, so its
          title is as wide as a Merge row's (#4971). */
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
@@ -1087,10 +1087,10 @@ section.board {
        the chip (123px) are 434px with their gaps. They take 27.5rem on the
        line under the CI pill, which leaves the title its 200px at 1024px. */
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
-        :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
-      ):has(.status-cell > .row-action-bar > .row-action-enable):has(
-        .status-cell > .row-action-bar > .row-action-group
-      ) {
+      :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
+    ):has(.status-cell > .row-action-bar > .row-action-enable):has(
+      .status-cell > .row-action-bar > .row-action-group
+    ) {
       grid-template-columns:
         240px minmax(0, 1fr) max(280px, min(27.5rem, calc(100% - 480px)))
         22px;
@@ -1099,8 +1099,8 @@ section.board {
        pill and the Auto-merge attribute chip (200px together), which the 280px
        track cannot hold, so it takes the same wider track. */
     .row:not(.issue-row):has(
-        .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-      ) {
+      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
+    ) {
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
     }
   }
@@ -1446,8 +1446,8 @@ section.board {
         }
       }
       &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
-          :has(> .row-meta > .status-cell > .status-flags)
-        ) {
+        :has(> .row-meta > .status-cell > .status-flags)
+      ) {
         grid-template-columns:
           var(--own-repo) var(--own-title) var(--act)
           calc(10.25rem - 4px)
