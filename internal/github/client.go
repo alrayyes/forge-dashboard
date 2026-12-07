@@ -5337,10 +5337,6 @@ func restRequestedReviewerLogins(users []*ghsdk.User) []string {
 	return logins
 }
 
-// logTailBytes is how much of the end of a job log is fetched: the failure is
-// at the end, and a full log can be megabytes.
-const logTailBytes = 16 * 1024
-
 var logFetchTimeout = dashboard.ExcerptReadTimeout
 
 // runTime is a check run's timestamp as the forge sent it, nil when it sent
@@ -5418,7 +5414,7 @@ func (c *Client) logExcerpt(ctx context.Context, owner, name string, id int64) s
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 
-	blob, cancel, err := c.fetchLogBlob(ctx, loc, logTailBytes)
+	blob, cancel, err := c.fetchLogBlob(ctx, loc, dashboard.ExcerptReadWindow)
 	if err != nil {
 		return ""
 	}
@@ -5427,7 +5423,7 @@ func (c *Client) logExcerpt(ctx context.Context, owner, name string, id int64) s
 	if blob.StatusCode != http.StatusOK && blob.StatusCode != http.StatusPartialContent {
 		return ""
 	}
-	body, skipped, err := readTail(blob.Body, logTailBytes)
+	body, skipped, err := readTail(blob.Body, dashboard.ExcerptReadWindow)
 	if err != nil {
 		return ""
 	}
