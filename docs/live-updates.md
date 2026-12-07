@@ -38,7 +38,7 @@ when both apply) with an amber dot. It reads "Not updating", also with an amber
 dot, when the server hasn't answered for twice `readIntervalSeconds` or the
 live stream has been down for longer than one (never less than 30 seconds). It
 goes back by itself when updates arrive, and a screen reader hears each change
-once. Main branches has no poll, so only the stream rule applies there. "Paused"
+once. The Main branches page has no poll, so only the stream rule applies. "Paused"
 wins over all of these, and "Not updating" over the forge states. On Pull requests,
 Bots, Issues and Releases that forge's chip says the same and a screen reader
 hears it. The Main branches page has no forge health chips, so only the control
