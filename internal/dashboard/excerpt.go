@@ -15,6 +15,10 @@ const (
 	// costing at least one log request, so a run with dozens of failures can't
 	// turn opening the dialog into a request storm.
 	MaxExcerptJobs = 5
+	// ExcerptReadWindow is how much of a log's end each forge client reads for
+	// an excerpt. What follows the error (always() steps, post-job cleanup,
+	// service container logs) can run to many kilobytes.
+	ExcerptReadWindow = 64 << 10
 )
 
 var (
@@ -23,8 +27,8 @@ var (
 )
 
 // LogExcerpt turns the tail of a job log into the excerpt shown to a person:
-// per-line timestamps and colour codes removed, blank lines dropped, the last
-// few lines, capped in length. It stays plain text; nothing here interprets it
+// per-line timestamps and colour codes removed, blank lines dropped, the few
+// lines ending at the failure (see excerptEnd), capped in length. It stays plain text; nothing here interprets it
 // as markup. partial says the text starts mid-line, so its first line is
 // dropped.
 func LogExcerpt(tail string, partial bool) string {
@@ -34,13 +38,17 @@ func LogExcerpt(tail string, partial bool) string {
 		lines = lines[1:]
 	}
 	kept := make([]string, 0, len(lines))
+	stamped := make([]bool, 0, len(lines))
 	for _, line := range lines {
 		line = excerptEscape.ReplaceAllString(line, "")
-		line = excerptStamp.ReplaceAllString(line, "")
+		stamp := excerptStamp.FindString(line)
+		line = line[len(stamp):]
 		if line = strings.TrimRight(line, " \t\r"); line != "" {
 			kept = append(kept, line)
+			stamped = append(stamped, stamp != "")
 		}
 	}
+	kept = kept[:excerptEnd(kept, stamped)]
 	if len(kept) > ExcerptLines {
 		kept = kept[len(kept)-ExcerptLines:]
 	}

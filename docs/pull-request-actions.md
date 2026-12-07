@@ -1552,11 +1552,14 @@ the dialog, except on a screen under 480px tall (a phone on its side, text at
 400%), where the dialog scrolls as one.
 
 On GitHub, each failed Actions job also carries how long it ran, the step that
-failed and an excerpt: the last lines of its log as plain text, with
-timestamps and colour codes removed, capped at 2,000 characters. Those cost up
-to three extra requests per failed job (at most five jobs), made only when the
-panel opens. A check that isn't an Actions job, or a log the token can't read
-or that has expired, shows without them, and keeps its link.
+failed and an excerpt: up to 20 lines of its log as plain text, with
+timestamps and colour codes removed, capped at 2,000 characters. The lines end
+at the last error the runner reported, so clean-up after a failure doesn't push
+it out. A log with no such line ends where the clean-up starts. Only the last
+64 KB of a log is read, so an error further back than that is missed. Those
+cost up to three extra requests per failed job (at most five jobs), made only
+when the panel opens. A check that isn't an Actions job, or a log the token
+can't read or that has expired, shows without them, and keeps its link.
 
 On Forgejo, a failed job carries the same kind of excerpt, but no failed step.
 A finished job's start and finish come from its steps, which the list reads one
