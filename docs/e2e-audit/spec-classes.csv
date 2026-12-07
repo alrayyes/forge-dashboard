@@ -122,7 +122,7 @@ github-token-saved-hint.spec.ts,6.203,6,2,C,,4.1
 hide-pull-request.spec.ts,6.45,15,4,C,,4.7
 hit-areas.spec.ts,24.153,21,21,A,,0.0
 in-place-dialogs.spec.ts,14.165,21,11,A,,6.7
-inline-feedback.spec.ts,38.024,35,23,A,,13.0
+inline-feedback.spec.ts,38.024,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),15.8
 insights-chart-read-failure.spec.ts,1.889,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.223,1,0,C,web/src/lib/insights.test.ts,0.2
 insights-webhooks-pending.spec.ts,3.786,6,3,A,web/src/lib/insights.test.ts,1.9
