@@ -4,8 +4,8 @@ import { pullRequestDetailsBody } from './details-body-helper';
 import { test } from './server-fixture';
 
 // #3764: an issue or pull request number in a release note opens its dialog
-// where the reader is, read-only, when the forge can show it. A modified or
-// middle click, a read that fails and an early click all keep the forge link.
+// where the reader is, read-only. A modified or middle click keeps the forge
+// link.
 // The page needs a session (#4426), so the dashboard's own read endpoint is
 // the one asked, exactly as for a mention in a description (#4269).
 // https://github.com/alrayyes/forge-dashboard/issues/3764
@@ -90,12 +90,6 @@ const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
 const link = (page: Page, name: RegExp) => page.getByRole('link', { name });
 
-async function warm(page: Page, target: ReturnType<typeof link>) {
-  const answered = page.waitForResponse('**/api/v1/issues/details*');
-  await target.hover();
-  await answered;
-}
-
 test.describe('a reference in a release note opens its dialog (#3764)', () => {
   test('a plain click opens the dialog, read-only, with no navigation, and Escape returns focus to the link', async ({
     page,
@@ -106,7 +100,6 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
     // Still a forge link, for a modified click and one that is early.
     await expect(ref).toHaveAttribute('href', `${FORGE}/issues/12`);
     await expect(ref).toHaveAttribute('target', '_blank');
-    await warm(page, ref);
     const before = page.url();
     const scroll = await page.evaluate(() => window.scrollY);
 
@@ -131,7 +124,6 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
     await answerDetails(page, [12]);
     await open(page);
     const ref = link(page, /^#12/);
-    await warm(page, ref);
     await ref.click();
     await issueDialog(page).getByRole('button', { name: /close/i }).click();
     await expect(issueDialog(page)).toBeHidden();
@@ -144,14 +136,10 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
     await expect(ref).toBeFocused();
   });
 
-  test('focus on the link asks the forge, so Enter opens the dialog', async ({
-    page,
-  }) => {
+  test('Enter on the focused link opens the dialog', async ({ page }) => {
     await answerDetails(page, [12]);
     await open(page);
-    const answered = page.waitForResponse('**/api/v1/issues/details*');
     await link(page, /^#12/).focus();
-    await answered;
 
     await page.keyboard.press('Enter');
 
@@ -159,68 +147,12 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
     expect(page.context().pages()).toHaveLength(1);
   });
 
-  test('a read that fails follows the link to the forge in a new tab', async ({
-    page,
-  }) => {
-    await answerDetails(page, []);
-    await open(page);
-    const ref = link(page, /^#13/);
-    await warm(page, ref);
-    await expect(ref).toHaveAccessibleName(
-      '#13 (opens on the forge in a new tab)',
-    );
-    const popup = page.context().waitForEvent('page');
-
-    await ref.click();
-
-    const tab = await popup;
-    await tab.waitForURL(new RegExp(`${FORGE}/(issues|pull)/13$`), {
-      waitUntil: 'commit',
-    });
-    await tab.close();
-    await expect(issueDialog(page)).toBeHidden();
-  });
-
-  test('a click before the forge has answered follows the link', async ({
-    page,
-  }) => {
-    let answer: () => void = () => {};
-    let asked = 0;
-    await page.route('**/api/v1/issues/details*', async (route: Route) => {
-      asked++;
-      await new Promise<void>((resolve) => {
-        answer = resolve;
-      });
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...details('Slow'), state: 'closed' }),
-      });
-    });
-    await open(page);
-    const ref = link(page, /^#12/);
-    await ref.hover();
-    await expect.poll(() => asked).toBe(1);
-    const popup = page.context().waitForEvent('page');
-
-    await ref.click();
-
-    const tab = await popup;
-    await tab.waitForURL(new RegExp(`${FORGE}/(issues|pull)/12$`), {
-      waitUntil: 'commit',
-    });
-    await tab.close();
-    answer();
-    await expect(issueDialog(page)).toBeHidden();
-  });
-
-  test("a ctrl, cmd or middle click is the browser's, even once the forge has answered", async ({
+  test("a ctrl, cmd or middle click is the browser's, not the dialog's", async ({
     page,
   }) => {
     await answerDetails(page, [12]);
     await open(page);
     const ref = link(page, /^#12/);
-    await warm(page, ref);
 
     for (const click of [
       () => ref.click({ modifiers: ['ControlOrMeta'] }),
@@ -244,19 +176,16 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
     const asked = await answerDetails(page, [9, 12, 14]);
     await open(page);
 
-    await warm(page, link(page, /^stranger\/elsewhere#9/));
-    await warm(page, link(page, /^#14/));
-    await warm(page, link(page, /^#12/));
-
-    expect(asked.sort()).toEqual([
-      `${REPO}#12`,
-      `${REPO}#14`,
-      'stranger/elsewhere#9',
-    ]);
-    await link(page, /^stranger\/elsewhere#9/).click();
-    await expect(issueDialog(page)).toContainText(
-      'Text of stranger/elsewhere#9',
-    );
+    for (const [name, item] of [
+      [/^stranger\/elsewhere#9/, 'stranger/elsewhere#9'],
+      [/^#14/, `${REPO}#14`],
+    ] as const) {
+      await link(page, name).click();
+      await expect(issueDialog(page)).toContainText(`Text of ${item}`);
+      await page.keyboard.press('Escape');
+      await expect(issueDialog(page)).toBeHidden();
+    }
+    expect(asked).toEqual(['stranger/elsewhere#9', `${REPO}#14`]);
   });
 
   test('a note with no GitHub release address keeps its forge links', async ({
@@ -302,7 +231,6 @@ test.describe('a reference in a release note opens its dialog (#3764)', () => {
         expect((await axe()).violations).toEqual([]);
 
         const ref = link(page, /^#12/);
-        await warm(page, ref);
         await ref.click();
         await expect(issueDialog(page)).toBeVisible();
         expect((await axe()).violations).toEqual([]);

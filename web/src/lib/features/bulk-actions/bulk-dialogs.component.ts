@@ -3,9 +3,9 @@ import { afterEach, expect, test } from 'vitest';
 import BulkDialogs from './BulkDialogs.svelte';
 
 // The confirm dialogs behind the header's bulk buttons, with the status line
-// each one speaks through. The page finds every part by id, fills the lists and
-// opens the dialog itself, so what is pinned here is the markup it reads and
-// writes: which dialogs a page draws, and the ids and the order they sit in.
+// each one speaks through. Update all's own dialog is tested beside it. The page
+// finds the others' parts by id, fills the lists and opens them itself, so what
+// is pinned here is the markup it reads and writes: which dialogs a page draws, and the ids and the order they sit in.
 
 const mounted: ReturnType<typeof mount>[] = [];
 
