@@ -371,15 +371,10 @@ succeeded, so a failed pull request or branch read doesn't hold the comparison
 back. As with pull requests, the comparison shows and changes nothing; the issue
 leaves the board through the hold described further down.
 
-GitHub's `publicized` and `privatized` deliveries of a repository change the
-repository row's visibility at once, and the stream sends it in a `board`
-event. A full read that began before the delivery can't put the old answer back;
-the first one that began after it has the last word. A row that says `internal`
-stays so when a privatization says only `private`, and an older delivery that
-arrives late changes nothing. The statement is also remembered, naming the
-visibility the action says (a body saying `internal` refines a privatization,
-and a body that contradicts the action states nothing) and the repository's
-update time. The newest statement per repository is kept,
+GitHub's `publicized` and `privatized` deliveries of a repository are remembered
+the same way, naming the visibility the action says (a body saying `internal`
+refines a privatization, and a body that contradicts the action states nothing)
+and the repository's update time. The newest statement per repository is kept,
 and two different answers at one time are dropped unseen. It is compared with
 the repository row of the next complete read of the forge that began after it. A
 read of only some repositories never answers, and neither does a row with no
@@ -390,10 +385,12 @@ matched by the name as the forge gives it, which GitHub spells the same in a
 delivery and in its listing. `private` and `internal` count as the same,
 because a privatization that says no more states `private` and the listing may
 say `internal`. Agreements and differences are counted per forge under their own
-kind. The comparison itself
-changes nothing, and the delivery still has the repository fetched. Of two
-different answers at one time, the first to arrive stays on the row until the
-next full read.
+kind. Once a forge's record has 20 of these agreements and no difference since
+the server started, a privatization also changes the repository's row at once,
+and a full read that began before it can't change it back. One that makes it
+public never does: it can be old or redelivered, so only a read says a
+repository is public. Two different answers at one time leave the repository
+private until a read. Either way the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
 An edit that changes the title of a pull request or an issue is remembered the

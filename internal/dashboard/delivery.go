@@ -75,10 +75,9 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 }
 
 // reportDelivered gives the board the fact f of a delivery, the way its kind is
-// handled: applied once proven, a repository's visibility applied at once, or
-// only remembered to be compared with a read.
+// handled: applied once proven, or only remembered to be compared with a read.
 func (a *Aggregator) reportDelivered(f Fact) {
-	if comparedOnly(f.Kind) || f.Kind == FactVisibility || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
+	if comparedOnly(f.Kind) || f.Kind == FactCheck && a.checkFacts.trusted(f.Forge) {
 		a.Report(f)
 	}
 	if f.statesSubject() {

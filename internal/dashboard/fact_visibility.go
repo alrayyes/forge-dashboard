@@ -6,17 +6,16 @@ import (
 )
 
 // A GitHub repository delivery that makes a repository public or private states
-// who can see it. That is what a Repo holds as Visibility, so the row changes at
-// once, and the statement is also remembered and compared with the next complete
-// read that began after it. Only a full read lists repositories, so a scoped
-// read never answers for it. A read that doesn't say (an empty Visibility) says
+// who can see it. It is remembered and compared with the next complete read
+// that began after it. Only a full read lists repositories, so a scoped read
+// never answers for it. A read that doesn't say (an empty Visibility) says
 // nothing to compare.
 //
-// It is shown without a record of agreements first: the delivery's action is
-// the change itself, and repositories change visibility too rarely to ever
-// build one.
+// Once the record proves these facts reliable, a privatization also changes the
+// repository's row at once. A publicization never does: it can be old or
+// redelivered, so only a read says a repository is public.
 
-// statedAs is a visibility a delivery stated, and the number of the newest read
+// statedAs is a visibility shown from a delivery, and the number of the newest read
 // begun by then. No read that old may change it back.
 type statedAs struct {
 	visibility Visibility
@@ -89,14 +88,18 @@ func (b *board) alreadyComparedVisibility(f Fact, at time.Time) bool {
 	})
 }
 
-// noteVisibility shows and remembers what a repository is stated to be, once
-// per repository, and says whether the row changed. A delivery out of order is
-// told by its time: the later one wins, and the same time with another answer,
-// which can't be put in order, is neither compared nor held against a read.
+// noteVisibility remembers what a repository is stated to be, once per
+// repository, shows it where showStated allows, and says whether the row
+// changed. A delivery out of order is told by its time: the later one wins, and
+// the same time with another answer, which can't be put in order, is not
+// compared and is taken as not public.
 func (b *board) noteVisibility(c factArrived, at time.Time) bool {
 	f := c.fact
-	if !f.statesVisibility() || b.alreadyComparedVisibility(f, at) {
+	if !f.statesVisibility() {
 		return false
+	}
+	if b.alreadyComparedVisibility(f, at) {
+		return b.pairsWithCompared(f, at) && b.showStated(c, VisibilityPrivate)
 	}
 	same := func(p pendingFact) bool { return p.fact.Kind == FactVisibility && visibilityKey(p.fact, f) }
 	ambiguous := false
@@ -113,15 +116,38 @@ func (b *board) noteVisibility(c factArrived, at time.Time) bool {
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
 
-	key := repoKey{f.Forge, f.Repo}
 	if ambiguous {
+		return b.showStated(c, VisibilityPrivate)
+	}
+
+	return b.showStated(c, f.Visibility)
+}
+
+// pairsWithCompared says whether f is the other answer at the time of the
+// statement compared last for its repository.
+func (b *board) pairsWithCompared(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedVisibilities, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && visibilityKey(o.fact, f) &&
+			f.At == o.fact.At && seenAs(f.Visibility) != seenAs(o.fact.Visibility)
+	})
+}
+
+// showStated puts v on the row and holds it against older reads, if the record
+// proves c's kind reliable, and says whether the row changed. Public is never
+// put there, and ends what was held.
+func (b *board) showStated(c factArrived, v Visibility) bool {
+	key := repoKey{c.fact.Forge, c.fact.Repo}
+	if v == VisibilityPublic {
 		delete(b.statedVisibility, key)
 
 		return false
 	}
-	b.statedVisibility[key] = statedAs{f.Visibility, c.seq}
+	if !c.trusted {
+		return false
+	}
+	b.statedVisibility[key] = statedAs{v, c.seq}
 
-	return b.showVisibility(key, f.Visibility)
+	return b.showVisibility(key, v)
 }
 
 // compareVisibility sets the stated visibility against the row a read has of

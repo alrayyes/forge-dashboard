@@ -45,35 +45,95 @@ func visibilityOf(b board, repo string) Visibility {
 	return ""
 }
 
-func TestApply_AStatedVisibilityChangesTheRepositoryRowInPlace(t *testing.T) {
-	before := factBoard()
+// shownBoard is factBoard with o/a listed as v, after the statements fs of a
+// kind the record proves reliable.
+func shownBoard(v Visibility, fs ...Fact) board {
+	b := factBoard()
+	b.snap.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/a", Visibility: v}}
+	for _, f := range fs {
+		b, _ = apply(b, factArrived{fact: f, seq: 5, trusted: true}, applyNow)
+	}
 
-	got, eff := apply(before, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
+	return b
+}
+
+func TestApply_AProvenPrivatizationChangesTheRepositoryRowInPlace(t *testing.T) {
+	before := shownBoard(VisibilityPublic)
+
+	got, eff := apply(before, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8, trusted: true}, applyNow)
 
 	assert.True(t, eff.wrote)
 	assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
-	assert.Empty(t, visibilityOf(got, "o/b"))
-	assert.Empty(t, visibilityOf(before, "o/a"), "the board it came from is left as it was")
+	assert.Equal(t, VisibilityPublic, visibilityOf(before, "o/a"), "the board it came from is left as it was")
+	assert.Empty(t, before.statedVisibility, "and so is what it holds against reads")
 	require.Len(t, got.pending, 1, "it is still compared with the next read")
 }
 
-func TestApply_AStatedVisibilityThatMovesNoRowWritesNothing(t *testing.T) {
+func TestApply_AnUnprovenVisibilityIsShownNowhere(t *testing.T) {
+	got, eff := apply(shownBoard(VisibilityPublic), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
+
+	assert.False(t, eff.wrote)
+	assert.Equal(t, VisibilityPublic, visibilityOf(got, "o/a"))
+	assert.Empty(t, got.statedVisibility)
+}
+
+// A delivery can be old or redelivered, so it never opens a repository up: only
+// a read says one is public.
+func TestApply_ADeliveryNeverTurnsARepositoryPublic(t *testing.T) {
+	for name, fs := range map[string][]Fact{
+		"on its own":                    {seen(VisibilityPublic, thenUnix)},
+		"older than a privatization":    {seen(VisibilityPrivate, thenUnix+60), seen(VisibilityPublic, thenUnix)},
+		"newer than a privatization":    {seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix+60)},
+		"at a privatization's time":     {seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix)},
+		"with no time that can be read": {seen(VisibilityPublic, 0)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.NotEqual(t, VisibilityPublic, visibilityOf(shownBoard(VisibilityPrivate, fs...), "o/a"))
+		})
+	}
+}
+
+func TestApply_AnUnorderablePairLeavesARepositoryNotPublic(t *testing.T) {
+	private, public := seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix)
+
+	for name, order := range map[string][]Fact{"private first": {private, public}, "public first": {public, private}} {
+		t.Run(name, func(t *testing.T) {
+			b := shownBoard(VisibilityPublic, order...)
+			assert.Equal(t, VisibilityPrivate, visibilityOf(b, "o/a"))
+
+			got, _ := apply(b, readVisibility(5, VisibilityPublic), applyNow)
+			assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"), "against a read begun before it too")
+		})
+	}
+}
+
+// The other half of a pair can arrive after a read has compared the first.
+func TestApply_ThePrivateHalfOfAPairIsShownAfterThePublicHalfWasCompared(t *testing.T) {
+	b, eff := apply(shownBoard(VisibilityPublic, seen(VisibilityPublic, thenUnix)), readVisibility(6, VisibilityPublic), applyNow)
+	require.NotEmpty(t, eff.compared)
+
+	got, eff := apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7, trusted: true}, applyNow)
+
+	assert.True(t, eff.wrote)
+	assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
+	assert.Empty(t, got.pending, "it can't be put in order, so it isn't compared")
+}
+
+func TestApply_AShownVisibilityThatMovesNoRowWritesNothing(t *testing.T) {
 	elsewhere := seen(VisibilityPrivate, thenUnix)
 	elsewhere.Repo = "o/unknown"
-	internal := factBoard()
-	internal.snap.Repos = []Repo{{Forge: ForgeGitHub, FullName: "o/a", Visibility: VisibilityInternal}}
 
 	for name, tc := range map[string]struct {
 		board board
 		fact  Fact
 	}{
-		"a repository not listed": {factBoard(), elsewhere},
+		"a repository not listed": {shownBoard(VisibilityPublic), elsewhere},
 		// A privatization that says no more states private.
-		"private over internal": {internal, seen(VisibilityPrivate, thenUnix)},
-		"nothing stated":        {factBoard(), seen("", thenUnix)},
+		"private over internal": {shownBoard(VisibilityInternal), seen(VisibilityPrivate, thenUnix)},
+		"nothing stated":        {shownBoard(VisibilityPublic), seen("", thenUnix)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, eff := apply(tc.board, factArrived{fact: tc.fact, seq: 8}, applyNow)
+			got, eff := apply(tc.board, factArrived{fact: tc.fact, seq: 8, trusted: true}, applyNow)
 
 			assert.False(t, eff.wrote)
 			assert.Equal(t, tc.board.snap.Repos, got.snap.Repos)
@@ -81,13 +141,7 @@ func TestApply_AStatedVisibilityThatMovesNoRowWritesNothing(t *testing.T) {
 	}
 }
 
-func TestApply_AnOlderStatementDoesNotUndoANewerVisibility(t *testing.T) {
-	b := visibilityBoard(t, seen(VisibilityPublic, thenUnix+60), seen(VisibilityPrivate, thenUnix))
-
-	assert.Equal(t, VisibilityPublic, visibilityOf(b, "o/a"))
-}
-
-func TestApply_AReadBegunBeforeAStatementDoesNotUndoIt(t *testing.T) {
+func TestApply_AReadBegunBeforeAShownPrivatizationDoesNotUndoIt(t *testing.T) {
 	older := readVisibility(5, VisibilityPublic)
 
 	for name, read := range map[string]change{
@@ -95,28 +149,58 @@ func TestApply_AReadBegunBeforeAStatementDoesNotUndoIt(t *testing.T) {
 		"late": lateRead{seq: 5, read: older.forges[0]},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, _ := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), read, applyNow)
+			got, _ := apply(shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix)), read, applyNow)
 
 			assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
 		})
 	}
 }
 
-func TestApply_AReadBegunAfterAStatementIsBelieved(t *testing.T) {
-	b, _ := apply(visibilityBoard(t, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPublic), applyNow)
+func TestApply_AReadBegunAfterAPrivatizationIsBelieved(t *testing.T) {
+	b, _ := apply(shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPublic), applyNow)
 
 	assert.Equal(t, VisibilityPublic, visibilityOf(b, "o/a"))
 	assert.Empty(t, b.statedVisibility)
 }
 
-// Two answers at one time can't be put in order, so neither is held against a
-// read.
-func TestApply_AnUnorderablePairHoldsNothingAgainstARead(t *testing.T) {
-	b := visibilityBoard(t, seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix))
+// A later publicization ends the hold, so the next read says what stands.
+func TestApply_ALaterPublicizationIsNotHeldPrivate(t *testing.T) {
+	b := shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix), seen(VisibilityPublic, thenUnix+60))
 
 	got, _ := apply(b, readVisibility(5, VisibilityPublic), applyNow)
 
 	assert.Equal(t, VisibilityPublic, visibilityOf(got, "o/a"))
+}
+
+// A read that could not reach the forge answers nothing, so the statement still
+// stands against an older read that arrives afterwards.
+func TestApply_AFailedForgeReadKeepsTheStatement(t *testing.T) {
+	failed := completeRead(6, func(r *Result) { r.Health.Reachable = false })
+
+	b, _ := apply(shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix)), failed, applyNow)
+
+	assert.NotEmpty(t, b.statedVisibility)
+}
+
+func TestAggregator_AVisibilityIsShownOnlyOnceProven(t *testing.T) {
+	for name, tc := range map[string]struct {
+		count FactComparisonCount
+		want  Visibility
+	}{
+		"too few agreements": {FactComparisonCount{Agreed: trustedAgreements - 1}, VisibilityPublic},
+		"a difference":       {FactComparisonCount{Agreed: trustedAgreements, Differed: 1}, VisibilityPublic},
+		"proven":             {FactComparisonCount{Agreed: trustedAgreements}, VisibilityPrivate},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agg := NewAggregator([]Source{})
+			agg.board = shownBoard(VisibilityPublic)
+			agg.comparisons.counts = map[comparisonKey]FactComparisonCount{{ForgeGitHub, FactVisibility}: tc.count}
+
+			agg.Delivered(RepoChange{Forge: ForgeGitHub, Repo: "o/a", Facts: []Fact{seen(VisibilityPrivate, thenUnix)}})
+
+			assert.Equal(t, tc.want, visibilityOf(agg.board, "o/a"))
+		})
+	}
 }
 
 func TestApply_AVisibilityThatStatesNothingIsNotRemembered(t *testing.T) {

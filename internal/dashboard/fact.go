@@ -157,10 +157,11 @@ type Item struct {
 	Number int
 }
 
-// marksPullRequests says whether f is a fact the record proves reliable enough
-// to make the rows it reaches doubtful: a check, a push that names its commit,
-// or a review that states a verdict. The caller holds a.mu.
-func (a *Aggregator) marksPullRequests(f Fact) bool {
+// proves says whether the record shows f's kind reliable enough to act on: a
+// check, a push that names its commit or a review that states a verdict makes
+// the rows it reaches doubtful, and a visibility changes its repository's row.
+// The caller holds a.mu.
+func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
 		return a.checkFacts.trusted(f.Forge)
@@ -168,6 +169,8 @@ func (a *Aggregator) marksPullRequests(f Fact) bool {
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
+	case FactVisibility:
+		return a.comparisons.proven(f.Forge, FactVisibility)
 	default:
 		return false
 	}
@@ -176,7 +179,7 @@ func (a *Aggregator) marksPullRequests(f Fact) bool {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.marksPullRequests(f)}, time.Now())
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f)}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
