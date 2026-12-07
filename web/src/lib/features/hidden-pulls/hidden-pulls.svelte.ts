@@ -1,0 +1,139 @@
+// The server hides a pull request and counts what it hid; the page asks, says
+// what happened in a status message that stays until the next one, and lists
+// the hidden ones with a Restore. Hiding is reversible, so there is no confirm
+// step (#841).
+import { flushSync } from 'svelte';
+import type { Loose, Schema } from '../../data/api.js';
+import {
+  hideFailedMessage,
+  hidMessage,
+  restoredMessage,
+  restoreFailedMessage,
+} from '../../hidden-pull-requests.js';
+
+export type HiddenPull = Pick<
+  Schema<'PullRequest'>,
+  'repo' | 'number' | 'title' | 'hidden' | 'hiddenUntil'
+> & { forge: string };
+
+// The pull request's details dialog, as far as hiding needs it.
+export type OpenDialog = {
+  // Whether it shows the pull request being hidden, asked once the server has
+  // answered.
+  holds: () => boolean;
+  // A failure said inside the dialog, where it can be reached and heard.
+  fail: (message: string) => void;
+  close: () => Promise<unknown> | undefined;
+};
+
+type HideRef = Loose<'PullRequestActionRequest', { forge: string }>;
+type HideBody = Loose<'PullRequestHideRequest', { forge: string }>;
+
+function hideRefOf(item: HiddenPull): HideRef {
+  return { forge: item.forge, fullName: item.repo, number: item.number };
+}
+
+async function postHide(
+  path: 'hide' | 'unhide',
+  body: HideRef | HideBody,
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/v1/pull-requests/${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 401) {
+      window.location.href = '/login.html';
+      return false;
+    }
+    return res.status === 204;
+  } catch {
+    return false;
+  }
+}
+
+// What the components draw. Every change is flushed, since the page reads and
+// focuses what is drawn in the same turn.
+export class HiddenPulls {
+  count = $state(0);
+  open = $state(false);
+  status = $state.raw<{ text: string; undo?: () => void } | null>(null);
+  list = $state.raw<HiddenPull[]>([]);
+  // Asks the server for the board again, so a row leaves or returns at once
+  // instead of waiting for the pointer to leave the list.
+  #refresh: () => Promise<void> = async () => {};
+
+  connect(refresh: () => Promise<void>) {
+    this.#refresh = refresh;
+  }
+
+  sync(count: number) {
+    this.count = count;
+    if (count === 0) this.open = false;
+    flushSync();
+  }
+
+  setOpen(open: boolean) {
+    this.open = open;
+    flushSync();
+    if (open) void this.#load();
+  }
+
+  // One message at a time. An Undo rides along when there is something to
+  // undo; the Hidden list has the same restore, so nothing depends on reaching
+  // it in time.
+  say(text: string, undo?: () => void) {
+    this.status = { text, undo };
+    flushSync();
+  }
+
+  async hide(item: HiddenPull, days: number | undefined, dialog: OpenDialog) {
+    const ref = hideRefOf(item);
+    const body = (days ? { ...ref, days } : ref) satisfies HideBody;
+    if (!(await postHide('hide', body))) {
+      if (dialog.holds()) dialog.fail(hideFailedMessage(item));
+      else this.say(hideFailedMessage(item));
+      return false;
+    }
+    // The Undo is on the page behind the modal, out of reach. So a successful
+    // Hide closes the dialog first (the pull request is leaving the board
+    // anyway), and the status line and its Undo are spoken and focused where
+    // the user can reach them.
+    if (dialog.holds()) await dialog.close();
+    this.say(hidMessage(item), () => void this.restore(item));
+    await this.#refresh();
+    // The row this was reached from is gone, so focus moves to the one thing
+    // left to act on, which is the Undo.
+    document.querySelector<HTMLElement>('#hide-status button')?.focus();
+    if (this.open) void this.#load();
+    return true;
+  }
+
+  async restore(item: HiddenPull) {
+    if (!(await postHide('unhide', hideRefOf(item)))) {
+      this.say(restoreFailedMessage(item));
+      return;
+    }
+    this.say(restoredMessage(item));
+    await this.#refresh();
+    if (this.open) void this.#load();
+  }
+
+  // The hidden ones come from the same endpoint, asked for with includeHidden,
+  // so there is no second list to keep in step.
+  async #load() {
+    const data: { pullRequests?: HiddenPull[] | null } | null = await fetch(
+      '/api/v1/dashboard?includeHidden=true',
+      { headers: { Accept: 'application/json' } },
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+    if (!data) return;
+    this.list = (data.pullRequests || []).filter((p) => p.hidden);
+    flushSync();
+  }
+}
