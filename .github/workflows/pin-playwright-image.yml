@@ -10,7 +10,7 @@
 # is x.y.z, asks the registry for the digest and checks that is sha256:<64 hex>,
 # and rewrites the image lines with a fixed sed built from those two values. It
 # then checks that only ci.yml and release.yml changed and that the image line
-# count is the expected 3 and 1. That is as far as this goes: whoever can edit
+# count is the expected 5 and 1. That is as far as this goes: whoever can edit
 # this workflow on a Dependabot branch can still reach the token, because the
 # workflow file itself comes from the pull request. That is the same as the
 # write access they already have, so this doesn't widen it.
@@ -118,8 +118,8 @@ jobs:
             exit 1
           fi
           # Every line that names the image has to be one the sed reads, and
-          # there have to be exactly the jobs the guard counts: 3 and 1.
-          expected=(3 1)
+          # there have to be exactly the jobs the guard counts: 5 and 1.
+          expected=(5 1)
           for i in 0 1; do
             named=$(grep -cE '^[[:space:]]*image:.*ci-playwright:' "${files[$i]}" || true)
             read=$(grep -cE '^[[:space:]]+image: ghcr\.io/alrayyes/ci-playwright:[^[:space:]]+' "${files[$i]}" || true)
