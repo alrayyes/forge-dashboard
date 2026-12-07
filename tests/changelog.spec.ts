@@ -78,7 +78,7 @@ test.describe('release history page', () => {
   }) => {
     await context.clearCookies();
     await page.goto('/changelog.html');
-    await expect(page).toHaveURL(/\/login\.html$/);
+    await expect(page).toHaveURL(/\/login\.html\?next=%2Fchangelog\.html$/);
 
     const data = await page.request.get('/changelog.json', {
       maxRedirects: 0,

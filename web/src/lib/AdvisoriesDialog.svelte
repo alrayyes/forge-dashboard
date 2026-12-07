@@ -1,4 +1,6 @@
 <script module lang="ts">
+  import { goToSignIn } from "#lib/data/sign-in.js";
+
   // What the Branches page hands the dialog to open it.
   export type AdvisoriesTarget = {
     forge: string;
@@ -117,7 +119,7 @@
       readAdvisoryList(row.forge, row.fullName));
     if (mine !== request) return;
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     if (result.kind === "error") {
@@ -146,7 +148,7 @@
     if (mine !== request) return;
     refreshing = false;
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     if (result.kind === "error") {

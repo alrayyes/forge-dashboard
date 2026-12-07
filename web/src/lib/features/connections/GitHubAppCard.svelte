@@ -20,6 +20,7 @@
     saveGitHubApp,
     webhookNotice,
   } from "./github-app.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // The GitHub App section of Settings → Connections (#5341): which app the
   // board uses, removing the one saved in the board, and with none, creating
@@ -67,7 +68,7 @@
     back = appReturn(returnSearch());
     const read = await readGitHubApp();
     if (read.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     if (read.kind === "read") {
@@ -168,7 +169,7 @@
       webhook: fields.webhook && (view?.publicAddress ?? false),
     });
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     saving = false;
@@ -236,7 +237,7 @@
     onbusy?.(true);
     const result = await removeGitHubApp();
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     busy = false;

@@ -3,6 +3,7 @@
 
 import type { Query } from '../../data/api';
 import type { paths } from '../../data/api-schema';
+import { goToSignIn } from '../../data/sign-in';
 import type { Probe } from '../../rerun-all';
 
 export async function probeRerunnable(item: {
@@ -21,7 +22,7 @@ export async function probeRerunnable(item: {
       { headers: { Accept: 'application/json' } },
     );
     if (res.status === 401) {
-      window.location.href = '/login.html';
+      goToSignIn();
       return { unknown: true };
     }
     if (!res.ok) return { unknown: true };

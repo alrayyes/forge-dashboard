@@ -13,7 +13,7 @@ armed-behind-status.spec.ts,3.716,4,1,C,,2.8
 armed-row-large-text.spec.ts,4.548,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,9.546,12,9,A,,2.4
 armed-wait-reason.spec.ts,2.715,4,1,C,,2.0
-auth-single-user.spec.ts,8.352,13,1,C,,7.7
+auth-single-user.spec.ts,8.352,14,2,C,,7.2
 auth.spec.ts,1.349,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.725,5,1,C,,3.8
 author-link-focus-ring.spec.ts,3.444,2,1,A,,1.7

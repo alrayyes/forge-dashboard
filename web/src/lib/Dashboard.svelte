@@ -393,6 +393,7 @@
   import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button, whoami) —
@@ -787,9 +788,7 @@
         restartingNow = on;
         syncUpdating();
       },
-      sessionExpired: () => {
-        window.location.href = "/login.html";
-      },
+      sessionExpired: goToSignIn,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
         checkFeed.attach(source as unknown as FeedSource),
@@ -2012,7 +2011,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -2537,7 +2536,7 @@
         headers: { Accept: "application/json" },
       }).catch(() => null);
       if (res?.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return { failed: true };
       }
       const everything: DashboardSnapshot | null = await Promise.resolve(
@@ -3800,7 +3799,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return;
@@ -4353,7 +4352,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4519,7 +4518,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4865,7 +4864,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5062,7 +5061,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           // 202: the forge scheduled the update as a background job
@@ -5353,7 +5352,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5967,7 +5966,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             return false;
           }
           return res.status === 204;
@@ -6130,7 +6129,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             return false;
           }
           return res.status === 204;
@@ -6574,7 +6573,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -6843,7 +6842,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -7072,7 +7071,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 201 || res.status === 200)
@@ -7102,7 +7101,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (!res.ok && res.status !== 404)
@@ -7336,7 +7335,7 @@
         } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       }).then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           throw new Error("session expired");
         }
         if (res.status === 204) return;
@@ -9781,9 +9780,7 @@
     registerWebMCPTools(
       {
         getDashboard: () => feed.read(),
-        onSessionExpired() {
-          window.location.href = "/login.html";
-        },
+        onSessionExpired: goToSignIn,
       },
       document.modelContext,
     );
