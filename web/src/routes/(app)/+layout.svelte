@@ -395,7 +395,7 @@
         </svg>
       </div>
       <div>
-        <h1>Forge Board</h1>
+        <span class="brand-name">Forge Board</span>
       </div>
     </a>
     <div class="header-status">
@@ -614,7 +614,9 @@
   </header>
 </div>
 
-{@render children()}
+<main>
+  {@render children()}
+</main>
 
 <Footer />
 

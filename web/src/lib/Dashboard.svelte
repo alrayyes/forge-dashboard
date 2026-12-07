@@ -10693,13 +10693,13 @@
   {#if pullsView}
     <section class="board" aria-label="Open pull requests">
       <div class="board-head">
-        <h2>
+        <h1>
           {view === "releases"
             ? "Releases"
             : view === "bots"
               ? "Bots"
               : "Pull requests"}
-        </h2>
+        </h1>
         <div class="board-head-controls">
           <LiveControl
             forges={healthForges}
@@ -10777,7 +10777,7 @@
   {:else}
     <section class="board" aria-label="Open issues">
       <div class="board-head">
-        <h2>Issues</h2>
+        <h1>Issues</h1>
         <div class="board-head-controls">
           <LiveControl
             forges={healthForges}
