@@ -103,6 +103,10 @@ export function listenCiTip(
     state.focus(pill.matches(':focus-visible')),
   );
   pill.addEventListener('blur', () => state.focus(false));
+  // The press opens the pipeline over the pill, but the browser only reports
+  // the pointer gone a moment later. Until then a popover nobody can see would
+  // take the Escape meant for the dialog (#6121).
+  pill.addEventListener('click', () => state.escape());
 
   // A pill released while open must not leave the key listener on the
   // document, or it swallows every later Escape, a dialog's included.
