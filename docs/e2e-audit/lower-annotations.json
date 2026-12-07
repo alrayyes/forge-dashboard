@@ -17,6 +17,9 @@
     "NavPills.stories.svelte (proven)"
   ],
   "forge-health-budgets.spec.ts": ["ForgeHealth.stories.svelte (proven)"],
+  "inline-feedback.spec.ts": [
+    "web/src/lib/feedback-toasts.component.ts (proven)"
+  ],
   "insights-webhooks-read-failure.spec.ts": [
     "ReadFailureAlert.stories.svelte (proven)"
   ],

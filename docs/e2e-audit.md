@@ -500,6 +500,33 @@ One ticket per group, each doing moves with its own mutation proof:
   while a refresh is out. The same-content refresh is not proven for its
   `sameContent` guard: without it the keyed list still draws the same DOM, so
   no test can see the difference.
+- The twentieth move, from `inline-feedback`: no component changed.
+  `web/src/lib/feedback-toasts.component.ts` mounts the feedback layer on a
+  store, in the markup `Dashboard.svelte` gives it, with the app's styles, and
+  holds the toast stack and the row's own state: a success toast with its
+  reference, message, Show row and dismiss, its six seconds and the hover and
+  focus that hold it, an error toast that stays and the Failed line with Retry
+  that waits behind it, at most three toasts newest first, Show row scrolling
+  to the row and focusing it, one polite live region that never speaks the
+  countdown, focus handed to Refresh when the toast that had it goes, and the
+  swipe (a third of the width either way, a short one springing back, a
+  cancelled one, mouse ignored, a second touch during the slide-out, reduced
+  motion, the timer held while a finger is down), the `touch-action` and axe at
+  390px in both themes. The 35 runs became 17. What stays reads the live board:
+  the click that starts an action, the snapshot and forced refresh that
+  follow it, a landed update, the top banner, Show row moving the page or
+  clearing the filter or finding the row gone, the reduced-motion sheet, and
+  the page layout. On one worker the spec took about 38 s on a green `main`
+  run and about 18 s over 17 runs locally, and the component tests take about
+  2 s; `tests/e2e-durations.json` refreshes the next time a green `main` run is
+  recorded. Each rule was proven red by breaking the code: the six seconds, the
+  hover and the focus holds, a fourth toast shown, the row line shown beside
+  its error toast, Show row's scroll and its focus, no focus handed to
+  Refresh, a mouse that swipes, the threshold, a cancel that dismisses, the
+  timer not held during a drag, a second gesture during the slide-out, reduced
+  motion ignored, `touch-action` dropped, a live region on the toast, a
+  countdown that is not hidden or does not tick, and a toast with no contrast
+  (axe).
 - trim the proven partial overlaps: `first-refresh-loading`, `rerun-all`,
   `cancel-run`, `settings-groups` (done: six tests that only restated
   a lib predicate or wording are gone, and the durations in
