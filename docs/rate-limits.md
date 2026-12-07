@@ -453,6 +453,13 @@ first poll after a restart, when the list picks another commit than the row did,
 and without a token. A commit with no check run reads its statuses as it always
 did. The request goes through the conditional cache.
 
+A checks list also names each check's workflow. A run says it, except in a
+workflow that sets `run-name:`, where the run carries only that title. A
+scheduled or hand-started run looks the same when its title is the workflow's
+name. For those the list reads the workflow itself, one request for each, and
+keeps the name until a restart or a settings save. The Main branches row and Forgejo
+cost nothing extra.
+
 The skip trusts the last rollup the server saw. A status posted on a commit that
 had none is left out of its list until a poll or a webhook refresh has counted
 it.
@@ -549,6 +556,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/github/required_checks.go`       | 2   | Check runs and statuses, for its required checks, each list read 10 pages of 100 at most: past that the answer is unknown, GitHub's rollup stands and the commit is read again next time. Without admin rights on the repository it also reads the branch, built by hand and so not counted here. The same branch read runs before a merged branch is deleted | Yes                                          |
 | `internal/github/rerun.go`                 | 2   | One pull request, commits, check runs, one job                                                                                                                                                                                                                                                                                                                | Yes                                          |
 | `internal/github/up_to_date_rule.go`       | 1   | A base branch's required status checks and the rules that apply to it (rulesets), for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                     | Yes                                          |
+| `internal/github/workflow_name.go`         | 1   | One workflow's name, for a checks list holding a run whose name is its title, once per workflow while the client lives                                                                                                                                                                                                                                        | Yes                                          |
 | `internal/forgejo/advisories.go`           | 3   | The repository's file tree, one call per 1000 files up to five, a slashed default branch's commit, and each lock file (at most 20)                                                                                                                                                                                                                            | No, Forgejo sends no ETag                    |
 | `internal/forgejo/advisory_list.go`        | 1   | The repository, for its default branch, when a kept list has aged out or a refresh is asked for                                                                                                                                                                                                                                                               | No, Forgejo sends no ETag                    |
 | `internal/forgejo/cancel_run.go`           | 1   | The Actions runs of a commit, for the row, the pipeline dialog and a rerun                                                                                                                                                                                                                                                                                    | No, Forgejo sends no ETag                    |

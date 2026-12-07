@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.23.0](https://github.com/alrayyes/forge-dashboard/compare/v14.22.0...v14.23.0) (2026-12-07)
+
+
+### Features
+
+* **api:** name the workflow a check belongs to ([#6264](https://github.com/alrayyes/forge-dashboard/issues/6264)) ([27da1ff](https://github.com/alrayyes/forge-dashboard/commit/27da1ff08cd05bdf0beed7235b9292c0f2cfe65c)), closes [#6173](https://github.com/alrayyes/forge-dashboard/issues/6173)
+
+
+### Bug Fixes
+
+* **deps:** bump the bun-dependencies group across 1 directory with 9 updates ([#6253](https://github.com/alrayyes/forge-dashboard/issues/6253)) ([4effc25](https://github.com/alrayyes/forge-dashboard/commit/4effc2593a5a546d62ee279e15e73016a0a808dd))
+
 ## [14.22.0](https://github.com/alrayyes/forge-dashboard/compare/v14.21.0...v14.22.0) (2026-12-07)
 
 
