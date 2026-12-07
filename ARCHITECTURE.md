@@ -386,6 +386,12 @@ One Go binary serves all of it. `web/` builds to static files that
   and the Blocked chip read from them. The row chips and actions use both, and
   `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
   (`repoKey`) and what a repo group header reads of it.
+- **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
+  header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
+  Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
+  requests behind both (`hidden-pulls.svelte.ts`). The page hands it the count,
+  the read that follows a hide and the open details dialog, and still draws the
+  two Hide buttons in the dialog footer.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
