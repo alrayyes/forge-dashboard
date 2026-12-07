@@ -42,6 +42,12 @@ request arrived over HTTPS) is what actually gates `/` and
 `/api/v1/dashboard` afterward — see `internal/auth` and `api/openapi.yaml`'s
 `auth` tag.
 
+A signed-out visit to a page, or a session that ends while you're on one, goes
+to the sign-in page with that page's path and query in `?next=`. The card says
+which page you'll return to. Only the dashboard's own pages are followed;
+anything else in `next` leads to the front page. A `#section` in the address
+isn't carried over, and signing out sets no `next`.
+
 - **Registration closes for good once a passkey exists.** No environment
   variable to set or get wrong, and no reliance on a deployment's own
   network boundary either: `Service.BeginRegistration` checks server-side

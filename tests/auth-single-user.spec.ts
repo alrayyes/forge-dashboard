@@ -75,6 +75,35 @@ test.describe('passkey login, one owner', () => {
     await expect(page.locator('#whoami')).toHaveText('Owner');
   });
 
+  // The server's redirect, the card and the passkey ceremony together; which
+  // values of next are followed is sign-in.test.ts's job.
+  test('a signed-out link leads back to its page after signing in', async ({
+    page,
+    context,
+    server,
+  }) => {
+    await addOwnerPasskey(page, server);
+    await context.clearCookies();
+
+    await page.goto('/pull-requests.html?q=fix');
+    await expect(page.locator('#return-to')).toHaveText(
+      "After signing in you'll return to Pull requests.",
+    );
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+
+    await page.click('#login-submit');
+
+    await expect(page).toHaveURL(/\/pull-requests\.html\?q=fix$/, {
+      timeout: 10000,
+    });
+  });
+
   test('the login page asks for no username, only a sign-in action', async ({
     page,
     context,

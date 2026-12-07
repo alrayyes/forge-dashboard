@@ -1,6 +1,7 @@
 <script module lang="ts">
   import type { ItemReference } from "./issue-references";
   import type { RelatedBandData } from "./related-band";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // The header's status, drawn by the row's own builders in Dashboard.svelte
   // so the two cannot drift (#1563): the CI slot and merge state, and the
@@ -710,7 +711,7 @@
         { headers: { Accept: "application/json" } },
       );
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return true;
       }
       const data = await res.json().catch(() => null);

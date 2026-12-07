@@ -73,6 +73,7 @@
     timezone,
     zoneNames,
   } from "#lib/time.svelte.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   type SettingsResponse = Schema<"SettingsResponse">;
   type ApiToken = Schema<"APIToken">;
@@ -342,7 +343,7 @@
     const now = await recheck(doubted, savedSettings);
     if (now.kind === "unchanged") return true;
     if (now.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return false;
     }
     statusKind = "error";
@@ -522,7 +523,7 @@
     }).then(
       (res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return;
         }
         clearThemeSavePending();
@@ -578,7 +579,7 @@
     }).then(
       (res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return;
         }
         if (!res.ok) {
@@ -693,7 +694,7 @@
     })
       .then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return null;
         }
         return res.json().then((data) => {
@@ -794,7 +795,7 @@
     })
       .then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return null;
         }
         return res.ok
@@ -836,7 +837,7 @@
         headers: { Accept: "application/json" },
       });
       if (beginRes.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       if (!beginRes.ok) {
@@ -965,7 +966,7 @@
         },
       );
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       if (!res.ok) {
@@ -1003,7 +1004,7 @@
         },
       );
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       if (!res.ok) {
@@ -1070,7 +1071,7 @@
     return fetch("/api/v1/tokens", { headers: { Accept: "application/json" } })
       .then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return null;
         }
         return res.ok
@@ -1111,7 +1112,7 @@
         } satisfies Schema<"APITokenCreateRequest">),
       });
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       if (!res.ok) {
@@ -1139,7 +1140,7 @@
         method: "DELETE",
       });
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       if (!res.ok) throw new Error("could not revoke token");
@@ -1350,7 +1351,7 @@
     fetch("/api/v1/settings", { headers: { Accept: "application/json" } })
       .then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           return null;
         }
         return res.ok

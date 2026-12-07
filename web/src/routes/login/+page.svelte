@@ -7,6 +7,7 @@
     prepareRequestOptions,
   } from "#lib/webauthn.js";
   import Footer from "#lib/Footer.svelte";
+  import { returnPageName, returnPath } from "#lib/data/sign-in.js";
   import {
     ApiError,
     checkRegistrationOpen,
@@ -23,11 +24,19 @@
   // confirmed it, not by default.
   let registrationOpen = $state(false);
 
+  // Where signing in leads, and what the card calls it. Read after mount: the
+  // prerendered page has no address to read.
+  let destination = "/";
+  let returningTo = $state<string | null>(null);
+
   // Outside the (app) route group — no session yet, so none of its
   // shared header/nav chrome applies — but the shared Footer component
   // (version string included) is still rendered on this page too, same
   // as before footer.js's own injection was retired.
   onMount(async () => {
+    const { search, origin } = window.location;
+    destination = returnPath(new URLSearchParams(search).get("next"), origin);
+    returningTo = returnPageName(destination);
     registrationOpen = await checkRegistrationOpen();
   });
 
@@ -82,7 +91,7 @@
 
       status = "Signed in.";
       statusKind = "ok";
-      window.location.href = "/";
+      window.location.href = destination;
     } catch (err) {
       // The first check may still be in flight or have failed, so ask again
       // before deciding there is nowhere to go.
@@ -131,7 +140,7 @@
 
       status = "Passkey created. Signed in.";
       statusKind = "ok";
-      window.location.href = "/";
+      window.location.href = destination;
     } catch (err) {
       status = registrationFailure(err);
       statusKind = "error";
@@ -202,6 +211,9 @@
       font-size: 0.8125rem;
       color: var(--ink-3);
     }
+    .auth-card p.sub:has(+ p.sub) {
+      margin-bottom: 8px;
+    }
     .auth-actions {
       display: flex;
       flex-direction: column;
@@ -266,6 +278,11 @@
     </div>
     <h1>Forge Board</h1>
     <p class="sub">Sign in with a passkey — no password, ever.</p>
+    {#if returningTo}
+      <p class="sub" id="return-to">
+        After signing in you'll return to {returningTo}.
+      </p>
+    {/if}
 
     {#if mode === "login"}
       <form id="login-form" onsubmit={submitLogin}>
