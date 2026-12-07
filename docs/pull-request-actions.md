@@ -456,10 +456,10 @@ line of their own under the columns. The waiting chip never moves a column. On
 a row with no button and no merge-state or comment pill it sits after the CI
 pill, and the row is no taller than one without a chip. Otherwise it takes a
 line of its own under them, starting where the CI pill starts, and the author
-and dates centre on the two lines. A waiting chip that gives a reason, such as
-Rate limited, takes that line too, so you can read all of it. Its detail is cut
-short with an ellipsis, with the whole text in the tooltip, when there isn't
-room for it.
+and dates centre on the two lines. A waiting chip with a second line, such as
+`Rebase requested` with the bot's name, takes that line too, so you can read all
+of it. Its detail is cut short with an ellipsis, with the whole text in the
+tooltip, when there isn't room for it.
 A narrower list keeps the wrapping status cell, with the chips and the note in
 it, which is a stack of lines at 280px wide. The repo, the title and the arrow
 start at the top of the row, so the CI pill and the title's first line share a
@@ -1012,8 +1012,9 @@ pop-up name it instead of `Waiting for forge`: `Waiting for review` (a review
 is required), `Changes requested` (needs a new review), `Waiting for check` or
 `Waiting for checks` (the required checks nothing has reported, named beside it)
 and `Waiting for rule` (a branch rule). With no reason it keeps `Waiting for
-forge`, with `The forge gave no reason`. The tooltip carries the reason in a
-sentence, so it reads on keyboard focus too.
+forge`, with `The forge gave no reason`. On the row, a plain armed wait's reason
+is the toggle's native `title`. It shows on hover, not on keyboard focus or
+touch, so those users read it in the pop-up.
 Once nothing is left to wait for, the row's chip reads `Merging`, and the
 tooltip and pop-up tell them apart: Forgejo's is `Merging next` (this app
 merges it on its next refresh, also when the holder is unknown), `Merging` when
@@ -1058,9 +1059,11 @@ sends the facts and the code, the page owns the wording.
 An armed pull request that is behind says whether that is what holds it. Where
 the base branch needs the branch to be current before a merge (GitHub's `strict`
 branch protection setting, Forgejo's "Block merge if the pull request is
-outdated"), the forge waits until someone updates the branch, so the chip's
-explanation reads `Waiting for update` and says the branch has to be updated
-first. Update branch is offered as usual. Where the rule is off, or can't be
+outdated"), the forge waits until someone updates the branch, so the toggle's
+tooltip and the pop-up read `Waiting for update` and say the branch has to be
+updated first. The row draws no chip for it: an armed behind row has a chip only
+where it waits on CI and the chip doubles as Update branch. Update branch is
+offered in the pop-up as usual. Where the rule is off, or can't be
 read, being behind isn't blamed: a pending, cancelled, or failing check is named
 instead, as it would be on a branch that isn't behind. A conflict still stops
 it, with the armed state kept. The rule is a fact about the branch, sent as

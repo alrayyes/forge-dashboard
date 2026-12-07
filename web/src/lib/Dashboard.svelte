@@ -1392,9 +1392,9 @@
       );
     }
 
-    // An armed auto-merge waiting on CI says so in its chip, so the status
-    // line leaves the row's wording to it. The pop-up has no chip.
-    function chipSaysCiWait(pr: PullRequestItem): boolean {
+    // An armed auto-merge waiting on CI is said by the row's toggle and pill,
+    // so the row's status line stays quiet. The pop-up has neither (#5886).
+    function armedSaysCiWait(pr: PullRequestItem): boolean {
       return (
         pr.autoMerge?.state === "waiting" &&
         pr.autoMerge.code === "checks_pending" &&
@@ -4058,7 +4058,7 @@
         mergeWaitOf(item)
       )
         return null;
-      if (withFix && snapshotWaitsOnCi(item) && chipSaysCiWait(item))
+      if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
       // The requested rebase is the fix the message asks for (#4022).
       if (!showsBehindStatus(status.code, fixRequested(item), withFix))
@@ -4259,7 +4259,7 @@
               : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
           };
         const described =
-          idScope === "" && snapshotWaitsOnCi(item) && chipSaysCiWait(item)
+          idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
                 !showsBehindStatus(

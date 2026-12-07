@@ -364,7 +364,7 @@ async function gaps(page: Page) {
 const spacingStates: [string, () => MockPR, MockPR, string][] = [
   ['waiting with a button', () => merging(), {}, 'waiting'],
   ['settled with a button', () => merging(), {}, 'settled'],
-  ['stalled with a button', () => stopped(), {}, 'stalled'],
+  ['stalled with a button', () => merging(), {}, 'stalled'],
   [
     'waiting without a button',
     () =>
@@ -385,11 +385,6 @@ for (const width of [1280, 390]) {
   test.describe(`chip spacing at ${width}px`, () => {
     for (const [name, pr, extra, state] of spacingStates) {
       test(`${name} is evenly spaced`, async ({ page }) => {
-        // A stopped auto-merge draws no chip on the phone card (#4601).
-        test.skip(
-          width < 1024 && name.startsWith('stalled'),
-          'no chip on the phone card',
-        );
         await open(page, width, pr(), extra);
         const chip = row(page).locator('.wait-chip');
         await expect(chip).toBeVisible();

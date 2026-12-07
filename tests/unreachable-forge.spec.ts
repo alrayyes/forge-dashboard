@@ -357,7 +357,7 @@ test.describe('an unreachable forge goes read-only (#1199)', () => {
     // Its own state, a wait on CI, is not overwritten by the read-only mode:
     // the pill says it and the row draws no read-only chip.
     await expect(fj.locator('.wait-chip')).toHaveCount(0);
-    await expect(fj.locator('.ci-pill')).toBeVisible();
+    await expect(fj.locator('.ci-pill')).toContainText('Running');
     await expect(page.locator('#unreachable-banner')).not.toContainText(
       'Forgejo',
     );

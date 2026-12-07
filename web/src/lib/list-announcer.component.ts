@@ -77,6 +77,18 @@ test('a row that still waits on CI says nothing', () => {
   expect(said).toEqual([]);
 });
 
+test('a row that stopped waiting but offers no Merge says nothing', () => {
+  const waiting = new Set(['k']);
+  const { watch, said } = watching(waiting);
+  const container = list('');
+  watch.drawn(['k']);
+  container.querySelector<HTMLElement>('.title')?.focus();
+  const held = watch.before(container);
+  waiting.clear();
+  watch.after(container, held);
+  expect(said).toEqual([]);
+});
+
 test('a row with a wait chip is watched, and a stopped one is not', () => {
   const { watch } = watching(new Set());
   const container = list('<span class="wait-chip"></span>');
@@ -112,4 +124,15 @@ test('focus elsewhere is left alone', () => {
   const { chip } = cancelRow();
   keepCancelFocus('k', () => chip.remove());
   expect(document.activeElement).toBe(document.body);
+});
+
+test('a draw that moves focus somewhere else keeps it there', () => {
+  const { chip } = cancelRow();
+  const other = document.body.appendChild(document.createElement('button'));
+  chip.focus();
+  keepCancelFocus('k', () => {
+    chip.remove();
+    other.focus();
+  });
+  expect(document.activeElement).toBe(other);
 });
