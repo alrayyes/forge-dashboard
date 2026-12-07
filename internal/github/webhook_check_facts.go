@@ -14,7 +14,7 @@ import (
 //
 // The run and its attempt come from the check's page address, as they do for a
 // read of the same check. A check_run says nothing of what started the run, so
-// the fact's event stays empty.
+// the fact's event is empty here; see readRunStart.
 func readCheckFacts(body []byte) []dashboard.CheckFact {
 	var p struct {
 		CheckRun *struct {
@@ -57,6 +57,29 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 		Source: source, Name: run.Name, RunID: runID, Attempt: attempt, CheckID: checkID,
 		Status: status, Conclusion: dashboard.CheckConclusion(run.Conclusion),
 	}}
+}
+
+// readRunStart is what a workflow_run body says started its run: the event a
+// check_run of the same run leaves out. Nil unless the body names the
+// repository, the run and the event.
+func readRunStart(body []byte) *dashboard.RunStart {
+	var p struct {
+		WorkflowRun *struct {
+			ID    int64  `json:"id"`
+			Event string `json:"event"`
+		} `json:"workflow_run"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.WorkflowRun == nil || p.Repository.FullName == "" ||
+		p.WorkflowRun.ID <= 0 || p.WorkflowRun.Event == "" {
+		return nil
+	}
+
+	return &dashboard.RunStart{
+		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, RunID: p.WorkflowRun.ID, Event: p.WorkflowRun.Event,
+	}
 }
 
 // checkStatusOf maps GitHub's word for how far a check got.

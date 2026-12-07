@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -393,7 +394,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 
 					ReportedConclusion: reportedConclusion(j.Status),
 					ReportedStatus:     dashboard.UnknownWord(branchJobState(r, j), j.Status),
-				}, j), r.ID, runName(r), r.Number)
+				}, j), r.ID, branchWorkflow(r), r.Title, r.Number)
 				out = append(out, withRunFacts(job, r.Status, r.StartedAt, r.StoppedAt))
 			}
 
@@ -403,7 +404,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 			Name: runName(r), State: checkStateFromWorkflowStatus(r.Status), URL: r.HTMLURL,
 			ReportedConclusion: reportedConclusion(r.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(r.Status), r.Status),
-		}, r.ID, runName(r), r.Number)
+		}, r.ID, branchWorkflow(r), r.Title, r.Number)
 		out = append(out, withRunFacts(stand, r.Status, r.StartedAt, r.StoppedAt))
 	}
 
@@ -427,13 +428,15 @@ func branchJobState(r *branchRun, j *gitea.ActionWorkflowJob) dashboard.CheckSta
 // its workflow file without the ref and extension ("ci.yaml@refs/heads/main"
 // is "ci"), else the run's title.
 func runName(r *branchRun) string {
-	workflow, _, _ := strings.Cut(r.WorkflowID, "@")
-	workflow = strings.TrimSuffix(strings.TrimSuffix(workflow, ".yaml"), ".yml")
-	if workflow != "" {
-		return workflow
-	}
+	return cmp.Or(branchWorkflow(r), r.Title)
+}
 
-	return r.Title
+// branchWorkflow is the run's workflow file without the ref and extension, ""
+// when the run names no file.
+func branchWorkflow(r *branchRun) string {
+	workflow, _, _ := strings.Cut(r.WorkflowID, "@")
+
+	return strings.TrimSuffix(strings.TrimSuffix(workflow, ".yaml"), ".yml")
 }
 
 // jobExcerptKeys keys each listed job's log excerpt, by job id.

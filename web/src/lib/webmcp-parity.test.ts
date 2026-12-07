@@ -127,6 +127,7 @@ const PENDING_OPERATIONS = [
   'cancelQueuedAction',
   'getVersion',
   'getForgeApiStats',
+  'getWebhookFactStats',
   'refreshDashboard',
 ];
 const PENDING: Record<string, string> = Object.fromEntries(

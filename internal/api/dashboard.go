@@ -1221,13 +1221,18 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 			}
 		}
 
+		// Read before the headers go out too: a change made once the stream
+		// shows open must reach it as a subject event, not be folded into
+		// the first snapshot.
+		initial := deps.Service.Get()
+
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Connection", "keep-alive")
 		w.WriteHeader(http.StatusOK)
 		flusher.Flush()
 
-		streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, deps.Service.Get(), ch, func(snap dashboard.Snapshot) dashboardResponse {
+		streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, initial, ch, func(snap dashboard.Snapshot) dashboardResponse {
 			return buildDashboardResponse(r.Context(), deps, snap, view)
 		}, checkEvents, onSnapshot)
 	}
