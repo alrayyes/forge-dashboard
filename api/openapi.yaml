@@ -2900,7 +2900,8 @@ paths:
             Either the forge rejected the comment because of the pull
             request's current state, or Dependabot would refuse it:
             the connected GitHub credential is an App with no personal
-            access token saved, and Dependabot ignores App accounts. The
+            access token saved and no usable linked GitHub account, and
+            Dependabot ignores App accounts. The
             error text is the `message` of the `dependabot_unavailable` block
             on the action in the second case, and that case answers with
             `code` `dependabot_unavailable`. A third case: the pull request is on the

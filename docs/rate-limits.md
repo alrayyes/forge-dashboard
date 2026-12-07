@@ -116,10 +116,11 @@ A GitHub App installation has its own budget separate from your tokens and from
 other tools. The dashboard asks GitHub for an installation token for the
 installation you connect and uses it for reading and for most actions. With
 more than one installation each has its own budget; the health response shows
-the one with the least left. The exception is comments: every issue and
-pull request comment goes out with the personal token you saved, and spends
-that token's budget. Dependabot ignores `@dependabot` commands from an App,
-which is why the token is needed. An installation is still the
+the one with the least left. The exception is comments: with a personal token
+saved, every issue and pull request comment goes out with it and spends that
+token's budget. With none saved, `@dependabot` commands go out as your linked
+GitHub account and spend its budget, because Dependabot ignores commands from
+an App. An installation is still the
 better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
 Setup is in [GitHub App support](configuration.md#github-app-support).
