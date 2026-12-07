@@ -179,10 +179,10 @@ func parseJobLogKey(q url.Values, forge, fullName string, jobID int64, now time.
 	return &jobLogKey{forge: forge, fullName: fullName, jobID: jobID, attempt: attempt, finishedAt: finished}, ""
 }
 
-// resolveJobExcerptFor reads the excerpt of one failed job: the last lines of
-// its log, the shape a checks list shows. Only a forge whose client reads
-// excerpts on request serves it; a missing or empty log answers an empty
-// excerpt, not an error.
+// resolveJobExcerptFor reads the excerpt of one failed job: the lines of
+// its log around the failure, the shape a checks list shows. Only a forge
+// whose client reads excerpts on request serves it; a missing or empty log
+// answers an empty excerpt, not an error.
 func resolveJobExcerptFor(ctx context.Context, deps Deps, forge, fullName string, jobID int64) (dashboard.JobLog, *statusError) {
 	src, owner, name, serr := resolveJobSource(ctx, deps, forge, fullName, jobID)
 	if serr != nil {

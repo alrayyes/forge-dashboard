@@ -476,7 +476,7 @@ func TestExcerptCache_PastTheCapANewFailureIsStillRemembered(t *testing.T) {
 func TestExcerptReadWindow_IsTheGitHubTailSize(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, 16<<10, forgejo.ExcerptReadWindow)
+	assert.Equal(t, 64<<10, forgejo.ExcerptReadWindow)
 }
 
 func TestJobExcerpt_AFailedReadIsNotRetriedAtOnce(t *testing.T) {

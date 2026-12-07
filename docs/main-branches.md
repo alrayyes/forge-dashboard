@@ -59,9 +59,10 @@ until the next push. A failed row names its first failing jobs. The status pill
 is a button, as on the pull request pages: it opens the pipeline panel, a side
 panel that lists every job of the branch's newest pipeline with its state and
 how long it took, a link to each job, and for a failed job the step that broke
-and the tail of its log. On Forgejo the list reads no log: the tail of a failed
-job's log appears a moment after the panel opens, for the newest five failed
-jobs. The panel also links to the run on the forge, in a new tab; when the jobs
+and an excerpt of its log around the failure. On Forgejo the list reads no log:
+a failed job's excerpt appears a moment after the panel opens, for the newest
+five failed jobs. The panel also links to the run on the forge, in a new tab;
+when the jobs
 belong to several runs, [the same rule as a pull request's
 panel](pull-request-actions.md) picks one, except that a failed branch with no
 failed run among them keeps the link to its failure. Escape, the close button or
