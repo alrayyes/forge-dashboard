@@ -661,9 +661,10 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // built from (#5249): the main branch's commit, how far behind a pull request
 // is, the latest release, the repository itself, Dependabot alerts and branch
 // rules. workflow_run is there for a run held for approval, which has no check
-// run to report it.
+// run to report it. milestone reports a rename, a new due date or a close,
+// which no issue delivery does.
 var githubWebhookEvents = []string{
-	"pull_request", "issues", "issue_comment",
+	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
@@ -4422,6 +4423,7 @@ var errCursorStuck = errors.New("github: graphql: issues did not advance")
 // counterpart to Fetch's account-wide GraphQL query, for a webhook
 // delivery that already knows exactly which repo changed.
 func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	startedAt := time.Now().UTC()
 	var resp repoQueryResponse
 	if err := c.graphqlDo(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &resp); err != nil {
 		return nil, nil, err
@@ -4461,6 +4463,7 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		}
 		page = next.Repository.Issues.PageInfo
 	}
+	c.issueState.refreshed(startedAt, fullName, issues)
 
 	return prs, issues, nil
 }

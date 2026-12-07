@@ -97,7 +97,8 @@ func (s *issueState) previousIssues(fullName string) ([]dashboard.Issue, bool) {
 // an updatedAt at or after the next poll's own since and isn't silently
 // missed). fetchedNames are the repos the poll read and fetched their open
 // issues: those replace the old ones and move to pollStartedAt. Every other repo in tracked
-// keeps what it had, and anything not tracked any more is dropped.
+// keeps what it had, and anything not tracked any more is dropped. So does a
+// repo read on its own since the poll began: that read is the newer one.
 func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetched map[string][]dashboard.Issue, tracked []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -109,7 +110,8 @@ func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetc
 	times := make(map[string]time.Time, len(tracked))
 	issues := make(map[string][]dashboard.Issue, len(tracked))
 	for _, name := range tracked {
-		if wasFetched[name] {
+		at, known := s.fetchedAt[name]
+		if wasFetched[name] && (!known || !at.After(pollStartedAt)) {
 			// A repo whose reconciliation failed has no entry in fetched, so it
 			// is forgotten and the next poll reads it from scratch.
 			if list, ok := fetched[name]; ok {
@@ -119,13 +121,28 @@ func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetc
 
 			continue
 		}
-		if at, ok := s.fetchedAt[name]; ok {
+		if known {
 			times[name] = at
 			issues[name] = s.issuesByRepo[name]
 		}
 	}
 	s.fetchedAt = times
 	s.issuesByRepo = issues
+}
+
+// refreshed saves a read of every open issue of one repo, begun at startedAt.
+// An edit to a milestone changes no issue's updatedAt, so a since-filtered poll
+// never reports it: without this the next one would merge onto the old rows and
+// put them back. A repo no poll has read is left alone, or its time alone would
+// make the first poll ask only for what changed since.
+func (s *issueState) refreshed(startedAt time.Time, fullName string, issues []dashboard.Issue) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if at, ok := s.fetchedAt[fullName]; !ok || at.After(startedAt) {
+		return
+	}
+	s.fetchedAt[fullName] = startedAt
+	s.issuesByRepo[fullName] = issues
 }
 
 // mergeIssueDelta combines prev (fullName's last known full open-issue
