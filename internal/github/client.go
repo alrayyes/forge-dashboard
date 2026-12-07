@@ -154,6 +154,8 @@ type Client struct {
 	// requiredChecks backs the "required check hasn't reported yet" rule
 	// (#1311).
 	requiredChecks requiredChecks
+	// workflowNames holds the workflow names a run didn't say itself.
+	workflowNames workflowNames
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
@@ -2095,7 +2097,10 @@ type graphqlPullRequest struct {
 	// isn't a reliable behind/not-behind signal.
 	HeadRefOid  string `json:"headRefOid"`
 	BaseRefName string `json:"baseRefName"`
-	HeadRefName string `json:"headRefName"`
+	// BaseRef is the base branch as it is now, nil once it is deleted.
+	// baseRefOid is not asked: it is not documented to be the branch's tip.
+	BaseRef     *graphqlRef `json:"baseRef"`
+	HeadRefName string      `json:"headRefName"`
 	// Body feeds Renovate's rebase box (#1349) and, for every pull request, the
 	// tickets it mentions (MentionsIssues) and references (RefsIssues). It is never sent on as it is.
 	Body              string                   `json:"body"`
@@ -2338,6 +2343,7 @@ query($cursor: String, $since: DateTime) {
             mergeStateStatus
             headRefOid
             baseRefName
+            baseRef { target { oid } }
             headRefName
             body
             isCrossRepository
@@ -2481,6 +2487,7 @@ const appRepoFieldsTemplate = `
         mergeStateStatus
         headRefOid
         baseRefName
+        baseRef { target { oid } }
         headRefName
         body
         isCrossRepository
@@ -3782,6 +3789,22 @@ func lastCommentAt(p graphqlPullRequest) *time.Time {
 	return &newest
 }
 
+// graphqlRef is a branch and the commit it points at.
+type graphqlRef struct {
+	Target struct {
+		Oid string `json:"oid"`
+	} `json:"target"`
+}
+
+// tip is the commit r points at, empty when there is no branch.
+func (r *graphqlRef) tip() string {
+	if r == nil {
+		return ""
+	}
+
+	return r.Target.Oid
+}
+
 func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest {
 	comments, unresolved := reviewThreadCounts(p)
 	ci := ciFromRollup(p.Commits.Nodes)
@@ -3821,6 +3844,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Behind:                   p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,
 		BaseBranch:               p.BaseRefName,
+		BaseSHA:                  p.BaseRef.tip(),
 		HeadBranch:               p.HeadRefName,
 		CrossRepository:          p.IsCrossRepository,
 
@@ -4143,6 +4167,7 @@ const pullRequestFields = `        number
         mergeStateStatus
         headRefOid
         baseRefName
+        baseRef { target { oid } }
         headRefName
         body
         isCrossRepository
@@ -4981,6 +5006,7 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	for _, n := range missing {
 		checks = append(checks, dashboard.Check{Name: n, State: dashboard.CheckQueued, Required: new(true), NotReported: true})
 	}
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, nil
 }
@@ -4998,6 +5024,7 @@ const branchCheckCommits = 10
 // base-branch notion, so the field stays unknown.
 func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string) ([]dashboard.Check, error) {
 	_, checks, err := c.defaultBranchChecks(ctx, owner, name)
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, err
 }
@@ -5111,9 +5138,11 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 			if id == 0 || !seenHeld[id] {
 				seenHeld[id] = true
 				held = append(held, dashboard.Check{
-					Name:  r.GetName(),
-					State: dashboard.CheckAwaitingApproval,
-					URL:   r.GetHTMLURL(),
+					Name:       r.GetName(),
+					State:      dashboard.CheckAwaitingApproval,
+					URL:        r.GetHTMLURL(),
+					Workflow:   nameInRun(r),
+					WorkflowID: id,
 				})
 			}
 
@@ -5125,6 +5154,8 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 				State:              dashboard.CheckFailure,
 				ReportedConclusion: "startup_failure",
 				URL:                r.GetHTMLURL(),
+				Workflow:           nameInRun(r),
+				WorkflowID:         id,
 			})
 		}
 	}

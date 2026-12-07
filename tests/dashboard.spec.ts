@@ -74,7 +74,7 @@ test.describe('dashboard page', () => {
     tag: '@smoke',
   }, async ({ page }) => {
     await landOnPullRequests(page);
-    await expect(page.locator('h1')).toHaveText('Forge Board');
+    await expect(page.locator('h1')).toHaveText('Pull requests');
     await expect(page.locator('#result-count')).toHaveText(/\d/);
     // Issues have their own page (#827).
     await expect(page.locator('.board')).toHaveCount(1);
@@ -98,7 +98,7 @@ test.describe('dashboard page', () => {
     const streamResponse = await page.request.get('/api/v1/dashboard/stream');
     expect(streamResponse.status()).toBe(404);
 
-    await expect(page.locator('h1')).toHaveText('Forge Board');
+    await expect(page.locator('h1')).toHaveText('Pull requests');
     await expect(page.locator('#error-banner')).toHaveCount(0);
   });
 

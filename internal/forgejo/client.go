@@ -1406,6 +1406,7 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		Behind:                  isBehind(p),
 		HeadSHA:                 sha,
 		BaseBranch:              branchRef(p.Base),
+		BaseSHA:                 branchTip(p.Base),
 		HeadBranch:              branchRef(p.Head),
 		RenovateRebaseRequested: dashboard.RebaseCheckboxOf(p.Body) == dashboard.RebaseCheckboxTicked,
 		CrossRepository:         p.Head != nil && p.Base != nil && p.Head.RepoID != p.Base.RepoID,
@@ -2250,7 +2251,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
-		}, j), run.ID, workflowName(run), run.RunNumber)
+		}, j), run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 		checks = append(checks, withRunFacts(check, run.Status, run.StartedAt, run.CompletedAt))
 		probes = append(probes, workflowContext(run, j.Name))
 		excerptKeys[j.ID] = newExcerptKey(owner, name, j)
@@ -2372,7 +2373,7 @@ func queuedRunCheck(run *gitea.ActionWorkflowRun, jobs []*gitea.ActionWorkflowJo
 		return dashboard.Check{}, false
 	}
 
-	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowName(run), run.RunNumber)
+	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 
 	return withRunFacts(stand, run.Status, run.StartedAt, run.CompletedAt), true
 }
@@ -2868,6 +2869,16 @@ func branchRef(b *gitea.PRBranchInfo) string {
 	}
 
 	return b.Ref
+}
+
+// branchTip is the commit a pull request branch points at now, empty when the
+// forge sent none.
+func branchTip(b *gitea.PRBranchInfo) string {
+	if b == nil {
+		return ""
+	}
+
+	return b.Sha
 }
 
 // withoutShadowedPushRuns drops the push runs when a pull request run is there

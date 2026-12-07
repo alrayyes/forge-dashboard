@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -93,4 +95,64 @@ func TestDashboardStream_ADraftFlippingToReadyAndBackFollowsTheConnectionsFilter
 	src.ready.Store(false)
 	deliver()
 	assert.True(t, nextSubject(), "and leaves again as removed when it is back to draft")
+}
+
+// flushHook runs hook before the first flush, which is the one that sends a
+// stream's headers.
+type flushHook struct {
+	http.ResponseWriter
+	once sync.Once
+	hook func()
+}
+
+func (f *flushHook) Flush() {
+	f.once.Do(f.hook)
+	f.ResponseWriter.(http.Flusher).Flush()
+}
+
+// A client may act as soon as it sees the stream open, so the snapshot the
+// stream starts from has to be read by then. A change that lands after it is
+// owed a subject event, not folded silently into the first snapshot.
+func TestDashboardStream_AChangeAfterTheStreamOpensArrivesAsASubject(t *testing.T) {
+	t.Parallel()
+
+	src := &flippingSource{calls: &atomic.Int64{}, ready: &atomic.Bool{}}
+	var service *dashboard.Service
+	wrap := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/dashboard/stream" {
+				w = &flushHook{ResponseWriter: w, hook: func() {
+					src.ready.Store(true)
+					service.RefreshNow(context.Background())
+				}}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	srvURL, sessionCookie, service := newTestServerWrapped(t, src,
+		func(_ time.Duration, f func()) func() bool { return time.AfterFunc(time.Millisecond, f).Stop },
+		&api.Drain{}, wrap)
+	service.WaitFirstRefresh(t.Context(), pollBudget)
+
+	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)
+	require.NoError(t, err)
+	req.AddCookie(sessionCookie)
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	events := make(chan namedEvent, 16)
+	go streamNamedEvents(bufio.NewReader(resp.Body), events)
+
+	deadline := time.After(pollBudget)
+	for {
+		select {
+		case ev, ok := <-events:
+			require.True(t, ok, "stream closed")
+			if ev.name == "subject" {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no subject event")
+		}
+	}
 }
