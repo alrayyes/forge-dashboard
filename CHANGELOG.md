@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.19.0](https://github.com/alrayyes/forge-dashboard/compare/v14.18.0...v14.19.0) (2026-12-07)
+
+
+### Features
+
+* compare the label sets of pull requests and issues ([#6072](https://github.com/alrayyes/forge-dashboard/issues/6072)) ([5a04748](https://github.com/alrayyes/forge-dashboard/commit/5a04748e0a17cd0f56db2facada619ef1ddf69a3))
+
 ## [14.18.0](https://github.com/alrayyes/forge-dashboard/compare/v14.17.0...v14.18.0) (2026-12-07)
 
 
