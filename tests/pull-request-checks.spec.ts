@@ -1659,6 +1659,7 @@ test.describe('the held rerun: release, expiry and shared state (#1941)', () => 
       dialog.getByRole('button', { name: 'Rerun queued' }),
     ).toBeDisabled();
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 
     await page.clock.fastForward(10 * 60 * 1000 + 1000);
 

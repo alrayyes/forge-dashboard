@@ -641,6 +641,33 @@ test('the popover reopens when the dialog it opened closes and focus returns to 
   expect(tipOf(pill)).not.toBeNull();
 });
 
+// The browser sends pointerleave for a pill a modal has covered a frame or so
+// late, and a quick Escape lands first (#6121). The pointerenter is dispatched
+// by hand so that no leave ever follows, which holds that moment still.
+test('Escape closes the dialog a hovered pill opened, before the pointer is seen to leave', async () => {
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = '<button>Close</button>';
+  document.body.appendChild(dialog);
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: failing(), onopen: () => dialog.showModal() });
+  const pill = host.firstElementChild as HTMLButtonElement;
+  // The popover's listeners arrive with an effect, so enter until it opens.
+  await expect
+    .poll(() => {
+      pill.dispatchEvent(
+        new PointerEvent('pointerenter', { pointerType: 'mouse' }),
+      );
+      return tipOf(pill);
+    })
+    .not.toBeNull();
+
+  pill.click();
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});
+
 // A tab bar fixed along the bottom of a phone is not room for the popover.
 const nearBottom = (fromBottom: number) => {
   const host = document.createElement('div');
