@@ -154,6 +154,8 @@ type Client struct {
 	// requiredChecks backs the "required check hasn't reported yet" rule
 	// (#1311).
 	requiredChecks requiredChecks
+	// workflowNames holds the workflow names a run didn't say itself.
+	workflowNames workflowNames
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
@@ -5050,6 +5052,7 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	for _, n := range missing {
 		checks = append(checks, dashboard.Check{Name: n, State: dashboard.CheckQueued, Required: new(true), NotReported: true})
 	}
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, nil
 }
@@ -5067,6 +5070,7 @@ const branchCheckCommits = 10
 // base-branch notion, so the field stays unknown.
 func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string) ([]dashboard.Check, error) {
 	_, checks, err := c.defaultBranchChecks(ctx, owner, name)
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, err
 }
@@ -5180,9 +5184,11 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 			if id == 0 || !seenHeld[id] {
 				seenHeld[id] = true
 				held = append(held, dashboard.Check{
-					Name:  r.GetName(),
-					State: dashboard.CheckAwaitingApproval,
-					URL:   r.GetHTMLURL(),
+					Name:       r.GetName(),
+					State:      dashboard.CheckAwaitingApproval,
+					URL:        r.GetHTMLURL(),
+					Workflow:   nameInRun(r),
+					WorkflowID: id,
 				})
 			}
 
@@ -5194,6 +5200,8 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 				State:              dashboard.CheckFailure,
 				ReportedConclusion: "startup_failure",
 				URL:                r.GetHTMLURL(),
+				Workflow:           nameInRun(r),
+				WorkflowID:         id,
 			})
 		}
 	}

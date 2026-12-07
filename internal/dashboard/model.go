@@ -195,6 +195,11 @@ type Check struct {
 	// address), which tells two runs of one workflow apart. 0 and omitted when
 	// the forge didn't say.
 	RunNumber int64 `json:"runNumber,omitempty"`
+	// Workflow is the workflow the check belongs to: GitHub's name for it,
+	// Forgejo's file without the extension. Unlike RunName it is never a run's
+	// own title. Empty and omitted for a check with no workflow, or when the
+	// forge didn't say.
+	Workflow string `json:"workflow,omitempty"`
 	// Required reports whether the base branch's protection makes this
 	// check block the merge. A pointer so "unknown" (nil, omitted from
 	// the JSON) stays distinct from "advisory" (false): a token that
