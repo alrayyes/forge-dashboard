@@ -2093,7 +2093,10 @@ type graphqlPullRequest struct {
 	// isn't a reliable behind/not-behind signal.
 	HeadRefOid  string `json:"headRefOid"`
 	BaseRefName string `json:"baseRefName"`
-	HeadRefName string `json:"headRefName"`
+	// BaseRef is the base branch as it is now, nil once it is deleted.
+	// baseRefOid is not asked: it is not documented to be the branch's tip.
+	BaseRef     *graphqlRef `json:"baseRef"`
+	HeadRefName string      `json:"headRefName"`
 	// Body feeds Renovate's rebase box (#1349) and, for every pull request, the
 	// tickets it mentions (MentionsIssues) and references (RefsIssues). It is never sent on as it is.
 	Body              string                   `json:"body"`
@@ -2336,6 +2339,7 @@ query($cursor: String, $since: DateTime) {
             mergeStateStatus
             headRefOid
             baseRefName
+            baseRef { target { oid } }
             headRefName
             body
             isCrossRepository
@@ -2479,6 +2483,7 @@ const appRepoFieldsTemplate = `
         mergeStateStatus
         headRefOid
         baseRefName
+        baseRef { target { oid } }
         headRefName
         body
         isCrossRepository
@@ -3780,6 +3785,22 @@ func lastCommentAt(p graphqlPullRequest) *time.Time {
 	return &newest
 }
 
+// graphqlRef is a branch and the commit it points at.
+type graphqlRef struct {
+	Target struct {
+		Oid string `json:"oid"`
+	} `json:"target"`
+}
+
+// tip is the commit r points at, empty when there is no branch.
+func (r *graphqlRef) tip() string {
+	if r == nil {
+		return ""
+	}
+
+	return r.Target.Oid
+}
+
 func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest {
 	comments, unresolved := reviewThreadCounts(p)
 	ci := ciFromRollup(p.Commits.Nodes)
@@ -3819,6 +3840,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Behind:                   p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,
 		BaseBranch:               p.BaseRefName,
+		BaseSHA:                  p.BaseRef.tip(),
 		HeadBranch:               p.HeadRefName,
 		CrossRepository:          p.IsCrossRepository,
 
@@ -4141,6 +4163,7 @@ const pullRequestFields = `        number
         mergeStateStatus
         headRefOid
         baseRefName
+        baseRef { target { oid } }
         headRefName
         body
         isCrossRepository
