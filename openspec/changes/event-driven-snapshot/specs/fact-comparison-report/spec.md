@@ -1,0 +1,62 @@
+# Spec Delta
+
+## Purpose
+
+How the owner reads what the comparisons of webhook facts with later reads have
+found, to decide what to show from deliveries.
+
+## ADDED Requirements
+
+### Requirement: The comparisons are reported per forge and kind
+
+The signed-in owner SHALL be able to read, over HTTP and through an MCP tool
+that returns the same body, how many comparisons of each forge's facts of each
+kind agreed and how many differed, and how often each field differed. The
+counts SHALL be those since the server started, and the report SHALL say when
+that was. A settings save SHALL NOT clear them.
+
+#### Scenario: Agreed and differed
+
+- **WHEN** reads have agreed with some of a kind's facts and differed from
+  others
+- **THEN** the kind reports both numbers and each field that differed
+
+#### Scenario: Settings saved
+
+- **WHEN** the owner saves settings after comparisons were made
+- **THEN** they are still reported
+
+### Requirement: Each comparison is counted as its own tier counts it
+
+A comment compared with an
+issue SHALL be counted apart from one compared with a pull request. A check
+fact SHALL be counted as agreeing once however many reads meet it, and only a
+difference in the same run attempt SHALL count as differing. A subset kept only
+to decide trust SHALL NOT be reported as a kind of its own. The report SHALL
+NOT change what is trusted.
+
+#### Scenario: Comment on an issue
+
+- **WHEN** a read agrees with a comment on an issue
+- **THEN** it is counted as an issue comment, not as a pull request's
+
+### Requirement: A kind never compared is absent
+
+A forge and kind with no comparison SHALL be left out of the report. It SHALL
+NOT be listed as agreeing.
+
+#### Scenario: Nothing compared yet
+
+- **WHEN** the server has compared nothing
+- **THEN** the report lists no kind
+
+### Requirement: Only the owner reads it, from memory
+
+The report SHALL be refused without a session or API token. An instance has one
+user, so every comparison is that user's own. Answering SHALL read memory only:
+it SHALL NOT call a forge, nor start a refresh.
+
+#### Scenario: Signed out
+
+- **WHEN** a request carries no session or token
+- **THEN** it is refused

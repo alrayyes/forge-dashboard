@@ -138,6 +138,12 @@ differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery. A
 restart starts the count again. Forgejo deliveries are not read this way yet.
 
+`GET /api/v1/stats/webhook-facts`, and the `get_webhook_fact_stats` MCP tool,
+report these comparisons and the ones for other kinds of delivery: for each
+forge and kind, how many agreed, how many differed and which fields differed,
+since the server started. A kind never compared has no row. Saving settings
+starts the trust counts again but keeps this report.
+
 The row's CI pill keeps its word, count and fill while the flag is set, draws a
 dashed track and a small refresh mark, and adds "The checks are being read
 again." to its accessible name. The page reads the flag in one place,
