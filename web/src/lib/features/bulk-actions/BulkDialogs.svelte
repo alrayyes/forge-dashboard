@@ -1,8 +1,23 @@
 <script lang="ts">
   // The confirm dialogs behind the bulk buttons, each with the status line it
-  // speaks through. The page finds every part by id, fills the lists and opens
-  // the dialog itself.
+  // speaks through. Update all draws and wires its own. The page finds the
+  // other two by id, fills their lists and opens them itself.
+  import UpdateAllDialog, { type UpdateAllRow } from "./UpdateAllDialog.svelte";
+
   let { view }: { view: "pulls" | "issues" | "releases" | "bots" } = $props();
+
+  let updateAll = $state<{ open: UpdateAllDialog<UpdateAllRow>["open"] }>();
+
+  // Nothing opens on a page that draws no Update all.
+  export function openUpdateAll<Row extends UpdateAllRow>(
+    rows: readonly Row[],
+    onconfirm: (shown: Row[], unticked: Row[]) => void,
+  ) {
+    updateAll?.open(
+      rows,
+      onconfirm as (shown: UpdateAllRow[], unticked: UpdateAllRow[]) => void,
+    );
+  }
 </script>
 
 {#if view === "bots"}
@@ -31,19 +46,7 @@
   </dialog>
 {:else if view === "pulls"}
   <span class="sr-only" id="update-all-status" role="status"></span>
-  <dialog
-    id="update-all-dialog"
-    class="update-all-dialog"
-    aria-labelledby="update-all-title"
-  >
-    <h2 id="update-all-title">Update pull requests?</h2>
-    <ul class="update-all-list" id="update-all-list"></ul>
-    <div class="update-all-actions">
-      <button type="button" id="update-all-cancel">Close</button>
-      <button type="button" id="update-all-confirm">Update</button>
-    </div>
-    <p class="update-all-hint">Esc closes this.</p>
-  </dialog>
+  <UpdateAllDialog bind:this={updateAll} />
 {/if}
 
 {#if view === "bots" || view === "pulls"}
