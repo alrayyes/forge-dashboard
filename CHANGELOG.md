@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.20.0](https://github.com/alrayyes/forge-dashboard/compare/v14.19.5...v14.20.0) (2026-12-07)
+
+
+### Features
+
+* **dashboard:** compare pushes with pr bases ([#6232](https://github.com/alrayyes/forge-dashboard/issues/6232)) ([9a77144](https://github.com/alrayyes/forge-dashboard/commit/9a7714460b70cf1610203928cb887342be5024ea))
+
+
+### Bug Fixes
+
+* **web:** give each page one h1 and a main landmark ([#6240](https://github.com/alrayyes/forge-dashboard/issues/6240)) ([a9f6f12](https://github.com/alrayyes/forge-dashboard/commit/a9f6f1233289c623996397a1da526771e76cd7e8))
+
 ## [14.19.5](https://github.com/alrayyes/forge-dashboard/compare/v14.19.4...v14.19.5) (2026-12-07)
 
 
