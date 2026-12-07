@@ -35,11 +35,9 @@ func (c *Client) JobLog(ctx context.Context, owner, name string, id int64) (dash
 	return c.jobLog(ctx, owner, name, id, jobLogReadWindow, false)
 }
 
-// excerptReadWindow is how much of a log's end an excerpt read keeps: the
-// excerpt is 20 lines or 2 KB, so a small window holds it with room for the
-// colour codes, and five reads at once stay light. It is the tail the GitHub
-// client keeps for the same excerpt.
-const excerptReadWindow = 16 << 10
+// excerptReadWindow is how much of a log's end an excerpt read keeps, the same
+// as the GitHub client's, and small enough that five reads at once stay light.
+const excerptReadWindow = dashboard.ExcerptReadWindow
 
 // jobLog is JobLog with the size of the window kept from the end of the log.
 // missingIsOrdinary logs a 404 as a request made, not as an error: an excerpt

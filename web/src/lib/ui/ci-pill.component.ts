@@ -1,7 +1,8 @@
+import axe from 'axe-core';
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import CheckGlyphs from './CheckGlyphs.svelte';
 import CiPill from './CiPill.svelte';
@@ -640,6 +641,33 @@ test('the popover reopens when the dialog it opened closes and focus returns to 
   expect(tipOf(pill)).not.toBeNull();
 });
 
+// The browser sends pointerleave for a pill a modal has covered a frame or so
+// late, and a quick Escape lands first (#6121). The pointerenter is dispatched
+// by hand so that no leave ever follows, which holds that moment still.
+test('Escape closes the dialog a hovered pill opened, before the pointer is seen to leave', async () => {
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = '<button>Close</button>';
+  document.body.appendChild(dialog);
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: failing(), onopen: () => dialog.showModal() });
+  const pill = host.firstElementChild as HTMLButtonElement;
+  // The popover's listeners arrive with an effect, so enter until it opens.
+  await expect
+    .poll(() => {
+      pill.dispatchEvent(
+        new PointerEvent('pointerenter', { pointerType: 'mouse' }),
+      );
+      return tipOf(pill);
+    })
+    .not.toBeNull();
+
+  pill.click();
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+});
+
 // A tab bar fixed along the bottom of a phone is not room for the popover.
 const nearBottom = (fromBottom: number) => {
   const host = document.createElement('div');
@@ -726,4 +754,209 @@ test('a bottom bar that is not fixed takes no room', async () => {
   await userEvent.hover(pill);
 
   expect(one(pill, '.ci-tip').hasAttribute('data-above')).toBe(false);
+});
+
+// The popover's rows wear the pipeline dialog's state colours (#6099). Each
+// kind is compared with the dialog's status badge for the same state, so a
+// colour changed in one place and not the other turns this red.
+const DIALOG_STATE: Record<string, string> = {
+  failed: 'failure',
+  running: 'running',
+  waiting: 'queued',
+  held: 'awaiting_approval',
+  unknown: 'unknown',
+  cancelled: 'cancelled',
+  passed: 'success',
+  skipped: 'skipped',
+};
+
+test.each(Object.entries(DIALOG_STATE))(
+  'the %s row is drawn in the pipeline dialog colour for %s',
+  async (kind, state) => {
+    const counts = {
+      passed: 10,
+      running: 1,
+      waiting: 1,
+      failed: 1,
+      skipped: 1,
+      unknown: 1,
+      cancelled: 1,
+      held: 1,
+    };
+    const pill = drawButton(
+      ciPillModel({
+        cls: 'failure',
+        glyph: 'failure',
+        word: 'Failed',
+        reportsQueued: true,
+        counts,
+      }),
+    );
+    const badge = document.createElement('span');
+    badge.className = `pipeline-check-status ${state}`;
+    document.body.appendChild(badge);
+
+    await userEvent.hover(pill);
+
+    const row = one(pill, `.ci-tip-row[data-kind="${kind}"]`);
+    const want = getComputedStyle(badge).color;
+    expect(getComputedStyle(row).color).toBe(want);
+    // The glyph strokes in currentColor, so it follows the row.
+    expect(getComputedStyle(one(row, 'svg')).stroke).toBe(want);
+  },
+);
+
+const allRows = () =>
+  drawButton(
+    ciPillModel({
+      cls: 'failure',
+      glyph: 'failure',
+      word: 'Failed',
+      reportsQueued: true,
+      counts: {
+        passed: 10,
+        running: 1,
+        waiting: 1,
+        failed: 1,
+        skipped: 1,
+        unknown: 1,
+        cancelled: 1,
+        held: 1,
+      },
+    }),
+  );
+
+// The open popover under axe, in both themes: colour-contrast included, which
+// axe only checks when the rule really applies to the row.
+test.each(['light', 'dark'])(
+  'the open popover has no axe violations in the %s theme',
+  async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      const pill = allRows();
+      await userEvent.hover(pill);
+      const tip = one(pill, '.ci-tip');
+      expect(tip.querySelectorAll('.ci-tip-row')).toHaveLength(8);
+
+      // The popover is aria-hidden, which axe skips; scan a copy without it.
+      tip.removeAttribute('aria-hidden');
+      const result = await axe.run(tip, {
+        runOnly: ['color-contrast'],
+      });
+
+      expect(result.violations).toEqual([]);
+      expect(result.passes.length + result.incomplete.length).toBeGreaterThan(
+        0,
+      );
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
+test('the rows keep their glyph and word under forced colours', async () => {
+  const pill = allRows();
+  await userEvent.hover(pill);
+  const rows = [...pill.querySelectorAll('.ci-tip-row')];
+  const colours = () => rows.map((r) => getComputedStyle(r).color);
+  const stateColours = colours();
+
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+    // The state colours give way to system ones, so the rows no longer wear them.
+    for (const [i, c] of colours().entries()) {
+      expect(c).not.toBe(stateColours[i]);
+    }
+    // Glyph and word still tell the rows apart.
+    const seen = rows.map((r) => [
+      r.querySelector('svg')?.getAttribute('data-glyph'),
+      r.textContent?.trim().replace(/^\d+ checks? /, ''),
+    ]);
+    expect(new Set(seen.map((x) => x.join())).size).toBe(rows.length);
+    expect(seen.every(([g, w]) => g && w)).toBe(true);
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
+});
+
+// The ink on the fill is clipped by a percentage of its own box, so that box
+// must be the track's, or the ink changes away from the fill's edge (#6131).
+test.each([1, 11, 22, 33, 43])(
+  'the ink changes where the fill ends, with %i of 44 checks done',
+  (done) => {
+    const pill = draw({
+      model: ciPillModel({
+        cls: 'pending',
+        glyph: 'running',
+        word: 'Running',
+        counts: { passed: done, running: 1, waiting: 43 - done, failed: 0 },
+      }),
+    });
+    const over = one(pill, '.ci-label-over');
+    const box = over.getBoundingClientRect();
+    // inset(0px calc(100% - 25%) 0px 0px): the share of the box left showing.
+    const share =
+      Number.parseFloat(pill.style.getPropertyValue('--fill')) / 100;
+    const clipEdge = box.left + box.width * share;
+    const fillEdge = one(pill, '.ci-fill').getBoundingClientRect().right;
+
+    expect(getComputedStyle(over).clipPath).toContain('inset(');
+    expect(Math.abs(clipEdge - fillEdge)).toBeLessThan(0.5);
+  },
+);
+
+test('the ink still changes where the fill ends at 200% text', () => {
+  document.documentElement.style.fontSize = '200%';
+  try {
+    const pill = draw({ model: running(20) });
+    const track = one(pill, '.ci-track') as HTMLElement;
+    const over = one(pill, '.ci-label-over').getBoundingClientRect();
+
+    expect(over.width).toBeCloseTo(track.clientWidth, 0);
+    expect(over.left).toBeCloseTo(
+      track.getBoundingClientRect().left + track.clientLeft,
+      0,
+    );
+  } finally {
+    document.documentElement.style.fontSize = '';
+  }
+});
+
+// A linked pull request's capsule is only as wide as its words.
+test('a pill inside a linked pull request does not widen', () => {
+  const host = document.createElement('div');
+  host.className = 'linked-pr with-ci';
+  document.body.appendChild(host);
+  parts.drawCi(host, { model: running() });
+  const track = one(host, '.ci-track');
+  const label = one(host, '.ci-label');
+  const content = [...label.children].reduce(
+    (sum, child) => sum + child.getBoundingClientRect().width,
+    0,
+  );
+
+  // The glyph and the word, one 6px gap and 4px of padding each side.
+  expect(track.clientWidth).toBeCloseTo(content + 14, -0.5);
+});
+
+// Forced colours draws a Canvas plate behind text, which would hide the
+// HighlightText word on the Highlight fill.
+test('the ink on the fill gets no backplate under forced colours', async () => {
+  const pill = draw({ model: running(30) });
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    const over = one(pill, '.ci-label-over');
+    expect(getComputedStyle(over).forcedColorAdjust).toBe('none');
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
 });

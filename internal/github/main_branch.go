@@ -204,6 +204,13 @@ func unknownIsNotAPass(status dashboard.MainBranchStatus, counts dashboard.Check
 	return status
 }
 
+// leftToRun reports whether anything is still running or waiting. A failure
+// outranks a running check in the status, so the counts are asked too, and a run
+// with no check yet is in neither.
+func leftToRun(row dashboard.MainBranch, target graphqlCommit) bool {
+	return row.Status == dashboard.MainBranchRunning || row.Checks.Running+row.Checks.Waiting > 0 || runWithoutCheck(target)
+}
+
 // mainBranchFrom maps a repo's defaultBranchRef onto its default-branch row.
 // ref is nil for a repo with no commit yet.
 func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *graphqlBranchRef) dashboard.MainBranch {
@@ -262,7 +269,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 	if url := branchRunURL(checks, row.Status); url != "" {
 		row.RunURL = url
 	}
-	if row.Status != dashboard.MainBranchRunning {
+	if !leftToRun(row, target) {
 		row.FinishedAt, row.DurationSeconds = branchTimes(checks)
 	}
 

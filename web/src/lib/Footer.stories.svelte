@@ -1,5 +1,6 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { page } from "$app/state";
+  import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, waitFor } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
@@ -12,13 +13,13 @@
     component: Footer,
   });
 
-  const page = (pathname: string) => ({
-    sveltekit_experimental: {
-      state: {
-        page: { url: new URL(pathname, "https://dashboard.example.test") },
-      },
-    },
-  });
+  // Opens the story at `pathname`, then runs its fetch mock.
+  const on =
+    <T,>(pathname: string, mock: () => T) =>
+    () => {
+      page.url = new URL(pathname, "https://dashboard.example.test");
+      return mock();
+    };
 
   const links = (el: HTMLElement) => [...el.querySelectorAll("footer a")];
   const names = (el: HTMLElement) => links(el).map((a) => a.textContent);
@@ -54,9 +55,9 @@
 <!-- A released build: the version links to the changelog. -->
 <Story
   name="Released version"
-  parameters={page("/")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }])}
+  beforeEach={on("/", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await released(canvasElement);
     // Same items, same order, on every page (#1679); none current here.
@@ -81,9 +82,9 @@
 <!-- A dev build: a plain label, no link. -->
 <Story
   name="Dev build"
-  parameters={page("/")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "dev" } }])}
+  beforeEach={on("/", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "dev" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await waitFor(() =>
       expect(
@@ -106,9 +107,9 @@
      link is the one marked current. -->
 <Story
   name="Dev build on the disclaimer page"
-  parameters={page("/disclaimer.html")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "dev" } }])}
+  beforeEach={on("/disclaimer.html", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "dev" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await waitFor(() =>
       expect(
@@ -132,23 +133,25 @@
 <!-- The version has not answered: nothing is shown for it. -->
 <Story
   name="Version unresolved"
-  parameters={page("/")}
-  beforeEach={() => mockFetch([{ match: /\/api\/version/, hang: true }])}
+  beforeEach={on("/", () =>
+    mockFetch([{ match: /\/api\/version/, hang: true }]),
+  )}
 />
 
 <!-- The version request failed: still nothing, no error. -->
 <Story
   name="Version request fails"
-  parameters={page("/")}
-  beforeEach={() => mockFetch([{ match: /\/api\/version/, status: 500 }])}
+  beforeEach={on("/", () =>
+    mockFetch([{ match: /\/api\/version/, status: 500 }]),
+  )}
 />
 
 <!-- On the privacy page its link keeps its place and is marked current. -->
 <Story
   name="Privacy page current"
-  parameters={page("/privacy")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }])}
+  beforeEach={on("/privacy", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await released(canvasElement);
     const marked = current(canvasElement);
@@ -164,9 +167,9 @@
 <!-- The version link is the current one on the changelog page. -->
 <Story
   name="Changelog page current"
-  parameters={page("/changelog.html")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }])}
+  beforeEach={on("/changelog.html", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await released(canvasElement);
     await expect(current(canvasElement).map((a) => a.textContent)).toEqual([
@@ -182,9 +185,9 @@
      current. -->
 <Story
   name="Accessible in both themes"
-  parameters={page("/disclaimer.html")}
-  beforeEach={() =>
-    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }])}
+  beforeEach={on("/disclaimer.html", () =>
+    mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }]),
+  )}
   play={async ({ canvasElement }) => {
     await released(canvasElement);
     await expectNoViolations(canvasElement, "light");

@@ -1,5 +1,46 @@
 # Changelog
 
+## [14.19.3](https://github.com/alrayyes/forge-dashboard/compare/v14.19.2...v14.19.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* keep stored Renovate logins when a save omits them ([#6223](https://github.com/alrayyes/forge-dashboard/issues/6223)) ([4e225bc](https://github.com/alrayyes/forge-dashboard/commit/4e225bcd02e4040247b8024e3a30abf21ccfbf98)), closes [#6204](https://github.com/alrayyes/forge-dashboard/issues/6204)
+
+## [14.19.2](https://github.com/alrayyes/forge-dashboard/compare/v14.19.1...v14.19.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **api:** cut the failed check excerpt at the error ([#6193](https://github.com/alrayyes/forge-dashboard/issues/6193)) ([2f36676](https://github.com/alrayyes/forge-dashboard/commit/2f366760344f5521fbbf56143433fc07c311eb45)), closes [#6159](https://github.com/alrayyes/forge-dashboard/issues/6159)
+
+## [14.19.1](https://github.com/alrayyes/forge-dashboard/compare/v14.19.0...v14.19.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** change the CI pill's ink where its fill ends ([#6154](https://github.com/alrayyes/forge-dashboard/issues/6154)) ([a6b3778](https://github.com/alrayyes/forge-dashboard/commit/a6b37783526bb8108765c99849014cf84bee51c9))
+* **web:** let Escape close the pipeline dialog right after a CI pill click ([#6152](https://github.com/alrayyes/forge-dashboard/issues/6152)) ([0010edb](https://github.com/alrayyes/forge-dashboard/commit/0010edb359f1cfafc0176e869eda64a2c4115f2b))
+
+## [14.19.0](https://github.com/alrayyes/forge-dashboard/compare/v14.18.0...v14.19.0) (2026-12-07)
+
+
+### Features
+
+* compare the label sets of pull requests and issues ([#6072](https://github.com/alrayyes/forge-dashboard/issues/6072)) ([5a04748](https://github.com/alrayyes/forge-dashboard/commit/5a04748e0a17cd0f56db2facada619ef1ddf69a3))
+
+## [14.18.0](https://github.com/alrayyes/forge-dashboard/compare/v14.17.0...v14.18.0) (2026-12-07)
+
+
+### Features
+
+* **web:** colour the CI pill popover rows by state ([#6104](https://github.com/alrayyes/forge-dashboard/issues/6104)) ([c06eb44](https://github.com/alrayyes/forge-dashboard/commit/c06eb44b091d6f6a1bb103a9529923f3141ea0c8))
+
+
+### Bug Fixes
+
+* **deps:** bump the go-dependencies group with 2 updates ([#6117](https://github.com/alrayyes/forge-dashboard/issues/6117)) ([c045b5e](https://github.com/alrayyes/forge-dashboard/commit/c045b5ec2a90fd06d12d94268b4f7807a86f3351))
+
 ## [14.17.0](https://github.com/alrayyes/forge-dashboard/compare/v14.16.1...v14.17.0) (2026-12-06)
 
 

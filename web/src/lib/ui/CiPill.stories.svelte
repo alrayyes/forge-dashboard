@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, userEvent } from "storybook/test";
   import CiPill from "./CiPill.svelte";

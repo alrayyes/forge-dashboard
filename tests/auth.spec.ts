@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './server-fixture';
 
-test.describe('passkey login', () => {
+test.describe('passkey login', { tag: '@smoke' }, () => {
   test('has no axe-core violations at desktop width', async ({ page }) => {
     await page.goto('/login.html');
 

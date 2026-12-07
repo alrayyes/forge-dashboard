@@ -25,11 +25,14 @@ type appNameEntry struct {
 	mu      sync.Mutex
 	name    string
 	expires time.Time
+	// outage thins the warning for a failed read to one per outage.
+	outage *nameOutage
 }
 
 // appNames keeps each app's name, read from GitHub, in memory per app ID.
 type appNames struct {
 	now     func() time.Time
+	timeout time.Duration
 	mu      sync.Mutex
 	entries map[int64]*appNameEntry
 }
@@ -39,7 +42,7 @@ func newAppNames(now func() time.Time) *appNames {
 		now = time.Now
 	}
 
-	return &appNames{now: now, entries: map[int64]*appNameEntry{}}
+	return &appNames{now: now, timeout: appNameTimeout, entries: map[int64]*appNameEntry{}}
 }
 
 func (c *appNames) entry(appID int64) *appNameEntry {
@@ -48,7 +51,7 @@ func (c *appNames) entry(appID int64) *appNameEntry {
 
 	e, ok := c.entries[appID]
 	if !ok {
-		e = &appNameEntry{}
+		e = &appNameEntry{outage: &nameOutage{}}
 		c.entries[appID] = e
 	}
 
@@ -72,17 +75,21 @@ func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKe
 		return e.name
 	}
 
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), appNameTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.timeout)
 	defer cancel()
 
 	identity, err := deps.GitHubAppVerifier.Verify(ctx, appID, privateKeyPEM)
 	if err != nil {
-		slog.Warn("github app: could not read the app's name", "app_id", appID, "error", err)
+		if e.outage.failed() {
+			slog.Warn("github app: could not read the app's name", "app_id", appID, "error", err)
+		}
 
 		e.name, e.expires = "", c.now().Add(appNameRetry)
 
 		return ""
 	}
+
+	e.outage.recovered()
 
 	e.name, e.expires = identity.Name, c.now().Add(appNameTTL)
 

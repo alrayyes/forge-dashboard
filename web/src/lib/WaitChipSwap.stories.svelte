@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn, userEvent } from "storybook/test";
   import WaitChipSwap from "./WaitChipSwap.svelte";

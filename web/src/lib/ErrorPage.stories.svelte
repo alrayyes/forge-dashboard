@@ -1,5 +1,6 @@
 <script module lang="ts">
-  import { defineMeta } from "@storybook/addon-svelte-csf";
+  import { page } from "$app/state";
+  import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
   import ErrorPage from "./ErrorPage.svelte";
@@ -8,15 +9,12 @@
   const { Story } = defineMeta({
     title: "ErrorPage",
     component: ErrorPage,
-    parameters: {
-      sveltekit_experimental: {
-        state: {
-          page: { url: new URL("/nowhere", "https://dashboard.example.test") },
-        },
-      },
+    beforeEach: () => {
+      page.url = new URL("/nowhere", "https://dashboard.example.test");
+      return mockFetch([
+        { match: /\/api\/version/, body: { version: "9.2.9" } },
+      ]);
     },
-    beforeEach: () =>
-      mockFetch([{ match: /\/api\/version/, body: { version: "9.2.9" } }]),
   });
 
   // The way out is the same on both pages: home, and the main sections.
