@@ -162,7 +162,10 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
+  import {
+    armedToggleTitle,
+    forgeHoldsArmed as forgeHolds,
+  } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -1411,8 +1414,8 @@
     // nothing to say.
     function armedChipOf(pr: PullRequestItem): Chip | null {
       if (!pr.autoMerge) return null;
-      // A wait on CI the pill has already seen finish is a short refresh: the
-      // same chip, saying so, with the same Cancel auto-merge (#4663).
+      // A wait on CI the pill has already seen finish is a short refresh, and
+      // the words say so (#4663).
       const stale =
         pr.autoMerge.state === "waiting" && autoMergeCiWaitIsStale(pr);
       return stale
@@ -3116,8 +3119,8 @@
         status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
           ? statusFixCell(pr)
           : null;
-      // A wait the pill has already seen end keeps a chip too, saying it
-      // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
+      // An armed wait draws no chip, a wait the pill has seen end included:
+      // the toggle and the pop-up say why (#4663, #5886).
       // A queued action (Update branch at the rate-limit reset) keeps its
       // chip and its Cancel over the unarmed wait: it is the one thing the
       // person asked for and can undo.
@@ -4531,11 +4534,6 @@
     // way there is nothing to confirm: arming it again is one click.
     const cancelAutoMergeState: Record<string, ActionState> = {};
 
-    // A Forgejo merge the server says the forge holds: Cancel removes that.
-    function forgeHolds(item: PullRequestItem): boolean {
-      return forgeHoldsArmed(item);
-    }
-
     function doCancelAutoMerge(item: PullRequestItem) {
       const key = prKey(item);
       const onForge = forgeHolds(item);
@@ -4678,9 +4676,7 @@
       return {
         on: true,
         busy: false,
-        title: forgeHolds(item)
-          ? scheduledOnCopy(item.forge).cancelTitle
-          : words,
+        title: armedToggleTitle(item, words),
         press: () => doCancelAutoMerge(item),
       };
     }

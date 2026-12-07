@@ -302,6 +302,31 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     await expect(row.locator('.wait-chip-tip')).toContainText('Merging next');
   });
 
+  test('a forge-held wait keeps its reason beside what Cancel does', async ({
+    page,
+  }) => {
+    await mockDashboard(
+      page,
+      snapshot(
+        armed(
+          { state: 'waiting', code: 'checks_pending', message: 'Running.' },
+          'forge',
+        ),
+      ),
+    );
+    await page.goto('/pull-requests.html');
+    await expect(
+      page.locator('#pr-rows .row').first().getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
+    ).toHaveAttribute(
+      'title',
+      /Waiting for .+ Cancels the merge scheduled on Forgejo\.$/,
+    );
+  });
+
   test('Cancel on a forge-held auto-merge says it cancels the scheduled merge', async ({
     page,
   }) => {

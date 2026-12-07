@@ -1100,7 +1100,6 @@ for (const width of [320, 360, 390, 760]) {
       // line on a phone: the toggle is the row's own line.
       if (!r.chip || r.chip.bottom === 0) continue;
       expect(r.cut, at).toBeLessThanOrEqual(0);
-      expect(r.cancel!.height, at).toBeGreaterThanOrEqual(44);
       expect(r.chip!.top, at).toBeGreaterThanOrEqual(r.ciBottom);
       // At 320px the card has under 17.5rem: the toggle takes the line under
       // the chip, full width, as at large text (#5171, #5886).

@@ -8,7 +8,7 @@
   "web/src/lib/check-fold.ts": 2,
   "web/src/lib/closing-issues.ts": 1,
   "web/src/lib/dashboard-read-error.ts": 1,
-  "web/src/lib/Dashboard.svelte": 20,
+  "web/src/lib/Dashboard.svelte": 19,
   "web/src/lib/data/repo-ref.ts": 2,
   "web/src/lib/dependabot-action.ts": 1,
   "web/src/lib/features/details/comments.component.ts": 8,
