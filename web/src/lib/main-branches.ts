@@ -782,3 +782,21 @@ export function advisoryReasonNeedsGrant(
 ): boolean {
   return r === 'refused' || r === 'switched_off';
 }
+
+// The times a row may show. A failed check outranks a running one in the
+// status, so the counts say whether anything is still going: until nothing is,
+// the branch has no finish time, whatever the last read carried (#6143).
+export function branchTimes(
+  b: Pick<MainBranch, 'status' | 'checks' | 'commit' | 'finishedAt'>,
+): { unfinished: boolean; committed: string | null; finished: string | null } {
+  const unfinished =
+    b.status === 'running' ||
+    (b.checks?.running ?? 0) > 0 ||
+    (b.checks?.waiting ?? 0) > 0;
+
+  return {
+    unfinished,
+    committed: b.commit?.committedAt ?? null,
+    finished: unfinished ? null : (b.finishedAt ?? null),
+  };
+}

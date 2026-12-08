@@ -16,7 +16,9 @@ with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, the branch, the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
-long it ran. That line is worded like the other lists' dates ("finished 12 min
+long it ran. While any check is running or waiting, also after one has failed,
+the line says "Running, commit made" with the commit's age instead. That line is
+worded like the other lists' dates ("finished 12 min
 ago", then the run time): the age is a `<time>` element holding the exact value,
 and hovering it or tabbing to it shows a tip with the exact commit and finish
 times, which Escape hides. A GitHub repo with a published release also shows its
