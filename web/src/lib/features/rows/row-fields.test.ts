@@ -54,3 +54,11 @@ test('a list grouped by repo leaves the repo name to the heading', () => {
   expect(rowFields(rows('a', 'b'), {}, 'repo').repo).toBe(false);
   expect(rowFields(rows('a', 'b'), {}, 'forge').repo).toBe(true);
 });
+
+// A bot pull request is often on one forge only, so counting the rows would
+// leave off the one thing that says where a merge goes.
+// https://github.com/alrayyes/forge-dashboard/issues/6285
+test('the Bots page names the forge for rows of one forge', () => {
+  expect(rowFields(rows('a', 'a'), {}, '', 'bots').forge).toBe(true);
+  expect(rowFields(rows('a', 'a'), {}, '', 'pulls').forge).toBe(false);
+});
