@@ -45,8 +45,7 @@ func (l *checkLedger) start(s RunStart, at time.Time) {
 		}
 		delete(l.starts, oldest)
 	}
-	// Taken out and put back under their new key, which joins a fact with a twin
-	// that was already filled.
+	// Taken out and put back under their new key.
 	var of []storedCheckFact
 	for k, v := range l.held {
 		if k.forge == s.Forge && k.repo == s.Repo && k.run == s.RunID {
