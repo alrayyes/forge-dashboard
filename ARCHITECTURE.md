@@ -135,10 +135,11 @@ One Go binary serves all of it. `web/` builds to static files that
   listing. `private` and `internal` count as one class, because a
   privatization that says no more states `private` and the listing may say
   `internal`. The comparison is counted under its own kind per forge. Once 20
-  comparisons of a forge agreed and none differed since the process started, a
-  privatization also changes the row at once and holds against a full read
-  begun before it; a delivery that makes one public never does, and two answers
-  at one time leave the repository private until a read. The statement compared
+  comparisons of a forge agreed and none differed on its connection's record,
+  which is kept across restarts, a privatization also changes the row at once
+  and holds against a full read begun before it; a delivery that makes one
+  public never does, and two answers at one time leave the repository private
+  until a read. The statement compared
   last per repository is kept a day so a redelivery isn't counted again, and so
   is a pair dropped unseen at one time: after a read has passed them, no
   statement of either side or any older is compared on its own. Forgejo sends
