@@ -907,16 +907,7 @@
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
     }
 
-    // The Out of date badge: a pull request whose base branch has moved on,
-    // with something left to merge. It is drawn for every such row, in the
-    // warning colour with an icon and the words, so a stale pull request
-    // stands out without a person reading each row for a quiet chip, and the
-    // Out of date quick filter reads the same two fields. Empty ones get
-    // none: there is nothing to update. On a row the chip stays out while the
-    // row already says it another way: a live Update branch button is the
-    // signal, a confirmed conflict shows its warning alone (#3770), and a
-    // requested rebase shows its wait chip alone (#4022). The pop-up keeps
-    // the chip, except beside a confirmed conflict (#4531).
+    // The Out of date chip. showsBehindPill says when it is left out.
     function behindPill(
       item: PullRequestItem,
       onRow = false,
@@ -926,8 +917,12 @@
           outOfDate: !!item.outOfDate,
           onRow,
           conflictShown: conflictShown(item),
-          liveUpdateBranch: liveUpdateBranch(item),
-          rebaseRequested: rebaseRequested(item),
+          settled: isSettled(item),
+          // Listed isn't drawn: not on a spent rate limit.
+          rowDrawsUpdateBranch:
+            liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
+          rebaseRequested: fixRequested(item),
+          queued: !!item.queued,
           blockSaysBehind:
             item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })

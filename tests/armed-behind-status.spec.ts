@@ -4,6 +4,7 @@ import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import fixture from './generated/behind-status.json';
+import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
 // #3428: an armed pull request that is behind says whether being behind is
@@ -27,7 +28,11 @@ function armedBehind(overrides: MockPR = {}): MockPR {
 const strictMessage = fixture.pullRequests.strict.autoMerge.message;
 const cancelledMessage = fixture.pullRequests.notStrict.autoMerge.message;
 
-async function open(page: Page, pr: MockPR) {
+async function open(
+  page: Page,
+  pr: MockPR,
+  health = forgeHealth(pr.forge as Forge),
+) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -38,7 +43,7 @@ async function open(page: Page, pr: MockPR) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth(pr.forge as Forge)],
+          forges: [health],
           pullRequests: [pr],
           issues: [],
           openIssueCount: 0,
@@ -161,4 +166,156 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       }
     }
   });
+});
+
+// #6339: a behind row says so, by its Update branch button or by the chip. The
+// shape is a pull request whose checks are still running, which has no status
+// block.
+const armedRunning = () =>
+  armedBehind({
+    ci: 'pending',
+    mergeStatus: 'blocked',
+    status: { code: 'checks_pending', message: 'Waiting for CI to finish' },
+    autoMerge: {
+      state: 'waiting',
+      code: 'checks_pending',
+      message: 'Auto-merge is waiting for checks to finish.',
+    },
+    allowedActions: [
+      {
+        action: 'merge',
+        blocked: {
+          code: 'checks_pending',
+          message: 'Waiting for CI to finish',
+        },
+      },
+      { action: 'close' },
+      { action: 'update_branch' },
+      { action: 'cancel_auto_merge' },
+    ],
+  });
+
+// A spent rate limit takes Update branch off the row.
+const spent = (pr: MockPR) => {
+  const reset = new Date(Date.now() + 20 * 60_000).toISOString();
+  return forgeHealth(pr.forge as Forge, {
+    restBudget: rateLimit(5000, 0, reset),
+    graphqlBudget: rateLimit(5000, 0, reset),
+  });
+};
+
+test('an armed, behind row says so by its button alone, whatever it waits on (#6339, #6370)', async ({
+  page,
+}) => {
+  for (const code of ['checks_pending', 'review_required']) {
+    await open(page, {
+      ...armedRunning(),
+      autoMerge: { state: 'waiting', code, message: 'Auto-merge is waiting.' },
+    });
+    await expect(
+      row(page).getByRole('button', { name: 'Update branch', exact: true }),
+      code,
+    ).toBeVisible();
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      code,
+    ).toHaveCount(0);
+  }
+});
+
+test('an armed, behind row with no button says Out of date on a phone, a tablet and a desktop (#6339)', async ({
+  page,
+}) => {
+  for (const width of [390, 768, 1280]) {
+    const where = `${width}px`;
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, armedRunning(), spent(armedRunning()));
+
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      where,
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      where,
+    ).toBeLessThanOrEqual(width);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations, where).toEqual([]);
+  }
+});
+
+// The rate limit takes the button away, and the queued wait chip already says
+// the fix is under way, armed or not.
+test('a behind row with a fix queued for the reset adds no Out of date chip (#6339)', async ({
+  page,
+}) => {
+  const pr = armedRunning();
+  const unarmed = {
+    autoMergeEnabled: false,
+    autoMerge: undefined,
+    allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
+  };
+  for (const [action, shape] of [
+    ['update_branch', { ...pr, ...unarmed }],
+    ['renovate_rebase', pr],
+  ] as const) {
+    await open(
+      page,
+      {
+        ...shape,
+        queued: {
+          id: 'q1',
+          action,
+          forge: pr.forge,
+          fullName: pr.repo,
+          number: pr.number,
+          status: 'queued',
+          runAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+          createdAt: new Date().toISOString(),
+        },
+      },
+      spent(pr),
+    );
+
+    await expect(row(page).locator('.wait-chip').first(), action).toBeVisible();
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      action,
+    ).toHaveCount(0);
+  }
+});
+
+// A stacked child is behind like any other: the server lists Update branch for
+// it, so its row says so by that button, armed or not.
+test('a behind stacked child says so by its button, armed or not (#6339)', async ({
+  page,
+}) => {
+  const stacked = {
+    stackedOn: { number: 1, url: 'https://example.com/pull/1' },
+    status: {
+      code: 'stacked',
+      message: 'Stacked on #1. Merge that one first.',
+    },
+  };
+  const outOfDate = row(page).getByText('Out of date', { exact: true });
+
+  await open(page, {
+    ...armedRunning(),
+    ...stacked,
+    autoMergeEnabled: false,
+    autoMerge: undefined,
+    allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
+  });
+  await expect(
+    row(page).getByRole('button', { name: 'Update branch' }),
+  ).toBeVisible();
+  await expect(outOfDate).toHaveCount(0);
+
+  await open(page, { ...armedRunning(), ...stacked });
+  await expect(
+    row(page).getByRole('button', { name: 'Update branch', exact: true }),
+  ).toBeVisible();
+  await expect(outOfDate).toHaveCount(0);
 });
