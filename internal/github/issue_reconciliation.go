@@ -157,8 +157,21 @@ func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int) ([]dashboard
 	if len(byNumber) != totalCount {
 		return nil, false
 	}
+	// A delta issue carries its milestone as it is now, so the unchanged
+	// issues of that milestone take it as well.
+	milestones := make(map[int]*dashboard.Milestone)
+	for _, i := range delta {
+		if i.Milestone != nil {
+			milestones[i.Milestone.Number] = i.Milestone
+		}
+	}
 	merged := make([]dashboard.Issue, 0, len(byNumber))
 	for _, i := range byNumber {
+		if i.Milestone != nil {
+			if fresh, ok := milestones[i.Milestone.Number]; ok {
+				i.Milestone = fresh
+			}
+		}
 		merged = append(merged, i)
 	}
 

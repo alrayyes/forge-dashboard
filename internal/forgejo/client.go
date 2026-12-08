@@ -1498,6 +1498,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				Labels:          toLabels(i.Labels),
 				CreatedAt:       i.Created,
 				UpdatedAt:       i.Updated,
+				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
 			})
 		}
 		if resp.NextPage == 0 {
@@ -1507,6 +1508,28 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	}
 
 	return issues, nil
+}
+
+// toMilestone maps an issue's milestone. Forgejo sends no address for one, so
+// it is built from the issue's: the repository's page, then the ID.
+func toMilestone(m *gitea.Milestone, issueURL string) *dashboard.Milestone {
+	if m == nil {
+		return nil
+	}
+	var page string
+	if repo, _, found := strings.CutLast(issueURL, "/issues/"); found {
+		page = fmt.Sprintf("%s/milestone/%d", repo, m.ID)
+	}
+
+	return &dashboard.Milestone{
+		Number:      int(m.ID),
+		Title:       m.Title,
+		State:       dashboard.MilestoneState(m.State),
+		DueOn:       dashboard.DueDate(m.Deadline),
+		OpenCount:   m.OpenIssues,
+		ClosedCount: m.ClosedIssues,
+		URL:         page,
+	}
 }
 
 // ciStatus resolves the combined commit status for sha, which Forgejo
