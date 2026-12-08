@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/4779 and #4838
@@ -46,7 +46,7 @@ function mockDashboard(page: Page) {
           pullRequests: [PR],
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor([PR], 0),
+          ...countFields(navCountsFor([PR], 0)),
         }),
       ),
     }),

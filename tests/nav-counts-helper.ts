@@ -121,3 +121,37 @@ export function mainBranchPageOf(statuses: string[]) {
     })),
   };
 }
+
+// A dashboard body carries the counts, the hidden drafts and the main branch
+// rows twice: by kind, which the page reads, and under the older names the API
+// still sends (#5256). A mock states each once, through these.
+type ByPage = {
+  pullRequests?: unknown;
+  releases?: unknown;
+  bots?: unknown;
+  issues?: unknown;
+};
+
+const byKind = (pages: ByPage) => ({
+  regular: pages.pullRequests,
+  release: pages.releases,
+  dependency: pages.bots,
+});
+
+export function countFields<T extends ByPage>(navCounts: T) {
+  return {
+    navCounts,
+    countsByKind: { ...byKind(navCounts), issues: navCounts.issues },
+  };
+}
+
+export function draftFields<T extends ByPage>(hiddenDraftsByPage: T) {
+  return {
+    hiddenDraftsByPage,
+    hiddenDraftsByKind: byKind(hiddenDraftsByPage),
+  };
+}
+
+export function branchFields<T>(rows: T) {
+  return { mainBranchPage: rows, mainBranches: rows };
+}

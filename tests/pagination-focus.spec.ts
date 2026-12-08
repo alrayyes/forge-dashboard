@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3290: renderPagination rebuilds every button, so the one the keyboard user
@@ -53,7 +53,7 @@ async function mock(page: Page) {
           pullRequests: prs,
           issues,
           openIssueCount: issues.length,
-          navCounts: navCountsFor(prs, issues.length),
+          ...countFields(navCountsFor(prs, issues.length)),
         }),
       ),
     }),

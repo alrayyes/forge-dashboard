@@ -19,7 +19,7 @@
   } from "#lib/dashboard-read-error.js";
   import { navCounts, setNavCounts } from "#lib/nav-counts.svelte.js";
   import { navLinkShown } from "#lib/nav-link-shown.js";
-  import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
+  import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
   import { headerLabel, tabLabel } from "#lib/nav-labels.js";
@@ -253,9 +253,9 @@
                   Retyped<
                     "Dashboard",
                     {
-                      navCounts?: ServerNavCounts;
+                      countsByKind?: ServerCounts;
                       pullRequests?: CountedPullRequest[];
-                      mainBranchPage?: MainBranches;
+                      mainBranches?: MainBranches;
                       firstRefreshDone?: boolean;
                       readIntervalSeconds?: number;
                     }
@@ -271,13 +271,13 @@
             // The Branches page reads its own list and keeps the pill to
             // its counts, so a snapshot from before that read can't undo them.
             // A snapshot from before the first refresh ends makes them
-            // unknown, so no count link is drawn. One with no navCounts keeps
+            // unknown, so no count link is drawn. One with no countsByKind keeps
             // the last known counts (#4318); every supported server sends
             // them (#4276).
             setNavCounts(
-              data.navCounts,
+              data.countsByKind,
               data.firstRefreshDone,
-              data.mainBranchPage?.branches,
+              data.mainBranches?.branches,
               isCurrentRoute("/"),
               data.pullRequests,
             );

@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Each number appears once (#1325): the nav icons carry the totals and the
@@ -62,7 +62,7 @@ async function serve(
           pullRequests,
           issues,
           openIssueCount: issues.length,
-          navCounts: navCountsFor(pullRequests, issues.length),
+          ...countFields(navCountsFor(pullRequests, issues.length)),
         }),
       ),
     });
@@ -132,7 +132,7 @@ test.describe('the banners sit above the filter bar (#1325)', () => {
             ],
             pullRequests: [makePR(1)],
             issues: [],
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       });

@@ -6,6 +6,7 @@ import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Main branches pipeline dialog offers "Rerun failed checks" on a failed
@@ -71,7 +72,7 @@ async function poll(page: Page) {
   const panel = opened.get(page);
   if (!panel) throw new Error('open the panel first');
   await pushStream(page, {
-    mainBranchPage: snapshot(panel.status, panel.state),
+    ...branchFields(snapshot(panel.status, panel.state)),
   });
 }
 

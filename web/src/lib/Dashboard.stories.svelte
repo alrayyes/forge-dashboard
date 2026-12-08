@@ -214,12 +214,15 @@
     ignoredTitlesSet: false,
     firstRefreshDone: true,
     navCounts: null,
+    countsByKind: null,
     mainBranchPage: null,
+    mainBranches: null,
     generatedAt: AT,
     recentlyStarted: false,
     readIntervalSeconds: 300,
     hiddenDrafts: 0,
     hiddenDraftsByPage: null,
+    hiddenDraftsByKind: null,
     forges: [
       {
         forge: "github",

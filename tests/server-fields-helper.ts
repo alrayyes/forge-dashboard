@@ -1,5 +1,10 @@
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  draftFields,
+  navCountsFor,
+} from './nav-counts-helper';
 
 // A pull request as /api/v1/dashboard sends it: every field api/openapi.yaml
 // marks required, so the mock-vs-spec guard passes. A spec writes the fields
@@ -63,15 +68,15 @@ export function fullDashboard(pullRequests: Row[]) {
     issues: [],
     openIssueCount: 0,
     firstRefreshDone: true,
-    navCounts: navCountsFor(pullRequests, 0),
-    mainBranchPage: {
+    ...countFields(navCountsFor(pullRequests, 0)),
+    ...branchFields({
       generatedAt,
       forges: [forgeHealth('github')],
       branches: [],
-    },
+    }),
     repos: [],
     hiddenDrafts: 0,
-    hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+    ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
     autoMerged: [],
     queuedActions: [],
     readIntervalSeconds: 60,

@@ -12,7 +12,7 @@ import {
   pickTexts,
   togglePicks,
 } from './label-filter-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { proxiedImage, routeImage } from './proxied-image';
 import { test } from './server-fixture';
 
@@ -128,7 +128,7 @@ async function mock(
           pullRequests: prs,
           issues: ISSUES,
           openIssueCount: ISSUES.length,
-          navCounts: navCountsFor(prs, ISSUES.length),
+          ...countFields(navCountsFor(prs, ISSUES.length)),
           repos: [
             repoEntry('acme/api', LOGO),
             repoEntry('acme/web'),

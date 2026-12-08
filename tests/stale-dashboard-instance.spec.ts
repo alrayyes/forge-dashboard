@@ -1,7 +1,7 @@
 import { expect, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1259: a page opened at /releases.html is a hard load, and its Pull requests link
@@ -57,7 +57,7 @@ test('the pull request page stays free of release pull requests after leaving Re
             forges: [forgeHealth('github')],
             pullRequests: SNAPSHOT,
             issues: [],
-            navCounts: navCountsFor(SNAPSHOT, 0),
+            ...countFields(navCountsFor(SNAPSHOT, 0)),
           }),
         ),
       });

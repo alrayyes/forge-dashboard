@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
 import { setTheme } from './theme-helper';
@@ -91,7 +91,7 @@ async function open(
           pullRequests: PULLS,
           issues: ISSUES,
           openIssueCount: ISSUES.length,
-          navCounts: navCountsFor(PULLS, ISSUES.length),
+          ...countFields(navCountsFor(PULLS, ISSUES.length)),
           repos: [],
           hiddenDrafts: 0,
         }),

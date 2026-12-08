@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The sort select's drawn arrow sits in the select's reserved end padding, so
@@ -45,7 +45,7 @@ async function open(
           pullRequests: [item(1), item(2)],
           issues: [item(1), item(2)],
           openIssueCount: 2,
-          navCounts: navCountsFor([], 0),
+          ...countFields(navCountsFor([], 0)),
           firstRefreshDone: true,
         }),
       ),

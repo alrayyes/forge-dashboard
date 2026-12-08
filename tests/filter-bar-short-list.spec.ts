@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3670: nothing on a page offers to search or sort a single item. With one
@@ -61,7 +61,7 @@ async function serve(
           pullRequests: now.prs,
           issues: now.issues,
           openIssueCount: now.issues.length,
-          navCounts: navCountsFor(now.prs, now.issues.length),
+          ...countFields(navCountsFor(now.prs, now.issues.length)),
         }),
       ),
     });
@@ -315,7 +315,7 @@ for (const p of PAGES) {
         pullRequests: prs,
         issues,
         openIssueCount: issues.length,
-        navCounts: navCountsFor(prs, issues.length),
+        ...countFields(navCountsFor(prs, issues.length)),
       });
     };
     await page.route('**/api/v1/dashboard', (route: Route) =>
@@ -373,7 +373,7 @@ for (const p of PAGES) {
             pullRequests: prs,
             issues,
             openIssueCount: issues.length,
-            navCounts: navCountsFor(prs, issues.length),
+            ...countFields(navCountsFor(prs, issues.length)),
           }),
         ),
       });

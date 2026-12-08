@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // In forced colors the Filters sheet controls keep a dropdown cue: the native
@@ -38,7 +38,7 @@ async function openSheet(page: Page, path: string) {
           pullRequests: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
           issues: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
           openIssueCount: 2,
-          navCounts: navCountsFor([], 0),
+          ...countFields(navCountsFor([], 0)),
           firstRefreshDone: true,
         }),
       ),

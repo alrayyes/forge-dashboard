@@ -2,13 +2,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Every nav item shows how many items its page lists and how many of them are
 // failing: a neutral total, then a red failed count with a warning glyph,
 // shown only above zero. Design: docs/design/1315-nav-counts. The counts come
-// from `navCounts` on /api/v1/dashboard; the page only draws them.
+// from `countsByKind` on /api/v1/dashboard; the page only draws them.
 // https://github.com/alrayyes/forge-dashboard/issues/1315
 
 type Pair = { total: number; failed: number };
@@ -44,8 +48,8 @@ function snapshot({ branches, ...navCounts }: Counts) {
     forges: [forgeHealth('github')],
     pullRequests: [],
     issues: [],
-    navCounts,
-    mainBranchPage: mainBranchPageFor(branches.total, branches.failed),
+    ...countFields(navCounts),
+    ...branchFields(mainBranchPageFor(branches.total, branches.failed)),
   });
 }
 
@@ -348,7 +352,7 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
 // Every other test here mocks /api/v1/dashboard. This one asks the real server,
 // so the shape the nav reads is checked against the shape the server sends.
 test.describe('the real server serves what the nav reads (#1315)', () => {
-  test('/api/v1/dashboard carries navCounts in the shape the page reads', async ({
+  test('/api/v1/dashboard carries countsByKind in the shape the page reads', async ({
     page,
   }) => {
     const res = await page.request.get('/api/v1/dashboard');
@@ -356,8 +360,8 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
 
     expect(res.ok()).toBe(true);
     // The Branches badge is not here: the page counts the rows in
-    // mainBranchPage (#2886).
-    const checkedPage = {
+    // mainBranches (#2886).
+    const checkedCount = {
       total: expect.any(Number),
       running: expect.any(Number),
       failed: expect.any(Number),
@@ -366,11 +370,11 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
       noChecks: expect.any(Number),
       behind: expect.any(Number),
     };
-    expect(body.navCounts).toEqual({
-      pullRequests: checkedPage,
+    expect(body.countsByKind).toEqual({
+      regular: checkedCount,
       issues: { total: expect.any(Number) },
-      releases: checkedPage,
-      bots: checkedPage,
+      release: checkedCount,
+      dependency: checkedCount,
     });
   });
 

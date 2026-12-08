@@ -7,6 +7,7 @@ import {
   pushStream,
 } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Main branches page takes its rows from the dashboard stream. The one
@@ -93,7 +94,7 @@ test.describe('main branches on the dashboard stream', () => {
     await expect(browser.getByText('fix: before')).toBeVisible();
 
     await pushStream(browser, {
-      mainBranchPage: page('fix: after', 'passed'),
+      ...branchFields(page('fix: after', 'passed')),
     });
 
     await expect(browser.getByText('fix: after')).toBeVisible();
@@ -177,7 +178,7 @@ test.describe('main branches on the dashboard stream', () => {
     await expect.poll(() => reads.length).toBeGreaterThan(1);
 
     await pushStream(browser, {
-      mainBranchPage: page('fix: from the stream', 'passed'),
+      ...branchFields(page('fix: from the stream', 'passed')),
     });
     await expect(browser.getByText('fix: from the stream')).toBeVisible();
     release();

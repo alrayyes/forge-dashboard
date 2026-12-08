@@ -1,5 +1,5 @@
 // The Main branches page follows the dashboard stream like the other pages:
-// each message carries the page's rows as `mainBranchPage`, and the page keeps
+// each message carries the page's rows as `mainBranches`, and the page keeps
 // no poll of its own (#2884). GET /api/v1/main-branches is the one fallback read,
 // asked for when the stream is down and again when it comes back, since the
 // server sends nothing on connect and a change in the gap would stay unseen.
@@ -96,9 +96,9 @@ export function followMainBranchPage({
       try {
         const message: Retyped<
           'Dashboard',
-          { mainBranchPage?: MainBranches }
+          { mainBranches?: MainBranches }
         > | null = JSON.parse(event.data);
-        if (message?.mainBranchPage) onPage(message.mainBranchPage);
+        if (message?.mainBranches) onPage(message.mainBranches);
       } catch {
         // A malformed event is not worth surfacing; the next one replaces it.
       }

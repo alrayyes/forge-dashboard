@@ -331,7 +331,7 @@ describe('what the snapshot says about this viewer', () => {
     { number: 2, kind: 'release' },
     { number: 3, kind: 'dependency' },
   ];
-  const counts = { pullRequests: 4, releases: 5, bots: 6 };
+  const counts = { regular: 4, release: 5, dependency: 6 };
   for (const [kind, number, drafts] of [
     [null, 101, 4],
     ['release', 102, 5],
@@ -342,7 +342,7 @@ describe('what the snapshot says about this viewer', () => {
       h.state.kind = kind;
       h.apply({
         pullRequests: all,
-        hiddenDraftsByPage: counts,
+        hiddenDraftsByKind: counts,
         hiddenPullRequests: 2,
       });
       expect(h.store.pulls.map((p) => p.number)).toEqual([number]);
@@ -354,7 +354,7 @@ describe('what the snapshot says about this viewer', () => {
 
   test('counts nothing hidden when the server sends no count', () => {
     const h = harness();
-    h.apply({ hiddenDraftsByPage: counts, hiddenPullRequests: 2 });
+    h.apply({ hiddenDraftsByKind: counts, hiddenPullRequests: 2 });
     h.apply();
     expect(h.store.hiddenDrafts).toBe(0);
     expect(h.store.hiddenPullRequests).toBe(0);

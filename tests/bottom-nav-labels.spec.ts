@@ -1,7 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/3288
@@ -39,8 +43,8 @@ async function withCounts(page: Page) {
           forges: [forgeHealth('github')],
           pullRequests: [],
           issues: [],
-          navCounts,
-          mainBranchPage: mainBranchPageFor(branches.total, branches.failed),
+          ...countFields(navCounts),
+          ...branchFields(mainBranchPageFor(branches.total, branches.failed)),
         }),
       ),
     });

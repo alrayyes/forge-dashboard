@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // On a wide screen a title takes the row's spare width and is cut only when
@@ -74,7 +74,7 @@ async function open(page: Page, path: string, pulls = PULL_REQUESTS) {
           issues: ISSUES,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(pulls, ISSUES.length),
+          ...countFields(navCountsFor(pulls, ISSUES.length)),
         }),
       ),
     }),

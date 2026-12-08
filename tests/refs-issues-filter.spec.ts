@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Issues page shows the pull requests that only reference an issue as
@@ -147,7 +147,7 @@ async function open(
           openIssueCount: issues.length,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(prs as never, issues.length),
+          ...countFields(navCountsFor(prs as never, issues.length)),
         }),
       ),
     }),

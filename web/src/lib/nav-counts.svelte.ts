@@ -6,7 +6,8 @@ import type { PullRequestFold } from './pr-fold';
 
 // The numbers each nav item shows (#1315): how many items its page lists and
 // how many of them are failing. The server counts all but Branches
-// (`navCounts` on /api/v1/dashboard, from the same filtered lists the pages show);
+// (`countsByKind` on /api/v1/dashboard, from the same filtered lists the pages
+// show) by kind of pull request, and the page says which item shows which kind;
 // Branches is counted here from the main branch rows the snapshot carries, by
 // the function the Main branches page uses. This holds the latest answer. The
 // dashboard views set it from each snapshot, and the layout asks once on pages
@@ -42,19 +43,18 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
     unknown?: number;
   };
 
-export type NavCounts = Retyped<
-  'NavCounts',
-  {
-    pullRequests: NavCount;
-    issues: NavCount;
-    releases: NavCount;
-    bots: NavCount;
-  }
-> & { branches: NavCount };
+// One per nav item, so these are the web app's own names.
+export type NavCounts = {
+  pullRequests: NavCount;
+  issues: NavCount;
+  releases: NavCount;
+  bots: NavCount;
+  branches: NavCount;
+};
 
-// components.schemas.NavCounts: Issues has a total only, and Branches is not
-// here: the page counts the main branch rows the snapshot carries.
-export type ServerNavCounts = Schema<'NavCounts'>;
+// What the server counts: Issues has a total only, and Branches is not here,
+// since the page counts the main branch rows the snapshot carries.
+export type ServerCounts = Schema<'CountsByKind'>;
 
 export const navCounts = $state<{ value: NavCounts | null }>({ value: null });
 
@@ -78,7 +78,7 @@ export function setLiveFolds(folds: ReadonlyMap<string, PullRequestFold>) {
 }
 
 export function setNavCounts(
-  raw: ServerNavCounts | undefined | null,
+  raw: ServerCounts | undefined | null,
   firstRefreshDone: boolean | undefined | null,
   branchRows: readonly MainBranch[] | undefined,
   keepPageBranches = false,

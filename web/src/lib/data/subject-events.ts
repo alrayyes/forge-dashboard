@@ -21,7 +21,6 @@ export type StreamSnapshot = {
   generatedAt: string;
   pullRequests?: Subject[];
   issues?: Subject[];
-  mainBranchPage?: { branches?: Subject[] };
   mainBranches?: { branches?: Subject[] };
   [fact: string]: unknown;
 };
@@ -126,23 +125,16 @@ export function applySubjectEvent(
     return issues === snapshot.issues ? snapshot : { ...snapshot, issues };
   }
   if (event.kind === 'mainBranch') {
-    let next = snapshot;
-    // The rows arrive under both names while the page reads the older one.
-    for (const key of ['mainBranchPage', 'mainBranches'] as const) {
-      const rows = snapshot[key];
-      // A server that sends no mainBranches gets none made up.
-      if (key === 'mainBranches' && !rows) continue;
-      // A main branch is named by its branch, never by a number.
-      const branches = change(
-        rows?.branches,
-        { ...event, number: undefined },
-        event.mainBranch as Subject | undefined,
-      );
-      if (branches !== rows?.branches) {
-        next = { ...next, [key]: { ...rows, branches } };
-      }
-    }
-    return next;
+    const rows = snapshot.mainBranches;
+    // A main branch is named by its branch, never by a number.
+    const branches = change(
+      rows?.branches,
+      { ...event, number: undefined },
+      event.mainBranch as Subject | undefined,
+    );
+    return branches === rows?.branches
+      ? snapshot
+      : { ...snapshot, mainBranches: { ...rows, branches } };
   }
   return snapshot;
 }

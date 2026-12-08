@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1228: the Issues, Releases and Bots links are in the navigation only
@@ -65,7 +65,9 @@ function mockDashboard(
             pullRequests: state.pullRequests,
             issues: [],
             openIssueCount: state.openIssueCount,
-            navCounts: navCountsFor(state.pullRequests, state.openIssueCount),
+            ...countFields(
+              navCountsFor(state.pullRequests, state.openIssueCount),
+            ),
           }),
         ),
       });
@@ -261,7 +263,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
             pullRequests: [makePR(1)],
             issues: [],
             openIssueCount: 0,
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       });
@@ -294,7 +296,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
             pullRequests: [makePR(1)],
             issues: [],
             openIssueCount: 0,
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       });
@@ -333,7 +335,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
             issues: [],
             openIssueCount: 0,
             readIntervalSeconds: 0.5,
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       });
@@ -405,7 +407,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
             issues: [],
             openIssueCount: 0,
             firstRefreshDone: reads > 1,
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       });
@@ -433,7 +435,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
             issues: [],
             openIssueCount: 0,
             firstRefreshDone: false,
-            navCounts: navCountsFor([makePR(1)], 0),
+            ...countFields(navCountsFor([makePR(1)], 0)),
           }),
         ),
       }),

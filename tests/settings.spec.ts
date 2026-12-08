@@ -2,7 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 import { addVirtualAuthenticator } from './webauthn-helper';
 
@@ -27,13 +31,13 @@ test.describe('settings page', () => {
             forges: [forgeHealth('github')],
             pullRequests: [],
             issues: [],
-            navCounts: {
+            ...countFields({
               pullRequests: { total: 27, failed: 5 },
               issues: { total: 9 },
               releases: { total: 2, failed: 0 },
               bots: { total: 14, failed: 1 },
-            },
-            mainBranchPage: mainBranchPageFor(12, 3),
+            }),
+            ...branchFields(mainBranchPageFor(12, 3)),
           }),
         ),
       }),

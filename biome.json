@@ -13,6 +13,7 @@
       "!**/*.svg",
       "!.claude",
       "!tests/generated",
+      "!tests/mock-spec-baseline.json",
       "!**/*.svelte",
       "web/src/**/*.svelte"
     ]

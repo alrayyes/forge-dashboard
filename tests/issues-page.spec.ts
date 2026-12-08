@@ -8,7 +8,7 @@ import {
   offeredValues,
   pickOnly,
 } from './label-filter-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #827: issues have their own page, /issues.html, with a nav item and a
@@ -97,11 +97,14 @@ async function mockDashboard(
           repos: [],
           hiddenDrafts: 0,
           // The server leaves Renovate's Dependency Dashboard out of the count.
-          navCounts: navCountsFor(
-            pullRequests,
-            issues.filter(
-              (i) => (i as { title?: string }).title !== 'Dependency Dashboard',
-            ).length,
+          ...countFields(
+            navCountsFor(
+              pullRequests,
+              issues.filter(
+                (i) =>
+                  (i as { title?: string }).title !== 'Dependency Dashboard',
+              ).length,
+            ),
           ),
         }),
       ),

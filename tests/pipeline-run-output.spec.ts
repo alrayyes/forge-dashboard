@@ -7,6 +7,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
+import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 const pr = {
@@ -783,7 +784,7 @@ async function openBranchFailure(
     });
   // A poll that moves the row also brings the new list, as the server sends it.
   const send = async () => {
-    await pushStream(page, { mainBranchPage: body() });
+    await pushStream(page, { ...branchFields(body()) });
     await pushChecks(
       page,
       { kind: 'main_branch', forge, fullName: 'acme/auth-service' },

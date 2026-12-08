@@ -2,7 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  draftFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The header with two and three digit counts: the brand mark shares a row with
@@ -30,22 +35,22 @@ async function open(page: Page, width: number) {
       issues: [],
       openIssueCount: 309,
       firstRefreshDone: true,
-      navCounts: {
+      ...countFields({
         pullRequests: part(127, 15),
         issues: { total: 309 },
         releases: part(22, 3),
         bots: part(114, 11),
-      },
-      mainBranchPage: {
+      }),
+      ...branchFields({
         ...branches,
         branches: branches.branches.map((b) => ({
           ...b,
           checks: { ...b.checks, unknown: 0 },
         })),
-      },
+      }),
       repos: [],
       hiddenDrafts: 0,
-      hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+      ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
       autoMerged: [],
       queuedActions: [],
       readIntervalSeconds: 30,

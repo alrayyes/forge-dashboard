@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #5995: a restart whose saved rows are only moments old leaves the board
@@ -115,7 +115,7 @@ async function open(page: Page, state: State) {
             hiddenDrafts: 0,
             firstRefreshDone: true,
             recentlyStarted: false,
-            navCounts: navCountsFor(state.prs, 0),
+            ...countFields(navCountsFor(state.prs, 0)),
           },
         });
       });

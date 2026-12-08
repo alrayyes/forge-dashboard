@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The skeleton shows from the first paint, not once the first answer lands.
@@ -46,7 +46,7 @@ function snapshot(a: Answer) {
     issues: [],
     repos: [],
     hiddenDrafts: 0,
-    navCounts: navCountsFor(prs, 0),
+    ...countFields(navCountsFor(prs, 0)),
   });
   if (a.done !== undefined) body.firstRefreshDone = a.done;
   return JSON.stringify(body);

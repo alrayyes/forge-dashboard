@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3450: on a phone the pager is Previous, "Page N of M" and Next instead of a
@@ -62,7 +62,7 @@ async function mock(page: Page) {
           issues,
           repos,
           openIssueCount: issues.length,
-          navCounts: navCountsFor(prs, issues.length),
+          ...countFields(navCountsFor(prs, issues.length)),
         }),
       ),
     }),

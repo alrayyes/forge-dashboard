@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Issues page's title box also takes a ticket number: `1884` or `#1884`.
@@ -69,7 +69,7 @@ async function open(page: Page, path = '/issues.html') {
           issues: ISSUES,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(PULL_REQUESTS, ISSUES.length),
+          ...countFields(navCountsFor(PULL_REQUESTS, ISSUES.length)),
         }),
       ),
     }),

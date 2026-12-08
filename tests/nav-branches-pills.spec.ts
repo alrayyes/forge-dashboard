@@ -1,7 +1,11 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageOf } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageOf,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1458: the Branches item shows the total and how many default branches are
@@ -53,13 +57,13 @@ async function open(page: Page, branches: Counts) {
           openIssueCount: 0,
           repos: [],
           hiddenDrafts: 0,
-          mainBranchPage: rowsFor(branches),
-          navCounts: {
+          ...branchFields(rowsFor(branches)),
+          ...countFields({
             pullRequests: { total: 0, failed: 0, running: 0, passed: 0 },
             issues: { total: 0 },
             releases: { total: 0, failed: 0, running: 0, passed: 0 },
             bots: { total: 0, failed: 0, running: 0, passed: 0 },
-          },
+          }),
         }),
       ),
     }),

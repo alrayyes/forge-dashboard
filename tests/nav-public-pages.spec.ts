@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Every signed-in test mocks /api/v1/dashboard. The signed-out one clears the
@@ -49,7 +49,7 @@ function mockDashboard(
             pullRequests,
             issues: [],
             openIssueCount,
-            navCounts: navCountsFor(pullRequests, openIssueCount),
+            ...countFields(navCountsFor(pullRequests, openIssueCount)),
           }),
         ),
       }),

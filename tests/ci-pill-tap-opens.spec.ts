@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // A pill that has a pipeline opens it: a tap on a phone, a click, Enter and
@@ -45,7 +45,7 @@ async function serve(page: Page, pullRequests: unknown[]) {
           pullRequests,
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor(pullRequests, 0),
+          ...countFields(navCountsFor(pullRequests, 0)),
         }),
       ),
     }),

@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1672: until the server says this viewer's first refresh has finished
@@ -65,7 +65,7 @@ async function holdDashboard(page: Page, mode: Mode) {
       issues,
       repos: [],
       hiddenDrafts: 0,
-      navCounts: navCountsFor(prs, issues.length),
+      ...countFields(navCountsFor(prs, issues.length)),
     });
     if (mode.done !== undefined) snapshot.firstRefreshDone = mode.done;
     return route.fulfill({
@@ -212,7 +212,7 @@ test.describe('first refresh loading state (#1672)', () => {
             pullRequests: [],
             issues: [],
             repos: [],
-            navCounts: navCountsFor([], 0),
+            ...countFields(navCountsFor([], 0)),
             firstRefreshDone: true,
           }),
         ),
@@ -375,7 +375,7 @@ test.describe('first refresh loading state (#1672)', () => {
             pullRequests: [],
             issues: [],
             repos: [],
-            navCounts: navCountsFor([], 0),
+            ...countFields(navCountsFor([], 0)),
           }),
         ),
       });

@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3264: on a phone the waiting chip's slot (#1229) sat between the meta
@@ -69,7 +69,7 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
           pullRequests,
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor(pullRequests, 0),
+          ...countFields(navCountsFor(pullRequests, 0)),
         }),
       ),
     }),
