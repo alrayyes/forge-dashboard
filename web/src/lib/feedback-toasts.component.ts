@@ -521,3 +521,26 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await clean(), 'after the swipe').toEqual([]);
   });
 }
+
+test('the finished state rewrites the toast on screen and restarts its time', () => {
+  vi.useFakeTimers();
+  drawRows(1);
+  updateBranch(1);
+  const [toast] = toasts();
+  close(toast).focus();
+  close(toast).blur();
+  vi.advanceTimersByTime(5000);
+  store.update('update-branch:1', {
+    phase: 'done',
+    message: 'Branch updated.',
+    toast: true,
+  });
+  expect(toasts()).toEqual([toast]);
+  expect(toast.querySelector('.feedback-toast-message')?.textContent).toBe(
+    'Branch updated.',
+  );
+  vi.advanceTimersByTime(5000);
+  expect(toasts()).toHaveLength(1);
+  vi.advanceTimersByTime(1500);
+  expect(toasts()).toHaveLength(0);
+});

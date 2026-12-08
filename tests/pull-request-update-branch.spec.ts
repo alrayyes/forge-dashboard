@@ -214,8 +214,15 @@ test.describe('pull request update-branch button', () => {
         return route.fulfill({ status: 204 });
       },
     );
-    await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
-      route.fulfill({
+    // The success toast takes the queued one's place (#6185), so the refresh
+    // that settles the update waits until the queued one has been read.
+    let read = () => {};
+    const seen = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    await page.route('**/api/v1/dashboard/refresh', async (route: Route) => {
+      await seen;
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(
@@ -226,8 +233,8 @@ test.describe('pull request update-branch button', () => {
             issues: [],
           }),
         ),
-      }),
-    );
+      });
+    });
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -240,6 +247,7 @@ test.describe('pull request update-branch button', () => {
       'aria-live',
       'polite',
     );
+    read();
     await expect(toasts).toContainText('Branch updated.');
     await expect(page.locator('#status-banner')).toHaveCount(0);
   });
