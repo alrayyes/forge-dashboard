@@ -265,6 +265,19 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       list.shown.land(list.shown.items.filter(stays));
       page.draw(true);
     },
+    // The way back for a hidden one the server has just restored, which this
+    // page may never have taken off itself.
+    restoreHidden(item: T) {
+      // Last activity keeps the server's order, newest first.
+      const updated = (p: T) => (p as { updatedAt?: string }).updatedAt ?? '';
+      const older = list.shown.items.findIndex(
+        (p) => updated(p) < updated(item),
+      );
+      const next = list.shown.items.slice();
+      next.splice(older < 0 ? next.length : older, 0, item);
+      droppedAt[itemKey(item)] ??= page.sort(next).indexOf(item);
+      this.restoreReopened(item);
+    },
     // The way back from dropClosed, when the server has reopened it.
     restoreReopened(item: T) {
       const key = itemKey(item);

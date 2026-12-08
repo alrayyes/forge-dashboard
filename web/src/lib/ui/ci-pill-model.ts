@@ -109,6 +109,17 @@ export function ciFill(
 
 const checks = (n: number) => `${n} ${n === 1 ? 'check' : 'checks'}`;
 
+// Skipped is inside passed on the wire, but a skipped check neither passed nor
+// ran, so nothing here says it did.
+function splitPassed(counts: CheckCounts): { ran: number; skipped: number } {
+  const skipped =
+    checkSegments(counts).find((s) => s.kind === 'skipped')?.n ?? 0;
+
+  return { ran: counts.passed - skipped, skipped };
+}
+
+const alsoSkipped = (n: number) => (n > 0 ? `, ${n} skipped` : '');
+
 type Shape = Pick<
   CiPillModel,
   'word' | 'glyph' | 'fill' | 'count' | 'detail'
@@ -126,7 +137,9 @@ function cancelledDetail(input: CiPillInput): string {
     return '';
   }
 
-  return `${input.counts.passed} passed, ${n} cancelled`;
+  const { ran, skipped } = splitPassed(input.counts);
+
+  return `${ran} passed${alsoSkipped(skipped)}, ${n} cancelled`;
 }
 
 // The counts outside the fill, said after it so a screen reader still hears
@@ -196,6 +209,7 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   const going = running + waiting > 0;
   const done = `${fill.done} of ${fill.total} checks done`;
   const extra = aside(input.counts);
+  const { ran, skipped } = splitPassed(input.counts);
   if (input.cls === 'success') {
     const segments = checkSegments(input.counts);
     if (onlySkipped('success', segments)) {
@@ -203,26 +217,29 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
 
       return { ...plain, word: 'Skipped', detail, summary: detail };
     }
-    const summary = `${checks(passed)} passed`;
+    const summary = `${checks(ran)} passed`;
+    const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
 
-    return { ...plain, fill: 1, detail: `${summary}${extra}`, summary };
+    return { ...plain, fill: 1, detail, summary };
   }
   if (input.cls === 'failure') {
-    const summary = going
-      ? `${done}, ${failed} failed`
-      : `${failed} of ${fill.total} ${fill.total === 1 ? 'check' : 'checks'} failed`;
+    if (!going) {
+      const summary = `${failed} of ${checks(fill.total - skipped)} failed`;
+      const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
 
-    return going
-      ? {
-          ...plain,
-          word: 'Failing',
-          fill: fill.fraction,
-          count: `${fill.done}/${fill.total}`,
-          detail: `${summary}${extra}`,
-          summary,
-          live: true,
-        }
-      : { ...plain, fill: 1, detail: `${summary}${extra}`, summary };
+      return { ...plain, fill: 1, detail, summary };
+    }
+    const summary = `${done}, ${failed} failed`;
+
+    return {
+      ...plain,
+      word: 'Failing',
+      fill: fill.fraction,
+      count: `${fill.done}/${fill.total}`,
+      detail: `${summary}${extra}`,
+      summary,
+      live: true,
+    };
   }
   const queued = input.reportsQueued === true && running === 0 && waiting > 0;
 

@@ -40,7 +40,9 @@ window skips the fetch and answers 200 with the current snapshot and a
 does a call while the first refresh since start-up is still running, which
 would otherwise wait for all of it. The
 page follows both: it polls at `readIntervalSeconds`, and "Refresh now" locks
-for `Retry-After` seconds. Neither number lives in the front end.
+for `Retry-After` seconds. The re-read after an action waits `Retry-After`
+seconds and asks once more rather than drawing that old snapshot. Neither
+number lives in the front end.
 
 A repo in the dashboard response that has no webhook can carry `webhookReason`
 (one of `no_permission`, `forge_unavailable` or `forge_refused`; more may

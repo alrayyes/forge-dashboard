@@ -3219,13 +3219,9 @@
             toast: true,
             announce: "Merged.",
           });
-          // Pulls a fresh snapshot right away rather than waiting out
-          // the rest of the background poll's own interval — the same
-          // call the "Refresh now" button makes — so the just-merged PR
-          // drops off the board as soon as the forge itself reflects
-          // the merge.
-          // The forge already took the action. A refresh that fails is not a
-          // failed action: the next poll brings the board up to date.
+          // The row leaves now; the snapshot that follows can be slow to answer
+          // (#6431). A refresh that fails is not a failed action.
+          prRows.dropClosed(key);
           return refreshBoard();
         })
         .catch((err: ActionRequestError) => {
@@ -4943,13 +4939,14 @@
       return feed.forcedSnapshot();
     }
 
-    // The board asks the server again, so the row leaves or returns at once
-    // instead of waiting for the pointer to leave the list.
+    // Asks for the board again, whatever holds the list back.
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
-    hiddenPulls.connect(refreshBoard, (item, triggerId) =>
-      openPullRequestReadOnly(item as PullRequestItem, triggerId),
+    hiddenPulls.connect(
+      refreshBoard,
+      (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
+      prRows,
     );
 
     // ---- hide one pull request (#841) ----

@@ -195,14 +195,26 @@ export function createDashboardFeed<S>(
 
   // A forced re-read whose failure is not worth saying: the poll follows.
   // userAsked false lets the rows wait for the pointer to leave before moving.
+  // Inside the server's refresh cooldown the answer is the old snapshot, which
+  // would bring back what an action just took off, so ask again after the wait
+  // (#6431).
   function refreshQuietly(
     around: Around = plain,
     userAsked = true,
+    again = true,
   ): Promise<void> {
     const seq = ++requestSeq;
-    return forcedSnapshot()
-      .then((data) => {
-        if (data) around(() => deliver(data, userAsked, seq));
+    return postRefresh()
+      .then(async (res) => {
+        if (!res.ok) return;
+        const wait = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
+        if (again && wait >= 1) {
+          await new Promise<void>((done) => env.setTimeout(done, wait * 1000));
+          if (!stopped) await refreshQuietly(around, userAsked, false);
+          return;
+        }
+        const data = (await res.json()) as S;
+        around(() => deliver(data, userAsked, seq));
       })
       .catch(() => {});
   }

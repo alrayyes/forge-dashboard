@@ -4,6 +4,7 @@
 // step (#841).
 import { flushSync } from 'svelte';
 import type { Loose, Schema } from '../../data/api.js';
+import { prKey } from '../../data/pull-key.js';
 import { goToSignIn } from '../../data/sign-in.js';
 import {
   hideFailedMessage,
@@ -17,6 +18,12 @@ export type HiddenPull = Pick<
   Schema<'PullRequest'>,
   'repo' | 'number' | 'title' | 'hidden' | 'hiddenUntil'
 > & { forge: string };
+
+// The board's rows, as far as hiding needs them.
+type Rows = {
+  dropClosed: (key: string) => void;
+  restoreHidden: (item: never) => void;
+};
 
 // The pull request's details dialog, as far as hiding needs it.
 export type OpenDialog = {
@@ -75,15 +82,22 @@ export class HiddenPulls {
   open = $state(false);
   status = $state.raw<{ text: string; undo?: () => void } | null>(null);
   list = $state.raw<HiddenPull[]>([]);
-  // Asks the server for the board again, so a row leaves or returns at once
-  // instead of waiting for the pointer to leave the list.
-  #refresh: () => Promise<void> = async () => {};
+  // Takes the row off or puts it back as soon as the server has answered, then
+  // asks for the board again, which can take much longer (#6431).
+  #moved: (item: HiddenPull, hidden: boolean) => Promise<void> = async () => {};
 
   // Opens the dialog of one in the list, which takes focus back to `triggerId`.
   show: (item: HiddenPull, triggerId: string) => void = () => {};
 
-  connect(refresh: () => Promise<void>, show = this.show) {
-    this.#refresh = refresh;
+  connect(refresh: () => Promise<void>, show = this.show, rows?: Rows) {
+    this.#moved = (item, hidden) => {
+      const { hidden: _, hiddenUntil: __, ...shown } = item;
+      if (hidden) rows?.dropClosed(prKey(item));
+      else rows?.restoreHidden(shown as never);
+      // The server's own count follows with the snapshot.
+      this.sync(Math.max(0, this.count + (hidden ? 1 : -1)));
+      return refresh();
+    };
     this.show = show;
   }
 
@@ -119,10 +133,18 @@ export class HiddenPulls {
     }
     if (dialog.holds()) await dialog.close();
     this.say(restoredMessage(item));
-    await this.#refresh();
+    const reread = this.#moved(item, false);
+    this.#focusRestored(dialog.rowId);
     if (this.open) await this.#load();
-    // The entry the dialog was opened from has left the list.
-    [dialog.rowId, 'hidden-prs-toggle', 'title-filter', 'filters-button']
+    // The list may only now have lost the entry that held focus.
+    if (document.activeElement === document.body)
+      this.#focusRestored(dialog.rowId);
+    await reread;
+  }
+
+  // The entry the dialog was opened from is leaving the list.
+  #focusRestored(rowId: string) {
+    [rowId, 'hidden-prs-toggle', 'title-filter', 'filters-button']
       .map((id) => document.getElementById(id))
       .find((el) => el && el.getClientRects().length > 0)
       ?.focus();
@@ -162,11 +184,12 @@ export class HiddenPulls {
     // the user can reach them.
     if (dialog.holds()) await dialog.close();
     this.say(hidMessage(item), () => void this.restore(item));
-    await this.#refresh();
+    const reread = this.#moved(item, true);
     // The row this was reached from is gone, so focus moves to the one thing
     // left to act on, which is the Undo.
     document.querySelector<HTMLElement>('#hide-status button')?.focus();
     if (this.open) void this.#load();
+    await reread;
     return true;
   }
 
@@ -176,8 +199,9 @@ export class HiddenPulls {
       return;
     }
     this.say(restoredMessage(item));
-    await this.#refresh();
+    const reread = this.#moved(item, false);
     if (this.open) void this.#load();
+    await reread;
   }
 
   // The hidden ones come from the same endpoint, asked for with includeHidden,

@@ -465,3 +465,40 @@ test.describe('hiding is accessible (#841)', () => {
     }
   });
 });
+
+// #6431: the row follows the server's answer to the Hide or Restore, not the
+// re-read of every forge that comes after it.
+test.describe('hiding while the re-read has not answered (#6431)', () => {
+  // The re-read is never answered.
+  const holdReread = (page: Page) =>
+    page.route('**/api/v1/dashboard/refresh*', () => {});
+
+  test('the row leaves, and Undo brings it back where it was', async ({
+    page,
+  }) => {
+    await open(page);
+    await holdReread(page);
+    const footer = await footerOf(page, 'Pull request 2');
+    await footer
+      .getByRole('button', { name: 'Hide this pull request' })
+      .click();
+
+    await expect(rows(page)).toHaveCount(2);
+    const undo = page.locator('#hide-status button');
+    await expect(undo).toBeFocused();
+    await undo.click();
+
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(1)).toContainText('Pull request 2');
+  });
+
+  test('Restore from the Hidden list brings the row back', async ({ page }) => {
+    await open(page, { 2: { until: null } });
+    await holdReread(page);
+    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Restore.*#2/ }).click();
+
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(1)).toContainText('Pull request 2');
+  });
+});
