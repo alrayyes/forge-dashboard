@@ -309,7 +309,6 @@
     type MergeWait,
     mergeWaitChip,
     armedChipOnRow,
-    armedWaitOffersUpdate,
     armedDetails,
     armedRowChip,
     mergeWaitOnRow,
@@ -1128,16 +1127,12 @@
       });
     }
 
-    // Update branch on an armed pull request that is behind and waiting on CI,
-    // in the slot beside the toggle (#6360).
+    // Update branch on any armed pull request that is behind, beside the
+    // toggle, whether or not the server marks it primary (#6370). Not once one
+    // is queued: that chip says it was asked for.
     function armedUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
-      const chip = armedChipOf(pr);
-      const offer =
-        chip &&
-        armedWaitOffersUpdate(chip, pr.autoMerge?.code) &&
-        updateBranchBesidePrimary(pr)
-          ? rowUpdateBranchOffer(pr)
-          : null;
+      const usable = !pr.queued && updateBranchUsable(pr);
+      const offer = usable ? rowUpdateBranchOffer(pr) : null;
       return offer && { ...offer, secondary: true };
     }
 
@@ -2860,10 +2855,14 @@
     }
 
     function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
-      if (!pr.behind || !findAction(pr, "update_branch")) return false;
-      if (conflictShown(pr)) return false;
       if (primaryAction(pr)?.action === "update_branch") return false;
       if (statusFixName(pr) === "update_branch") return false;
+      return updateBranchUsable(pr);
+    }
+
+    function updateBranchUsable(pr: PullRequestItem): boolean {
+      if (!pr.behind || !findAction(pr, "update_branch")) return false;
+      if (conflictShown(pr)) return false;
       const phase = mergeState[prKey(pr)]?.phase;
       return phase !== "confirming" && phase !== "merging";
     }

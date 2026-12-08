@@ -3105,6 +3105,14 @@ select.col-filter {
       > .row-action.row-action-secondary {
       margin-bottom: -4px;
     }
+    /* #6370: beside a chip, Update branch and the toggle can stack, and the
+       reach above would lay one over the other. */
+    .row:not(.issue-row)
+      .status-cell-armed:has(> .wait-slot:not(:empty))
+      > .row-action-bar:has(> .row-action-secondary ~ .row-action-secondary)
+      > .row-action.row-action-secondary {
+      margin-block: 0;
+    }
   }
 }
 /* Secondary, so it doesn't read as the row's main action. */

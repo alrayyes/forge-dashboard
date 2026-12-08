@@ -6,8 +6,8 @@ import fixture from './generated/behind-status.json';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
 
-// An armed row that is behind and waiting on CI offers Update branch as an
-// ordinary button beside the pressed Auto-merge toggle (#6360). It used to be
+// An armed row that is behind offers Update branch as an ordinary button
+// beside the pressed Auto-merge toggle (#6360, #6370). It used to be
 // the "Auto-merge on" chip's label (#4942), which on a touch screen only said
 // the toggle's state a second time. The row stays as tall as a plain one
 // (#4784) and the title keeps its floor (#4795).
@@ -31,8 +31,7 @@ const PLAIN = {
   allowedActions: [{ action: 'merge', primary: true }, { action: 'close' }],
 };
 
-// Behind, armed, and the checks still running: Update branch is offered
-// beside the pressed toggle (#6360).
+// Behind, armed, and the checks still running.
 const ARMED = {
   ...base,
   labels: LABELS,
@@ -209,38 +208,113 @@ test.describe('using Update branch on an armed row (#6360)', () => {
   });
 });
 
-// The row's button is only for a wait on CI. Any other armed wait draws no
-// chip either: the toggle's description has the wait, and Update branch is in the
-// dialog.
-for (const [code, label] of [
-  ['stacked', 'Waiting for parent'],
-  ['review_required', 'Waiting for'],
-  ['rate_limited', 'Rate limited'],
-] as const) {
-  test.describe(`armed row waiting on ${code}`, () => {
-    test('has no Update branch on the row, with it in the dialog', async ({
-      page,
-    }) => {
-      await open(page, 1280, {
-        ...ARMED,
-        autoMerge: { state: 'waiting', code, message: 'Waiting.' },
-      });
+// Every armed, behind row with Update branch listed draws it, whatever the
+// auto-merge waits for or says (#6370). The server marks it primary and names
+// it in the status where a strict base holds Merge back.
+const STRICT_PRIMARY = {
+  allowedActions: [
+    { action: 'merge', blocked: { code: 'behind', message: 'Behind' } },
+    { action: 'close' },
+    { action: 'update_branch', primary: true },
+    { action: 'cancel_auto_merge' },
+  ],
+  mergeStatus: 'blocked',
+  status: {
+    code: 'behind',
+    message: 'Behind the base branch',
+    action: 'update_branch',
+  },
+};
+
+const armedOn = (
+  state: string,
+  code: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  ...ARMED,
+  ...extra,
+  autoMerge: { state, code, message: 'Waiting.' },
+});
+
+const WAITS = [
+  ['a strict base', armedOn('waiting', 'behind'), 0],
+  [
+    'a strict base with Update branch primary',
+    armedOn('waiting', 'behind', STRICT_PRIMARY),
+    0,
+  ],
+  ['a parent', armedOn('waiting', 'stacked'), 0],
+  ['a review', armedOn('waiting', 'review_required'), 0],
+  ['a rate limit', armedOn('waiting', 'rate_limited'), 0],
+  ['a stopped auto-merge', armedOn('stopped', 'checks_failing'), 1],
+  ['a merge under way', armedOn('waiting', ''), 1],
+] as const;
+
+for (const [name, pr, chips] of WAITS) {
+  test(`an armed, behind row held by ${name} has Update branch (#6370)`, async ({
+    page,
+  }) => {
+    await open(page, 1280, pr);
+    const armed = rowOf(page);
+    await expect(updateOf(armed)).toHaveCount(1);
+    await expect(updateOf(armed)).toBeVisible();
+    await expect(toggleOf(armed)).toBeVisible();
+    // The toggle says it is on; only Stopped and Merging add a chip.
+    await expect(armed.locator('.wait-chip')).toHaveCount(chips);
+    await expect(armed).not.toContainText('Auto-merge on');
+  });
+}
+
+test('an armed row that is not behind has no Update branch (#6370)', async ({
+  page,
+}) => {
+  await open(page, 1280, armedOn('waiting', 'stacked', { behind: false }));
+  await expect(toggleOf(rowOf(page))).toBeVisible();
+  await expect(updateOf(rowOf(page))).toHaveCount(0);
+});
+
+for (const width of [390, 768, 1280]) {
+  test(`strict, stopped and merging rows fit with no axe violations at ${width}px (#6370)`, async ({
+    page,
+  }) => {
+    for (const [name, pr] of WAITS.filter(
+      ([, , chips], i) => i === 1 || chips === 1,
+    )) {
+      await open(page, width, pr);
       const armed = rowOf(page);
-      // The pressed toggle says it, and its description has the wait (#5886).
-      await expect(armed.locator('.wait-chip')).toHaveCount(0);
-      await expect(
-        armed.getByRole('button', { name: 'Auto-merge', pressed: true }),
-      ).toHaveAccessibleDescription(new RegExp(label));
-      await expect(
-        armed.getByRole('button', { name: 'Update branch', exact: true }),
-      ).toHaveCount(0);
-      await armed.locator("button[id^='details-trigger-']").click();
-      await expect(
-        page
-          .getByRole('dialog')
-          .getByRole('button', { name: /^Update branch/ }),
-      ).toBeVisible();
-    });
+      await expect(updateOf(armed), name).toBeVisible();
+      await expect(toggleOf(armed), name).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        name,
+      ).toBeLessThanOrEqual(width);
+      // The title keeps its floor (#4795), or on a tablet what a plain row has.
+      const titles = await page
+        .locator('#pr-rows > .row .title-cell')
+        .evaluateAll((all) => all.map((t) => t.getBoundingClientRect().width));
+      expect(titles[1], name).toBeGreaterThanOrEqual(Math.min(200, titles[0]));
+      // Nothing in the row's controls lies over another.
+      const boxes = [];
+      for (const part of [
+        updateOf(armed),
+        toggleOf(armed),
+        armed.locator('.wait-chip'),
+      ])
+        if (await part.isVisible()) boxes.push((await part.boundingBox())!);
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1))
+          expect(
+            a.x + a.width <= b.x + 1 ||
+              b.x + b.width <= a.x + 1 ||
+              a.y + a.height <= b.y + 1 ||
+              b.y + b.height <= a.y + 1,
+            name,
+          ).toBe(true);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations, name).toEqual([]);
+    }
   });
 }
 
