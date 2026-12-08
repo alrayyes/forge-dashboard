@@ -1,8 +1,9 @@
 <!--
 @component
-The confirm behind Update all: the rows on offer, each with a box that starts
-ticked. `open` shows it. Update closes it and hands back the rows it listed and
-the ones unticked; Close and Escape ask for nothing.
+The confirm behind Update all: the rows on offer, grouped by repository, each
+with a box that starts ticked. `open` shows it with Cancel focused. The title
+and the button count the ticks. Update closes it and hands back the rows it
+listed and the ones unticked; Cancel and Escape ask for nothing.
 -->
 <script lang="ts" module>
   export type UpdateAllRow = {
@@ -15,15 +16,23 @@ the ones unticked; Close and Escape ask for nothing.
 
 <script lang="ts" generics="Row extends UpdateAllRow">
   import { flushSync } from "svelte";
-  import { bulkConfirmTitle, bulkItemText } from "#lib/bulk-copy.js";
+  import { bulkConfirmTitle } from "#lib/bulk-copy.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
 
   type Line = { item: Row; unticked: boolean };
 
   let dialog: HTMLDialogElement;
+  let cancel: HTMLButtonElement;
   // Raw, so the rows handed back are the ones handed in.
   let lines = $state.raw<Line[]>([]);
   let confirmed: (shown: Row[], unticked: Row[]) => void = () => {};
+
+  const ticked = $derived(lines.filter((line) => !line.unticked).length);
+  const noun = $derived(`pull request${ticked === 1 ? "" : "s"}`);
+  const groups = $derived([
+    ...Map.groupBy(lines, ({ item }) => `${item.forge} ${item.repo}`),
+  ]);
 
   export function open(
     rows: readonly Row[],
@@ -32,9 +41,10 @@ the ones unticked; Close and Escape ask for nothing.
     confirmed = onconfirm;
     // New lines each time, so every box is drawn anew and ticked.
     lines = rows.map((item) => ({ item, unticked: false }));
-    // The boxes must be there for showModal to focus the first.
     flushSync();
     dialog.showModal();
+    // Cancel is the safe default.
+    cancel.focus();
   }
 
   function confirm() {
@@ -54,30 +64,60 @@ the ones unticked; Close and Escape ask for nothing.
 >
   <h2 id="update-all-title">
     {lines.length
-      ? bulkConfirmTitle("Update", lines.length)
+      ? bulkConfirmTitle("Update", ticked)
       : "Update pull requests?"}
   </h2>
+  <p id="update-all-intro">
+    Brings each ticked branch up to date with its base branch.
+  </p>
   <ul class="update-all-list" id="update-all-list">
-    {#each lines as line (line)}
-      <li class="update-all-item">
-        <label class="update-all-label">
-          <input
-            type="checkbox"
-            checked
-            onchange={(event) => (line.unticked = !event.currentTarget.checked)}
-          /><span class="update-all-text">
-            <ForgeBadge forge={line.item.forge} />{bulkItemText(line.item)}
-          </span>
-        </label>
+    {#each groups as [key, group] (key)}
+      {@const { forge, repo } = group[0].item}
+      <li>
+        <h3><ForgeBadge {forge} /> {repo}</h3>
+        <ul aria-label={repo}>
+          {#each group as line (line)}
+            <li class="update-all-item">
+              <label class="update-all-label">
+                <input
+                  type="checkbox"
+                  checked
+                  onchange={(event) => {
+                    const unticked = !event.currentTarget.checked;
+                    // Raw rows, so the list is handed a new one.
+                    lines = lines.map((l) => {
+                      if (l === line) l.unticked = unticked;
+                      return l;
+                    });
+                  }}
+                /><span class="update-all-text">
+                  <span class="sr-only">{forgeLabelOf(forge)} {repo}</span>
+                  #{line.item.number} · {line.item.title}
+                </span>
+              </label>
+            </li>
+          {/each}
+        </ul>
       </li>
     {/each}
   </ul>
   <div class="update-all-actions">
-    <button type="button" id="update-all-cancel" onclick={() => dialog.close()}>
-      Close
+    <button
+      bind:this={cancel}
+      type="button"
+      id="update-all-cancel"
+      onclick={() => dialog.close()}
+    >
+      Cancel
     </button>
-    <button type="button" id="update-all-confirm" onclick={confirm}>
-      Update
+    <button
+      type="button"
+      id="update-all-confirm"
+      disabled={ticked === 0}
+      onclick={confirm}
+    >
+      Update {ticked}
+      {noun}
     </button>
   </div>
   <p class="update-all-hint">Esc closes this.</p>
@@ -134,6 +174,17 @@ the ones unticked; Close and Escape ask for nothing.
     list-style: none;
     font-size: 0.8125rem;
   }
+  :global(.update-all-list ul):where(*) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :global(.update-all-list h3):where(*) {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
   :global(.update-all-item):where(*) {
     overflow-wrap: anywhere;
   }
@@ -146,8 +197,8 @@ the ones unticked; Close and Escape ask for nothing.
   }
   :global(.update-all-label input):where(*) {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     margin: 0;
   }
   :global(.update-all-actions):where(*) {
