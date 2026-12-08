@@ -245,6 +245,18 @@ export function createFeedbackStore(
   }
 
   function pushToast(entry: ActivityEntry, kind: ToastKind) {
+    // One action, one toast (#6185): a later state rewrites the one on
+    // screen. A failure takes its place, as it stays and offers Retry.
+    const shown = toasts.find(
+      (t) => t.actionKey === entry.actionKey && t.kind === 'success',
+    );
+    if (shown && kind === 'success') {
+      toasts = toasts.map((t) =>
+        t === shown ? { ...t, message: entry.message } : t,
+      );
+      return;
+    }
+    toasts = toasts.filter((t) => t !== shown);
     toasts = [
       {
         id: nextId++,
