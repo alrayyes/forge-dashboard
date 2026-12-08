@@ -28,6 +28,9 @@ legal text. The `Retry-After` value goes to the logs, not to the page. With no b
 headers it has no reset time to count down to, so it keeps the last data and
 tries again at the next scheduled refresh.
 
+A server error that carries `Retry-After`, such as a 503, is not a rate limit.
+The dashboard reports it as GitHub's own failure, with the status.
+
 **Forgejo** doesn't count requests itself and reports no budget. If a limit
 exists, it comes from a proxy in front of the instance. When the proxy refuses
 an action, the response carries a `Retry-After` header in seconds or as a date,
