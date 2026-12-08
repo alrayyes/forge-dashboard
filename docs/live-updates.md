@@ -310,6 +310,8 @@ with a 200, the log also has `forge reply could not be decoded`. It carries the
 forge, method, path, status, content type and body length,
 and nothing the reply said. You get it whether a refresh, an action or
 opening a row made the request, and for lookups that fall back quietly.
+Signing in and connecting an account write it too, except for the request that
+trades a code or a refresh token for an access token.
 
 ## When a forge is slow
 

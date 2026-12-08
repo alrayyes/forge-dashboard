@@ -2,12 +2,12 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // ErrNotConnected means no GitHub account is linked, so there is no user token
@@ -94,7 +94,7 @@ func (g *GitHub) installationsPage(ctx context.Context, token string, page int) 
 			SuspendedAt *string `json:"suspended_at"`
 		} `json:"installations"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAccountBody)).Decode(&body); err != nil {
+	if err := decode(ctx, dashboard.ForgeGitHub, "/user/installations", resp, maxAccountBody, &body); err != nil {
 		return nil, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
