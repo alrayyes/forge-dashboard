@@ -155,13 +155,17 @@ One Go binary serves all of it. `web/` builds to static files that
   requests and the branch read, an issue's only the issues. A scoped read
   answers for the listings it read. Ordering, two answers at one time and the
   day a compared statement is kept are as for visibilities. The comparison is
-  counted per forge under its own kind and shows and changes nothing; the
-  row's title still comes from the next read, and the delivery still has the
-  row fetched. A read that began after one delivery but saw a later edit,
-  whose delivery arrives after that read is applied, compares the earlier
-  title against the newer one: a counted difference only, nothing shown or
-  changed.
-  Not proven, so not shown. Pushes, releases, removed releases, advisory
+  counted per forge under its own kind. Until twenty comparisons of that forge
+  and kind have agreed and none differed, the row's title comes from the next
+  read alone. From then on the delivery also changes the title of the row at
+  once, and a read that began before the delivery can't take the title back,
+  for up to a day. A delivery with no time, one older than the row, and one no
+  newer than a title already shown or compared change nothing. The delivery has
+  the row fetched either way, and a read that began after it decides. A read
+  that began after one delivery but saw a later edit, whose delivery arrives
+  after that read is applied, compares the earlier title against the newer one:
+  a counted difference, which stops titles of that kind being shown.
+  Pushes, releases, removed releases, advisory
   alerts, branch rules, visibilities, titles, pull request states (closed,
   merged and reopened), issue states (closed and reopened) and conversation
   facts each keep at most a thousand pending, so a burst of one never evicts

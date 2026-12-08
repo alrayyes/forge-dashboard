@@ -69,7 +69,9 @@ each; their specs are written when the ticket starts.
 
 ## 7. The other event kinds
 
-- [ ] 7.1 Pull request and issue changes (#5251, after #5250).
+- [ ] 7.1 Pull request and issue changes (#5251, after #5250). States, labels
+      and titles are compared with later reads, and a proven title is shown from
+      its delivery. Left: show proven states and labels.
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
       into facts and apply reaches the rows. A submitted review's verdict and a
       new comment's time are compared with later reads and recorded, and so is
