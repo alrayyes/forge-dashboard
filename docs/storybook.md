@@ -32,8 +32,7 @@ It needs Playwright's Chromium. Run `bunx playwright install chromium` once.
 `--static-dir=<dir>` serves a build you already made instead of building one,
 and `--only=<text>` keeps the stories whose ID contains the text.
 `--axe-only` runs the same scan over the same pages and sizes and takes no
-pictures, and `--files=<story file>,...` keeps the stories from those
-repo-relative files (`web/src/lib/NavPills.stories.svelte`).
+pictures.
 
 To browse the catalogue instead, run `bunx storybook dev` in `web/`.
 

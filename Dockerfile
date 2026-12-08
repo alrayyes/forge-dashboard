@@ -36,8 +36,8 @@ COPY . .
 # truth for anything Svelte owns.
 COPY --from=web-build /src/internal/api/static/ internal/api/static/
 
-# Unset by default, so Go uses what it's given. The pre-push hook passes its CPU
-# limit here (scripts/hook-docker.sh).
+# Unset by default, so Go uses what it's given. `scripts/hook-docker.sh build`
+# passes its CPU limit here.
 ARG GOMAXPROCS
 
 # Static, so the distroless base below is enough. -trimpath keeps build
