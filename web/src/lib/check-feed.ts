@@ -5,6 +5,7 @@
 // The page keeps the latest event for each run attempt and puts them together.
 
 import type { Retyped, Schema } from './data/api.js';
+import { goToSignIn } from './data/sign-in.js';
 import type { Check } from './pipeline-checks';
 
 // The dashboard stream takes this many watched subjects in one call; the server
@@ -95,14 +96,10 @@ async function postWatch(body: string): Promise<number> {
   return response.status;
 }
 
-function toLogin() {
-  window.location.href = '/login.html';
-}
-
 export function createCheckFeed({
   newId = () => crypto.randomUUID(),
   post = postWatch,
-  unauthorized = toLogin,
+  unauthorized = goToSignIn,
   timeoutMs = 10000,
 }: Options = {}) {
   const streamId = newId();

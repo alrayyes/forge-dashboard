@@ -1029,8 +1029,10 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
     (url) => url.pathname.startsWith('/api/v1/connections/'),
     (route) => route.abort(),
   );
-  await page.route('**/login.html', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+  await page.route(
+    (url) => url.pathname === '/login.html',
+    (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }),
   );
   await page.goto('/settings.html#connections');
   await disconnect(page, 'GitHub');

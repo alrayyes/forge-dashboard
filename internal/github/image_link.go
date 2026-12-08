@@ -74,7 +74,7 @@ func (c *Client) readRenderedBody(ctx context.Context, path string) (string, err
 	var body renderedBody
 	resp, err := c.restClient.Do(withoutETagCache(ctx), req, &body)
 	if err != nil {
-		return "", asClientError(c.restError(ctx, http.MethodGet, "/"+path, err))
+		return "", asClientError(c.restError(ctx, http.MethodGet, "/"+path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, "/"+path, resp)
 
