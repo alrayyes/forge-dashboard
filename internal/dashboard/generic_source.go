@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -30,6 +31,14 @@ const DefaultMaxConcurrency = 8
 // answers with what it has. The Aggregator drops the whole of an answer that
 // comes after its own deadline, so this ends first.
 const defaultReadBudget = defaultFetchDeadline - 30*time.Second
+
+// PartialListError is what ListRepos answers, beside the repos it did read,
+// when the list failed after its first page.
+type PartialListError struct{ Err error }
+
+func (e *PartialListError) Error() string { return "repository list cut short: " + e.Err.Error() }
+
+func (e *PartialListError) Unwrap() error { return e.Err }
 
 // RepoRef names one repository a ForgeClient is configured to track —
 // every repo the configured credential has write access to, or, with no
@@ -138,7 +147,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 	defer cut()
 	defer s.after(s.readBudget, cut)()
 
-	repos, err := s.client.ListRepos(readCtx)
+	repos, err := s.listRepos(readCtx)
 	if err != nil {
 		return s.unreachable(err).FailedBy(FailedRequestListing, err)
 	}
@@ -858,6 +867,38 @@ func closesOnlyOnDefaultBranch(prs []PullRequest, defaultBranch string) {
 			prs[i].ClosesIssues = []IssueRef{}
 		}
 	}
+}
+
+// listRepos is the client's list, made whole by withKnownRepos if need be.
+func (s *GenericSource) listRepos(ctx context.Context) ([]RepoRef, error) {
+	repos, err := s.client.ListRepos(ctx)
+	if err != nil {
+		return s.withKnownRepos(repos, err)
+	}
+
+	return repos, nil
+}
+
+// withKnownRepos makes a list that failed after its first page whole again
+// with the repos the last one named, so they keep updating. With none known,
+// or any other failure, err stands: a part of the list would drop the rows of
+// every repo on a later page.
+func (s *GenericSource) withKnownRepos(listed []RepoRef, err error) ([]RepoRef, error) {
+	if _, partial := errors.AsType[*PartialListError](err); !partial {
+		return nil, err
+	}
+	s.refsMu.Lock()
+	defer s.refsMu.Unlock()
+	if len(s.refs) == 0 {
+		return nil, err
+	}
+	slog.Warn("repository list cut short, reading the repositories already known", "forge", s.forge, "error", err)
+	all := maps.Clone(s.refs)
+	for _, r := range listed {
+		all[r.FullName] = r
+	}
+
+	return slices.SortedFunc(maps.Values(all), func(a, b RepoRef) int { return cmp.Compare(a.FullName, b.FullName) }), nil
 }
 
 func (s *GenericSource) rememberRepos(repos []RepoRef) {
