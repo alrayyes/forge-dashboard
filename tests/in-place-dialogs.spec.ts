@@ -375,9 +375,13 @@ test.describe('pills inside the pull request dialog', () => {
     page,
   }) => {
     const elsewhere = { ...mention(99, false), repo: 'alrayyes/elsewhere' };
-    await mockBoard(page, {
-      shown: [pullRequest(1, [], { mentionsIssues: [elsewhere] })],
-    });
+    // The forge can't show it. A pointer resting on the pill reads ahead, and a
+    // 200 would open the ticket in the dialog instead (#6392).
+    await mockBoard(
+      page,
+      { shown: [pullRequest(1, [], { mentionsIssues: [elsewhere] })] },
+      404,
+    );
     await page.goto('/pull-requests.html');
     await openPullDialog(page, 1).click();
 
