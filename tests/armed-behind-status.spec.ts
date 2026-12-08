@@ -168,9 +168,9 @@ test.describe('an armed pull request that is behind (#3428)', () => {
   });
 });
 
-// #6339: an armed row waiting on anything but CI draws no Update branch, so
-// the chip is the only thing left that can say it is behind. The shape is a
-// pull request whose checks are still running, which has no status block.
+// #6339: a behind row says so, by its Update branch button or by the chip. The
+// shape is a pull request whose checks are still running, which has no status
+// block.
 const armedRunning = () =>
   armedBehind({
     ci: 'pending',
@@ -195,22 +195,32 @@ const armedRunning = () =>
     ],
   });
 
-// The same, waiting on a review: no button on the row.
-const armedNoButton = (code = 'review_required') => ({
-  ...armedRunning(),
-  autoMerge: { state: 'waiting', code, message: 'Auto-merge is waiting.' },
-});
+// A spent rate limit takes Update branch off the row.
+const spent = (pr: MockPR) => {
+  const reset = new Date(Date.now() + 20 * 60_000).toISOString();
+  return forgeHealth(pr.forge as Forge, {
+    restBudget: rateLimit(5000, 0, reset),
+    graphqlBudget: rateLimit(5000, 0, reset),
+  });
+};
 
-test('an armed, behind row waiting on CI says so by its button alone (#6339, #6360)', async ({
+test('an armed, behind row says so by its button alone, whatever it waits on (#6339, #6370)', async ({
   page,
 }) => {
-  await open(page, armedRunning());
-  await expect(
-    row(page).getByRole('button', { name: 'Update branch', exact: true }),
-  ).toBeVisible();
-  await expect(row(page).getByText('Out of date', { exact: true })).toHaveCount(
-    0,
-  );
+  for (const code of ['checks_pending', 'review_required']) {
+    await open(page, {
+      ...armedRunning(),
+      autoMerge: { state: 'waiting', code, message: 'Auto-merge is waiting.' },
+    });
+    await expect(
+      row(page).getByRole('button', { name: 'Update branch', exact: true }),
+      code,
+    ).toBeVisible();
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      code,
+    ).toHaveCount(0);
+  }
 });
 
 test('an armed, behind row with no button says Out of date on a phone, a tablet and a desktop (#6339)', async ({
@@ -219,7 +229,7 @@ test('an armed, behind row with no button says Out of date on a phone, a tablet 
   for (const width of [390, 768, 1280]) {
     const where = `${width}px`;
     await page.setViewportSize({ width, height: 900 });
-    await open(page, armedNoButton());
+    await open(page, armedRunning(), spent(armedRunning()));
 
     await expect(
       row(page).getByText('Out of date', { exact: true }),
@@ -237,45 +247,49 @@ test('an armed, behind row with no button says Out of date on a phone, a tablet 
 });
 
 // The rate limit takes the button away, and the queued wait chip already says
-// the fix is under way.
-test('a behind row with Update branch queued for the reset adds no Out of date chip (#6339)', async ({
+// the fix is under way, armed or not.
+test('a behind row with a fix queued for the reset adds no Out of date chip (#6339)', async ({
   page,
 }) => {
-  const reset = new Date(Date.now() + 20 * 60_000).toISOString();
   const pr = armedRunning();
-  await open(
-    page,
-    {
-      ...pr,
-      autoMergeEnabled: false,
-      autoMerge: undefined,
-      allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
-      queued: {
-        id: 'q1',
-        action: 'update_branch',
-        forge: pr.forge,
-        fullName: pr.repo,
-        number: pr.number,
-        status: 'queued',
-        runAt: reset,
-        createdAt: new Date().toISOString(),
+  const unarmed = {
+    autoMergeEnabled: false,
+    autoMerge: undefined,
+    allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
+  };
+  for (const [action, shape] of [
+    ['update_branch', { ...pr, ...unarmed }],
+    ['renovate_rebase', pr],
+  ] as const) {
+    await open(
+      page,
+      {
+        ...shape,
+        queued: {
+          id: 'q1',
+          action,
+          forge: pr.forge,
+          fullName: pr.repo,
+          number: pr.number,
+          status: 'queued',
+          runAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+          createdAt: new Date().toISOString(),
+        },
       },
-    },
-    forgeHealth(pr.forge as Forge, {
-      restBudget: rateLimit(5000, 0, reset),
-      graphqlBudget: rateLimit(5000, 0, reset),
-    }),
-  );
+      spent(pr),
+    );
 
-  await expect(row(page).locator('.wait-chip')).toBeVisible();
-  await expect(row(page).getByText('Out of date', { exact: true })).toHaveCount(
-    0,
-  );
+    await expect(row(page).locator('.wait-chip').first(), action).toBeVisible();
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      action,
+    ).toHaveCount(0);
+  }
 });
 
 // A stacked child is behind like any other: the server lists Update branch for
-// it, so its row says so by that button, or by the chip once it is armed.
-test('a behind stacked child says so, by the button or by the chip (#6339)', async ({
+// it, so its row says so by that button, armed or not.
+test('a behind stacked child says so by its button, armed or not (#6339)', async ({
   page,
 }) => {
   const stacked = {
@@ -299,6 +313,9 @@ test('a behind stacked child says so, by the button or by the chip (#6339)', asy
   ).toBeVisible();
   await expect(outOfDate).toHaveCount(0);
 
-  await open(page, { ...armedNoButton('stacked'), ...stacked });
-  await expect(outOfDate).toBeVisible();
+  await open(page, { ...armedRunning(), ...stacked });
+  await expect(
+    row(page).getByRole('button', { name: 'Update branch', exact: true }),
+  ).toBeVisible();
+  await expect(outOfDate).toHaveCount(0);
 });

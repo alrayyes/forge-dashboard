@@ -14,7 +14,7 @@ const behindRow = {
   settled: false,
   rowDrawsUpdateBranch: false,
   rebaseRequested: false,
-  queued: undefined,
+  queued: false,
   blockSaysBehind: false,
 };
 
@@ -60,8 +60,8 @@ describe('showsBehindPill', () => {
     expect(showsBehindPill({ ...behindRow, outOfDate: false })).toBe(false);
   });
 
-  test('an Update branch queued for the reset drops it from the row', () => {
-    const queued = { ...behindRow, queued: 'update_branch' };
+  test('a fix queued for the reset drops it from the row', () => {
+    const queued = { ...behindRow, queued: true };
     expect(showsBehindPill(queued)).toBe(false);
     expect(showsBehindPill({ ...queued, onRow: false })).toBe(true);
   });

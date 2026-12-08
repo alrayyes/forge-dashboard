@@ -10,20 +10,21 @@ export type BehindPillInput = {
   conflictShown: boolean;
   // Merged or closed: its row keeps that badge alone.
   settled: boolean;
-  // The row draws a live Update branch button. An armed row draws one only
-  // while it waits on CI, however the server lists the action (#6339, #6360).
+  // The row draws a live Update branch button. The server listing the action
+  // isn't enough: a spent rate limit takes the button away (#6339).
   rowDrawsUpdateBranch: boolean;
   // A bot rebase or Update branch was asked for and hasn't timed out.
   rebaseRequested: boolean;
-  // The action waiting for the rate-limit reset, if any.
-  queued: string | undefined;
+  // An action waits for the rate-limit reset. Every one that can be queued
+  // brings the branch up to date.
+  queued: boolean;
   // The "Behind the base branch" block is drawn and says it in words.
   blockSaysBehind: boolean;
 };
 
 // The Out of date chip. On a row it stays out while the row already says it
-// another way: an Update branch button it draws, a confirmed conflict's warning (#3770),
-// or a requested rebase, whose wait chip says the fix is under way. The
+// another way: an Update branch button it draws, a confirmed conflict's
+// warning (#3770), or a requested rebase, whose wait chip says the fix is under way. The
 // pop-up keeps it, except beside a confirmed conflict: the pill and the block
 // already say it there (#4531). Wherever the behind block is drawn, row or
 // pop-up, the block is the one statement and the chip goes (#4655).
@@ -35,7 +36,7 @@ export function showsBehindPill(input: BehindPillInput): boolean {
     input.settled ||
     input.rowDrawsUpdateBranch ||
     input.rebaseRequested ||
-    input.queued === 'update_branch'
+    input.queued
   );
 }
 

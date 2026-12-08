@@ -42,7 +42,7 @@ blocked action is never primary, and at most one entry is.
 
 A row with auto-merge armed has the pressed `Auto-merge` toggle in its action
 column, whatever the server marks primary. The one other button is `Update
-branch`, on a pull request behind its base and waiting on CI (below). Merge,
+branch`, on a pull request behind its base (below). Merge,
 the Renovate and Dependabot rebases, Recreate and Close stay in the pop-up's
 footer, and a "Behind the base branch" block keeps its words without its
 button. Where an armed row has a
@@ -357,10 +357,10 @@ behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button the row
 draws, a confirmed conflict's warning, the "Behind the base branch" block, or a
-requested bot rebase or Update branch, including an Update branch queued for the
-rate-limit reset (the waiting chip says the fix is under way). An armed row
-draws an Update branch button only while it waits on CI, so on any other wait it
-keeps the chip. A stacked pull request follows the same rules. The pop-up
+requested bot rebase or Update branch, including one queued for the rate-limit
+reset (the waiting chip says the fix is under way). A row on a spent rate limit
+draws no Update branch button, so it keeps the chip, armed or not. A stacked
+pull request follows the same rules. The pop-up
 drops the chip whenever it draws that block, and beside a confirmed
 conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing

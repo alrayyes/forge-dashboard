@@ -920,14 +920,11 @@
           onRow,
           conflictShown: conflictShown(item),
           settled: isSettled(item),
-          // Listed isn't drawn: not on every armed row or a spent rate limit.
+          // Listed isn't drawn: not on a spent rate limit.
           rowDrawsUpdateBranch:
-            liveUpdateBranch(item) &&
-            (findAction(item, "cancel_auto_merge")
-              ? armedUpdateBranch(item)
-              : rowUpdateBranchOffer(item)) !== null,
+            liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
           rebaseRequested: fixRequested(item),
-          queued: item.queued?.action,
+          queued: !!item.queued,
           blockSaysBehind:
             item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })
