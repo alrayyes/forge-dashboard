@@ -30,6 +30,8 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'rowsReadAt'
       | 'staleSince'
       | 'rateLimits'
+      | 'errorKind'
+      | 'actionLock'
       | 'capabilities'
     >
   > &
@@ -40,17 +42,14 @@ export type ForgeLock = {
     | 'forge_unreachable'
     | 'forge_starting'
     | 'rate_limited'
+    | 'rate_limit_refused'
     | 'rerun_unsupported';
   reason: string;
   // When a rate limit lifts, so a caller can look again then.
   resetsAt?: string;
 };
 
-function lockOf(
-  health: ForgeHealthEntry,
-  budget: 'rest' | 'graphql',
-  now: number,
-): ForgeLock | null {
+function startingLock(health: ForgeHealthEntry): ForgeLock | null {
   if (health.starting)
     return {
       code: 'forge_starting',
@@ -62,38 +61,106 @@ function lockOf(
       code: 'forge_starting',
       reason: 'Still waiting for the first answer from this forge.',
     };
-  if (isUnreachable(health))
-    return {
-      code: 'forge_unreachable',
-      reason: "This forge can't be reached right now.",
-    };
-  const spent = budgetNamed(health, budget);
-  if (!isRateLimited(spent, now)) return null;
+  return null;
+}
+
+const UNREACHABLE: ForgeLock = {
+  code: 'forge_unreachable',
+  reason: "This forge can't be reached right now.",
+};
+
+// A refresh the forge refused for its rate limit, reporting the budgets: the
+// forge answered, so only a spent budget locks anything (#6348).
+function wasRefused(health: ForgeHealthEntry): boolean {
+  return (
+    isUnreachable(health) &&
+    health.errorKind === 'rate_limited' &&
+    !!health.rateLimits?.length
+  );
+}
+
+// A row read after a full refresh that failed for an unknown reason is not
+// locked by that failure (#6364). Only a server that sends actionLock says so.
+function readSince(health: ForgeHealthEntry, readRow: boolean): boolean {
+  return readRow && health.errorKind === 'unknown' && !!health.actionLock;
+}
+
+function spentLock(
+  health: ForgeHealthEntry,
+  resetsAt: string,
+  now: number,
+): ForgeLock {
   return {
     code: 'rate_limited',
-    reason: rateLimitReasonText(
-      forgeLabelOf(health.forge),
-      spent.resetsAt,
-      now,
-    ),
-    resetsAt: spent.resetsAt,
+    reason: rateLimitReasonText(forgeLabelOf(health.forge), resetsAt, now),
+    resetsAt,
   };
+}
+
+function lockOf(
+  health: ForgeHealthEntry,
+  budget: 'rest' | 'graphql',
+  now: number,
+  readRow: boolean,
+): ForgeLock | null {
+  const starting = startingLock(health);
+  if (starting) return starting;
+  const spent = budgetNamed(health, budget);
+  const read = readSince(health, readRow);
+  const lock = read ? undefined : health.actionLock;
+  if (lock) {
+    // One action stands for each budget: auto-merge is the one that may
+    // spend GraphQL. The server's list says which of them are locked.
+    const action = budget === 'graphql' ? 'auto_merge' : 'merge';
+    if (lock.scope !== 'all' && !lock.actions.includes(action)) return null;
+    if (lock.code !== 'rate_limited') return UNREACHABLE;
+    const resetsAt = spent?.resetsAt ?? lock.resetsAt ?? '';
+    const lifted = spent
+      ? !isRateLimited(spent, now)
+      : Date.parse(resetsAt) <= now;
+    return lifted ? null : spentLock(health, resetsAt, now);
+  }
+  if (!read && isUnreachable(health) && !wasRefused(health)) return UNREACHABLE;
+  return isRateLimited(spent, now)
+    ? spentLock(health, spent.resetsAt, now)
+    : null;
 }
 
 // `budget` is the one the write spends; `now` is for a caller that already
 // holds the clock.
-export type LockOptions = { budget?: 'rest' | 'graphql'; now?: number };
+export type LockOptions = {
+  budget?: 'rest' | 'graphql';
+  now?: number;
+  // The row asking was read by the server since the last full refresh.
+  readRow?: boolean;
+};
+
+// What a lock reads of a row.
+export type RowFacts = {
+  forge: string;
+  allowedActions?: AllowedAction[];
+  status?: { code?: string } | null;
+};
+
+// Whether the server holds no part of this row to be an earlier answer.
+export function isReadRow(row: Omit<RowFacts, 'forge'>): boolean {
+  return (
+    !!row.allowedActions?.length &&
+    row.status?.code !== 'forge_unreachable' &&
+    !row.allowedActions.some((a) => a.blocked?.code === 'forge_unreachable')
+  );
+}
 
 // A row names its forge kind, not the host, so with several entries of one
 // kind the control is locked only when every one of them would refuse it.
 export function forgeLockReason(
   forges: readonly ForgeHealthEntry[] | undefined,
   forge: string,
-  { now = Date.now(), budget = 'rest' }: LockOptions = {},
+  { now = Date.now(), budget = 'rest', readRow = false }: LockOptions = {},
 ): ForgeLock | null {
   const locks = (forges ?? [])
     .filter((f) => f.forge === forge)
-    .map((f) => lockOf(f, budget, now));
+    .map((f) => lockOf(f, budget, now, readRow));
   if (locks.length === 0 || locks.some((l) => l === null)) return null;
   // All of them refuse. The one to report is the rate limit that lifts first,
   // since that is when a host frees up; unreachable hosts have no such time.
@@ -109,18 +176,30 @@ export function forgeLockReason(
 // judged by: a lock when any host of the kind can't be asked, since a row names
 // its kind, not its host, and may be one of that host's earlier answers. Unlike
 // forgeLockReason a spent budget is not here: it says nothing about the age of
-// the rows. Hand the lock to rowClaim with the since-time (#3994).
+// the rows. A refused refresh leaves the rows old and the actions open, and a
+// host that can't be asked at all is reported before it. Hand the lock to
+// rowClaim with the since-time (#3994).
 export function carriedOverLock(
   forges: readonly ForgeHealthEntry[] | undefined,
   forge: string,
+  { readRow = false }: Pick<LockOptions, 'readRow'> = {},
 ): { lock: ForgeLock; staleSince?: string } | null {
+  let refused: { lock: ForgeLock; staleSince?: string } | null = null;
   for (const h of forges ?? []) {
     if (h.forge !== forge) continue;
-    const lock = lockOf(h, 'rest', 0);
-    if (lock?.code === 'forge_starting' || lock?.code === 'forge_unreachable')
-      return { lock, staleSince: h.staleSince };
+    const starting = startingLock(h);
+    if (starting) return { lock: starting, staleSince: h.staleSince };
+    if (!isUnreachable(h) || readSince(h, readRow)) continue;
+    if (!wasRefused(h)) return { lock: UNREACHABLE, staleSince: h.staleSince };
+    refused ??= {
+      lock: {
+        code: 'rate_limit_refused',
+        reason: "The forge's rate limit refused the last read.",
+      },
+      staleSince: h.staleSince,
+    };
   }
-  return null;
+  return refused;
 }
 
 // The first limit of one budget that is still ahead among the hosts of a

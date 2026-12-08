@@ -50,7 +50,7 @@ type PlanOptions<T extends RerunRow> = {
   probe: (item: T) => Probe | undefined;
   // Why a forge's rows can't be rerun now (unreachable, rate limited, too
   // old), or nothing.
-  lockReason: (forge: string) => string | undefined;
+  lockReason: (forge: string, item?: T) => string | undefined;
   // A rerun already asked for and waiting on the next snapshot.
   queued?: (item: T) => boolean;
 };
@@ -91,7 +91,7 @@ export function rerunAllPlan<T extends RerunRow>(
       leftOut.push({ item, reason: QUEUED_REASON });
       continue;
     }
-    const locked = lockReason(item.forge);
+    const locked = lockReason(item.forge, item);
     if (locked) {
       leftOut.push({ item, reason: locked });
       continue;

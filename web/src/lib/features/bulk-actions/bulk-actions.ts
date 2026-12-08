@@ -119,7 +119,7 @@ export type BulkPage<Row extends BulkRow> = {
     refresh: () => void;
   };
   rerun: {
-    lockReason: (forge: string) => string | undefined;
+    lockReason: (forge: string, item?: Row) => string | undefined;
     queued: (item: Row) => boolean;
     probe: (item: Row) => Promise<Probe>;
     // The refusal's message, or null once the forge queued it.

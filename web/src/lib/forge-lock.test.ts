@@ -7,6 +7,7 @@ const {
   dependabotBlockedReason,
   lockFromActionError,
   forgeLockReason,
+  isReadRow,
   rerunBlockedLock,
   spentLimit,
 } = await import('./forge-lock');
@@ -367,5 +368,88 @@ describe('a slow forge', () => {
       host({ cause: 'slow', rowsReadAt: '2026-10-22T11:55:00Z' }),
     ];
     expect(forgeLockReason(forges, 'github', { now: NOW })).toBeNull();
+  });
+});
+
+const reset = '2026-10-22T12:30:00Z';
+const lockedRest = {
+  scope: 'rest',
+  code: 'rate_limited',
+  actions: ['merge', 'close'],
+  resetsAt: reset,
+};
+const refused = (over: Record<string, unknown> = {}) =>
+  host({
+    reachable: false,
+    errorKind: 'rate_limited',
+    staleSince: '2026-10-22T11:00:00Z',
+    rateLimits: [{ name: 'rest', ...spent(reset) }],
+    ...over,
+  });
+
+describe('forgeLockReason with an actionLock (#6348)', () => {
+  const at = (budget: 'rest' | 'graphql', over: Record<string, unknown>) =>
+    forgeLockReason([refused(over)], 'github', { now: NOW, budget });
+
+  test('locks only the actions of the spent budget, whatever reachable says', () => {
+    expect(at('rest', { actionLock: lockedRest })?.code).toBe('rate_limited');
+    expect(at('rest', { actionLock: lockedRest })?.resetsAt).toBe(reset);
+    expect(at('graphql', { actionLock: lockedRest })).toBeNull();
+  });
+
+  test('lifts at the reset', () => {
+    expect(
+      forgeLockReason([refused({ actionLock: lockedRest })], 'github', {
+        now: NOW + 31 * 60_000,
+      }),
+    ).toBeNull();
+  });
+
+  test('a refused refresh with nothing spent locks nothing', () => {
+    const left = { name: 'rest', limit: 5000, remaining: 9, resetsAt: reset };
+    expect(at('rest', { rateLimits: [left] })).toBeNull();
+  });
+
+  test('an older server, no actionLock, keeps the unreachable lock', () => {
+    expect(forgeLockReason([host({ reachable: false })], 'github')?.code).toBe(
+      'forge_unreachable',
+    );
+  });
+
+  test('an unknown failure locks the forge but not a row read since', () => {
+    const forges = [
+      host({
+        reachable: false,
+        errorKind: 'unknown',
+        actionLock: {
+          scope: 'all',
+          code: 'forge_unreachable',
+          actions: ['merge'],
+        },
+      }),
+    ];
+    expect(forgeLockReason(forges, 'github')?.code).toBe('forge_unreachable');
+    expect(forgeLockReason(forges, 'github', { readRow: true })).toBeNull();
+    expect(carriedOverLock(forges, 'github', { readRow: true })).toBeNull();
+  });
+
+  test('rows after a refused refresh are an earlier answer', () => {
+    expect(carriedOverLock([refused()], 'github')?.lock.code).toBe(
+      'rate_limit_refused',
+    );
+  });
+});
+
+describe('isReadRow', () => {
+  test('only a row the server blocks nowhere as unreachable', () => {
+    expect(isReadRow({ allowedActions: [{ action: 'merge' }] })).toBe(true);
+    expect(
+      isReadRow({
+        allowedActions: [
+          { action: 'merge', blocked: { code: 'forge_unreachable' } },
+        ],
+      } as never),
+    ).toBe(false);
+    expect(isReadRow({})).toBe(false);
   });
 });

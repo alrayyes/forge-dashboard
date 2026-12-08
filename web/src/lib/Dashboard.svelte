@@ -345,7 +345,10 @@
     EARLIER_DATA_LABEL,
     earlierForges,
     isEarlierData,
+    isEarlierRow,
+    isSaidAbove,
   } from "#lib/earlier-data.js";
+  import { queueableAction } from "#lib/queueable.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
@@ -358,10 +361,12 @@
   import { anyRowHoldsTheBoard } from "#lib/row-action-in-flight.js";
   import {
     type ForgeHealthEntry,
+    type RowFacts,
     carriedOverLock,
     dependabotBlockedReason,
     rerunBlockedLock,
     forgeLockReason,
+    isReadRow,
     spentLimit,
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
@@ -674,6 +679,7 @@
   let bannerForges = $state.raw<DownForge[]>([]);
   let bannerShared = $state.raw<SharedFailure | undefined>(undefined);
   let bannerEarlier = $state(false);
+  let bannerRefused = $state(false);
   // The forges the earlier-data notice names: those the banner doesn't.
   let noticeList = $state.raw<NoticeForge[]>([]);
   // What the rate limit banner says.
@@ -1006,8 +1012,10 @@
     // What a row may claim about the facts its forge reported (behind, checks,
     // merge state, auto-merge): the one rule a row's actions ask, given the
     // forge's health, never its name (#3994).
-    function stateClaim(item: { forge: string }): RowClaim {
-      const earlier = carriedOverLock(dashboard.forges, item.forge);
+    function stateClaim(item: RowFacts): RowClaim {
+      const earlier = carriedOverLock(dashboard.forges, item.forge, {
+        readRow: isReadRow(item),
+      });
       return rowClaim({
         kind: "state",
         lock: earlier?.lock ?? null,
@@ -1091,7 +1099,7 @@
             ? UNCONFIRMED_CONFLICT_WHY
             : rowClaim({
                 kind: "conflict",
-                lock: proactiveActionLockReason(item.forge),
+                lock: proactiveActionLockReason(item),
                 answered: false,
                 updateOffered: liveUpdateBranch(item),
               }).reason;
@@ -1139,7 +1147,7 @@
     // server's sentence for a screen reader. The notice above the list says
     // it to everyone else. No icon: an empty one would leave a gap.
     function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
-      if (!isEarlierData(item.status)) return null;
+      if (!isEarlierRow(item, dashboard.forges)) return null;
       // Saved rows moments old need no marker (#5995).
       const hosts = dashboard.forges.filter((f) => f.forge === item.forge);
       if (hosts.length > 0 && hosts.every((f) => isQuietRestart(f, Date.now())))
@@ -1149,7 +1157,9 @@
         label: EARLIER_DATA_LABEL,
         stale: {
           forge: item.forge,
-          message: item.status?.message ?? "",
+          message: isEarlierData(item.status)
+            ? (item.status?.message ?? "")
+            : stateClaim(item).earlier,
           id: earlierWhyId(item),
         },
       };
@@ -1473,7 +1483,7 @@
       if (!merge?.blocked) return null;
       if (
         (mergeState[prKey(pr)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(pr.forge))
+        readOnlyBecauseRateLimited(proactiveActionLockReason(pr))
       )
         return null;
       if (ciWaitIsStale(pr)) return "refresh";
@@ -1746,7 +1756,7 @@
     function rerunChecksActionCell(item: PullRequestItem): HTMLElement | null {
       if (!findAction(item, "rerun_checks") || item.ci !== "failure")
         return null;
-      const proactiveReason = proactiveActionLockReason(item.forge);
+      const proactiveReason = proactiveActionLockReason(item);
       if (readOnlyBecauseRateLimited(proactiveReason)) return null;
       if (proactiveReason)
         return lockedActionButton("Rerun failed checks", proactiveReason);
@@ -2364,7 +2374,7 @@
         refreshDashboardNow().catch(() => {});
       },
       announce: (text) => feedback.announce(text),
-      forgeLock: (forge) => proactiveActionLockReason(forge),
+      forgeLock: (forge) => proactiveActionLockReason({ forge }),
       rateLimitReason: (forge, resetsAt) =>
         resetsAt
           ? rateLimitReasonText(forgeLabelOf(forge), resetsAt)
@@ -3608,7 +3618,7 @@
     // budget will fail the exact same way after a real, wasted request
     // as it would before one.
     function proactiveActionLockReason(
-      forgeName: string,
+      row: RowFacts,
       budget: "rest" | "graphql" = "rest",
     ): LockInfo | null {
       // #361: Merge, Update branch, Close and the bot commands are REST
@@ -3617,7 +3627,10 @@
       // (#1199) draws no controls, and one banner says why, once (#360, #755).
       // So does an updating dashboard (#5739), whatever the forge.
       if (updatingOn) return UPDATING_LOCK;
-      return forgeLockReason(dashboard.forges, forgeName, { budget });
+      return forgeLockReason(dashboard.forges, row.forge, {
+        budget,
+        readRow: isReadRow(row),
+      });
     }
 
     // A forge whose budget is spent, or that can't be reached, is read-only
@@ -3958,7 +3971,7 @@
       if (isSettled(item)) return false;
       return !(
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge))
+        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
       );
     }
 
@@ -3968,7 +3981,7 @@
       const status = item.status;
       if (!status) return null;
       // The row's marker and the notice above the list say it (#5127).
-      if (withFix && isEarlierData(status)) return null;
+      if (withFix && isSaidAbove(status)) return null;
       if (ciWaitIsStale(item)) return null;
       // On a phone card a stopped auto-merge's text line already says it
       // (#5088). From 761px that line is only drawn beside a queued action
@@ -4125,7 +4138,7 @@
       // the banner says why, so a greyed Merge adds nothing.
       if (
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge))
+        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
       )
         return null;
       // Failing CI, armed or not, whatever else holds it back: no Merge on
@@ -4220,7 +4233,7 @@
       // than yanking the button out from under a click that's already
       // landed.
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item.forge);
+        const proactiveReason = proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
           return {
@@ -4408,10 +4421,7 @@
         return lockedActionButton("Enable auto-merge", lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(
-          item.forge,
-          "graphql",
-        );
+        const proactiveReason = proactiveActionLockReason(item, "graphql");
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
           return lockedActionButton("Enable auto-merge", proactiveReason);
@@ -4437,10 +4447,7 @@
       if (!findAction(item, "auto_merge")) return null;
       const entry = autoMergeState[prKey(item)] || { phase: "idle" };
       if (entry.phase === "locked") return null;
-      if (
-        entry.phase === "idle" &&
-        proactiveActionLockReason(item.forge, "graphql")
-      )
+      if (entry.phase === "idle" && proactiveActionLockReason(item, "graphql"))
         return null;
       return {
         on: false,
@@ -4916,7 +4923,7 @@
       if (entry.phase === "locked") return lockedClose(item, lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item.forge);
+        const proactiveReason = proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedClose(item, proactiveReason);
       }
@@ -5114,7 +5121,7 @@
     function updateBranchHidden(item: PullRequestItem): boolean {
       return (
         (updateBranchState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge))
+        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
       );
     }
 
@@ -5144,7 +5151,7 @@
       if (entry.phase === "locked") return lockedUpdate(item, lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item.forge);
+        const proactiveReason = proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedUpdate(item, proactiveReason);
       }
@@ -5381,7 +5388,7 @@
             item,
             action === "rebase" ? "dependabot_rebase" : "dependabot_recreate",
           ),
-        proactive: () => proactiveActionLockReason(item.forge),
+        proactive: () => proactiveActionLockReason(item),
         confirmingRecreate: recreateState[prKey(item)]?.phase === "confirming",
         printReason,
       });
@@ -6072,7 +6079,7 @@
     // banner says why), and hiding is no exception: the row stays as the
     // read-only list it is until the forge answers.
     function hideActionCells(item: PullRequestItem): HTMLElement[] {
-      if (readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge)))
+      if (readOnlyBecauseRateLimited(proactiveActionLockReason(item)))
         return [];
       const forever = buttonEl("row-action", "Hide this pull request");
       forever.type = "button";
@@ -6511,7 +6518,8 @@
         refresh: () => void refreshBoard(),
       },
       rerun: {
-        lockReason: (forge) => proactiveActionLockReason(forge)?.reason,
+        lockReason: (forge, item) =>
+          proactiveActionLockReason(item ?? { forge })?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -6541,7 +6549,7 @@
       if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item.forge);
+        const proactiveReason = proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
@@ -6699,7 +6707,7 @@
       // Clearing the box is a write to the forge, so a spent REST budget makes
       // the row read-only here as it does for the request.
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item.forge);
+        const proactiveReason = proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
@@ -6734,23 +6742,6 @@
       dependabot_rebase: "rebase",
       renovate_rebase: "rebase",
     };
-
-    // What can be queued on this row, if anything: an action the server
-    // lists as usable, and a pull request that is behind.
-    function queueableAction(
-      item: PullRequestItem,
-    ): QueuedActionItem["action"] | null {
-      if (!item.behind) return null;
-      for (const action of [
-        "update_branch",
-        "dependabot_rebase",
-        "renovate_rebase",
-      ] as const) {
-        const offered = findAction(item, action);
-        if (offered && !offered.blocked) return action;
-      }
-      return null;
-    }
 
     function queuedText(q: QueuedActionItem): string {
       switch (q.status) {
@@ -6821,11 +6812,11 @@
       if (item.queued) return null;
       // Only while the forge's REST budget is spent: with budget left the
       // direct button is there, and there is nothing to wait for.
-      const lock = proactiveActionLockReason(item.forge);
+      const lock = proactiveActionLockReason(item);
       if (lock?.code !== "rate_limited") return null;
       // With a host of this kind down, the row may be on that host, and a
       // queued action would wait for a reset that doesn't bring it back.
-      if (stateClaim(item).state === "carried_over") return null;
+      if (!stateClaim(item).actionsOpen) return null;
       const action = queueableAction(item);
       if (!action) return null;
       const resets = lock.resetsAt ?? "";
@@ -7105,7 +7096,7 @@
     const pipelineRerunLock = new LockRedraw();
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
-        proactiveActionLockReason(item.forge)?.reason ?? "",
+        proactiveActionLockReason(item)?.reason ?? "",
         rerunBlockedLock(item)?.reason ?? "",
       ]);
     }
@@ -7147,7 +7138,7 @@
       if (!findAction(item, "rerun_checks")) return null;
       // The same locks as the row's cell: a spent budget or an unreachable
       // forge draws no button, one banner says why.
-      const proactive = proactiveActionLockReason(item.forge);
+      const proactive = proactiveActionLockReason(item);
       if (readOnlyBecauseRateLimited(proactive)) return null;
       if (proactive)
         return lockedActionButton(
@@ -8788,7 +8779,12 @@
       const asked = quietRestart(dashboard.forges);
       const kinds = earlierForges(prShown.items, asked);
       const inBanner = bannerForges.map((f) => f.forge);
-      bannerEarlier = kinds.some((kind) => inBanner.includes(kind));
+      const named = noticeForges(
+        kinds.filter((kind) => inBanner.includes(kind)),
+        asked,
+      );
+      bannerEarlier = named.length > 0;
+      bannerRefused = named.every((f) => f.refused);
       // A new list each time, so the notice's age counts.
       noticeList = noticeForges(
         kinds.filter((kind) => !inBanner.includes(kind)),
@@ -9677,6 +9673,7 @@
     down={bannerForges}
     shared={bannerShared}
     earlier={bannerEarlier}
+    refused={bannerRefused}
     ago={relativeTime}
     onretry={retryRefresh}
   />

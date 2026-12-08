@@ -338,7 +338,10 @@
           rerun.control(
             openRow,
             () => branchSignature(latest(openRow ?? b)),
-            () => forgeLockReason(data?.forges, b.forge),
+            () =>
+              forgeLockReason(data?.forges, b.forge, {
+                readRow: !b.staleSince,
+              }),
           ),
           note,
         );

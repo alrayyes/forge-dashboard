@@ -7,6 +7,8 @@ export type NoticeForge = {
   label: string;
   staleSince?: string;
   starting?: boolean;
+  // Its rate limit refused the last read, so its actions are open.
+  refused?: boolean;
 };
 
 // What the notice is told about each forge kind it names. A kind can have more
@@ -18,11 +20,19 @@ export function noticeForges(
     staleSince?: string;
     starting?: boolean;
     cause?: string;
+    reachable?: boolean;
+    errorKind?: string;
   }[],
 ): NoticeForge[] {
   return kinds.map((kind) => {
     const hosts = health.filter((f) => f.forge === kind);
+    const refused =
+      hosts.length > 0 &&
+      hosts.every(
+        (f) => f.reachable === false && f.errorKind === 'rate_limited',
+      );
     return {
+      ...(refused ? { refused } : {}),
       label: forgeLabelOf(kind),
       staleSince: hosts
         .flatMap((f) => (f.staleSince ? [f.staleSince] : []))

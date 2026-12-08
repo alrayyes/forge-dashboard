@@ -531,10 +531,24 @@ the list is held (updates paused, an action running, a dialog open); held rows
 keep their markers until they're redrawn. The pull request's dialog still prints
 the sentence, and a row waiting on something of its own keeps its words.
 
+After a refresh refused for the rate limit the server sends no such status, so
+the page marks that forge's rows from its health. The notice, the pills and the
+marker say the rate limit refused the last read, with the age of the forge's
+data, and never that no action can run. A row whose own status is `rate_limited`
+doesn't print that sentence either, since the banner says it. **Queue** for the
+reset is still offered on a pull request that is behind, even while Update branch
+or the bot rebase is listed blocked as `rate_limited`.
+
+The page locks controls by each forge's `actionLock`, not by `reachable`. From a
+server that doesn't send it, an unreachable forge locks everything, unless it
+was refused for the rate limit and reports its budgets.
+
 One exception: after a full refresh that failed for an unknown reason, a pull
 request in a repository read since (no `staleSince`) isn't locked or marked as
 earlier data by the server. The forge stays unreachable, so nothing queued or
-armed runs on it, and any other kind of failure locks the repository too.
+armed runs on it, and any other kind of failure locks the repository too. The
+page doesn't lock a row whose actions the server lists none of as
+`forge_unreachable`, though `actionLock` still says `all` for the forge.
 
 Four limits to know:
 

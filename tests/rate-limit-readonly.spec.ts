@@ -437,3 +437,60 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     ).toHaveCount(1);
   });
 });
+
+// #6348: a refresh refused for the rate limit locks only what the spent budget
+// blocks, though the forge reads as not reachable.
+test('after a refused refresh, rows are earlier data, REST controls are gone, auto-merge and Queue stay', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  const resetsAt = inMinutes(12);
+  const limited = { code: 'rate_limited', message: 'The limit is reached.' };
+  await mockDashboard(
+    page,
+    [
+      github({
+        reachable: false,
+        errorKind: 'rate_limited',
+        staleSince: inMinutes(-10),
+        restBudget: rateLimit(5000, 0, resetsAt),
+        graphqlBudget: plenty(),
+        actionLock: {
+          scope: 'rest',
+          code: 'rate_limited',
+          actions: ['merge', 'update_branch', 'close'],
+          resetsAt,
+        },
+      }),
+    ],
+    [
+      makePR({
+        ci: 'pending',
+        status: limited,
+        allowedActions: [
+          { action: 'merge', blocked: limited },
+          { action: 'update_branch', blocked: limited },
+          { action: 'auto_merge' },
+        ],
+      }),
+    ],
+  );
+  await page.goto('/pull-requests.html');
+
+  const row = page.locator('#pr-rows .row').first();
+  await expect(row).toContainText('Earlier data');
+  await expect(
+    row.getByRole('button', { name: /^Queue update for/ }),
+  ).toBeVisible();
+  await expect(
+    row.getByRole('button', { name: 'Merge', exact: true }),
+  ).toHaveCount(0);
+  await expect(row).not.toContainText('The limit is reached.');
+  await expect(page.locator('body')).not.toContainText('no action can run');
+  const footer = actionsFooter(await openActionsDialog(row));
+  await expect(
+    footer.getByRole('button', { name: 'Enable auto-merge', exact: true }),
+  ).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(results.violations).toEqual([]);
+});
