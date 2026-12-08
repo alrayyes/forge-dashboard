@@ -110,7 +110,7 @@ func (c *Client) logRequestError(ctx context.Context, path string, resp *ghsdk.R
 		}
 	}
 
-	return asClientError(c.restError(ctx, http.MethodGet, path, err))
+	return asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 }
 
 // emptyUnsatisfiable reports whether a 416's Content-Range ("bytes */N") says

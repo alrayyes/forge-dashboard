@@ -823,6 +823,10 @@ type ClientError struct {
 	// Fault is how a request that got no response came to none, read from the
 	// transport error before it was turned into text (#4977).
 	Fault Fault
+	// UnreadableReply is set when the forge answered with a success status and
+	// a body that could not be read. Whether it did what was asked is unknown,
+	// so it is never read as a refusal.
+	UnreadableReply bool
 }
 
 // ForgeFailed reports whether the forge answered with a 5xx: its own failure,

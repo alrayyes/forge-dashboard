@@ -53,12 +53,20 @@ test.describe('passkey login, one owner', () => {
     await expect(page.locator('#footer-version')).toContainText('· dev build');
   });
 
+  test('the header of a signed-in page shows no username', async ({ page }) => {
+    await page.goto('/pull-requests.html');
+    // The footer's version only answers a session, so the session is in.
+    await expect(page.locator('#footer-version')).toContainText('· dev build');
+    await expect(page.locator('#whoami')).toHaveCount(0);
+    await expect(page.locator('header')).not.toContainText('Owner');
+  });
+
   test('log out, then log back in with the same passkey', {
     tag: '@smoke',
   }, async ({ page, server }) => {
     await addOwnerPasskey(page, server);
     await page.goto('/');
-    await expect(page.locator('#whoami')).toHaveText('Owner');
+    await expect(page.locator('#footer-version')).toContainText('· dev build');
 
     await page.click('#logout-button');
     await expect(page).toHaveURL(/\/login\.html$/);
@@ -72,7 +80,36 @@ test.describe('passkey login, one owner', () => {
     await page.click('#login-submit');
 
     await expect(page).toHaveURL(/\/$/, { timeout: 10000 });
-    await expect(page.locator('#whoami')).toHaveText('Owner');
+    await expect(page.locator('#footer-version')).toContainText('· dev build');
+  });
+
+  // The server's redirect, the card and the passkey ceremony together; which
+  // values of next are followed is sign-in.test.ts's job.
+  test('a signed-out link leads back to its page after signing in', async ({
+    page,
+    context,
+    server,
+  }) => {
+    await addOwnerPasskey(page, server);
+    await context.clearCookies();
+
+    await page.goto('/pull-requests.html?q=fix');
+    await expect(page.locator('#return-to')).toHaveText(
+      "After signing in you'll return to Pull requests.",
+    );
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+
+    await page.click('#login-submit');
+
+    await expect(page).toHaveURL(/\/pull-requests\.html\?q=fix$/, {
+      timeout: 10000,
+    });
   });
 
   test('the login page asks for no username, only a sign-in action', async ({
@@ -230,7 +267,7 @@ test.describe('the first visit', () => {
     await expect(page).toHaveURL(`${freshServer.baseURL}/`, {
       timeout: 10000,
     });
-    await expect(page.locator('#whoami')).toHaveText('Owner');
+    await expect(page.locator('#footer-version')).toContainText('· dev build');
 
     await page.click('#logout-button');
     await expect(page).toHaveURL(/\/login\.html$/);

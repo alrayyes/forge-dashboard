@@ -99,12 +99,21 @@
   .markdown :global(> :last-child) {
     margin-bottom: 0;
   }
-  .markdown :global(h1),
-  .markdown :global(h2),
-  .markdown :global(h3),
-  .markdown :global(h4) {
+  /* By the level written, not the tag it moved down to (#6184). */
+  .markdown :global(.md-h1),
+  .markdown :global(.md-h2),
+  .markdown :global(.md-h3),
+  .markdown :global(.md-h4) {
     font-size: 0.875rem;
     margin: 14px 0 6px;
+  }
+  .markdown :global(.md-h5) {
+    font-size: 0.83em;
+    margin: 1.67em 0;
+  }
+  .markdown :global(.md-h6) {
+    font-size: 0.67em;
+    margin: 2.33em 0;
   }
   /* The tags a bot's description is written in (#4241). */
   .markdown :global(summary) {
