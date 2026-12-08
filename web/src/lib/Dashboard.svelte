@@ -112,6 +112,7 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
+  import { createConnection } from "#lib/connection.svelte.js";
   import {
     checkFeed,
     type FeedSource,
@@ -648,6 +649,7 @@
   const hiddenPulls = new HiddenPulls();
   // Whether updates are held, for the live control.
   let livePaused = $state(false);
+  const connection = createConnection();
   let togglePause: () => void = () => {};
   // How old a row is, in the page's own words.
   function relativeTime(iso: string): string {
@@ -787,6 +789,7 @@
         syncUpdating();
       },
       sessionExpired: goToSignIn,
+      ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
         checkFeed.attach(source as unknown as FeedSource),
@@ -9683,6 +9686,16 @@
   }
 </script>
 
+{#snippet liveControl()}
+  <LiveControl
+    forges={healthForges}
+    freshness={connection.freshness}
+    paused={livePaused}
+    updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    onpause={() => togglePause()}
+  />
+{/snippet}
+
 <!-- The pill groups (#3734): Forge, CI, Merge and Review, each a labelled
      single-choice group with its own All, combined with AND. Once in the
      filter bar (class quick-pills) and once in the phone Filters sheet (class
@@ -10000,14 +10013,7 @@
               : "Pull requests"}
         </h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
-          />
+          {@render liveControl()}
           <HiddenToggle hidden={hiddenPulls} />
           <BulkButtons
             bind:this={bulkButtons}
@@ -10064,14 +10070,7 @@
       <div class="board-head">
         <h1>Issues</h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
-          />
+          {@render liveControl()}
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||

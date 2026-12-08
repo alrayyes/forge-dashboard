@@ -478,8 +478,8 @@ func TestSettingsPut_TheSavedInstallationIDSentBackWithoutAServerApp_IsAccepted(
 	assert.Equal(t, http.StatusBadRequest, other.StatusCode)
 }
 
-// A save rebuilds the sources, and the form sends only the first installation's
-// ID back with it. Every enabled installation still has to be read (#5362).
+// A save that changes a connection rebuilds the sources, and the form sends only
+// the first installation's ID. Every enabled one still has to be read (#5362).
 func TestSettingsPut_RebuildsTheSourcesWithEveryEnabledInstallation(t *testing.T) {
 	t.Parallel()
 
@@ -501,7 +501,7 @@ func TestSettingsPut_RebuildsTheSourcesWithEveryEnabledInstallation(t *testing.T
 			}
 			c.built.Store(nil) // so only the save's build is looked at
 
-			resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":100}`, c.cookie)
+			resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubUsername":"octocat-renamed"}`, c.cookie)
 			defer func() { _ = resp.Body.Close() }()
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 

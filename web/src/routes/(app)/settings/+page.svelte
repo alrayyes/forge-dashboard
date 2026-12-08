@@ -362,8 +362,8 @@
   let renovateRebaseLabel = $state("");
 
   // ---- Issues (#1630): the server keeps both and applies them to what it
-  // sends, so this form only edits them. PUT /api/v1/settings replaces, so
-  // every save sends both, even when the save was for something else.
+  // sends, so this form only edits them. A save sends both, even when it was
+  // for something else.
   let hideDependencyDashboard = $state(false);
   let ignoredTitles = $state<string[]>([]);
   // What each saved pattern hides (#1676), keyed by pattern, straight from

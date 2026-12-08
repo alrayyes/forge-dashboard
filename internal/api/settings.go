@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -125,12 +126,9 @@ type themePutRequest struct {
 
 // handleThemePut is Settings' own dedicated, instant save for the Theme
 // control (#352) — deliberately not routed through the main
-// PUT /api/v1/settings, whose fields are mostly a plain replace rather
-// than a per-field merge (see settingsPutRequest's own doc comment): a
-// request carrying only {"theme":"dark"} through that handler would blank
-// every other saved field. Picking a theme should apply immediately, the
-// same "set once and forget" convention the ticket's own research cites,
-// not wait on the rest of the form's own Save button.
+// PUT /api/v1/settings, which takes no theme. Picking a theme should apply
+// immediately, the same "set once and forget" convention the ticket's own
+// research cites, not wait on the rest of the form's own Save button.
 func handleThemePut(store *settings.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req themePutRequest
@@ -200,31 +198,43 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 	}
 }
 
-// settingsPutRequest matches components.schemas.SettingsRequest. A blank
-// token field means "leave the saved one alone" — the only way a secret
-// field can behave once the browser can't be shown what's already saved.
-// Every other field but RenovateAuthors is a plain replace: an intentionally
-// blanked GitHubUsername, say, really does clear it.
+// settingsPutRequest matches components.schemas.SettingsRequest. A save changes
+// only what it sends: an omitted field (nil here) keeps what is saved, and an
+// empty value clears it. A blank token is the exception and keeps the saved one,
+// since the browser is never shown what's already saved.
 type settingsPutRequest struct {
-	GitHubToken    string `json:"githubToken"`
-	GitHubUsername string `json:"githubUsername"`
+	GitHubToken    string  `json:"githubToken"`
+	GitHubUsername *string `json:"githubUsername"`
 	// GitHubAppInstallationID (#620) and PreviousGitHubAppInstallationID are
 	// the installation ID the client sends and the one it last saw saved. Only
-	// a difference between them changes anything: see
+	// a sent ID that differs from the previous one changes anything: see
 	// settings.InstallationChange.
-	GitHubAppInstallationID         int64  `json:"githubAppInstallationId"`
-	PreviousGitHubAppInstallationID int64  `json:"previousGithubAppInstallationId"`
-	ForgejoURL                      string `json:"forgejoUrl"`
-	ForgejoToken                    string `json:"forgejoToken"`
-	ForgejoUsername                 string `json:"forgejoUsername"`
-	RenovateRebaseLabel             string `json:"renovateRebaseLabel"`
-	// RenovateAuthors replaces the saved list; empty clears it. Omitted (nil)
-	// keeps it, since the Settings page has no input for it.
-	RenovateAuthors []string `json:"renovateAuthors"`
-	// HideDependencyDashboard and IgnoredTitles (#1630) replace the saved
-	// values; omitted means false and empty.
-	HideDependencyDashboard bool     `json:"hideDependencyDashboard"`
-	IgnoredTitles           []string `json:"ignoredTitles"`
+	GitHubAppInstallationID         *int64   `json:"githubAppInstallationId"`
+	PreviousGitHubAppInstallationID int64    `json:"previousGithubAppInstallationId"`
+	ForgejoURL                      *string  `json:"forgejoUrl"`
+	ForgejoToken                    string   `json:"forgejoToken"`
+	ForgejoUsername                 *string  `json:"forgejoUsername"`
+	RenovateRebaseLabel             *string  `json:"renovateRebaseLabel"`
+	RenovateAuthors                 []string `json:"renovateAuthors"`
+	HideDependencyDashboard         *bool    `json:"hideDependencyDashboard"`
+	IgnoredTitles                   []string `json:"ignoredTitles"`
+}
+
+// installationChange is what req asks of the saved installations. With no ID
+// sent there is nothing to change.
+func (req settingsPutRequest) installationChange() settings.InstallationChange {
+	previous := req.PreviousGitHubAppInstallationID
+
+	return settings.InstallationChange{Previous: previous, Next: valueOr(req.GitHubAppInstallationID, previous)}
+}
+
+// valueOr is *sent, or saved when nothing was sent.
+func valueOr[T any](sent *T, saved T) T {
+	if sent == nil {
+		return saved
+	}
+
+	return *sent
 }
 
 // cleanTitlePatterns trims the patterns, drops blanks and repeats (ignoring
@@ -242,7 +252,11 @@ func cleanTitlePatterns(w http.ResponseWriter, patterns []string) ([]string, boo
 		return reject(fmt.Sprintf("ignoredTitles lists more than %d entries", maxIgnoredTitles))
 	}
 
-	var out []string
+	if patterns == nil {
+		return nil, true
+	}
+
+	out := []string{}
 	seen := map[string]struct{}{}
 	for i, p := range patterns {
 		p = strings.TrimSpace(p)
@@ -369,14 +383,14 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	}
 	if overBound(w,
 		bound{"githubToken", req.GitHubToken, maxForgeTokenLen},
-		bound{"githubUsername", req.GitHubUsername, maxUsernameLen},
-		bound{"forgejoUrl", req.ForgejoURL, maxForgeURLLen},
+		bound{"githubUsername", valueOr(req.GitHubUsername, ""), maxUsernameLen},
+		bound{"forgejoUrl", valueOr(req.ForgejoURL, ""), maxForgeURLLen},
 		bound{"forgejoToken", req.ForgejoToken, maxForgeTokenLen},
-		bound{"forgejoUsername", req.ForgejoUsername, maxUsernameLen},
-		bound{"renovateRebaseLabel", req.RenovateRebaseLabel, maxLabelLen}) {
+		bound{"forgejoUsername", valueOr(req.ForgejoUsername, ""), maxUsernameLen},
+		bound{"renovateRebaseLabel", valueOr(req.RenovateRebaseLabel, ""), maxLabelLen}) {
 		return settingsPutRequest{}, false
 	}
-	if !validForgejoURL(w, req.ForgejoURL) {
+	if !validForgejoURL(w, valueOr(req.ForgejoURL, "")) {
 		return settingsPutRequest{}, false
 	}
 	var ok bool
@@ -391,24 +405,28 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	return req, true
 }
 
-// mergeSettings is what a save writes: the request's fields, with a blank token
-// left as it was, and so are omitted Renovate logins.
+// mergeSettings is what a save writes: the fields the request sends over the
+// saved ones.
 func mergeSettings(req settingsPutRequest, existing settings.Credentials) settings.Credentials {
 	authors := req.RenovateAuthors
 	if authors == nil {
 		authors = existing.RenovateAuthors
 	}
+	titles := req.IgnoredTitles
+	if titles == nil {
+		titles = existing.IgnoredTitles
+	}
 
 	return settings.Credentials{
 		GitHubToken:             coalesce(req.GitHubToken, existing.GitHubToken),
-		GitHubUsername:          req.GitHubUsername,
-		ForgejoURL:              req.ForgejoURL,
+		GitHubUsername:          valueOr(req.GitHubUsername, existing.GitHubUsername),
+		ForgejoURL:              valueOr(req.ForgejoURL, existing.ForgejoURL),
 		ForgejoToken:            coalesce(req.ForgejoToken, existing.ForgejoToken),
-		ForgejoUsername:         req.ForgejoUsername,
-		RenovateRebaseLabel:     req.RenovateRebaseLabel,
+		ForgejoUsername:         valueOr(req.ForgejoUsername, existing.ForgejoUsername),
+		RenovateRebaseLabel:     valueOr(req.RenovateRebaseLabel, existing.RenovateRebaseLabel),
 		RenovateAuthors:         authors,
-		HideDependencyDashboard: req.HideDependencyDashboard,
-		IgnoredTitles:           req.IgnoredTitles,
+		HideDependencyDashboard: valueOr(req.HideDependencyDashboard, existing.HideDependencyDashboard),
+		IgnoredTitles:           titles,
 		// Theme isn't part of this request at all — it has its own
 		// dedicated PUT /api/v1/settings/theme (handleThemePut) so
 		// picking it applies and saves instantly rather than
@@ -425,6 +443,7 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 // settingsFieldError says which field of merged can never work, and why, or
 // returns an empty field when all of it can.
 func settingsFieldError(merged settings.Credentials, req settingsPutRequest) (field, message string) {
+	installations := req.installationChange()
 	switch {
 	case merged.ForgejoURL == "" && (merged.ForgejoToken != "" || merged.ForgejoUsername != ""):
 		// buildSources skips Forgejo entirely once ForgejoURL is
@@ -432,9 +451,9 @@ func settingsFieldError(merged settings.Credentials, req settingsPutRequest) (fi
 		// saved without a URL wouldn't just be incomplete, it'd silently
 		// do nothing.
 		return "forgejoUrl", "forgejoUrl is required when a Forgejo token or username is set"
-	case req.GitHubAppInstallationID < 0:
+	case req.GitHubAppInstallationID != nil && installations.Next < 0:
 		return "githubAppInstallationId", "githubAppInstallationId must be positive"
-	case req.GitHubAppInstallationID > maxInstallationID:
+	case req.GitHubAppInstallationID != nil && installations.Next > maxInstallationID:
 		return "githubAppInstallationId", "githubAppInstallationId is too large"
 	case req.PreviousGitHubAppInstallationID < 0:
 		return "previousGithubAppInstallationId", "previousGithubAppInstallationId must be positive"
@@ -452,8 +471,11 @@ func (e *settingsRejection) Error() string { return e.message }
 
 // saveSettings writes req over what is saved at that moment: a blank token keeps
 // the one saved then, never one a disconnect removed since the request came in.
-func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (settings.Credentials, error) {
-	saved, err := deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
+// reconnect says whether it changed what the sources are built from.
+func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved settings.Credentials, reconnect bool, err error) {
+	var before settings.Credentials
+	saved, err = deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
+		before = existing
 		merged := mergeSettings(req, existing)
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
 			return settings.Credentials{}, settings.InstallationChange{}, err
@@ -465,23 +487,40 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (setti
 		// #620: an installation this server can never use is worse than an
 		// error at save time. One already saved passes: a sign-in saves what
 		// GitHub lists (#5315), and the form sends it back with every save.
-		return merged, settings.InstallationChange{
-			Previous: req.PreviousGitHubAppInstallationID,
-			Next:     req.GitHubAppInstallationID,
-			NoNew:    !deps.githubAppInUse().Configured,
-		}, nil
+		installations := req.installationChange()
+		installations.NoNew = !deps.githubAppInUse().Configured
+
+		return merged, installations, nil
 	})
 	if errors.Is(err, settings.ErrNewInstallation) {
-		return settings.Credentials{}, &settingsRejection{
+		return settings.Credentials{}, false, &settingsRejection{
 			field:   "githubAppInstallationId",
 			message: "this server has no GitHub App configured; githubAppInstallationId cannot be set",
 		}
 	}
 	if err != nil {
-		return settings.Credentials{}, fmt.Errorf("api: save settings: %w", err)
+		return settings.Credentials{}, false, fmt.Errorf("api: save settings: %w", err)
 	}
 
-	return saved, nil
+	return saved, connectionChanged(before, saved), nil
+}
+
+// connectionChanged reports whether anything the sources are built from differs.
+// The Renovate settings and what to hide are read where they are used.
+func connectionChanged(before, after settings.Credentials) bool {
+	return before.GitHubToken != after.GitHubToken ||
+		before.GitHubUsername != after.GitHubUsername ||
+		before.ForgejoURL != after.ForgejoURL ||
+		before.ForgejoToken != after.ForgejoToken ||
+		before.ForgejoUsername != after.ForgejoUsername ||
+		!slices.Equal(before.GitHubAppInstallationIDs, after.GitHubAppInstallationIDs)
+}
+
+// sendsConnection reports whether the request carries any connection field,
+// changed or not. The Settings page always does.
+func (req settingsPutRequest) sendsConnection() bool {
+	return req.GitHubToken != "" || req.ForgejoToken != "" || req.GitHubUsername != nil ||
+		req.ForgejoURL != nil || req.ForgejoUsername != nil || req.GitHubAppInstallationID != nil
 }
 
 func handleSettingsPut(deps Deps) http.HandlerFunc {
@@ -496,7 +535,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// issues the viewer was looking at when they saved it.
 		snap := deps.Service.Get()
 
-		saved, err := saveSettings(r.Context(), deps, req)
+		saved, reconnect, err := saveSettings(r.Context(), deps, req)
 		if rejected, ok := errors.AsType[*settingsRejection](err); ok {
 			writeJSON(w, http.StatusBadRequest, fieldErrorBody(rejected.field, rejected.message))
 
@@ -510,11 +549,20 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 
 		// Built from what is saved by now, so a disconnect that landed since
 		// the save isn't undone. A client leaving doesn't cancel it.
-		if rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
+		//
+		// A GitHub App installation also rebuilds on an unchanged connection:
+		// only a new client has a new installation token, which is how a
+		// permission accepted on GitHub is read at once.
+		reread := len(saved.GitHubAppInstallationIDs) > 0 && req.sendsConnection() && deps.githubAppInUse().Configured
+		if (reconnect || reread || deps.Service.Owed()) && rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had"))
 
 			return
 		}
+
+		// A rebuild restarts the open streams. Without one they are told here,
+		// since a stream reads what to hide when it sends.
+		deps.Service.Republish()
 
 		counts := ignoredTitleCounts(r.Context(), deps, saved.IgnoredTitles, snap)
 		resp := settingsResponseOf(saved, deps.githubAppInUse().Configured, counts)
@@ -650,8 +698,7 @@ func validTimezone(name string) bool {
 }
 
 // handleTimezonePut is Settings' own instant save for the timezone, like
-// handleThemePut: carrying one field through PUT /api/v1/settings would blank
-// every other saved setting.
+// handleThemePut: PUT /api/v1/settings takes no time zone.
 func handleTimezonePut(store *settings.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req timezonePutRequest
