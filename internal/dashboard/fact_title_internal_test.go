@@ -558,7 +558,7 @@ func TestAggregator_ADeliveredTitleIsRememberedOnce(t *testing.T) {
 // Title comparisons count under their own kinds, per forge, and add to no other
 // kind's count, so a run of them can't make a push or a review trusted.
 func TestRecordComparisons_ATitleCountsOnlyUnderItself(t *testing.T) {
-	var a Aggregator
+	a := NewAggregator(nil)
 	pull, issue := prTitled(ForgeGitHub, 1, "a", thenUnix), issueTitled(7, "a", thenUnix)
 	a.recordComparisons([]Comparison{
 		{Fact: pull, Row: ItemPullRequest, Stated: "a", Read: "a"},

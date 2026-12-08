@@ -2,15 +2,18 @@ package dashboard
 
 import (
 	"cmp"
+	"context"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
 	"time"
 )
 
-// The comparisons are tallied a second time to be read back. What trust rests
-// on lives on the Aggregator and starts over when a settings save replaces it;
-// this tally is the Service's, so the report covers the life of the process.
+// Comparisons are counted per forge and kind of fact. The one count is both
+// what trust rests on and what the owner reads back. It belongs to a
+// connection: it is kept under the credential label across restarts and
+// settings saves, and another connection starts from zero.
 
 // FactReport is how reads compared with webhook facts since Since.
 type FactReport struct {
@@ -35,65 +38,202 @@ type FieldDifference struct {
 	Differed int    `json:"differed"`
 }
 
-type factTallyEntry struct {
-	agreed, differed int
-	fields           map[string]int
+// FactCount is the saved record of one kind of one connection's facts.
+type FactCount struct {
+	Kind FactKind
+	// Rule is how the kind was compared when counted (comparisonRevisions).
+	Rule             int
+	Agreed, Differed int
+	// Fields is how often each field differed.
+	Fields map[string]int
+	// Since is when counting began.
+	Since time.Time
 }
 
-type factTally struct {
-	mu      sync.Mutex
-	since   time.Time
-	entries map[comparisonKey]factTallyEntry
+// FactCountStore keeps the counts across restarts, keyed by forge, credential
+// label and kind. The label holds no secret.
+type FactCountStore interface {
+	LoadFactCounts(ctx context.Context, forge Forge, credential string) ([]FactCount, error)
+	SaveFactCount(ctx context.Context, forge Forge, credential string, count FactCount) error
 }
 
-func newFactTally(since time.Time) *factTally { return &factTally{since: since} }
+// comparisonRevisions is raised for a kind in the release that changes how it
+// is compared, so counts made the old way are not used. A kind not listed is at
+// 0. Raising FactPush, FactReview or FactComment covers their subsets too.
+var comparisonRevisions = map[FactKind]int{}
 
-// add counts one comparison. field is only kept for one that differed. A nil
-// tally counts nothing, so a zero checkLedger stays ready.
-func (t *factTally) add(key comparisonKey, field string, differs bool) {
-	if t == nil {
+type comparisonKey struct {
+	forge Forge
+	kind  FactKind
+}
+
+// comparisonLog holds the counts. The zero value counts in memory only.
+type comparisonLog struct {
+	mu     sync.Mutex
+	counts map[comparisonKey]FactComparisonCount
+	fields map[comparisonKey]map[string]int
+	since  map[comparisonKey]time.Time
+	// connections is the credential label of each forge being counted.
+	connections map[Forge]string
+	// unread holds the forges whose saved counts could not be loaded. Nothing
+	// is saved for them, so a recorded difference is not overwritten.
+	unread    map[Forge]bool
+	started   time.Time
+	store     FactCountStore
+	revisions map[FactKind]int
+	// saving keeps writes in the order of the counts they carry.
+	saving sync.Mutex
+}
+
+func newComparisonLog(started time.Time, store FactCountStore) *comparisonLog {
+	return &comparisonLog{started: started, store: store, revisions: comparisonRevisions}
+}
+
+func (l *comparisonLog) rule(kind FactKind) int {
+	switch kind {
+	case factPushHead:
+		return l.revisions[kind] + l.revisions[FactPush]
+	case factReviewVerdict:
+		return l.revisions[kind] + l.revisions[FactReview]
+	case factIssueComment:
+		return l.revisions[kind] + l.revisions[FactComment]
+	default:
+		return l.revisions[kind]
+	}
+}
+
+// use makes connections the ones counted. A forge whose credential is the same
+// keeps its counts; any other drops them and loads what its own was saved with.
+func (l *comparisonLog) use(ctx context.Context, connections map[Forge]string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	kept := func(forge Forge) bool {
+		now, ok := connections[forge]
+		before, had := l.connections[forge]
+
+		return ok && had && now == before && !l.unread[forge]
+	}
+	maps.DeleteFunc(l.counts, func(k comparisonKey, _ FactComparisonCount) bool { return !kept(k.forge) })
+	maps.DeleteFunc(l.fields, func(k comparisonKey, _ map[string]int) bool { return !kept(k.forge) })
+	maps.DeleteFunc(l.since, func(k comparisonKey, _ time.Time) bool { return !kept(k.forge) })
+
+	unread := map[Forge]bool{}
+	for forge, credential := range connections {
+		if kept(forge) || l.store == nil || credential == "" {
+			continue
+		}
+		saved, err := l.store.LoadFactCounts(ctx, forge, credential)
+		if err != nil {
+			slog.Warn("saved fact comparisons unreadable, counting in memory only", "forge", forge, "error", err)
+			unread[forge] = true
+
+			continue
+		}
+		for _, c := range saved {
+			if c.Rule == l.rule(c.Kind) {
+				l.putLocked(comparisonKey{forge, c.Kind}, c)
+			}
+		}
+	}
+	l.connections, l.unread = maps.Clone(connections), unread
+}
+
+func (l *comparisonLog) putLocked(key comparisonKey, c FactCount) {
+	if l.counts == nil {
+		l.counts = map[comparisonKey]FactComparisonCount{}
+	}
+	if l.fields == nil {
+		l.fields = map[comparisonKey]map[string]int{}
+	}
+	if l.since == nil {
+		l.since = map[comparisonKey]time.Time{}
+	}
+	l.counts[key] = FactComparisonCount{Agreed: c.Agreed, Differed: c.Differed}
+	l.fields[key] = c.Fields
+	l.since[key] = c.Since
+}
+
+// add counts one comparison made by reading with credential, and saves it. A
+// read made with a connection since replaced counts for nothing. field is only
+// kept for one that differed.
+func (l *comparisonLog) add(credential string, key comparisonKey, field string, differs bool) {
+	l.saving.Lock()
+	defer l.saving.Unlock()
+
+	c, save := l.addInMemory(credential, key, field, differs)
+	if !save {
 		return
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.entries == nil {
-		t.entries = map[comparisonKey]factTallyEntry{}
+	if err := l.store.SaveFactCount(context.Background(), key.forge, credential, c); err != nil {
+		slog.Warn("could not save a fact comparison", "forge", key.forge, "kind", key.kind, "error", err)
 	}
-	e := t.entries[key]
-	if differs {
-		e.differed++
-		if e.fields == nil {
-			e.fields = map[string]int{}
+}
+
+// addInMemory is add without the write: it returns what to save, if anything.
+func (l *comparisonLog) addInMemory(credential string, key comparisonKey, field string, differs bool) (FactCount, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if l.connections[key.forge] != credential {
+		return FactCount{}, false
+	}
+	n := l.counts[key]
+	c := FactCount{
+		Kind: key.kind, Rule: l.rule(key.kind), Agreed: n.Agreed, Differed: n.Differed,
+		Fields: maps.Clone(l.fields[key]), Since: l.since[key],
+	}
+	if c.Since.IsZero() {
+		c.Since = l.started
+	}
+	switch {
+	case !differs:
+		c.Agreed++
+	case field == "":
+		c.Differed++
+	default:
+		c.Differed++
+		if c.Fields == nil {
+			c.Fields = map[string]int{}
 		}
-		e.fields[field]++
-	} else {
-		e.agreed++
+		c.Fields[field]++
 	}
-	t.entries[key] = e
+	l.putLocked(key, c)
+
+	return c, l.store != nil && credential != "" && !l.unread[key.forge]
 }
 
-func (t *factTally) reset(since time.Time) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.since, t.entries = since, nil
+func (l *comparisonLog) count(forge Forge, kind FactKind) FactComparisonCount {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.counts[comparisonKey{forge, kind}]
 }
 
-// report is the tally ordered by forge, kind and field. No list in it is nil.
-func (t *factTally) report() FactReport {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	out := FactReport{Since: t.since, Comparisons: []FactKindCount{}}
+// report is the counts ordered by forge, kind and field, without the subsets
+// only trust uses. No list in it is nil.
+func (l *comparisonLog) report() FactReport {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	out := FactReport{Since: l.started, Comparisons: []FactKindCount{}}
 	byForgeAndKind := func(a, b comparisonKey) int {
 		return cmp.Or(cmp.Compare(a.forge, b.forge), cmp.Compare(a.kind, b.kind))
 	}
-	for _, key := range slices.SortedFunc(maps.Keys(t.entries), byForgeAndKind) {
-		e := t.entries[key]
-		fields := []FieldDifference{}
-		for _, name := range slices.Sorted(maps.Keys(e.fields)) {
-			fields = append(fields, FieldDifference{Field: name, Differed: e.fields[name]})
+	for _, key := range slices.SortedFunc(maps.Keys(l.counts), byForgeAndKind) {
+		if key.kind == factPushHead || key.kind == factReviewVerdict {
+			continue
 		}
+		if at := l.since[key]; !at.IsZero() && at.Before(out.Since) {
+			out.Since = at
+		}
+		fields := []FieldDifference{}
+		for _, name := range slices.Sorted(maps.Keys(l.fields[key])) {
+			fields = append(fields, FieldDifference{Field: name, Differed: l.fields[key][name]})
+		}
+		n := l.counts[key]
 		out.Comparisons = append(out.Comparisons, FactKindCount{
-			Forge: key.forge, Kind: key.kind, Agreed: e.agreed, Differed: e.differed, DifferedFields: fields,
+			Forge: key.forge, Kind: key.kind, Agreed: n.Agreed, Differed: n.Differed, DifferedFields: fields,
 		})
 	}
 
@@ -140,13 +280,37 @@ func conversationField(c Comparison) string {
 }
 
 // FactReport is how reads compared with webhook facts since counting began.
-func (a *Aggregator) FactReport() FactReport { return a.tally.report() }
+func (a *Aggregator) FactReport() FactReport { return a.comparisons.report() }
 
-// withFactTally has the Aggregator tally its comparisons into t.
-func withFactTally(t *factTally) AggregatorOption {
-	return func(a *Aggregator) { a.tally = t }
+// withComparisonLog has the Aggregator count its comparisons into l.
+func withComparisonLog(l *comparisonLog) AggregatorOption {
+	return func(a *Aggregator) { a.comparisons = l }
 }
 
-// FactReport is how reads compared with webhook facts since the process
-// started. It reads memory only, with or without an Aggregator running.
-func (s *Service) FactReport() FactReport { return s.tally.report() }
+// connections is the credential label of each source's forge.
+func (a *Aggregator) connections() map[Forge]string {
+	out := map[Forge]string{}
+	for _, src := range a.sources {
+		out[src.Forge()] = a.credentialFor(src.Forge())
+	}
+
+	return out
+}
+
+// SetFactCountStore keeps the fact comparisons in store across restarts. Call
+// once, before the first Ensure.
+func (s *Service) SetFactCountStore(store FactCountStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.facts = newComparisonLog(s.now(), store)
+}
+
+// FactReport is how reads compared with the webhook facts of the connections in
+// use. It reads memory only, with or without an Aggregator running.
+func (s *Service) FactReport() FactReport {
+	s.mu.Lock()
+	facts := s.facts
+	s.mu.Unlock()
+
+	return facts.report()
+}

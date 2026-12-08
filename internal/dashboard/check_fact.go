@@ -124,12 +124,10 @@ type checkLedger struct {
 	found []CheckDisagreement
 	// starts is what is known to have started a run.
 	starts map[runKey]storedRunStart
-	// agreed and differed count, per forge since the process started, the
-	// reads that said what a fact said and the ones that described the same
-	// attempt differently. They are what trust rests on.
-	agreed, differed map[Forge]int
-	// tally also takes each count, to be read back.
-	tally *factTally
+	// log takes each comparison, and is what trust rests on. credential
+	// names the connection the reads are made with; nil names none.
+	log        *comparisonLog
+	credential func(Forge) string
 }
 
 // trustedAgreements is how many agreeing comparisons a forge's check facts
@@ -138,10 +136,32 @@ const trustedAgreements = 20
 
 // trusted says whether the record so far proves forge's check facts reliable.
 func (l *checkLedger) trusted(forge Forge) bool {
+	return l.comparisons().proven(forge, FactCheck)
+}
+
+// comparisons is the ledger's log, made on first use so a zero ledger is ready.
+func (l *checkLedger) comparisons() *comparisonLog {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	return l.agreed[forge] >= trustedAgreements && l.differed[forge] == 0
+	return l.comparisonsLocked()
+}
+
+func (l *checkLedger) comparisonsLocked() *comparisonLog {
+	if l.log == nil {
+		l.log = &comparisonLog{}
+	}
+
+	return l.log
+}
+
+// add counts one comparison of a check fact. The caller holds l.mu.
+func (l *checkLedger) add(forge Forge, field string, differs bool) {
+	credential := ""
+	if l.credential != nil {
+		credential = l.credential(forge)
+	}
+	l.comparisonsLocked().add(credential, comparisonKey{forge, FactCheck}, field, differs)
 }
 
 // record keeps f, unless a fact of its key that is further along is held.
@@ -246,8 +266,7 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 				Field: field, Fact: factSaid, Read: readSaid, SameVersion: same, At: at,
 			})
 			if same {
-				l.count(&l.differed, forge)
-				l.tally.add(comparisonKey{forge, FactCheck}, field, true)
+				l.add(forge, field, true)
 			}
 		case says(f, c):
 			l.agree(key, forge)
@@ -300,16 +319,7 @@ func (l *checkLedger) agree(key checkFactKey, forge Forge) {
 	}
 	stored.agreed = true
 	l.held[key] = stored
-	l.count(&l.agreed, forge)
-	l.tally.add(comparisonKey{forge, FactCheck}, "", false)
-}
-
-// count adds one to forge's tally in m. The caller holds l.mu.
-func (l *checkLedger) count(m *map[Forge]int, forge Forge) {
-	if *m == nil {
-		*m = map[Forge]int{}
-	}
-	(*m)[forge]++
+	l.add(forge, "", false)
 }
 
 // matching is the fact held for the check c names that arrived before began:
