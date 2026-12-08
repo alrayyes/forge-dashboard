@@ -3340,7 +3340,10 @@ paths:
         GitHub answers with one GraphQL query. Forgejo costs one call for the
         issue, one for its comments, one for the description's reactions and
         one for each comment's reactions (up to 50), so the reaction calls run
-        at most eight at a time and stop at the first rate limit.
+        at most eight at a time and stop at the first rate limit. A number
+        that is a pull request costs Forgejo one more per page of its reviews,
+        whose line comment counts are added up
+        (`pullRequest.reviewCommentCount`).
 
         `references` lists the items that refer to the issue. GitHub adds
         them to the same query; Forgejo reads the issue's timeline once more, one
@@ -7474,7 +7477,8 @@ components:
 
     IssuePullRequest:
       type: object
-      required: [title, state, author]
+      required:
+        [title, state, author, reviewCommentCount, reviewCommentsTruncated]
       description: |
         Present only when `kind` is `pullRequest`: what the header of a pull
         request needs when the board has no row for it, because it is closed,
@@ -7492,6 +7496,20 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/Person"
           description: Who opened it. Null for a deleted account.
+        reviewCommentCount:
+          type: integer
+          minimum: 0
+          description: |
+            The review comments on lines of code, which `comments` leaves out,
+            replies and the ones in resolved threads included; the same count
+            as `PullRequestDetails.reviewCommentCount`. A review's own body is
+            not one.
+        reviewCommentsTruncated:
+          type: boolean
+          description: |
+            True when the forge has more review threads than were counted, so
+            `reviewCommentCount` is a lower bound. GitHub only, past the first
+            100 threads.
         url:
           type: string
           maxLength: 2048
