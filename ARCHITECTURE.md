@@ -531,9 +531,9 @@ is the run that finished last, from its own first start to its last finish.
 
 The server tells workflows apart by id where the forge gives one (GitHub),
 else by workflow name, and only then by the run's name: a "run-name:" workflow
-names each run for its title. The page's copy still groups by the run's name
-alone, so there two workflows of one run name read as one, and one workflow
-with two run titles reads as two.
+names each run for its title. The page gets no id, so its copy groups by
+workflow name, else by the run's name, and there two workflow files with one
+name read as one.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs
