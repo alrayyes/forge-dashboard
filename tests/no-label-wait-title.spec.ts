@@ -11,7 +11,8 @@ import { test } from './server-fixture';
 // drawn on one line at 1280px, and the status track took the whole row: the
 // title track was 0px wide. The fixture is the one from label-chip-one-line
 // with its labels dropped. The same row with an unarmed chip (Auto-merge
-// button) left the title 70px, so both stack the chip on a line of its own.
+// button) left the title 70px, so both stacked the chip on a line of its own.
+// Neither row draws that chip now (#5886); the title is still measured.
 // A row with labels already did, and is pinned here so it stays so.
 
 function makePR(number: number, overrides: Record<string, unknown> = {}) {
@@ -145,26 +146,24 @@ test.describe('A waiting row keeps a readable title (#4795)', () => {
             await page.goto('/bots.html');
             const row = page.locator('#pr-rows > .row').first();
             await expect(row).toBeVisible();
-            await expect(row.locator('.wait-chip')).toBeVisible();
+            // The pill and the toggle carry the wait, so the row draws no
+            // chip (#5886). The title keeps its room all the same.
+            await expect(row.locator('.wait-chip')).toHaveCount(0);
+            await expect(
+              row.getByRole('button', { name: 'Auto-merge' }),
+            ).toBeVisible();
 
             const m = await row.evaluate((r) => {
               const box = (sel: string) =>
                 r.querySelector(sel)!.getBoundingClientRect();
               return {
                 title: box('.title-cell').width,
-                chipTop: box('.wait-chip').top,
-                flagsBottom: box('.status-flags').bottom,
                 status: box('.status-cell').right,
                 right: r.getBoundingClientRect().right,
               };
             });
             expect(m.title).toBeGreaterThanOrEqual(floorAt(width));
             expect(m.status).toBeLessThanOrEqual(m.right + 1);
-            // From 1280px the chip is on a line of its own, under the pills,
-            // with or without labels: every row shares the list's columns
-            // (#5006), so a chip cannot widen one row's status area.
-            if (width >= 1280)
-              expect(m.chipTop).toBeGreaterThanOrEqual(m.flagsBottom - 1);
 
             const results = await new AxeBuilder({ page })
               .withRules(['color-contrast', 'target-size'])

@@ -128,7 +128,12 @@ for (const [name, pr] of CASES) {
         cancelClipped: false,
         unreadable: [],
       });
-    expect((await row.evaluate(measure)).words).toBeGreaterThan(0);
+    // The pressed toggle says a plain wait, so only a stopped row and the
+    // Update branch swap keep words beside it (#5886).
+    const words = (await row.evaluate(measure)).words;
+    if (name === 'stopped' || name.includes('swap'))
+      expect(words).toBeGreaterThan(0);
+    else expect(words).toBe(0);
   });
 }
 

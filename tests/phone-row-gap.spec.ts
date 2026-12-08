@@ -37,8 +37,8 @@ const BOT_PR = makePR(20, {
   kind: 'dependency',
 });
 
-// The same row with auto-merge armed: the waiting chip and its pressed Auto-merge toggle
-// are in the slot.
+// The same row with auto-merge ready: a plain armed wait draws no chip (the
+// pressed toggle says it, #5886), but Merging keeps one in the slot.
 const ARMED_PR = makePR(21, {
   title: 'Bump package-21 from 1.0.0 to 1.0.1',
   author: 'dependabot',
@@ -48,11 +48,8 @@ const ARMED_PR = makePR(21, {
   ci: 'pending',
   mergeStatus: 'blocked',
   autoMergeEnabled: true,
-  autoMerge: {
-    state: 'waiting',
-    code: 'checks_pending',
-    message: 'Auto-merge is waiting for checks to finish.',
-  },
+  autoMergeHeldBy: 'dashboard',
+  autoMerge: { state: 'waiting', code: '', message: 'Ready.' },
   allowedActions: [
     { action: 'merge' },
     { action: 'close' },

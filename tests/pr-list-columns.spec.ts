@@ -426,7 +426,8 @@ for (const scheme of ['dark'] as const) {
       await open(page, width, RELEASE_ROWS, '/releases.html');
       // Both halves of the shape are drawn, or equal columns prove nothing.
       const rows = page.locator('#pr-rows > .row');
-      await expect(rows.locator('.wait-chip')).toHaveCount(2);
+      // The toggles carry the state; neither row draws a chip (#5886).
+      await expect(rows.locator('.wait-chip')).toHaveCount(0);
       await expect(
         rows.getByRole('button', {
           name: 'Auto-merge',

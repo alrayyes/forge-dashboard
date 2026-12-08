@@ -112,10 +112,10 @@ test.describe('pull request merge button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    // Only waiting on CI: the chip, and no Merge button (#4528, #4663).
-    await expect(
-      row.getByText('Waiting for CI', { exact: true }),
-    ).toBeVisible();
+    // Only waiting on CI: the pill says it, with no chip and no Merge button
+    // (#4528, #4663, #5886).
+    await expect(row.locator('.ci-pill')).toContainText('Running');
+    await expect(row.getByText('Waiting for CI')).toHaveCount(0);
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);

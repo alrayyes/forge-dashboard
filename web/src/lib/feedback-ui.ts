@@ -555,10 +555,9 @@ export function mountFeedbackUI(
     // A request that went through leaves the returning chips stale until the
     // refreshed board replaces them, so focus skips them for the row's title
     // button (#4729). A failed one restores them and their focus.
-    const succeeded =
-      !wait &&
-      returning.length > 0 &&
-      store.entriesFor(key)[0]?.phase === 'done';
+    // A plain armed wait draws no chip of its own (#5886), so there may be
+    // nothing returning: the request's outcome decides, not the chips.
+    const succeeded = !wait && store.entriesFor(key)[0]?.phase === 'done';
     if (held && succeeded) {
       const title = row.querySelector<HTMLElement>(
         "button[id^='details-trigger-']",
@@ -575,7 +574,14 @@ export function mountFeedbackUI(
         : slot.querySelector<HTMLElement>('.wait-chip button')) ??
       slot.querySelector<HTMLElement>('.wait-chip');
     if (cancelling && next) next.dataset.focusSlot = 'cancel-auto-merge';
-    next?.focus({ preventScroll: true });
+    // A refused cancel with no chip to go back to returns focus to the
+    // pressed toggle, which is the slot's own button on the row.
+    const toggle = cancelling
+      ? row.querySelector<HTMLElement>(
+          'button[data-focus-slot="cancel-auto-merge"]',
+        )
+      : null;
+    (next ?? toggle)?.focus({ preventScroll: true });
   }
 
   function syncRows() {

@@ -135,7 +135,7 @@ for (const width of [1280, 390]) {
     }
 
     for (const [scheme, media] of SCHEMES) {
-      test(`an armed pull request waiting on CI has one line and no locked Merge (${scheme})`, async ({
+      test(`an armed pull request waiting on CI has no chip and no locked Merge (${scheme})`, async ({
         page,
       }) => {
         await page.emulateMedia(media);
@@ -158,14 +158,19 @@ for (const width of [1280, 390]) {
             ],
           }),
         );
-        await expect(row.locator('.wait-chip-label')).toHaveText(
-          'Auto-merge on',
-        );
+        // No chip: the pressed toggle and the CI pill carry it (#5886).
+        await expect(row.locator('.wait-chip')).toHaveCount(0);
+        await expect(
+          row.getByRole('button', {
+            name: 'Auto-merge',
+            exact: true,
+            pressed: true,
+          }),
+        ).toBeVisible();
         await expect(
           row.getByRole('button', { name: 'Merge', exact: true }),
         ).toHaveCount(0);
         await expect(row.locator('[aria-disabled="true"]')).toHaveCount(0);
-        expect(await lines(row.locator('.wait-chip-label'))).toBe(1);
         await axeClean(page);
       });
     }

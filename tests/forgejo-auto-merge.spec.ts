@@ -125,7 +125,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     });
   });
 
-  test('an armed pull request says in words that Forge Dashboard does the merging, and why it waits', async ({
+  test('an armed pull request draws no chip, and its toggle says why it waits', async ({
     page,
   }) => {
     await mockDashboard(
@@ -143,20 +143,18 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     const row = page.locator('#pr-rows .row').first();
     // The wait chip is the one place the row says it is armed (#4686).
     await expect(row.locator('.attr-chip.auto-merge')).toHaveCount(0);
-    // The waiting chip says it in a word, the server's sentence is its hint,
-    // and Cancel auto-merge is the row's action beside it (#4971).
-    const chip = row.locator('.wait-chip');
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
-      'Waiting for CI. Waiting for checks to finish.',
+    // No chip: the pressed toggle is the row's one sign, and the server's
+    // sentence is its description (#5886).
+    await expect(row.locator('.wait-chip')).toHaveCount(0);
+    const toggle = row.locator('.row-action-bar').getByRole('button', {
+      name: 'Auto-merge',
+      exact: true,
+      pressed: true,
+    });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAccessibleDescription(
+      /Waiting for CI\. Waiting for checks to finish\./,
     );
-    await expect(
-      row.locator('.row-action-bar').getByRole('button', {
-        name: 'Auto-merge',
-        exact: true,
-        pressed: true,
-      }),
-    ).toBeVisible();
   });
 
   test('a stopped pull request says it needs a person, in text', async ({
@@ -304,6 +302,31 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     await expect(row.locator('.wait-chip-tip')).toContainText('Merging next');
   });
 
+  test('a forge-held wait keeps its reason beside what Cancel does', async ({
+    page,
+  }) => {
+    await mockDashboard(
+      page,
+      snapshot(
+        armed(
+          { state: 'waiting', code: 'checks_pending', message: 'Running.' },
+          'forge',
+        ),
+      ),
+    );
+    await page.goto('/pull-requests.html');
+    await expect(
+      page.locator('#pr-rows .row').first().getByRole('button', {
+        name: 'Auto-merge',
+        exact: true,
+        pressed: true,
+      }),
+    ).toHaveAttribute(
+      'title',
+      /Waiting for .+ Cancels the merge scheduled on Forgejo\.$/,
+    );
+  });
+
   test('Cancel on a forge-held auto-merge says it cancels the scheduled merge', async ({
     page,
   }) => {
@@ -447,7 +470,9 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     ).toBeVisible();
     await expect(section).toContainText(CALLOUT);
     await expect(section).toContainText('Enable auto-merge');
-    await expect(section).toContainText('Cancel auto-merge');
+    await expect(section).toContainText(
+      'Pressing "Auto-merge" again removes the intent',
+    );
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

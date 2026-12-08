@@ -1279,7 +1279,8 @@ section.board {
        moves for it. With no action and no flags pill it sits after the CI pill,
        on the same line, so the row is as tall as a chipless one. Otherwise it
        takes a line of its own under them (#4945), and so does a waiting chip
-       with a reason to read (Rate limited), which is as wide as its words. A
+       with a second line to read (Rebase requested, say), which is as wide as its
+       words. A
        Still waiting chip stays put: its detail is short, and a row must not
        jump when a wait runs long. The detail gives way (an ellipsis, with the
        tooltip) when there is not room for it. */
@@ -2925,7 +2926,7 @@ select.col-filter {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A chip with no second line (Waiting for CI) is one line, with no gap. */
+/* A chip with no second line (Checking for conflicts) is one line, with no gap. */
 .wait-chip-detail:empty {
   display: none;
 }

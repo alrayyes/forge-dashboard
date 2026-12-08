@@ -5,11 +5,13 @@ import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
   type AutoMergeInput,
+  armedChipOnRow,
   armedDetails,
   armedRowChip,
   autoMergeChip,
   autoMergeWording,
   mergeWaitChip,
+  mergeWaitOnRow,
   queuedChip,
   REVIEW_DECISIONS,
   reviewDecisionOf,
@@ -750,5 +752,59 @@ describe('armedRowChip', () => {
       'Waiting for CI',
       'Auto-merge is waiting for the checks to finish.',
     ]);
+  });
+});
+
+// #5886: the pressed Auto-merge toggle and the CI pill carry the state, so the
+// row draws a chip only for what they cannot show.
+describe('what the row still draws as a chip', () => {
+  const armed = (over: Partial<AutoMergeInput> = {}) => {
+    const chip = autoMergeChip({
+      state: 'waiting',
+      code: 'checks_pending',
+      message: 'Auto-merge is waiting for the checks to finish.',
+      draft: false,
+      forge: 'github',
+      ...over,
+    });
+    if (!chip) throw new Error('no chip');
+    return chip;
+  };
+
+  test.each([
+    'checks_pending',
+    'stacked',
+    'behind',
+    'rate_limited',
+    'blocked_by_protection',
+  ])('an armed wait on %p is said by the pressed toggle', (code) => {
+    expect(armedChipOnRow(armed({ code }), false)).toBe(false);
+  });
+
+  test('a merge under way keeps its chip: the toggle cannot show it', () => {
+    expect(armedChipOnRow(armed({ code: '', forge: 'forgejo' }), false)).toBe(
+      true,
+    );
+  });
+
+  test('a stopped auto-merge keeps its chip: it needs a person', () => {
+    expect(armedChipOnRow(armed({ state: 'stopped' }), false)).toBe(true);
+  });
+
+  test('the chip that is also the Update branch button stays', () => {
+    expect(armedChipOnRow(armed(), true)).toBe(true);
+  });
+
+  test('a wait on CI is the pill, so the row draws no chip for it', () => {
+    expect(mergeWaitOnRow('ci')).toBe(false);
+  });
+
+  test.each([
+    'conflict-check',
+    'refresh',
+    'status-unknown',
+    'status-unknown-late',
+  ] as const)('a wait the pill does not show keeps its %p chip', (wait) => {
+    expect(mergeWaitOnRow(wait)).toBe(true);
   });
 });

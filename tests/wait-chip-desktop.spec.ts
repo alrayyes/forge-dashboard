@@ -62,6 +62,22 @@ const armed = (code = 'checks_pending', overrides: MockPR = {}) =>
     ...overrides,
   });
 
+// A plain armed wait draws no chip: the pressed toggle and the CI pill say it
+// (#5886). These specs pin the chip's layout, so they use the armed states
+// that keep one: a merge under way, and a stopped auto-merge.
+const merging = (overrides: MockPR = {}) =>
+  armed('', { autoMergeManager: 'forge', ...overrides });
+
+const stopped = (overrides: MockPR = {}) =>
+  armed('', {
+    autoMerge: {
+      state: 'stopped',
+      code: 'checks_failed',
+      message: 'Auto-merge stopped: a check failed.',
+    },
+    ...overrides,
+  });
+
 const queuedItem = () => ({
   id: 'q1',
   action: 'update_branch',
@@ -136,7 +152,7 @@ for (const width of WIDTHS) {
         }),
       );
       const plain = await measure(page);
-      await open(page, width, armed());
+      await open(page, width, merging());
       await expect(row(page).locator('.wait-chip')).toBeVisible();
       const withChip = await measure(page);
       expect(withChip.height).toBeLessThanOrEqual(
@@ -151,7 +167,7 @@ for (const width of WIDTHS) {
     test('the chip is as wide as its content and one line tall', async ({
       page,
     }) => {
-      await open(page, width, armed());
+      await open(page, width, merging());
       const chip = row(page).locator('.wait-chip');
       await expect(chip).toBeVisible();
       const cell = await box(row(page).locator('.status-cell'));
@@ -174,7 +190,7 @@ for (const width of [1280, 1600] as const) {
   test(`at ${width}px the chip sits on the status pill's line`, async ({
     page,
   }) => {
-    await open(page, width, armed());
+    await open(page, width, merging());
     const chip = await box(row(page).locator('.wait-chip'));
     const pill = await box(row(page).locator('.ci-pill'));
     expect(
@@ -187,8 +203,8 @@ test.describe('the other chip states', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   const states: [string, () => MockPR, MockPR, string][] = [
-    ['waiting', () => armed(), {}, 'Auto-merge on'],
-    ['rate limited', () => armed('rate_limited'), {}, 'Auto-merge on'],
+    ['merging', () => merging(), {}, 'Merging'],
+    ['stopped', () => stopped(), {}, 'Stopped'],
     [
       'queued',
       () =>
@@ -241,7 +257,7 @@ test.describe('the other chip states', () => {
   test('has no axe violations in light, dark and forced colors', async ({
     page,
   }) => {
-    await open(page, 1280, armed());
+    await open(page, 1280, merging());
     await expect(row(page).locator('.wait-chip')).toBeVisible();
     for (const media of [
       { colorScheme: 'light' },
@@ -270,7 +286,7 @@ test('an empty slot takes no room on a narrow list either', async ({
 test('the phone card has its 59px chip and Cancel on one full-width line', async ({
   page,
 }) => {
-  await open(page, 390, armed());
+  await open(page, 390, merging());
   const chip = await box(row(page).locator('.wait-chip'));
   const cancel = await box(
     row(page).getByRole('button', {
@@ -301,7 +317,7 @@ for (const width of [761, 1000, 1190, 1191, 1280, 1600]) {
     test(`an armed row does not overflow at ${width}px with a ${rootPx}px root font`, async ({
       page,
     }) => {
-      await open(page, width, armed());
+      await open(page, width, merging());
       await page.addStyleTag({ content: `html { font-size: ${rootPx}px; }` });
       const chip = row(page).locator('.wait-chip');
       await expect(chip).toBeVisible();
@@ -346,9 +362,9 @@ async function gaps(page: Page) {
 }
 
 const spacingStates: [string, () => MockPR, MockPR, string][] = [
-  ['waiting with a button', () => armed(), {}, 'waiting'],
-  ['settled with a button', () => armed(), {}, 'settled'],
-  ['stalled with a button', () => armed('rate_limited'), {}, 'stalled'],
+  ['waiting with a button', () => merging(), {}, 'waiting'],
+  ['settled with a button', () => merging(), {}, 'settled'],
+  ['stalled with a button', () => merging(), {}, 'stalled'],
   [
     'waiting without a button',
     () =>

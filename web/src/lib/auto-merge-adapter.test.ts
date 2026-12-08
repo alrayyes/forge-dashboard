@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { appHoldsAutoMerge, forgeHoldsArmed } from './auto-merge-adapter';
+import {
+  appHoldsAutoMerge,
+  armedToggleTitle,
+  forgeHoldsArmed,
+} from './auto-merge-adapter';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
@@ -43,5 +47,27 @@ describe('who holds an armed auto-merge', () => {
 
   test('an unknown manager is never read as the app managing it', () => {
     expect(forgeHoldsArmed({ autoMergeHeldBy: 'forge' })).toBe(false);
+  });
+});
+
+describe("the pressed toggle's title", () => {
+  const held = {
+    forge: 'forgejo',
+    autoMergeManager: 'dashboard',
+    autoMergeHeldBy: 'forge',
+  } as const;
+  const cancels = 'Cancels the merge scheduled on Forgejo.';
+
+  test('a merge the forge holds keeps the wait reason', () => {
+    expect(armedToggleTitle(held, 'Waiting for CI.')).toBe(
+      `Waiting for CI. ${cancels}`,
+    );
+  });
+
+  test('either one stands alone, and neither is no title', () => {
+    const mine = { ...held, autoMergeHeldBy: 'dashboard' };
+    expect(armedToggleTitle(mine, 'Waiting for CI.')).toBe('Waiting for CI.');
+    expect(armedToggleTitle(held, undefined)).toBe(cancels);
+    expect(armedToggleTitle(mine, undefined)).toBeUndefined();
   });
 });

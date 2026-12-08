@@ -30,13 +30,11 @@ function pr(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// Merging keeps its chip; a plain armed wait has none (#5886).
 const WAITING = {
   autoMergeEnabled: true,
-  autoMerge: {
-    state: 'waiting',
-    code: 'checks_pending',
-    message: 'Auto-merge is waiting for checks to finish.',
-  },
+  autoMergeHeldBy: 'dashboard',
+  autoMerge: { state: 'waiting', code: '', message: 'Ready.' },
   allowedActions: [
     { action: 'merge' },
     { action: 'close' },

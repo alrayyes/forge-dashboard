@@ -48,9 +48,6 @@ async function open(page: Page, pr: MockPR) {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
 }
 
-const chipOf = (page: Page) =>
-  page.locator('#pr-rows > .row').first().locator('.wait-chip');
-
 const cancelOf = (page: Page) =>
   page
     .locator('#pr-rows > .row')
@@ -69,34 +66,30 @@ test.describe('an armed green pull request says what it waits for (#4434)', () =
         },
       }),
     );
-    const chip = chipOf(page);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toContainText(
-      'Waiting for review: A review is required.',
+    // No chip: the pressed toggle says it, and describes the wait (#5886).
+    await expect(
+      page.locator('#pr-rows > .row').first().locator('.wait-chip'),
+    ).toHaveCount(0);
+    await expect(cancelOf(page)).toHaveAccessibleDescription(
+      /Waiting for review: A review is required\./,
     );
-    await expect(cancelOf(page)).toBeVisible();
   });
 
   test('a check nothing has reported is named', async ({ page }) => {
     await open(page, armedGreen({ pendingChecks: ['lint'] }));
-    const chip = chipOf(page);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toContainText(
-      'Waiting for check: lint.',
+    await expect(cancelOf(page)).toHaveAccessibleDescription(
+      /Waiting for check: lint\./,
     );
   });
 
   test('no reason is said plainly and Cancel is offered', async ({ page }) => {
     await open(page, armedGreen());
-    const chip = chipOf(page);
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toContainText(
-      'Waiting for forge: The forge gave no reason.',
+    await expect(cancelOf(page)).toHaveAccessibleDescription(
+      /Waiting for forge: The forge gave no reason\./,
     );
-    await expect(cancelOf(page)).toBeVisible();
   });
 
-  test('the hint opens from the keyboard, and the chip has no axe violations in light and dark on a phone and a desktop', async ({
+  test('the toggle describes the wait, and the row has no axe violations in light and dark on a phone and a desktop', async ({
     page,
   }) => {
     for (const scheme of ['light', 'dark'] as const) {
@@ -117,11 +110,8 @@ test.describe('an armed green pull request says what it waits for (#4434)', () =
             },
           }),
         );
-        const chip = chipOf(page);
-        await chip.focus();
-        await expect(chip.locator('.wait-chip-tip'), where).toBeVisible();
-        await expect(chip.locator('.wait-chip-tip'), where).toContainText(
-          'requires a review',
+        await expect(cancelOf(page), where).toHaveAccessibleDescription(
+          /requires a review/,
         );
         const scrollWidth = await page.evaluate(
           () => document.documentElement.scrollWidth,

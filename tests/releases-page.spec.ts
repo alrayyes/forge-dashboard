@@ -110,11 +110,11 @@ test.describe('Releases page (#1107)', () => {
     const waiting = page.locator('#pr-rows > .row', {
       hasText: 'acme/waiting',
     });
-    // Only waiting on CI: one line of text in Merge's slot (#4528).
+    // Only waiting on CI: the pill says it, with no chip (#4528, #5886).
     await expect(
       waiting.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
-    await expect(waiting).toContainText('Waiting for CI');
+    await expect(waiting).not.toContainText('Waiting for CI');
   });
 
   test('a release that is behind offers Update branch and says why nothing else will update it, and the page has no axe violations at desktop and phone width', async ({

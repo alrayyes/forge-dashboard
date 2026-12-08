@@ -3,6 +3,7 @@
 // group's note), the forge's `autoMergeManager` capability says, never its name. Unknown is not the app. The Go side is
 // dashboard.AppMergesArmed.
 
+import { scheduledOnCopy } from './forge-copy';
 import { autoMergeManagerOf } from './forges';
 
 // This forge's merges are performed by this app once checks pass: for copy
@@ -22,4 +23,16 @@ export function forgeHoldsArmed(item: {
   return (
     item.autoMergeManager === 'dashboard' && item.autoMergeHeldBy === 'forge'
   );
+}
+
+// The pressed toggle's title: what the pull request waits for, then what
+// pressing does where that differs from turning this app's intent off.
+export function armedToggleTitle(
+  item: Parameters<typeof forgeHoldsArmed>[0] & { forge: string },
+  wait: string | undefined,
+): string | undefined {
+  const cancels = forgeHoldsArmed(item)
+    ? scheduledOnCopy(item.forge).cancelTitle
+    : undefined;
+  return [wait, cancels].filter(Boolean).join(' ') || undefined;
 }
