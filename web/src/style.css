@@ -3115,6 +3115,26 @@ select.col-filter {
     }
   }
 }
+/* #6380: a bot's longer rebase button and the toggle can wrap onto two
+   lines. On the one-line list each target reaches 7px past its line, so the
+   lines sit that much further apart. In a stacked cell the buttons are the
+   cell's own items, so they keep their full height with no reach. */
+@media (width > 760px) {
+  @container (min-width: max(1191px, 74.5rem)) {
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar:has(> .row-action-secondary ~ .row-action-secondary) {
+      row-gap: 18px;
+    }
+  }
+  @container not (min-width: max(1191px, 74.5rem)) {
+    .row:not(.issue-row)
+      .row-action-bar:has(> .row-action-bot)
+      > .row-action.row-action-secondary {
+      margin-block: 0;
+    }
+  }
+}
 /* Secondary, so it doesn't read as the row's main action. */
 .wait-chip-action {
   flex: none;
