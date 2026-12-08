@@ -49,7 +49,7 @@ func (c *Client) setIssueState(ctx context.Context, owner, name string, number i
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
 	_, resp, err := c.restClient.Issues.Edit(ctx, owner, name, number, &ghsdk.IssueRequest{State: &state})
 	if err != nil {
-		return issuePermission(asClientError(c.restError(ctx, http.MethodPatch, path, err)))
+		return issuePermission(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
 

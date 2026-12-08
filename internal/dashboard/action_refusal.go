@@ -302,12 +302,12 @@ func rerunNotFound(action PullRequestAction, actionErr error, forgeText string) 
 // classifyReopenRefusal says a refused Reopen is one the forge won't do. Only
 // an answer from the forge that refuses the request counts (a conflict, or a
 // 4xx such as GitHub's 422 that has no kind of its own). A pull request the
-// forge can't find, an unreachable forge and an error that isn't a forge
-// answer at all fall through to the generic answer, so the dialog keeps its
+// forge can't find, an unreachable forge, a reply that can't be read and an
+// error that isn't a forge answer at all fall through to the generic answer, so the dialog keeps its
 // Retry instead of dropping Reopen.
 func classifyReopenRefusal(actionErr error) (ActionRefusal, bool) {
 	clientErr, ok := errors.AsType[*ClientError](actionErr)
-	if !ok {
+	if !ok || clientErr.UnreadableReply {
 		return ActionRefusal{}, false
 	}
 
