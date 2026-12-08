@@ -7,7 +7,11 @@
     prepareRequestOptions,
   } from "#lib/webauthn.js";
   import Footer from "#lib/Footer.svelte";
-  import { returnPageName, returnPath } from "#lib/data/sign-in.js";
+  import {
+    expiredNotice,
+    returnPageName,
+    returnPath,
+  } from "#lib/data/sign-in.js";
   import {
     ApiError,
     checkRegistrationOpen,
@@ -28,6 +32,7 @@
   // prerendered page has no address to read.
   let destination = "/";
   let returningTo = $state<string | null>(null);
+  let notice = $state<string | null>(null);
 
   // Outside the (app) route group — no session yet, so none of its
   // shared header/nav chrome applies — but the shared Footer component
@@ -35,7 +40,9 @@
   // as before footer.js's own injection was retired.
   onMount(async () => {
     const { search, origin } = window.location;
-    destination = returnPath(new URLSearchParams(search).get("next"), origin);
+    const query = new URLSearchParams(search);
+    destination = returnPath(query.get("next"), origin);
+    notice = expiredNotice(query.get("expired"));
     returningTo = returnPageName(destination);
     registrationOpen = await checkRegistrationOpen();
   });
@@ -278,6 +285,9 @@
     </div>
     <h1>Forge Board</h1>
     <p class="sub">Sign in with a passkey — no password, ever.</p>
+    {#if notice}
+      <p class="sub" id="session-ended">{notice}</p>
+    {/if}
     {#if returningTo}
       <p class="sub" id="return-to">
         After signing in you'll return to {returningTo}.
