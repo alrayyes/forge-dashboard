@@ -21,22 +21,23 @@
   async function expectWaysOut(canvasElement: HTMLElement) {
     const canvas = within(canvasElement);
     await expect(
-      canvas.getByRole("link", { name: "Back to pull requests" }),
+      canvas.getByRole("link", { name: "Back to Main branches" }),
     ).toHaveAttribute("href", "/");
     const next = within(
       canvas.getByRole("navigation", { name: "Where to go next" }),
     );
-    for (const [name, href] of [
-      ["Issues", "/issues.html"],
+    await expect(
+      next
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Pull requests", "/pull-requests.html"],
       ["Releases", "/releases.html"],
+      ["Bots", "/bots.html"],
+      ["Issues", "/issues.html"],
       ["Insights", "/insights.html"],
       ["Settings", "/settings.html"],
-    ]) {
-      await expect(next.getByRole("link", { name })).toHaveAttribute(
-        "href",
-        href,
-      );
-    }
+    ]);
   }
 </script>
 
