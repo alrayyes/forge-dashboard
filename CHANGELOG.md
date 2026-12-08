@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.23.1](https://github.com/alrayyes/forge-dashboard/compare/v14.23.0...v14.23.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **api:** hold one check fact when its run start is forgotten ([#6274](https://github.com/alrayyes/forge-dashboard/issues/6274)) ([ec5a533](https://github.com/alrayyes/forge-dashboard/commit/ec5a5337251cfc57be0c4917a71dc9a312ee4116)), closes [#6260](https://github.com/alrayyes/forge-dashboard/issues/6260)
+
 ## [14.23.0](https://github.com/alrayyes/forge-dashboard/compare/v14.22.0...v14.23.0) (2026-12-07)
 
 
