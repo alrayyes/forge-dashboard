@@ -1505,7 +1505,12 @@ person to copy with Ctrl+C (Cmd+C on a Mac).
 
 A failed check's excerpt is drawn by the same log view as its full output:
 numbered lines, a copy button per line, formatted lines, the `Timestamps` and
-`Wrap lines` switches and `Expand`. Opening the full output swaps the text in
+`Wrap lines` switches. A failed or timed-out check with a job has `Open full
+log` as its main action, which reads the log and opens it in the wide dialog
+described below; any other log has `Expand` beside the switches instead. Every
+view of a log opens at its first error line, with a few lines above it, and says
+"First error on line N. M error lines." With no error line it opens at the end.
+Opening the full output swaps the text in
 that view, and the switches keep their setting. While the output is open and
 loaded, the `Copy output` button under the excerpt is hidden, since the view
 has one `Copy` button of its own (named "Copy output: {check}"). The `Failed
@@ -1549,17 +1554,17 @@ shows empty, and a copy that hangs still lets it go after two seconds. In
 forced colours the copied row gets an outline in the system highlight.
 
 Beside `Timestamps`, a `Wrap lines` switch (on by default) lets a long line keep
-its length: off, the one log area scrolls sideways. The `Expand` button in the
-same row opens the log in a wide modal dialog, up to 960px, titled with the
-check name. It shows the same log with both switches, `Copy log`, `Close` and
-`Open run on {forge}`. Escape, `Close` and the header's close button shut it and
-give focus back to `Expand`, and so does a click in the backdrop. A click in the
-margins around the log, or a text selection released there, does not. Tab
-stays inside it and the page behind is inert. The panel stays 420px wide with
-its scroll position, and the two switches are one setting for both, so a change
-in the dialog is still there in the panel. The log is the only scroll area in
-the dialog, except on a screen under 480px tall (a phone on its side, text at
-400%), where the dialog scrolls as one.
+its length: off, the one log area scrolls sideways. `Expand`, or `Open full
+log`, opens the log in a wide modal dialog, up to 960px, titled with the check
+name. It shows the same log with both switches, `Copy log`, `Close` and `Open
+run on {forge}`. Escape, `Close` and the header's close button shut it and give
+focus back to the button that opened it, and so does a click in the backdrop. A
+click in the margins around the log, or a text selection released there, does
+not. Tab stays inside it and the page behind is inert. The panel stays 420px
+wide with its scroll position, and the two switches are one setting for both, so
+a change in the dialog is still there in the panel. The log is the only scroll
+area in the dialog, except on a screen under 480px tall (a phone on its side,
+text at 400%), where the dialog scrolls as one.
 
 On GitHub, each failed Actions job also carries how long it ran, the step that
 failed and an excerpt: up to 20 lines of its log as plain text, with

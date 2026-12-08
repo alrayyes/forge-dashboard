@@ -4176,6 +4176,14 @@ button.pipeline-check-link:disabled {
 .run-expand:focus-visible {
   text-decoration: underline;
 }
+.run-main {
+  flex: 1 1 100%;
+}
+.run-first-error {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
 .run-wide-dialog {
   box-sizing: border-box;
   width: min(
