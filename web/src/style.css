@@ -573,6 +573,55 @@ header,
   padding: 0 7px 0 9px;
 }
 
+/* Counts too wide for their row wrap, so the page never scrolls sideways
+   (#6169). */
+.app-nav {
+  flex-wrap: wrap;
+}
+
+/* Between the phone breakpoint and 900px only the mark shows, so it shares a
+   row with the navigation (#6125). The link keeps its own name. */
+@media (420px < width <= 900px) {
+  header {
+    flex-wrap: nowrap;
+    column-gap: 8px;
+  }
+  .brand {
+    flex: none;
+    justify-content: center;
+    min-width: 44px;
+    gap: 0;
+  }
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .header-status {
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 4px;
+  }
+  .app-nav {
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 2px;
+  }
+  /* Tight enough for three digit counts on one row at 768px. */
+  .app-nav .theme-toggle:has(.nav-pills) {
+    gap: 3px;
+    padding: 0 4px;
+  }
+  .app-nav .nav-count,
+  .app-nav .nav-total {
+    gap: 2px;
+    padding: 0 3px;
+  }
+}
+
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
    total takes its own line and the counts wrap beneath it (#1439). */
 .nav-pills.stacked {
