@@ -1425,7 +1425,9 @@ func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.
 			unread[repoKey{forge, f.FullName}] = f
 		}
 
-		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge, now), earlier, forge)
+		r = keepUnreadWebhooks(keepFailedRepos(r, earlier, forge, now), earlier, forge)
+
+		return keepUnchangedRepos(r, earlier, forge)
 	case r.Health.Reachable:
 		// Held back (budget spent or at its reserve): nothing was read, so the
 		// rows are the old ones, and they say so instead of passing for this
@@ -1822,6 +1824,29 @@ func keepFailedRepos(res Result, earlier Snapshot, forge Forge, now time.Time) R
 		markRepoStale(res.Repos, earlier, key, now)
 		if failed.PullRequests {
 			markPullsUnread(res.Repos, key)
+		}
+	}
+
+	return res
+}
+
+// keepUnreadWebhooks gives each repo whose webhook was not checked the answer
+// it had before: no check is not a missing webhook, and a restart leaves the
+// Source nothing of its own to remember it by.
+func keepUnreadWebhooks(res Result, earlier Snapshot, forge Forge) Result {
+	if len(res.WebhookUnread) == 0 {
+		return res
+	}
+	had := map[string]bool{}
+	for _, r := range earlier.Repos {
+		if r.Forge == forge {
+			had[r.FullName] = r.HasWebhook
+		}
+	}
+	res.Repos = slices.Clone(res.Repos)
+	for i, r := range res.Repos {
+		if slices.Contains(res.WebhookUnread, r.FullName) {
+			res.Repos[i].HasWebhook = had[r.FullName]
 		}
 	}
 
