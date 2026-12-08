@@ -315,6 +315,8 @@ One Go binary serves all of it. `web/` builds to static files that
   are never set from it, as a row holds counts and not the checks behind them.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
+  A rerun, cancel or reopen the forge accepted from this app arms the same reads
+  and sets the same flag with no fact behind it (`action_reread.go`).
 - **A linked issue's state** is a fact the server sends (`state` on each
   closing and refs entry: `open`, `closed` or `unknown`) and the page decides
   how to draw. `web/src/lib/issue-state.ts` holds that decision: only `closed`
