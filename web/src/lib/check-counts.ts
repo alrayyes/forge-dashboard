@@ -19,13 +19,14 @@ export type CheckCounts = Omit<Counts, 'skipped' | 'unknown'> &
 
 // A branch's tally: every job lands in exactly one count, so they add up. A
 // branch has no failed run to leave jobs behind, so it never counts
-// not-started ones.
+// not-started ones. `queued` is inside `waiting`, so it is no count of its own
+// and the folds don't work it out yet (#6293).
 export type BranchCounts = Required<
-  Omit<CheckCounts, 'notStarted' | 'unreported'>
+  Omit<CheckCounts, 'notStarted' | 'queued' | 'unreported'>
 > &
   Pick<CheckCounts, 'unreported'>;
 
-export type CheckKind = keyof CheckCounts;
+export type CheckKind = Exclude<keyof CheckCounts, 'queued'>;
 
 // The order the pill draws them in and the link's name reads them in: what is
 // done, what is going, what has not started, then what broke.

@@ -52,7 +52,7 @@ func TestListOpenPullRequests_JobsBlockedInARunThatIsStillGoingStayWaiting(t *te
 
 	got := blockedBehindFailures("waiting").pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Waiting: 2, Failed: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Waiting: 2, Failed: 1, Queued: 2}, got.Checks)
 }
 
 // Only a failure that stands explains a blocked job. Without one the wait is

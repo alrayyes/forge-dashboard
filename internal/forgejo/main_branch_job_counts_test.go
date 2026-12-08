@@ -78,7 +78,25 @@ func TestReadMainBranch_CountsTheJobsOfTheRuns(t *testing.T) {
 		row, err := client.ReadMainBranch(t.Context(), repoA)
 
 		require.NoError(t, err)
-		assert.Equal(t, dashboard.CheckCounts{Passed: 2, Waiting: 3}, row.Checks)
+		assert.Equal(t, dashboard.CheckCounts{Passed: 2, Waiting: 3, Queued: 3}, row.Checks)
+	})
+
+	t.Run("a job or a jobless run in the unknown status waits without being queued", func(t *testing.T) {
+		t.Parallel()
+		s := &mainBranchServer{
+			runs: []map[string]any{
+				actionRun(2, "main", "cafef00d", "waiting", unset, unset),
+				actionRun(1, "main", "cafef00d", "running", started, unset),
+			},
+			jobs: map[string][]map[string]any{"1": jobsOf("unknown", "waiting")},
+		}
+		client := s.start(t)
+
+		row, err := client.ReadMainBranch(t.Context(), repoA)
+
+		require.NoError(t, err)
+		// Run 2 has no job to read, so it counts as one check by its own status.
+		assert.Equal(t, dashboard.CheckCounts{Waiting: 3, Queued: 2}, row.Checks)
 	})
 
 	t.Run("failed jobs and cancelled ones each count apart, so the counts add up", func(t *testing.T) {

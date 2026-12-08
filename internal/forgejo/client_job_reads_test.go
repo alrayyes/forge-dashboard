@@ -104,7 +104,7 @@ func TestListOpenPullRequests_ARunWithOverAThousandJobsStillCountsItsFirstPage(t
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 999}, got.Checks, fmt.Sprint(got.Checks))
+	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 999, Queued: 999}, got.Checks, fmt.Sprint(got.Checks))
 }
 
 // A rerun must not report success for a run whose failed job it never saw:

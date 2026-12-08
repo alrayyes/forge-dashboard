@@ -395,6 +395,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 					ReportedConclusion: reportedConclusion(j.Status),
 					ReportedStatus:     dashboard.UnknownWord(branchJobState(r, j), j.Status),
 				}, j), r.ID, branchWorkflow(r), r.Title, r.Number)
+				job.KnownQueued = job.State == dashboard.CheckQueued && notStarted(j.Status)
 				out = append(out, withRunFacts(job, r.Status, r.StartedAt, r.StoppedAt))
 			}
 
@@ -405,6 +406,7 @@ func branchChecks(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJob) 
 			ReportedConclusion: reportedConclusion(r.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(r.Status), r.Status),
 		}, r.ID, branchWorkflow(r), r.Title, r.Number)
+		stand.KnownQueued = notStarted(r.Status)
 		out = append(out, withRunFacts(stand, r.Status, r.StartedAt, r.StoppedAt))
 	}
 
@@ -459,6 +461,9 @@ func countChecks(checks []dashboard.Check) dashboard.CheckCounts {
 	var out dashboard.CheckCounts
 	for _, c := range checks {
 		tally(&out, c.State)
+		if c.KnownQueued {
+			out.Queued++
+		}
 	}
 
 	return out

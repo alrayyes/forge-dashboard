@@ -189,3 +189,15 @@ func TestStackHistory(t *testing.T) {
 		assert.True(t, history.Empty())
 	})
 }
+
+func TestAnnotateStacks_AddsUpQueuedChecks(t *testing.T) {
+	t.Parallel()
+	queued := func(n int) func(*dashboard.PullRequest) {
+		return func(pr *dashboard.PullRequest) { pr.Checks = dashboard.CheckCounts{Waiting: n, Queued: n} }
+	}
+	prs := []dashboard.PullRequest{stackPR(1, "main", "a", queued(1)), stackPR(2, "a", "b", queued(2))}
+
+	dashboard.AnnotateStacks(prs)
+
+	assert.Equal(t, 3, prs[0].Stack.Checks.Queued)
+}
