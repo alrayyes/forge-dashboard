@@ -903,7 +903,8 @@ server and was not measured live.
 
 - **Connect a GitHub App installation** instead of a token or a linked account,
   or give the token to the dashboard alone, so nothing else spends its budget.
-  Comments still use your saved token.
+  A saved token still posts every comment, and with none saved your linked
+  account posts the `@dependabot` commands.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A webhook delivery refreshes only the repo that
   changed, which costs far less than a full refresh. A burst of deliveries for one
