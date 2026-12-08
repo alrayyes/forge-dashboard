@@ -1,0 +1,89 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import Insights from '../routes/(app)/insights/+page.svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
+
+// The Insights page, mounted with the app's styles over a stubbed API.
+
+const realFetch = window.fetch;
+
+const pull = (forge: string, number: number, extra: object = {}) => ({
+  forge,
+  repo: 'somebody/app',
+  number,
+  title: `Pull ${number}`,
+  url: `https://example.test/${number}`,
+  author: 'somebody',
+  labels: [],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  ci: 'success',
+  ...extra,
+});
+
+const all = (selector: string) => [
+  ...document.querySelectorAll<HTMLElement>(selector),
+];
+
+async function open({
+  pullRequests = [] as object[],
+  issues = [] as object[],
+  width = 1280,
+} = {}) {
+  await page.viewport(width, 844);
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests,
+    issues,
+    repos: [],
+    firstRefreshDone: true,
+  } as never);
+  return render(Insights);
+}
+
+async function axeViolations() {
+  const result = await axe.run(document.body, {
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+  });
+  return result.violations.map((v) => v.id);
+}
+
+beforeEach(() => {
+  // No saved filters on the server, and nothing else is asked for.
+  window.fetch = (() =>
+    Promise.resolve(
+      new Response('{}', { status: 404 }),
+    )) as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  // The filter state is a cookie, so one test's picks would reach the next.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+  localStorage.clear();
+});
+
+test('Busiest repos lists the same name on two forges apart, each with its forge', async () => {
+  await open({ pullRequests: [pull('foundry', 1), pull('citadel', 2)] });
+
+  await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(2);
+  const marks = all('#repo-pr-ranking .rank-row .forge-badge').map((el) =>
+    el.textContent?.trim().toLowerCase(),
+  );
+  expect(marks.sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+    'citadel',
+    'foundry',
+  ]);
+  expect(await axeViolations()).toEqual([]);
+});
