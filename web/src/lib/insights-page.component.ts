@@ -183,3 +183,52 @@ test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
   expect(paired).toBe(width >= 1100);
   expect(await axeViolations()).toEqual([]);
 });
+
+const sheet = () =>
+  document.querySelector<HTMLDialogElement>('#insights-filter-sheet');
+
+test('a phone folds the filters behind a button with a summary', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+
+  const trigger = page.getByRole('button', { name: 'Filters', exact: true });
+  await expect.element(trigger).toBeVisible();
+  await expect
+    .element(page.getByLabelText('Filter by title'))
+    .not.toBeVisible();
+  expect(document.body.textContent).toContain('No filters');
+  expect(
+    document.getElementById('ci-status-chart')?.getBoundingClientRect().bottom,
+  ).toBeLessThan(700);
+
+  await trigger.click();
+  expect(sheet()?.open).toBe(true);
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+  expect(await axeViolations()).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  expect(sheet()?.open).toBe(false);
+  expect(document.querySelector('.insights-filter-summary')?.textContent).toBe(
+    'Title "nothing like it"',
+  );
+  await expect
+    .poll(() => document.activeElement?.textContent?.trim())
+    .toBe('Filters');
+  expect(noOverflow()).toBe(true);
+  expect(await axeViolations()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect
+    .poll(() => document.activeElement?.textContent?.trim())
+    .toBe('Filters');
+});
+
+test.each([768, 1280])('at %ipx the filters stay open', async (width) => {
+  await open({ pullRequests: [pull('foundry', 1)], width });
+
+  await expect.element(page.getByLabelText('Filter by title')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Filters', exact: true }))
+    .not.toBeInTheDocument();
+  expect(await axeViolations()).toEqual([]);
+});

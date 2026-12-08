@@ -8,6 +8,7 @@ import {
   CI_STATES,
   countByCi,
   filteredOutNote,
+  filterSummary,
   rankByRepo,
 } from './insights';
 
@@ -207,5 +208,27 @@ describe('filteredOutNote', () => {
     [none, none, ''],
   ])('pull requests %o, issues %o reads %p', (pulls, issues, note) => {
     expect(filteredOutNote(pulls, issues)).toBe(note);
+  });
+});
+
+describe('filterSummary', () => {
+  const none = { forge: '', repo: [], author: [], label: [], title: '' };
+
+  test('says so when nothing is filtered', () => {
+    expect(filterSummary(none)).toBe('No filters');
+  });
+
+  test('names a single pick and counts several', () => {
+    expect(
+      filterSummary({
+        forge: 'Foundry',
+        repo: ['somebody/app'],
+        author: ['a', 'b'],
+        label: ['bug', 'docs', 'ui'],
+        title: 'fix',
+      }),
+    ).toBe(
+      'Forge Foundry, Repo somebody/app, 2 authors, 3 labels, Title "fix"',
+    );
   });
 });

@@ -87,7 +87,16 @@ async function openInsights(page: Page) {
     }),
   );
   await page.goto('/insights.html');
-  await expect(page.locator('input[data-col="title"]')).toBeVisible();
+  await showInsightsFilters(page);
+}
+
+// A phone folds the controls behind a Filters button (#6213).
+async function showInsightsFilters(page: Page) {
+  const filters = page.getByRole('button', { name: 'Filters', exact: true });
+  const title = page.locator('input[data-col="title"]');
+  await expect(filters.or(title)).toBeVisible();
+  if (await filters.isVisible()) await filters.click();
+  await expect(title).toBeVisible();
 }
 
 async function openBranches(page: Page) {
@@ -129,6 +138,7 @@ const BOXES = [
   {
     name: 'Insights title box',
     open: openInsights,
+    reveal: showInsightsFilters,
     box: (page: Page) => page.locator('input[data-col="title"]'),
     button: (page: Page) =>
       page.getByRole('button', { name: 'Clear title filter' }),
@@ -155,6 +165,7 @@ const BOXES = [
   {
     name: 'Main branches search box',
     open: openBranches,
+    reveal: async (_page: Page) => {},
     box: (page: Page) => page.locator('.mb-search'),
     button: (page: Page) => page.getByRole('button', { name: 'Clear search' }),
     text: 'gamma',
@@ -265,6 +276,7 @@ for (const b of BOXES) {
     await b.open(page);
     await setTheme(page, 'dark');
     await page.reload();
+    await b.reveal(page);
     await expect(b.box(page)).toBeVisible();
     expect((await axe(page)).violations).toEqual([]);
     await b.box(page).fill(b.text);

@@ -103,3 +103,26 @@ export function filteredOutNote(
     ? `Your filters match no open ${kinds.join(' or ')}.`
     : '';
 }
+
+// The one line beside the phone's Filters button: what is scoping the charts
+// while the controls are out of sight.
+export function filterSummary(picked: {
+  forge: string;
+  repo: string[];
+  author: string[];
+  label: string[];
+  title: string;
+}): string {
+  const parts: string[] = picked.forge ? [`Forge ${picked.forge}`] : [];
+  for (const [noun, values] of [
+    ['Repo', picked.repo],
+    ['Author', picked.author],
+    ['Label', picked.label],
+  ] as const) {
+    if (values.length === 1) parts.push(`${noun} ${values[0]}`);
+    else if (values.length > 1)
+      parts.push(`${values.length} ${noun.toLowerCase()}s`);
+  }
+  if (picked.title) parts.push(`Title "${picked.title}"`);
+  return parts.join(', ') || 'No filters';
+}

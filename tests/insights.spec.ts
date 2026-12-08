@@ -732,6 +732,11 @@ test.describe('insights page', () => {
       await expect(
         page.locator('[data-ci-status="success"] .ci-count'),
       ).toHaveText('1');
+      // A phone folds the controls behind a Filters button (#6213).
+      if (width <= 760)
+        await page
+          .getByRole('button', { name: 'Filters', exact: true })
+          .click();
     }
 
     test('the Title input is 44px tall and the gap above it is the bar gap', async ({
