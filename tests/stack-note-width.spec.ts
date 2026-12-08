@@ -127,7 +127,8 @@ for (const width of [761, 900, 1000, 1100]) {
           .boundingBox())!;
         const title = (await row.locator('.title-cell').boundingBox())!;
         expect(Math.abs(info.y - reason.y)).toBeLessThan(2);
-        expect(info.x).toBeLessThan(title.x);
+        // Up to 1024px the title starts under the repo cell too (#6210).
+        expect(info.x).toBeLessThanOrEqual(title.x);
       });
 
       test('at 175% text each block keeps 28ch or wraps to its own line', async ({

@@ -436,7 +436,8 @@ for (const width of [761, 1000, 1190]) {
       await expect
         .poll(async () =>
           (await measure(page)).flatMap((m) =>
-            ['.repo', '.go']
+            // Up to 1024px the repository is above the title (#6210).
+            (width <= 1024 ? ['.go'] : ['.repo', '.go'])
               .filter(
                 (n) =>
                   Math.abs(m.centres[n] - m.centres['.ci-pill']) > TOLERANCE,
