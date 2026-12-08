@@ -53,6 +53,10 @@ type IssuePullRequest struct {
 	State ReferencedState `json:"state"`
 	// Author is nil for a deleted account.
 	Author *Person `json:"author"`
+	// ReviewCommentCount and ReviewCommentsTruncated count the review comments
+	// on lines of code, as PullRequestDetails does (#5063).
+	ReviewCommentCount      int  `json:"reviewCommentCount"`
+	ReviewCommentsTruncated bool `json:"reviewCommentsTruncated"`
 	// URL is the pull request's web address, set by the API layer. Empty when
 	// the forge's web base is unknown, and then left out of the response.
 	URL string `json:"url,omitempty"`

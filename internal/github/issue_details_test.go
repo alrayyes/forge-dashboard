@@ -595,3 +595,41 @@ func TestGetIssueDetails_TheTargetsRepoIsTheForgesSpelling(t *testing.T) {
 	require.Len(t, got.References, 1)
 	assert.Equal(t, "AlRayyes/B", got.References[0].Repo)
 }
+
+// A pull request opened from a reference counts its review comments on lines
+// of code (#5063), added up over the first 100 threads and marked as a lower
+// bound past them, as its own dialog does. It stays one request.
+func TestGetIssueDetails_CountsAPullRequestsReviewCommentsOnLinesOfCode(t *testing.T) {
+	t.Parallel()
+
+	thread := func(n int) map[string]any { return map[string]any{"comments": map[string]any{"totalCount": n}} }
+	for _, tc := range []struct {
+		name          string
+		threads       int
+		wantTruncated bool
+	}{
+		{"every thread read", 2, false},
+		{"more threads than were read", 140, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var queries []graphqlRequestBody
+			srv := issueDetailsServer(t, map[string]any{
+				"__typename": "PullRequest", "state": "OPEN", "title": "x", "author": nil, "body": "x", "lastEditedAt": nil,
+				"reactionGroups": []map[string]any{},
+				"comments":       map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
+				"reviewThreads":  map[string]any{"totalCount": tc.threads, "nodes": []map[string]any{thread(2), thread(3)}},
+			}, &queries)
+
+			got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+
+			require.NoError(t, err)
+			require.Len(t, queries, 1, "one request")
+			assert.Regexp(t, `(?s)fragment pullRequestThread.*reviewThreads\(first: 100\)`, queries[0].Query)
+			require.NotNil(t, got.PullRequest)
+			assert.Equal(t, 5, got.PullRequest.ReviewCommentCount)
+			assert.Equal(t, tc.wantTruncated, got.PullRequest.ReviewCommentsTruncated)
+		})
+	}
+}
