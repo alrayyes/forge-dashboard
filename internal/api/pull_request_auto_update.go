@@ -74,6 +74,8 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 
 		return "", &statusError{status: http.StatusInternalServerError, message: "could not save"}
 	}
+	// Here and not in the handler, so the MCP tool tells open streams too.
+	deps.Service.Republish()
 
 	return "", nil
 }

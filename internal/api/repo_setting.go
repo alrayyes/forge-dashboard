@@ -34,6 +34,8 @@ func handleRepoSetting(deps Deps, apply func(ctx context.Context, store *setting
 
 			return
 		}
+		// A stream reads what to hide when it sends, so it has to be told.
+		deps.Service.Republish()
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

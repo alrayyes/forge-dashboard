@@ -54,6 +54,10 @@ The **Sort** control offers Last activity (the default, the server's order:
 most recently updated first, whether or not a pull request is ready to merge),
 Created, and Repository. Sort is saved with your other filters.
 
+Hiding or showing a pull request, ignoring or restoring a repository, and
+changing an auto-update or rebase switch (from the board, the API or MCP) go out
+on every open stream as soon as they are saved.
+
 The pull requests page also watches the rows you can see, in the order it
 draws them, so their CI pills fold from the live jobs without a dialog open.
 The stream takes eight watched subjects at once, and the pipeline panel keeps
