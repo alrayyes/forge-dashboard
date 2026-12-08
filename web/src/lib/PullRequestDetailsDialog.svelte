@@ -376,6 +376,28 @@
     });
   }
 
+  // Draws the whole header again for a pull request that changed (#6435).
+  // Focus on something in it goes to what is now in the same place.
+  export function setStatus(status: DetailsStatus) {
+    if (!target?.status) return;
+    const controls = () =>
+      [
+        ...(dialogEl?.querySelectorAll(
+          ".details-state, .details-attributes, .related-band",
+        ) ?? []),
+      ].flatMap((part) => [
+        ...part.querySelectorAll<HTMLElement>("a[href], button, [tabindex]"),
+      ]);
+    const at = controls().indexOf(document.activeElement as HTMLElement);
+    target = { ...target, status };
+    if (at < 0) return;
+    void tick().then(() => {
+      const next = controls()[at];
+      if (next) next.focus({ preventScroll: true });
+      else focusClose();
+    });
+  }
+
   // The Related band of a pull request read as a reference (#4477), which has
   // no status block of its own to carry it. Cleared whenever the dialog opens.
   let foundRelated = $state<RelatedBandData | undefined>();
