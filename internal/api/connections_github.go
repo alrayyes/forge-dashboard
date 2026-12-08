@@ -111,12 +111,14 @@ func handleGitHubConnectionCallback(deps Deps) http.HandlerFunc {
 // rebuildSources swaps the running sources for ones built after a link, a
 // disconnect, a saved installation or saved settings. Which credential reads is
 // chosen when the sources are built, so without this the running source keeps the
-// old one until the next settings save or restart. Nothing saved reads as empty
-// settings: a linked account can read with no other setting.
+// old one until another rebuild or a restart. Nothing saved reads as empty
+// settings: a linked account can read with no other setting. The webhook token is
+// created first when there is none, since each source is built with its path.
 //
 // The read of what is saved ends after the rebuild limit, or sooner with ctx.
 // When it fails the running sources stay, the failure is logged and returned,
-// so a caller can tell the person the new connection isn't in effect.
+// so a caller can tell the person the new connection isn't in effect, and the
+// next settings save tries again.
 func rebuildSources(ctx context.Context, deps Deps) error {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(deps.DisconnectTimeout, disconnectTimeout))
 	defer cancel()
@@ -124,6 +126,11 @@ func rebuildSources(ctx context.Context, deps Deps) error {
 	var failure error
 
 	deps.Service.EnsureFrom(deps.AppContext, func() ([]dashboard.Source, bool) {
+		if _, _, err := deps.SettingsStore.EnsureWebhookCredentials(ctx); err != nil {
+			// Reading without a webhook path beats keeping the old connection.
+			slog.Warn("building the sources without a webhook path: no token could be created", "err", err)
+		}
+
 		creds, err := deps.SettingsStore.Get(ctx)
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
 			slog.Error("could not rebuild the sources: the saved settings could not be read", "err", err)

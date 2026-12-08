@@ -169,7 +169,7 @@ func TestSettingsGet_IgnoredTitleCounts_AreNullWithNoSnapshotAndEmptyWithNoPatte
 	service.Stop() // a restart: the viewer has no snapshot until they refresh again
 	assert.Equal(t, []*int{nil}, getSettings(t, srv.URL, cookie).IgnoredTitleCounts, "no snapshot")
 
-	status, put := putSettings(t, srv.URL, `{}`, cookie)
+	status, put := putSettings(t, srv.URL, `{"ignoredTitles":[]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	assert.Equal(t, []any{}, put["ignoredTitleCounts"], "[] on the wire, never null")
 }

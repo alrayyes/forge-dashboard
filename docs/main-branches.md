@@ -345,9 +345,9 @@ alerts, or alerts are off for it. The API and MCP tools still report that as
   holds a new installation token, which GitHub issues for up to an hour (see
   [Generating an installation access token for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)),
   and a refusal read with the old token is remembered too. Allow up to an hour
-  and a quarter. To skip the wait, save Settings (any save works) or restart
-  the dashboard; either starts with a new token and no remembered answers.
-  There is no separate refresh button.
+  and a quarter. To skip the wait, save on the Settings page or restart the
+  dashboard; either starts with a new token and no remembered answers. There
+  is no separate refresh button.
 
 Dependabot alerts must also be enabled on the repo. Answers are cached for
 fifteen minutes, and a `dependabot_alert` [webhook](webhooks.md) delivery drops
