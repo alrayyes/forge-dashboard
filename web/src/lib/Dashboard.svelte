@@ -7956,7 +7956,7 @@
           isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
-        const fields = rowFields(visible, sharedState.shared, groupBy);
+        const fields = rowFields(visible, sharedState.shared, groupBy, view);
         if (isPR) pullFields = fields;
         else issueFields = fields;
 
