@@ -58,7 +58,9 @@ each; their specs are written when the ticket starts.
       commit as rechecking and fetches them. Counts, CI and merge state are
       never set from a fact, as a row holds counts, not the checks behind them.
 - [ ] 4.1b Show the mark in the web client (#5772), and the counts only if a row
-      can hold per-check state. Main branch rows wait, and Forgejo waits for 3.1d.
+      can hold per-check state. Forgejo waits for 3.1d.
+- [ ] 4.1c Mark main branch rows the same way. The server sends the flag; the
+      web client does not draw it yet.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 

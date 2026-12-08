@@ -116,7 +116,9 @@ disagreements are recorded, but they are no evidence about check runs.
 When a trusted check fact reaches a stored pull request by its head commit, the
 row SHALL say it is being rechecked, and the checks, CI state and merge state it
 shows SHALL stay as read and SHALL NOT be guessed from the fact. The pull
-request SHALL be fetched, by itself and not with its repository. The mark SHALL
+request SHALL be fetched, by itself and not with its repository. A main branch
+row whose tip the fact names SHALL say the same, keep its status and counts as
+read, and have its branch fetched. Only a read of that row ends its mark. The mark SHALL
 end when a read that began after the fact arrived replaces the row, and after
 five minutes after the first fact at the latest, however many further facts
 arrive. A further fact SHALL renew which read answers it. An older read landing later SHALL NOT end it. An
@@ -127,6 +129,12 @@ they did before this requirement.
 
 - **WHEN** a trusted check fact names the head commit of a stored pull request
 - **THEN** the row says it is being rechecked and the pull request is fetched
+
+#### Scenario: Trusted fact reaches a main branch
+
+- **WHEN** a trusted check fact names the tip of a repository's main branch row
+- **THEN** the row says it is being rechecked, its status and counts stay as
+  read, and the branch is fetched
 
 #### Scenario: Untrusted fact
 
