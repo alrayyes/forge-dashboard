@@ -91,6 +91,7 @@ func handleCancelRun(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		rereadRunning(deps, dashboard.Forge(req.Forge), req.FullName)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
