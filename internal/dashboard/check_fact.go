@@ -156,6 +156,8 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	}
 	if s, ok := l.starts[runKey{f.Forge, f.Repo, f.RunID}]; ok {
 		f.Event = s.event
+	} else if f.Event == "" {
+		f.Event = l.heldEvent(f)
 	}
 	l.put(storedCheckFact{CheckFact: f, at: at})
 	for len(l.held) > maxCheckFacts {
@@ -170,20 +172,28 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	}
 }
 
-// put holds v unless a fact of its key that is further along is held. The same
-// fact twice keeps its first arrival and whether it was counted. The caller
-// holds l.mu.
-func (l *checkLedger) put(v storedCheckFact) {
-	old, ok := l.held[v.key()]
-	switch {
-	case !ok || v.newer(old.CheckFact):
-		l.held[v.key()] = v
-	case v.CheckFact == old.CheckFact:
-		old.agreed = old.agreed || v.agreed
-		if v.at.Before(old.at) {
-			old.at = v.at
+// heldEvent is what started the run of a held fact that is f but for that, or ""
+// with none. A run's start can be forgotten before the facts filled from it. The
+// caller holds l.mu.
+func (l *checkLedger) heldEvent(f CheckFact) string {
+	want := f.key()
+	for k := range l.held {
+		event := k.starting
+		k.starting = want.starting
+		if k == want {
+			return event
 		}
-		l.held[v.key()] = old
+	}
+
+	return ""
+}
+
+// put holds v unless a fact of its key that is as far along is held, so a
+// duplicate keeps its first arrival and whether it was counted. The caller holds
+// l.mu.
+func (l *checkLedger) put(v storedCheckFact) {
+	if old, ok := l.held[v.key()]; !ok || v.newer(old.CheckFact) {
+		l.held[v.key()] = v
 	}
 }
 
