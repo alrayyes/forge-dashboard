@@ -205,21 +205,30 @@ func (m *Multi) merge(results []dashboard.Result) dashboard.Result {
 }
 
 // strictest is the health that stands for installations that all failed. A row
-// names no installation, so the stricter lock wins: the first that locks every
-// action, else the first with each budget at its tightest.
+// names no installation, so the stricter lock wins: one that locks every action,
+// else the first with each budget at its tightest. Among those that lock, an
+// unknown failure comes last, since it leaves a repo read since it unlocked.
 func strictest(failed []dashboard.ForgeHealth) dashboard.ForgeHealth {
 	if len(failed) == 0 {
 		return dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}
 	}
 	now := time.Now()
 	out := failed[0]
+	var locked *dashboard.ForgeHealth
 	for _, h := range failed {
 		if !dashboard.ClaimOf(dashboard.ClaimAction, h, true).ActionsOpen {
-			return h
+			if locked == nil || locked.ErrorKind == dashboard.ForgeErrorUnknown {
+				locked = &h
+			}
+
+			continue
 		}
 		// An open window outranks an ended one, however little that had left.
 		out.RateLimitGraphQL = cmp.Or(tighter(openWindow(out.RateLimitGraphQL, now), openWindow(h.RateLimitGraphQL, now)), out.RateLimitGraphQL, h.RateLimitGraphQL)
 		out.RateLimitREST = cmp.Or(tighter(openWindow(out.RateLimitREST, now), openWindow(h.RateLimitREST, now)), out.RateLimitREST, h.RateLimitREST)
+	}
+	if locked != nil {
+		return *locked
 	}
 
 	return out
@@ -315,7 +324,7 @@ func tighter(a, b *dashboard.RateLimit) *dashboard.RateLimit {
 		return b
 	case b == nil:
 		return a
-	case b.Remaining < a.Remaining:
+	case b.Remaining < a.Remaining, b.Remaining == 0 && a.Remaining == 0 && b.ResetsAt.After(a.ResetsAt):
 		return b
 	default:
 		return a

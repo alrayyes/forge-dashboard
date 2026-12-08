@@ -284,6 +284,28 @@ func TestMulti_EveryInstallationFailing_TheStricterLockWins(t *testing.T) {
 		assert.Equal(t, dashboard.ActionForgeUnreachable, lock.Code)
 	})
 
+	t.Run("an unknown failure does not speak for one that did not answer", func(t *testing.T) {
+		t.Parallel()
+		m := multiOf(
+			github.Member{ID: 1, Source: fakeInstallation{failed(dashboard.ForgeErrorUnknown)}},
+			github.Member{ID: 2, Source: fakeInstallation{failed(dashboard.ForgeErrorUnreachable)}},
+		)
+
+		assert.Equal(t, dashboard.ForgeErrorUnreachable, m.Fetch(t.Context()).Health.ErrorKind)
+	})
+
+	t.Run("the same budget spent twice reopens at the later reset", func(t *testing.T) {
+		t.Parallel()
+		sooner, later := refusedRead(100, 0), refusedRead(100, 0)
+		later.Health.RateLimitGraphQL.ResetsAt = sooner.Health.RateLimitGraphQL.ResetsAt.Add(time.Hour)
+
+		lock := lockOf(t, sooner, later)
+
+		require.NotNil(t, lock)
+		require.NotNil(t, lock.ResetsAt)
+		assert.Equal(t, later.Health.RateLimitGraphQL.ResetsAt, *lock.ResetsAt)
+	})
+
 	t.Run("budgets spent on different installations both lock", func(t *testing.T) {
 		t.Parallel()
 		lock := lockOf(t, refusedRead(100, 0), refusedRead(0, 100))
