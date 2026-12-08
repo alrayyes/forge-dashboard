@@ -55,7 +55,7 @@ const lockedPR = {
   ],
 };
 
-async function open(page: Page, pr: object) {
+async function open(page: Page, ...prs: object[]) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -63,7 +63,7 @@ async function open(page: Page, pr: object) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard([pr as typeof releasePR])),
+      body: JSON.stringify(fullDashboard(prs as (typeof releasePR)[])),
     }),
   );
   await page.route('**/api/v1/pull-requests/update-branch', (route: Route) =>
@@ -143,5 +143,90 @@ for (const width of [320, 390, 768, 1280]) {
       await row.getByRole('button', { name: 'Update branch' }).focus();
       await expectOnScreen(row.locator('.row-action-reason').first());
     });
+  });
+}
+
+// #6408: the board's card cut the reason off under the last row, and the next
+// row's button painted over it above that.
+
+/** Points across the reason where something else is drawn, or nothing is. */
+async function expectUncovered(reason: Locator) {
+  await expect(reason).toHaveCSS('opacity', '1');
+  await reason.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      reason.evaluate((el: HTMLElement) => {
+        // It takes no pointer, so it has to for a hit test to find it.
+        el.style.pointerEvents = 'auto';
+        const box = el.getBoundingClientRect();
+        let missed = 0;
+        for (const fx of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          for (const fy of [0.1, 0.5, 0.9]) {
+            const hit = document.elementFromPoint(
+              box.left + box.width * fx,
+              box.top + box.height * fy,
+            );
+            if (!hit || !el.contains(hit)) missed++;
+          }
+        }
+        el.style.pointerEvents = '';
+        return missed;
+      }),
+    )
+    .toBe(0);
+}
+
+for (const width of [390, 768, 1280]) {
+  test.describe(`a locked button's reason at ${width}px (#6408)`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    // Long enough to reach past its own row.
+    const longLock = {
+      ...lockedPR,
+      allowedActions: lockedPR.allowedActions.map((a) =>
+        'blocked' in a
+          ? {
+              ...a,
+              blocked: {
+                code: 'checks_pending',
+                message:
+                  'Wait for the runs to start before updating the branch, ' +
+                  'since the forge has not reported any of them for this head yet.',
+              },
+            }
+          : a,
+      ),
+    };
+    const second = {
+      ...longLock,
+      number: 6408,
+      url: 'https://example.com/6408',
+    };
+
+    for (const [name, index] of [
+      ['paints over the row below', 0],
+      ['is whole under the last row', 1],
+    ] as const) {
+      test(`it ${name}`, async ({ page }) => {
+        await open(page, longLock, second);
+        const row = page.locator('#pr-rows .row').nth(index);
+        await row.getByRole('button', { name: 'Update branch' }).focus();
+        await expectUncovered(row.locator('.row-action-reason').first());
+
+        // Lifting the card's clip must not make the page scroll sideways.
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(0);
+
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
   });
 }
