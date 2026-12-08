@@ -126,12 +126,11 @@ func (h *heldRead) answer() {
 	<-h.release
 }
 
-func (h *heldRead) start(t *testing.T, client *github.Client, fullName string) {
+func (h *heldRead) start(t *testing.T, client *github.Client) {
 	t.Helper()
-	owner, name, _ := strings.Cut(fullName, "/")
 	go func() {
 		defer close(h.done)
-		_, _, err := client.FetchRepo(t.Context(), owner, name, fullName)
+		_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 		assert.NoError(t, err)
 	}()
 	<-h.reached
@@ -168,7 +167,7 @@ func TestFetch_APollWithinAFetchRepo_DoesNotDiscardTheRead(t *testing.T) {
 
 	client := github.NewClient("test-token", "", srv.URL)
 	client.Fetch(t.Context())
-	held.start(t, client, "alrayyes/a")
+	held.start(t, client)
 	client.Fetch(t.Context())
 	held.finish()
 
@@ -220,7 +219,7 @@ func TestFetch_FetchRepoEndingBetweenAPollsMergeAndSave_IsNotOverwritten(t *test
 
 	client := github.NewClient("test-token", "", srv.URL)
 	client.Fetch(t.Context())
-	held.start(t, client, "alrayyes/a")
+	held.start(t, client)
 	client.Fetch(t.Context())
 
 	result := client.Fetch(t.Context())
@@ -276,9 +275,28 @@ func TestFetch_Incremental_AfterAPollOvertookAFetchRepo_FetchesTheRepoAgain(t *t
 	s.onSingle = held.answer
 	client := s.client()
 	client.Fetch(t.Context())
-	held.start(t, client, "alrayyes/a")
+	held.start(t, client)
 	client.Fetch(t.Context())
 	held.finish()
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	assert.Equal(t, []string{"alrayyes/b"}, result.Unchanged)
+}
+
+// A poll that began during the read and was still running when it ended puts
+// its own rows on the board, so it too leaves the repository to be fetched.
+func TestFetch_Incremental_AfterAFetchRepoEndedDuringAPoll_FetchesTheRepoAgain(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a", "b")
+	held := newHeldRead()
+	s.onSingle = held.answer
+	client := s.client()
+	client.Fetch(t.Context())
+	held.start(t, client)
+	s.onListing = held.finish
+	client.Fetch(t.Context())
 
 	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 

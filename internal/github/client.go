@@ -3471,8 +3471,8 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
 	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
-	c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
-	c.recordStamps(plan, keysOf(issuesByRepo))
+	overlapped := c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
+	c.recordStamps(plan, keysOf(issuesByRepo), overlapped)
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
 		Forge:            dashboard.ForgeGitHub,

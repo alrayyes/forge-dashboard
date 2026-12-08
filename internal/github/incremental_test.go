@@ -43,6 +43,7 @@ type incrementalServer struct {
 	hookReads  int
 	sinces     []any  // the since variable of each batch
 	onSingle   func() // runs before a read of one repo is answered
+	onListing  func() // runs before the account-wide listing is answered
 }
 
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
@@ -149,6 +150,9 @@ func (s *incrementalServer) route(w http.ResponseWriter, r *http.Request) {
 	r.Body = io.NopCloser(bytes.NewReader(raw))
 	var body graphqlRequestBody
 	assert.NoError(s.t, json.Unmarshal(raw, &body))
+	if s.onListing != nil && strings.Contains(body.Query, "repositories(") && !strings.Contains(body.Query, "pushedAt") {
+		s.onListing()
+	}
 	if _, one := body.Variables["owner"]; !one || s.onSingle == nil {
 		s.graphql(w, r)
 

@@ -153,11 +153,13 @@ func (b *stampBook) set(m map[string]repoStamp) {
 	b.m = m
 }
 
-// forget makes the next refresh fetch fullName.
-func (b *stampBook) forget(fullName string) {
+// forget makes the next refresh fetch each of names.
+func (b *stampBook) forget(names ...string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.m, fullName)
+	for _, name := range names {
+		delete(b.m, name)
+	}
 }
 
 // refreshPlan is what the probe and the hook checks decided for one refresh.
@@ -442,7 +444,7 @@ func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since 
 // whole: the skipped ones, whose stamp still holds, and the fetched ones whose
 // issues reconciled. A repo missing from either has no stamp, so the next
 // refresh fetches it.
-func (c *Client) recordStamps(plan *refreshPlan, fetched map[string]bool) {
+func (c *Client) recordStamps(plan *refreshPlan, fetched map[string]bool, refetch []string) {
 	if plan == nil {
 		c.stamps.set(nil)
 
@@ -459,6 +461,7 @@ func (c *Client) recordStamps(plan *refreshPlan, fetched map[string]bool) {
 		}
 	}
 	c.stamps.set(next)
+	c.stamps.forget(refetch...)
 }
 
 // buildAliasedQuery returns a query naming each repo as r0, r1, ... with fields

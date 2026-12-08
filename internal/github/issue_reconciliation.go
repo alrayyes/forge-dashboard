@@ -122,7 +122,10 @@ func (s *issueState) previousIssues(fullName string) ([]dashboard.Issue, bool) {
 // instead, whichever of the two began first: the poll may have merged onto the
 // rows the read replaced. Its earlier time makes the next poll ask again for
 // whatever changed since.
-func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetchedNames []string, fetched map[string][]dashboard.Issue, tracked []string) {
+//
+// It returns the repos whose read began before the poll did: the board takes
+// the poll's rows over those, so they have to be fetched again.
+func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetchedNames []string, fetched map[string][]dashboard.Issue, tracked []string) (overlapped []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -136,6 +139,9 @@ func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetched
 		if read, ok := s.reads[name]; ok && read.number > readsBefore {
 			times[name] = read.startedAt
 			issues[name] = read.issues
+			if read.startedAt.Before(pollStartedAt) {
+				overlapped = append(overlapped, name)
+			}
 
 			continue
 		}
@@ -156,6 +162,8 @@ func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetched
 	}
 	s.fetchedAt = times
 	s.issuesByRepo = issues
+
+	return overlapped
 }
 
 // refreshed saves a read of every open issue of one repo, begun at startedAt.
