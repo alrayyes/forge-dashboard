@@ -222,13 +222,41 @@ describe('filterSummary', () => {
     expect(
       filterSummary({
         forge: 'Foundry',
-        repo: ['somebody/app'],
-        author: ['a', 'b'],
+        repo: ['foundry:somebody/app'],
+        author: ['foundry:a', 'foundry:b'],
         label: ['bug', 'docs', 'ui'],
         title: 'fix',
       }),
     ).toBe(
       'Forge Foundry, Repo somebody/app, 2 authors, 3 labels, Title "fix"',
     );
+  });
+
+  test('reads a saved pick by the name its control offers', () => {
+    expect(
+      filterSummary(
+        {
+          ...none,
+          repo: ['foundry:somebody/app'],
+          author: ['foundry:somebody'],
+          label: ['bug'],
+        },
+        {
+          repo: [{ value: 'foundry:Somebody/App', text: 'Somebody/App' }],
+          author: [{ value: 'foundry:Somebody', text: 'Somebody' }],
+          label: [{ value: 'Bug', text: 'Bug' }],
+        },
+      ),
+    ).toBe('Repo Somebody/App, Author Somebody, Label Bug');
+  });
+
+  test('drops the forge from a pick no control offers, but not from a label', () => {
+    expect(
+      filterSummary({
+        ...none,
+        author: ['foundry:somebody'],
+        label: ['kind:bug'],
+      }),
+    ).toBe('Author somebody, Label kind:bug');
   });
 });

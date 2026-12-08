@@ -272,14 +272,20 @@
     forges: new Set(),
   });
 
+  // What the controls offer, kept here so the summary follows it.
+  let offered = $state.raw<Parameters<typeof filterSummary>[1]>({});
+
   const summary = $derived(
-    filterSummary({
-      forge: forgePick ? forgeLabelOf(forgePick) : "",
-      repo: parsePick(sharedState.shared.repo),
-      author: parsePick(sharedState.shared.author),
-      label: parsePick(sharedState.shared.label),
-      title: sharedState.shared.title ?? "",
-    }),
+    filterSummary(
+      {
+        forge: forgePick ? forgeLabelOf(forgePick) : "",
+        repo: parsePick(sharedState.shared.repo),
+        author: parsePick(sharedState.shared.author),
+        label: parsePick(sharedState.shared.label),
+        title: sharedState.shared.title ?? "",
+      },
+      offered,
+    ),
   );
 
   function pickForge(value: string) {
@@ -306,6 +312,11 @@
       (key) => optionPool(key),
       holdPicks,
     );
+    offered = {
+      repo: picks.repoChoices,
+      author: picks.authorChoices,
+      label: picks.labelChoices,
+    };
     if (!skipTitleSuggestions)
       Filters.populateDatalist(
         sharedTitleDatalist ?? null,
@@ -1028,6 +1039,15 @@
       >
         Done
       </button>
+      <!-- The note below is inert while the sheet is open, so say it here. -->
+      <span
+        class="sr-only"
+        id="insights-filter-sheet-status"
+        role="status"
+        aria-live="polite"
+      >
+        {sheetOpen ? filteredNote : ""}
+      </span>
     </div>
   </dialog>
 

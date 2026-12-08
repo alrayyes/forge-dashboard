@@ -223,6 +223,57 @@ test('a phone folds the filters behind a button with a summary', async () => {
     .toBe('Filters');
 });
 
+test('the phone summary names picks as their controls write them', async () => {
+  await open({
+    pullRequests: [
+      pull('foundry', 1, {
+        repo: 'Somebody/App',
+        author: 'Somebody',
+        labels: [{ name: 'Bug', color: 'ff0000' }],
+      }),
+      pull('foundry', 2, { repo: 'other/tool', author: 'other' }),
+      // Enough left after each pick for the next control to stay offered.
+      pull('foundry', 3, { repo: 'Somebody/App', author: 'other' }),
+      pull('foundry', 4, {
+        repo: 'Somebody/App',
+        author: 'Somebody',
+        labels: [{ name: 'Docs', color: '00ff00' }],
+      }),
+    ],
+    width: 390,
+  });
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  for (const [filter, choice] of [
+    ['Repo', 'Somebody/App'],
+    ['Author', 'Somebody'],
+    ['Label', 'Bug'],
+  ]) {
+    const id = `shared-${filter.toLowerCase()}-filter`;
+    const button = () => document.getElementById(`${id}-button`) as HTMLElement;
+    button().click();
+    await page.getByRole('checkbox', { name: choice, exact: true }).click();
+    button().click();
+  }
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect
+    .poll(() => document.querySelector('.insights-filter-summary')?.textContent)
+    .toBe('Repo Somebody/App, Author Somebody, Label Bug');
+});
+
+test('the phone sheet announces that the filters match nothing', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+
+  await expect
+    .poll(
+      () =>
+        sheet()?.querySelector('#insights-filter-sheet-status')?.textContent,
+    )
+    .toBe('Your filters match no open pull requests.');
+});
+
 test.each([768, 1280])('at %ipx the filters stay open', async (width) => {
   await open({ pullRequests: [pull('foundry', 1)], width });
 

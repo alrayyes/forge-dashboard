@@ -96,9 +96,10 @@ export class SharedPicks {
   label: LabelFilterControl | null = null;
   repo: PickFilterControl | null = null;
   author: PickFilterControl | null = null;
-  // What the repo and author controls offer now, for the filter chips.
+  // What the controls offer now, for the filter chips and summaries.
   repoChoices: PickChoice[] = [];
   authorChoices: PickChoice[] = [];
+  labelChoices: PickChoice[] = [];
   private labelColors: ReadonlyMap<string, string> = new Map();
   private drawn: Partial<Record<PickKey, string>> = {};
 
@@ -171,16 +172,12 @@ export class SharedPicks {
     );
     const staleLabel = reconcilePick(state, 'label', labels, hold);
     this.labelColors = labelChipColors(labelPool);
-    this.draw(
-      'label',
-      labels.map((name) => ({
-        value: name,
-        text: name,
-        chip: { color: this.labelColors.get(labelKey(name)) },
-      })),
-      state,
-      labelPool.length,
-    );
+    this.labelChoices = labels.map((name) => ({
+      value: name,
+      text: name,
+      chip: { color: this.labelColors.get(labelKey(name)) },
+    }));
+    this.draw('label', this.labelChoices, state, labelPool.length);
     return staleRepo || staleAuthor || staleLabel;
   }
 
