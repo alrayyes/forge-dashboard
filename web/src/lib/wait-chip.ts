@@ -439,20 +439,6 @@ export function armedChipOnRow(chip: Chip): boolean {
   return armedRowChip(chip).label !== ARMED_WORD;
 }
 
-// An armed wait on CI is where the row also offers Update branch, as a button
-// of its own beside the toggle (#6360). Any other armed wait leaves it to the
-// details dialog.
-export function armedWaitOffersUpdate(
-  chip: Chip,
-  code: string | undefined,
-): boolean {
-  return (
-    chip.action === 'disarm' &&
-    code === 'checks_pending' &&
-    chip.label === 'Waiting for CI'
-  );
-}
-
 // A stopped auto-merge's sentence opens with the label itself, so it is not
 // led by it a second time.
 function armedTooltip(chip: Chip): string {

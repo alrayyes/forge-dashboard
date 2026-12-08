@@ -8,8 +8,8 @@ import { test } from './server-fixture';
 
 // #3428: an armed pull request that is behind says whether being behind is
 // what holds it. Where the repo requires up-to-date branches the forge waits
-// for someone to update the branch, so the toggle's description says so and
-// Update branch is offered in the pop-up. Where it doesn't, being behind is
+// for someone to update the branch, so the toggle's description says so. Update
+// branch is on the row (#6370) and in the pop-up. Where it doesn't, being behind is
 // noise and the real hold (here a cancelled run) is named. A plain armed wait
 // draws no chip on the row (#5886).
 // The server sends the facts and the status code; the wording is checked in
@@ -68,6 +68,9 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     );
     await expect(row(page)).not.toContainText('Waiting for CI');
     await expect(row(page).locator('.auto-merge-status')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('button', { name: 'Update branch', exact: true }),
+    ).toBeVisible();
 
     const dialog = await openActionsDialog(row(page));
     await expect(
@@ -80,8 +83,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
   }) => {
     await open(page, armedBehind(fixture.pullRequests.notStrict));
 
-    // Waiting on CI, so the row offers Update branch beside the toggle, and no
-    // chip (#6360).
+    // The row offers Update branch beside the toggle, and no chip (#6360).
     await expect(row(page).locator('.wait-chip')).toHaveCount(0);
     await expect(
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
