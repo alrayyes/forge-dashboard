@@ -494,3 +494,70 @@ test('after a refused refresh, rows are earlier data, REST controls are gone, au
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(results.violations).toEqual([]);
 });
+
+for (const [name, graphql, count] of [
+  ['spent', spent, 0],
+  ['left', plenty, 1],
+] as const) {
+  test(`Cancel auto-merge follows the GraphQL budget: ${name} (#6348)`, async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await mockDashboard(
+      page,
+      [github({ restBudget: plenty(), graphqlBudget: graphql() })],
+      [
+        makePR({
+          ci: 'pending',
+          autoMergeEnabled: true,
+          allowedActions: [{ action: 'cancel_auto_merge' }],
+        }),
+      ],
+    );
+    await page.goto('/pull-requests.html');
+
+    const row = page.locator('#pr-rows .row').first();
+    const cancel = { name: /auto-merge/i };
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', cancel)).toHaveCount(count);
+    const footer = actionsFooter(await openActionsDialog(row));
+    await expect(footer.getByRole('button', cancel)).toHaveCount(count);
+  });
+}
+
+test('a refused forge beside an unreachable one is not told no action can run', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  const staleSince = inMinutes(-10);
+  await mockDashboard(
+    page,
+    [
+      github({
+        reachable: false,
+        errorKind: 'rate_limited',
+        staleSince,
+        restBudget: spent(),
+      }),
+      forgeHealth('forgejo', {
+        reachable: false,
+        errorKind: 'unreachable',
+        staleSince,
+      }),
+    ],
+    [
+      makePR(),
+      makePR({
+        forge: 'forgejo',
+        number: 43,
+        status: { code: 'forge_unreachable', message: 'Unreachable.' },
+      }),
+    ],
+  );
+  await page.goto('/pull-requests.html');
+
+  const banner = page.locator('#unreachable-banner');
+  await expect(banner).toContainText('Forgejo');
+  await expect(banner).toContainText('Rows marked Earlier data');
+  await expect(banner).not.toContainText('no action can run');
+});

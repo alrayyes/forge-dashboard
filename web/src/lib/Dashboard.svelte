@@ -3621,11 +3621,9 @@
       row: RowFacts,
       budget: "rest" | "graphql" = "rest",
     ): LockInfo | null {
-      // #361: Merge, Update branch, Close and the bot commands are REST
-      // calls, so REST's budget decides them; auto-merge is a GraphQL
-      // mutation and asks for that budget instead. An unreachable forge
-      // (#1199) draws no controls, and one banner says why, once (#360, #755).
-      // So does an updating dashboard (#5739), whatever the forge.
+      // REST's budget decides most writes (#361); arming and disarming
+      // auto-merge ask for GraphQL's (#6348). An unreachable forge (#1199) or
+      // an updating dashboard (#5739) draws no controls (#360, #755).
       if (updatingOn) return UPDATING_LOCK;
       return forgeLockReason(dashboard.forges, row.forge, {
         budget,
@@ -4555,8 +4553,12 @@
         });
     }
 
+    const cancelOpen = (item: PullRequestItem) =>
+      !!findAction(item, "cancel_auto_merge") &&
+      !readOnlyBecauseRateLimited(proactiveActionLockReason(item, "graphql"));
+
     function cancelAutoMergeCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "cancel_auto_merge")) return null;
+      if (!cancelOpen(item)) return null;
 
       const requesting =
         cancelAutoMergeState[prKey(item)]?.phase === "requesting";
@@ -4570,8 +4572,7 @@
         button.title = scheduledOnCopy(item.forge).cancelTitle;
       button.type = "button";
       markPending(button, requesting);
-      // The label changes while the request runs, so the slot is how a redraw
-      // finds this button again (#3279).
+      // The slot is how a redraw finds the relabelled button (#3279).
       button.dataset.focusSlot = "cancel-auto-merge";
       button.addEventListener("click", () => {
         if (isPending(button)) return;
@@ -4591,13 +4592,13 @@
           : "Cancel auto-merge";
     }
 
-    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
-    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
+    // The row's auto-merge toggle while it is on (#4971); `words` is the wait
+    // of a row with no chip, and "Cancelling" stands in during the cancel.
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,
     ): AutoMergeOffer | null {
-      if (!findAction(item, "cancel_auto_merge")) return null;
+      if (!cancelOpen(item)) return null;
       if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
         return null;
       return {
@@ -4612,8 +4613,7 @@
     // For a pull request that turns out not to need merging at all — a
     // duplicate, or one whose content already landed another way
     // (confirmed live) — Close is the action that actually applies, not
-    // Merge. Own state map, parallel to
-    // mergeState, the same shape updateBranchState uses for its own
+    // Merge. Own state map, parallel to mergeState, the same shape updateBranchState uses for its own
     // independent action.
     const closeState: Record<string, ActionState> = {};
 
@@ -8784,7 +8784,7 @@
         asked,
       );
       bannerEarlier = named.length > 0;
-      bannerRefused = named.every((f) => f.refused);
+      bannerRefused = noticeForges(kinds, asked).some((f) => f.refused);
       // A new list each time, so the notice's age counts.
       noticeList = noticeForges(
         kinds.filter((kind) => !inBanner.includes(kind)),

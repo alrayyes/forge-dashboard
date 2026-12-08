@@ -534,7 +534,8 @@ the sentence, and a row waiting on something of its own keeps its words.
 After a refresh refused for the rate limit the server sends no such status, so
 the page marks that forge's rows from its health. The notice, the pills and the
 marker say the rate limit refused the last read, with the age of the forge's
-data, and never that no action can run. A row whose own status is `rate_limited`
+data, and never that no action can run, also when another forge in
+the banner is unreachable. A row whose own status is `rate_limited`
 doesn't print that sentence either, since the banner says it. **Queue** for the
 reset is still offered on a pull request that is behind, even while Update branch
 or the bot rebase is listed blocked as `rate_limited`.

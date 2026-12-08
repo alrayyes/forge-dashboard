@@ -71,7 +71,11 @@ const UNREACHABLE: ForgeLock = {
 
 // A refresh the forge refused for its rate limit, reporting the budgets: the
 // forge answered, so only a spent budget locks anything (#6348).
-function wasRefused(health: ForgeHealthEntry): boolean {
+export function wasRefused(health: {
+  reachable?: boolean;
+  errorKind?: string;
+  rateLimits?: readonly unknown[];
+}): boolean {
   return (
     isUnreachable(health) &&
     health.errorKind === 'rate_limited' &&

@@ -1,3 +1,4 @@
+import { wasRefused } from '../../forge-lock';
 import { forgeLabelOf } from '../../forges';
 
 // A forge the earlier-data notice names, and how old its oldest rows are.
@@ -22,15 +23,13 @@ export function noticeForges(
     cause?: string;
     reachable?: boolean;
     errorKind?: string;
+    rateLimits?: readonly unknown[];
   }[],
 ): NoticeForge[] {
   return kinds.map((kind) => {
     const hosts = health.filter((f) => f.forge === kind);
-    const refused =
-      hosts.length > 0 &&
-      hosts.every(
-        (f) => f.reachable === false && f.errorKind === 'rate_limited',
-      );
+    // One refused host leaves the kind's actions open, whatever the others do.
+    const refused = hosts.some(wasRefused);
     return {
       ...(refused ? { refused } : {}),
       label: forgeLabelOf(kind),
