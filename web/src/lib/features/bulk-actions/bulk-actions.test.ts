@@ -81,7 +81,10 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       }),
     }),
     key: (item) => `${item.repo}#${item.number}`,
-    say: (_kind, line) => said.push(line),
+    say: (_kind, line) => {
+      if (line) said.push(line);
+    },
+    quietly: (send) => send(),
     focusElsewhere: () => {
       focused.push('filters');
     },

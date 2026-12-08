@@ -409,7 +409,6 @@ pre-push:
             glob:
               - "web/src/lib/Dashboard.svelte"
               - "scripts/check-dashboard-size.ts"
-              - "scripts/dashboard-size-baseline.json"
             run: bun run lint:dashboard-size
 
           # Biome excludes .svelte entirely (biome.json) -- this is that file

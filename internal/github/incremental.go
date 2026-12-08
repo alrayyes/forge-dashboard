@@ -425,25 +425,34 @@ func decodeRateLimit(raw json.RawMessage) (*dashboard.RateLimit, bool) {
 
 // fetchNamedRepos fetches the pull requests, issues and default branch of the
 // named repos in aliased batches: the account-wide query's content for the
-// repos that changed and no others. A token's viewer role comes from the probe;
-// an App's is WRITE, as decodeAppRepoBatch says.
+// named repos and no others. A token's viewer role comes from the probe; an
+// App's is WRITE, as decodeAppRepoBatch says. The probe also supplies the
+// visibility, and the logo of a repo that was refused.
 func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	candidates := make([]*ghsdk.Repository, 0, len(named))
-	roles := make(map[string]string, len(named))
+	identities := make(map[string]graphqlRepo, len(named))
 	for _, p := range named {
 		candidates = append(candidates, &ghsdk.Repository{
-			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL),
+			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL), Visibility: new(p.repo.Visibility),
 			Owner: &ghsdk.User{Login: new(p.repo.Owner.Login)},
 		})
-		roles[p.fullName()] = p.repo.ViewerPermission
+		identities[p.fullName()] = p.repo
 	}
 	repos, rateLimit, err := c.fetchRepoBatches(ctx, candidates, since)
 	if err != nil {
 		return nil, rateLimit, err
 	}
 	for i := range repos {
-		if role, ok := roles[repos[i].Owner.Login+"/"+repos[i].Name]; ok && !c.appAuthenticated {
-			repos[i].ViewerPermission = role
+		known, ok := identities[repos[i].Owner.Login+"/"+repos[i].Name]
+		if !ok {
+			continue
+		}
+		if !c.appAuthenticated {
+			repos[i].ViewerPermission = known.ViewerPermission
+		}
+		if repos[i].refused != nil {
+			repos[i].UsesCustomOpenGraphImage = known.UsesCustomOpenGraphImage
+			repos[i].OpenGraphImageURL = known.OpenGraphImageURL
 		}
 	}
 

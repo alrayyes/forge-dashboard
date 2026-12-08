@@ -538,11 +538,13 @@ for (const width of [1280]) {
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
+// Up to 1024px a row is 28px taller again: the repository sits on a line of
+// its own above the title (#6210).
 const HEIGHTS = {
   1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
-  1024: [85, 78, 85, 85, 85, 85, 85, 127, 49, 84],
-  861: [85, 78, 85, 85, 85, 85, 85, 127, 49, 84],
-  820: [85, 92, 85, 114, 85, 85, 85, 144.5, 49, 84],
+  1024: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
+  861: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
+  820: [113, 106, 113, 114, 113, 113, 113, 172.5, 77, 112],
   390: [233, 218, 233, 233, 233, 257, 233, 221, 168, 299],
 };
 
@@ -580,10 +582,10 @@ const UNKNOWN_STATUS = pr(60, 'Merge status not known yet', {
 const UNKNOWN_HEIGHTS = {
   1280: 60,
   1190: 85,
-  1024: 85,
-  861: 85,
-  860: 85,
-  820: 85,
+  1024: 112,
+  861: 112,
+  860: 112,
+  820: 112,
   390: 231,
 };
 
@@ -600,9 +602,7 @@ for (const [width, before] of Object.entries(UNKNOWN_HEIGHTS)) {
 
 // Known limit: from 761px to 819px the status track is 232px and the chip
 // (139px) and Enable auto-merge (131px) do not fit side by side, so the button
-// wraps and the row is 120px, not the 85px it was with the verb in the chip.
-// A wider track would take the title under its 160px floor (it is 153px at
-// 761px already). The heights are recorded here so a change to them is
+// wraps and the row is 148px with the repository line (#6210), not 112px. The heights are recorded here so a change to them is
 // deliberate; #5064's "no taller than before" holds from 820px up only.
 for (const width of [761, 780, 800, 819]) {
   test(`a row with an unknown merge status keeps its recorded height at ${width}px`, async ({
@@ -611,7 +611,7 @@ for (const width of [761, 780, 800, 819]) {
     await open(page, width, [UNKNOWN_STATUS]);
     await expect
       .poll(async () => (await measure(page))[0].height)
-      .toBeLessThanOrEqual(121);
+      .toBeLessThanOrEqual(149);
   });
 }
 
