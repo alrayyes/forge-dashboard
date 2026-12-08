@@ -159,8 +159,8 @@ type Item struct {
 
 // proves says whether the record shows f's kind reliable enough to act on: a
 // check, a push that names its commit or a review that states a verdict makes
-// the rows it reaches doubtful, and a title changes its row. The caller holds
-// a.mu.
+// the rows it reaches doubtful, a title changes its row and a visibility its
+// repository's row. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
@@ -171,6 +171,8 @@ func (a *Aggregator) proves(f Fact) bool {
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
 	case FactPullRequestTitle, FactIssueTitle:
 		return a.comparisons.proven(f.Forge, f.Kind)
+	case FactVisibility:
+		return a.comparisons.proven(f.Forge, FactVisibility)
 	default:
 		return false
 	}
@@ -231,13 +233,14 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteReleaseRemoved(c, at)
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
-	b.noteVisibility(c, at)
 	b.noteLabels(c, at)
 	b.noteTitle(c, at)
 
 	var eff effects
 	eff.wrote = b.showTitle(c, at)
 	switch f.Kind {
+	case FactVisibility:
+		eff.wrote = b.noteVisibility(c, at)
 	case FactPullRequestMerged, FactPullRequestClosed:
 		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, merged: f.Kind == FactPullRequestMerged, seq: c.seq}, at)
 		// It is gone, so there is nothing of it left to fetch.

@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shownBoard has pull request o/a#1 and issue o/a#7 titled "old", both last
+// titleShownBoard has pull request o/a#1 and issue o/a#7 titled "old", both last
 // updated a minute before thenUnix.
-func shownBoard() board {
+func titleShownBoard() board {
 	b := newBoard()
 	updated := time.Unix(thenUnix-60, 0)
 	b.snap.PullRequests = []PullRequest{{Forge: ForgeGitHub, Repo: "o/a", Number: 1, Title: "old", UpdatedAt: updated}}
@@ -28,7 +28,7 @@ func rowTitles(b board) (pr, issue string) {
 }
 
 func TestApply_AProvenTitleIsShownOnItsRow(t *testing.T) {
-	before := shownBoard()
+	before := titleShownBoard()
 
 	b, eff := trustedTitle(before, prTitled(ForgeGitHub, 1, "new", thenUnix))
 
@@ -52,7 +52,7 @@ func TestApply_ATitleIsNotShownWhenItMayBeOld(t *testing.T) {
 		"another forge":      prTitled(ForgeForgejo, 1, "new", thenUnix),
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, eff := trustedTitle(shownBoard(), f)
+			b, eff := trustedTitle(titleShownBoard(), f)
 
 			pr, _ := rowTitles(b)
 			assert.False(t, eff.wrote)
@@ -62,7 +62,7 @@ func TestApply_ATitleIsNotShownWhenItMayBeOld(t *testing.T) {
 }
 
 func TestApply_AnOlderTitleDeliveredLateDoesNotReplaceTheNewer(t *testing.T) {
-	b, _ := trustedTitle(shownBoard(), prTitled(ForgeGitHub, 1, "second", thenUnix+60))
+	b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "second", thenUnix+60))
 
 	b, eff := trustedTitle(b, prTitled(ForgeGitHub, 1, "first", thenUnix))
 
@@ -72,7 +72,7 @@ func TestApply_AnOlderTitleDeliveredLateDoesNotReplaceTheNewer(t *testing.T) {
 }
 
 func TestApply_ARedeliveredTitleAlreadyComparedIsNotShown(t *testing.T) {
-	b := shownBoard()
+	b := titleShownBoard()
 	b.rememberComparedTitle(pendingFact{fact: prTitled(ForgeGitHub, 1, "new", thenUnix), at: applyNow}, applyNow)
 
 	b, eff := trustedTitle(b, prTitled(ForgeGitHub, 1, "new", thenUnix))
@@ -107,7 +107,7 @@ func TestApply_AReadBegunBeforeAShownTitleDoesNotTakeItBack(t *testing.T) {
 		"poll": pollRead{forge: ForgeGitHub, seq: 8, result: PendingResult{Pulls: older.forges[0].result.PullRequests}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, _ := trustedTitle(shownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
+			b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
 			b, _ = trustedTitle(b, issueTitled(7, "new", thenUnix))
 
 			b, _ = apply(b, c, applyNow)
@@ -121,7 +121,7 @@ func TestApply_AReadBegunBeforeAShownTitleDoesNotTakeItBack(t *testing.T) {
 }
 
 func TestApply_AReadBegunAfterAShownTitleDecides(t *testing.T) {
-	b, _ := trustedTitle(shownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
+	b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
 
 	b, _ = apply(b, listing(9, thenUnix-60), applyNow)
 
@@ -130,7 +130,7 @@ func TestApply_AReadBegunAfterAShownTitleDecides(t *testing.T) {
 }
 
 func TestApply_AnOlderReadThatSawALaterEditKeepsItsTitle(t *testing.T) {
-	b, _ := trustedTitle(shownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
+	b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
 
 	b, _ = apply(b, listing(8, thenUnix+60), applyNow)
 
@@ -139,7 +139,7 @@ func TestApply_AnOlderReadThatSawALaterEditKeepsItsTitle(t *testing.T) {
 }
 
 func TestApply_AShownTitleIsForgottenAfterADay(t *testing.T) {
-	b, _ := trustedTitle(shownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
+	b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "new", thenUnix))
 
 	b, _ = apply(b, listing(8, thenUnix-60), applyNow.Add(pendingLife))
 
@@ -160,7 +160,7 @@ func TestAggregator_ATitleIsShownOnceItsKindIsProvenForItsForge(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			agg := NewAggregator(nil)
-			agg.board = shownBoard()
+			agg.board = titleShownBoard()
 			agg.comparisons.counts = map[comparisonKey]FactComparisonCount{{ForgeGitHub, tc.kind}: tc.count}
 
 			agg.Delivered(RepoChange{Forge: ForgeGitHub, Repo: "o/a", Facts: []Fact{prTitled(ForgeGitHub, 1, "new", thenUnix)}})
