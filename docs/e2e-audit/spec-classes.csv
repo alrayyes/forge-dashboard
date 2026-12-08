@@ -346,7 +346,7 @@ stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1
 stream-subject-events.spec.ts,0.639,2,2,A,,0.0
 timezone-select-phone.spec.ts,2.832,5,5,A,,0.0
 timezone.spec.ts,6.189,10,0,C,,6.2
-tip-in-viewport.spec.ts,,2,2,A,,0.0
+tip-in-viewport.spec.ts,,3,3,A,,0.0
 title-filter-clear.spec.ts,21.746,7,6,A,,3.1
 title-hover-text.spec.ts,3.349,9,4,C,web/src/lib/title-hover.test.ts,1.9
 transient-failure-clears.spec.ts,7.371,9,3,C,,4.9

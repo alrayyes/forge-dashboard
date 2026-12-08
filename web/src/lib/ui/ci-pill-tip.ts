@@ -61,7 +61,7 @@ export function tipPlacement(
   viewport: { width: number; height: number },
   pill: number,
 ): { shift: number; above: boolean } {
-  const shift = sidewaysShift(tip, viewport.width);
+  const shift = sidewaysShift(tip, { left: 0, right: viewport.width });
 
   const below = viewport.height - tip.top;
   const over = tip.top - pill;

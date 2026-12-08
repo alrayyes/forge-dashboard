@@ -75,14 +75,41 @@ async function open(page: Page, pr: object) {
 
 async function expectOnScreen(page: Page, tip: Locator) {
   await expect(tip).toHaveCSS('opacity', '1');
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  // The viewport, narrowed by every ancestor that clips sideways: the board's
+  // card does, and starts further in than the screen's edge.
   await expect
-    .poll(async () => {
-      const box = await tip.boundingBox();
-      return box !== null && box.x >= 0 && box.x + box.width <= width;
-    })
-    .toBe(true);
+    .poll(() =>
+      tip.evaluate((el) => {
+        let left = 0;
+        let right = document.documentElement.clientWidth;
+        for (let a = el.parentElement; a; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX === 'visible') continue;
+          const clip = a.getBoundingClientRect();
+          left = Math.max(left, clip.left);
+          right = Math.min(right, clip.right);
+        }
+        const box = el.getBoundingClientRect();
+        return Math.max(left - box.left, box.right - right, 0);
+      }),
+    )
+    .toBe(0);
 }
+
+test('an open explanation stays on screen when the phone turns (#6402)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const row = await open(page, releasePR);
+  await row.getByRole('button', { name: 'Update branch' }).click();
+  const chip = row.locator('.wait-chip');
+  await chip.focus();
+  const tip = chip.getByRole('tooltip');
+  await expectOnScreen(page, tip);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(chip).toBeFocused();
+  await expectOnScreen(page, tip);
+});
 
 for (const width of [320, 390, 768, 1280]) {
   test.describe(`explanations at ${width}px (#6402)`, () => {
