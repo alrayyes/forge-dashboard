@@ -49,7 +49,7 @@ checking-for-conflicts.spec.ts,6.796,2,1,A,,3.4
 checks-incomplete-pill.spec.ts,2.709,3,1,C,,1.8
 ci-pill-actions.spec.ts,4.463,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-fill.spec.ts,14.336,14,6,C,web/src/lib/ui/ci-pill-model.test.ts,8.2
-ci-pill-popover.spec.ts,1.378,4,3,A,web/src/lib/ui/ci-pill-model.test.ts;web/src/lib/ui/ci-pill.component.ts (proven),0.3
+ci-pill-popover.spec.ts,1.378,5,4,A,web/src/lib/ui/ci-pill-model.test.ts;web/src/lib/ui/ci-pill.component.ts (proven),0.3
 ci-pill-tap-opens.spec.ts,7.749,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
 ci-status-pulldown-gone.spec.ts,1.12,3,0,C,,1.1
 close-neutral.spec.ts,5.074,6,5,A,,0.8

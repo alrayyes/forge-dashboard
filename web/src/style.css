@@ -686,7 +686,12 @@ section.board:has(.ci-pill[data-tip-open]) {
 /* The last row keeps the card's corners while the clip is off. */
 section.board:has(.ci-pill[data-tip-open])
   :is(#pr-rows, #issue-rows)
-  > :last-child {
+  > :last-child,
+section.board:has(.ci-pill[data-tip-open])
+  #pr-rows
+  > .stack-group:last-child
+  > .stack-member:last-child
+  > .row {
   border-radius: 0 0 var(--radius) var(--radius);
 }
 

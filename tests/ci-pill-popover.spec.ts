@@ -53,7 +53,12 @@ const PRS = [
   }),
 ];
 
-async function open(page: Page, prs = PRS, path = '/pull-requests.html') {
+async function open(
+  page: Page,
+  prs: object[] = PRS,
+  path = '/pull-requests.html',
+  rows = '#pr-rows > .row',
+) {
   // The pill folds from the live jobs once a dialog watches them, so only the
   // touch test, which opens the dialog, serves any.
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -65,7 +70,7 @@ async function open(page: Page, prs = PRS, path = '/pull-requests.html') {
     }),
   );
   await page.goto(path);
-  await expect(page.locator('#pr-rows > .row')).toHaveCount(prs.length);
+  await expect(page.locator(rows)).toHaveCount(prs.length);
 }
 
 const row = (page: Page, title: string) =>
@@ -187,6 +192,39 @@ test.describe('CI pill popover past the end of the list', () => {
       });
     }
   }
+});
+
+test.describe('CI pill popover on a list that ends in a stack', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("the popover is whole and the stack's last row keeps the card's corners", async ({
+    page,
+  }) => {
+    const prs = [1, 2].map((n) => ({
+      ...pr(n, `zz Stacked ${n}`, 'failure', PRS[0].checks),
+      stack: {
+        position: n,
+        size: 2,
+        id: 'github:alrayyes/app#1',
+        members: [1, 2],
+        state: 'failure',
+      },
+      stackedOn: n === 2 ? { number: 1, url: PRS[0].url } : null,
+      stackChildren: n === 1 ? [2] : [],
+    }));
+    await open(page, prs, '/pull-requests.html', '#pr-rows .row');
+    const last = page.locator(
+      '#pr-rows > .stack-group:last-child > .stack-member:last-child > .row',
+    );
+
+    await last.locator('button.ci-pill').hover();
+
+    await expect(tip(page)).toHaveCount(1);
+    await expectOnTop(page);
+    await expect(last).not.toHaveCSS('border-bottom-left-radius', '0px');
+    await expect(last).not.toHaveCSS('border-bottom-right-radius', '0px');
+    await expectNoSideScroll(page);
+  });
 });
 
 test.describe('CI pill popover on Main branches', () => {
