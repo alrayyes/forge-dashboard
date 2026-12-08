@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
 import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
@@ -185,6 +186,84 @@ test.describe('first refresh loading state (#1672)', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
     await expect(navPills(page).first()).not.toHaveText('–');
+  });
+
+  // #6372: the branch list has its own read, which can answer before the
+  // dashboard one. Only the assembled page has both.
+  test('a late dashboard answer leaves the drawn branch rows in place', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+      route.abort(),
+    );
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            navCounts: navCountsFor([], 0),
+            firstRefreshDone: true,
+          }),
+        ),
+      });
+    });
+    await page.route('**/api/v1/main-branches', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          mainBranchesBody({
+            forges: [forgeHealth('github')],
+            generatedAt: new Date().toISOString(),
+            counts: {},
+            branches: [
+              {
+                forge: 'github',
+                fullName: 'acme/a',
+                url: 'https://example.com/acme/a',
+                branch: 'main',
+                status: 'passed',
+                commit: null,
+                failingJobs: [],
+                finishedAt: new Date().toISOString(),
+                durationSeconds: 60,
+                runUrl: 'https://example.com/acme/a/actions/runs/1',
+                staleSince: null,
+                checks: {
+                  passed: 1,
+                  running: 0,
+                  waiting: 0,
+                  failed: 0,
+                  skipped: 0,
+                  unknown: 0,
+                },
+                latestRelease: null,
+              },
+            ],
+          }),
+        ),
+      }),
+    );
+    await page.goto('/');
+
+    const pill = page.locator('.mb-bar .filter-pill').first();
+    await expect(pill).toBeVisible();
+    // Well past the 200ms show delay, with the dashboard read still open.
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
+    await expect(pill).toBeVisible();
+    release();
   });
 
   test('the Branches page shows the skeleton too, and the nav a dash', async ({

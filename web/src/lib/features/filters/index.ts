@@ -15,6 +15,15 @@ export {
   chipsSignature,
   type FilterChip,
 } from './active-filters.js';
+export {
+  clearSegment,
+  clearSelect,
+  FILTER_CONTROLS,
+  focusFilterBar,
+  keepFocusInBar,
+  populateEvery,
+  selectText,
+} from './bar-dom.js';
 export { default as DateFilters } from './DateFilters.svelte';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
@@ -104,6 +113,7 @@ export {
   type QuickFilter,
   setPill,
 } from './pill-groups.js';
+export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export type { SharedFilterState } from './shared-filter-state.js';
 export { default as TitleSearch } from './TitleSearch.svelte';

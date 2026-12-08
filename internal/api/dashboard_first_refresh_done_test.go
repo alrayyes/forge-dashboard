@@ -142,7 +142,7 @@ func TestDashboardStream_CarriesFirstRefreshDone(t *testing.T) {
 	streamResp, err := testClient(t).Do(streamReq)
 	require.NoError(t, err)
 	defer func() { _ = streamResp.Body.Close() }()
-	events := make(chan string, 4)
+	events := make(chan string, 16)
 	go streamSSEEvents(bufio.NewReader(streamResp.Body), events)
 
 	body := []byte(`{"action":"opened"}`)
@@ -153,11 +153,19 @@ func TestDashboardStream_CarriesFirstRefreshDone(t *testing.T) {
 	require.NoError(t, err)
 	_ = webhookResp.Body.Close()
 
-	select {
-	case data := <-events:
-		assert.Contains(t, data, `"firstRefreshDone":true`)
-	case <-time.After(pollBudget):
-		t.Fatal("no SSE event received")
+	// The stream can open before the first refresh ends, and then starts with
+	// a snapshot that still says false.
+	deadline := time.After(pollBudget)
+	for {
+		select {
+		case data, ok := <-events:
+			require.True(t, ok, "stream closed")
+			if strings.Contains(data, `"firstRefreshDone":true`) {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no SSE event with firstRefreshDone true")
+		}
 	}
 }
 

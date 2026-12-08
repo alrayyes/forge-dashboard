@@ -70,6 +70,9 @@ func TestAggregator_Refresh_MergesAllSources(t *testing.T) {
 	agg.Refresh(t.Context())
 
 	snap := agg.Get()
+	// Taken here, not in the parallel subtest below, which a loaded runner
+	// can start long after the refresh.
+	read := time.Now()
 
 	t.Run("pull requests from both sources", func(t *testing.T) {
 		t.Parallel()
@@ -92,7 +95,7 @@ func TestAggregator_Refresh_MergesAllSources(t *testing.T) {
 	})
 	t.Run("generatedAt is recent", func(t *testing.T) {
 		t.Parallel()
-		assert.WithinDuration(t, time.Now(), snap.GeneratedAt, time.Minute)
+		assert.WithinDuration(t, read, snap.GeneratedAt, time.Minute)
 	})
 }
 

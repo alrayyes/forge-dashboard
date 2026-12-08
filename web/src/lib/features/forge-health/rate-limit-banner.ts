@@ -50,6 +50,8 @@ const byLabel = (a: RateLimitBudget, b: RateLimitBudget) =>
 export function computeRateLimitAlerts(
   forges: readonly {
     forge: string;
+    reachable?: boolean;
+    errorKind?: string;
     rateLimits?: readonly RateLimitBudget[];
   }[],
   now: number = Date.now(),
@@ -78,6 +80,9 @@ export function computeRateLimitAlerts(
         ...(helpUrl ? { helpUrl } : {}),
       });
     }
+    // A read refused for the limit is the unreachable banner's to say, once
+    // (#6344).
+    if (f.reachable === false && f.errorKind === 'rate_limited') continue;
     for (const rl of [...budgets].sort(byLabel)) {
       // Exceeded is the read-only row above; a warning is the gauge's amber
       // stage and nothing here acts on it.
