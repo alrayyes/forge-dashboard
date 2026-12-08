@@ -13,6 +13,7 @@
   import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import {
     releaseHeldPick as releaseHeldPickWiring,
     setHideDependencyDashboard,
@@ -568,6 +569,9 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .rank-label .forge-badge {
+      margin-right: 6px;
+    }
     .rank-track {
       grid-column: 1 / -1;
       height: 8px;
@@ -923,9 +927,12 @@
           </p>
         {:else}
           <div class="rank-list" id="repo-pr-ranking">
-            {#each prRepoRanking.top as entry (entry.repo)}
+            {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
               <div class="rank-row">
-                <span class="rank-label" title={entry.repo}>{entry.repo}</span>
+                <span class="rank-label" title={entry.repo}>
+                  <ForgeBadge forge={entry.forge} />
+                  {entry.repo}
+                </span>
                 <span class="rank-count">{entry.count}</span>
                 <div class="rank-track">
                   <div
@@ -955,9 +962,12 @@
           </p>
         {:else}
           <div class="rank-list" id="repo-issue-ranking">
-            {#each issueRepoRanking.top as entry (entry.repo)}
+            {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
               <div class="rank-row">
-                <span class="rank-label" title={entry.repo}>{entry.repo}</span>
+                <span class="rank-label" title={entry.repo}>
+                  <ForgeBadge forge={entry.forge} />
+                  {entry.repo}
+                </span>
                 <span class="rank-count">{entry.count}</span>
                 <div class="rank-track">
                   <div
