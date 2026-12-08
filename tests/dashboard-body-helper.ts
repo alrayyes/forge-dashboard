@@ -10,9 +10,12 @@
 type Row = { housekeeping?: boolean };
 
 // `openIssueCount` is every issue except the housekeeping ones, which is what
-// the server counts.
+// the server counts. An issue that states no `milestone` is in none.
 export const dashboardBody = <T extends { issues?: unknown[] }>(over: T) => ({
   openIssueCount: ((over.issues ?? []) as Row[]).filter((i) => !i.housekeeping)
     .length,
   ...over,
+  ...(over.issues && {
+    issues: over.issues.map((i) => ({ milestone: null, ...(i as Row) })),
+  }),
 });
