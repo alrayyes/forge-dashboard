@@ -142,7 +142,9 @@ arrives, and the flag ends with it or five minutes after the first delivery.
 
 A trusted check delivery that names the tip of a repository's main branch sets
 the same flag on that row, keeps its status and counts, and has the branch read
-again. The page does not draw it on a main branch row yet.
+again. The row's CI pill takes the same cue as a pull request's, and loses it
+when a later message leaves the flag out. A row with no pipeline has no pill and
+shows nothing.
 
 The comparison counts are saved in the database, so a restart keeps them, and so
 does a settings save that leaves the connection as it was. They belong to the
