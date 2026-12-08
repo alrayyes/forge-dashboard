@@ -302,3 +302,23 @@ func TestFetch_Incremental_AfterAFetchRepoEndedDuringAPoll_FetchesTheRepoAgain(t
 
 	assert.Equal(t, []string{"alrayyes/b"}, result.Unchanged)
 }
+
+// A poll that skipped the repository leaves its time where it was, and still
+// overtakes the read on the board.
+func TestFetch_Incremental_AfterAPollThatSkippedTheRepoOvertookAFetchRepo_FetchesTheRepoAgain(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a", "b")
+	held := newHeldRead()
+	s.onSingle = held.answer
+	client := s.client()
+	client.Fetch(t.Context())
+	held.start(t, client)
+	skipping := client.Fetch(dashboard.WithIncremental(t.Context()))
+	require.Contains(t, skipping.Unchanged, "alrayyes/a")
+	held.finish()
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	assert.Equal(t, []string{"alrayyes/b"}, result.Unchanged)
+}

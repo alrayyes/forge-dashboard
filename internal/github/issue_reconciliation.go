@@ -32,6 +32,8 @@ type issueState struct {
 	// them, so a poll can tell which ones were saved while it ran.
 	reads     map[string]singleRead
 	readCount uint64
+	// lastPollStarted is when the newest poll to have saved began.
+	lastPollStarted time.Time
 }
 
 // singleRead is a read of every open issue of one repo.
@@ -162,8 +164,17 @@ func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetched
 	}
 	s.fetchedAt = times
 	s.issuesByRepo = issues
+	s.lastPollStarted = later(s.lastPollStarted, pollStartedAt)
 
 	return overlapped
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+
+	return a
 }
 
 // refreshed saves a read of every open issue of one repo, begun at startedAt.
@@ -174,27 +185,27 @@ func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetched
 // of its own here, or that alone would make the first poll ask only for what
 // changed since.
 //
-// It reports whether such a later poll had already saved.
+// It reports whether a poll that began after startedAt had already saved,
+// whether or not it read this repo.
 func (s *issueState) refreshed(startedAt time.Time, fullName string, issues []dashboard.Issue) (overtaken bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if newer, ok := s.reads[fullName]; ok && newer.startedAt.After(startedAt) {
 		return false
 	}
+	overtaken = s.lastPollStarted.After(startedAt)
 	if s.reads == nil {
 		s.reads = make(map[string]singleRead)
 	}
 	s.readCount++
 	s.reads[fullName] = singleRead{number: s.readCount, startedAt: startedAt, issues: issues}
 
-	at, known := s.fetchedAt[fullName]
-	if !known {
-		return false
+	if _, known := s.fetchedAt[fullName]; known {
+		s.fetchedAt[fullName] = startedAt
+		s.issuesByRepo[fullName] = issues
 	}
-	s.fetchedAt[fullName] = startedAt
-	s.issuesByRepo[fullName] = issues
 
-	return at.After(startedAt)
+	return overtaken
 }
 
 // mergeIssueDelta combines prev (fullName's last known full open-issue
