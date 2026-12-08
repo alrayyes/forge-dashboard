@@ -21,7 +21,7 @@ func (c *Client) commitStatuses(ctx context.Context, owner, name, sha string) ([
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		combined, resp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, opts)
 		if err != nil {
-			return checks, asClientError(c.restError(ctx, http.MethodGet, path, err))
+			return checks, asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, s := range combined.Statuses {

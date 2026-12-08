@@ -111,9 +111,8 @@ func TestAggregator_AReplyCutOffAfterItsHeadersIsHeldBelowTheThreshold(t *testin
 	}
 }
 
-// A body that arrived whole but is not JSON is no transport fault: it is
-// shown at once, on the first failure. (The GitHub REST client files it as
-// unreachable with no fault, the others as unknown; neither is held.)
+// A body that arrived whole but is not JSON is no transport fault: every
+// client files it as unknown, and it is shown at once, on the first failure.
 func TestAggregator_AWholeBodyThatIsNotJSONIsShownAtOnce(t *testing.T) {
 	t.Parallel()
 
@@ -129,17 +128,9 @@ func TestAggregator_AWholeBodyThatIsNotJSONIsShownAtOnce(t *testing.T) {
 
 			h := shownHealth(t, a, src.Forge())
 			assert.False(t, h.Reachable)
-			assert.Equal(t, wholeBodyKind[name], h.ErrorKind)
+			assert.Equal(t, dashboard.ForgeErrorUnknown, h.ErrorKind)
 		})
 	}
-}
-
-// wholeBodyKind is the kind each client files a whole body that is not JSON
-// under. The GitHub REST client calls it unreachable, with no fault to hold it.
-var wholeBodyKind = map[string]dashboard.ForgeErrorKind{
-	"GitHub GraphQL": dashboard.ForgeErrorUnknown,
-	"GitHub REST":    dashboard.ForgeErrorUnreachable,
-	"Forgejo":        dashboard.ForgeErrorUnknown,
 }
 
 // serverAnswering sends status and a body cut off after its headers.

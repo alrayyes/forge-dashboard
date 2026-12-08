@@ -319,7 +319,7 @@ func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base st
 	branch, resp, err := c.getBranch(ctx, owner, name, base)
 	if err != nil {
 		slog.Debug("github branch unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base,
-			"error", c.restError(ctx, http.MethodGet, path, err))
+			"error", c.restError(ctx, http.MethodGet, path, resp, err))
 
 		return false
 	}
@@ -374,7 +374,7 @@ func (c *Client) addReportedRuns(ctx context.Context, owner, name, sha string, r
 		slog.Debug("github request", "method", http.MethodGet, "url", runsPath, "page", runOpts.Page)
 		runs, resp, err := c.restClient.Checks.ListCheckRunsForRef(ctx, owner, name, sha, runOpts)
 		if err != nil {
-			return asClientError(c.restError(ctx, http.MethodGet, runsPath, err))
+			return asClientError(c.restError(ctx, http.MethodGet, runsPath, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, runsPath, resp)
 		for _, r := range runs.CheckRuns {
@@ -418,7 +418,7 @@ func (c *Client) addReportedStatuses(ctx context.Context, owner, name, sha strin
 		slog.Debug("github request", "method", http.MethodGet, "url", statusPath, "page", opts.Page)
 		combined, resp, err := c.restClient.Repositories.GetCombinedStatus(ctx, owner, name, sha, opts)
 		if err != nil {
-			return asClientError(c.restError(ctx, http.MethodGet, statusPath, err))
+			return asClientError(c.restError(ctx, http.MethodGet, statusPath, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, statusPath, resp)
 		for _, s := range combined.Statuses {

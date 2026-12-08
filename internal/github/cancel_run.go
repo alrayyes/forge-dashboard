@@ -31,7 +31,7 @@ func (c *Client) CancelRun(ctx context.Context, owner, name string, runID int64)
 			return nil
 		}
 
-		return asClientError(c.restError(ctx, http.MethodPost, path, err))
+		return asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPost, path, resp)
 

@@ -39,7 +39,7 @@ func (c *Client) DependabotAck(ctx context.Context, owner, name string, number i
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		reactions, resp, err := c.restClient.Reactions.ListIssueCommentReactions(ctx, owner, name, comment.GetID(), opts)
 		if err != nil {
-			return dashboard.CommandAck{}, asClientError(c.restError(ctx, http.MethodGet, path, err))
+			return dashboard.CommandAck{}, asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, r := range reactions {
@@ -67,7 +67,7 @@ func (c *Client) newestCommandComment(ctx context.Context, owner, name string, n
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		comments, resp, err := c.restClient.Issues.ListComments(ctx, owner, name, number, opts)
 		if err != nil {
-			return nil, asClientError(c.restError(ctx, http.MethodGet, path, err))
+			return nil, asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		for _, cm := range comments {

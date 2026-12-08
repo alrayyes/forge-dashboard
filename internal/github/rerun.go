@@ -50,7 +50,7 @@ func (c *Client) pullRequestCheckRuns(ctx context.Context, owner, name string, n
 	slog.Debug("github request", "method", http.MethodGet, "url", prPath)
 	pr, prResp, err := c.restClient.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
-		return nil, asClientError(c.restError(ctx, http.MethodGet, prPath, err))
+		return nil, asClientError(c.restError(ctx, http.MethodGet, prPath, prResp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, prPath, prResp)
 
@@ -103,7 +103,7 @@ func (c *Client) rerunFailedRuns(ctx context.Context, owner, name string, checkR
 		slog.Debug("github request", "method", http.MethodPost, "url", rerunPath)
 		resp, err := c.restClient.Actions.RerunFailedJobsByID(ctx, owner, name, runID)
 		if err != nil {
-			return asClientError(c.restError(ctx, http.MethodPost, rerunPath, err))
+			return asClientError(c.restError(ctx, http.MethodPost, rerunPath, resp, err))
 		}
 		c.recordRESTSuccess(ctx, http.MethodPost, rerunPath, resp)
 	}
