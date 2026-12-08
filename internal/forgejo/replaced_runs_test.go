@@ -235,7 +235,7 @@ func TestListOpenPullRequests_StatusesReadInPartReplaceNothing(t *testing.T) {
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Waiting: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Waiting: 1, Queued: 1}, got.Checks)
 }
 
 // A job of a replaced run with a status does not let the run's other running
@@ -255,7 +255,7 @@ func TestListOpenPullRequests_AReplacedRunsUnstatusedRunningJobIsNotCounted(t *t
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Waiting: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Waiting: 1, Queued: 1}, got.Checks)
 }
 
 // A pull request run takes the place of the push run of the same commit. One
@@ -293,7 +293,7 @@ func TestListOpenPullRequests_AReplacedRunsRunningJobDoesNotTakeAnothersWait(t *
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Waiting: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Waiting: 1, Queued: 1}, got.Checks)
 }
 
 // A replaced run's job the forge still reports as pending is still counted.

@@ -144,7 +144,7 @@ func TestFetchRepo_CarriesTheCheckCounts(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
-	assert.Equal(t, dashboard.CheckCounts{Passed: 4, Running: 1, Waiting: 2}, prs[0].Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 4, Running: 1, Waiting: 2, Queued: 2}, prs[0].Checks)
 }
 
 // A GitHub App account reads its pull requests through a batched per-repo
