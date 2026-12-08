@@ -251,3 +251,44 @@ func TestMulti_OwnerIsSafeWhileFetchRuns(t *testing.T) {
 	}
 	<-done
 }
+
+// refusedRead is a read refused for the rate limit, with the given REST and
+// GraphQL requests left.
+func refusedRead(rest, graphQL int) dashboard.Result {
+	res := failed(dashboard.ForgeErrorRateLimited)
+	reset := time.Now().Add(time.Hour)
+	res.Health.RateLimitREST = &dashboard.RateLimit{Limit: 5000, Remaining: rest, ResetsAt: reset}
+	res.Health.RateLimitGraphQL = &dashboard.RateLimit{Limit: 5000, Remaining: graphQL, ResetsAt: reset}
+
+	return res
+}
+
+func TestMulti_EveryInstallationFailing_TheStricterLockWins(t *testing.T) {
+	t.Parallel()
+
+	lockOf := func(t *testing.T, first, second dashboard.Result) *dashboard.ActionLock {
+		t.Helper()
+		m := multiOf(
+			github.Member{ID: 1, Source: fakeInstallation{first}},
+			github.Member{ID: 2, Source: fakeInstallation{second}},
+		)
+
+		return dashboard.ActionLockOf(m.Fetch(t.Context()).Health, time.Now())
+	}
+
+	t.Run("one that did not answer locks everything", func(t *testing.T) {
+		t.Parallel()
+		lock := lockOf(t, refusedRead(100, 0), failed(dashboard.ForgeErrorUnreachable))
+
+		require.NotNil(t, lock)
+		assert.Equal(t, dashboard.ActionForgeUnreachable, lock.Code)
+	})
+
+	t.Run("budgets spent on different installations both lock", func(t *testing.T) {
+		t.Parallel()
+		lock := lockOf(t, refusedRead(100, 0), refusedRead(0, 100))
+
+		require.NotNil(t, lock)
+		assert.Equal(t, dashboard.LockAll, lock.Scope)
+	})
+}
