@@ -14,6 +14,10 @@ export function focusFilterBar(from: Element | null = null) {
         `${root} .quick-pill[data-pill="all"]`,
       ),
     ].find((el) => el.getClientRects().length > 0);
+  // On a phone, the Filters button, never the title box (#6127).
+  const phone = document.getElementById('filters-button');
+  if (!from?.closest('#filter-sheet') && phone?.getClientRects().length)
+    return phone.focus();
   const target = from?.closest('#filter-sheet')
     ? (visibleAll('#filter-sheet') ??
       document.getElementById('filter-sheet-close'))

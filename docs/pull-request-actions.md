@@ -567,9 +567,10 @@ or the forge being unreachable, locks it too. Merge asks for confirmation first:
 the button turns into Confirm and Cancel, and the step ends on Cancel, a click
 anywhere else (which still does what it would have done), Escape, or after 8
 seconds, shown by a thin line that runs down and waits while the pointer or
-keyboard focus is in the pair. A line under the buttons reminds you that Escape
-or a click elsewhere cancels. Only one Merge or Close is armed at a time, and
-double-clicking Merge arms it without confirming. If the forge still refuses,
+keyboard focus is in the pair. A screen reader hears `Merge confirmation
+cancelled` when the time runs out. A line under the buttons reminds you that
+Escape or a click elsewhere cancels. Only one Merge or Close is armed at a time,
+and double-clicking Merge arms it without confirming. If the forge still refuses,
 the server re-reads the pull request and answers with a code and a short reason.
 A toast shows it, and the row's own line appears once you dismiss the toast. The
 reasons are: already merged or closed (the row switches to "Merged", a purple
@@ -653,7 +654,9 @@ Forgejo treats it as done and answers success, so the dashboard shows no
 "already closed" message: the pull request is closed, which is what was asked.
 Closing one that is already merged is refused, and the row says "Merged". Merge
 is refused on both, and the server classifies it as `already_merged` or
-`already_closed` from the re-read.
+`already_closed` from the re-read. The
+`already_merged` answer also carries `mergedBy` and `mergedAt` when the forge
+reports them. The board doesn't show them yet.
 
 A locked action offers Retry only when waiting might fix it, such as a 502. When
 a forge's API budget is spent, the forge goes read-only: the controls that need
