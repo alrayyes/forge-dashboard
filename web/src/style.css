@@ -1173,6 +1173,29 @@ section.board:has(.ci-pill[data-tip-open])
   }
 }
 
+/* #6210: up to 1024px the 240px repository column left a pull request title
+   160px at 768px. The repository sits above the title there, and the two span
+   the repository and title tracks, so the status tracks above stay as they
+   are. */
+@media (760px < width <= 1024px) {
+  #pr-rows .row:not(.issue-row) {
+    row-gap: 4px;
+  }
+  #pr-rows .row:not(.issue-row) .repo {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  #pr-rows .row:not(.issue-row) .title-cell {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  #pr-rows .row:not(.issue-row) .status-cell,
+  #pr-rows .row:not(.issue-row) .empty-cell {
+    grid-area: 2 / 3;
+  }
+  #pr-rows .row:not(.issue-row) .go {
+    grid-area: 2 / 4;
+  }
+}
+
 /* #4502: from 1191px of list width (a 1280px window) a pull request row is
    one centred line. The status area holds three slots: the CI pill, the
    merge-state and comment pills (a Conflicting pill takes the same slot as the

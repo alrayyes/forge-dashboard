@@ -433,7 +433,9 @@ initial instead. When the forge sends none, the URL isn't HTTPS, or the image
 can't load, the row draws the author's initial on a neutral circle in the same
 20px box, so every name starts at the same place. The initial is decorative: a
 screen reader hears the name once. The narrow layout (not the phone card) drops
-the whole Activity cell, avatar included.
+the whole Activity cell, avatar included. Up to 1024px, pull request, Releases
+and Bots rows also put the repository above the title, so the title gets the
+width of both.
 
 The avatar and the name are one link to the author's page on the forge, opening
 in a new tab. The server builds the address from the forge's own web address, so
