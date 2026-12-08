@@ -538,6 +538,7 @@ func (c *Client) branchCommit(ctx context.Context, repo dashboard.RepoRef, run *
 	slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 	got, resp, err := c.sdk.GetSingleCommit(repo.Owner, repo.Name, run.CommitSHA)
 	if err != nil || got == nil || got.RepoCommit == nil {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("read default-branch commit failed", "forge", dashboard.ForgeForgejo, "repo", repo.FullName, "error", err)
 
 		return commit

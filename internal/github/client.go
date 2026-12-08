@@ -1186,6 +1186,7 @@ func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch 
 			return true
 		}
 	} else {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 	}
 
@@ -2827,11 +2828,14 @@ func (c *Client) fetchRepoBatchesUntagged(ctx context.Context, candidates []*ghs
 		vars["since"] = sinceVariable(since)
 
 		var raw json.RawMessage
-		if err := c.graphqlDo(ctx, query, vars, &raw); err != nil {
+		reply := graphqlReply{into: &raw}
+		if err := c.graphqlDo(ctx, query, vars, &reply); err != nil {
 			return nil, rateLimit, err
 		}
 		batchRepos, batchRate, err := decodeAppRepoBatch(raw, batch)
 		if err != nil {
+			reply.warn(ctx, err)
+
 			return nil, rateLimit, err
 		}
 		if batchRate != nil {
@@ -3074,7 +3078,7 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		failed[entry.alias()] = struct{}{}
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, requestlog.OutcomeSuccess, rateLimitFromHeaders(resp.Header))
-	if out == nil {
+	if out = target(out, resp); out == nil {
 		return failed, nil
 	}
 
@@ -3086,6 +3090,29 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	}
 
 	return failed, nil
+}
+
+// graphqlReply is an out for a caller that decodes the data a second time, so
+// that it can warn about the reply that data came in.
+type graphqlReply struct {
+	into any
+	resp *http.Response
+}
+
+// warn is for after the request has returned, when the body is closed.
+func (r *graphqlReply) warn(ctx context.Context, err error) {
+	forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", r.resp, err)
+}
+
+// target is what data decodes into, keeping resp where out asks for it.
+func target(out any, resp *http.Response) any {
+	reply, ok := out.(*graphqlReply)
+	if !ok {
+		return out
+	}
+	reply.resp = resp
+
+	return reply.into
 }
 
 // graphqlDecodeError is the error of a reply that could not be decoded. One cut
@@ -4656,6 +4683,14 @@ func repliedInFull(resp *ghsdk.Response, err error) bool {
 	return dashboard.FaultOf(err) == "" && !errors.Is(err, context.Canceled)
 }
 
+// warnUnreadable is for a GET that falls back without handing its error to
+// restError, which warns about the rest.
+func warnUnreadable(ctx context.Context, path string, resp *ghsdk.Response, err error) {
+	if resp != nil {
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodGet, path, resp.Response, err)
+	}
+}
+
 // unreadableReply is the error of a reply that arrived but could not be read,
 // such as a page that is not JSON. The message deliberately does not take the
 // "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
@@ -5400,6 +5435,7 @@ func (c *Client) protectionContexts(ctx context.Context, owner, name, base strin
 	case !throttled(err) && refused(err):
 		return c.branchSummaryContexts(ctx, owner, name, base, required)
 	default:
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 
 		return false
@@ -5577,6 +5613,7 @@ func (c *Client) failedStep(ctx context.Context, owner, name string, id int64) (
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	job, resp, err := c.restClient.Actions.GetWorkflowJobByID(ctx, owner, name, id)
 	if err != nil {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github job unavailable", "path", path, "err", err)
 
 		return "", false

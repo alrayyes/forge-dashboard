@@ -290,7 +290,8 @@ func (c *Client) probeTokenRepos(ctx context.Context) ([]probedRepo, *dashboard.
 				} `json:"repositories"`
 			} `json:"viewer"`
 		}
-		if err := c.graphqlDo(ctx, probeTokenQuery, map[string]any{"cursor": cursor}, &resp); err != nil {
+		reply := graphqlReply{into: &resp}
+		if err := c.graphqlDo(ctx, probeTokenQuery, map[string]any{"cursor": cursor}, &reply); err != nil {
 			return nil, rateLimit, err
 		}
 		if resp.RateLimit != nil {
@@ -304,9 +305,13 @@ func (c *Client) probeTokenRepos(ctx context.Context) ([]probedRepo, *dashboard.
 			var repo graphqlRepo
 			var probe probeNode
 			if err := json.Unmarshal(raw, &repo); err != nil {
+				reply.warn(ctx, err)
+
 				return nil, rateLimit, fmt.Errorf("github: decode probe: %w", err)
 			}
 			if err := json.Unmarshal(raw, &probe); err != nil {
+				reply.warn(ctx, err)
+
 				return nil, rateLimit, fmt.Errorf("github: decode probe: %w", err)
 			}
 			probed = append(probed, probedRepo{repo: repo, stamp: probe.stamp()})
@@ -349,11 +354,14 @@ func (c *Client) probeAppRepos(ctx context.Context) ([]probedRepo, *dashboard.Ra
 func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]probedRepo, *dashboard.RateLimit, error) {
 	query, vars := buildAliasedQuery(batch, probeRepoFields, false)
 	var raw json.RawMessage
-	if err := c.graphqlDo(ctx, query, vars, &raw); err != nil {
+	reply := graphqlReply{into: &raw}
+	if err := c.graphqlDo(ctx, query, vars, &reply); err != nil {
 		return nil, nil, err
 	}
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &envelope); err != nil {
+		reply.warn(ctx, err)
+
 		return nil, nil, fmt.Errorf("github: decode probe batch: %w", err)
 	}
 	rateLimit, _ := decodeRateLimit(envelope["rateLimit"])
@@ -365,6 +373,8 @@ func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]p
 		}
 		var probe probeNode
 		if err := json.Unmarshal(body, &probe); err != nil {
+			reply.warn(ctx, err)
+
 			return nil, rateLimit, fmt.Errorf("github: decode probe batch: %w", err)
 		}
 		probed = append(probed, probedRepo{repo: appRepoIdentity(r, probe), stamp: probe.stamp()})
