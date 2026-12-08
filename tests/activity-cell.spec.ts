@@ -94,6 +94,7 @@ const ISSUES = [
     authorUrl: 'https://example.test/demo-user',
     authorAvatarUrl: '',
     labels: [],
+    milestone: null,
     housekeeping: false,
     linkedPullRequests: [],
     mentionedByPullRequests: [],

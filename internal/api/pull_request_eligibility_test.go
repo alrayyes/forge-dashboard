@@ -31,7 +31,7 @@ func (s *mergeCountingSource) UpdateBranch(context.Context, string, string, int)
 	return true, nil
 }
 
-func (s *mergeCountingSource) MergePullRequest(context.Context, string, string, int) error {
+func (s *mergeCountingSource) MergePullRequest(context.Context, string, string, int, string) error {
 	s.merges.Add(1)
 
 	return nil

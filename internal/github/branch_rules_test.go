@@ -172,7 +172,7 @@ func linearHistoryMerge(t *testing.T, rules http.HandlerFunc) string {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	require.NoError(t, github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5))
+	require.NoError(t, github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, ""))
 	method, _ := mergeBody["merge_method"].(string)
 
 	return method

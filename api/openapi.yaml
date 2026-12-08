@@ -1953,6 +1953,11 @@ paths:
         `already_merged` / `already_closed`. If the re-read itself fails,
         the original forge error is returned with `code: unknown`.
 
+        `expectedHeadSha` pins the merge to the commit the caller looked at:
+        GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+        is a different commit, nothing is merged and the answer is 409
+        `head_moved`. Without the field the current head is merged.
+
         An empty pull request, whose branch is already on the target, has no
         `merge` in `allowedActions`. A Merge posted for one anyway
         gets 409 `already_up_to_date` from this server, which never asks the
@@ -2020,7 +2025,9 @@ paths:
             refused and the re-read says why. `code` is one of
             `already_merged`, `already_closed`, `not_mergeable`, `conflict`,
             `behind`, `checks_pending`, `checks_failing`,
-            `blocked_by_protection`, `stacked` or `status_unknown`.
+            `blocked_by_protection`, `stacked`, `status_unknown` or
+            `head_moved`. `head_moved` means the request's
+            `expectedHeadSha` is no longer the head.
           content:
             application/json:
               schema:
@@ -2051,7 +2058,9 @@ paths:
       description: |
         Forgejo: this app keeps the intent itself and merges the pull
         request from its background pass once its checks pass (Forgejo's
-        own scheduled merge has no way to read its state back). Nothing is
+        own scheduled merge has no way to read its state back). That merge
+        names the head whose checks it read, so a push in between is not
+        merged unchecked: the pass tries again later. Nothing is
         sent to the forge now. The intent is stored per signed-in user and
         pull request, and the pull request then reports
         `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -5235,6 +5244,7 @@ components:
             - not_reopenable
             - label_missing
             - stacked
+            - head_moved
             - already_requested
             - dependabot_unavailable
             - rerun_unsupported
@@ -6446,6 +6456,14 @@ components:
               type: boolean
               default: false
               description: Delete the source branch once the merge has landed.
+            expectedHeadSha:
+              type: string
+              maxLength: 64
+              description: |
+                The `PullRequest.headSha` the caller looked at, in full. When
+                the head is a different commit, nothing is merged and the
+                answer is 409 `head_moved`. Left out or empty, the current
+                head is merged.
 
     PullRequestMergeResult:
       type: object
@@ -9517,6 +9535,7 @@ components:
           authorAvatarUrl,
           authorUrl,
           labels,
+          milestone,
           housekeeping,
           linkedPullRequests,
           mentionedByPullRequests,
@@ -9596,12 +9615,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Label"
+        milestone:
+          description: |
+            The milestone the issue is in, or null when it is in none. It comes
+            with the issue list, so it costs the forge no request per issue.
+          oneOf:
+            - $ref: "#/components/schemas/Milestone"
+            - type: "null"
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+
+    Milestone:
+      type: object
+      required: [number, title, state, dueOn, openCount, closedCount, url]
+      properties:
+        number:
+          type: integer
+          description: |
+            The number in the milestone's own address. GitHub numbers
+            milestones per repository. Forgejo's is the milestone's ID, unique
+            across the instance.
+        title:
+          type: string
+          examples: [v2.0]
+        state:
+          type: string
+          enum: [open, closed]
+        dueOn:
+          type: [string, "null"]
+          format: date
+          description: |
+            The due date as a calendar date, or null when there is none. It is
+            the date the forge holds, so show it as it is and don't convert it
+            to another timezone.
+          examples: ["2026-03-31"]
+        openCount:
+          type: integer
+          minimum: 0
+          description: |
+            Open items in the milestone. The forge counts pull requests as well
+            as issues, so it can be more than the issues listed. Both counts
+            are as of the last time one of the milestone's issues was read. A
+            GitHub poll between full reads asks only for changed issues, so a
+            pull request joining, leaving or closing moves the counts only once
+            one of those issues is read again.
+        closedCount:
+          type: integer
+          minimum: 0
+          description: Closed items in the milestone, pull requests included.
+        url:
+          type: string
+          format: uri
+          description: The milestone's page on its forge.
 
     NavPullRequestCount:
       type: object

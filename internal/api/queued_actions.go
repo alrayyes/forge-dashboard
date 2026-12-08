@@ -121,7 +121,7 @@ func queueableTarget(r *http.Request, w http.ResponseWriter, deps Deps, req queu
 		writeQueueRefusal(w, dashboard.ActionNotRateLimited, "The forge isn't rate limited. Do this now instead of queueing it.")
 	case !pr.Behind:
 		writeQueueRefusal(w, dashboard.ActionAlreadyUpToDate, "Already up to date with the base branch.")
-	case refuseIfNotAllowed(r.Context(), w, deps, req.Action, req.Forge, req.FullName, req.Number):
+	case refuseIfNotAllowed(r.Context(), w, deps, req.Action, req.Forge, req.FullName, req.Number, ""):
 	default:
 		return pr, runAt, true
 	}
