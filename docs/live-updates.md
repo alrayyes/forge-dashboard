@@ -307,10 +307,9 @@ a forge that was only slow.
 
 When a forge's reply arrives whole and can't be read, say a proxy's HTML page
 with a 200, the log also has `forge reply could not be decoded`. It carries the
-forge, method, path, status, content type and body length, and nothing the reply
-said. You get it whether a refresh, an action or opening a row made the request.
-A few lookups that fall back quietly, such as a branch's protection rules, don't
-write it.
+forge, method, path, status, content type and body length,
+and nothing the reply said. You get it whether a refresh, an action or
+opening a row made the request, and for lookups that fall back quietly.
 
 ## When a forge is slow
 
