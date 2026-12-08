@@ -95,4 +95,24 @@ describe('createRateLimitReset', () => {
     jest.advanceTimersByTime(11 * 60_000);
     expect(stopped.calls.reads).toBe(0);
   });
+
+  test("a low budget's reset only redraws (#6344)", async () => {
+    const { reset, state, calls } = setup([forge(10, 100)]);
+    reset.schedule();
+    jest.advanceTimersByTime(11 * 60_000);
+    await settle();
+    expect(calls.drawn).toEqual([[]]);
+    expect(Object.keys(state)).toEqual(['limited', 'denied']);
+    expect(calls.reads).toBe(0);
+    expect(calls.said).toBe(0);
+  });
+
+  test('a spent reset just after a low one is still read', async () => {
+    const { reset, calls } = setup([forge(10, 100), forge(10.001)]);
+    reset.schedule();
+    jest.advanceTimersByTime(11 * 60_000);
+    await settle();
+    expect(calls.reads).toBe(1);
+    expect(calls.said).toBe(1);
+  });
 });

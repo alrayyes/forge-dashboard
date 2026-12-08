@@ -357,6 +357,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `ActiveFilters.svelte` is the phone's chips for what is filtered, and
   `active-filters.ts` what each says and clears; the page redraws them only when
   what they show changes, and says how to clear its controls.
+  `filter-sheet.ts` is that sheet: it moves the controls into it and back, and
+  writes the counts the page gives it.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
