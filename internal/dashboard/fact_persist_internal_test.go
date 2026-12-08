@@ -151,3 +151,17 @@ func TestService_FactCountsFollowTheConnection(t *testing.T) {
 
 	assert.Empty(t, s.FactReport().Comparisons)
 }
+
+func TestFactCounts_AFailedLoadIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	store := &memoryFactStore{}
+	pushHeads(started(store, "token:a", t0), 1, true)
+	store.loadErr = errors.New("busy")
+	log := newComparisonLog(t0, store)
+	log.use(t.Context(), map[Forge]string{ForgeGitHub: "token:a"})
+	store.loadErr = nil
+
+	log.use(t.Context(), map[Forge]string{ForgeGitHub: "token:a"})
+
+	assert.Equal(t, FactComparisonCount{Differed: 1}, log.count(ForgeGitHub, factPushHead))
+}
