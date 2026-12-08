@@ -67,7 +67,8 @@ pull requests opens it when the address ends in `?pr=` followed by
 `forge/owner/name/number`, as the links on the
 [Issues page](issues.md#pull-requests-that-close-an-issue) do, and then drops
 that part of the address. A pull request that isn't on the board because it is a
-draft or you hid it opens read only, without actions in the footer. One that
+draft or you hid it opens read only, without actions in the footer, except that
+a hidden one offers to [restore it](#hiding-one-pull-request). One that
 isn't open any more gets a note over the list instead. Closing a pop-up opened
 this way leaves you on the page, with keyboard focus on that pull request's
 title in the list. If your filters leave the row out, or it was opened read
@@ -613,6 +614,11 @@ lost to a timeout. Once anything is hidden, a **Hidden (N)** button by the list
 header opens that list: repo, number, title, "Hidden until you restore it" or
 "Back in 6 days", and a **Restore** button on each. With none hidden, neither
 shows.
+
+Press a pull request in the list to read it in the pop-up; it stays hidden. The
+pop-up says it is hidden and has **Restore this pull request** in place of the
+other actions. Restoring from there closes it and moves focus to the restored
+row.
 
 A hide for days ends by itself. A hide is forgotten once the pull request is no
 longer open, while its forge answers. A forge that is rate limited or

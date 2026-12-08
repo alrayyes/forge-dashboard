@@ -11,6 +11,7 @@ import {
   restoredMessage,
   restoreFailedMessage,
 } from '../../hidden-pull-requests.js';
+import { emptyFooter, type Footer, hiddenFooter } from './footer.js';
 
 export type HiddenPull = Pick<
   Schema<'PullRequest'>,
@@ -25,6 +26,16 @@ export type OpenDialog = {
   // A failure said inside the dialog, where it can be reached and heard.
   fail: (message: string) => void;
   close: () => Promise<unknown> | undefined;
+};
+
+// The read-only dialog of one pull request, as far as its footer needs it.
+export type FooterDialog = {
+  // Whether it still shows that pull request.
+  holds: () => boolean;
+  render: (footer: Footer) => void;
+  close: () => Promise<unknown> | undefined;
+  // The row a restored pull request comes back as.
+  rowId: string;
 };
 
 type HideRef = Loose<'PullRequestActionRequest', { forge: string }>;
@@ -68,8 +79,53 @@ export class HiddenPulls {
   // instead of waiting for the pointer to leave the list.
   #refresh: () => Promise<void> = async () => {};
 
-  connect(refresh: () => Promise<void>) {
+  // Opens the dialog of one in the list, which takes focus back to `triggerId`.
+  show: (item: HiddenPull, triggerId: string) => void = () => {};
+
+  connect(refresh: () => Promise<void>, show = this.show) {
     this.#refresh = refresh;
+    this.show = show;
+  }
+
+  // The footer of a read-only dialog: nothing, unless its pull request is
+  // hidden.
+  footer(item: HiddenPull, dialog: FooterDialog, failure?: string) {
+    dialog.render(
+      item.hidden
+        ? hiddenFooter(
+            item.hiddenUntil,
+            () => void this.#restoreFrom(item, dialog),
+            failure,
+          )
+        : emptyFooter(),
+    );
+  }
+
+  // As with Hide, a successful Restore closes the dialog first, so what is
+  // said on the page behind it is heard.
+  async #restoreFrom(item: HiddenPull, dialog: FooterDialog) {
+    if (!(await postHide('unhide', hideRefOf(item)))) {
+      if (!dialog.holds()) return this.say(restoreFailedMessage(item));
+      const redrawn = (footer: Footer) => {
+        dialog.render(footer);
+        footer.actions[0]?.focus();
+      };
+      this.footer(
+        item,
+        { ...dialog, render: redrawn },
+        restoreFailedMessage(item),
+      );
+      return;
+    }
+    if (dialog.holds()) await dialog.close();
+    this.say(restoredMessage(item));
+    await this.#refresh();
+    if (this.open) await this.#load();
+    // The entry the dialog was opened from has left the list.
+    [dialog.rowId, 'hidden-prs-toggle', 'title-filter', 'filters-button']
+      .map((id) => document.getElementById(id))
+      .find((el) => el && el.getClientRects().length > 0)
+      ?.focus();
   }
 
   sync(count: number) {

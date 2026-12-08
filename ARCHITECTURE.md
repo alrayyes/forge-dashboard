@@ -408,9 +408,10 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
   header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
   Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
-  requests behind both (`hidden-pulls.svelte.ts`). The page hands it the count,
-  the read that follows a hide and the open details dialog, and still draws the
-  two Hide buttons in the dialog footer.
+  requests behind both (`hidden-pulls.svelte.ts`). What goes in the footer
+  of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
+  pull request its Restore. The page hands it the count, the read that follows a
+  hide, the open details dialog and how to open a pull request from the list.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the

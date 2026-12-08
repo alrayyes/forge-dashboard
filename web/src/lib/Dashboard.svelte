@@ -296,6 +296,7 @@
   import {
     HiddenPanel,
     HiddenPulls,
+    hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import {
@@ -2073,17 +2074,19 @@
       lastChromeSig = "";
       lastChromeItem = undefined;
       readOnlyPull = readOnlyPullAt(item);
-      detailsDialog?.setChrome({
-        status: null,
-        feedback: null,
-        option: null,
-        actions: [],
-      });
       detailsDialog?.open(
         { ...item, status: detailsStatus(item) },
         triggerId,
         fallbackFocusId,
       );
+      // After open, so showModal never puts focus on Restore.
+      const opened = dialogOpens;
+      hiddenPulls.footer(item, {
+        holds: () => opened === dialogOpens && !!detailsDialog?.isOpen(),
+        render: (chrome) => detailsDialog?.setChrome(chrome),
+        close: () => detailsDialog?.close(),
+        rowId: addressFocus(item),
+      });
     }
 
     // ---- a pill that opens the other kind of dialog where the reader is ----
@@ -4965,7 +4968,9 @@
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
-    hiddenPulls.connect(refreshBoard);
+    hiddenPulls.connect(refreshBoard, (item, triggerId) =>
+      openPullRequestReadOnly(item as PullRequestItem, triggerId),
+    );
 
     // ---- hide one pull request (#841) ----
     async function doHidePullRequest(item: PullRequestItem, days?: number) {
@@ -5155,13 +5160,7 @@
     function hideActionCells(item: PullRequestItem): HTMLElement[] {
       if (readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge)))
         return [];
-      const forever = buttonEl("row-action", "Hide this pull request");
-      forever.type = "button";
-      forever.addEventListener("click", () => void doHidePullRequest(item));
-      const week = buttonEl("row-action", "Hide for 7 days");
-      week.type = "button";
-      week.addEventListener("click", () => void doHidePullRequest(item, 7));
-      return [forever, week];
+      return hideButtons((days) => void doHidePullRequest(item, days));
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
