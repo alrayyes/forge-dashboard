@@ -85,6 +85,8 @@ type Proxy struct {
 	cfg    Config
 	hosts  map[string]bool
 	client *http.Client
+	// next takes a redirect to a host off this list; see HandingOff.
+	next *Proxy
 }
 
 // New builds a Proxy.
@@ -122,6 +124,16 @@ func New(cfg Config) *Proxy {
 // Config is the setup the proxy was built with, so a caller's tests can check
 // what a builder really produced, token and all.
 func (p *Proxy) Config() Config { return p.cfg }
+
+// HandingOff returns a copy of p that gives a redirect to a host off its list
+// to next, when next allows that address. next fetches it under its own Config,
+// so nothing of p's, its token or its reach, goes with it.
+func (p *Proxy) HandingOff(next *Proxy) *Proxy {
+	c := *p
+	c.next = next
+
+	return &c
+}
 
 func refuseNonPublic(_, address string, _ syscall.RawConn) error {
 	addr, err := netip.ParseAddrPort(address)
@@ -223,6 +235,16 @@ func (p *Proxy) check(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// allows reports whether p may fetch raw. A nil Proxy allows nothing.
+func (p *Proxy) allows(raw string) bool {
+	if p == nil {
+		return false
+	}
+	_, err := p.check(raw)
+
+	return err == nil
+}
+
 // redirectRefusal is the error for a redirect hop that check refused. A listed
 // host sending us to an unlisted one or to the wrong scheme is not the routine
 // miss of an avatar nobody serves, so it must not read as one.
@@ -264,6 +286,10 @@ func (p *Proxy) FetchMax(ctx context.Context, raw string, limit int) (Image, err
 			return Image{}, ErrUpstream
 		}
 		if u, err = p.check(loc.String()); err != nil {
+			if errors.Is(err, ErrHostNotListed) && p.next.allows(loc.String()) {
+				return p.next.FetchMax(ctx, loc.String(), limit)
+			}
+
 			return Image{}, redirectRefusal(err)
 		}
 	}
