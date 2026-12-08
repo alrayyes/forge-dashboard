@@ -227,6 +227,10 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	service.RecordRunStart(d.RunStart)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {
+		// A relisting's facts go on record before the read that answers them.
+		if change.Relisted {
+			service.Delivered(*change)
+		}
 		if change.Relisted && service.RefreshDebounced(appCtx) {
 			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", change.Repo, "scoped", false)
 

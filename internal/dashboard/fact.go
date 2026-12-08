@@ -54,6 +54,11 @@ const (
 	FactRepository FactKind = "repository"
 	// FactVisibility is a repository stated to be public, private or internal.
 	FactVisibility FactKind = "visibility"
+	// FactArchived is a repository stated to be archived, which the dashboard
+	// stops listing.
+	FactArchived FactKind = "archived"
+	// FactUnarchived is a repository stated to be no longer archived.
+	FactUnarchived FactKind = "unarchived"
 	// FactPullRequestLabels is a pull request stated to carry exactly these
 	// labels.
 	FactPullRequestLabels FactKind = "pullRequestLabels"
@@ -244,6 +249,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteRule(c, at)
 	b.noteLabels(c, at)
 	b.noteTitle(c, at)
+	b.noteArchive(c, at)
 
 	var eff effects
 	eff.wrote = b.showTitle(c, at) || b.showComment(c, at)
