@@ -4,6 +4,7 @@
 // the jobs that stop with it. No DOM here.
 
 import type { Loose } from './data/api.js';
+import { goToSignIn } from './data/sign-in.js';
 import { type Check, checkState } from './pipeline-checks';
 
 export type ActiveRun = {
@@ -141,7 +142,7 @@ export async function cancelRun(
     } satisfies CancelRunBody),
   });
   if (res.status === 401) {
-    window.location.href = '/login.html';
+    goToSignIn();
     throw new Error('session expired');
   }
   if (res.status === 204) return;

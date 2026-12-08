@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -551,8 +552,22 @@ func requireAuthPage(store *auth.Store, next http.Handler) http.Handler {
 				return
 			}
 		}
-		http.Redirect(w, r, "/login.html", http.StatusFound)
+		// The address always starts with the login page's own path, and the
+		// request only fills an escaped query value. gosec's G710 taint check
+		// reports this on some runs and not others, hence nolintlint too.
+		http.Redirect(w, r, signInLocation(r), http.StatusFound) //nolint:gosec,nolintlint // cannot leave this origin
 	})
+}
+
+// signInLocation is the login page, told where the visitor was going. The login
+// page decides whether next is somewhere it will go.
+func signInLocation(r *http.Request) string {
+	to := r.URL.RequestURI()
+	if to == "/" {
+		return "/login.html"
+	}
+
+	return "/login.html?next=" + url.QueryEscape(to)
 }
 
 // servePage answers a request for one address with the file of another, the

@@ -10,6 +10,7 @@
     startManifest,
     webhookChoice,
   } from "./create-app.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // Create the GitHub App with GitHub's manifest flow (#5342). It sits inside
   // the settings form, so it is a group of fields and a button, never a nested
@@ -56,7 +57,7 @@
       webhook,
     });
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     if (result.kind === "failed") {

@@ -1,0 +1,65 @@
+// Going to the sign-in page and coming back from it. Where to return travels as
+// ?next=, which anyone can write into a link, so it is only ever rebuilt from a
+// page named here (OWASP, Unvalidated Redirects and Forwards).
+
+const SIGN_IN = '/login.html';
+
+// The pages behind a session, with the name the sign-in card calls each. The
+// front page has none: going there is what happens anyway.
+const PAGES = new Map<string, string | null>([
+  ['/', null],
+  ['/pull-requests.html', 'Pull requests'],
+  ['/releases.html', 'Releases'],
+  ['/bots.html', 'Bots'],
+  ['/issues.html', 'Issues'],
+  ['/insights.html', 'Insights'],
+  ['/settings.html', 'Settings'],
+  ['/changelog.html', 'Release history'],
+  ['/setup', 'board setup'],
+  ['/setup.html', 'board setup'],
+]);
+
+/** The page to open after signing in: `next` rebuilt, or the front page. */
+export function returnPath(next: string | null, origin: string): string {
+  if (!next?.startsWith('/') || next.startsWith('//')) return '/';
+  let url: URL;
+  try {
+    url = new URL(next, origin);
+  } catch {
+    // `/\` and the like read as a host that isn't one.
+    return '/';
+  }
+  if (url.origin !== origin || !PAGES.has(url.pathname)) return '/';
+  return url.pathname + url.search;
+}
+
+/** What to call the page at `path`, or null when there's nothing to say. */
+export function returnPageName(path: string): string | null {
+  return PAGES.get(path.split('?')[0]) ?? null;
+}
+
+/** The sign-in address that leads back to the page at `from`. */
+export function signInPath(from: {
+  origin: string;
+  pathname: string;
+  search: string;
+}): string {
+  const path = returnPath(from.pathname + from.search, from.origin);
+  return path === '/' ? SIGN_IN : `${SIGN_IN}?next=${encodeURIComponent(path)}`;
+}
+
+// Set while the owner signs out, so that a read refused in the meantime doesn't
+// ask to come back here.
+let signingOut = false;
+
+/** What a 401 does. */
+export function goToSignIn(): void {
+  window.location.href = signingOut ? SIGN_IN : signInPath(window.location);
+}
+
+export function signOut(): void {
+  signingOut = true;
+  fetch('/api/v1/auth/logout', { method: 'POST' }).finally(() => {
+    window.location.href = SIGN_IN;
+  });
+}

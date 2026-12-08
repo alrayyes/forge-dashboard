@@ -4,6 +4,7 @@
 // step (#841).
 import { flushSync } from 'svelte';
 import type { Loose, Schema } from '../../data/api.js';
+import { goToSignIn } from '../../data/sign-in.js';
 import {
   hideFailedMessage,
   hidMessage,
@@ -47,7 +48,7 @@ async function postHide(
       body: JSON.stringify(body),
     });
     if (res.status === 401) {
-      window.location.href = '/login.html';
+      goToSignIn();
       return false;
     }
     return res.status === 204;

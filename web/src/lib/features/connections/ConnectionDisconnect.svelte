@@ -11,6 +11,7 @@
     hasSaved,
     type SavedConnection,
   } from "./state.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // A card's row of actions: what the card offers, then Disconnect and its
   // confirmation. Only the saved-data facts decide whether there is one.
@@ -67,7 +68,7 @@
     onbusy?.(true);
     const result = await disconnect(forge, settings);
     if (result.kind === "signed-out") {
-      window.location.href = "/login.html";
+      goToSignIn();
       return;
     }
     busy = false;

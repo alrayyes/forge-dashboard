@@ -36,6 +36,7 @@
     settleFirstRefresh,
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
+  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
 
   let { children } = $props();
 
@@ -117,12 +118,6 @@
     navLinkShown(releases, isCurrentRoute("/releases")),
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
-
-  function signOut() {
-    fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
-      window.location.href = "/login.html";
-    });
-  }
 
   // nav.js used to be a plain DOM-query IIFE — its own logic is ported
   // above/below as real Svelte state now. footer.js's own injection is
@@ -321,7 +316,7 @@
       .then((res) => {
         if (res.status === 401) {
           if (!isPublicRoute()) {
-            window.location.href = "/login.html";
+            goToSignIn();
           }
           return null;
         }
