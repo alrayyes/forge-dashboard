@@ -297,7 +297,10 @@
   play={async ({ canvasElement }) => {
     const found = await drawn(canvasElement, PULLS.running.title);
     await expect(found.textContent).toMatch(/running/i);
-    await expect(button(found, /auto-merge/i)).toBeDefined();
+    await expect(button(found, /^✓?auto-merge$/i)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     await clean(canvasElement);
   }}
 />
@@ -373,8 +376,21 @@
   beforeEach={serve([PULLS.autoMerge])}
   play={async ({ canvasElement }) => {
     const found = await drawn(canvasElement, PULLS.autoMerge.title);
-    await expect(button(found, /auto-merge/i)).toBeDefined();
+    // The pressed toggle is all the row draws for a plain wait (#5886): the
+    // words are in the pop-up.
+    await expect(button(found, /^✓?auto-merge$/i)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await clean(canvasElement);
+    await userEvent.click(
+      found.querySelector<HTMLElement>("button.title") as HTMLElement,
+    );
+    await waitFor(() => {
+      const popup = canvasElement.ownerDocument.querySelector("dialog[open]");
+      expect(popup).toHaveTextContent("Auto-merge on");
+      expect(popup).toHaveTextContent("Waiting for CI");
+    });
   }}
 />
 
