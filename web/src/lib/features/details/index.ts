@@ -4,6 +4,16 @@
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
 export { default as DetailsHeader } from './DetailsHeader.svelte';
+export {
+  addressFocus,
+  attributesSignature,
+  CLOSED_STATUS,
+  dropFromAddress,
+  labelsOf,
+  noOutgoing,
+  type ReadOnlyPull,
+  reopenButtonId,
+} from './dialog-values.js';
 export { STATE_WORDS } from './header.js';
 export { default as ImageViewer } from './ImageViewer.svelte';
 export { imageOpener } from './image-viewer.js';

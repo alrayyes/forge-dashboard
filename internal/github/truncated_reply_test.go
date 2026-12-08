@@ -43,7 +43,9 @@ func brokenServers(t *testing.T) map[string]string {
 		// Nothing says where this one ends, so a drop looks like its end.
 		"ended by the close alone": "HTTP/1.0 200 OK\r\n\r\n[{\"name\":",
 	} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// An unread request would make the close a reset before the reply.
+			_, _ = io.Copy(io.Discard, r.Body)
 			conn, buf, err := w.(http.Hijacker).Hijack() //nolint:forcetypeassert // httptest's writer hijacks
 			if err != nil {
 				return
@@ -116,5 +118,49 @@ func TestUnreadableReply_AWholeReplyWithTruncatedJSONIsWarnedAboutOnce(t *testin
 
 	lines := undecodedLines(logs)
 	require.Len(t, lines, 1)
+	assert.Contains(t, lines[0], "body_length=9")
+}
+
+// A client with a token reads the forge over GraphQL.
+func TestFetch_AWholeGraphQLBodyWithTruncatedJSONIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	for name, url := range truncatedServers(t) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			res := github.NewClient("token", "", url).Fetch(t.Context())
+
+			require.False(t, res.Health.Reachable)
+			assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
+		})
+	}
+}
+
+func TestFetch_AGraphQLBodyDroppedMidwayStaysAReset(t *testing.T) {
+	t.Parallel()
+
+	for name, url := range brokenServers(t) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			res := github.NewClient("token", "", url).Fetch(t.Context())
+
+			assert.Equal(t, dashboard.ForgeErrorUnreachable, res.Health.ErrorKind)
+			require.NotNil(t, res.Failed)
+			assert.Equal(t, dashboard.FaultReset, res.Failed.Fault)
+		})
+	}
+}
+
+func TestUnreadableReply_AWholeGraphQLReplyWithTruncatedJSONIsWarnedAboutOnce(t *testing.T) {
+	url := truncatedServers(t)["chunked"]
+	logs := swapLogger(t)
+
+	github.NewClient("token", "", url).Fetch(t.Context())
+
+	lines := undecodedLines(logs)
+	require.Len(t, lines, 1)
+	assert.Contains(t, lines[0], "path=/graphql ")
 	assert.Contains(t, lines[0], "body_length=9")
 }

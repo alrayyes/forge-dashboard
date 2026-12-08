@@ -12,25 +12,9 @@
     view === "releases" ? "release" : view === "bots" ? "dependency" : null,
   );
   const pullsView = $derived(view !== "issues");
-  // The Forge group's pills: every forge the server reports, with its label
-  // (#3978). State, so a forge a read adds draws its pill; the script's own
-  // pill wiring is told through pillsDrawn once the markup has caught up.
-  const forgePillList = () =>
-    forgeIds().map((id) => ({ id, label: Filters.pillLabel(id) }));
+  // State, so a forge a read adds draws its pill; the script's own pill wiring
+  // is told through pillsDrawn once the markup has caught up.
   let forgePills = $state(forgePillList());
-  // The CI group's pills, each as the status whose glyph and tone it wears
-  // (#4246). The overview has a Cancelled pill (#4331) but no unknown or
-  // approval ones.
-  const CI_PILL_STATUS: Record<
-    (typeof Filters.PILL_GROUPS.ci)[number],
-    CiFilterStatus
-  > = {
-    failing: "failed",
-    running: "running",
-    passing: "passed",
-    cancelled: "cancelled",
-    "no-checks": "none",
-  };
   let pillClick: (button: HTMLButtonElement) => void = () => {};
   let pillsDrawn: () => void = () => {};
   function refreshForgePills() {
@@ -50,7 +34,7 @@
           : "pull requests",
   );
 
-  import { type ComponentProps, flushSync, onMount, tick } from "svelte";
+  import { type ComponentProps, onMount, tick } from "svelte";
   import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
   import {
     DashboardStore,
@@ -61,11 +45,7 @@
     type DetailsChrome,
     type DetailsStatus,
   } from "#lib/PullRequestDetailsDialog.svelte";
-  import {
-    type AutoUpdate,
-    autoUpdateBadge,
-    autoUpdateControl,
-  } from "#lib/auto-update.js";
+  import { autoUpdateControl } from "#lib/auto-update.js";
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
@@ -92,10 +72,9 @@
     ADDRESS_CANDIDATES,
     chainedReturn,
     POPUP_CANDIDATES,
-    focusFallback,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { type CheckCounts, checkSegments } from "#lib/check-counts.js";
+  import { checkSegments } from "#lib/check-counts.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
@@ -116,10 +95,19 @@
     HeldPicks,
     SortSelect,
     TitleSearch,
+    forgePillList,
+    CI_PILL_STATUS,
+    focusFilterBar,
+    keepFocusInBar,
+    populateEvery,
+    FILTER_CONTROLS,
+    clearSegment,
+    selectText,
+    clearSelect,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
-  import type { CiFilterStatus } from "#lib/FilterPill.svelte";
+
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
   import {
@@ -144,11 +132,7 @@
   import { offerAction } from "#lib/shown-list.js";
   import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
-  import {
-    forgeLabelOf,
-    forgeIds,
-    registerForgeCapabilities,
-  } from "#lib/forges.js";
+  import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
   import {
     armedToggleTitle,
@@ -156,7 +140,7 @@
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
-  import type { MainBranch } from "#lib/main-branches.js";
+
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
   import {
     foldPullRequest,
@@ -173,7 +157,6 @@
   import {
     firstRefreshLoading,
     firstRefreshPending,
-    hasTimestamp,
   } from "#lib/first-refresh.js";
   import { dashboardReadFailureMessage } from "#lib/dashboard-read-error.js";
   import {
@@ -205,15 +188,14 @@
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
-  import type { ServerNavCounts } from "#lib/nav-counts.svelte.js";
+
   import {
     type ActionName,
-    type AllowedAction,
     findAction,
     primaryAction,
   } from "#lib/allowed-actions.js";
   import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
-  import { avatarSrc } from "#lib/avatar.js";
+
   import {
     ALL_FIELDS,
     createRowCells,
@@ -233,10 +215,33 @@
     type PullRow,
     type QueueOffer,
     type RenovateOffer,
-    retrySaidBefore,
     type RowFields,
     rowFields,
     type UpdateBranchOffer,
+    relativeTime,
+    onePage,
+    CI_LABELS,
+    SEGMENTED_CI,
+    CI_SLOT_GLYPHS,
+    unconfirmedConflict,
+    earlierWhyId,
+    conflictShown,
+    liveUpdateBranch,
+    holderNote,
+    autoUpdateChip,
+    unlessRetrySaid,
+    dedupeRetryButtons,
+    lockedRenovate,
+    oneLineList,
+    rowKeyOf,
+    type ScrollAnchor,
+    captureScrollAnchor,
+    focusWaitChip,
+    isBuilt,
+    isDependabot,
+    isRenovate,
+    snapshotWaitsOnCi,
+    stoppedCiReason,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -244,11 +249,7 @@
   import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
-  import type {
-    FilterableItem,
-    HeldPick,
-    SharedFilterState,
-  } from "#lib/filters.js";
+  import type { FilterableItem, HeldPick } from "#lib/filters.js";
   import {
     type ActionCode,
     type ActionRequestError,
@@ -256,7 +257,6 @@
     failureDetails,
     NETWORK_FAILURE,
     readActionFailure,
-    type SettledState,
     settledBadge,
     showSettled,
   } from "#lib/action-error.js";
@@ -265,12 +265,7 @@
     createConfirmArm,
     type DisarmReason,
   } from "#lib/confirm-arm.js";
-  import {
-    type ActionRef,
-    type FailureDetails,
-    type BotRequest,
-    createFeedbackStore,
-  } from "#lib/feedback.js";
+  import { type FailureDetails, createFeedbackStore } from "#lib/feedback.js";
   import { copyButton } from "#lib/copy-details.js";
   import { mountFeedbackUI } from "#lib/feedback-ui.js";
   import {
@@ -281,7 +276,7 @@
     missingIssueNote,
     parseIssueAddress,
   } from "#lib/closing-issues.js";
-  import { type MentionedIssue, mentionFold } from "#lib/mentioned-issues.js";
+  import { mentionFold } from "#lib/mentioned-issues.js";
   import { relatedBandData } from "#lib/related-band.js";
   import {
     type IncomingRows,
@@ -327,11 +322,8 @@
   } from "#lib/wait-chip.js";
   import type { RevealOutcome } from "#lib/feedback-ui.js";
   import {
-    budgetText,
-    showsOnOverview,
     isRateLimited,
     msUntilReset,
-    PERMISSION_REASON,
     type RateLimit,
     rateLimitReasonText,
   } from "#lib/rate-limit.js";
@@ -357,7 +349,6 @@
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
   import { anyRowHoldsTheBoard } from "#lib/row-action-in-flight.js";
   import {
-    type ForgeHealthEntry,
     carriedOverLock,
     dependabotBlockedReason,
     rerunBlockedLock,
@@ -366,17 +357,9 @@
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
-  import type { Loose, Query, Retyped, Schema } from "#lib/data/api.js";
-  import type { paths } from "#lib/data/api-schema.js";
-  import {
-    chipClass,
-    chipLabel,
-    isQuietRestart,
-    isUnreachable,
-    needsChip,
-    quietRestart,
-    staleNote,
-  } from "#lib/forge-starting.js";
+  import type { Loose } from "#lib/data/api.js";
+
+  import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import {
@@ -390,6 +373,78 @@
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import {
+    type QueuedActionItem,
+    type PullRequestItem,
+    type ServerAutoMerged,
+    type ServerBotRequest,
+    type IssueItem,
+    type IssueDialogItem,
+    type Forge,
+    type DashboardSnapshot,
+    type ActionState,
+    type ClosedInDialog,
+    type Board,
+  } from "#lib/data/wire.js";
+  import {
+    prKey,
+    domSafeId,
+    sameAddress,
+    DIALOG_ID_SCOPE,
+  } from "#lib/data/pull-key.js";
+  import { lookUpPullRequest, autoMergeOf } from "#lib/data/pull-lookup.js";
+  import {
+    drawNow,
+    el,
+    buttonEl,
+    markPending,
+    isPending,
+    drawnFallback,
+    onPhone,
+    modalDialogOpen,
+  } from "#lib/ui/dom.js";
+  import {
+    postAutoUpdate,
+    imposeChoice,
+    actionRef,
+    detailsContext,
+    lockOf,
+    retryFor,
+    readOnlyBecauseRateLimited,
+    AUTO_MERGE_RETRYABLE,
+    type ConfirmKind,
+    splitArmKey,
+    botLineInfo,
+    queuedBotLabel,
+    type SyncedRequest,
+    botRequestOf,
+    AUTO_MERGED_SEEN_KEY,
+    cancelAutoMergeLabel,
+    retryRefresh,
+    waiting,
+  } from "#lib/features/actions/index.js";
+  import {
+    CLOSED_STATUS,
+    reopenButtonId,
+    type ReadOnlyPull,
+    noOutgoing,
+    attributesSignature,
+    labelsOf,
+    addressFocus,
+    dropFromAddress,
+  } from "#lib/features/details/index.js";
+  import {
+    type RerunState,
+    RERUN_HOLD_MS,
+    postRerunChecks,
+  } from "#lib/features/pipeline/index.js";
+  import {
+    QUEUE_LABELS,
+    QUEUE_VERBS,
+    queueableAction,
+    queuedText,
+    resetsInText,
+  } from "#lib/features/queue/index.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button) —
@@ -408,181 +463,6 @@
   // the .dashboard-toolbar div below, right where the old duplicate
   // <header> used to sit.
 
-  // A safe action queued to run when a rate-limited forge resets (#756). The
-  // server owns the queue.
-  type QueuedActionItem = Omit<Schema<"QueuedAction">, "forge"> &
-    Retyped<
-      "QueuedAction",
-      {
-        forge: string;
-      }
-    >;
-  // The rows, after api/openapi.yaml, which describes each field. The picked
-  // fields are the contract's own; one is optional when the page also copes
-  // with a server that doesn't send it. The rest are declared here, looser than
-  // the contract or through a type of the page's own.
-  type PullRequestWire = Schema<"PullRequest">;
-  type PullRequestItem = FilterableItem &
-    Pick<PullRequestWire, "number" | "url" | "draft" | "behind" | "empty"> &
-    Partial<
-      Pick<
-        PullRequestWire,
-        | "authorAvatarUrl"
-        | "authorUrl"
-        | "conflictConfirmed"
-        | "conflictFiles"
-        | "runAwaitingApproval"
-        | "checksIncomplete"
-        | "rechecking"
-        | "pendingChecks"
-        | "status"
-        | "reviewComments"
-        | "conversationComments"
-        | "lastCommentAt"
-        | "unresolvedThreads"
-        | "stack"
-        | "stackedOn"
-        | "stackChildren"
-        | "botRequest"
-        | "updateRequest"
-        | "autoMerge"
-        | "hidden"
-        | "hiddenUntil"
-      >
-    > &
-    Retyped<
-      "PullRequest",
-      {
-        ci: string;
-        mergeStatus: string;
-        autoMergeEnabled: boolean | null;
-        // Omitted means the server doesn't know, and the page doesn't guess
-        // (#1596).
-        autoMergeHeldBy?: "dashboard" | "forge";
-        autoMergeManager?: "dashboard" | "forge";
-        checks?: CheckCounts;
-        closesIssues?: ClosingIssue[];
-        refsIssues?: ClosingIssue[];
-        mentionsIssues?: MentionedIssue[];
-        allowedActions?: AllowedAction[];
-        queued?: QueuedActionItem | null;
-        autoUpdate?: AutoUpdate;
-      }
-    >;
-  type ServerAutoMergeStatus = Schema<"AutoMergeStatus">;
-  type ServerAutoMerged = Omit<Schema<"AutoMergedPullRequest">, "forge"> &
-    Retyped<
-      "AutoMergedPullRequest",
-      {
-        forge: string;
-      }
-    >;
-  type ServerBotRequest = Schema<"BotRequest">;
-  type ServerUpdateRequest = Schema<"UpdateRequest">;
-  type IssueItem = FilterableItem &
-    Pick<Schema<"Issue">, "number" | "url"> &
-    Partial<Pick<Schema<"Issue">, "authorAvatarUrl" | "authorUrl">> &
-    Retyped<
-      "Issue",
-      {
-        linkedPullRequests?: LinkedPullRequest[];
-        mentionedByPullRequests?: LinkedPullRequest[];
-        referencedByPullRequests?: LinkedPullRequest[];
-      }
-    >;
-  // What the issue dialog needs of an issue: a listed row, or just the
-  // reference a pull request's pill carries when the board does not list it.
-  type IssueDialogItem = Pick<
-    IssueItem,
-    "forge" | "repo" | "number" | "title" | "url"
-  > &
-    Partial<IssueItem>;
-  // The health fields are shared with the Main branches lock (forge-lock.ts);
-  // the dashboard adds what only its snapshot carries. `errorKind` stays any
-  // string: the page words a kind it doesn't know neutrally.
-  type Forge = ForgeHealthEntry &
-    Pick<Schema<"ForgeHealth">, "repoCount"> &
-    Partial<
-      Pick<
-        Schema<"ForgeHealth">,
-        | "upstreamStatus"
-        | "error"
-        | "staleSince"
-        | "rowsReadAt"
-        | "providerStatus"
-      >
-    > &
-    Retyped<"ForgeHealth", { errorKind?: string }>;
-  // firstRefreshDone missing counts as loaded (#1672).
-  type DashboardSnapshot = Pick<Schema<"Dashboard">, "generatedAt"> &
-    Partial<
-      Pick<
-        Schema<"Dashboard">,
-        | "readIntervalSeconds"
-        | "recentlyStarted"
-        | "sharedFailure"
-        | "openIssueCount"
-        | "firstRefreshDone"
-        | "settingsHiddenIssueCount"
-        | "hiddenDrafts"
-        | "hiddenDraftsByPage"
-        | "hiddenPullRequests"
-        | "hideDependencyDashboard"
-        | "ignoredTitlesSet"
-      >
-    > &
-    Retyped<
-      "Dashboard",
-      {
-        forges: Forge[];
-        pullRequests: PullRequestItem[];
-        issues: IssueItem[];
-        navCounts?: ServerNavCounts;
-        // Only the rows are read, for the Branches nav badge.
-        mainBranchPage?: { branches: MainBranch[] };
-        repos?: Filters.RepoRef[];
-        autoMerged?: ServerAutoMerged[];
-        queuedActions?: QueuedActionItem[];
-      }
-    >;
-  type ActionPhase =
-    | "idle"
-    | "confirming"
-    | "merging"
-    | "closing"
-    | "queued"
-    // A bot rebase the bot has picked up, until CI restarts (#707).
-    | "rebasing"
-    | "requesting"
-    | "enabling"
-    | "locked"
-    // A Renovate rebase the forge cancelled, until a snapshot says so too.
-    | "cancelled"
-    // Found already merged or closed on the forge (the row lagged it).
-    | SettledState;
-  type ActionState = {
-    phase: ActionPhase;
-    reason?: string;
-    // The code of the refusal that locked it (#806): what decides whether
-    // Retry is offered, not the words in the reason.
-    code?: string;
-    // The feedback entry that explains a permission lock (#918): the lock
-    // lasts as long as that failure line does.
-    fkey?: string;
-    // Only on a queued or rebasing request the server tracks (#706, #808,
-    // #982): which pull request it is on, and what lets a snapshot without
-    // a botRequest or updateRequest end the wait. A snapshot only counts once the server has the request
-    // (`posted`) and the fetch started after that (`seq`, #691).
-    // `restored` marks one this page only learned of from a snapshot: no
-    // click of this page's own is mid-way, so it doesn't hold the board.
-    queued?: {
-      prKey: string;
-      posted: boolean;
-      seq: number;
-      restored?: boolean;
-    };
-  };
-
   // The read-only details dialog (#943); a pull request's title button opens it.
   let detailsDialog = $state<PullRequestDetailsDialog>();
   let pipelineDialog = $state<PipelineDialog>();
@@ -596,15 +476,6 @@
   // The newest snapshot no longer has that pull request (merged, closed,
   // hidden). The list behind the dialog holds still; the dialog says so.
   let dialogGone = false;
-  // The pull request just closed from the open dialog. The dialog stays on it
-  // and offers Reopen as the undo for as long as it is open, with no timer.
-  // `stuck` is a reopen the forge won't do; `reason` says why in words.
-  type ClosedInDialog = {
-    key: string;
-    item: PullRequestItem;
-    phase: "closed" | "reopening" | "stuck";
-    reason: string;
-  };
   let dialogClosed: ClosedInDialog | null = null;
   // The dialog's hooks into the board, set once the board exists below.
   let escapeDetails: () => boolean = () => false;
@@ -649,19 +520,7 @@
   let livePaused = $state(false);
   const connection = createConnection();
   let togglePause: () => void = () => {};
-  // How old a row is, in the page's own words.
-  function relativeTime(iso: string): string {
-    const mins = Filters.minutesAgo(iso);
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.round(hours / 24);
-    return `${days}d ago`;
-  }
-
   // What each board's page buttons draw, set by its render.
-  const onePage = { page: 1, pages: 1, onpage: () => {} };
   const pagers: Record<string, ComponentProps<typeof ListPager>> = $state({
     pr: onePage,
     issue: onePage,
@@ -698,18 +557,6 @@
   let shownChips = $state.raw<FilterChip[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
-  // The page's own code reads and measures straight after it says something, so
-  // what Svelte has waiting is drawn now. A fault in that is reported, and does
-  // not stop the page (#5265).
-  function drawNow() {
-    try {
-      flushSync();
-    } catch (error) {
-      reportError(error);
-    }
-  }
-  const retryRefresh = () =>
-    document.getElementById("force-refresh-button")?.click();
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
@@ -827,28 +674,8 @@
         });
       },
     });
-    function actionRef(item: PullRequestItem): ActionRef {
-      return { key: prKey(item), repo: item.repo, number: item.number };
-    }
     // A failed action: the row gets a Failed line (with Retry unless the
     // failure locked the button), and an error toast that stays.
-    // The action's context for a Copy payload. The action is the first part
-    // of its feedback key ("merge", "renovate", "cancel-auto-merge", …).
-    // A caller whose key doesn't say which command it was (Dependabot's
-    // Rebase and Recreate share one) names it.
-    function detailsContext(
-      item: PullRequestItem,
-      fkey: string,
-      actionName?: string,
-    ) {
-      return {
-        action: actionName ?? fkey.split(":")[0],
-        forge: item.forge,
-        repo: item.repo,
-        number: item.number,
-      };
-    }
-
     function failAction(
       actionKey: string,
       what: string,
@@ -872,59 +699,7 @@
         details,
       });
     }
-    const CI_LABELS: Record<string, string> = {
-      success: "Passed",
-      failure: "Failed",
-      pending: "Running",
-      cancelled: "Cancelled",
-      none: "No checks",
-    };
-
     // ---- formatting ----
-    // No optional (`?`) parameters here on purpose: Svelte's own
-    // Rolldown-based build parser (distinct from svelte-check's full TS
-    // language service, which accepts either form) rejects a plain
-    // function's optional parameters inside a `<script>` block — plain
-    // defaults instead, every call site already only ever omits a
-    // trailing argument rather than passing an explicit empty string.
-    function el(
-      tag: string,
-      className: string = "",
-      text: string = "",
-    ): HTMLElement {
-      const e = document.createElement(tag);
-      if (className) e.className = className;
-      if (text) e.textContent = text;
-      return e;
-    }
-
-    // A generic `el<K extends keyof HTMLElementTagNameMap>` overload reads
-    // better than this cast at every button call site, but trips the
-    // Svelte compiler's own script parser (distinct from svelte-check's
-    // full TS language service, which accepts it fine) on `<script>`
-    // blocks that aren't already a generic component's own
-    // `<script generics="...">` — a real, narrower gap than TypeScript's
-    // own generic function syntax itself.
-    function buttonEl(
-      className: string = "",
-      text: string = "",
-    ): HTMLButtonElement {
-      return el("button", className, text) as HTMLButtonElement;
-    }
-
-    // A pending action's button stays focusable: a native `disabled`
-    // drops focus, so a keyboard or screen reader user loses their place
-    // (#690). aria-disabled keeps it, and clicks are ignored in the
-    // handler instead.
-    function markPending(button: HTMLButtonElement, pending: boolean) {
-      if (pending) button.setAttribute("aria-disabled", "true");
-      else button.removeAttribute("aria-disabled");
-    }
-
-    function isPending(button: HTMLButtonElement): boolean {
-      return button.getAttribute("aria-disabled") === "true";
-    }
-
     // ---- row rendering ----
     const titleHover = createTitleHover();
     const rowCells = createRowCells({
@@ -945,22 +720,6 @@
       ? rowCells.issueList<LinkedPullRequest>(issueContainer)
       : undefined;
 
-    // status is a real button — TitleAndLabels.svelte says why the row
-    // isn't an <a> around everything. It opens the pipeline panel
-    // (#1139); filtering by CI state is the quick pills' job.
-    //
-    // The CI slot (#1563) holds a state (running) and the outcomes it leads to
-    // (failed, passed): one pill in one fixed-size slot, a glyph and a word,
-    // so a run turns into its result without the row moving. The glyphs are
-    // the pipeline panel's own (#1473). A run held for approval is not
-    // running, so it gets the pause glyph the pipeline panel uses for it.
-    const SEGMENTED_CI = new Set(["pending", "failure", "success"]);
-    const CI_SLOT_GLYPHS: Record<string, string> = {
-      pending: "running",
-      failure: "failure",
-      success: "success",
-      cancelled: "cancelled",
-    };
     // The details header draws the same pill as a plain badge: it was a
     // snapshot at open, so it opens nothing (interactive = false).
     // The word and the counts a pipeline says, shared by the pull request row
@@ -1036,6 +795,10 @@
       return pill;
     }
 
+    // status is a real button — TitleAndLabels.svelte says why the row
+    // isn't an <a> around everything. It opens the pipeline panel
+    // (#1139); filtering by CI state is the quick pills' job.
+    //
     // What a pull request's CI pill is drawn from, on a row and in the dialog's
     // header. No CI, no pipeline to open: a plain badge (#1139). The button has
     // a stable id: openPipelineDialog's "close" handler refocuses it by this
@@ -1112,15 +875,6 @@
       };
     }
 
-    // The forge's flag stayed false and no refusal named a conflict (#3308).
-    // The pill says it, with its reason; Merge is described by that reason
-    // instead of the row's status block saying the same words again (#3965).
-    function unconfirmedConflict(item: PullRequestItem): boolean {
-      return (
-        item.mergeStatus === "conflicting" && item.conflictConfirmed === false
-      );
-    }
-
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
     // locked button has to print its own.
@@ -1129,10 +883,6 @@
       return unconfirmedConflict(item)
         ? conflictReasonId(item)
         : statusAreaId(item);
-    }
-
-    function earlierWhyId(item: PullRequestItem): string {
-      return `earlier-why-${domSafeId(prKey(item))}`;
     }
 
     // A row's marker for earlier data (#5127): two words on the row, the
@@ -1202,16 +952,6 @@
       return { name, icon: name, label, earlier: stateClaim(item).earlier };
     }
 
-    // A conflict a person has to fix by hand: the forge says conflicting and,
-    // on Forgejo, a refusal named it (or the flag was never in doubt). The
-    // same test as the server's conflictKnown. The row then shows the warning
-    // and no control it contradicts (#3770).
-    function conflictShown(item: PullRequestItem): boolean {
-      return (
-        item.mergeStatus === "conflicting" && item.conflictConfirmed !== false
-      );
-    }
-
     // The status block draws the conflict, so no pill repeats it (#4655).
     function conflictBlockShown(item: PullRequestItem, withFix: boolean) {
       return (
@@ -1238,21 +978,6 @@
       );
     }
 
-    // The server lists Update branch and it is open to press.
-    function liveUpdateBranch(item: PullRequestItem): boolean {
-      const update = findAction(item, "update_branch");
-      return !!update && !update.blocked;
-    }
-
-    // Who holds a Forgejo auto-merge, in the chip's note. An unnamed holder
-    // gets no note at all (#1596).
-    function holderNote(pr: PullRequestItem): string | undefined {
-      if (pr.autoMergeHeldBy === "dashboard")
-        return "Managed by Forge Dashboard";
-      if (pr.autoMergeHeldBy === "forge") return scheduledOnCopy(pr.forge).note;
-      return undefined;
-    }
-
     // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
     // is `null` for a forge that can't report this at all (Forgejo,
     // today), which must never render as "not enabled": strict ===
@@ -1267,13 +992,6 @@
           note: holderNote(pr),
         };
       return claimedChip("auto-merge", "Auto-merge on", pr);
-    }
-
-    // Marks a pull request whose automatic update is its own choice, not the
-    // repo's. Words as well as a glyph, so it reads without colour.
-    function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
-      const label = autoUpdateBadge(pr.autoUpdate);
-      return label ? { name: "auto-update", icon: "auto-update", label } : null;
     }
 
     // The attribute tier (#1563): something set on the pull request that holds
@@ -1318,20 +1036,6 @@
     // and draws no Merge button of its own (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
       return idScope === "" ? stoppedCiReason(pr) : null;
-    }
-
-    function stoppedCiReason(pr: PullRequestItem): string | null {
-      if (pr.autoMerge?.state !== "stopped") return null;
-      const blocked = findAction(pr, "merge")?.blocked;
-      return blocked?.code === "checks_failing" ? blocked.message : null;
-    }
-
-    // The server's wait on CI, as the snapshot saw it. A pull request still
-    // checking for conflicts shares the code but is no wait on CI.
-    function snapshotWaitsOnCi(pr: PullRequestItem): boolean {
-      return (
-        pr.status?.code === "checks_pending" && pr.mergeStatus !== "checking"
-      );
     }
 
     // The pill, which reads the live jobs, says the checks are over.
@@ -1625,27 +1329,7 @@
     // action's feedback changes, so the open dialog shows its own pull
     // request as it is now.
 
-    // "Rerun failed checks" has no button on the row (it lives in the
-    // pipeline dialog, next to the checks), so its in-flight state is kept
-    // here, outside the footer's DOM like every other action's.
-    type RerunState =
-      | { phase: "requesting" }
-      | {
-          phase: "queued";
-          // When the forge accepted it, and the pull request's updatedAt
-          // then: a hold can't outlive ten minutes or the pull request
-          // changing under it (a new commit, a rerun that failed again).
-          queuedAt: number;
-          updatedAt: string;
-        }
-      | {
-          phase: "failed";
-          message: string;
-          details: FailureDetails;
-        };
     const rerunState: Record<string, RerunState> = {};
-    const RERUN_HOLD_MS = 10 * 60 * 1000;
-
     // The pull request as the last snapshot shows it. A dialog that opened
     // earlier holds an older copy, so staleness is judged from this one.
     function livePullRequest(item: {
@@ -1889,12 +1573,6 @@
     // forge decides whether the reopen is possible, so the call is made and
     // a refusal (merged meanwhile, branch gone, no permission) is shown in
     // words with no Reopen left to press.
-    const CLOSED_STATUS = "Closed. Reopen it if that was a mistake.";
-
-    function reopenButtonId(key: string): string {
-      return `${DIALOG_ID_SCOPE}reopen-${domSafeId(key)}`;
-    }
-
     function closedHeaderState(): HTMLElement {
       const state = el("div", "details-state");
       state.setAttribute("role", "group");
@@ -2217,16 +1895,6 @@
       if (swappedFocus !== triggerId) swappedFocus = null;
       openedFrom = triggerId;
     }
-    // The pull request a read-only dialog shows (the Issues page's, a draft or
-    // a hidden one, a number that turned out to be one), and the updatedAt the
-    // snapshot had for it at its last read: undefined while it isn't listed,
-    // null after a read that failed.
-    type ReadOnlyPull = {
-      forge: string;
-      repo: string;
-      number: number;
-      seenUpdatedAt: string | null | undefined;
-    };
     let issueDialog: {
       forge: string;
       repo: string;
@@ -2277,12 +1945,6 @@
       });
     }
 
-    const noOutgoing = (): OutgoingRows => ({
-      closes: [],
-      refs: [],
-      mentions: [],
-    });
-
     // From dashboard.issues, which every page fills: the dialog opens on all of
     // them, and issueRows.raw holds the Issues page's list only.
     function listedIssue(
@@ -2294,28 +1956,6 @@
       return issues.find(
         (i) => i.forge === forge && i.repo === repo && i.number === number,
       );
-    }
-
-    // A snapshot that no longer lists the open dialog's issue (it was
-    // closed), lists it again (reopened), or lists it changed has the dialog
-    // read the forge again, quietly, so its status and thread follow.
-    function attributesSignature(
-      item: IssueDialogItem,
-      outgoing: OutgoingRows,
-    ): string {
-      return JSON.stringify([
-        outgoing,
-        item.labels,
-        item.linkedPullRequests,
-        item.referencedByPullRequests,
-        item.mentionedByPullRequests,
-      ]);
-    }
-
-    // The label chips are drawn again only when the labels changed: a change
-    // to a linked pull request leaves them as they are (#4328).
-    function labelsOf(item: IssueDialogItem): string {
-      return JSON.stringify(item.labels ?? []);
     }
 
     function followIssueDialog(issues: IssueItem[]) {
@@ -2430,36 +2070,6 @@
       ? parsePullRequestAddress(window.location.search)
       : null;
 
-    function sameAddress(
-      wanted: { forge: string; repo: string; number: number },
-      p: { forge: string; repo: string; number: number },
-    ) {
-      return (
-        p.forge === wanted.forge &&
-        p.number === wanted.number &&
-        p.repo.toLowerCase() === wanted.repo.toLowerCase()
-      );
-    }
-
-    // No row was clicked, so focus goes back to the pull request's own title,
-    // or to the title filter box when the filters hide that row.
-    function addressFocus(item: PullRequestItem) {
-      return `details-trigger-${domSafeId(prKey(item))}`;
-    }
-
-    // The first of a candidate list that is drawn and enabled (#3844): the
-    // title box hides over one row (#3823), and a disabled select takes no
-    // focus (#3886).
-    function drawnFallback(candidates: readonly string[]) {
-      return focusFallback(candidates, (id) => {
-        const el = document.getElementById(id);
-        return (
-          (el?.getClientRects().length ?? 0) > 0 &&
-          !(el as HTMLButtonElement).disabled
-        );
-      });
-    }
-
     function openPullRequestReadOnly(
       item: PullRequestItem,
       triggerId = addressFocus(item),
@@ -2483,36 +2093,6 @@
         triggerId,
         fallbackFocusId,
       );
-    }
-
-    type PullRequestLookup =
-      { found: PullRequestItem } | { missing: true } | { failed: true };
-
-    // The whole board, because nothing narrower can open the pop-up: the
-    // details endpoint carries no title, author or status. It reads the
-    // server's cached snapshot, so it costs no forge request, and it only
-    // runs for a pull request the board leaves out.
-    async function lookUpPullRequest(wanted: {
-      forge: string;
-      repo: string;
-      number: number;
-    }): Promise<PullRequestLookup> {
-      const url = "/api/v1/dashboard?includeDrafts=true&includeHidden=true";
-      const res = await fetch(url, {
-        headers: { Accept: "application/json" },
-      }).catch(() => null);
-      if (res?.status === 401) {
-        goToSignIn();
-        return { failed: true };
-      }
-      const everything: DashboardSnapshot | null = await Promise.resolve(
-        res?.ok ? res.json() : null,
-      ).catch(() => null);
-      if (!everything) return { failed: true };
-      const found = everything.pullRequests?.find((p) =>
-        sameAddress(wanted, p),
-      );
-      return found ? { found } : { missing: true };
     }
 
     // ---- a pill that opens the other kind of dialog where the reader is ----
@@ -2686,17 +2266,6 @@
       const wanted = addressed;
       if (!wanted) return;
       addressed = null;
-      // Dropped from the address once it is answered, so a reload does not
-      // open it again. An answer that failed keeps it, and a reload tries again.
-      const dropFromAddress = () => {
-        const here = new URL(window.location.href);
-        here.searchParams.delete("pr");
-        history.replaceState(
-          history.state,
-          "",
-          here.pathname + here.search + here.hash,
-        );
-      };
       const onBoard = listed.find((p) => sameAddress(wanted, p));
       if (onBoard) {
         dropFromAddress();
@@ -2978,26 +2547,6 @@
       }, 0);
     };
 
-    // Whether the list is wide enough for the one-line row (#4502). The width
-    // is the one the stylesheet's container query measures, root font size
-    // included.
-    function oneLineList(): boolean {
-      const list = document.getElementById("pr-rows");
-      if (!list) return false;
-      const rem =
-        Number.parseFloat(
-          getComputedStyle(document.documentElement).fontSize,
-        ) || 16;
-      const style = getComputedStyle(list);
-      const inner =
-        list.clientWidth -
-        (Number.parseFloat(style.paddingLeft) || 0) -
-        (Number.parseFloat(style.paddingRight) || 0);
-      return inner >= Math.max(1191, 74.5 * rem);
-    }
-    function onPhone(): boolean {
-      return window.matchMedia("(width <= 760px)").matches;
-    }
     // Building a row must not read layout: a read there lays the page out in
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
     // New rows take the placement the last resize measured; the observer below
@@ -3097,12 +2646,6 @@
         (control) => control !== null && !(control instanceof HTMLElement),
       );
       const ownAt = renovateAt < 0 ? controls.length : renovateAt;
-      const isBuilt = (control: unknown): control is HTMLElement =>
-        control instanceof HTMLElement;
-      const isDependabot = (control: unknown): control is DependabotOffer =>
-        !!control && !isBuilt(control) && "kind" in (control as object);
-      const isRenovate = (control: unknown): control is RenovateOffer =>
-        !!control && !isBuilt(control) && !isDependabot(control);
       const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
       const close =
         settledRow || armed || conflictWarnsAlone(pr)
@@ -3324,26 +2867,6 @@
       return phase !== "confirming" && phase !== "merging";
     }
 
-    // A locked Merge or Close reads Retry, and so does a locked Update branch:
-    // two with one reason are one button drawn twice (#516). The row's own
-    // one is left out here, if one before it in the cell says the same;
-    // dedupeRetryButtons takes out the built ones.
-    function unlessRetrySaid<T extends CloseOffer | UpdateBranchOffer>(
-      offer: T | null,
-      built: HTMLElement[],
-      before: (MergeOffer | CloseOffer | UpdateBranchOffer | null)[] = [],
-    ): T | null {
-      if (offer?.kind !== "locked" || !offer.retry) return offer;
-      const reason = offer.reason;
-      const said =
-        built.some(
-          (control) =>
-            control.querySelector(".row-action")?.textContent === "Retry" &&
-            control.querySelector(".row-action-reason")?.textContent === reason,
-        ) || retrySaidBefore(reason, before);
-      return said ? null : offer;
-    }
-
     // A behind bot pull request the forge still calls mergeable has Merge as
     // its primary action, so the rebase would be left to the pop-up. It stays
     // in the row beside Merge, locked with its reason while one is already
@@ -3374,28 +2897,6 @@
     // re-clickable button and undo the whole point of locking it.
     const mergeState: Record<string, ActionState> = {};
 
-    function prKey(item: {
-      forge: string;
-      repo: string;
-      number: number;
-    }): string {
-      return `${item.forge}:${item.repo}#${item.number}`;
-    }
-
-    // A stable, DOM-safe id derived from a PR's own key — used to find a
-    // just-re-rendered action button again after prBoard.render()
-    // has built every row's controls anew, so a click handler can move
-    // focus to it.
-    function domSafeId(key: string): string {
-      return key.replace(/[^a-zA-Z0-9_-]/g, "-");
-    }
-
-    // The details dialog's footer is built by the row's own builders, so the
-    // same ids would be on the page twice. While the footer is being built
-    // idScope is the dialog's prefix, and every id a builder makes or looks
-    // up starts with it; the builders keep the value they were built with,
-    // so a click finds the right one later (#943).
-    const DIALOG_ID_SCOPE = "dlg-";
     let idScope = "";
 
     // The prefix to look a button up by when nothing is being built: the
@@ -3406,23 +2907,6 @@
     }
 
     let actionLockReasonCounter = 0;
-
-    function lockOf(entry: ActionState): LockInfo {
-      return { reason: entry.reason ?? "", code: entry.code };
-    }
-
-    // Retry only for a reason waiting can fix (a 502, an unreachable forge).
-    // A rate limit or a missing permission can't clear by clicking, so it
-    // stays a greyed-out action with its own label (#732). The refusal's code
-    // says which, not its wording (#806).
-    function retryFor(
-      code: string | undefined,
-      retry: (() => void) | undefined,
-    ): (() => void) | undefined {
-      return code === "rate_limited" || code === "permission"
-        ? undefined
-        : retry;
-    }
 
     // An aria-disabled button with a visible, wired-up reason, not a
     // native disabled attribute or a title-only tooltip — native disabled would drop it from the tab
@@ -3492,40 +2976,6 @@
       reason.setAttribute("role", "tooltip");
       wrap.appendChild(reason);
       return wrap;
-    }
-
-    // #516 regressed by #573: that PR dropped the per-row reason-text
-    // dedup on the theory that hiding the reason behind hover/focus meant
-    // "the same clutter can't happen" -- true for the text, but it missed
-    // that Merge/Update-branch/Close all render the *button itself* as
-    // the generic label "Retry" (lockedActionButton's onRetry branch)
-    // whenever they're locked, so two of them sharing one forge-wide
-    // reason are two pixel-identical, always-visible buttons regardless
-    // of whether the reason text under them is deduped. Confirmed live,
-    // screenshot against alrayyes/alrayyes.github.io#17.
-    //
-    // Scoped to buttons whose visible label is literally "Retry" --
-    // Dependabot/Renovate's own locked actions keep their distinct labels
-    // (Rebase/Recreate) and are never touched, since #517's original
-    // design deliberately kept those visible even sharing a reason: they
-    // aren't confusable with each other the way two "Retry"s are.
-    function dedupeRetryButtons(statusCell: HTMLElement) {
-      const seenReasons = new Set<string>();
-      for (const locked of Array.from(
-        statusCell.querySelectorAll<HTMLElement>(".row-action-locked"),
-      )) {
-        const button = locked.querySelector<HTMLButtonElement>(".row-action");
-        if (button?.textContent !== "Retry") continue;
-        const reasonText =
-          locked.querySelector<HTMLElement>(".row-action-reason")
-            ?.textContent ?? "";
-        if (!reasonText) continue;
-        if (seenReasons.has(reasonText)) {
-          locked.remove();
-        } else {
-          seenReasons.add(reasonText);
-        }
-      }
     }
 
     // Clears every "locked for good" entry in a merge/update-branch
@@ -3620,15 +3070,6 @@
       return forgeLockReason(dashboard.forges, forgeName, { budget });
     }
 
-    // A forge whose budget is spent, or that can't be reached, is read-only
-    // (#755, #1199): the controls that need it are not drawn at all, instead
-    // of greyed out on every row. One banner says so once. A lock from a
-    // failed click (a 429 the snapshot hadn't shown yet) still draws, with
-    // its reason.
-    function readOnlyBecauseRateLimited(reason: LockInfo | null): boolean {
-      return !rowClaim({ kind: "action", lock: reason }).actionsOpen;
-    }
-
     // "GitHub API rate limit reached. Actions resume at 14:32 (in 12
     // min)." Built fresh from the latest snapshot, so a 429 from a click
     // reads the same as a budget the snapshot already showed spent (#732).
@@ -3691,8 +3132,8 @@
         showSettled(feedback, fkey, actionRef(item), outcome);
         // Same immediate refresh the success path makes, so the row
         // drops off the open list as soon as the forge shows it.
-        refreshDashboardNow().catch(() => renderPRBoard());
-        renderPRBoard();
+        refreshDashboardNow().catch(() => keepFocusAcross(renderPRBoard));
+        keepFocusAcross(renderPRBoard);
         return;
       }
       if (outcome.kind === "locked") {
@@ -4272,25 +3713,6 @@
     // framing that it's left for a follow-up rather than folded in here.
     const autoMergeState: Record<string, ActionState> = {};
 
-    // A refusal that passes by itself: GitHub rejects arming auto-merge
-    // while a non-required check is still running (#621), and the point of
-    // arming ahead of CI is to try again once it settles.
-    const AUTO_MERGE_RETRYABLE: ReadonlySet<ActionCode> = new Set([
-      "checks_pending",
-    ]);
-
-    // Whether a snapshot has auto-merge on for one pull request: true, false
-    // or null (the forge can't say), and undefined when it isn't listed.
-    function autoMergeOf(
-      data: DashboardSnapshot,
-      key: string,
-    ): boolean | null | undefined {
-      const found = (data.pullRequests || []).find(
-        (p: PullRequestItem) => prKey(p) === key,
-      );
-      return found ? found.autoMergeEnabled : undefined;
-    }
-
     // No confirm step — arming auto-merge doesn't merge anything by
     // itself, the same reasoning doUpdateBranch's own comment gives.
     function doEnableAutoMerge(
@@ -4573,17 +3995,6 @@
       return button;
     }
 
-    function cancelAutoMergeLabel(
-      item: PullRequestItem,
-      requesting: boolean,
-    ): string {
-      return requesting
-        ? "Cancelling auto-merge"
-        : forgeHolds(item)
-          ? scheduledOnCopy(item.forge).cancelLabel
-          : "Cancel auto-merge";
-    }
-
     // The row's auto-merge toggle while it is on (#4971). `words` is the wait
     // of a row with no chip. A "Cancelling" chip stands in during the cancel.
     function rowCancelOffer(
@@ -4615,7 +4026,6 @@
     // Cancel, a click anywhere else, Escape, or 8 seconds alone. The state
     // lives in confirmArm and mergeState/closeState, not in the row's DOM,
     // so a row drawn again comes back still armed.
-    type ConfirmKind = "merge" | "close" | "recreate";
     // Dependabot's Recreate is armed the same way: it discards edits made to
     // the pull request, so it never fires on one click.
     const recreateState: Record<string, ActionState> = {};
@@ -4624,12 +4034,6 @@
       close: closeState,
       recreate: recreateState,
     };
-    const splitArmKey = (armKey: string): [ConfirmKind, string] => {
-      const at = armKey.indexOf(":");
-
-      return [armKey.slice(0, at) as ConfirmKind, armKey.slice(at + 1)];
-    };
-
     function onConfirmDisarmed(armKey: string, reason: DisarmReason) {
       const [kind, key] = splitArmKey(armKey);
       if (
@@ -5100,13 +4504,6 @@
         .then(() => requested);
     }
 
-    function focusWaitChip(key: string) {
-      Array.from(document.querySelectorAll<HTMLElement>("#pr-rows .row"))
-        .find((r) => r.dataset.prKey === key)
-        ?.querySelector<HTMLElement>(".wait-chip:not([hidden])")
-        ?.focus({ preventScroll: true });
-    }
-
     // The row draws no Update branch: its forge is read-only (budget spent,
     // unreachable, starting) and no click has locked the button with a reason
     // of its own. The row and Update all both ask this, so a count never
@@ -5214,18 +4611,6 @@
     // own in-flight/locked state, so one locking can't hide the other
     // still being clickable.
     const dependabotActionState: Record<string, ActionState> = {};
-
-    // What the row line needs to talk about the bot (#707).
-    function botLineInfo(
-      bot: "Dependabot" | "Renovate",
-      acknowledged = false,
-    ): BotRequest {
-      return {
-        bot,
-        trigger: bot === "Renovate" ? "label" : "comment",
-        ...(acknowledged ? { acknowledged } : {}),
-      };
-    }
 
     // Rebase has no confirm step — same reasoning as doUpdateBranch: it only
     // asks Dependabot to redo its own routine, reversible work, not a merge.
@@ -5888,12 +5273,6 @@
       { enabled: boolean | null; seq: number }
     > = {};
 
-    function imposeChoice(au: AutoUpdate, enabled: boolean | null): AutoUpdate {
-      return enabled === null
-        ? { ...au, source: "repo" }
-        : { ...au, enabled, source: "pullRequest" };
-    }
-
     function withAutoUpdateChoices(
       prs: PullRequestItem[],
       startedSeq: number | undefined,
@@ -5934,33 +5313,6 @@
       patch([item]);
       patch(dashboard.pulls);
       prRows.copies().forEach(patch);
-    }
-
-    function postAutoUpdate(
-      item: PullRequestItem,
-      enabled: boolean | null,
-    ): Promise<boolean> {
-      return fetch("/api/v1/pull-requests/auto-update", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-          enabled,
-        } satisfies Loose<"PullRequestAutoUpdateRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            return false;
-          }
-          return res.status === 204;
-        })
-        .catch(() => false);
     }
 
     // Sends the checkbox's change, or null to hand the pull request back to its
@@ -6196,35 +5548,6 @@
       target?.focus({ preventScroll: true });
     }
 
-    // A row inserted above the viewport must not push the reader's place down.
-    // Remember the first row on screen and where it was, and scroll by however
-    // far it moved: nothing, if the browser's own scroll anchoring got there
-    // first.
-    // Candidates in order of preference: the first row on screen, the rows
-    // below it, then the rows above, so a snapshot that removes the anchor
-    // itself still has a surviving row to hold on to.
-    type ScrollAnchor = { key: string; top: number }[] | null;
-    function rowKeyOf(row: HTMLElement): string | undefined {
-      return row.dataset.prKey ?? row.dataset.issueKey;
-    }
-    function captureScrollAnchor(): ScrollAnchor {
-      if (window.scrollY <= 0) return null;
-      const rows = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          "#pr-rows .row, #issue-rows .row",
-        ),
-      ).flatMap((row) => {
-        const key = rowKeyOf(row);
-        const rect = row.getBoundingClientRect();
-        return key ? [{ key, top: rect.top, bottom: rect.bottom }] : [];
-      });
-      const first = rows.findIndex((r) => r.bottom > 0);
-      if (first < 0) return null;
-      return [...rows.slice(first), ...rows.slice(0, first).reverse()].slice(
-        0,
-        60,
-      );
-    }
     function restoreScrollAnchor(anchor: ScrollAnchor) {
       if (!anchor) return;
       const now = new Map<string, HTMLElement>();
@@ -6404,8 +5727,6 @@
     }
 
     function rebaseRequested(item: PullRequestItem): boolean {
-      const waiting = (entry: ActionState | undefined) =>
-        entry?.phase === "queued" || entry?.phase === "rebasing";
       return (
         waiting(
           dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
@@ -6424,63 +5745,6 @@
       return undefined;
     }
 
-    // Where focus goes when a button under it hides: the All pill or, when
-    // the pill group has nothing to offer and is hidden too (#3669), the title
-    // filter. Focus lost inside the open Filters sheet stays in it, on the All
-    // pill or else the close button, since the bar is behind the modal.
-    function focusFilterBar(from: Element | null = null) {
-      // The first All that is drawn: a group left with only All is hidden
-      // whole, and its All cannot take focus (#3734).
-      const visibleAll = (root: string) =>
-        [
-          ...document.querySelectorAll<HTMLElement>(
-            `${root} .quick-pill[data-pill="all"]`,
-          ),
-        ].find((el) => el.getClientRects().length > 0);
-      // On a phone, the Filters button, never the title box (#6127).
-      const phone = document.getElementById("filters-button");
-      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
-        return phone.focus();
-      const target = from?.closest("#filter-sheet")
-        ? (visibleAll("#filter-sheet") ??
-          document.getElementById("filter-sheet-close"))
-        : (visibleAll(".filter-bar .quick-pills") ??
-          document.querySelector<HTMLElement>(
-            '.filter-bar .col-filter[data-col="title"]',
-          ));
-      if (target && target.getClientRects().length > 0) {
-        target.focus();
-        return;
-      }
-      // Nothing above is drawn (a bar with no pills and no title box, #3886):
-      // the first control in the bar that is drawn and enabled. A disabled
-      // select can't take focus, so it is never the answer.
-      if (from?.closest("#filter-sheet")) return;
-      // Over one row the whole bar is hidden, so the row takes the focus.
-      [
-        ...document.querySelectorAll<HTMLElement>(
-          ".filter-bar button, .filter-bar select, .filter-bar input, #pr-rows button",
-        ),
-      ]
-        .find(
-          (el) =>
-            el.getClientRects().length > 0 &&
-            !(el as HTMLButtonElement).disabled,
-        )
-        ?.focus();
-    }
-
-    // After a filter group hides under focus, moves focus to a control that
-    // is still there. `focused` is the element that held it before.
-    function keepFocusInBar(focused: Element | null) {
-      if (
-        focused instanceof HTMLElement &&
-        focused.closest(".quick-pills, .sheet-pills, .am-group, .refs-group") &&
-        focused.getClientRects().length === 0
-      )
-        focusFilterBar(focused);
-    }
-
     // ---- the header's bulk actions ----
     // Each row they ask for goes through its own action, so a failure shows
     // on its row with that row's retry.
@@ -6488,10 +5752,10 @@
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
       key: prKey,
-      say: (kind, line) => {
-        const status = document.getElementById(`${kind}-all-status`);
-        if (status) status.textContent = line;
-      },
+      say: (kind, line) => bulkDialogs?.say(kind, line),
+      // A run's rows raise no toast or announcement unless they fail; the
+      // run's own line reports them (#6190).
+      quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
       rebase: {
@@ -6525,10 +5789,6 @@
     // ---- the Renovate control ----
     // The request and its cancel, as plain values: the row draws its own
     // (RenovateButton.svelte) and the pop-up's footer builds one here.
-    function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
-      return { label, lock: lock.reason };
-    }
-
     // "requested" once the bot has been asked: the wait chip says so, and
     // only the pop-up lists the control, locked.
     function renovateRebaseOffer(
@@ -6718,53 +5978,6 @@
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // While a forge's REST budget is spent its row is read-only (#755), and
-    // the one thing still worth offering is to do the safe, idempotent part
-    // later: Update branch, or a Dependabot or Renovate rebase. The server
-    // keeps the queue, re-reads the pull request at the reset and runs the
-    // action only if it still applies. Merge and Close are never offered
-    // here: running them unattended is the case to avoid.
-    const QUEUE_LABELS: Record<QueuedActionItem["action"], string> = {
-      update_branch: "Update branch",
-      dependabot_rebase: "Dependabot rebase",
-      renovate_rebase: "Renovate rebase",
-    };
-    const QUEUE_VERBS: Record<QueuedActionItem["action"], string> = {
-      update_branch: "update",
-      dependabot_rebase: "rebase",
-      renovate_rebase: "rebase",
-    };
-
-    // What can be queued on this row, if anything: an action the server
-    // lists as usable, and a pull request that is behind.
-    function queueableAction(
-      item: PullRequestItem,
-    ): QueuedActionItem["action"] | null {
-      if (!item.behind) return null;
-      for (const action of [
-        "update_branch",
-        "dependabot_rebase",
-        "renovate_rebase",
-      ] as const) {
-        const offered = findAction(item, action);
-        if (offered && !offered.blocked) return action;
-      }
-      return null;
-    }
-
-    function queuedText(q: QueuedActionItem): string {
-      switch (q.status) {
-        case "queued":
-          return `${QUEUE_LABELS[q.action]} queued for ${formatTime(q.runAt)}`;
-        case "done":
-          return `${QUEUE_LABELS[q.action]} done`;
-        case "skipped":
-          return `${QUEUE_LABELS[q.action]} skipped: ${q.message ?? "it no longer applied"}`;
-        default:
-          return `${QUEUE_LABELS[q.action]} failed: ${q.message ?? "the forge refused it"}`;
-      }
-    }
-
     // The waiting chip for an action queued for the reset, with Cancel
     // inside it (#1229), except on an armed pull request, whose one action is
     // Cancel auto-merge (#4971). The offer to queue is queueActionCell's.
@@ -6805,14 +6018,6 @@
       );
       cancel.addEventListener("click", () => cancelQueued(queued));
       return cancel;
-    }
-
-    function resetsInText(runAt: string): string {
-      const minutes = Math.max(
-        0,
-        Math.ceil((Date.parse(runAt) - Date.now()) / 60_000),
-      );
-      return minutes === 0 ? "Resetting now" : `Resets in ${minutes}m`;
     }
 
     // The offer to queue what can be done at the reset; null where there is
@@ -7110,32 +6315,6 @@
       ]);
     }
 
-    // The one request behind every "Rerun failed checks" button: the pipeline
-    // dialog's and the details dialog's footer. The forge queues the jobs.
-    function postRerunChecks(item: PullRequestItem): Promise<void> {
-      return fetch("/api/v1/pull-requests/rerun-checks", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      }).then((res) => {
-        if (res.status === 401) {
-          goToSignIn();
-          throw new Error("session expired");
-        }
-        if (res.status === 204) return;
-        return readActionFailure(res).then((err) => {
-          throw err;
-        });
-      });
-    }
-
     // "Rerun failed checks" (#698), shown only where the server lists
     // rerun_checks for this pull request and something actually failed. The
     // forge queues the jobs; the next refresh carries their result.
@@ -7299,10 +6478,6 @@
           }
         },
       });
-    }
-
-    function modalDialogOpen(): boolean {
-      return document.querySelector("dialog[open]") !== null;
     }
 
     // ---- shared filter state ----
@@ -7595,21 +6770,6 @@
       return cleared;
     }
 
-    // The same control can sit in the bar or in the Filters sheet (#828), so
-    // every match gets the choices. True if the pick was stale in any of them.
-    function populateEvery(
-      selector: string,
-      choices: Filters.Choice[],
-      previous: string,
-    ): boolean {
-      let stale = false;
-      for (const select of document.querySelectorAll<HTMLSelectElement>(
-        selector,
-      ))
-        if (Filters.populateChoices(select, choices, previous)) stale = true;
-      return stale;
-    }
-
     // Restores the shared bar's controls to match the filters just
     // loaded from the cookie. Only meaningful once real items exist:
     // repo/author/label are dynamic <select>s populated from what's on
@@ -7617,11 +6777,6 @@
     // later refresh must never repeat it, or it would stomp the title
     // filter back to its lowercase canonical form over whatever case
     // the user is mid-typing.
-    // The shared controls, wherever they currently are: in the bar, or in
-    // the Filters sheet while it's open (#828).
-    const FILTER_CONTROLS =
-      ".filter-bar .col-filter, #filter-sheet .col-filter";
-
     function syncSharedControlsToState() {
       syncQuickPills();
       syncAutoMerge();
@@ -7701,27 +6856,6 @@
     }
 
     // ---- board state + render ----
-    // Each board (pull requests, issues) owns its own items, pagination,
-    // and — for the one field with no equivalent on the other entity
-    // type — its own extraState (the quick pill and Auto-merge for pull requests,
-    // hideDependencyDashboard for issues). Everything else it filters
-    // and groups by comes from the shared state above.
-    type Board = {
-      setItems: (
-        items: (PullRequestItem | IssueItem)[],
-        keepPage?: boolean,
-      ) => void;
-      // Swaps the list without rendering: a user-driven change applies the
-      // pending snapshot, then renders once itself (#710).
-      replaceItems: (items: (PullRequestItem | IssueItem)[]) => void;
-      render: () => void;
-      resetPage: () => void;
-      // Show row (#723): the item with this key, if the board holds it, and
-      // a move to the page it sits on under the current filters.
-      find: (key: string) => (PullRequestItem | IssueItem) | undefined;
-      showPageOf: (key: string) => number | null;
-    };
-
     function createBoard(
       containerId: string,
       emptyId: string,
@@ -8314,12 +7448,6 @@
       sync();
       return sync;
     }
-    // The chip's clear: press the segment's Any.
-    function clearSegment(groupClass: string, attr: string) {
-      document
-        .querySelector<HTMLButtonElement>(`.${groupClass} [data-${attr}="any"]`)
-        ?.click();
-    }
     // On and Off filter on what the forge says; the choice is the pull request
     // board's own (sharedState.pr), so it combines with a quick pill.
     const syncAutoMerge = wireSegment(
@@ -8531,27 +7659,6 @@
       parent: HTMLElement;
       before: Node | null;
     } | null = null;
-
-    function selectText(col: string, value: string): string {
-      const select = document.querySelector<HTMLSelectElement>(
-        `.col-filter[data-col="${col}"]`,
-      );
-      const option = Array.from(select?.options ?? []).find(
-        (o) => o.value.toLowerCase() === value,
-      );
-      return option?.textContent?.trim() || value;
-    }
-
-    // Set a shared select back to "all" the way a person would, so the
-    // control's own handler applies it and saves it.
-    function clearSelect(col: string) {
-      const select = document.querySelector<HTMLSelectElement>(
-        `.col-filter[data-col="${col}"]`,
-      );
-      if (!select) return;
-      select.value = "";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
 
     function filterChips(): FilterChip[] {
       return activeFilterChips({
@@ -8928,12 +8035,6 @@
     // next poll that sits in an aria-hidden span (feedback-ui.ts) so a
     // screen reader isn't read a new number every second.
 
-    // The pending button's label while a bot has the request: it names
-    // what was asked for (#792).
-    function queuedBotLabel(rebase: boolean): string {
-      return rebase ? "Rebase requested" : "Recreate requested";
-    }
-
     // A bot request that is already made. The row draws nothing: its wait chip
     // is the one place that says so, and a disabled button would be a dead tab
     // stop. The pop-up's footer lists it locked, with the reason printed.
@@ -8968,24 +8069,6 @@
       if (!queued) return;
       queued.posted = true;
       queued.seq = feed.seq;
-    }
-
-    // What a snapshot says about one request: the server's record and the
-    // key its row state is stored under.
-    type SyncedRequest = {
-      key: string;
-      request: ServerBotRequest | ServerUpdateRequest;
-    };
-
-    function botRequestOf(
-      bot: ServerBotRequest["bot"],
-      keyOf: (pk: string, request: ServerBotRequest) => string,
-    ) {
-      return (pr: PullRequestItem): SyncedRequest | undefined => {
-        const request = pr.botRequest;
-        if (!request || request.bot !== bot) return undefined;
-        return { key: keyOf(prKey(pr), request), request };
-      };
     }
 
     // The kinds of request the server tracks and the page draws: the two
@@ -9270,10 +8353,6 @@
     });
 
     // ---- main fetch/render loop ----
-    // Each pull request this app auto-merged is announced once, matched on
-    // forge, repository, number and merge time. The server lists them for
-    // ten minutes, so a reload inside that window must not say it again.
-    const AUTO_MERGED_SEEN_KEY = "forge-dashboard.auto-merged-seen";
     const autoMergedSeen = new Set<string>(
       (() => {
         try {

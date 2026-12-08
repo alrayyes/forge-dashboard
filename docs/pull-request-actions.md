@@ -1902,6 +1902,11 @@ skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
+That line shows on the page until the next run, for `Rebase all` and `Rerun
+failed checks` too. A row that worked raises no toast of its own; one that failed
+does. When the button goes at the end of a run, focus moves to the line. A merge
+the forge had already made leaves focus on the row's title.
+
 Escape, or `Cancel`, before `Update` updates nothing.
 
 The button shows only while a listed pull request can be updated. When none can,
