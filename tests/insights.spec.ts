@@ -426,7 +426,8 @@ test.describe('insights page', () => {
       );
       await expect(graphqlBudget).toContainText('4,321');
       await expect(graphqlBudget).not.toContainText('Last poll cost');
-      await expect(graphqlBudget).not.toContainText('0 points');
+      // "5,000 points left" is right and ends in "0 points".
+      await expect(graphqlBudget).not.toContainText(/\b0 points/);
     });
 
     test("says a budget isn't reported, rather than showing a broken or zero-looking bar", async ({
@@ -448,39 +449,6 @@ test.describe('insights page', () => {
       await expect(graphqlBudget).toHaveCount(0);
       await expect(restBudget).toHaveCount(0);
       await expect(row.locator('.rate-limit-bar')).toHaveCount(0);
-    });
-
-    test('shows a live countdown to when the budget resets', async ({
-      page,
-    }) => {
-      const resetsAt = new Date(Date.now() + 41 * 60 * 1000).toISOString();
-      await mockDashboard(page, {
-        forges: [
-          forgeHealth('github', {
-            repoCount: 3,
-            restBudget: { limit: 5000, remaining: 4922, resetsAt },
-          }),
-        ],
-      });
-
-      await page.goto('/insights.html');
-
-      const reset = page.locator(
-        '[data-forge="github"] [data-rate-limit-kind="REST"] .rate-limit-reset',
-      );
-      await expect(reset).toContainText(/resets in \d+m \d+s/);
-
-      function totalSeconds(text: string) {
-        const match = text.match(/resets in (\d+)m (\d+)s/);
-        expect(match).not.toBeNull();
-        return Number(match?.[1]) * 60 + Number(match?.[2]);
-      }
-
-      const firstSeconds = totalSeconds((await reset.textContent()) ?? '');
-      await expect(async () => {
-        const seconds = totalSeconds((await reset.textContent()) ?? '');
-        expect(seconds).toBeLessThan(firstSeconds);
-      }).toPass({ timeout: 3000 });
     });
 
     test('an exhausted budget is called out as exceeded, styled distinctly from a merely low one', async ({

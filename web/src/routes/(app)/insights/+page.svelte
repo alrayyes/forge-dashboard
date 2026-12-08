@@ -31,6 +31,8 @@
   } from "#lib/insights.js";
   import {
     budgetLabel,
+    budgetLeftText,
+    budgetResetText,
     budgetNamed,
     pollCostText,
     type RateLimitBudget,
@@ -84,11 +86,8 @@
     exceeded: "rl-critical",
   } as const;
 
-  // Ticks once a second so "resets in Xm Ys" counts down live rather
-  // than showing a fixed clock time a reader has to do their own
-  // subtraction against — the same live-countdown pattern rate-limit
-  // UIs are generally built around (a 429 dialog's own MM:SS retry
-  // timer), not specific to this app.
+  // Ticks so a gauge turns to "resets within a minute", and past exceeded,
+  // without a new snapshot.
   let now = $state(Date.now());
   onMount(() => {
     const timer = setInterval(() => {
@@ -96,17 +95,6 @@
     }, 1000);
     return () => clearInterval(timer);
   });
-
-  function countdownLabel(resetsAt: string): string {
-    const msLeft = new Date(resetsAt).getTime() - now;
-    if (msLeft <= 0) return "resets any moment";
-    const totalSeconds = Math.floor(msLeft / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return minutes > 0
-      ? `resets in ${minutes}m ${seconds}s`
-      : `resets in ${seconds}s`;
-  }
 
   let lastSnapshot = $state<{
     pullRequests: FilterableItem[];
@@ -811,10 +799,7 @@
   <div class="card">
     <h2>Filters</h2>
     <p class="hint">
-      Scope every chart below — shared with the main dashboard's own filters, so
-      a choice made either place carries over. Created, updated, CI status, and
-      grouping aren't here: each of the first three already has its own chart
-      below, and grouping has no equivalent for a chart.
+      Scopes every chart below. Shared with the list pages' filters.
     </p>
 
     <div
@@ -1167,7 +1152,7 @@
   <div class="card">
     <h2>API rate limits</h2>
     <p class="hint">
-      How much of each forge's request budget is left before a refresh starts
+      How much of each forge's API budget is left before a refresh starts
       failing. Not every forge reports one — Forgejo doesn't by default.
     </p>
 
@@ -1190,9 +1175,7 @@
         >
           <div class="rate-limit-head">
             <span class="rate-limit-forge">{kind}</span>
-            <span class="rate-limit-count">
-              {rl.remaining.toLocaleString()} / {rl.limit.toLocaleString()} requests
-            </span>
+            <span class="rate-limit-count">{budgetLeftText(rl)}</span>
           </div>
           <div class="rate-limit-bar">
             <div
@@ -1201,8 +1184,9 @@
             ></div>
           </div>
           <p class="rate-limit-reset">
-            {exhausted ? "Rate limit exceeded — " : ""}{countdownLabel(
+            {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
               rl.resetsAt,
+              now,
             )}
           </p>
           {#if pollCostText(rl)}
