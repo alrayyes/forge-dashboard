@@ -151,6 +151,9 @@ type Client struct {
 	// after GitHub's own 5xx; zero means the default.
 	retryWait time.Duration
 
+	// heavy remembers which repository reads GitHub would not run (#6364).
+	heavy heavyRepos
+
 	// requiredChecks backs the "required check hasn't reported yet" rule
 	// (#1311).
 	requiredChecks requiredChecks
@@ -2862,99 +2865,6 @@ func (c *Client) fetchRepoBatches(ctx context.Context, candidates []*ghsdk.Repos
 	return repos, rateLimit, inRequest(dashboard.FailedRequestQuerying, err)
 }
 
-func (c *Client) fetchRepoBatchesUntagged(ctx context.Context, candidates []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
-	var repos []graphqlRepo
-	var rateLimit *dashboard.RateLimit
-	for start := 0; start < len(candidates); start += appRepoBatchSize {
-		batch := candidates[start:min(start+appRepoBatchSize, len(candidates))]
-		batchRepos, batchRate, err := c.readRepoBatch(ctx, batch, since)
-		rateLimit = cmp.Or(batchRate, rateLimit)
-		if err != nil {
-			return nil, rateLimit, err
-		}
-		repos = append(repos, batchRepos...)
-	}
-
-	return repos, rateLimit, nil
-}
-
-// readRepoBatch reads one batch. One GitHub refuses as too heavy is read again
-// as two halves, down to a single repo; a repo refused even then comes back
-// marked, with nothing but its identity (#6364). A refused reply can carry
-// partial data, which is not used.
-func (c *Client) readRepoBatch(ctx context.Context, batch []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
-	query, vars := buildAppRepoQuery(batch)
-	vars["since"] = sinceVariable(since)
-
-	var raw json.RawMessage
-	err := c.graphqlDo(ctx, query, vars, &raw)
-	if apiErr, ok := errors.AsType[*apiError](err); ok && apiErr.tooHeavy {
-		if len(batch) == 1 {
-			slog.Warn("github refused one repository's query as too heavy", "repo", batch[0].GetOwner().GetLogin()+"/"+batch[0].GetName(), "error", err)
-
-			return []graphqlRepo{refusedRepo(batch[0], err)}, nil, nil
-		}
-		slog.Warn("github refused a repository batch as too heavy, reading it in halves", "repositories", len(batch))
-
-		return c.readRepoHalves(ctx, batch, since)
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-
-	repos, rateLimit, err := decodeAppRepoBatch(raw, batch)
-	if err != nil {
-		return nil, rateLimit, err
-	}
-	if rateLimit != nil {
-		slog.Info("github graphql rate limit", "cost", rateLimit.Cost, "remaining", rateLimit.Remaining, "limit", rateLimit.Limit)
-	}
-
-	return repos, rateLimit, nil
-}
-
-func (c *Client) readRepoHalves(ctx context.Context, batch []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
-	middle := len(batch) / 2
-	first, firstRate, err := c.readRepoBatch(ctx, batch[:middle], since)
-	if err != nil {
-		return nil, firstRate, err
-	}
-	second, secondRate, err := c.readRepoBatch(ctx, batch[middle:], since)
-	if err != nil {
-		return nil, cmp.Or(secondRate, firstRate), err
-	}
-
-	return append(first, second...), cmp.Or(secondRate, firstRate), nil
-}
-
-// refusedRepo stands for a repo whose own query GitHub refused: it stays
-// tracked, and its rows are the ones from the last read of it.
-func refusedRepo(r *ghsdk.Repository, err error) graphqlRepo {
-	repo := graphqlRepo{Name: r.GetName(), URL: r.GetHTMLURL(), Visibility: r.GetVisibility(), ViewerPermission: "WRITE", refused: err}
-	repo.Owner.Login = r.GetOwner().GetLogin()
-
-	return repo
-}
-
-// withoutRefused splits the repos that were read from those refused, and
-// returns the first refusal.
-func withoutRefused(repos []graphqlRepo) (read []graphqlRepo, refused []string, refusal error) {
-	read = make([]graphqlRepo, 0, len(repos))
-	for _, r := range repos {
-		if r.refused == nil {
-			read = append(read, r)
-
-			continue
-		}
-		refused = append(refused, r.Owner.Login+"/"+r.Name)
-		if refusal == nil {
-			refusal = r.refused
-		}
-	}
-
-	return read, refused, refusal
-}
-
 type graphqlRequestBody struct {
 	Query     string         `json:"query"`
 	Variables map[string]any `json:"variables,omitempty"`
@@ -3114,11 +3024,17 @@ func transientFailure(err error) bool {
 // partial names the aliases whose errors are reported in the returned set
 // rather than failing the call; nil makes every error fail it.
 func (c *Client) graphqlExec(ctx context.Context, query string, variables map[string]any, partial map[string]struct{}, out any) (map[string]struct{}, error) {
+	return c.graphqlRetrying(ctx, query, variables, partial, out, transientFailure)
+}
+
+// graphqlRetrying is graphqlExec with retry saying which failures are worth
+// sending the request again for.
+func (c *Client) graphqlRetrying(ctx context.Context, query string, variables map[string]any, partial map[string]struct{}, out any, retry func(error) bool) (map[string]struct{}, error) {
 	delay := graphqlRetryDelay
 
 	for attempt := 1; ; attempt++ {
 		failed, err := c.graphqlSend(ctx, query, variables, partial, out)
-		if err == nil || attempt == graphqlAttempts || !transientFailure(err) {
+		if err == nil || attempt == graphqlAttempts || !retry(err) {
 			return failed, err
 		}
 
