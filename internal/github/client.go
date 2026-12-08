@@ -451,7 +451,7 @@ func (c *Client) SetCommentToken(token string) {
 	if token == "" {
 		return
 	}
-	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second}).WithAuthToken(token)
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(http.DefaultTransport)}).WithAuthToken(token)
 	if u, err := url.Parse(c.baseURL + "/"); err == nil {
 		restClient.BaseURL = u
 	}
@@ -462,7 +462,7 @@ func (c *Client) SetCommentToken(token string) {
 // user, whose current token bearer yields. A comment token wins over it, and
 // every other comment still uses this Client's own credential.
 func (c *Client) SetCommandBearer(bearer func() (string, error)) {
-	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: bearerTransport{base: http.DefaultTransport, bearer: bearer}})
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(bearerTransport{base: http.DefaultTransport, bearer: bearer})})
 	if u, err := url.Parse(c.baseURL + "/"); err == nil {
 		restClient.BaseURL = u
 	}
@@ -989,6 +989,7 @@ func (c *Client) readPullRequest(ctx context.Context, owner, name string, number
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	pr, resp, err := c.restClient.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Warn("reading the pull request before a merge failed", "repo", owner+"/"+name, "number", number, "error", err)
 
 		return nil
@@ -1013,6 +1014,7 @@ func (c *Client) branchUseSkip(ctx context.Context, owner, name, branch string) 
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
 		found, resp, err := c.restClient.PullRequests.List(ctx, owner, name, &filter)
 		if err != nil {
+			warnUnreadable(ctx, path, resp, err)
 			slog.Warn("listing the pull requests that use the branch failed", "repo", owner+"/"+name, "branch", branch, "error", err)
 
 			return &dashboard.BranchDeletion{Outcome: dashboard.BranchDeleteFailed}
@@ -1140,6 +1142,7 @@ func (c *Client) changesWorkflowFiles(ctx context.Context, owner, name string, n
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	files, resp, err := c.restClient.PullRequests.ListFiles(ctx, owner, name, number, &ghsdk.ListOptions{PerPage: 100})
 	if err != nil {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Warn("listing changed files after a refusal failed", "repo", owner+"/"+name, "number", number, "error", err)
 
 		return false

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"golang.org/x/oauth2"
 )
@@ -380,7 +380,7 @@ func (g *GitHub) readAccount(ctx context.Context, accessToken string) (string, e
 	var body struct {
 		Login string `json:"login"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAccountBody)).Decode(&body); err != nil || body.Login == "" {
+	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
 		return "", fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 

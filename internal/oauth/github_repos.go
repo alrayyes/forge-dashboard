@@ -2,11 +2,11 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // maxRepoPages bounds the walk through one installation's repositories: 100
@@ -81,7 +81,7 @@ func (g *GitHub) installationReposPage(ctx context.Context, token string, id int
 			FullName string `json:"full_name"`
 		} `json:"repositories"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRepoBody)).Decode(&body); err != nil {
+	if err := decode(ctx, dashboard.ForgeGitHub, fmt.Sprintf("/user/installations/%d/repositories", id), resp, maxRepoBody, &body); err != nil {
 		return nil, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 

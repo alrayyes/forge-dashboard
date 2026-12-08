@@ -2,13 +2,13 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // ErrNotForgejo means nothing at the address answered like a Forgejo.
@@ -48,7 +48,7 @@ func CheckForgejoInstance(ctx context.Context, instance string) (string, error) 
 	}
 
 	if resp.StatusCode != http.StatusOK ||
-		json.NewDecoder(io.LimitReader(resp.Body, maxVersionBody)).Decode(&body) != nil ||
+		decode(ctx, dashboard.ForgeForgejo, "/api/v1/version", resp, maxVersionBody, &body) != nil ||
 		body.Version == "" {
 		return "", fmt.Errorf("%w: unexpected answer", ErrNotForgejo)
 	}
