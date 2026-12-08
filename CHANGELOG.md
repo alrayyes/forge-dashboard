@@ -1,5 +1,31 @@
 # Changelog
 
+## [14.32.0](https://github.com/alrayyes/forge-dashboard/compare/v14.31.0...v14.32.0) (2026-12-08)
+
+
+### Features
+
+* **api:** count pull requests by kind and send main branch rows as mainBranches ([#6410](https://github.com/alrayyes/forge-dashboard/issues/6410)) ([2409dc4](https://github.com/alrayyes/forge-dashboard/commit/2409dc443837cacbd9f71f63ea2a10b7796e4e84)), closes [#5256](https://github.com/alrayyes/forge-dashboard/issues/5256)
+* mark a main branch as rechecking when a trusted check reaches its tip ([#6426](https://github.com/alrayyes/forge-dashboard/issues/6426)) ([ccc23c4](https://github.com/alrayyes/forge-dashboard/commit/ccc23c47712e1e8d7cb9b25ae8a2e1f664158a08))
+* **webhooks:** compare an archived delivery with the next read ([#6424](https://github.com/alrayyes/forge-dashboard/issues/6424)) ([be860af](https://github.com/alrayyes/forge-dashboard/commit/be860afaac1a1ece2a1a3d472804e55023f5f808)), closes [#5997](https://github.com/alrayyes/forge-dashboard/issues/5997)
+* **web:** show the rechecking mark on main branch rows ([#6454](https://github.com/alrayyes/forge-dashboard/issues/6454)) ([9bfca84](https://github.com/alrayyes/forge-dashboard/commit/9bfca841eff709c174ed4820b09bc915c12576e2))
+
+
+### Bug Fixes
+
+* **api:** publish auto-merge changes at once ([#6450](https://github.com/alrayyes/forge-dashboard/issues/6450)) ([8ee4492](https://github.com/alrayyes/forge-dashboard/commit/8ee4492209b46b16e5ad688f0ddd1ff24290b740)), closes [#6437](https://github.com/alrayyes/forge-dashboard/issues/6437)
+* **api:** send hide, ignore and auto-update changes on the stream ([#6447](https://github.com/alrayyes/forge-dashboard/issues/6447)) ([db12987](https://github.com/alrayyes/forge-dashboard/commit/db129877000160c494d5159ac20fe60727122e9e)), closes [#6440](https://github.com/alrayyes/forge-dashboard/issues/6440)
+* log the remaining replies that could not be read ([#6423](https://github.com/alrayyes/forge-dashboard/issues/6423)) ([86980c6](https://github.com/alrayyes/forge-dashboard/commit/86980c620fdbe87f17b35b5107d0abc70dab2934)), closes [#6225](https://github.com/alrayyes/forge-dashboard/issues/6225)
+* **web:** box a running-low budget as a warning ([#6427](https://github.com/alrayyes/forge-dashboard/issues/6427)) ([f6400a7](https://github.com/alrayyes/forge-dashboard/commit/f6400a7c456efa4a04c1a91cae626f27fa4ca6b0))
+* **web:** give the login page a main landmark ([#6421](https://github.com/alrayyes/forge-dashboard/issues/6421)) ([9db7b83](https://github.com/alrayyes/forge-dashboard/commit/9db7b8333d835faf649ae6872af990f3dcffcd24))
+* **web:** keep keyboard focus on the login page after an error or mode switch ([#6419](https://github.com/alrayyes/forge-dashboard/issues/6419)) ([9f4670d](https://github.com/alrayyes/forge-dashboard/commit/9f4670db4b9a2eb8ebaa8793fdfdd55ea909bd07))
+* **web:** keep the Auto-merge toggle left of the row's action button ([#6443](https://github.com/alrayyes/forge-dashboard/issues/6443)) ([902afb0](https://github.com/alrayyes/forge-dashboard/commit/902afb050954895865b11425953d2f0aaeff607c))
+* **web:** keep the open pull request dialog header current ([#6451](https://github.com/alrayyes/forge-dashboard/issues/6451)) ([c9cdae9](https://github.com/alrayyes/forge-dashboard/commit/c9cdae9987f14093bb58d25751d6e9fc5e1aa041))
+* **web:** show a locked button's whole reason ([#6425](https://github.com/alrayyes/forge-dashboard/issues/6425)) ([631fedc](https://github.com/alrayyes/forge-dashboard/commit/631fedc22c56f4b78010b94325723245d9c885be))
+* **web:** show an accepted auto-merge change without waiting for the re-read ([#6436](https://github.com/alrayyes/forge-dashboard/issues/6436)) ([d43818d](https://github.com/alrayyes/forge-dashboard/commit/d43818d71402c00aa0b90b1ccb0522d7e3793b59))
+* **web:** stop an accepted update or rebase holding the other rows ([#6438](https://github.com/alrayyes/forge-dashboard/issues/6438)) ([0032171](https://github.com/alrayyes/forge-dashboard/commit/003217196bebe6739e26b2adfeb80a7dae471ed1))
+* **web:** stop the login page scrolling when everything fits ([#6415](https://github.com/alrayyes/forge-dashboard/issues/6415)) ([2c3986f](https://github.com/alrayyes/forge-dashboard/commit/2c3986f3770865e2878edda474f9dd532026c1d3))
+
 ## [14.31.0](https://github.com/alrayyes/forge-dashboard/compare/v14.30.0...v14.31.0) (2026-12-08)
 
 
