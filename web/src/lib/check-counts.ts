@@ -11,13 +11,20 @@ import type { Schema } from './data/api.js';
 // none.
 type Counts = Schema<'CheckCounts'>;
 export type CheckCounts = Omit<Counts, 'skipped' | 'unknown'> &
-  Partial<Pick<Counts, 'skipped' | 'unknown'>>;
+  Partial<Pick<Counts, 'skipped' | 'unknown'>> & {
+    // Not on the wire: the part of waiting that nothing has reported, set by
+    // the page's fold when the rest of waiting is called queued.
+    unreported?: number;
+  };
 
 // A branch's tally: every job lands in exactly one count, so they add up. A
 // branch has no failed run to leave jobs behind, so it never counts
 // not-started ones. `queued` is inside `waiting`, so it is no count of its own
 // and the folds don't work it out yet (#6293).
-export type BranchCounts = Required<Omit<CheckCounts, 'notStarted' | 'queued'>>;
+export type BranchCounts = Required<
+  Omit<CheckCounts, 'notStarted' | 'queued' | 'unreported'>
+> &
+  Pick<CheckCounts, 'unreported'>;
 
 export type CheckKind = Exclude<keyof CheckCounts, 'queued'>;
 
@@ -28,6 +35,7 @@ export const CHECK_KINDS: readonly CheckKind[] = [
   'skipped',
   'running',
   'waiting',
+  'unreported',
   'notStarted',
   'failed',
   'unknown',
@@ -64,13 +72,18 @@ export function checkSegments(counts: CheckCounts | undefined): CheckSegment[] {
     ? Math.max(0, Math.min(raw, counts.passed))
     : 0;
 
+  // Unreported is part of waiting, drawn apart from it the same way.
+  const unreported = counts.unreported ?? 0;
+
   return CHECK_KINDS.flatMap((kind) => {
     const n =
       kind === 'skipped'
         ? skipped
         : kind === 'passed'
           ? counts.passed - skipped
-          : counts[kind];
+          : kind === 'waiting'
+            ? counts.waiting - unreported
+            : counts[kind];
 
     return n !== undefined && Number.isInteger(n) && n > 0 ? [{ kind, n }] : [];
   });

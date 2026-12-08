@@ -60,6 +60,10 @@ fragment pullRequestThread on PullRequest {
   title
   url
   author { login avatarUrl }
+  reviewThreads(first: 100) {
+    totalCount
+    nodes { comments { totalCount } }
+  }
   body
   lastEditedAt
   reactionGroups { content users(first: 10) { totalCount nodes { login } } }
@@ -105,6 +109,8 @@ type issueDetailsResponse struct {
 			URL      string                `json:"url"`
 			Author   *graphqlDetailsAuthor `json:"author"`
 			graphqlDetailsThread
+			// Selected on a pull request only.
+			ReviewThreads graphqlReviewThreads `json:"reviewThreads"`
 			TimelineItems struct {
 				Nodes []crossReferenceNode `json:"nodes"`
 			} `json:"timelineItems"`
@@ -144,6 +150,7 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 	if item.Typename == "PullRequest" {
 		details.Kind = dashboard.ItemKindPullRequest
 		details.PullRequest = &dashboard.IssuePullRequest{Title: item.Title, State: pullRequestStateOf(item.State)}
+		details.PullRequest.ReviewCommentCount, details.PullRequest.ReviewCommentsTruncated = item.ReviewThreads.count()
 		if item.Author != nil {
 			details.PullRequest.Author = &dashboard.Person{Login: item.Author.Login, AvatarURL: item.Author.AvatarURL}
 		}

@@ -69,6 +69,7 @@
   import {
     ago,
     applyFilter,
+    branchTimes,
     isStale,
     mainBranchClaim,
     sortMainBranches,
@@ -556,18 +557,18 @@
       : "No run was found for this branch.";
   }
   // The branch's one dated line, worded like a row's Activity cell: the word,
-  // the age in a <time>, and a tip with the exact times. A running branch is
-  // dated by its commit, a finished one by when the run finished. Null where
-  // there is no time to show.
+  // the age in a <time>, and a tip with the exact times. A branch with checks
+  // still going is dated by its commit, a finished one by when the run
+  // finished. Null where there is no time to show.
   function whenLine(b: MainBranch) {
-    const committed = b.commit?.committedAt ?? null;
+    const { unfinished, committed, finished } = branchTimes(b);
     const exact = (label: string, iso: string | null) =>
       iso ? [`${label} ${formatTime(iso)}`] : [];
     const tip = [
       ...exact("Committed", committed),
-      ...exact("Finished", b.status === "running" ? null : b.finishedAt),
+      ...exact("Finished", finished),
     ].join("\n");
-    if (b.status === "running") {
+    if (unfinished) {
       const since = ago(committed);
       return since && committed
         ? {
@@ -580,11 +581,11 @@
         : null;
     }
     const took = duration(b.durationSeconds);
-    return b.finishedAt && ago(b.finishedAt)
+    return finished && ago(finished)
       ? {
           word: "finished",
-          iso: b.finishedAt,
-          age: ago(b.finishedAt),
+          iso: finished,
+          age: ago(finished),
           tip,
           after: took ? ` (ran ${took})` : "",
         }
@@ -1258,6 +1259,7 @@
                     // the name, as on the pull request rows.
                     awaiting: pill.status === "awaiting_approval",
                     counts: pill.counts,
+                    reportsQueued: b.reportsQueued,
                     segmented: SEGMENTED_STATUSES.has(pill.status),
                   })}
                   <!-- The pull request pages' own pill: a native button that
@@ -1425,7 +1427,7 @@
                   <p class="mb-when">
                     {#if line}<ActivityDate
                         {...line}
-                      />{:else if b.status === "running"}Running{/if}
+                      />{:else if branchTimes(b).unfinished}Running{/if}
                   </p>
                 {/if}
               </div>

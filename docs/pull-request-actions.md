@@ -567,9 +567,10 @@ or the forge being unreachable, locks it too. Merge asks for confirmation first:
 the button turns into Confirm and Cancel, and the step ends on Cancel, a click
 anywhere else (which still does what it would have done), Escape, or after 8
 seconds, shown by a thin line that runs down and waits while the pointer or
-keyboard focus is in the pair. A line under the buttons reminds you that Escape
-or a click elsewhere cancels. Only one Merge or Close is armed at a time, and
-double-clicking Merge arms it without confirming. If the forge still refuses,
+keyboard focus is in the pair. A screen reader hears `Merge confirmation
+cancelled` when the time runs out. A line under the buttons reminds you that
+Escape or a click elsewhere cancels. Only one Merge or Close is armed at a time,
+and double-clicking Merge arms it without confirming. If the forge still refuses,
 the server re-reads the pull request and answers with a code and a short reason.
 A toast shows it, and the row's own line appears once you dismiss the toast. The
 reasons are: already merged or closed (the row switches to "Merged", a purple
@@ -653,7 +654,9 @@ Forgejo treats it as done and answers success, so the dashboard shows no
 "already closed" message: the pull request is closed, which is what was asked.
 Closing one that is already merged is refused, and the row says "Merged". Merge
 is refused on both, and the server classifies it as `already_merged` or
-`already_closed` from the re-read.
+`already_closed` from the re-read. The
+`already_merged` answer also carries `mergedBy` and `mergedAt` when the forge
+reports them. The board doesn't show them yet.
 
 A locked action offers Retry only when waiting might fix it, such as a 502. When
 a forge's API budget is spent, the forge goes read-only: the controls that need
@@ -965,8 +968,9 @@ time, the newest on top, with the `owner/repo#N`, a one-line message, "Show row"
 that filter, if the row is on another page it moves there, and if the pull
 request is merged or closed it says so) and a dismiss button. Success toasts go
 after about six seconds and wait while you hover or focus them. Error toasts
-stay until you dismiss them. With a finger or a pen, swipe a toast sideways,
-more than about a third of its width, to close it. A shorter swipe springs back,
+stay until you dismiss them. One action has one toast: when its state moves on,
+the words in it change. With a finger or a pen, swipe a toast sideways, more
+than about a third of its width, to close it. A shorter swipe springs back,
 and a finger held on a toast pauses its timer. The dismiss button still works,
 and a mouse doesn't drag. A reload keeps a row's failure line for as long as the
 tab stays open, up to 40 entries (they live in the tab's `sessionStorage`; with
@@ -1892,21 +1896,23 @@ reason. One switched off for itself, or one a draft or release-please pull
 request keeps out of the automatic update, still counts.
 
 Pressing it opens a confirm dialog with a tick box for each pull request, all
-ticked. Clear a box to leave that one out. `Update` then updates the ticked ones
-one after another, through the same request the row's `Update branch` sends. The
-dialog closes as soon as you press `Update`, and focus returns to the button.
-The button reads `Updating 2 of 4` as it goes. No request waits on a board
-refresh. The board refreshes once, when the last one has been sent. An update
-the forge refuses shows its reason on its own row and the others carry on. A
-screen reader hears `Update requested for 4.` when the run ends, or `Update
-requested for 3 of 4. 1 failed.`
+ticked, grouped by repository, with `Cancel` focused. Clear a box to leave that
+one out. The title and the button count what's ticked, as in `Update 3 pull
+requests`, and the button is disabled with nothing ticked. It then updates the
+ticked ones one after another, through the same request the row's `Update
+branch` sends. The dialog closes as soon as you press it, and focus returns to
+the `Update all` button. The button reads `Updating 2 of 4` as it goes. No
+request waits on a board refresh. The board refreshes once, when the last one
+has been sent. An update the forge refuses shows its reason on its own row and
+the others carry on. A screen reader hears `Update requested for 4.` when the
+run ends, or `Update requested for 3 of 4. 1 failed.`
 
 A row you update by hand while the run is going, before the run reaches it, is
 skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
-Escape, or `Close`, before `Update` updates nothing.
+Escape, or `Cancel`, before `Update` updates nothing.
 
 The button shows only while a listed pull request can be updated. When none can,
 because they're all current or a filter hides the ones that aren't, it

@@ -29,6 +29,7 @@
     startPresence,
   } from "#lib/presence-browser.js";
   import NavPills from "#lib/NavPills.svelte";
+  import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
   import { firstRefreshLoading } from "#lib/first-refresh.js";
   import {
     firstRefresh,
@@ -36,6 +37,7 @@
     settleFirstRefresh,
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
+  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
 
   let { children } = $props();
 
@@ -118,12 +120,6 @@
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
-  function signOut() {
-    fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
-      window.location.href = "/login.html";
-    });
-  }
-
   // nav.js used to be a plain DOM-query IIFE — its own logic is ported
   // above/below as real Svelte state now. footer.js's own injection is
   // gone too: Footer.svelte (imported above) is rendered directly at the
@@ -143,6 +139,8 @@
     // A dashboard page means any app install Settings started is over, so
     // /setup must not send a later visit back there. pageshow covers Back.
     forgetInstall();
+    // Back closes an open dialog where the browser does not do it itself.
+    const stopBackClosing = backClosesDialogs(window);
     const onShown = (e: PageTransitionEvent) => {
       if (e.persisted) forgetInstall();
     };
@@ -321,7 +319,7 @@
       .then((res) => {
         if (res.status === 401) {
           if (!isPublicRoute()) {
-            window.location.href = "/login.html";
+            goToSignIn();
           }
           return null;
         }
@@ -360,6 +358,7 @@
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onShown);
+      stopBackClosing();
     };
   });
 </script>

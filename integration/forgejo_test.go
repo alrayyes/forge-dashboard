@@ -438,6 +438,9 @@ func TestForgejoClient_ActionsOnFinishedPullRequests_AgainstARealInstance(t *tes
 	require.NoError(t, err)
 	require.True(t, merged.Merged)
 
+	require.Equal(t, "testadmin", merged.MergedBy)
+	require.NotNil(t, merged.MergedAt)
+
 	closed, err := client.ReadPullRequestState(ctx, "testadmin", "doodads", 2)
 	require.NoError(t, err)
 	require.True(t, closed.Closed)

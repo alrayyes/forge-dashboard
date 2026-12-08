@@ -51,6 +51,7 @@
     sortRepos,
     viewChoices,
   } from "./repositories.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   type Repo = Schema<"RepoStatus">;
 
@@ -376,7 +377,7 @@
         body: JSON.stringify(body),
       });
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return "signed out";
       }
       if (res.status === 204) return null;
@@ -1001,32 +1002,45 @@
                 {/if}
               </td>
               <td role="cell" class="control-cell" data-label="Auto-update">
-                <RepoToggle
-                  kind="auto-update"
-                  name={autoUpdateName(repo.fullName)}
-                  tip={toggleTip("Auto-update", repo.autoUpdateBranch)}
-                  pressed={repo.autoUpdateBranch}
-                  busy={busy[busyKey("auto", repo)]}
-                  onclick={(control) =>
-                    setAutoUpdate(repo, !repo.autoUpdateBranch, false, control)}
-                />
+                <span class="control-stack">
+                  <RepoToggle
+                    kind="auto-update"
+                    name={autoUpdateName(repo.fullName)}
+                    tip={toggleTip("Auto-update", repo.autoUpdateBranch)}
+                    pressed={repo.autoUpdateBranch}
+                    busy={busy[busyKey("auto", repo)]}
+                    onclick={(control) =>
+                      setAutoUpdate(
+                        repo,
+                        !repo.autoUpdateBranch,
+                        false,
+                        control,
+                      )}
+                  /><span class="control-label" aria-hidden="true">
+                    Auto-update
+                  </span>
+                </span>
               </td>
               <td role="cell" class="control-cell" data-label="Rebase bots">
-                <RepoToggle
-                  kind="rebase-bots"
-                  name={rebaseBotsName(repo.fullName)}
-                  tip={lockedOff
-                    ? lockedTip("Rebase bots")
-                    : toggleTip("Rebase bots", repo.rebaseBots)}
-                  pressed={repo.rebaseBots}
-                  busy={busy[busyKey("rebase", repo)]}
-                  disabled={lockedOff}
-                  describedby={lockedOff
-                    ? `rebase-bots-lock-${rowKey(repo)}`
-                    : undefined}
-                  onclick={(control) =>
-                    setRebaseBots(repo, !repo.rebaseBots, false, control)}
-                />
+                <span class="control-stack">
+                  <RepoToggle
+                    kind="rebase-bots"
+                    name={rebaseBotsName(repo.fullName)}
+                    tip={lockedOff
+                      ? lockedTip("Rebase bots")
+                      : toggleTip("Rebase bots", repo.rebaseBots)}
+                    pressed={repo.rebaseBots}
+                    busy={busy[busyKey("rebase", repo)]}
+                    disabled={lockedOff}
+                    describedby={lockedOff
+                      ? `rebase-bots-lock-${rowKey(repo)}`
+                      : undefined}
+                    onclick={(control) =>
+                      setRebaseBots(repo, !repo.rebaseBots, false, control)}
+                  /><span class="control-label" aria-hidden="true">
+                    Rebase bots
+                  </span>
+                </span>
                 {#if lockedOff}
                   <span
                     class="lock-note"
@@ -1037,56 +1051,59 @@
                 {/if}
               </td>
               <td role="cell" class="control-cell" data-label="Ignore">
-                <span
-                  class="repo-control ignore-control"
-                  data-tip={ignoreTip(scope)}
-                  use:tipDismiss
-                >
-                  <select
-                    class="ignore-select"
-                    data-ignored={scope ? "true" : undefined}
-                    aria-busy={busy[busyKey("ignore", repo)]
-                      ? "true"
-                      : undefined}
-                    aria-label={ignoreName(repo.fullName)}
-                    disabled={busy[busyKey("ignore", repo)]}
-                    value={scope}
-                    onchange={async (e) => {
-                      const select = e.currentTarget;
-                      const next = select.value as IgnoreScope | "";
-                      if (next) await ignoreRepo(repo, next, select);
-                      else await unignoreRepo(repo, select);
-                      // A failed save leaves the saved scope showing.
-                      select.value = ignoreScopeOf(repo);
-                    }}
+                <span class="control-stack">
+                  <span
+                    class="repo-control ignore-control"
+                    data-tip={ignoreTip(scope)}
+                    use:tipDismiss
                   >
-                    <option value="">Not ignored</option>
-                    {#each Object.entries(IGNORE_SCOPE_LABELS) as [value, label] (value)}
-                      <option {value}>{label}</option>
-                    {/each}
-                  </select>
-                  <span class="ignore-glyph">
-                    <RepoControlIcon kind="ignore" />
-                  </span>
-                  {#if scope}
-                    <svg
-                      class="repo-check"
-                      viewBox="0 0 16 16"
-                      width="14"
-                      height="14"
-                      aria-hidden="true"
-                      focusable="false"
+                    <select
+                      class="ignore-select"
+                      data-ignored={scope ? "true" : undefined}
+                      aria-busy={busy[busyKey("ignore", repo)]
+                        ? "true"
+                        : undefined}
+                      aria-label={ignoreName(repo.fullName)}
+                      disabled={busy[busyKey("ignore", repo)]}
+                      value={scope}
+                      onchange={async (e) => {
+                        const select = e.currentTarget;
+                        const next = select.value as IgnoreScope | "";
+                        if (next) await ignoreRepo(repo, next, select);
+                        else await unignoreRepo(repo, select);
+                        // A failed save leaves the saved scope showing.
+                        select.value = ignoreScopeOf(repo);
+                      }}
                     >
-                      <circle cx="8" cy="8" r="8" />
-                      <path
-                        d="m4.5 8.3 2.3 2.3 4.7-4.9"
-                        fill="none"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
-                  {/if}
+                      <option value="">Not ignored</option>
+                      {#each Object.entries(IGNORE_SCOPE_LABELS) as [value, label] (value)}
+                        <option {value}>{label}</option>
+                      {/each}
+                    </select>
+                    <span class="ignore-glyph">
+                      <RepoControlIcon kind="ignore" />
+                    </span>
+                    {#if scope}
+                      <svg
+                        class="repo-check"
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <circle cx="8" cy="8" r="8" />
+                        <path
+                          d="m4.5 8.3 2.3 2.3 4.7-4.9"
+                          fill="none"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    {/if}
+                  </span>
+                  <span class="control-label" aria-hidden="true">Ignore</span>
                 </span>
               </td>
             </tr>
@@ -1291,8 +1308,12 @@
   .repo-table .control-cell {
     text-align: center;
   }
-  .repo-table .control-cell > :global(.repo-control) {
+  .repo-table .control-stack > :global(.repo-control) {
     vertical-align: middle;
+  }
+  /* The column header says it, until the phone layout drops the headers. */
+  .control-label {
+    display: none;
   }
   /* A locked Rebase bots cell is taller (its reason sits under the icon).
      Top-aligned, the three icons stay on one line, so an open tip, which
@@ -1469,7 +1490,7 @@
     }
     /* The logo and the badge's dot are decoration; on a phone the room goes
        to the name, which keeps at least 12 characters. */
-    .repo-table .repo-logo,
+    .repo-table .name-cell > :global(.repo-logo),
     .repo-table .forge-badge .dot {
       display: none;
     }
@@ -1509,14 +1530,32 @@
       width: 44px;
       height: 44px;
     }
-    @container repo-rows (width <= 18.5rem) {
+    /* No column headers here, so each control says what it is (#6211). */
+    .control-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .control-label {
+      display: block;
+      font-size: 0.6875rem;
+      color: var(--ink-2);
+      text-align: center;
+    }
+    @container repo-rows (width <= 24rem) {
       .repo-table tbody tr::before {
         content: "";
         flex: 0 0 100%;
         height: 0;
         order: 1;
       }
-      .repo-table td.control-cell > :global(.repo-control) {
+      /* Basis 0, so the three never split over two lines; large text wraps
+         a label instead. */
+      .repo-table .control-stack {
+        flex: 1 1 0;
+        justify-content: flex-start;
+        align-self: flex-start;
         order: 2;
       }
     }

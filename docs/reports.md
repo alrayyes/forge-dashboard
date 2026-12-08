@@ -14,9 +14,16 @@ Every push to `main` that passes CI publishes the generated reports at
   don't change between deploys. Only each page's representative run is kept.
   `lighthouse/report.html` and `report.json` stay as the first page's run.
 
-Lighthouse runs only on a push to `main`, not on pull requests: every
+Lighthouse runs on a push to `main` and weekly, not on pull requests: every
 assertion in `lighthouserc.json` is a warning, so its scores are advisory and
-never fail a build. The CI run keeps the raw reports as the
+never fail a build. The `ci` run on `main` keeps the raw reports as the
 `lighthouse-reports` artifact, and the published pages above are the copy to
-read. To see a score for a branch, run `bun run test:lighthouse` against a
+read.
+
+The [`lighthouse` workflow](https://github.com/alrayyes/forge-dashboard/actions/workflows/lighthouse.yml)
+also runs the audit every Monday, and on demand with `gh workflow run
+lighthouse`, so a quiet week still gets scores. It publishes nothing: open the
+run and download its `lighthouse-reports` artifact, which is kept for 7 days.
+
+To see a score for a branch, run `bun run test:lighthouse` against a
 built binary locally.

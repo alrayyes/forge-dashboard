@@ -50,9 +50,9 @@ spec's file name and it appears in the `lower` column.
   not a measured saving.
 - Most specs mock `/api/v1/dashboard` with `page.route`, so they check the UI
   over canned state. `web/` keeps its unit tests in `web/src/lib` (pure
-  functions or fake DOM), and has no Svelte component harness. Class C is
-  therefore blocked on one, tracked as its own ticket, except where a lib
-  function already carries the logic.
+  functions or fake DOM) and its component tests in `*.component.ts` files,
+  which mount a Svelte component in a real browser (`bun run test:components`).
+  Class C moves to one of the two.
 - A class D claim needs a mutation of the code under test that turns the lower
   test red. Name matching alone never earns D.
 
@@ -142,8 +142,10 @@ Confidence is low wherever no lower test was found.
 
 ### Browser-only (class A)
 
-197 specs, 2,249 s. These stay. Some still carry state-only tests beside the
-layout ones; the upper bound counts those.
+197 specs, 2,249 s. One that checks a single component moves to a component
+test, which runs in a real browser too; one that needs the live page stays. Some
+still carry state-only tests beside the layout ones; the upper bound counts
+those.
 
 ## Specs worth moving first
 

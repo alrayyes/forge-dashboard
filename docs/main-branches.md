@@ -16,7 +16,9 @@ with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, the branch, the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
-long it ran. That line is worded like the other lists' dates ("finished 12 min
+long it ran. While any check is running or waiting, also after one has failed,
+the line says "Running, commit made" with the commit's age instead. That line is
+worded like the other lists' dates ("finished 12 min
 ago", then the run time): the age is a `<time>` element holding the exact value,
 and hovering it or tabbing to it shows a tip with the exact commit and finish
 times, which Escape hides. A GitHub repo with a published release also shows its
@@ -151,17 +153,19 @@ Critical, High, Medium, Low, each with its count) narrows it. They are the same
 pills the page's own filters use, and a level with none open has no pill.
 
 Picking a row shows its detail: the GHSA and CVE ids, the package, the file,
-when it opened, the vulnerable and patched versions, the severity score with
-its CVSS vector, the weaknesses, the exploit probability (EPSS) when GitHub
-states one, the description rendered as Markdown, and the references. Only
-references with a web address are links. **Back to advisories** is the first
-control in the detail, and it returns to the same list: the same filter, the
-same scroll position, and focus on the row that was opened. Escape and the
-close button close the whole dialog and give focus back to the pill. The title,
-the repository line and **Open on GitHub** scroll with the detail, so a long
-title leaves most of a small phone to the description, and the detail has no
-footer, since Back and the close button stay in the header. **Open on GitHub**
-goes to the alert, or to the alerts page from the list.
+when it opened, the vulnerable and patched versions, the severity score with its
+CVSS vector, the weaknesses, the exploit probability (EPSS) when GitHub states
+one, the description rendered as Markdown, and the references. Only references
+with a web address are links. **Back to advisories** is the first control in the
+detail, and it returns to the same list: the same filter, the same scroll
+position, and focus on the row that was opened. Escape and the close button
+close the whole dialog and give focus back to the pill. The title, the
+repository line and **Open on GitHub** scroll with the detail, so a long title
+leaves most of a small phone to the description, and the detail has no footer,
+since Back and the close button stay in the header. **Open on GitHub** goes to
+the alert, or to the alerts page from the list. A heading written in that
+description starts at the fourth level (`#`), under the sections the page draws,
+and keeps its size. Pull request and issue text does the same.
 
 The dashboard keeps the list for 15 minutes, as long as it keeps the row's
 count, and the read that fills the count keeps the list too. So the dialog opens

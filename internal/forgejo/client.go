@@ -928,13 +928,21 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 	closed := pr.State == gitea.StateClosed
 	unmergeable := !closed && !pr.HasMerged && !pr.Mergeable
 
-	return dashboard.PullRequestState{
+	st := dashboard.PullRequestState{
 		Merged:              pr.HasMerged,
 		Closed:              closed,
 		Draft:               !closed && pr.Draft,
 		ConflictUnconfirmed: unmergeable && !isEmpty(pr),
 		Blocked:             unmergeable && isEmpty(pr),
-	}, nil
+	}
+	if st.Merged {
+		st.MergedAt = pr.Merged
+		if pr.MergedBy != nil {
+			st.MergedBy = pr.MergedBy.UserName
+		}
+	}
+
+	return st, nil
 }
 
 // ClosePullRequest implements dashboard.PullRequestCloser: closes
