@@ -22,6 +22,7 @@ export async function installFakeStream(page: Page) {
     type Event = { data?: string };
     type Handler = ((event: { data: string }) => void) | null;
     const open: FakeSource[] = [];
+    let down = false;
     class FakeSource {
       static CONNECTING = 0;
       static OPEN = 1;
@@ -34,6 +35,10 @@ export async function installFakeStream(page: Page) {
       constructor(public url: string) {
         open.push(this);
         queueMicrotask(() => {
+          if (down) {
+            this.fail();
+            return;
+          }
           this.readyState = 1;
           this.onopen?.();
           this.dispatch('open', {});
@@ -45,6 +50,11 @@ export async function installFakeStream(page: Page) {
       dispatch(type: string, event: Event) {
         for (const fn of this.listeners.get(type) ?? []) fn(event);
       }
+      fail() {
+        this.readyState = 2;
+        this.onerror?.();
+        this.dispatch('error', {});
+      }
       close() {
         this.readyState = 2;
         open.splice(open.indexOf(this), 1);
@@ -53,11 +63,11 @@ export async function installFakeStream(page: Page) {
     Object.assign(window, {
       EventSource: FakeSource,
       __streamClose: () => {
-        for (const source of [...open]) {
-          source.readyState = 2;
-          source.onerror?.();
-          source.dispatch('error', {});
-        }
+        for (const source of [...open]) source.fail();
+      },
+      __streamDown: (on: boolean) => {
+        down = on;
+        if (on) for (const source of [...open]) source.fail();
       },
       __streamPush: (message: unknown) => {
         const data = JSON.stringify(message);
@@ -104,5 +114,17 @@ export async function pushNamedStream(
 export async function closeStream(page: Page) {
   await page.evaluate(() =>
     (window as unknown as { __streamClose: () => void }).__streamClose(),
+  );
+}
+
+// Takes the stream away (true), closing it and every reopening, or brings it
+// back for the next reopening.
+export async function setStreamDown(page: Page, down: boolean) {
+  await page.evaluate(
+    (on) =>
+      (
+        window as unknown as { __streamDown: (d: boolean) => void }
+      ).__streamDown(on),
+    down,
   );
 }

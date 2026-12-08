@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.24.0](https://github.com/alrayyes/forge-dashboard/compare/v14.23.1...v14.24.0) (2026-12-08)
+
+
+### Features
+
+* let a settings save change only the fields it sends ([#6256](https://github.com/alrayyes/forge-dashboard/issues/6256)) ([042f81f](https://github.com/alrayyes/forge-dashboard/commit/042f81ffc15ab224dd277674190d802f22926ea3)), closes [#6205](https://github.com/alrayyes/forge-dashboard/issues/6205)
+
+
+### Bug Fixes
+
+* **web:** say Not updating when updates stop reaching the page ([#6250](https://github.com/alrayyes/forge-dashboard/issues/6250)) ([dbdce4b](https://github.com/alrayyes/forge-dashboard/commit/dbdce4b8a022a8ba1c7a1b20c8e7c59ca6e6752e))
+
 ## [14.23.1](https://github.com/alrayyes/forge-dashboard/compare/v14.23.0...v14.23.1) (2026-12-08)
 
 

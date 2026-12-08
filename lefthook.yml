@@ -7,10 +7,9 @@
 # CI-only, on purpose: `go build` (the pre-push test run compiles everything it
 # tests), `go test -race` (about three times slower than the plain run),
 # container-integration (needs Docker and several minutes), e2e and
-# Lighthouse, on main only (need a built image and a browser), the axe scan
-# over the whole Storybook catalog, its screenshots (on main) and every
-# component test: the
-# pre-push hook runs those two for the stories a push changed (docs/storybook.md).
+# Lighthouse, on main only (need a built image and a browser), the Storybook
+# axe scan and its screenshots (on main), the component tests and the image
+# build (each starts Chromium or a container build, #6283).
 # Everything else CI runs has a hook above or below.
 
 # Print only what fails; a passing hook is noise in a commit.
@@ -146,25 +145,21 @@ commit-msg:
 # reviewed. Its writes are the test job's web build and svelte-check's generated
 # API types, which land in gitignored paths and never in the commit.
 #
-# Two groups, in order. The quick jobs run in parallel: none edits a file
-# another one reads, and the build's output is excluded from svelte-check
-# (web/tsconfig.json). The three heavy ones (storybook, component tests, the
-# image build) then run one at a time, because each starts Chromium or a
-# container build and side by side they starved each other into timeouts.
+# The jobs run in parallel: none edits a file another one reads, and the
+# build's output is excluded from svelte-check (web/tsconfig.json).
 #
 # Every container a hook starts goes through scripts/hook-docker.sh, which
 # limits its CPUs (HOOK_CPUS, CONTRIBUTING.md). Jobs that run on the host
-# (bun, Storybook, the component tests) aren't limited.
+# (bun) aren't limited.
 #
 # Every job here has a `glob` and runs only when the push touches a matching
-# file, so a docs-only push skips the Go, Storybook and image jobs, and a push
+# file, so a docs-only push skips the Go jobs, and a push
 # of only images under docs/design skips them all; `lefthook run pre-push
 # --verbose` lists each skip. A new job needs a glob too: a test fails without
 # one. Only the hook narrows. CI runs every check on every pull request. The
 # globs are each job's real inputs, and scripts/lefthook-globs.test.ts pins
-# them to the Dockerfile's COPY sources and the go:embed targets. A push that
-# only edits this file runs the Go tests, Storybook, component tests and image
-# build, since it can change how they run.
+# them to the go:embed targets. A push that
+# only edits this file runs the Go tests, since it can change how they run.
 pre-push:
   jobs:
     # Everything cheap, together: no job edits a file another one reads.
@@ -442,79 +437,3 @@ pre-push:
               - "package.json"
               - "bun.lock"
             run: bun run check:tests
-
-    # The three heavy jobs, one after another once the group above is done.
-    # Each starts Chromium or a container build, and run side by side (and
-    # beside the quick jobs, and beside other pushes) they starved each other
-    # into timeouts. `piped` also stops at the first failure.
-    - group:
-        piped: true
-        jobs:
-          # Builds the Storybook catalog and scans with axe only the stories a push
-          # changed: a story file, or a component with a story beside it
-          # (scripts/changed-stories.ts). It takes no pictures. CI scans every
-          # story and screenshots them on main (docs/storybook.md). A push that
-          # changes no story or component does nothing here. Needs Playwright's
-          # Chromium (`bunx playwright install chromium` once), the same as
-          # tests/run-local.sh.
-          - name: storybook
-            glob:
-              - "web/**"
-              - "package.json"
-              - "bun.lock"
-              - "bunfig.toml"
-              - "scripts/storybook-screenshots.ts"
-              - "scripts/storybook-logo-route.ts"
-              - "scripts/storybook-shots.ts"
-              - "scripts/changed-stories.ts"
-              - "lefthook.yml"
-            run: |
-              stories=$(bun scripts/changed-stories.ts --kind=stories {push_files} | paste -sd, -)
-              if [ -z "$stories" ]; then echo "no story or component changed"; exit 0; fi
-              if [ "$stories" = "*" ]; then bun run storybook:screenshots --axe-only; exit; fi
-              bun run storybook:screenshots --axe-only --files="$stories"
-
-          # Runs the play functions of the changed stories and the changed
-          # *.component.ts files in Chromium (#3626). CI's component-tests job
-          # runs all of them.
-          - name: component-tests
-            glob:
-              - "web/**"
-              - "package.json"
-              - "bun.lock"
-              - "bunfig.toml"
-              - "lefthook.yml"
-            run: |
-              # vitest runs in web/, so its filters are relative to it. Paths
-              # here hold no spaces, so the unquoted list splits per file.
-              targets=$(bun scripts/changed-stories.ts {push_files} | sed 's|^web/||')
-              if [ -z "$targets" ]; then echo "no story or component changed"; exit 0; fi
-              if [ "$targets" = "*" ]; then bun run test:components; exit; fi
-              # shellcheck disable=SC2086
-              bun run test:components $targets
-
-          # Proves the image still builds before anyone pushes, without publishing
-          # anything. Here rather than at commit: it builds the tree, not the commit.
-          - name: docker-build
-            glob:
-              - "*.go"
-              - "**/*.go"
-              - "go.mod"
-              - "go.sum"
-              - "Dockerfile"
-              - "Dockerfile.release"
-              - ".dockerignore"
-              - "scripts/hook-docker.sh"
-              - "cmd/**"
-              - "internal/**"
-              - "api/**"
-              - "web/**"
-              - "package.json"
-              - "bun.lock"
-              - "bunfig.toml"
-              - "CHANGELOG.md"
-              - "scripts/sync-web-build.sh"
-              - "scripts/changelog-json.ts"
-              - "internal/api/static/**"
-              - "lefthook.yml"
-            run: scripts/hook-docker.sh build -t forge-dashboard:pre-push-check .
