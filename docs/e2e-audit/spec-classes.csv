@@ -160,7 +160,7 @@ main-branch-advisories-forgejo-dialog.spec.ts,8.087,6,3,A,,4.0
 main-branch-advisories.spec.ts,14.411,13,3,C,AdvisoriesNotice.stories.svelte (proven),11.1
 main-branch-pill-layout.spec.ts,6.722,12,10,A,web/src/lib/main-branch-pill.test.ts,1.1
 main-branch-release-link.spec.ts,10.614,11,5,C,,5.8
-main-branch-snapshot-runs.spec.ts,1.088,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.5
+main-branch-snapshot-runs.spec.ts,1.088,3,2,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.4
 main-branches-advisory-filter.spec.ts,4.545,7,1,C,,3.9
 main-branches-choices.spec.ts,3.851,8,2,C,,2.9
 main-branches-clear-filters.spec.ts,12.805,9,6,A,,4.3
