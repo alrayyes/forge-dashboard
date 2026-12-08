@@ -2517,6 +2517,12 @@
       lastChromeSig = "";
       lastChromeItem = undefined;
       readOnlyPull = readOnlyPullAt(item);
+      detailsDialog?.open(
+        { ...item, status: detailsStatus(item) },
+        triggerId,
+        fallbackFocusId,
+      );
+      // After open, so showModal never puts focus on Restore.
       const opened = dialogOpens;
       hiddenPulls.footer(item, {
         holds: () => opened === dialogOpens && !!detailsDialog?.isOpen(),
@@ -2524,11 +2530,6 @@
         close: () => detailsDialog?.close(),
         rowId: addressFocus(item),
       });
-      detailsDialog?.open(
-        { ...item, status: detailsStatus(item) },
-        triggerId,
-        fallbackFocusId,
-      );
     }
 
     type PullRequestLookup =

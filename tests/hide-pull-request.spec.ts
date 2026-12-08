@@ -379,6 +379,9 @@ test.describe('opening a hidden pull request (#6268)', () => {
       await expect(
         dialog(page).getByRole('button', { name: /^Hide/ }),
       ).toHaveCount(0);
+      // Focus is not on Restore, so a second Enter restores nothing.
+      await expect(dialog(page)).toBeFocused();
+      await page.keyboard.press('Enter');
       await settle(page);
       expect(await violations()).toEqual([]);
 
