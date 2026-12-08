@@ -614,6 +614,10 @@ pill filters to failing pull requests, and All clears it. How many repositories
 are tracked is a quiet line under the Insights heading. A page with nothing open
 says so, even when its nav item is hidden.
 
+When the filters on Insights leave no pull requests or no issues to chart while
+some are open, the page says so, announces it, and offers **Clear filters**,
+which empties the filters on that page and no others.
+
 On a phone the numbers sit on top of each tab's icon. An item's accessible name
 says
 both in words, and opens with the numbers as drawn so the name contains the text

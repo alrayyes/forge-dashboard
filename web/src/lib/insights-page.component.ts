@@ -87,3 +87,32 @@ test('Busiest repos lists the same name on two forges apart, each with its forge
   ]);
   expect(await axeViolations()).toEqual([]);
 });
+
+test('filters that hide everything say so, are announced, and can be cleared', async () => {
+  await open({ pullRequests: [pull('foundry', 1)] });
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+
+  const status = page.getByRole('status').filter({
+    hasText: 'Your filters match no open pull requests.',
+  });
+  await expect.element(status).toBeInTheDocument();
+  expect(document.querySelector('#ci-status-empty')?.textContent?.trim()).toBe(
+    'No pull requests match your filters.',
+  );
+  expect(await axeViolations()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+  await expect.element(page.getByLabelText('Filter by title')).toHaveValue('');
+  expect(document.activeElement?.getAttribute('role')).toBe('search');
+});
+
+test('with nothing open at all the cards keep their wording', async () => {
+  await open();
+
+  await expect
+    .poll(() => document.querySelector('#ci-status-empty')?.textContent?.trim())
+    .toBe('No open pull requests.');
+  expect(document.body.textContent).not.toContain('Your filters match');
+});
