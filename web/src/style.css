@@ -4800,8 +4800,8 @@ button.pipeline-check-link:disabled {
     padding: 4px 0 2px;
     gap: 0 8px;
   }
-  /* The name, the nav icons and sign out wrap as one row of header items
-     instead of as a block of their own. */
+  /* The nav icons and sign out wrap as one row of header items instead of
+     as a block of their own. */
   .header-status {
     display: contents;
   }
