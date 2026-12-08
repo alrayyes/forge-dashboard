@@ -657,6 +657,12 @@ conflicts. Try again in a moment." and the pull request is not called
 conflicting. A missing review or
 check is named when the refusal's own text names it.
 
+Enable and Cancel auto-merge show on the row and in the pop-up as soon as the
+server accepts them, without waiting for the board to be read again. A read no
+newer than that answer doesn't put the old state back. After an enable, the
+pop-up's "Auto-merge on" wording arrives with the next read. A refused request
+changes nothing.
+
 Every other action (Close, Update branch, Enable auto-merge, Dependabot and
 Renovate `rebase`) answers a refusal the same way as Merge. A pull request found
 already merged or closed switches its row to "Merged" or "Closed" with a polite

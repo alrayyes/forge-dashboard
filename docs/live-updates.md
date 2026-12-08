@@ -140,6 +140,10 @@ compared with a read, respectively, have agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery.
 
+A trusted check delivery that names the tip of a repository's main branch sets
+the same flag on that row, keeps its status and counts, and has the branch read
+again. The page does not draw it on a main branch row yet.
+
 A rerun or cancel done through the app needs no delivery and no comparisons.
 A rerun sets the flag on its pull request and reads it again. A cancel names a
 run, not a row, so it does that for every pull request of the repository that
