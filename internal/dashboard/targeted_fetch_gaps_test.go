@@ -159,6 +159,87 @@ func TestTargetedFetch_AnErrorEscalatesToTheRepositoryEvenWithEveryAnswer(t *tes
 	assert.Equal(t, 1, f.src.repoFetchCallCount(tfRepo), "the repository is fetched in full in its place")
 }
 
+func TestTargetedFetch_ADeliveryDuringAFailingFetchDoesNotNarrowTheRepositoryRefetch(t *testing.T) {
+	t.Parallel()
+	f := newTargetFixture(t)
+	review := func(n int) dashboard.RepoChange {
+		return dashboard.RepoChange{
+			Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main",
+			Facts: []dashboard.Fact{{Kind: dashboard.FactReview, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: n}},
+		}
+	}
+	var first sync.Once
+	f.src.answer = func([]dashboard.PullRequestRef) dashboard.PendingResult {
+		first.Do(func() {
+			assert.True(t, f.agg.RefreshTargetedDebounced(t.Context(), review(3), "o", "a"))
+		})
+
+		return dashboard.PendingResult{}
+	}
+
+	require.True(t, f.deliver(t, review(1).Facts...))
+
+	assert.Equal(t, 1, f.src.batchCount(), "the second delivery's target is not asked about alone")
+	assert.Equal(t, 1, f.src.repoFetchCallCount(tfRepo), "the repository fetch covers it and the failed one")
+}
+
+func TestTargetedFetch_ABurstKeepsTheBranchReadALaterPullRequestFactDoesNotNeed(t *testing.T) {
+	t.Parallel()
+	f := newTargetFixture(t)
+
+	for _, fact := range []dashboard.Fact{
+		tf(dashboard.FactRelease),
+		{Kind: dashboard.FactReview, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 3},
+	} {
+		require.True(t, f.agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{
+			Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main", Facts: []dashboard.Fact{fact},
+		}, "o", "a"))
+	}
+	f.clock.Advance(time.Minute)
+
+	f.wantTargeted(t, true, []int{3}, 1)
+}
+
+func TestTargetedFetch_AReopenedIssueHasItsRepositoryRefetched(t *testing.T) {
+	t.Parallel()
+
+	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
+		t.Run(string(forge), func(t *testing.T) {
+			t.Parallel()
+			src := newFakeRepoRefresherSource()
+			src.forge = forge
+			src.setRepo(tfRepo, nil)
+			agg := dashboard.NewAggregator([]dashboard.Source{src})
+			agg.Refresh(t.Context())
+
+			ok := agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{
+				Forge: forge, Repo: tfRepo,
+				Facts: []dashboard.Fact{{Kind: dashboard.FactIssueReopened, Forge: forge, Repo: tfRepo, Number: 7}},
+			}, "o", "a")
+
+			assert.False(t, ok, "only a repository read brings the issue back")
+		})
+	}
+}
+
+func TestTargetedFetch_ALinkingPullRequestInAnotherRepositoryIsAskedAboutThere(t *testing.T) {
+	t.Parallel()
+	f := newTargetFixture(t)
+	f.src.setRepo("p/b", []dashboard.PullRequest{{
+		Forge: dashboard.ForgeGitHub, Repo: "p/b", Number: 1,
+		ClosesIssues: []dashboard.IssueRef{{Repo: tfRepo, Number: 7}},
+	}})
+	f.agg.Refresh(t.Context())
+
+	ok := f.deliver(t, dashboard.Fact{Kind: dashboard.FactIssueClosed, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 7})
+
+	require.True(t, ok)
+	assert.Equal(t, []dashboard.PullRequestRef{
+		{Forge: dashboard.ForgeGitHub, Owner: "o", Name: "a", FullName: tfRepo, Number: 1},
+		{Forge: dashboard.ForgeGitHub, Owner: "p", Name: "b", FullName: "p/b", Number: 1},
+	}, f.src.lastBatch())
+}
+
 // costlyTargets is a source whose answer about pull requests costs GraphQL
 // points, as GitHub's does.
 type costlyTargets struct {
