@@ -18,6 +18,9 @@
   import "@fontsource/ibm-plex-mono/latin-600.css";
   import "@fontsource/ibm-plex-mono/latin-ext-600.css";
 
+  import { onMount } from "svelte";
+  import { listenTipFit } from "#lib/tip-fit.js";
+
   // The root layout every route inherits, including the pre-auth login
   // page — deliberately just a passthrough. The shared header/nav chrome
   // (fetched data, the forge-status bar, the theme sync) belongs to
@@ -25,6 +28,9 @@
   // route outside that group — currently only /login — renders on its
   // own, with no nav a not-yet-authenticated visitor can't use anyway.
   let { children } = $props();
+
+  // Explanations stay on screen wherever their control sits (#6402).
+  onMount(listenTipFit);
 </script>
 
 {@render children()}

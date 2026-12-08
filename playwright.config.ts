@@ -215,6 +215,7 @@ const singleUserSpecs = [
   '**/shared-failure-banner.spec.ts',
   '**/update-branch-request.spec.ts',
   '**/wait-chip.spec.ts',
+  '**/tip-in-viewport.spec.ts',
   '**/armed-behind-status.spec.ts',
   '**/armed-wait-reason.spec.ts',
   '**/webmcp.spec.ts',
