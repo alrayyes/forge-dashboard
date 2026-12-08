@@ -1,4 +1,7 @@
 {
+  "activity-cell.spec.ts": [
+    "web/src/lib/features/rows/activity-cell.component.ts (proven)"
+  ],
   "advisories-dialog-cached-list.spec.ts": [
     "web/src/lib/AdvisoriesDialog.component.ts (proven)"
   ],

@@ -1,0 +1,251 @@
+import axe from 'axe-core';
+import { afterEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { createTitleHover } from '#lib/title-hover.js';
+import { createRowCells, type IssuePart } from './index.js';
+import { opened, pullRow } from './pull-row-fixture.js';
+
+// Pull requests, Bots and Issues rows show who it is from and one dated line in
+// one narrow Activity cell (#5868). The rows are drawn by the page's own lists,
+// under the app's stylesheet, inside the board that clips them. Moved from
+// tests/activity-cell.spec.ts (#5931). What stays there needs the live page:
+// the sort select dating the rows, and each page's own board around the tip.
+
+const cells = createRowCells({
+  ago: () => '6m ago',
+  titleHover: createTitleHover(),
+  prefetch: { enter: () => {}, leave: () => {} },
+});
+
+const LONG =
+  'Keep the title wide: a long pull request title that has to be cut or wrapped somewhere along the row';
+
+const item = (number: number, author: string) => ({
+  forge: 'alpha',
+  repo: 'demo-owner/demo-repo',
+  number,
+  title: number === 1 ? LONG : `Row ${number}`,
+  url: `https://example.com/${number}`,
+  labels: [],
+  author,
+  authorUrl: 'https://example.com/someone',
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-02T00:00:00Z',
+});
+
+const pulls = (author: string) =>
+  [1, 2, 3].map((n) =>
+    pullRow(n, {
+      title: item(n, author).title,
+      item: item(n, author),
+      chips: [],
+    }),
+  );
+
+const issue = (number: number): IssuePart<never> => ({
+  kind: 'row',
+  row: {
+    rowKey: `alpha/demo-owner/demo-repo#${number}`,
+    item: item(number, 'demo-user'),
+    logoUrl: undefined,
+    triggerId: `details-trigger-${number}`,
+    activeLabel: '',
+    detailsRef: {
+      forge: 'alpha',
+      repo: 'demo-owner/demo-repo',
+      subject: 'issue',
+      number,
+    },
+    pills: [],
+    onOpen: () => opened.push(`Row ${number}`),
+    onLabelClick: () => {},
+    onOpenLinked: () => {},
+  },
+});
+
+const LISTS = ['Pull requests', 'Bots', 'Issues'] as const;
+type List = (typeof LISTS)[number];
+
+async function open(name: List, width: number) {
+  await page.viewport(width, 900);
+  const wrap = document.body.appendChild(document.createElement('div'));
+  wrap.className = 'wrap';
+  const board = wrap.appendChild(document.createElement('section'));
+  board.className = 'board';
+  board.setAttribute('aria-label', `Open ${name.toLowerCase()}`);
+  const head = board.appendChild(document.createElement('div'));
+  head.className = 'board-head';
+  head.appendChild(document.createElement('h1')).textContent = name;
+  const region = board.appendChild(document.createElement('div'));
+  region.className = 'list-region';
+  const el = region
+    .appendChild(document.createElement('div'))
+    .appendChild(document.createElement('div'));
+  el.id = name === 'Issues' ? 'issue-rows' : 'pr-rows';
+  if (name === 'Issues') cells.issueList<never>(el).draw([1, 2, 3].map(issue));
+  else
+    cells
+      .pullList<never>(el)
+      .draw(pulls(name === 'Bots' ? 'dependabot[bot]' : 'demo-user'), {
+        oneLine: el.getBoundingClientRect().width >= 1191,
+        phone: width <= 760,
+      });
+  await document.fonts.ready;
+  await new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done)),
+  );
+  return [...el.querySelectorAll<HTMLElement>(':scope > .row')];
+}
+
+afterEach(async () => {
+  // The pointer stays where the last test left it, over the next one's rows.
+  await userEvent.unhover(document.body);
+  opened.length = 0;
+  cells.destroy();
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-theme');
+});
+
+const one = <E extends Element = HTMLElement>(
+  within: Element,
+  selector: string,
+) => {
+  const found = within.querySelector<E & HTMLElement>(selector);
+  if (!found) throw new Error(`no ${selector}`);
+  return found;
+};
+const shown = (el: Element) => el.checkVisibility();
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const name of LISTS) {
+    for (const width of [1280, 1920, 390]) {
+      test(`${name}, ${theme}, ${width}px: one Activity cell, a two-line row, a wide title, axe is clean`, async () => {
+        document.documentElement.setAttribute('data-theme', theme);
+        const [first] = await open(name, width);
+
+        // One cell, not an author and two dates.
+        expect(first.querySelectorAll('.activity')).toHaveLength(1);
+        expect(
+          first.querySelectorAll('.created, .updated, .time-label'),
+        ).toHaveLength(0);
+        expect(first.querySelectorAll('.activity time')).toHaveLength(1);
+        expect(first.querySelectorAll('.activity .author-link')).toHaveLength(
+          1,
+        );
+
+        expect(
+          document.documentElement.scrollWidth - window.innerWidth,
+        ).toBeLessThanOrEqual(0);
+        const activity = one(first, '.activity');
+        if (width >= 1280) {
+          // The cell is 170px, the title keeps what the two dates gave back.
+          const cell = activity.getBoundingClientRect().width;
+          expect(cell).toBeGreaterThanOrEqual(168);
+          expect(cell).toBeLessThanOrEqual(172);
+          expect(
+            one(first, '.title-cell').getBoundingClientRect().width,
+          ).toBeGreaterThanOrEqual(width === 1920 ? 600 : 300);
+          // Two lines of content, not three.
+          expect(first.getBoundingClientRect().height).toBeLessThanOrEqual(80);
+        } else {
+          // The phone card keeps the cell in its meta line.
+          expect(shown(activity)).toBe(true);
+        }
+
+        const results = await axe.run(document.body, {
+          runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+        });
+        expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+      });
+    }
+  }
+}
+
+test('a bot shows a bot tag, and the link is named by the visible name', async () => {
+  const [first] = await open('Bots', 1280);
+  const link = one(first, '.author-link');
+  expect(link.textContent).toContain('dependabot');
+  expect(link.textContent).not.toContain('[bot]');
+  expect(one(link, '.bot-tag').textContent?.trim()).toBe('bot');
+  expect(link.hasAttribute('aria-label')).toBe(false);
+  await expect.element(link).toHaveAccessibleName('dependabot bot');
+});
+
+for (const name of LISTS) {
+  test(`${name}: the date's tip gives both exact times, by keyboard and by hover, and Escape dismisses it`, async () => {
+    const [first] = await open(name, 1280);
+    const host = one(first, '.when-tip-host');
+    const tip = one(host, '.when-tip');
+    const visible = (is: boolean) => expect.poll(() => shown(tip)).toBe(is);
+    await visible(false);
+
+    // Keyboard: Tab from the author link reaches the date.
+    one(first, '.author-link').focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(host);
+    await visible(true);
+    expect(tip.textContent).toContain('Opened');
+    expect(tip.textContent).toContain('Updated');
+    await userEvent.keyboard('{Escape}');
+    await visible(false);
+    expect(document.activeElement).toBe(host);
+
+    // Hover, with the pointer able to move onto the tip itself.
+    host.blur();
+    await userEvent.hover(host);
+    await visible(true);
+    await userEvent.hover(tip);
+    await visible(true);
+    await userEvent.keyboard('{Escape}');
+    await visible(false);
+
+    // No row dialog was asked for under the pointer or the key.
+    expect(opened).toEqual([]);
+  });
+}
+
+// The board clips what spills past its edge, and the last row of a list sits on
+// that edge: a tip opening downward was cut off there (WCAG 1.4.13).
+for (const name of LISTS) {
+  for (const width of [1280, 1920, 390]) {
+    for (const which of ['first', 'last'] as const) {
+      for (const how of ['hover', 'keyboard'] as const) {
+        test(`${name} at ${width}px: the ${which} row's date tip is whole and hit-testable by ${how}`, async () => {
+          const rows = await open(name, width);
+          const row = rows[which === 'first' ? 0 : rows.length - 1];
+          const host = one(row, '.when-tip-host');
+          const tip = one(host, '.when-tip');
+          host.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+          if (how === 'hover') {
+            await userEvent.hover(host);
+          } else {
+            one(row, '.author-link').focus();
+            await userEvent.tab();
+            expect(document.activeElement).toBe(host);
+          }
+          await expect.poll(() => shown(tip)).toBe(true);
+
+          const r = tip.getBoundingClientRect();
+          const board = one(
+            document.body,
+            'section.board',
+          ).getBoundingClientRect();
+          expect(r.top).toBeGreaterThanOrEqual(board.top - 0.5);
+          expect(r.bottom).toBeLessThanOrEqual(board.bottom + 0.5);
+          expect(r.left).toBeGreaterThanOrEqual(board.left - 0.5);
+          expect(r.right).toBeLessThanOrEqual(board.right + 0.5);
+          const hits = [0.05, 0.5, 0.95].flatMap((fx) =>
+            [0.1, 0.5, 0.9].map((fy) => {
+              const at = document.elementFromPoint(
+                r.left + r.width * fx,
+                r.top + r.height * fy,
+              );
+              return !!at && (at === tip || tip.contains(at));
+            }),
+          );
+          expect(hits).toEqual(Array(9).fill(true));
+        });
+      }
+    }
+  }
+}
