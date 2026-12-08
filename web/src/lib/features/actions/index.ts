@@ -1,3 +1,4 @@
+export { createConfirmStep } from './confirm-step.js';
 export { imposeChoice, postAutoUpdate, retryRefresh } from './requests.js';
 export {
   AUTO_MERGE_RETRYABLE,
