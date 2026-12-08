@@ -104,6 +104,9 @@ type board struct {
 	// shownTitles is the title a proven delivery put on each subject's row, so
 	// that a read begun before it can't take it back.
 	shownTitles map[titleSubject]pendingFact
+	// shownComments is the comment a proven delivery dated each pull request's
+	// row by, kept for the same reason.
+	shownComments map[string]pendingFact
 	// rechecking is the pull requests a trusted fact made doubtful, keyed by
 	// pullRequestKey, until a later read replaces them. A check, a push to a
 	// pull request's head branch and a review that states a verdict set it,
@@ -116,20 +119,21 @@ type board struct {
 
 func newBoard() board {
 	return board{
-		snap:         newEmptySnapshot(),
-		scopedSeq:    make(map[repoKey]uint64),
-		polled:       make(map[string]pollAnswer),
-		branchSeq:    make(map[repoKey]uint64),
-		fullSeq:      make(map[Forge]uint64),
-		unread:       make(map[repoKey]unreadRepo),
-		lastGood:     make(map[Forge]time.Time),
-		fullRead:     make(map[Forge]time.Time),
-		freshest:     make(map[Forge]time.Time),
-		failStreak:   make(map[Forge]int),
-		settled:      make(map[string]settledRemoval),
-		settleWindow: defaultSettleWindow,
-		rechecking:   make(map[string]recheck),
-		shownTitles:  make(map[titleSubject]pendingFact),
+		snap:          newEmptySnapshot(),
+		scopedSeq:     make(map[repoKey]uint64),
+		polled:        make(map[string]pollAnswer),
+		branchSeq:     make(map[repoKey]uint64),
+		fullSeq:       make(map[Forge]uint64),
+		unread:        make(map[repoKey]unreadRepo),
+		lastGood:      make(map[Forge]time.Time),
+		fullRead:      make(map[Forge]time.Time),
+		freshest:      make(map[Forge]time.Time),
+		failStreak:    make(map[Forge]int),
+		settled:       make(map[string]settledRemoval),
+		settleWindow:  defaultSettleWindow,
+		rechecking:    make(map[string]recheck),
+		shownTitles:   make(map[titleSubject]pendingFact),
+		shownComments: make(map[string]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
 	}
@@ -150,6 +154,7 @@ func (b board) clone() board {
 	b.settled = maps.Clone(b.settled)
 	b.rechecking = maps.Clone(b.rechecking)
 	b.shownTitles = maps.Clone(b.shownTitles)
+	b.shownComments = maps.Clone(b.shownComments)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 
 	return b
@@ -384,6 +389,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
 	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(next.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
@@ -880,8 +886,8 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 	return effects{wrote: true}
 }
 
-// withoutHeld puts the shown titles on prs and issues (keepShownTitles), then
-// drops from prs and issues, which it edits, every pull request and
+// withoutHeld puts the shown titles and comment times on prs and issues
+// (keepShownTitles, keepShownComments), then drops from prs and issues, which it edits, every pull request and
 // issue still held off, and forgets the holds whose window has passed or that a read no longer
 // lists. seq numbers that read: one begun before the removal may have listed the
 // repository before the pull request was there, so it forgets nothing (#5266).
@@ -894,6 +900,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // and is kept past the window while such a read is left behind (#5067).
 func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, covered func(Forge, string, bool) bool, behind, open map[Forge]uint64, at time.Time) ([]PullRequest, []Issue) {
 	b.keepShownTitles(prs, issues, seq, at)
+	b.keepShownComments(prs, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
 	}
