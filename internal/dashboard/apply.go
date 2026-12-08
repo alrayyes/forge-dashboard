@@ -85,6 +85,9 @@ type board struct {
 	comparedRules []pendingFact
 	// comparedVisibilities is the visibility compared last for each repository.
 	comparedVisibilities []pendingFact
+	// statedVisibility is the visibility a delivery stated for each repository,
+	// until a full read begun after it answers.
+	statedVisibility map[repoKey]statedAs
 	// comparedPullRequestLabels is the label set compared last for each pull
 	// request, and comparedIssueLabels the same for each issue, so neither bounds
 	// the other.
@@ -123,6 +126,8 @@ func newBoard() board {
 		settled:      make(map[string]settledRemoval),
 		settleWindow: defaultSettleWindow,
 		rechecking:   make(map[string]recheck),
+
+		statedVisibility: make(map[repoKey]statedAs),
 	}
 }
 
@@ -140,6 +145,7 @@ func (b board) clone() board {
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
 	b.rechecking = maps.Clone(b.rechecking)
+	b.statedVisibility = maps.Clone(b.statedVisibility)
 
 	return b
 }
@@ -483,6 +489,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	// Only now are the rows a newer poll or scoped read kept back on the board,
 	// so only now can what no open pull request reaches be forgotten.
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
@@ -523,6 +530,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
+	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })

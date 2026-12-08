@@ -6,10 +6,52 @@ import (
 )
 
 // A GitHub repository delivery that makes a repository public or private states
-// who can see it. That is what a Repo holds as Visibility, so it is remembered
-// and compared with the next complete read that began after it, and shown
-// nowhere. Only a full read lists repositories, so a scoped read never answers
-// for it. A read that doesn't say (an empty Visibility) says nothing to compare.
+// who can see it. It is remembered and compared with the next complete read
+// that began after it. Only a full read lists repositories, so a scoped read
+// never answers for it. A read that doesn't say (an empty Visibility) says
+// nothing to compare.
+//
+// Once the record proves these facts reliable, a privatization also changes the
+// repository's row at once. A publicization never does: it can be old or
+// redelivered, so only a read says a repository is public.
+
+// statedAs is a visibility shown from a delivery, and the number of the newest read
+// begun by then. No read that old may change it back.
+type statedAs struct {
+	visibility Visibility
+	seq        uint64
+}
+
+// showVisibility writes v, private or internal, on a public repository's row and
+// says whether that changed it. A row already in that class stays as it is: no
+// comparison tells the two apart, and internal is the wider audience.
+func (b *board) showVisibility(key repoKey, v Visibility) bool {
+	i := slices.IndexFunc(b.snap.Repos, func(r Repo) bool { return r.Forge == key.forge && r.FullName == key.repo })
+	if i < 0 {
+		return false
+	}
+	if was := b.snap.Repos[i].Visibility; was == v || seenAs(was) == VisibilityPrivate {
+		return false
+	}
+	b.snap.Repos = slices.Clone(b.snap.Repos)
+	b.snap.Repos[i].Visibility = v
+
+	return true
+}
+
+// keepStatedVisibilities puts back what deliveries stated over the rows of a
+// full or late read numbered seq that began before them, and forgets what a
+// read of its forge begun afterwards has now answered.
+func (b *board) keepStatedVisibilities(seq uint64, readForges map[Forge]bool) {
+	for key, stated := range b.statedVisibility {
+		switch {
+		case seq <= stated.seq:
+			b.showVisibility(key, stated.visibility)
+		case readForges[key.forge]:
+			delete(b.statedVisibility, key)
+		}
+	}
+}
 
 // visibilityKey says two facts are about the same repository.
 func visibilityKey(a, b Fact) bool {
@@ -47,13 +89,17 @@ func (b *board) alreadyComparedVisibility(f Fact, at time.Time) bool {
 }
 
 // noteVisibility remembers what a repository is stated to be, once per
-// repository. A delivery out of order is told by its time: the later one wins,
-// and the same time with another answer, which can't be put in order, is
-// forgotten unseen.
-func (b *board) noteVisibility(c factArrived, at time.Time) {
+// repository, shows it where showStated allows, and says whether the row
+// changed. A delivery out of order is told by its time: the later one wins, and
+// the same time with another answer, which can't be put in order, is not
+// compared and is taken as not public.
+func (b *board) noteVisibility(c factArrived, at time.Time) bool {
 	f := c.fact
-	if !f.statesVisibility() || b.alreadyComparedVisibility(f, at) {
-		return
+	if !f.statesVisibility() {
+		return false
+	}
+	if b.alreadyComparedVisibility(f, at) {
+		return b.pairsWithCompared(f, at) && b.showStated(c, VisibilityPrivate)
 	}
 	same := func(p pendingFact) bool { return p.fact.Kind == FactVisibility && visibilityKey(p.fact, f) }
 	ambiguous := false
@@ -61,7 +107,7 @@ func (b *board) noteVisibility(c factArrived, at time.Time) {
 		o := b.pending[i]
 		switch {
 		case f.At < o.fact.At, f.At == o.fact.At && f.Visibility == o.fact.Visibility:
-			return
+			return false
 		case f.At == o.fact.At:
 			ambiguous = true
 			c.seq = max(c.seq, o.seq)
@@ -69,6 +115,39 @@ func (b *board) noteVisibility(c factArrived, at time.Time) {
 	}
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
+
+	if ambiguous {
+		return b.showStated(c, VisibilityPrivate)
+	}
+
+	return b.showStated(c, f.Visibility)
+}
+
+// pairsWithCompared says whether f is the other answer at the time of the
+// statement compared last for its repository.
+func (b *board) pairsWithCompared(f Fact, at time.Time) bool {
+	return slices.ContainsFunc(b.comparedVisibilities, func(o pendingFact) bool {
+		return at.Sub(o.at) < pendingLife && visibilityKey(o.fact, f) &&
+			f.At == o.fact.At && seenAs(f.Visibility) != seenAs(o.fact.Visibility)
+	})
+}
+
+// showStated puts v on the row and holds it against older reads, if the record
+// proves c's kind reliable, and says whether the row changed. Public is never
+// put there, and ends what was held.
+func (b *board) showStated(c factArrived, v Visibility) bool {
+	key := repoKey{c.fact.Forge, c.fact.Repo}
+	if v == VisibilityPublic {
+		delete(b.statedVisibility, key)
+
+		return false
+	}
+	if !c.trusted {
+		return false
+	}
+	b.statedVisibility[key] = statedAs{v, c.seq}
+
+	return b.showVisibility(key, v)
 }
 
 // compareVisibility sets the stated visibility against the row a read has of

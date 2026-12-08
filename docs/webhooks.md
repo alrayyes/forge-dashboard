@@ -385,8 +385,12 @@ matched by the name as the forge gives it, which GitHub spells the same in a
 delivery and in its listing. `private` and `internal` count as the same,
 because a privatization that says no more states `private` and the listing may
 say `internal`. Agreements and differences are counted per forge under their own
-kind. That comparison shows and changes nothing: the row's visibility still
-comes from the next read, and the delivery still has the repository fetched.
+kind. Once a forge's record has 20 of these agreements and no difference since
+the server started, a privatization also changes the repository's row at once,
+and a full read that began before it can't change it back. One that makes it
+public never does: it can be old or redelivered, so only a read says a
+repository is public. Two different answers at one time leave the repository
+private until a read. Either way the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
 An edit that changes the title of a pull request or an issue is remembered the
