@@ -116,8 +116,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       disabled={ticked === 0}
       onclick={confirm}
     >
-      Update {ticked}
-      {noun}
+      {`Update ${ticked} ${noun}`}
     </button>
   </div>
   <p class="update-all-hint">Esc closes this.</p>
