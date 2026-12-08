@@ -505,5 +505,8 @@ test('a failed full refresh with newer reads is not called unreachable', async (
     /The last complete read was at .+\. The freshest read was .+\./,
   );
   await expect(banner).not.toContainText('unreachable');
+  await expect(page.locator('#forge-health-live')).toHaveText(
+    'GitHub full refresh failed',
+  );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

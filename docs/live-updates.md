@@ -397,8 +397,10 @@ and leaves out whichever fact is absent.
 A forge whose `errorKind` is `unknown` and whose `freshestReadAt` is later than
 `staleSince` isn't called unreachable. The banner says its last full refresh
 failed, and gives both the time of the last complete read and of the freshest
-one. With nothing read since, or with a known error kind, it still says the
-forge is unreachable. The forge's controls stay off either way.
+one. The forge's health chip, where it has one, and what a screen reader hears
+say "full refresh failed" too. With nothing read since, or with a known error
+kind, they still say the forge is unreachable. The forge's controls stay off
+either way.
 
 When every forge has a `failure` and they were recorded within three minutes of
 each other, the dashboard response also carries `sharedFailure`, so a page can

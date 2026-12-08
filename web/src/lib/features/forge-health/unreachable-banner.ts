@@ -5,6 +5,7 @@
 import type { Schema } from '../../data/api.js';
 import {
   isOutage,
+  isRefreshOnly,
   isStartupGap,
   type StartingHealth,
 } from '../../forge-starting';
@@ -76,20 +77,6 @@ type Format = {
   time: (iso: string) => string;
   ago: (iso: string) => string;
 };
-
-// The full refresh failed for no known reason and something of the forge has
-// been read since, so it is not called unreachable and its rows are not all
-// dated by that refresh (#6364). `staleRepoCount` has no say: the server counts
-// only what it still holds an earlier answer of.
-function isRefreshOnly(f: DownForge): boolean {
-  return (
-    !f.startupGap &&
-    f.errorKind === 'unknown' &&
-    !!f.staleSince &&
-    !!f.freshestReadAt &&
-    Date.parse(f.freshestReadAt) > Date.parse(f.staleSince)
-  );
-}
 
 function headlineOf(f: DownForge): string {
   if (isRefreshOnly(f)) return `${f.label}'s last full refresh failed.`;
