@@ -108,15 +108,12 @@ type GenericSource struct {
 	cutMu     sync.Mutex
 	unreached map[string]bool
 	cutOff    map[string]bool
-	// webhooks is what each repo's last completed webhook check said, for a
-	// read cut short before it could ask.
-	webhooks map[string]bool
 }
 
 // NewGenericSource returns a Source reporting as forge, driving client with
 // at most maxConcurrency repositories fetched at once.
 func NewGenericSource(forge Forge, client ForgeClient, maxConcurrency int) *GenericSource {
-	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency, readBudget: defaultReadBudget, after: realAfterFunc, webhooks: map[string]bool{}}
+	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency, readBudget: defaultReadBudget, after: realAfterFunc}
 }
 
 // SetReadBudget sets how long a Fetch reads before it gives up on the repos
@@ -170,6 +167,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			WebhookNeedsToken:         repo.WebhookNeedsToken,
 		})
 	}
+	result.WebhookUnread = unreadWebhooks(repos, results)
 	if rl, ok := s.client.(RateLimiter); ok {
 		limit, err := rl.RateLimit(ctx)
 		if err != nil {
@@ -201,6 +199,18 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 	}
 
 	return result
+}
+
+// unreadWebhooks names the repos whose webhook was not checked.
+func unreadWebhooks(repos []RepoRef, results []repoResult) []string {
+	var names []string
+	for i, repo := range repos {
+		if results[i].webhookUnread {
+			names = append(names, repo.FullName)
+		}
+	}
+
+	return names
 }
 
 // unreachable is the Result for a forge whose repo list couldn't be fetched.
@@ -235,6 +245,8 @@ type repoResult struct {
 	branchFailed bool
 	// cut means the read budget ended before this repo was read through.
 	cut bool
+	// webhookUnread means the cut came before the webhook check answered.
+	webhookUnread bool
 }
 
 // fetchRepos fetches every repo, at most maxConcurrency at a time, and answers
@@ -326,15 +338,12 @@ func (s *GenericSource) noteCut(repos []RepoRef, results []repoResult, started, 
 	for i, repo := range repos {
 		name := repo.FullName
 		if !answered[i] {
-			results[i] = repoResult{prsFailed: true, issuesFailed: true, branchFailed: readsBranch, cut: true}
+			results[i] = repoResult{prsFailed: true, issuesFailed: true, branchFailed: readsBranch, cut: true, webhookUnread: true}
 		}
 		if !results[i].cut {
-			s.webhooks[name] = results[i].hasWebhook
-
 			continue
 		}
 		cut++
-		results[i].hasWebhook = s.webhooks[name]
 		if started[i] {
 			s.cutOff[name] = true
 		} else {
@@ -369,15 +378,16 @@ func (s *GenericSource) fetchRepo(ctx context.Context, repo RepoRef) repoResult 
 	if issuesFailed {
 		issues = nil
 	}
-	var hasWebhook bool
+	var hasWebhook, webhookUnread bool
 	if checker, ok := s.client.(WebhookChecker); ok {
 		hasWebhook, err = checker.HasWebhook(apistats.WithKind(ctx, apistats.KindHookMaintenance), repo.Owner, repo.Name)
 		if err != nil {
 			slog.Warn("webhook check failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 		}
+		webhookUnread = ctx.Err() != nil
 	}
 
-	res := repoResult{prs: prs, issues: issues, hasWebhook: hasWebhook, prsFailed: prsFailed, issuesFailed: issuesFailed}
+	res := repoResult{prs: prs, issues: issues, hasWebhook: hasWebhook, webhookUnread: webhookUnread, prsFailed: prsFailed, issuesFailed: issuesFailed}
 	if reader, ok := s.client.(MainBranchReader); ok {
 		branch, err := reader.ReadMainBranch(ctx, repo)
 		switch {

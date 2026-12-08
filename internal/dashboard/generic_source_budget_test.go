@@ -16,11 +16,13 @@ import (
 // slowForgeClient answers at once for every repository but the one named in
 // hang, whose pull requests wait for the read to be cut.
 type slowForgeClient struct {
-	mu     sync.Mutex
-	repos  []string
-	hang   string
-	number int
-	order  []string
+	mu    sync.Mutex
+	repos []string
+	hang  string
+	// alsoHang names more repositories that never finish.
+	alsoHang map[string]bool
+	number   int
+	order    []string
 	// hanging gets a value when the read of hang has begun.
 	hanging chan struct{}
 	// release ends a hang that ignores its context, when deaf is set.
@@ -58,9 +60,10 @@ func (c *slowForgeClient) ListOpenPullRequests(ctx context.Context, _, _, repo s
 	c.mu.Lock()
 	c.order = append(c.order, repo)
 	hang, deaf, number := c.hang, c.deaf, c.number
+	also := c.alsoHang[repo]
 	c.mu.Unlock()
 	rows := []dashboard.PullRequest{{Forge: dashboard.ForgeForgejo, Repo: repo, Number: number}}
-	if repo != hang {
+	if repo != hang && !also {
 		return rows, nil
 	}
 	c.hanging <- struct{}{}
@@ -110,9 +113,10 @@ func (b *readBudget) expire() {
 	}
 }
 
-func budgeted(client dashboard.ForgeClient, concurrency int) (*dashboard.GenericSource, *readBudget) {
+// budgeted reads one repository at a time, so the order is the source's own.
+func budgeted(client dashboard.ForgeClient) (*dashboard.GenericSource, *readBudget) {
 	budget := &readBudget{}
-	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, concurrency)
+	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 1)
 	source.SetReadBudget(time.Minute, budget.after)
 
 	return source, budget
@@ -153,7 +157,7 @@ func TestAggregator_ARepoTooSlowToReadKeepsItsRowsWhileTheOthersUpdate(t *testin
 	t.Parallel()
 
 	client := newSlowForgeClient("fast", "slow")
-	source, budget := budgeted(client, 1)
+	source, budget := budgeted(client)
 	agg := dashboard.NewAggregator([]dashboard.Source{source})
 	agg.Refresh(t.Context())
 
@@ -178,7 +182,7 @@ func TestGenericSource_Fetch_EndsAtItsBudgetWhenAClientIgnoresIt(t *testing.T) {
 	client.deaf = true
 	client.set("slow", 1)
 	t.Cleanup(func() { close(client.release) })
-	source, budget := budgeted(client, 1)
+	source, budget := budgeted(client)
 
 	var result dashboard.Result
 	cutShort(t, client, budget, func() { result = source.Fetch(t.Context()) })
@@ -194,7 +198,7 @@ func TestGenericSource_Fetch_ReadsWhatACutReadNeverReachedFirst(t *testing.T) {
 
 	client := newSlowForgeClient("a", "b", "c", "d")
 	client.set("b", 1)
-	source, budget := budgeted(client, 1)
+	source, budget := budgeted(client)
 
 	var result dashboard.Result
 	cutShort(t, client, budget, func() { result = source.Fetch(t.Context()) })
@@ -211,4 +215,29 @@ func TestGenericSource_Fetch_ReadsWhatACutReadNeverReachedFirst(t *testing.T) {
 
 	// Never started first, then the one cut midway, then the rest.
 	assert.Equal(t, []string{"c", "d", "b", "a"}, client.read())
+}
+
+// restartedSource is a source whose GenericSource can be replaced, as a restart
+// does, while the board keeps what it had.
+type restartedSource struct{ *dashboard.GenericSource }
+
+func TestAggregator_ACutReadAfterARestartKeepsTheWebhookState(t *testing.T) {
+	t.Parallel()
+
+	client := newSlowForgeClient("slow", "unreached")
+	first, _ := budgeted(client)
+	source := &restartedSource{first}
+	agg := dashboard.NewAggregator([]dashboard.Source{source})
+	agg.Refresh(t.Context())
+
+	client.set("slow", 2)
+	second, budget := budgeted(client)
+	source.GenericSource = second
+	cutShort(t, client, budget, func() { agg.Refresh(t.Context()) })
+
+	repos := agg.Get().Repos
+	require.Len(t, repos, 2)
+	for _, r := range repos {
+		assert.True(t, r.HasWebhook, r.FullName)
+	}
 }
