@@ -313,6 +313,8 @@ One Go binary serves all of it. `web/` builds to static files that
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
+  A main branch row whose tip the fact names is marked and fetched the same way,
+  and only a read of that row ends its mark.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
 - **A linked issue's state** is a fact the server sends (`state` on each

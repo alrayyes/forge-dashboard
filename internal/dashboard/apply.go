@@ -107,10 +107,11 @@ type board struct {
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
-	// rechecking is the pull requests a trusted fact made doubtful, keyed by
-	// pullRequestKey, until a later read replaces them. A check, a push to a
+	// rechecking is the pull requests and main branches a trusted fact made
+	// doubtful, keyed by pullRequestKey (number 0 for a main branch), until a later read replaces them. A check, a push to a
 	// pull request's head or base branch and a review that states a verdict
-	// set it, once the forge's comparisons of that kind are proven.
+	// set it, once the forge's comparisons of that kind are proven; only a check
+	// marks a main branch.
 	rechecking map[string]recheck
 	// stacks is what merged out of stacks that still have an open pull request.
 	// Its slice is replaced, never edited, so clone needs no copy of it.

@@ -211,3 +211,102 @@ func TestApply_TheStacksCountsReturnWhenTheRecheckExpires(t *testing.T) {
 	assert.NotNil(t, stackChecks(after)[1])
 	assert.NotNil(t, stackChecks(after)[2])
 }
+
+func mainRecheckBoard() board {
+	b := recheckBoard()
+	b.snap.MainBranches = []MainBranch{mainRecheckRow()}
+
+	return b
+}
+
+func mainRecheckRow() MainBranch {
+	return MainBranch{
+		Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchPassed,
+		Commit: &MainBranchCommit{SHA: "9999999"}, Checks: CheckCounts{Passed: 3},
+	}
+}
+
+func mainCheckReported(trusted bool) factArrived {
+	c := checkReported(trusted)
+	c.fact.Commit = "9999999abc"
+
+	return c
+}
+
+func TestApply_ATrustedCheckFactMarksTheMainBranchOfItsCommit(t *testing.T) {
+	t.Parallel()
+	before := mainRecheckBoard()
+
+	after, eff := apply(before, mainCheckReported(true), applyNow)
+
+	assert.True(t, after.snap.MainBranches[0].Rechecking)
+	assert.True(t, eff.wrote)
+	assert.Equal(t, []Item{{Kind: ItemMainBranch, Repo: "o/a"}}, eff.fetch)
+	assert.Equal(t, MainBranchPassed, after.snap.MainBranches[0].Status)
+	assert.Equal(t, CheckCounts{Passed: 3}, after.snap.MainBranches[0].Checks)
+	assert.False(t, before.snap.MainBranches[0].Rechecking, "the board given is left alone")
+}
+
+func TestApply_AnUntrustedCheckFactLeavesTheMainBranchUnmarked(t *testing.T) {
+	t.Parallel()
+
+	after, eff := apply(mainRecheckBoard(), mainCheckReported(false), applyNow)
+
+	assert.False(t, after.snap.MainBranches[0].Rechecking)
+	assert.False(t, eff.wrote)
+}
+
+func TestApply_TheMainBranchMarkEndsOnlyWithAReadOfTheRowBegunAfterTheFact(t *testing.T) {
+	t.Parallel()
+	marked, _ := apply(mainRecheckBoard(), mainCheckReported(true), applyNow)
+	read := func(seq uint64) branchRead {
+		return branchRead{forge: ForgeGitHub, seq: seq, fullName: "o/a", branch: mainRecheckRow()}
+	}
+
+	polled, _ := apply(marked, recheckPoll(11, marked.snap.PullRequests[0]), applyNow.Add(time.Second))
+	assert.True(t, polled.snap.MainBranches[0].Rechecking, "a poll reads no branch")
+
+	older, _ := apply(polled, read(9), applyNow.Add(2*time.Second))
+	assert.True(t, older.snap.MainBranches[0].Rechecking)
+
+	newer, _ := apply(older, read(11), applyNow.Add(3*time.Second))
+	assert.False(t, newer.snap.MainBranches[0].Rechecking)
+	assert.Empty(t, newer.rechecking)
+}
+
+func TestApply_TheMainBranchMarkExpires(t *testing.T) {
+	t.Parallel()
+	marked, _ := apply(mainRecheckBoard(), mainCheckReported(true), applyNow)
+
+	later, _ := apply(marked, checkReported(false), applyNow.Add(recheckLife))
+
+	assert.False(t, later.snap.MainBranches[0].Rechecking)
+	assert.Empty(t, later.rechecking)
+}
+
+func TestApply_AFullReadThatCouldNotReadTheBranchKeepsItsMark(t *testing.T) {
+	t.Parallel()
+	b := mainRecheckBoard()
+	marked, _ := apply(b, mainCheckReported(true), applyNow)
+	marked.fullSeq[ForgeGitHub] = 11
+	marked.unread[repoKey{ForgeGitHub, "o/a"}] = unreadRepo{branch: unreadPart{failed: true}}
+
+	after, _ := apply(marked, checkReported(false), applyNow.Add(time.Second))
+	assert.True(t, after.snap.MainBranches[0].Rechecking)
+
+	delete(after.unread, repoKey{ForgeGitHub, "o/a"})
+	read, _ := apply(after, checkReported(false), applyNow.Add(2*time.Second))
+	assert.False(t, read.snap.MainBranches[0].Rechecking)
+}
+
+func TestRestorableStamp_ARecheckingMainBranchIsReadAgain(t *testing.T) {
+	t.Parallel()
+	finished := applyNow
+	row := mainRecheckRow()
+	row.FinishedAt = &finished
+	require.True(t, mainBranchSettled(row, applyNow))
+
+	row.Rechecking = true
+
+	assert.False(t, mainBranchSettled(row, applyNow))
+}
