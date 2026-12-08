@@ -414,7 +414,7 @@ and compared with the next complete read of the forge that began after it, which
 should no longer list the repository. It changes nothing on the board; the full
 refresh the delivery starts does that. A read of only some repositories never
 answers, nor does one that lacks the repository because a GitHub App
-installation failed. An `unarchived` delivery forgets the archive and is not
+installation failed. A later `unarchived` delivery forgets the archive and is not
 compared itself.
 
 An edit that changes the title of a pull request or an issue is remembered the

@@ -153,7 +153,7 @@ One Go binary serves all of it. `web/` builds to static files that
   compared with whether the next complete read of the forge that began after it
   still lists it (`internal/dashboard/fact_archive.go`). A scoped read never
   answers for it, nor does a read where a GitHub App installation failed and
-  the repository is missing. An `unarchived` delivery forgets it and states
+  the repository is missing. A later `unarchived` delivery forgets it and states
   nothing of its own. It changes no row, and the delivery still starts a full
   refresh, so it is recorded before that read begins. The other repository
   deliveries state nothing to compare.
