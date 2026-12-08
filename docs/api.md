@@ -15,7 +15,8 @@ code it has, counted but not listed; one GraphQL query on GitHub, up to 53
 requests plus one per page of reviews on Forgejo, which has no batch read),
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
-the same way (without release notes),
+the same way (without release notes; for a number that is a pull request it
+also counts the review comments on lines of code),
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the

@@ -168,6 +168,17 @@ but its pop-up does. The count is also read when the pop-up loads, so it can be
 newer than the pill's. A pop-up opened from a `#12` reference to a pull request
 the board doesn't list never mentions line comments.
 
+## Back closes a dialog
+
+In a browser with
+[`CloseWatcher`](https://developer.mozilla.org/docs/Web/API/CloseWatcher), Escape
+and Android's system Back close the open dialog and leave you on the page. The
+desktop browser's own Back button doesn't: it still leaves the page. In a browser
+without `CloseWatcher`, the page adds a history entry while a dialog is open, so
+Back closes the dialog, and removes the entry when the dialog closes another way.
+That covers every dialog, the phone's Filters sheet included; with one dialog
+over another, each Back closes one.
+
 ## Finding a pull request by its number
 
 The title box (`Title or #number`) on the Pull requests, Bots, and Releases
@@ -235,14 +246,16 @@ order, or stays flat, and the select reads the default. The repo, author and
 **Labels** filters hide over one row unless something is picked in that filter,
 since their choices can then only empty the list. A filter that holds a pick
 stays drawn so you can clear it. If a control held focus when it went, focus
-moves to the first control still drawn. The same holds for the Issues, Releases,
-and Bots pages, and in the Filters sheet on a phone.
+moves to the first control still drawn, or on a phone to the **Filters** button
+while that is drawn, so the title box's suggestions don't open over the page. The
+same holds for the Issues, Releases, and Bots pages. In the Filters sheet on a
+phone, focus stays inside the sheet.
 
 The title box hides on its own when the other filters leave exactly one row,
 since it has nothing to narrow. It counts the rows before the box's own text
 applies, and it never hides while it holds text, so a query that leaves one
-row can still be edited or cleared. If it held focus, focus moves to the first
-control still drawn. It comes back when a second row arrives, with no reload.
+row can still be edited or cleared. If it held focus, focus moves the same way.
+It comes back when a second row arrives, with no reload.
 
 ## Issues a pull request closes
 
@@ -475,8 +488,9 @@ click anywhere else on the row.
 A row leaves out a field that the filters have already made the same on every
 row, so the list shows what differs. This holds on the Pull requests and Issues
 lists and for a group's heading. The Releases and Bots lists draw the same pull
-request row, so they follow it, but only the Pull requests and Issues lists have
-an end-to-end test.
+request row, so they follow it, except that a Bots row always has its forge
+pill: bot pull requests are often all on one forge while others are connected,
+and the pill says where a merge goes.
 
 - **Forge pill:** shown while the rows drawn in the list come from more than one
   forge. The list counts the forges of its own rows, not the forges the server
@@ -511,8 +525,10 @@ released next to the title. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
 branch gets Update branch and a line saying release-please won't update it until
 a releasable change lands, and its row shows the Update branch button, which
-takes the Out of date badge's place. With no release pull requests open the
-page says nothing is waiting to ship.
+takes the Out of date badge's place. The line is there only while the row's Update
+branch can be pressed: a release that conflicts, one whose button is locked, and
+one on a read-only forge get none. With no release pull requests open the page
+says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**

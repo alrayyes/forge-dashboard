@@ -209,7 +209,7 @@ test('a saved pick only the held list has is kept when the saved copy arrives', 
         shared: { author: 'github:claude' },
         pr: {},
         issue: {},
-        view: { paused: '1' },
+        view: {},
       }),
     });
   });
@@ -230,7 +230,7 @@ test('a saved pick only the held list has is kept when the saved copy arrives', 
     .toEqual(['github:claude']);
 });
 
-test('the Issues list lands too when the saved copy meets a paused view', async ({
+test('the Issues list lands too when the saved copy meets a paused page', async ({
   page,
 }) => {
   const endpoint = '/api/v1/settings/filter-state';
@@ -248,7 +248,7 @@ test('the Issues list lands too when the saved copy meets a paused view', async 
         shared: { author: 'github:claude' },
         pr: {},
         issue: {},
-        view: { paused: '1' },
+        view: {},
       }),
     });
   });
@@ -292,7 +292,7 @@ test('a saved pick the held Issues list lacks stays held when the saved copy arr
         shared: { author: 'github:ghost' },
         pr: {},
         issue: {},
-        view: { paused: '1' },
+        view: {},
       }),
     });
   });

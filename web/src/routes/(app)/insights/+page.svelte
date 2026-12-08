@@ -13,6 +13,7 @@
   import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import {
     releaseHeldPick as releaseHeldPickWiring,
     setHideDependencyDashboard,
@@ -34,6 +35,7 @@
     type RateLimitBudget,
     rateLimitSeverity,
   } from "#lib/rate-limit.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // GitHub tracks REST and GraphQL as two independent budgets (#361). The
   // page draws one block for each, in this order, from the forge's list.
@@ -388,7 +390,7 @@
     if (state === "pending") return;
     untrack(() => {
       if (state === "failed") {
-        if (status === 401) window.location.href = "/login.html";
+        if (status === 401) goToSignIn();
         return;
       }
       if (!data) return;
@@ -567,6 +569,9 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .rank-label .forge-badge {
+      margin-right: 6px;
     }
     .rank-track {
       grid-column: 1 / -1;
@@ -923,9 +928,12 @@
           </p>
         {:else}
           <div class="rank-list" id="repo-pr-ranking">
-            {#each prRepoRanking.top as entry (entry.repo)}
+            {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
               <div class="rank-row">
-                <span class="rank-label" title={entry.repo}>{entry.repo}</span>
+                <span class="rank-label" title={entry.repo}>
+                  <ForgeBadge forge={entry.forge} />
+                  {entry.repo}
+                </span>
                 <span class="rank-count">{entry.count}</span>
                 <div class="rank-track">
                   <div
@@ -955,9 +963,12 @@
           </p>
         {:else}
           <div class="rank-list" id="repo-issue-ranking">
-            {#each issueRepoRanking.top as entry (entry.repo)}
+            {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
               <div class="rank-row">
-                <span class="rank-label" title={entry.repo}>{entry.repo}</span>
+                <span class="rank-label" title={entry.repo}>
+                  <ForgeBadge forge={entry.forge} />
+                  {entry.repo}
+                </span>
                 <span class="rank-count">{entry.count}</span>
                 <div class="rank-track">
                   <div

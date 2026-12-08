@@ -1,0 +1,74 @@
+# The Lighthouse audit alone, on a schedule (#5957). ci.yml runs it on pushes
+# to main only, so a quiet week would show no score while the runner and the
+# dependencies drift. It is a workflow of its own because a `schedule:` trigger
+# on ci.yml would run the whole pipeline. The report is the run's
+# `lighthouse-reports` artifact; nothing here publishes to Pages.
+#
+# The steps are ci.yml's `lighthouse` job's, and scripts/ci-lighthouse.test.ts
+# fails when they differ. The image line is checked by
+# scripts/test-playwright-image.sh and repinned by pin-playwright-image.yml.
+name: lighthouse
+
+on:
+  schedule:
+    # Mondays. Off the hour, when GitHub's scheduler is less busy.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: 0
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - run: go build -o forge-dashboard ./cmd/forge-dashboard
+      - name: audit the pages with Lighthouse against a real binary
+        env:
+          ADDR: ":8080"
+          GITHUB_TOKEN: ""
+          FORGEJO_URL: ""
+          FORGEJO_TOKEN: ""
+          DB_PATH: "./tmp-e2e-data/forge-dashboard.db"
+          RP_ID: "localhost"
+          RP_ORIGIN: "http://localhost:8080"
+        run: |
+          ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          export ENCRYPTION_KEY
+          ./forge-dashboard &
+          echo $! > server.pid
+          npx wait-on http://localhost:8080/healthz
+          bun run scripts/save-admin-session.ts
+          # puppeteerScript makes lhci resolve Chrome through puppeteer-core,
+          # which has no browser of its own and hides the installed ones, so
+          # point it at the Chromium that ships in the job's Playwright image.
+          CHROME_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")" \
+            bunx lhci autorun
+          kill "$(cat server.pid)"
+      - name: upload Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          # .lighthouseci is a dot directory, which upload-artifact skips
+          # unless told otherwise.
+          include-hidden-files: true
+          # The report is the point of this run, so none is a failure.
+          if-no-files-found: error
+          retention-days: 7

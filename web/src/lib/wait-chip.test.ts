@@ -8,6 +8,7 @@ import {
   armedChipOnRow,
   armedDetails,
   armedRowChip,
+  armedWaitOffersUpdate,
   autoMergeChip,
   autoMergeWording,
   mergeWaitChip,
@@ -778,21 +779,29 @@ describe('what the row still draws as a chip', () => {
     'rate_limited',
     'blocked_by_protection',
   ])('an armed wait on %p is said by the pressed toggle', (code) => {
-    expect(armedChipOnRow(armed({ code }), false)).toBe(false);
+    expect(armedChipOnRow(armed({ code }))).toBe(false);
   });
 
   test('a merge under way keeps its chip: the toggle cannot show it', () => {
-    expect(armedChipOnRow(armed({ code: '', forge: 'forgejo' }), false)).toBe(
-      true,
-    );
+    expect(armedChipOnRow(armed({ code: '', forge: 'forgejo' }))).toBe(true);
   });
 
   test('a stopped auto-merge keeps its chip: it needs a person', () => {
-    expect(armedChipOnRow(armed({ state: 'stopped' }), false)).toBe(true);
+    expect(armedChipOnRow(armed({ state: 'stopped' }))).toBe(true);
   });
 
-  test('the chip that is also the Update branch button stays', () => {
-    expect(armedChipOnRow(armed(), true)).toBe(true);
+  // #6360: an armed wait on CI draws Update branch as a button of its own, not
+  // as a chip beside the pressed toggle.
+  test('a wait on CI leaves room for an Update branch button', () => {
+    expect(armedWaitOffersUpdate(armed(), 'checks_pending')).toBe(true);
+  });
+
+  test.each([
+    ['a stacked wait', {}, 'stacked'],
+    ['a stopped auto-merge', { state: 'stopped' }, 'checks_pending'],
+    ['a merge under way', { code: '', forge: 'forgejo' }, ''],
+  ] as const)('%s offers no Update branch on the row', (_, over, code) => {
+    expect(armedWaitOffersUpdate(armed(over), code)).toBe(false);
   });
 
   test('a wait on CI is the pill, so the row draws no chip for it', () => {

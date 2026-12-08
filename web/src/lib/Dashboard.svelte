@@ -135,7 +135,6 @@
     setGroupBy,
     setHideDependencyDashboard,
     setHideTitleRegex,
-    setPaused,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -315,23 +314,17 @@
     type MergeWait,
     mergeWaitChip,
     armedChipOnRow,
+    armedWaitOffersUpdate,
     armedDetails,
     armedRowChip,
     mergeWaitOnRow,
     type Chip,
     joinNames,
     buildWaitChip,
-    type SwapDrawing,
     queuedChip,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
-  import {
-    swapPhaseOf,
-    chipFitsSwap,
-    swapSourceOf,
-    type SourceLike,
-  } from "#lib/wait-chip-swap.js";
   import type { RevealOutcome } from "#lib/feedback-ui.js";
   import {
     budgetText,
@@ -396,6 +389,7 @@
   import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button) —
@@ -794,9 +788,7 @@
         restartingNow = on;
         syncUpdating();
       },
-      sessionExpired: () => {
-        window.location.href = "/login.html";
-      },
+      sessionExpired: goToSignIn,
       ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
@@ -999,8 +991,7 @@
         // The dialog's own list is read in full, so only the snapshot's pill
         // can be counting.
         incomplete: !live && item.checksIncomplete === true,
-        // The server's fact, kept on the dialog's own list too: the row it
-        // opened from is still being read again.
+        // Kept on the dialog's own list too: that row is still being re-read.
         rechecking: isRechecking(item),
         counts:
           SEGMENTED_CI.has(status) ||
@@ -1008,6 +999,7 @@
           status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
+        reportsQueued: live?.reportsQueued,
       });
       return { status, awaiting, model };
     }
@@ -1416,70 +1408,32 @@
       const blockedReason = stoppedBlockedReason(pr);
       if (blockedReason && chip.state === "stopped")
         chip.detail = blockedReason;
-      // Cancel auto-merge is the row's action, drawn by pullPart (#4971).
-      const disarms =
-        !isSettled(pr) &&
-        chip.action === "disarm" &&
-        !!findAction(pr, "cancel_auto_merge");
-      const swap =
-        disarms && chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
-          ? waitSwapOf(pr)
-          : undefined;
       // The pressed toggle says it, and its tooltip carries the words (#5886).
       // A row with no toggle to say it keeps the chip.
       if (
         !isSettled(pr) &&
         findAction(pr, "cancel_auto_merge") &&
-        !armedChipOnRow(chip, swap !== undefined)
+        !armedChipOnRow(chip)
       )
         return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
-        swap,
       });
     }
 
-    // #4942: on an armed pull request behind its base, the chip's label is the
-    // Update branch control. The row draws no Update branch button of its own
-    // (#4971). One is still built, because it is the one place the rules live
-    // (locked, pending, retry): it is never put in the page, the swap only
-    // clicks it and reads how it stands. The dialog's footer has no chip and
-    // keeps its button.
-    function waitSwapOf(pr: PullRequestItem): SwapDrawing | undefined {
-      if (idScope !== "" || isSettled(pr)) return undefined;
-      const cell = updateBranchBesidePrimary(pr)
-        ? updateBranchActionCell(pr)
-        : null;
-      const real = swapSourceOf(cell as (HTMLElement & SourceLike) | null) as
-        HTMLButtonElement | undefined;
-      if (!cell || !real) return undefined;
-      // The real button goes pending the moment it is clicked, so "in flight"
-      // is what this chip did, not a word on the button.
-      let ran = false;
-      return {
-        phase: () => {
-          const phase = swapPhaseOf({
-            disabled: real.getAttribute("aria-disabled") === "true",
-            ran,
-          });
-          if (phase === "idle") ran = false;
-          return phase;
-        },
-        reason: () => {
-          const id = real.getAttribute("aria-describedby");
-          const node = id
-            ? (cell.querySelector(`[id="${id}"]`) ??
-              document.getElementById(id))
-            : null;
-          return node?.textContent?.trim() ?? "";
-        },
-        run: () => {
-          ran = true;
-          real.click();
-        },
-      };
+    // Update branch on an armed pull request that is behind and waiting on CI,
+    // in the slot beside the toggle (#6360).
+    function armedUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
+      const chip = armedChipOf(pr);
+      const offer =
+        chip &&
+        armedWaitOffersUpdate(chip, pr.autoMerge?.code) &&
+        updateBranchBesidePrimary(pr)
+          ? rowUpdateBranchOffer(pr)
+          : null;
+      return offer && { ...offer, secondary: true };
     }
 
     // The armed state's whole wording, in the details dialog (#4971). The Merge
@@ -2023,7 +1977,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -2548,7 +2502,7 @@
         headers: { Accept: "application/json" },
       }).catch(() => null);
       if (res?.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return { failed: true };
       }
       const everything: DashboardSnapshot | null = await Promise.resolve(
@@ -3156,15 +3110,16 @@
           : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt), [
               updateFix,
             ]);
-      const update =
-        settledRow || armed
-          ? null
+      const update = settledRow
+        ? null
+        : armed
+          ? armedUpdateBranch(pr)
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
               [merge, close, updateFix],
             );
-      // An armed row shows one action (#4971): queueing is in the pop-up.
+      // An armed row never queues from the row (#4971): that is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
 
       return {
@@ -3823,7 +3778,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return;
@@ -4376,7 +4331,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4537,7 +4492,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4682,8 +4637,7 @@
         confirmStates[kind][key]?.phase === "confirming"
       )
         delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, mid-menu-close or
-      // mid-render itself.
+      // The caller renders for these: it is mid-click, -menu-close or -render.
       if (
         reason === "replaced" ||
         reason === "dropped" ||
@@ -4692,12 +4646,13 @@
         return;
       // Rendering also lets a snapshot the armed row was holding back land.
       renderPRBoard();
+      if (reason === "timeout" && kind === "merge")
+        feedback.announce("Merge confirmation cancelled");
       if (reason === "cancel" || reason === "escape")
         document
           .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
           ?.focus();
     }
-
     const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
 
     function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
@@ -4885,7 +4840,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5082,7 +5037,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           // 202: the forge scheduled the update as a background job
@@ -5373,7 +5328,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5855,14 +5810,13 @@
     });
 
     function updatesPaused(): boolean {
-      return sharedState.view.paused === "1";
+      return livePaused;
     }
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state beside
-    // "paused": how the list is shown, not something "Clear filters"
-    // resets.
+    // passes the choice on and shows the count. Kept in view state: how the
+    // list is shown, not something "Clear filters" resets.
     function draftsOn(): boolean {
       return sharedState.view.drafts === "1";
     }
@@ -6001,7 +5955,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             return false;
           }
           return res.status === 204;
@@ -6127,10 +6081,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    function syncPauseControl() {
-      livePaused = updatesPaused();
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -6410,7 +6360,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -6487,6 +6437,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -6679,7 +6633,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -6908,7 +6862,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 201 || res.status === 200)
@@ -6938,7 +6892,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (!res.ok && res.status !== 404)
@@ -7172,7 +7126,7 @@
         } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       }).then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           throw new Error("session expired");
         }
         if (res.status === 204) return;
@@ -7710,7 +7664,6 @@
         "pr-sort-select",
       ) as HTMLSelectElement | null;
       if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-      syncPauseControl();
     }
 
     function renderBoth() {
@@ -7960,7 +7913,7 @@
           isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
-        const fields = rowFields(visible, sharedState.shared, groupBy);
+        const fields = rowFields(visible, sharedState.shared, groupBy, view);
         if (isPR) pullFields = fields;
         else issueFields = fields;
 
@@ -8180,9 +8133,7 @@
     );
 
     togglePause = () => {
-      setPaused(sharedState, !updatesPaused());
-      Filters.saveState(sharedState);
-      syncPauseControl();
+      livePaused = !livePaused;
       announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
@@ -8191,7 +8142,6 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    syncPauseControl();
     showDraftsButton?.addEventListener("click", () => {
       setDrafts(sharedState, !draftsOn());
       Filters.saveState(sharedState);
@@ -8489,10 +8439,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 
@@ -9532,9 +9478,7 @@
     registerWebMCPTools(
       {
         getDashboard: () => feed.read(),
-        onSessionExpired() {
-          window.location.href = "/login.html";
-        },
+        onSessionExpired: goToSignIn,
       },
       document.modelContext,
     );
