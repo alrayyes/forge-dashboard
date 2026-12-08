@@ -534,6 +534,17 @@ export function parseLogLines(text: string): LogLine[] {
   });
 }
 
+// What a log with errors says above itself: the line it opened on, by the
+// number the view shows, and how many error lines it holds. Null with none.
+export function errorSummary(lines: LogLine[]): string | null {
+  const first = lines.findIndex((l) => l.kind === 'error');
+  if (first < 0) return null;
+  const count = lines.filter((l) => l.kind === 'error').length;
+  const number = lines[first].from ?? first + 1;
+
+  return `First error on line ${number}. ${count} error ${count === 1 ? 'line' : 'lines'}.`;
+}
+
 // The most raw lines one JSON entry may span. A longer dump stays as lines.
 const JSON_MAX_LINES = 500;
 

@@ -862,11 +862,22 @@ function load(): Promise<Renderer> {
   return renderer;
 }
 
+// Moves every heading below a dialog's own h3: `#` becomes h4, `##` h5, the
+// rest h6. The class keeps the level written, so its size can stay (#6184).
+// The input is rendered output, where `<h` only ever opens a real heading.
+function underH3(html: string): string {
+  const level = (n: string) => Math.min(Number(n) + 3, 6);
+  return html
+    .replace(/<h([1-6])(?=[\s>])/g, (_, n) => `<h${level(n)} class="md-h${n}"`)
+    .replace(/<\/h([1-6])>/g, (_, n) => `</h${level(n)}>`);
+}
+
 // `repoUrl` is the repository the text belongs to; with it, `#12` and
 // `owner/repo#12` link to the item on that forge. `monoReferences` gives a
 // link labelled with a number or a commit hash the `mono` class.
 // `imageSource` maps an image address to where the page loads it from, or
-// null to refuse it; without one no image loads.
+// null to refuse it; without one no image loads. `underHeading` is for text
+// shown below an h3, which its own headings must not outrank.
 export async function renderMarkdown(
   text: string,
   options: {
@@ -874,13 +885,15 @@ export async function renderMarkdown(
     references?: ReferenceOptions;
     monoReferences?: boolean;
     imageSource?: ImageSource;
+    underHeading?: boolean;
   } = {},
 ): Promise<string> {
   const repoUrl = options.repoUrl ?? undefined;
-  return (await load()).render(text, {
+  const html = (await load()).render(text, {
     repoUrl,
     dashboardRefs: options.references,
     monoReferences: options.monoReferences,
     imageSource: options.imageSource,
   });
+  return options.underHeading ? underH3(html) : html;
 }

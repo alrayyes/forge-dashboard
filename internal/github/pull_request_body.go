@@ -16,7 +16,7 @@ func (c *Client) PullRequestBody(ctx context.Context, owner, name string, number
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	pr, resp, err := c.restClient.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
-		return "", asClientError(c.restError(ctx, http.MethodGet, path, err))
+		return "", asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 
@@ -30,7 +30,7 @@ func (c *Client) SetPullRequestBody(ctx context.Context, owner, name string, num
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
 	_, resp, err := c.restClient.PullRequests.Edit(ctx, owner, name, number, &ghsdk.PullRequest{Body: &body})
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPatch, path, err))
+		return asClientError(c.restError(ctx, http.MethodPatch, path, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
 

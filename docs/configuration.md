@@ -368,6 +368,18 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
   keep using the installation's token. A GitHub App's user token reaches only
   the repos where the App is installed, so with no installation the dashboard
   may find few or none.
+- **Dependabot commands beside an installation.** Dependabot ignores a GitHub
+  App, so with no saved token the dashboard posts `@dependabot` comments with
+  your user token, and they show up as you.
+
+Who posts a comment on GitHub:
+
+- **An installation and a saved token:** the token's user, for every comment.
+- **An installation, a linked account and no saved token:** you for
+  `@dependabot` commands, the App for every other comment.
+- **An installation and neither:** the App. The Dependabot buttons are locked.
+- **No installation:** whoever the dashboard reads as, the linked account first
+  and then the saved token.
 
 ## GitHub App support
 
@@ -413,13 +425,14 @@ To use it:
    The dashboard puts these events on each repository's webhook itself:
    `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
-   `issue_comment`, `release`, `repository`, `dependabot_alert`,
+   `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
    `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
 event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
-   That is Checks for `check_run`, Commit statuses for `status`, Contents for
+   That is Issues for `milestone`, Checks for `check_run`, Commit statuses for
+   `status`, Contents for
    `push` and `release`, Metadata for `repository`,
    Dependabot alerts for `dependabot_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for

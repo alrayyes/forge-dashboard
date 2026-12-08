@@ -1813,9 +1813,6 @@ select.col-filter {
   font-weight: 600;
   color: var(--ink);
 }
-.filter-chip .pick-image {
-  margin-right: -2px;
-}
 .label-filter-clear {
   margin-top: 6px;
   min-height: 32px;
@@ -4176,6 +4173,14 @@ button.pipeline-check-link:disabled {
 .run-expand:focus-visible {
   text-decoration: underline;
 }
+.run-main {
+  flex: 1 1 100%;
+}
+.run-first-error {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
 .run-wide-dialog {
   box-sizing: border-box;
   width: min(
@@ -4498,7 +4503,6 @@ button.pipeline-check-link:disabled {
   max-width: 100%;
 }
 .filters-trigger,
-.active-filters,
 .sheet-only {
   display: none;
 }
@@ -4582,40 +4586,6 @@ button.pipeline-check-link:disabled {
   .filter-bar > .quick-pills,
   .filter-bar > .segment {
     display: none;
-  }
-  .active-filters {
-    order: 2;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    /* The strip scrolls; it must not push the page wider than the window
-       when the chips add up to more than the width. */
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .active-filters[hidden] {
-    display: none;
-  }
-  .filter-chip {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 14px;
-    font-family: inherit;
-    font-size: 0.8125rem;
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ink);
-    cursor: pointer;
-  }
-  .filter-chip:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
   .filter-bar .filter-controls {
     display: none;
@@ -4801,8 +4771,8 @@ button.pipeline-check-link:disabled {
     padding: 4px 0 2px;
     gap: 0 8px;
   }
-  /* The name, the nav icons and sign out wrap as one row of header items
-     instead of as a block of their own. */
+  /* The nav icons and sign out wrap as one row of header items instead of
+     as a block of their own. */
   .header-status {
     display: contents;
   }
@@ -4823,9 +4793,6 @@ button.pipeline-check-link:disabled {
   .filter-bar-top {
     flex: 1 1 180px;
     min-width: 0;
-  }
-  .active-filters {
-    flex: 0 0 100%;
   }
   .board-head {
     padding: 6px 18px 4px;

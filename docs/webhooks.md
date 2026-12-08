@@ -98,6 +98,7 @@ request or a comment but never to that pull request's checks finishing.
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | A pull request opening, closing, or its labels/reviewers changing                               | Pull requests                                      | Pull Request                                                                            |
 | An issue opening or closing                                                                     | Issues                                             | Issue                                                                                   |
+| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: waits for the next poll                                                           |
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                     |
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
@@ -140,6 +141,11 @@ Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 which the hook subscribes to, but a Forgejo row shows no release, so the
 delivery is acknowledged and nothing is fetched. A repository event isn't
 added there.
+
+Forgejo has no event for editing a milestone
+([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)
+only cover putting an issue in one or taking it out), so an edit there shows at
+the next poll.
 
 ## Deliveries that fetch nothing
 
@@ -385,8 +391,12 @@ matched by the name as the forge gives it, which GitHub spells the same in a
 delivery and in its listing. `private` and `internal` count as the same,
 because a privatization that says no more states `private` and the listing may
 say `internal`. Agreements and differences are counted per forge under their own
-kind. That comparison shows and changes nothing: the row's visibility still
-comes from the next read, and the delivery still has the repository fetched.
+kind. Once a forge's record has 20 of these agreements and no difference since
+the server started, a privatization also changes the repository's row at once,
+and a full read that began before it can't change it back. One that makes it
+public never does: it can be old or redelivered, so only a read says a
+repository is public. Two different answers at one time leave the repository
+private until a read. Either way the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
 An edit that changes the title of a pull request or an issue is remembered the

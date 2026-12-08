@@ -386,7 +386,7 @@ test.describe('settings, repositories', () => {
     });
     await expect(toggle).toBeDisabled();
     await expect(toggle).toHaveAccessibleDescription(
-      /Dependabot needs a personal access token/,
+      /Connect your GitHub account or save a personal access token/,
     );
     await expectNoAxeViolations(page);
   });

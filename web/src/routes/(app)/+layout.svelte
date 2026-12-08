@@ -36,13 +36,9 @@
     settleFirstRefresh,
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
+  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
 
   let { children } = $props();
-
-  // The part of GET /api/v1/auth/session's body this layout reads.
-  type Session = Pick<Schema<"SessionUser">, "displayName">;
-
-  let displayName = $state("");
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -
@@ -122,12 +118,6 @@
     navLinkShown(releases, isCurrentRoute("/releases")),
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
-
-  function signOut() {
-    fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
-      window.location.href = "/login.html";
-    });
-  }
 
   // nav.js used to be a plain DOM-query IIFE — its own logic is ported
   // above/below as real Svelte state now. footer.js's own injection is
@@ -316,7 +306,7 @@
         .finally(settled);
     }
 
-    // ---- who's signed in ----
+    // ---- is anyone signed in ----
     // Ported from nav.js verbatim in behavior: same endpoint, same 401
     // redirect target — except disclaimer and privacy
     // (see isPublicRoute above), which stay put on a 401 instead of
@@ -326,18 +316,17 @@
       .then((res) => {
         if (res.status === 401) {
           if (!isPublicRoute()) {
-            window.location.href = "/login.html";
+            goToSignIn();
           }
           return null;
         }
         return res.ok ? res.json() : null;
       })
-      .then((session: Session | null) => {
+      .then((session: Schema<"SessionUser"> | null) => {
         if (!session) {
           settleFirstRefresh();
           return;
         }
-        displayName = session.displayName;
         if (gone) return;
         // A board with nothing linked has nothing to show: the first-login
         // page is where it gets set up (#4026). Public pages stay put.
@@ -399,13 +388,6 @@
       </div>
     </a>
     <div class="header-status">
-      <span
-        class="mono"
-        id="whoami"
-        style="font-size:0.75rem;color:var(--ink-3);"
-      >
-        {displayName}
-      </span>
       <nav class="app-nav" aria-label="Main">
         <a
           class="theme-toggle"

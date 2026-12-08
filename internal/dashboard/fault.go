@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"syscall"
+	"time"
 )
 
 // FailedRequest matches components.schemas.ForgeFailure.request: what was
@@ -80,6 +82,20 @@ func FaultOf(err error) Fault {
 	}
 
 	return ""
+}
+
+// Undecodable reports whether err is a decoder rejecting the bytes it was
+// given, as opposed to never getting them.
+func Undecodable(err error) bool {
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		return true
+	}
+	_, ok := errors.AsType[*time.ParseError](err)
+
+	return ok
 }
 
 type faultRule struct {
