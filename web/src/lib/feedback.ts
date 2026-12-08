@@ -44,6 +44,8 @@ export type BotRequest = {
 };
 
 export type ActivityEntry = {
+  // No toast or announcement unless it fails.
+  hushed?: boolean;
   id: number;
   actionKey: string;
   ref: ActionRef;
@@ -226,6 +228,7 @@ export function createFeedbackStore(
   }));
   // Newest first.
   let toasts: Toast[] = [];
+  let hushing = false;
   const listeners = new Set<() => void>();
   const announcers = new Set<(message: string) => void>();
 
@@ -306,6 +309,7 @@ export function createFeedbackStore(
         bot: input.bot,
         retry: input.retry,
         canRetry: false,
+        hushed: hushing,
       });
       if (entries.length > MAX_ENTRIES) {
         const drop = entries.find((e) => isFinished(e.phase));
@@ -331,18 +335,27 @@ export function createFeedbackStore(
       if (patch.acknowledged !== undefined && entry.bot)
         entry.bot = { ...entry.bot, acknowledged: patch.acknowledged };
       entry.updatedAt = now();
-      if (patch.toast) {
+      // A hushed action only speaks up when it goes wrong.
+      const failed = entry.phase === 'failed' || entry.phase === 'expired';
+      const silent = entry.hushed && !failed;
+      if (patch.toast && !silent) {
         // Only a failure or a timeout is an error; a request the forge
         // accepted (still queued) reads as success too.
-        pushToast(
-          entry,
-          entry.phase === 'failed' || entry.phase === 'expired'
-            ? 'error'
-            : 'success',
-        );
+        pushToast(entry, failed ? 'error' : 'success');
       }
-      say(entry.ref, patch.announce);
+      if (!silent) say(entry.ref, patch.announce);
       emit();
+    },
+
+    // Actions started inside `send` are a bulk run's rows: the run's own line
+    // reports them (#6190).
+    quietly<T>(send: () => T): T {
+      hushing = true;
+      try {
+        return send();
+      } finally {
+        hushing = false;
+      }
     },
 
     // One polite sentence for the live region and nothing else: no toast,

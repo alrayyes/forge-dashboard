@@ -53,7 +53,7 @@ test('each dialog has a status line and a title that names it', () => {
   for (const verb of ['rebase-all', 'rerun-all']) {
     const status = el.querySelector(`#${verb}-status`);
     expect(status?.getAttribute('role')).toBe('status');
-    expect(status?.classList.contains('sr-only')).toBe(true);
+    expect(status?.classList.contains('sr-only')).toBe(false);
     expect(
       el.querySelector(`#${verb}-dialog`)?.getAttribute('aria-labelledby'),
     ).toBe(`${verb}-title`);

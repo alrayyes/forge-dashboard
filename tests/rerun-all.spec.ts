@@ -157,7 +157,6 @@ for (const [name, path, rows] of [
       const { posts } = await open(page, path, [...rows], mixedProbes, {
         refuse: { 4: 'The run is too old to rerun.' },
       });
-      const rowTop = (await page.locator('.row').first().boundingBox())?.y;
       await page
         .getByRole('button', { name: 'Rerun failed checks (3)' })
         .click();
@@ -189,7 +188,9 @@ for (const [name, path, rows] of [
         'Rerun queued for 1 of 2. 1 refused.',
       );
       expect(posts).toEqual([1, 4]);
-      // The refusal is told in the dialog, so no row moves.
+      // The run's line is on the page by now (#6190). The refusal is told in
+      // the dialog, so no row moves any further.
+      const rowTop = (await page.locator('.row').first().boundingBox())?.y;
       const refusal = page.getByRole('dialog', {
         name: 'Rerun queued for 1 of 2. 1 refused.',
       });
