@@ -309,7 +309,6 @@
   "settings-ignore-regex-colour.spec.ts": 4.438,
   "settings-installation-previous.spec.ts": 3.108,
   "settings-mcp-help.spec.ts": 7.682,
-  "settings-repositories-auto-update-message.spec.ts": 31.222,
   "settings-repositories-clear-filters.spec.ts": 7.973,
   "settings-repositories-failing.spec.ts": 6.632,
   "settings-repositories-ignore.spec.ts": 35.379,

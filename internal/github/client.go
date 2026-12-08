@@ -193,6 +193,11 @@ type Client struct {
 	// otherwise — a PAT Client's own restClient already is a user.
 	commentRestClient *ghsdk.Client
 
+	// commandBearer and commandRestClient, when set, are the linked GitHub
+	// user, who posts "@dependabot" commands when no personal token does.
+	commandBearer     func() (string, error)
+	commandRestClient *ghsdk.Client
+
 	// permanentError, when non-empty, makes every Fetch report this forge
 	// as unreachable with this exact reason (#620) — used by
 	// NewUnreachableClient for a credential that failed to construct at
@@ -431,8 +436,8 @@ func NewUnreachableClient(reason string) *Client {
 }
 
 // dependabotAppBlockedReason is shown on the Dependabot buttons when the
-// credential is a GitHub App with no personal token to send commands as.
-const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Save a personal access token in Settings to send them as you."
+// credential is a GitHub App with no user to send commands as.
+const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account or save a personal access token in Settings to send them as you."
 
 // SetCommentToken makes every comment (CommentPullRequest and CommentIssue) post with token (a user's
 // personal access token) instead of this Client's own credential, so
@@ -449,15 +454,46 @@ func (c *Client) SetCommentToken(token string) {
 	c.commentRestClient = restClient
 }
 
+// SetCommandBearer makes "@dependabot" comments post as the linked GitHub
+// user, whose current token bearer yields. A comment token wins over it, and
+// every other comment still uses this Client's own credential.
+func (c *Client) SetCommandBearer(bearer func() (string, error)) {
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: bearerTransport{base: http.DefaultTransport, bearer: bearer}})
+	if u, err := url.Parse(c.baseURL + "/"); err == nil {
+		restClient.BaseURL = u
+	}
+	c.commandBearer, c.commandRestClient = bearer, restClient
+}
+
 // DependabotCommandsBlockedReason implements
 // dashboard.DependabotCommandBlocker: an App-authenticated Client with no
-// comment token can't make Dependabot listen.
+// comment token and no usable linked user can't make Dependabot listen. Asking
+// for the user's token renews an expired one, so a link that can no longer be
+// renewed counts as none.
 func (c *Client) DependabotCommandsBlockedReason() string {
-	if c.appAuthenticated && c.commentRestClient == nil {
-		return dependabotAppBlockedReason
+	if !c.appAuthenticated || c.commentRestClient != nil {
+		return ""
+	}
+	if c.commandBearer != nil {
+		if _, err := c.commandBearer(); err == nil {
+			return ""
+		}
 	}
 
-	return ""
+	return dependabotAppBlockedReason
+}
+
+// commentClient is who posts body, and whether that is a user's credential
+// rather than this Client's own.
+func (c *Client) commentClient(body string) (*ghsdk.Client, bool) {
+	switch {
+	case c.commentRestClient != nil:
+		return c.commentRestClient, true
+	case c.commandRestClient != nil && strings.HasPrefix(body, "@dependabot "):
+		return c.commandRestClient, true
+	default:
+		return c.restClient, false
+	}
 }
 
 // recordRequest builds and persists this call's own request_log entry
@@ -1451,21 +1487,18 @@ func (c *Client) CommentPullRequest(ctx context.Context, owner, name string, num
 }
 
 // postComment posts body as a comment on issue or pull request number: both
-// share GitHub's one comments endpoint. With a personal token saved beside an
-// App, the comment goes out as that person.
+// share GitHub's one comments endpoint. Beside an App, commentClient decides
+// whether the comment goes out as a person.
 func (c *Client) postComment(ctx context.Context, owner, name string, number int, body string) error {
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d/comments", owner, name, number)
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
-	rest := c.restClient
-	if c.commentRestClient != nil {
-		rest = c.commentRestClient
-	}
+	rest, asUser := c.commentClient(body)
 	_, resp, err := rest.Issues.CreateComment(ctx, owner, name, number, &ghsdk.IssueComment{Body: &body})
 	if err != nil {
 		return asClientError(c.restError(ctx, http.MethodPost, path, err))
 	}
-	if c.commentRestClient != nil {
-		// The personal token has its own budget; recording it as the App's
+	if asUser {
+		// A user's token has its own budget; recording it as the App's
 		// would make forge-health report the wrong number.
 		c.recordRequest(ctx, http.MethodPost, path, resp.StatusCode, requestlog.OutcomeSuccess, nil)
 	} else {

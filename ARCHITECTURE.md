@@ -134,12 +134,14 @@ One Go binary serves all of it. `web/` builds to static files that
   as the forge gives it, which GitHub spells the same in a delivery and in its
   listing. `private` and `internal` count as one class, because a
   privatization that says no more states `private` and the listing may say
-  `internal`. The comparison is counted under its own kind per forge. It is
-  compare-only: it shows nothing and changes nothing. The statement compared
-  last per repository is kept a day so a redelivery isn't counted again, and
-  so is a pair dropped unseen at one
-  time: after a read has passed them, no statement of either side or any
-  older is compared on its own. Forgejo sends
+  `internal`. The comparison is counted under its own kind per forge. Once 20
+  comparisons of a forge agreed and none differed since the process started, a
+  privatization also changes the row at once and holds against a full read
+  begun before it; a delivery that makes one public never does, and two answers
+  at one time leave the repository private until a read. The statement compared
+  last per repository is kept a day so a redelivery isn't counted again, and so
+  is a pair dropped unseen at one time: after a read has passed them, no
+  statement of either side or any older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
   An edit of a pull request's or an issue's title is remembered the same way
@@ -334,6 +336,9 @@ One Go binary serves all of it. `web/` builds to static files that
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
   `TitleSearch.svelte` is the title box with its slash hint, clear button and
   list of titles; the page fills the list and wires the button and the slash key.
+  `ActiveFilters.svelte` is the phone's chips for what is filtered, and
+  `active-filters.ts` what each says and clears; the page redraws them only when
+  what they show changes, and says how to clear its controls.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
@@ -524,9 +529,11 @@ it does not (jobs from the stream). Both sides read the cases in
 `internal/dashboard/testdata/newest_runs.json`. On GitHub the row's duration
 is the run that finished last, from its own first start to its last finish.
 
-Two workflow files with the same display name read as one workflow, because
-the rule keys on the name and run numbers count per workflow file. Their runs
-supersede each other.
+The server tells workflows apart by id where the forge gives one (GitHub),
+else by workflow name, and only then by the run's name: a "run-name:" workflow
+names each run for its title. The page's copy still groups by the run's name
+alone, so there two workflows of one run name read as one, and one workflow
+with two run titles reads as two.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs

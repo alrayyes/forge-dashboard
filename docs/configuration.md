@@ -369,6 +369,18 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
   keep using the installation's token. A GitHub App's user token reaches only
   the repos where the App is installed, so with no installation the dashboard
   may find few or none.
+- **Dependabot commands beside an installation.** Dependabot ignores a GitHub
+  App, so with no saved token the dashboard posts `@dependabot` comments with
+  your user token, and they show up as you.
+
+Who posts a comment on GitHub:
+
+- **An installation and a saved token:** the token's user, for every comment.
+- **An installation, a linked account and no saved token:** you for
+  `@dependabot` commands, the App for every other comment.
+- **An installation and neither:** the App. The Dependabot buttons are locked.
+- **No installation:** whoever the dashboard reads as, the linked account first
+  and then the saved token.
 
 ## GitHub App support
 

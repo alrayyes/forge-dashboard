@@ -653,6 +653,10 @@ func linkedGitHubClient(shared githubShared, baseURL string, recorder requestlog
 // An installation whose client cannot be built is logged and left out, and the
 // rest still read. It is nil when none could be built.
 func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte, baseURL string, recorder requestlog.Recorder, stats *apistats.Counters, shared githubShared) dashboard.Source {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	linked, _ := shared.linked.Bearer(ctx)
+
 	var members []github.Member
 	for _, id := range ids {
 		client, err := github.NewAppClient(appID, id, key, baseURL, recorder)
@@ -665,8 +669,12 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 			client.SetWebhookPath("/api/webhooks/github/" + c.WebhookToken)
 		}
 		// Dependabot ignores GitHub Apps, so its commands go out as the
-		// saved personal token when there is one (#666).
+		// saved personal token when there is one (#666), and otherwise as
+		// the linked account.
 		client.SetCommentToken(c.GitHubToken)
+		if linked != nil {
+			client.SetCommandBearer(linked)
+		}
 		client.SetStats(stats, apistats.AppCredential(id))
 		shared.apply(client)
 		if shared.visible != nil {
