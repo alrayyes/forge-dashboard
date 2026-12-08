@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"golang.org/x/oauth2"
 )
 
@@ -24,7 +27,7 @@ const httpTimeout = 30 * time.Second
 // points. A redirect is returned as the answer, which fails the exchange.
 var client = &http.Client{
 	Timeout:       httpTimeout,
-	Transport:     ownTransport(),
+	Transport:     forgereply.DrainingTransport(ownTransport()),
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
@@ -43,6 +46,18 @@ func ownTransport() http.RoundTripper {
 // withClient makes oauth2's token calls on ctx use client.
 func withClient(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oauth2.HTTPClient, client)
+}
+
+// decode reads a forge's answer to a GET, up to limit bytes, and warns about
+// one it can't decode. path is what the warning names.
+func decode(ctx context.Context, forge dashboard.Forge, path string, resp *http.Response, limit int64, out any) error {
+	err := json.NewDecoder(io.LimitReader(resp.Body, limit)).Decode(out)
+	if err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		forgereply.Warn(ctx, forge, http.MethodGet, path, resp, err)
+	}
+
+	return err //nolint:wrapcheck // no caller passes on the decoder's text
 }
 
 // errorCode is what an OAuth error code looks like (RFC 6749 section 5.2).

@@ -37,6 +37,18 @@ func quietReads(t *testing.T) map[string]struct {
 		read func(ctx context.Context, url string) any
 		path string
 	}{
+		"the pull request before a merge": {
+			read: func(ctx context.Context, url string) any { return client(url).readPullRequest(ctx, "o", "r", 1) },
+			path: "/repos/o/r/pulls/1",
+		},
+		"pull requests that use a branch": {
+			read: func(ctx context.Context, url string) any { return client(url).branchUseSkip(ctx, "o", "r", "topic") },
+			path: "/repos/o/r/pulls",
+		},
+		"changed files after a refusal": {
+			read: func(ctx context.Context, url string) any { return client(url).changesWorkflowFiles(ctx, "o", "r", 1) },
+			path: "/repos/o/r/pulls/1/files",
+		},
 		"required status checks": {
 			read: func(ctx context.Context, url string) any {
 				return client(url).protectionContexts(ctx, "o", "r", "main", map[string]bool{})

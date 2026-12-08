@@ -44,6 +44,14 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 			call: func(c *Client) error { return c.ClosePullRequest(t.Context(), "o", "r", 1) },
 			path: "/repos/o/r/pulls/1",
 		},
+		"the head after a refused merge": {
+			call: func(c *Client) error {
+				c.headMovedSince(t.Context(), "o", "r", 1, "abc")
+
+				return failed
+			},
+			path: "/repos/o/r/pulls/1",
+		},
 		"scheduled merge": {
 			call: func(c *Client) error {
 				_, err := c.scheduledMerge(t.Context(), "o", "r", 1)
