@@ -136,13 +136,22 @@ func (s *repoCountingSource) repoFetchCallCount(fullName string) int64 {
 // Aggregator (RefreshNow is a no-op against a user nothing ever called
 // Ensure for), and returns the server URL, the shared fetch counter a
 // successful webhook delivery should advance, and the session cookie.
+//
+// It returns only once that first refresh is in the snapshot. calls moves as
+// the fetch starts, so waiting on it let a test read the empty board.
 func newTestServerWithCountingSource(t *testing.T) (srv string, calls *atomic.Int64, sessionCookie *http.Cookie) {
 	t.Helper()
 	calls = &atomic.Int64{}
-	srv, sessionCookie = newTestServerWithSource(t, &countingSource{calls: calls})
-	require.Eventually(t, func() bool { return calls.Load() >= 1 }, time.Second, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	srv, sessionCookie, service := newTestServerWithService(t, &countingSource{calls: calls}, shortDebounce)
+	require.Eventually(t, service.FirstRefreshDone, pollBudget, 5*time.Millisecond, "Ensure's first refresh should have completed")
 
 	return srv, calls, sessionCookie
+}
+
+// shortDebounce replaces the real 2 s hold on a webhook's refresh, which would
+// stretch every test that waits for one, without skipping the debouncer.
+func shortDebounce(_ time.Duration, f func()) func() bool {
+	return time.AfterFunc(time.Millisecond, f).Stop
 }
 
 // newTestServerWithSource is newTestServerWithCountingSource's shared
@@ -159,11 +168,7 @@ func newTestServerWithCountingSource(t *testing.T) (srv string, calls *atomic.In
 func newTestServerWithSource(t *testing.T, source dashboard.Source) (srv string, sessionCookie *http.Cookie) {
 	t.Helper()
 
-	// The real 2 s hold would stretch every test that waits for a webhook's
-	// refresh; one millisecond keeps them quick without skipping the debouncer.
-	return newTestServerWithDebounceTimer(t, source, func(_ time.Duration, f func()) func() bool {
-		return time.AfterFunc(time.Millisecond, f).Stop
-	})
+	return newTestServerWithDebounceTimer(t, source, shortDebounce)
 }
 
 // newTestServerWithDebounceTimer is newTestServerWithSource with the timer that
