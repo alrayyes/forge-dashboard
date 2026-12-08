@@ -147,3 +147,25 @@ func TestUnreadableReply_AnAppClientSaysHowLongTheReplyWas(t *testing.T) {
 
 	assertOneWarning(t, logs, "PATCH", "/repos/o/r/pulls/1")
 }
+
+// Comments can go out through a client of their own, as a person.
+func TestUnreadableReply_ACommentSentAsAPersonSaysHowLongTheReplyWas(t *testing.T) {
+	url := bigHTMLServer(t)
+
+	for name, as := range map[string]func(*github.Client){
+		"with a comment token": func(c *github.Client) { c.SetCommentToken("secret-token") },
+		"as the linked user": func(c *github.Client) {
+			c.SetCommandBearer(func() (string, error) { return "secret-token", nil })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := github.NewBearerClient(func() (string, error) { return "secret-token", nil }, "octocat", url)
+			as(client)
+			logs := swapLogger(t)
+
+			require.Error(t, client.CommentPullRequest(t.Context(), "o", "r", 1, "@dependabot rebase"))
+
+			assertOneWarning(t, logs, "POST", "/repos/o/r/issues/1/comments")
+		})
+	}
+}

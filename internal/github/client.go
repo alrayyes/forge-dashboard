@@ -451,7 +451,7 @@ func (c *Client) SetCommentToken(token string) {
 	if token == "" {
 		return
 	}
-	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second}).WithAuthToken(token)
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(http.DefaultTransport)}).WithAuthToken(token)
 	if u, err := url.Parse(c.baseURL + "/"); err == nil {
 		restClient.BaseURL = u
 	}
@@ -462,7 +462,7 @@ func (c *Client) SetCommentToken(token string) {
 // user, whose current token bearer yields. A comment token wins over it, and
 // every other comment still uses this Client's own credential.
 func (c *Client) SetCommandBearer(bearer func() (string, error)) {
-	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: bearerTransport{base: http.DefaultTransport, bearer: bearer}})
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(bearerTransport{base: http.DefaultTransport, bearer: bearer})})
 	if u, err := url.Parse(c.baseURL + "/"); err == nil {
 		restClient.BaseURL = u
 	}
