@@ -978,7 +978,7 @@ func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.Acti
 func readRepos(repos []dashboard.Repo) map[string]bool {
 	out := make(map[string]bool, len(repos))
 	for _, r := range repos {
-		if dashboard.ClaimOfRow(dashboard.ClaimState, r.StaleSince).State == dashboard.ClaimConfirmed {
+		if r.ReadSinceFailure() {
 			out[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)] = true
 		}
 	}

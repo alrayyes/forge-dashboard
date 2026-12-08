@@ -1,6 +1,7 @@
 package dashboard_test
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"testing"
@@ -17,6 +18,7 @@ type twoReposSource struct {
 	forge dashboard.Forge
 	mu    sync.Mutex
 	down  bool
+	kind  dashboard.ForgeErrorKind
 }
 
 func (s *twoReposSource) Forge() dashboard.Forge { return s.forge }
@@ -27,11 +29,18 @@ func (s *twoReposSource) goDown() {
 	s.down = true
 }
 
+// failAs makes full fetches fail with kind.
+func (s *twoReposSource) failAs(kind dashboard.ForgeErrorKind) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.down, s.kind = true, kind
+}
+
 func (s *twoReposSource) Fetch(context.Context) dashboard.Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.down {
-		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: false, Error: "discovery failed", ErrorKind: dashboard.ForgeErrorUnreachable}}
+		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: false, Error: "discovery failed", ErrorKind: cmp.Or(s.kind, dashboard.ForgeErrorUnreachable)}}
 	}
 
 	return dashboard.Result{
@@ -122,6 +131,29 @@ func TestAggregator_AScopedRefreshWhileFullRefreshesFail(t *testing.T) {
 		assert.Nil(t, repoNamed(t, agg, "o/a").StaleSince)
 		assert.NotNil(t, repoNamed(t, agg, "o/b").StaleSince)
 	})
+}
+
+// A repo counts as read since the failure only while no failure of another
+// kind has come after its read (#6364).
+func TestAggregator_ARepoReadBeforeALaterOutageIsNotReadSinceIt(t *testing.T) {
+	t.Parallel()
+	src := &twoReposSource{forge: dashboard.ForgeGitHub}
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.Refresh(t.Context())
+	src.failAs(dashboard.ForgeErrorUnknown)
+	agg.Refresh(t.Context())
+	require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "a", "o/a"))
+	agg.Refresh(t.Context())
+	require.True(t, repoNamed(t, agg, "o/a").ReadSinceFailure(), "the same failure again is no new outage")
+
+	src.failAs(dashboard.ForgeErrorUnreachable)
+	agg.Refresh(t.Context())
+	src.failAs(dashboard.ForgeErrorUnknown)
+	agg.Refresh(t.Context())
+
+	assert.False(t, repoNamed(t, agg, "o/a").ReadSinceFailure())
+	require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "a", "o/a"))
+	assert.True(t, repoNamed(t, agg, "o/a").ReadSinceFailure(), "a new read counts again")
 }
 
 // A full refresh that fails says why in the server log, so a report of old rows

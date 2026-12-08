@@ -1429,6 +1429,9 @@ func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.
 		r = carryOver(r, earlier, forge)
 		r.Health.StaleSince = &at
 		r.Repos = markCarriedRepos(r.Repos, earlier, forge, at)
+		if r.Health.ErrorKind != ForgeErrorUnknown {
+			r.Repos = markMissedOutage(r.Repos)
+		}
 	}
 
 	return r
@@ -1753,16 +1756,28 @@ func markCarriedRepos(repos []Repo, earlier Snapshot, forge Forge, since time.Ti
 func withoutStale(repos []Repo, forge Forge, fullNames map[string]bool) []Repo {
 	var out []Repo
 	for i, r := range repos {
-		if r.Forge != forge || !fullNames[r.FullName] || r.StaleSince == nil {
+		if r.Forge != forge || !fullNames[r.FullName] || r.ReadSinceFailure() {
 			continue
 		}
 		if out == nil {
 			out = slices.Clone(repos)
 		}
-		out[i].StaleSince = nil
+		out[i].StaleSince, out[i].missedOutage = nil, false
 	}
 	if out == nil {
 		return repos
+	}
+
+	return out
+}
+
+// markMissedOutage notes that every repo's read is older than an outage. A repo
+// a scoped refresh read keeps its date and no stale mark, but it was not read
+// since this failure. It copies the slice: the snapshot's own is shared.
+func markMissedOutage(repos []Repo) []Repo {
+	out := slices.Clone(repos)
+	for i := range out {
+		out[i].missedOutage = true
 	}
 
 	return out
