@@ -88,7 +88,8 @@ func newMCPServer(deps Deps) *mcp.Server {
 			"this app never writes to either forge through this tool.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboardResponse, error) {
 		res := dashboardFor(ctx, deps, boardView{})
-		res.MainBranchPage = withoutRunFacts(res.MainBranchPage)
+		res.MainBranches = withoutRunFacts(res.MainBranches)
+		res.MainBranchPage = res.MainBranches
 
 		return nil, res, nil
 	})

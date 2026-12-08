@@ -100,6 +100,9 @@ type dashboardResponse struct {
 	// page takes its rows from the same message as every other page and
 	// keeps no poll of its own.
 	MainBranchPage mainBranchesResponse `json:"mainBranchPage"`
+	// MainBranches is MainBranchPage under a name that assumes no page
+	// (#5256). The older name stays while an open page still reads it.
+	MainBranches mainBranchesResponse `json:"mainBranches"`
 	// HiddenDrafts is how many draft pull requests PullRequests leaves out
 	// (#791). Always serialized, and zero when the request included drafts.
 	HiddenDrafts int `json:"hiddenDrafts"`
@@ -574,6 +577,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
+	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches)
 
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,
@@ -590,7 +594,8 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		IgnoredTitlesSet:         filter.titlesSet,
 		NavCounts:                counts.byPage(),
 		CountsByKind:             counts,
-		MainBranchPage:           buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches),
+		MainBranchPage:           mainBranches,
+		MainBranches:             mainBranches,
 		Repos:                    repos,
 		WebhookOriginProblem:     webhookOriginProblem(repos, deps.PublicOrigin),
 		HiddenDrafts:             hiddenDrafts.total(),

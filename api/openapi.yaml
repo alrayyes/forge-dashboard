@@ -9901,6 +9901,7 @@ components:
           navCounts,
           countsByKind,
           mainBranchPage,
+          mainBranches,
           repos,
           hiddenDrafts,
           hiddenDraftsByPage,
@@ -9982,6 +9983,11 @@ components:
         countsByKind:
           $ref: "#/components/schemas/CountsByKind"
         mainBranchPage:
+          $ref: "#/components/schemas/MainBranches"
+          description: |
+            `mainBranches` under an older name, kept while an open page still
+            reads it. A new client reads `mainBranches`.
+        mainBranches:
           $ref: "#/components/schemas/MainBranches"
           description: |
             What `GET /api/v1/main-branches` answers, from the same snapshot and

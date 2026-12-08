@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -46,4 +47,19 @@ func TestDashboard_CountsByKind(t *testing.T) {
 	assert.InDelta(t, 3, counts["release"].(map[string]any)["total"], 0)
 
 	assert.Equal(t, map[string]any{"regular": 1.0, "dependency": 2.0, "release": 0.0}, snap["hiddenDraftsByKind"])
+}
+
+func TestDashboard_CarriesTheMainBranchesUnderTheirOwnName(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := newMainBranchesServer(t, []dashboard.MainBranch{
+		branchRow("acme/a", dashboard.MainBranchPassed),
+	})
+
+	require.Eventually(t, func() bool {
+		return len(mainBranchNames(t, fetchDashboard(t, srvURL, cookie))) == 1
+	}, pollBudget, 10*time.Millisecond)
+
+	snap := fetchDashboard(t, srvURL, cookie)
+	assert.Equal(t, snap["mainBranchPage"], snap["mainBranches"])
 }
