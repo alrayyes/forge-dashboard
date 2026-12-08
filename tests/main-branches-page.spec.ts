@@ -68,6 +68,9 @@ function snapshot(rows: ReturnType<typeof row>[]) {
   const count = (s: string) => branches.filter((b) => b.status === s).length;
   return mainBranchesBody({
     generatedAt: new Date().toISOString(),
+    // As the server does: the rows' badges are named from this answer, not from
+    // whether the dashboard read happened to land first.
+    forges: [forgeHealth('github'), forgeHealth('forgejo')],
     counts: {
       failed: count('failed'),
       passed: count('passed'),
