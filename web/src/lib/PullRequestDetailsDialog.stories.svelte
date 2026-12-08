@@ -341,6 +341,8 @@
           ...DETAILS,
           kind: "pullRequest",
           pullRequest: {
+            reviewCommentCount: 0,
+            reviewCommentsTruncated: false,
             title: "feat(web): add a Storybook component catalog",
             state: "merged",
             author: {
