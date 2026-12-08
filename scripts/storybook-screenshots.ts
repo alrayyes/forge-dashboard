@@ -1,7 +1,7 @@
 // Screenshots every Storybook story and scans each with axe (#3239).
 //
 //   bun run storybook:screenshots
-//   bun run storybook:screenshots --axe-only [--files=<story file>,...]
+//   bun run storybook:screenshots --axe-only
 //
 // 1. `storybook build` writes the catalog to a temp directory.
 // 2. The build is served, and the script waits until index.json lists stories.
@@ -16,7 +16,7 @@
 //    does a shot that passes its time limit, such as one whose page never
 //    yields; its browser is replaced.
 //
-// The lefthook pre-push job and the CI job both call this script. It does not
+// CI calls this script. It does not
 // use Storybook's test-runner (rules/storybook.md).
 
 import { spawn } from 'node:child_process';
@@ -35,7 +35,6 @@ import {
   type Page,
   type Request,
 } from '@playwright/test';
-import { entriesFromFiles } from './changed-stories';
 import { logoAnswer } from './storybook-logo-route';
 import {
   type Heard,
@@ -395,12 +394,6 @@ async function main() {
     .find((a) => a.startsWith('--static-dir='))
     ?.slice(13);
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
-  // `--files=<a>,<b>` keeps the stories from those story files, repo-relative.
-  const files = process.argv
-    .find((a) => a.startsWith('--files='))
-    ?.slice(8)
-    .split(',')
-    .filter(Boolean);
   // `--axe-only` scans every story and variant as usual but takes no pictures.
   const shots = !process.argv.includes('--axe-only');
   if (shots) {
@@ -418,9 +411,7 @@ async function main() {
   let jobs: ShotJob[] = [];
   try {
     const stories = await waitForIndex(base);
-    const chosen = stories
-      .filter((s) => !only || s.id.includes(only))
-      .filter((s) => !files || entriesFromFiles([s], files).length > 0);
+    const chosen = stories.filter((s) => !only || s.id.includes(only));
     jobs = shotJobs(chosen.map((s) => s.id));
     const count = workerCount(availableParallelism());
     console.log(`${jobs.length} shots in ${count} browsers`);

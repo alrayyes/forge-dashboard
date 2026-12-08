@@ -101,17 +101,6 @@ function goEmbedTargets(): string[] {
   return out;
 }
 
-test('every Dockerfile COPY source is a docker-build input', () => {
-  const sources = dockerCopySources();
-  expect(sources.length).toBeGreaterThan(5);
-  for (const src of sources) {
-    expect({ src, hit: matches('docker-build', probe(src)) }).toEqual({
-      src,
-      hit: true,
-    });
-  }
-});
-
 test('every go:embed target is a go test input', () => {
   const targets = goEmbedTargets();
   expect(targets.length).toBeGreaterThan(2);
@@ -122,7 +111,7 @@ test('every go:embed target is a go test input', () => {
 });
 
 test('the web build inputs are inputs of the jobs that build or run it', () => {
-  for (const name of ['test', 'docker-build', 'storybook', 'component-tests']) {
+  for (const name of ['test']) {
     for (const f of [
       'web/src/a.svelte',
       'package.json',
@@ -136,7 +125,7 @@ test('the web build inputs are inputs of the jobs that build or run it', () => {
       });
     }
   }
-  for (const name of ['test', 'docker-build']) {
+  for (const name of ['test']) {
     for (const f of [
       'CHANGELOG.md',
       'scripts/sync-web-build.sh',
@@ -151,25 +140,8 @@ test('the web build inputs are inputs of the jobs that build or run it', () => {
   }
 });
 
-test('storybook runs when a script it imports changes', () => {
-  const src = read('scripts/storybook-screenshots.ts');
-  const local = [...src.matchAll(/from '\.\/([\w-]+)'/g)].map(
-    (m) => `scripts/${m[1]}.ts`,
-  );
-  expect(local.length).toBeGreaterThan(0);
-  for (const f of ['scripts/storybook-screenshots.ts', ...local]) {
-    expect({ f, hit: matches('storybook', f) }).toEqual({ f, hit: true });
-  }
-});
-
 test('Go jobs run for a root-level Go file and for their scripts', () => {
-  for (const name of [
-    'test',
-    'golangci-lint',
-    'gomod',
-    'gomod-tidy',
-    'docker-build',
-  ]) {
+  for (const name of ['test', 'golangci-lint', 'gomod', 'gomod-tidy']) {
     // lefthook's `**/*.go` does not match a file at the root; `*.go` must be
     // listed beside it.
     const job = jobs.find((j) => j.name === name);
@@ -302,34 +274,6 @@ const mustMatch: Record<string, string[]> = {
     'scripts/hook-docker.sh',
     '.github/ltex/Dockerfile',
   ],
-  storybook: [
-    'web/src/a.svelte',
-    'package.json',
-    'bun.lock',
-    'bunfig.toml',
-    'scripts/storybook-screenshots.ts',
-    'lefthook.yml',
-  ],
-  'component-tests': [
-    'web/src/a.svelte',
-    'package.json',
-    'bun.lock',
-    'bunfig.toml',
-    'lefthook.yml',
-  ],
-  'docker-build': [
-    'scripts/hook-docker.sh',
-    'Dockerfile',
-    'Dockerfile.release',
-    '.dockerignore',
-    'go.mod',
-    'go.sum',
-    'cmd/forge-dashboard/main.go',
-    'internal/api/server.go',
-    'api/openapi.yaml',
-    'web/src/a.svelte',
-    'lefthook.yml',
-  ],
 };
 for (const [name, files] of Object.entries(mustMatch)) {
   test(`${name} runs for the files it reads`, () => {
@@ -351,22 +295,16 @@ for (const [name, files] of Object.entries(mustMatch)) {
 test('Go jobs run for every tracked Go file', () => {
   const goFiles = tracked.filter((f) => f.endsWith('.go'));
   expect(goFiles.length).toBeGreaterThan(100);
-  for (const name of [
-    'test',
-    'golangci-lint',
-    'gomod',
-    'gomod-tidy',
-    'docker-build',
-  ]) {
+  for (const name of ['test', 'golangci-lint', 'gomod', 'gomod-tidy']) {
     const missed = goFiles.filter((f) => !matches(name, f));
     expect({ name, missed }).toEqual({ name, missed: [] });
   }
 });
 
-test('test and docker-build run for every tracked file under cmd/ and internal/', () => {
+test('test runs for every tracked file under cmd/ and internal/', () => {
   const files = tracked.filter((f) => /^(cmd|internal)\//.test(f));
   expect(files.length).toBeGreaterThan(100);
-  for (const name of ['test', 'docker-build']) {
+  for (const name of ['test']) {
     const missed = files.filter((f) => !matches(name, f));
     expect({ name, missed }).toEqual({ name, missed: [] });
   }
@@ -607,4 +545,15 @@ test('the dashboard size job runs the package script CI runs', () => {
   expect(read('.github/workflows/ci.yml')).toContain(
     'run: bun run lint:dashboard-size',
   );
+});
+
+// Storybook, the component tests and the image build start Chromium or a
+// container build, and CI runs all three on every pull request (#6283).
+test('pre-push leaves the heavy checks to CI', () => {
+  const heavy = jobs.filter((j) =>
+    /storybook:screenshots|test:components|hook-docker\.sh build/.test(
+      j.run ?? '',
+    ),
+  );
+  expect(heavy.map((j) => j.name)).toEqual([]);
 });

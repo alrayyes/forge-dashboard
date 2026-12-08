@@ -67,7 +67,7 @@ export const shotJobs = (ids: string[]): ShotJob[] =>
   VARIANTS.flatMap((variant) => ids.map((id) => ({ id, variant })));
 
 // Browsers to run at once: one per core, and no more than the four a CI runner
-// has, so a many-core workstation doesn't start dozens in the pre-push hook.
+// has, so a many-core workstation doesn't start dozens.
 export const workerCount = (cores: number) => Math.min(4, Math.max(1, cores));
 
 // Runs every item with `count` running at once, and answers in the items'

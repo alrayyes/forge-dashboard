@@ -768,8 +768,7 @@ jobs:
   # Builds the Storybook catalog and scans every story with axe, at each size
   # and in the dark scheme (rules/storybook.md, rules/a11y.md). No pictures:
   # those are the storybook-screenshots job's, on main. The component tests
-  # are their own job below, so they don't wait for this build. The same script
-  # the pre-push hook runs for the stories a push changed. It needs only the
+  # are their own job below, so they don't wait for this build. It needs only the
   # browser, so it takes the e2e jobs' image but no Go.
   storybook:
     needs: changes
@@ -818,8 +817,7 @@ jobs:
           if-no-files-found: error
 
   # The stories' play functions and the *.component.ts files, in Chromium
-  # (#3626). Its own job, with no catalog build before it. The same script the
-  # pre-push hook runs.
+  # (#3626). Its own job, with no catalog build before it.
   component-tests:
     needs: changes
     if: needs.changes.outputs.web == 'true'

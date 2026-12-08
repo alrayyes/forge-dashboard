@@ -62,21 +62,14 @@ by hand.
 Every one of these is what a hook or CI runs — see `lefthook.yml` and
 `.github/workflows/*.yml` for exactly which.
 
-The pre-push hook runs in two steps. The quick lint and test jobs go first, in
-parallel. Then the three heavy ones run one at a time: the Storybook axe scan,
-the component tests and the image build. The first two cover only the stories a
-push changed (a story file, or a component with a story beside it) and do
-nothing for any other push; CI runs the whole catalogue. Side by side, and beside
-other pushes from the same machine, they starved each other into timeouts. A
-job has a file filter and runs only when the push touches a matching file, so a
-docs-only push skips the Go tests, Go lint, Storybook, component tests and
-image build, and a push of only images under `docs/design/` runs nothing at
-all. `lefthook run pre-push --verbose` lists each skip. The filters
-are each job's inputs (the Dockerfile's `COPY` sources, the `go:embed` targets,
-the build scripts), and `scripts/lefthook-globs.test.ts` fails when one drifts.
-A push that only edits `lefthook.yml` runs the Go tests, Storybook, the
-component tests and the image build, but not Go lint or the `go mod` checks.
-CI still runs everything the hook skips, and the CI-only list at the top of
+The pre-push hook runs the quick lint and test jobs in parallel. The Storybook
+axe scan, the component tests and the image build start Chromium or a container
+build, so CI alone runs them. A job has a file filter and runs only when the
+push touches a matching file, so a docs-only push skips the Go tests and Go
+lint, and a push of only images under `docs/design/` runs nothing at all.
+`lefthook run pre-push --verbose` lists each skip. The filters are each job's
+inputs, and `scripts/lefthook-globs.test.ts` fails when one drifts. CI still
+runs everything the hook skips, and the CI-only list at the top of
 `lefthook.yml` still holds.
 
 Each container a hook starts, in either hook, may use four CPUs. Where Docker
@@ -85,17 +78,14 @@ has fewer than the number asked for, a container gets all of them. Set
 push`) or from your shell profile for every one. `HOOK_CPUS=0` removes the
 limit. The Go tools in those containers get the same number as `GOMAXPROCS`.
 The limit is per container, so jobs running side by side add up, and what runs
-on the host (the bun jobs, Storybook, the component tests) isn't limited. The
+on the host (the bun jobs) isn't limited. The
 scripts the hooks call behave the same when run by hand. When `CI` is set
-there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
-that has `docker build --resource`; without it the hook stops and says so. The
-BuildKit daemon doing the build has to be recent too: an old one ignores the
-flag without saying so, and the build runs unlimited. A new hook starts its
+there's no limit unless `HOOK_CPUS` is set too. A new hook starts its
 container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
 fails when one doesn't.
 
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
-four, in the hook and in CI alike. A story mustn't count on running after
+four. A story mustn't count on running after
 another one. A story whose render hasn't finished 15 seconds after its page
 loaded fails the run, and the failure lists its render phases, whether
 animation frames still came, the requests still open and its last console
