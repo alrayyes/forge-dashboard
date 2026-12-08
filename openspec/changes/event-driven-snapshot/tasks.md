@@ -44,9 +44,10 @@ each; their specs are written when the ticket starts.
 - [x] 3.1a Translate GitHub `check_run` deliveries and compare them with later
       reads without showing them. The starting event stays empty: a
       `check_run` does not carry it.
-- [ ] 3.1b Do the same for Forgejo, and fill in the starting event for GitHub
-      from `status` and `workflow_run` deliveries, once real deliveries confirm
-      what they carry.
+- [x] 3.1b Fill in the starting event for GitHub from `workflow_run`
+      deliveries. Real ones carry the run's id and starting event.
+- [ ] 3.1c Do the same for Forgejo, and translate GitHub `status` deliveries,
+      once real deliveries confirm what they carry.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
@@ -56,7 +57,7 @@ each; their specs are written when the ticket starts.
       commit as rechecking and fetches them. Counts, CI and merge state are
       never set from a fact, as a row holds counts, not the checks behind them.
 - [ ] 4.1b Show the mark in the web client (#5772), and the counts only if a row
-      can hold per-check state. Main branch rows and Forgejo wait for 3.1b.
+      can hold per-check state. Main branch rows and Forgejo wait for 3.1c.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 
@@ -71,14 +72,15 @@ each; their specs are written when the ticket starts.
 - [ ] 7.1 Pull request and issue changes (#5251, after #5250).
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
       into facts and apply reaches the rows. A submitted review's verdict and a
-      new comment's time are compared with later reads and recorded. Left: show
-      a kind from its delivery, and mark what it doesn't state doubtful, once
-      the comparison record proves it reliable.
+      new comment's time are compared with later reads and recorded, and so is
+      a thread opened again. Left: show a kind from its delivery, and mark what
+      it doesn't state doubtful, once the comparison record proves it reliable.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
-      the next complete read and counted. Left: show a tip from a push once the
-      comparison record proves it reliable, and mark what a push doesn't state
-      doubtful. A repeated push, or one that follows the push just before the one
+      the next complete read and counted, against pull requests' base commits
+      too. Left: show a tip from a push once the comparison record proves it
+      reliable, and mark what a push doesn't state doubtful, including behind
+      and mergeable on the pull requests that target the branch. A repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an
       earlier commit.
@@ -102,3 +104,8 @@ each; their specs are written when the ticket starts.
       from the whole snapshot.
 - [x] 9.2 Make the page update only what a message names: the feed applies
       `subject` and `board` events to its snapshot (`data/subject-events.ts`).
+
+## 10. Report the comparisons
+
+- [x] 10.1 Serve the agreed and differed counts per forge and kind, with the
+      differing fields, over HTTP and MCP, from memory.

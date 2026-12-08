@@ -195,6 +195,11 @@ type Check struct {
 	// address), which tells two runs of one workflow apart. 0 and omitted when
 	// the forge didn't say.
 	RunNumber int64 `json:"runNumber,omitempty"`
+	// Workflow is the workflow the check belongs to: GitHub's name for it,
+	// Forgejo's file without the extension. Unlike RunName it is never a run's
+	// own title. Empty and omitted for a check with no workflow, or when the
+	// forge didn't say.
+	Workflow string `json:"workflow,omitempty"`
 	// Required reports whether the base branch's protection makes this
 	// check block the merge. A pointer so "unknown" (nil, omitted from
 	// the JSON) stays distinct from "advisory" (false): a token that
@@ -427,6 +432,10 @@ type PullRequest struct {
 	// request is still reported behind, or wasn't behind to begin with.
 	// Empty when the forge didn't say.
 	HeadSHA string `json:"headSha"`
+	// BaseSHA is the commit the base branch points at, not the one the pull
+	// request forked from. A push to that branch is compared with it. Empty
+	// when the forge didn't say. Server-side only.
+	BaseSHA string `json:"-"`
 	// LatestStatusID is the highest id among the head commit's statuses when the
 	// row was read, so a newer one shows a finished check was rerun. Set by
 	// Forgejo only (SettledCheckProber), 0 elsewhere. Server-side only.

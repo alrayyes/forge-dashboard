@@ -1,0 +1,128 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  HiddenPanel,
+  type HiddenPull,
+  HiddenPulls,
+  HiddenToggle,
+} from './index.js';
+
+// Hide one pull request (#841): the link to the hidden ones, the status line
+// and the list, drawn from one state. The whole journey stays in
+// tests/hide-pull-request.spec.ts.
+
+const mounted: ReturnType<typeof mount>[] = [];
+const pr: HiddenPull = {
+  forge: 'hub',
+  repo: 'o/r',
+  number: 2,
+  title: 'Two',
+};
+
+afterEach(() => {
+  for (const component of mounted.splice(0)) void unmount(component);
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
+  const posts: { url: string; body: unknown }[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(null, { status: answers.status ?? 204 });
+    }
+    return Response.json({
+      pullRequests: [
+        ...(answers.hidden ?? []).map((p) => ({ ...p, hidden: true })),
+        { ...pr, number: 9 },
+      ],
+    });
+  });
+  const state = new HiddenPulls();
+  const refresh = vi.fn(async () => {});
+  state.connect(refresh);
+  for (const component of [HiddenToggle, HiddenPanel])
+    mounted.push(
+      mount(component, { target: document.body, props: { hidden: state } }),
+    );
+  flushSync();
+  const byId = (id: string) => document.getElementById(id) as HTMLElement;
+  return {
+    state,
+    posts,
+    refresh,
+    toggle: () => byId('hidden-prs-toggle'),
+    panel: () => byId('hidden-prs-panel'),
+    status: () => byId('hide-status'),
+    items: () => [...document.querySelectorAll('#hidden-prs-list li')],
+  };
+}
+
+const dialog = (holds: boolean) => ({
+  holds: () => holds,
+  fail: vi.fn(),
+  close: vi.fn(async () => {}),
+});
+
+test('the link shows only while something is hidden, with the count', () => {
+  const page = draw();
+  expect(page.toggle().hidden).toBe(true);
+
+  page.state.sync(2);
+  expect(page.toggle().hidden).toBe(false);
+  expect(page.toggle().textContent?.trim()).toBe('Hidden (2)');
+});
+
+test('opening lists only the hidden ones, and nothing hidden closes it', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  expect(page.toggle().getAttribute('aria-expanded')).toBe('true');
+  expect(page.panel().hidden).toBe(false);
+  expect(page.items()[0]?.textContent).toContain('o/r #2 Two');
+
+  page.state.sync(0);
+  expect(page.panel().hidden).toBe(true);
+  expect(page.toggle().getAttribute('aria-expanded')).toBe('false');
+});
+
+test('hiding posts, says so and focuses Undo, which restores', async () => {
+  const page = draw();
+  const open = dialog(true);
+
+  await page.state.hide(pr, 7, open);
+  expect(open.close).toHaveBeenCalledOnce();
+  expect(page.posts[0]).toEqual({
+    url: '/api/v1/pull-requests/hide',
+    body: { forge: 'hub', fullName: 'o/r', number: 2, days: 7 },
+  });
+  expect(page.status().textContent).toContain('Hid PR #2 ‘Two’.');
+  const undo = page.status().querySelector('button') as HTMLButtonElement;
+  expect(document.activeElement).toBe(undo);
+
+  undo.click();
+  await vi.waitFor(() =>
+    expect(page.status().textContent).toContain('Restored PR #2'),
+  );
+  expect(page.status().querySelector('button')).toBeNull();
+  expect(page.refresh).toHaveBeenCalledTimes(2);
+});
+
+test('a refused hide is said in the open dialog, or else on the page', async () => {
+  const page = draw({ status: 500 });
+  const open = dialog(true);
+
+  await page.state.hide(pr, undefined, open);
+  expect(open.fail).toHaveBeenCalledWith(
+    'Couldn’t hide PR #2 ‘Two’. Try again.',
+  );
+  expect(page.status().hidden).toBe(true);
+  expect(open.close).not.toHaveBeenCalled();
+
+  await page.state.hide(pr, undefined, dialog(false));
+  expect(page.status().textContent).toContain('Couldn’t hide PR #2');
+  expect(page.refresh).not.toHaveBeenCalled();
+});

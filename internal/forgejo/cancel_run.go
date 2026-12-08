@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -36,8 +37,9 @@ func (c *Client) CancelRun(ctx context.Context, owner, name string, runID int64)
 
 // withRun names the run a check belongs to, whatever state it is in. Whether
 // the run can still be cancelled is the page's call, from the check's state.
-func withRun(check dashboard.Check, runID int64, runName string, runNumber int64) dashboard.Check {
-	check.RunID, check.RunName, check.RunNumber = runID, runName, runNumber
+func withRun(check dashboard.Check, runID int64, workflow, title string, runNumber int64) dashboard.Check {
+	check.RunID, check.RunName, check.RunNumber = runID, cmp.Or(workflow, title), runNumber
+	check.Workflow = workflow
 
 	return check
 }
@@ -83,10 +85,15 @@ func withJobTimes(check dashboard.Check, job *gitea.ActionWorkflowJob) dashboard
 // directory, the extension or the "@ref" suffix ("ci.yaml@refs/heads/main" is
 // "ci"), else the run's title.
 func workflowName(run *gitea.ActionWorkflowRun) string {
+	return cmp.Or(workflowFile(run), run.DisplayTitle)
+}
+
+// workflowFile is that file's name alone, "" when the run names no file.
+func workflowFile(run *gitea.ActionWorkflowRun) string {
 	file, _, _ := strings.Cut(run.Path, "@")
 	stem := strings.TrimSuffix(path.Base(file), path.Ext(file))
-	if stem == "" || stem == "." {
-		return run.DisplayTitle
+	if stem == "." {
+		return ""
 	}
 
 	return stem

@@ -79,6 +79,8 @@ type Service struct {
 	snapshotCache SnapshotCache
 	// seenStore is nil until SetWebhookSeenStore is called.
 	seenStore WebhookSeenStore
+	// tally is what reads said of webhook facts, kept across Aggregators.
+	tally *factTally
 	// unknownEvents counts the deliveries of events nothing declares.
 	unknownEvents map[unknownEventKey]int
 }
@@ -101,6 +103,7 @@ func NewService(refreshInterval time.Duration) *Service {
 		refreshInterval:   refreshInterval,
 		firstRefreshGrace: defaultFirstRefreshGrace,
 		now:               time.Now,
+		tally:             newFactTally(time.Now()),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 
@@ -328,7 +331,7 @@ func (s *Service) StartAtBoot(ctx context.Context, sources []Source) {
 // Service has been given, and starts its background loops. The caller holds s.mu.
 func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	runCtx, cancel := context.WithCancel(ctx)
-	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval)}
+	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval), withFactTally(s.tally)}
 	if s.debounceTimer != nil {
 		opts = append(opts, WithDebounceTimer(s.debounceTimer))
 	}
@@ -724,6 +727,24 @@ func (s *Service) RecordCheckFacts(facts []CheckFact) {
 	}
 }
 
+// RecordRunStart delegates to the Aggregator — see Aggregator.RecordRunStart. A
+// no-op if none is running.
+func (s *Service) RecordRunStart(start *RunStart) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRunStart(start)
+	}
+}
+
+// CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
+// none is running.
+func (s *Service) CheckFacts() []CheckFact {
+	if agg := s.aggregator(); agg != nil {
+		return agg.CheckFacts()
+	}
+
+	return nil
+}
+
 // CompareChecks delegates to the Aggregator — see Aggregator.CompareChecks. A
 // no-op if none is running.
 func (s *Service) CompareChecks(forge Forge, repo string, number int, read []Check, began time.Time) {
@@ -809,4 +830,5 @@ func (s *Service) Reset() {
 	s.firstStarted = time.Time{}
 	s.bootStarted = false
 	s.lastForced = time.Time{}
+	s.tally.reset(s.now())
 }
