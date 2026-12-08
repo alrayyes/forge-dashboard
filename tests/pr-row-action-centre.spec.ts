@@ -230,6 +230,8 @@ interface Variant {
   // Merge dropped while CI runs) what it says instead.
   inDialog: { button: RegExp } | { text: string };
   update?: boolean;
+  // The bot rebase an armed, behind row draws beside the toggle (#6380).
+  rebase?: string;
 }
 
 const VARIANTS: Variant[] = [
@@ -320,6 +322,7 @@ const VARIANTS: Variant[] = [
         { action: 'cancel_auto_merge' },
       ],
     },
+    rebase: 'Dependabot: Rebase',
     inDialog: { button: /rebase/i },
   },
   {
@@ -352,19 +355,20 @@ for (const variant of VARIANTS) {
     const row = page.locator('#pr-rows > .row');
     const buttons = row.locator('.row-action-bar button');
     const update = variant.update === true;
-    await expect(buttons).toHaveCount(update ? 2 : 1);
+    const { rebase } = variant;
+    await expect(buttons).toHaveCount(update || rebase ? 2 : 1);
     await expect(buttons.last()).toHaveAccessibleName('Auto-merge');
     await expect(buttons.last()).toContainText('Auto-merge');
     await expect(
       row.getByRole('button', { name: 'Update branch', exact: true }),
     ).toHaveCount(update ? 1 : 0);
-    // Nowhere else on the row either: the behind warning keeps its words and
-    // leaves its fix to the dialog.
+    // A bot's rebase is that second button (#6380). Nothing else is on the
+    // row: the behind warning keeps its words and no button of its own.
     await expect(
       row.getByRole('button', {
         name: /^(Merge|Rebase|Recreate|Dependabot|Renovate)/,
       }),
-    ).toHaveCount(0);
+    ).toHaveText(rebase ? [rebase] : []);
     await row.locator("button[id^='details-trigger-']").click();
     const dialog = page.getByRole('dialog');
     if ('button' in variant.inDialog)

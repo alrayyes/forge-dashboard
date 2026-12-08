@@ -8,7 +8,11 @@ button stays focusable throughout. The details dialog's footer still builds its
 own.
 -->
 <script lang="ts" module>
-  export type RenovateOffer = { label: string } & (
+  export type RenovateOffer = {
+    label: string;
+    /** Outlined, in the secondary slot left of the toggle (#6380). */
+    secondary?: boolean;
+  } & (
     | {
         /** Why it can't be asked for. */
         lock: string;
@@ -27,6 +31,11 @@ own.
   let { offer }: { offer: RenovateOffer } = $props();
 
   const reasonId = $props.id();
+  const look = $derived(
+    offer.secondary
+      ? "row-action row-action-secondary row-action-bot"
+      : "row-action",
+  );
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<RenovateOffer | null>(null);
 
@@ -47,14 +56,14 @@ own.
     class="row-action-locked"
     data-focus-slot="renovate-rebase"
     data-own-focus-slot
-    ><button type="button" class="row-action" aria-describedby={reasonId} aria-disabled="true"
+    ><button type="button" class={look} aria-describedby={reasonId} aria-disabled="true"
       >{offer.label}</button
     ><span class="row-action-locked-hint" aria-hidden="true">i</span
     ><span class="row-action-reason" id={reasonId} role="tooltip">{offer.lock}</span
     ></span
   >{:else}<button
     type="button"
-    class="row-action"
+    class={look}
     data-focus-slot="renovate-rebase"
     data-own-focus-slot
     aria-disabled={offer.pending || pressed === offer ? "true" : undefined}

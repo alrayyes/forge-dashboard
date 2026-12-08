@@ -25,8 +25,8 @@ empty pull request has Close. When being behind the base branch is what holds
 Merge back, Update branch is primary, or the Renovate or Dependabot rebase for a
 bot pull request. A behind bot pull request has its rebase as primary whatever
 else holds Merge back (checks running or failing, auto-merge armed), so a stale
-bot branch can be fixed from the row. An armed row is the exception: it draws
-no rebase, which is in the pop-up. A conflict,
+bot branch can be fixed from the row. An armed row draws it too, outlined, beside
+its toggle (below). A conflict,
 a draft, or a stacked pull request never qualifies, and neither does one whose
 checks are held for workflow approval, which a rebase can't release. Update
 branch is offered while checks run
@@ -41,9 +41,9 @@ conflicting, draft or stacked pull request leaves its reason to `status`. A
 blocked action is never primary, and at most one entry is.
 
 A row with auto-merge armed has the pressed `Auto-merge` toggle in its action
-column, whatever the server marks primary. The one other button is `Update
-branch`, on a pull request behind its base (below). Merge,
-the Renovate and Dependabot rebases, Recreate and Close stay in the pop-up's
+column, whatever the server marks primary. The one other button is the cure on a
+pull request behind its base: `Update branch`, or the Renovate or Dependabot
+rebase for a bot's (below). Merge, Recreate and Close stay in the pop-up's
 footer, and a "Behind the base branch" block keeps its words without its
 button. Where an armed row has a
 chip, on a phone it and
@@ -142,16 +142,18 @@ the pull request waits for is the toggle's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the toggle can't show:
 `Merging` (a merge under way) and `Stopped` (it needs a person). There is no
 locked Merge and no dashed placeholder. Where an armed pull request is behind
-and Update branch is offered, the row draws that button, outlined, left of the
-toggle, whatever auto-merge waits for, and beside a `Merging` or `Stopped` chip
-too. A confirmed conflict (its warning stands alone) and an update already
-queued are the exceptions. The longer
-explanation of a chip is its tooltip, which opens on hover and on keyboard focus
-and is the chip's accessible description, so a keyboard, a touch screen and a
-screen reader all get it. A waiting row whose chip is its only extra, with no
-button and no merge-state or comment pill, is no taller than a normal one. On a
-list 1191px wide or more, a row with a button or such a pill beside the chip
-puts the chip on a line of its own, because every row shares the same columns.
+and Update branch or a bot's rebase is listed, the row draws that button,
+outlined, left of the toggle, whatever auto-merge waits for, and beside a
+`Merging` or `Stopped` chip too. A blocked one is locked with its reason.
+Dependabot's is the rebase alone, with no Recreate menu. A confirmed conflict
+(its warning stands alone) and an action already queued are the exceptions. The
+longer explanation of a chip is its tooltip, which opens on hover and on
+keyboard focus and is the chip's accessible description, so a keyboard, a touch
+screen and a screen reader all get it. A waiting row whose chip is its only
+extra, with no button and no merge-state or comment pill, is no taller than a
+normal one. On a list 1191px wide or more, a row with a button or such a pill
+beside the chip puts the chip on a line of its own, because every row shares the
+same columns.
 An armed row with a chip is the exception: its chip stays on the CI pill's line,
 beside the toggle, wherever it fits there without lying over a pill, which the
 page measures in the browser. Where it doesn't fit, the chip and the toggle make
@@ -1011,8 +1013,8 @@ in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
 `Waiting for forge`), the line that goes with it and the server's sentence are
 the toggle's tooltip and a block at the top of the pop-up. The toggle is a
-secondary button, with an outlined `Update branch` left of it on a behind pull
-request; Merge, the bot rebases, Recreate and Close are in the pop-up,
+secondary button, with an outlined `Update branch`, or bot rebase, left of it
+on a behind pull request; Merge, Recreate and Close are in the pop-up,
 and so are the
 queue button while the forge is rate limited and the Cancel for an update
 already queued. An Update branch the forge refuses leaves its reason on the

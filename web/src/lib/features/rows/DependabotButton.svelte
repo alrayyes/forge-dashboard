@@ -39,6 +39,8 @@ component, a command to a button, from a single offer, with no menu to open.
         /** One command on its own, as the details dialog's footer lists them. */
         kind: "single";
         main: DependabotCommand;
+        /** Outlined, in the secondary slot left of the toggle (#6380). */
+        secondary?: boolean;
       }
     | {
         kind: "split";
@@ -69,6 +71,11 @@ component, a command to a button, from a single offer, with no menu to open.
   let { offer }: { offer: DependabotOffer } = $props();
 
   const reasonId = $props.id();
+  const look = $derived(
+    offer.kind === "single" && offer.secondary
+      ? "row-action row-action-secondary row-action-bot"
+      : "row-action",
+  );
   // The command last pressed. Each draw brings new ones.
   let pressed = $state.raw<DependabotCommand | null>(null);
 
@@ -85,7 +92,7 @@ component, a command to a button, from a single offer, with no menu to open.
   <!-- prettier-ignore -->
   {#if c.kind === "open"}<button
       type="button"
-      class="row-action"
+      class={look}
       id={c.id}
       role={item ? "menuitem" : undefined}
       data-bot-action={c.action}
@@ -95,7 +102,7 @@ component, a command to a button, from a single offer, with no menu to open.
     >{:else if c.describedBy}<span class="row-action-locked"
       ><button
         type="button"
-        class="row-action"
+        class={look}
         id={c.id}
         role={item ? "menuitem" : undefined}
         aria-describedby={c.describedBy}
@@ -105,7 +112,7 @@ component, a command to a button, from a single offer, with no menu to open.
     >{:else if c.printed}<span class="row-action-locked row-action-locked-visible"
       ><button
         type="button"
-        class="row-action"
+        class={look}
         id={c.id}
         role={item ? "menuitem" : undefined}
         aria-describedby={`${reasonId}-${key}`}
@@ -118,7 +125,7 @@ component, a command to a button, from a single offer, with no menu to open.
     >{:else}<span class="row-action-locked"
       ><button
         type="button"
-        class="row-action"
+        class={look}
         id={c.id}
         role={item ? "menuitem" : undefined}
         aria-describedby={`${reasonId}-${key}`}
