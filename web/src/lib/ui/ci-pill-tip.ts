@@ -6,6 +6,8 @@
 // onto it, because it is the pill's own child (hoverable). Nothing in it is
 // needed to finish a task: the checks dialog the pill opens has every check.
 
+import { sidewaysShift } from '../tip-fit';
+
 /**
  * Whether the popover is open, from the two things that open it. `onChange`
  * is told only when that answer changes.
@@ -59,11 +61,7 @@ export function tipPlacement(
   viewport: { width: number; height: number },
   pill: number,
 ): { shift: number; above: boolean } {
-  let shift = 0;
-  if (tip.right > viewport.width - MARGIN) {
-    shift = viewport.width - MARGIN - tip.right;
-  }
-  if (tip.left + shift < MARGIN) shift = MARGIN - tip.left;
+  const shift = sidewaysShift(tip, viewport.width);
 
   const below = viewport.height - tip.top;
   const over = tip.top - pill;
