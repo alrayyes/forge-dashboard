@@ -87,3 +87,20 @@ func TestGitHubWebhook_ReviewOfAPullRequestNotOnTheBoard_FallsBackToTheWholeRepo
 	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, time.Second, 10*time.Millisecond)
 	assert.Zero(t, source.asked.Load(), "nothing was asked about the pull request alone")
 }
+
+func TestGitHubWebhook_ReopenedIssue_FetchesItsRepository(t *testing.T) {
+	t.Parallel()
+	source, srvURL, token, secret := newTargetedServer(t)
+	body := []byte(`{"action":"reopened","issue":{"number":7},"repository":{"full_name":"` + targetedRepo + `","name":"tempus-fugit","owner":{"login":"alrayyes"}}}`)
+	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(string(body)))
+	require.NoError(t, err)
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC(body, secret))
+	req.Header.Set("X-GitHub-Event", "issues")
+
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, time.Second, 10*time.Millisecond)
+}
