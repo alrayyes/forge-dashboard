@@ -77,7 +77,22 @@ type Format = {
   ago: (iso: string) => string;
 };
 
+// The full refresh failed for no known reason and something of the forge has
+// been read since, so it is not called unreachable and its rows are not all
+// dated by that refresh (#6364). `staleRepoCount` has no say: the server counts
+// only what it still holds an earlier answer of.
+function isRefreshOnly(f: DownForge): boolean {
+  return (
+    !f.startupGap &&
+    f.errorKind === 'unknown' &&
+    !!f.staleSince &&
+    !!f.freshestReadAt &&
+    Date.parse(f.freshestReadAt) > Date.parse(f.staleSince)
+  );
+}
+
 function headlineOf(f: DownForge): string {
+  if (isRefreshOnly(f)) return `${f.label}'s last full refresh failed.`;
   if (f.startupGap) return `${f.label} is starting up.`;
   if (f.errorKind === 'upstream_error' && f.upstreamError)
     return `${f.upstreamError}.`;
@@ -136,7 +151,8 @@ function olderOf(f: DownForge, fmt: Format): string | undefined {
     f.staleRepoCount
       ? `${f.staleRepoCount} ${f.staleRepoCount === 1 ? 'repository shows' : 'repositories show'} older data.`
       : '',
-    f.freshestReadAt
+    // Already beside the full read's time in the sentence above.
+    f.freshestReadAt && !isRefreshOnly(f)
       ? `The freshest read was ${fmt.time(f.freshestReadAt)}.`
       : '',
   ].filter(Boolean);
@@ -201,6 +217,68 @@ function statusLinkOf(down: DownForge[]): BannerCopy['statusLink'] {
     : undefined;
 }
 
+// The forges that did not answer share one sentence, those whose full refresh
+// alone failed another.
+function headlineFor(down: DownForge[], local: boolean): string {
+  const partial = down.filter(isRefreshOnly);
+  const others = down.filter((f) => !isRefreshOnly(f));
+  const sentences: string[] = [];
+  if (others.length === 1) sentences.push(headlineOf(others[0]));
+  else if (others.length > 1) {
+    const names = joinLabels(others.map((f) => f.label));
+    const starting = others.every((f) => f.startupGap);
+    sentences.push(
+      local && !starting
+        ? // The fault looks to be on this side, so the headline doesn't say
+          // the forges are down (#4977).
+          `${names} did not answer this server.`
+        : `${names} are ${starting ? 'starting up' : 'unreachable'}.`,
+    );
+  }
+  if (partial.length === 1) sentences.push(headlineOf(partial[0]));
+  else if (partial.length > 1)
+    sentences.push(
+      `The last full refresh of ${joinLabels(partial.map((f) => f.label))} failed.`,
+    );
+  return sentences.join(' ');
+}
+
+// The oldest rows on screen are the ones to be careful with.
+function oldestOf(down: DownForge[]): string | undefined {
+  return down
+    .map((f) => f.staleSince)
+    .filter((s): s is string => !!s)
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
+}
+
+// The sentences that date what is on screen, cut around the one relative age
+// the page ticks, and what follows it.
+function datesOf(
+  down: DownForge[],
+  fmt: Format,
+): { since?: string; before: string; after: string } {
+  const partial = down.filter(isRefreshOnly);
+  // A lone failed refresh: the age is of its last complete read.
+  if (down.length === 1 && partial.length === 1) {
+    const [f] = partial;
+    return {
+      since: f.staleSince,
+      before: `The last complete read was at ${fmt.time(f.staleSince as string)}, `,
+      after: `. The freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
+    };
+  }
+  const since = oldestOf(down.filter((f) => !isRefreshOnly(f)));
+  const named = partial.map(
+    (f) =>
+      `${f.label}'s last complete read was at ${fmt.time(f.staleSince as string)}, and its freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
+  );
+  return {
+    since,
+    before: since ? `Showing data from ${fmt.time(since)}, ` : '',
+    after: [since ? '.' : '', ...named.map((n) => ` ${n}`)].join(''),
+  };
+}
+
 export function bannerCopy(
   down: DownForge[],
   fmt: Format,
@@ -214,25 +292,12 @@ export function bannerCopy(
   };
   const ordered = [...down].sort((a, b) => rank(a) - rank(b));
   const local = sharedFailure?.looksLocal === true;
-  const headline =
-    ordered.length === 1
-      ? headlineOf(ordered[0])
-      : local && !ordered.every((f) => f.startupGap)
-        ? // The fault looks to be on this side, so the headline doesn't say the
-          // forges are down (#4977).
-          `${joinLabels(ordered.map((f) => f.label))} did not answer this server.`
-        : `${joinLabels(ordered.map((f) => f.label))} are ${
-            ordered.every((f) => f.startupGap) ? 'starting up' : 'unreachable'
-          }.`;
-  // The oldest rows on screen are the ones to be careful with.
-  const oldest = ordered
-    .map((f) => f.staleSince)
-    .filter((s): s is string => !!s)
-    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
+  const headline = headlineFor(ordered, local);
   const causes = [...new Set(ordered.map(causeOf))];
-  const before = oldest ? `Showing data from ${fmt.time(oldest)}, ` : '';
-  const text = oldest ? fmt.ago(oldest) : '';
-  const after = [oldest ? '.' : '', ...causes.map((c) => ` ${c}`)]
+  const dates = datesOf(ordered, fmt);
+  const { since, before } = dates;
+  const text = since ? fmt.ago(since) : '';
+  const after = [dates.after, ...causes.map((c) => ` ${c}`)]
     .join('')
     .replace(/^ /, '');
   const details = ordered
@@ -255,7 +320,7 @@ export function bannerCopy(
     older: older.length > 0 ? older : undefined,
     details: details.length > 0 ? details : undefined,
     detail: before + text + after,
-    age: oldest ? { since: oldest, before, text, after } : undefined,
+    age: since ? { since, before, text, after } : undefined,
     statusLink: statusLinkOf(ordered),
     incident: incidentOf(ordered),
   };
