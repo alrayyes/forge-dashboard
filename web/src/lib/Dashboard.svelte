@@ -299,13 +299,10 @@
     parsePullRequestAddress,
   } from "#lib/linked-pull-requests.js";
   import {
-    comesBack,
-    hideFailedMessage,
-    hidMessage,
-    nameOf,
-    restoredMessage,
-    restoreFailedMessage,
-  } from "#lib/hidden-pull-requests.js";
+    HiddenPanel,
+    HiddenPulls,
+    HiddenToggle,
+  } from "#lib/features/hidden-pulls/index.js";
   import {
     autoMergeChip,
     reviewDecisionOf,
@@ -648,6 +645,7 @@
   // The latest the server said, written by one handler
   // (data/dashboard-store.svelte.ts). The markup below draws from it.
   const dashboard = new DashboardStore<Forge, PullRequestItem, IssueItem>();
+  const hiddenPulls = new HiddenPulls();
   // Whether updates are held, for the live control.
   let livePaused = $state(false);
   let togglePause: () => void = () => {};
@@ -2743,14 +2741,14 @@
       }
       const looked = await lookUpPullRequest(wanted);
       if ("failed" in looked) {
-        setHideStatus(
+        hiddenPulls.say(
           `Could not look up pull request ${wanted.repo} #${wanted.number}. Reload the page to try again.`,
         );
         return;
       }
       dropFromAddress();
       if ("found" in looked) openPullRequestReadOnly(looked.found);
-      else setHideStatus(missingNote(wanted));
+      else hiddenPulls.say(missingNote(wanted));
     }
 
     // ---- an issue named in the address (?issue=forge/owner/name/number) ----
@@ -5916,64 +5914,6 @@
         : "";
     }
 
-    // ---- hide one pull request (#841) ----
-    // The server hides it and counts what it hid; this page asks, says what
-    // happened in a status message that stays until the next one, and lists
-    // the hidden ones with a Restore. Hiding is reversible, so there is no
-    // confirm step.
-    const hideStatus = document.getElementById("hide-status");
-    const hiddenToggle = document.getElementById(
-      "hidden-prs-toggle",
-    ) as HTMLButtonElement | null;
-    const hiddenPanel = document.getElementById("hidden-prs-panel");
-    const hiddenList = document.getElementById("hidden-prs-list");
-    function syncHiddenToggle() {
-      if (!hiddenToggle) return;
-      hiddenToggle.hidden = dashboard.hiddenPullRequests === 0;
-      hiddenToggle.textContent = `Hidden (${dashboard.hiddenPullRequests})`;
-      if (dashboard.hiddenPullRequests === 0) setHiddenPanel(false);
-    }
-
-    function setHiddenPanel(open: boolean) {
-      if (!hiddenToggle || !hiddenPanel) return;
-      hiddenToggle.setAttribute("aria-expanded", String(open));
-      hiddenPanel.hidden = !open;
-      if (open) void loadHiddenList();
-    }
-
-    hiddenToggle?.addEventListener("click", () => {
-      setHiddenPanel(hiddenToggle.getAttribute("aria-expanded") !== "true");
-    });
-
-    type HideRef = Loose<"PullRequestActionRequest", { forge: string }>;
-    type HideBody = Loose<"PullRequestHideRequest", { forge: string }>;
-
-    function hideRefOf(item: PullRequestItem): HideRef {
-      return { forge: item.forge, fullName: item.repo, number: item.number };
-    }
-
-    function postHide(
-      path: "hide" | "unhide",
-      body: HideRef | HideBody,
-    ): Promise<boolean> {
-      return fetch(`/api/v1/pull-requests/${path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(body),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            return false;
-          }
-          return res.status === 204;
-        })
-        .catch(() => false);
-    }
-
     function refreshSnapshot(): Promise<DashboardSnapshot | null> {
       return feed.forcedSnapshot();
     }
@@ -5983,62 +5923,20 @@
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
+    hiddenPulls.connect(refreshBoard);
 
-    // One message at a time, as a status for assistive tech. An Undo button
-    // rides along when there is something to undo; the Hidden list has the
-    // same restore, so nothing depends on reaching this in time.
-    function setHideStatus(text: string, undo?: () => void) {
-      if (!hideStatus) return;
-      hideStatus.replaceChildren(el("span", "hide-status-text", text));
-      if (undo) {
-        const button = buttonEl("hide-status-undo", "Undo");
-        button.type = "button";
-        button.addEventListener("click", undo);
-        hideStatus.appendChild(button);
-      }
-      hideStatus.hidden = false;
-    }
-
+    // ---- hide one pull request (#841) ----
     async function doHidePullRequest(item: PullRequestItem, days?: number) {
-      const ref = hideRefOf(item);
       const key = prKey(item);
-      if (
-        !(await postHide(
-          "hide",
-          (days ? { ...ref, days } : ref) satisfies HideBody,
-        ))
-      ) {
-        if (dialogKey === key) {
-          // Said inside the dialog, where it can be reached and heard.
-          hideFailure[key] = hideFailedMessage(item);
-          feedback.announce(hideFailure[key]);
-        } else setHideStatus(hideFailedMessage(item));
-        renderPRBoard();
-        return;
-      }
-      // The Undo is on the page behind the modal, out of reach. So a
-      // successful Hide closes the dialog first (the pull request is leaving
-      // the board anyway), and the page's status line and its Undo are
-      // spoken and focused where the user can reach them.
-      if (dialogKey === key) await detailsDialog?.close();
-      setHideStatus(hidMessage(item), () => void doRestore(item));
-      await refreshBoard();
-      // The row this was reached from is gone, so focus moves to the one
-      // thing left to act on, which is the Undo.
-      hideStatus?.querySelector<HTMLElement>("button")?.focus();
-      if (hiddenToggle?.getAttribute("aria-expanded") === "true")
-        void loadHiddenList();
-    }
-
-    async function doRestore(item: PullRequestItem) {
-      if (!(await postHide("unhide", hideRefOf(item)))) {
-        setHideStatus(restoreFailedMessage(item));
-        return;
-      }
-      setHideStatus(restoredMessage(item));
-      await refreshBoard();
-      if (hiddenToggle?.getAttribute("aria-expanded") === "true")
-        void loadHiddenList();
+      const hid = await hiddenPulls.hide(item, days, {
+        holds: () => dialogKey === key,
+        fail: (message) => {
+          hideFailure[key] = message;
+          feedback.announce(message);
+        },
+        close: () => detailsDialog?.close(),
+      });
+      if (!hid) renderPRBoard();
     }
 
     // The writes to a pull request's automatic update that are not settled
@@ -6255,41 +6153,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    // The hidden ones come from the same endpoint, asked for with
-    // includeHidden, so there is no second list to keep in step.
-    async function loadHiddenList() {
-      if (!hiddenList) return;
-      const data: DashboardSnapshot | null = await fetch(
-        "/api/v1/dashboard?includeHidden=true",
-        { headers: { Accept: "application/json" } },
-      )
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null);
-      if (!data) return;
-      const hidden = (data.pullRequests || []).filter((p) => p.hidden);
-      hiddenList.replaceChildren(
-        ...hidden.map((pr) => {
-          const item = el("li", "hidden-prs-item");
-          item.appendChild(
-            el(
-              "span",
-              "hidden-prs-name",
-              `${pr.repo} #${pr.number} ${pr.title}`,
-            ),
-          );
-          item.appendChild(
-            el("span", "hidden-prs-when", comesBack(pr.hiddenUntil)),
-          );
-          const restore = buttonEl("hidden-prs-restore", "Restore");
-          restore.type = "button";
-          restore.setAttribute("aria-label", `Restore ${nameOf(pr)}`);
-          restore.addEventListener("click", () => void doRestore(pr));
-          item.appendChild(restore);
-          return item;
-        }),
-      );
     }
 
     function syncPauseControl() {
@@ -9690,7 +9553,7 @@
       counted(pulls) {
         Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
         syncDraftsToggle();
-        syncHiddenToggle();
+        hiddenPulls.sync(dashboard.hiddenPullRequests);
       },
       settle(pulls, startedSeq) {
         // Only a snapshot that shows the request settled ends a queued bot
@@ -10145,16 +10008,7 @@
               : dashboard.liveUpdatedAt}
             onpause={() => togglePause()}
           />
-          <button
-            type="button"
-            class="hidden-prs-toggle"
-            id="hidden-prs-toggle"
-            aria-expanded="false"
-            aria-controls="hidden-prs-panel"
-            hidden
-          >
-            Hidden (0)
-          </button>
+          <HiddenToggle hidden={hiddenPulls} />
           <BulkButtons
             bind:this={bulkButtons}
             {view}
@@ -10165,16 +10019,7 @@
 
       <BulkDialogs bind:this={bulkDialogs} {view} />
 
-      <p class="hide-status" id="hide-status" role="status" hidden></p>
-      <div
-        class="hidden-prs-panel"
-        id="hidden-prs-panel"
-        role="region"
-        aria-label="Hidden pull requests"
-        hidden
-      >
-        <ul class="hidden-prs-list" id="hidden-prs-list"></ul>
-      </div>
+      <HiddenPanel hidden={hiddenPulls} />
 
       <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
       <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>

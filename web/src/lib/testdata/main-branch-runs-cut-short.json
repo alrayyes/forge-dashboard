@@ -25,6 +25,7 @@
           "jobId": 11,
           "runId": 1,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
           "logAvailable": "yes"
@@ -37,6 +38,7 @@
           "jobId": 12,
           "runId": 1,
           "runName": "ci",
+          "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
           "logAvailable": "yes"
