@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.30.0](https://github.com/alrayyes/forge-dashboard/compare/v14.29.1...v14.30.0) (2026-12-08)
+
+
+### Features
+
+* **api:** date a pull request from a proven comment delivery ([#6406](https://github.com/alrayyes/forge-dashboard/issues/6406)) ([fe84b66](https://github.com/alrayyes/forge-dashboard/commit/fe84b6639488e3068a8db183238de4bdab96f7c6)), closes [#5252](https://github.com/alrayyes/forge-dashboard/issues/5252)
+* **dashboard:** mark pull requests doubtful when their base is pushed to ([#6405](https://github.com/alrayyes/forge-dashboard/issues/6405)) ([308cfd0](https://github.com/alrayyes/forge-dashboard/commit/308cfd089f93bc00af7f851fbf6b4b6aef9243f6)), closes [#5253](https://github.com/alrayyes/forge-dashboard/issues/5253)
+
+
+### Bug Fixes
+
+* lock only the actions a spent rate limit blocks ([#6382](https://github.com/alrayyes/forge-dashboard/issues/6382)) ([d2d1028](https://github.com/alrayyes/forge-dashboard/commit/d2d102867f7962d689c91014346c1bd32e158db1))
+* **web:** keep a waiting button's explanation on screen ([#6404](https://github.com/alrayyes/forge-dashboard/issues/6404)) ([2da329e](https://github.com/alrayyes/forge-dashboard/commit/2da329e4eb5961eae29580c6bd744e2742c90dbe))
+
 ## [14.29.1](https://github.com/alrayyes/forge-dashboard/compare/v14.29.0...v14.29.1) (2026-12-08)
 
 
