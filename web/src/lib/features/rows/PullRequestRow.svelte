@@ -92,7 +92,10 @@
     />{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}
-        />{/if}{/each}{#if release}<ReleaseDetails {item} />{/if}</div><div
+        />{/if}{/each}{#if release}<ReleaseDetails
+          {item}
+          update={update ?? updateFix}
+        />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
