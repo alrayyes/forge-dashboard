@@ -10224,10 +10224,12 @@ components:
           type: [string, "null"]
           format: date-time
           description: |
-            Set when this row is the last known one because its forge couldn't
-            be read or its rate limit is spent: the time it was last fetched.
-            Null otherwise. Which writes a client may still offer on a stale row
-            follows the forge's `actionLock`.
+            Set when this row is the last known one because its forge, its
+            installation or its repository couldn't be read, or the rate limit
+            is spent: the time it was last fetched. Null otherwise. The forge's
+            `actionLock` covers the forge as a whole. A row can be stale while
+            `actionLock` is absent, such as when one installation failed, so its
+            absence is not permission to write to a stale row's repository.
         advisories:
           $ref: "#/components/schemas/Advisories"
 
