@@ -1,5 +1,21 @@
 # Changelog
 
+## [14.29.0](https://github.com/alrayyes/forge-dashboard/compare/v14.28.0...v14.29.0) (2026-12-08)
+
+
+### Features
+
+* **github:** compare commit status deliveries with later reads ([#6390](https://github.com/alrayyes/forge-dashboard/issues/6390)) ([e88c068](https://github.com/alrayyes/forge-dashboard/commit/e88c0680796df52b383665aa69ae3b6dbbcbb06a)), closes [#5244](https://github.com/alrayyes/forge-dashboard/issues/5244)
+* **web:** word the Insights budgets and filter note plainly ([#6308](https://github.com/alrayyes/forge-dashboard/issues/6308)) ([d5a1d92](https://github.com/alrayyes/forge-dashboard/commit/d5a1d92d5d6b4509400bafa9848f274cba727f9a))
+
+
+### Bug Fixes
+
+* keep what a slow Forgejo refresh already read ([#6388](https://github.com/alrayyes/forge-dashboard/issues/6388)) ([17f2f61](https://github.com/alrayyes/forge-dashboard/commit/17f2f617819507bf1c24a77a6d674f296f280d97)), closes [#6367](https://github.com/alrayyes/forge-dashboard/issues/6367)
+* **web:** don't reopen a dialog when Rerun all is refused ([#6334](https://github.com/alrayyes/forge-dashboard/issues/6334)) ([607727e](https://github.com/alrayyes/forge-dashboard/commit/607727e70276f253d16ab8e8ed990b16173cb8ff))
+* **web:** offer Update branch on every armed, behind row ([#6379](https://github.com/alrayyes/forge-dashboard/issues/6379)) ([28b7fcf](https://github.com/alrayyes/forge-dashboard/commit/28b7fcf4ed6b07dc88c1ef052e1bb9f735be84f7))
+* **web:** open the dialog from a pull request in the Hidden list ([#6288](https://github.com/alrayyes/forge-dashboard/issues/6288)) ([90ef1d9](https://github.com/alrayyes/forge-dashboard/commit/90ef1d956a6caf6fd221884c06be7c32a31f1c86))
+
 ## [14.28.0](https://github.com/alrayyes/forge-dashboard/compare/v14.27.0...v14.28.0) (2026-12-08)
 
 
