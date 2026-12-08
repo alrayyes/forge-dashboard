@@ -168,6 +168,16 @@ but its pop-up does. The count is also read when the pop-up loads, so it can be
 newer than the pill's. A pop-up opened from a `#12` reference to a pull request
 the board doesn't list never mentions line comments.
 
+## Back closes a dialog
+
+Back, the gesture or the button, closes the open dialog and leaves you on the
+page. That covers every dialog, the phone's Filters sheet included; with one
+dialog over another, each Back closes one. A browser with
+[`CloseWatcher`](https://developer.mozilla.org/docs/Web/API/CloseWatcher) does
+this itself. In one without it, the page adds a history entry while a dialog is
+open and removes it when the dialog closes another way. If you reload while a
+dialog is open there, one Back appears to do nothing.
+
 ## Finding a pull request by its number
 
 The title box (`Title or #number`) on the Pull requests, Bots, and Releases

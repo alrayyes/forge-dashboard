@@ -29,6 +29,7 @@
     startPresence,
   } from "#lib/presence-browser.js";
   import NavPills from "#lib/NavPills.svelte";
+  import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
   import { firstRefreshLoading } from "#lib/first-refresh.js";
   import {
     firstRefresh,
@@ -143,6 +144,8 @@
     // A dashboard page means any app install Settings started is over, so
     // /setup must not send a later visit back there. pageshow covers Back.
     forgetInstall();
+    // Back closes an open dialog where the browser does not do it itself.
+    const stopBackClosing = backClosesDialogs(window);
     const onShown = (e: PageTransitionEvent) => {
       if (e.persisted) forgetInstall();
     };
@@ -360,6 +363,7 @@
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onShown);
+      stopBackClosing();
     };
   });
 </script>
