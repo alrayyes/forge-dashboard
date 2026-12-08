@@ -125,7 +125,7 @@ func (s *writeSource) UpdateBranch(ctx context.Context, _, _ string, number int)
 	return false, s.hang(ctx, number)
 }
 
-func (s *writeSource) MergePullRequest(ctx context.Context, _, _ string, number int) error {
+func (s *writeSource) MergePullRequest(ctx context.Context, _, _ string, number int, _ string) error {
 	s.mu.Lock()
 	s.merges = append(s.merges, number)
 	s.mu.Unlock()

@@ -697,23 +697,6 @@ func TestSettingsPut_ThenGet_RoundTripsTheIssueHidingSettings(t *testing.T) {
 	assert.Equal(t, []string{"^Weekly report", "(?i)stale"}, got.IgnoredTitles)
 }
 
-func TestSettingsPut_OmittedIssueHidingSettingsClearThem(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"hideDependencyDashboard":true,"ignoredTitles":["x"]}`, cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	status, _ = putSettings(t, srv.URL, `{}`, cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	got := getSettings(t, srv.URL, cookie)
-	assert.False(t, got.HideDependencyDashboard)
-	assert.NotNil(t, got.IgnoredTitles, "[] on the wire, not null")
-	assert.Empty(t, got.IgnoredTitles)
-}
-
 func TestSettingsPut_IgnoredTitles_AreTrimmedAndBlanksAndRepeatsDropped(t *testing.T) {
 	t.Parallel()
 

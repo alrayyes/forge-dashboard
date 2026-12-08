@@ -33,7 +33,9 @@ func (s *stackMergeSource) Fetch(context.Context) dashboard.Result {
 	}
 }
 
-func (s *stackMergeSource) MergePullRequest(context.Context, string, string, int) error { return nil }
+func (s *stackMergeSource) MergePullRequest(context.Context, string, string, int, string) error {
+	return nil
+}
 
 func (s *stackMergeSource) ReadPullRequestState(context.Context, string, string, int) (dashboard.PullRequestState, error) {
 	return dashboard.PullRequestState{}, nil
