@@ -195,6 +195,7 @@ const singleUserSpecs = [
   '**/review-comments-pill.spec.ts',
   '**/row-failure-lines.spec.ts',
   '**/row-opens-dialog.spec.ts',
+  '**/back-closes-dialog.spec.ts',
   '**/row-status-grammar.spec.ts',
   '**/stable-rows.spec.ts',
   '**/stale-dashboard-instance.spec.ts',
