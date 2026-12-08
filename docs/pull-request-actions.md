@@ -142,8 +142,8 @@ the pull request waits for is the toggle's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the toggle can't show:
 `Merging` (a merge under way) and `Stopped` (it needs a person). There is no
 locked Merge and no dashed placeholder. Where an armed pull request is behind,
-waiting on CI, and Update branch is offered, the row has an `Update branch`
-button of its own, outlined, left of the toggle, and no chip. Any other armed
+waiting on CI, and Update branch is offered, the row draws that button,
+outlined, left of the toggle, and no chip. Any other armed
 wait (review, a parent, a draft, a rate limit) has no such button: the reason is
 on the toggle and in the pop-up, and Update branch is in the pop-up. The longer
 explanation of a chip is its tooltip, which opens on hover and on keyboard focus
