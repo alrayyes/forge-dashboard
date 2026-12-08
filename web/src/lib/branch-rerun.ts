@@ -11,6 +11,7 @@ import {
 } from './action-error';
 import { copyButton } from './copy-details';
 import type { Loose } from './data/api.js';
+import { goToSignIn } from './data/sign-in.js';
 import type { FailureDetails } from './feedback';
 import { type ForgeLock, lockFromActionError } from './forge-lock';
 import { msUntilReset } from './rate-limit';
@@ -94,7 +95,7 @@ export function createBranchRerun() {
       } satisfies RerunTarget),
     });
     if (res.status === 401) {
-      window.location.href = '/login.html';
+      goToSignIn();
       throw new Error('session expired');
     }
     if (res.status === 204) return;
