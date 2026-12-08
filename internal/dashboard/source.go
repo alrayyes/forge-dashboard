@@ -178,7 +178,7 @@ func WebhookCoversEvents(have, want []string) bool {
 // Forgejo's API has no such default and needs it looked up and passed
 // explicitly).
 type PullRequestMerger interface {
-	MergePullRequest(ctx context.Context, owner, name string, number int) error
+	MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error
 }
 
 // BranchDeletionOutcome is what became of a pull request's source branch

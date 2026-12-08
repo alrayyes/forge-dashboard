@@ -1,5 +1,75 @@
 # Changelog
 
+## [14.25.0](https://github.com/alrayyes/forge-dashboard/compare/v14.24.0...v14.25.0) (2026-12-08)
+
+
+### Features
+
+* **api:** carry each issue's milestone ([#6262](https://github.com/alrayyes/forge-dashboard/issues/6262)) ([25b20eb](https://github.com/alrayyes/forge-dashboard/commit/25b20eb06b85b876d0da821e8e282505f1dd0456)), closes [#6244](https://github.com/alrayyes/forge-dashboard/issues/6244)
+* **api:** refuse a merge when the pull request's head moved ([#6266](https://github.com/alrayyes/forge-dashboard/issues/6266)) ([1603ef7](https://github.com/alrayyes/forge-dashboard/commit/1603ef7b9f824bd7cdc47d575501fd2c75f34edf)), closes [#6207](https://github.com/alrayyes/forge-dashboard/issues/6207)
+* **web:** drop the redundant wait chips from the pull request row ([#6113](https://github.com/alrayyes/forge-dashboard/issues/6113)) ([1e87c43](https://github.com/alrayyes/forge-dashboard/commit/1e87c434049e7d4e066053268521bb32708131d6))
+
+
+### Bug Fixes
+
+* close the targeted-fetch gaps for reopened and cross-repository issues ([#6258](https://github.com/alrayyes/forge-dashboard/issues/6258)) ([8142b51](https://github.com/alrayyes/forge-dashboard/commit/8142b51dd80f677722cef04f7214a6d3793bf22c)), closes [#5694](https://github.com/alrayyes/forge-dashboard/issues/5694)
+
+## [14.24.0](https://github.com/alrayyes/forge-dashboard/compare/v14.23.1...v14.24.0) (2026-12-08)
+
+
+### Features
+
+* let a settings save change only the fields it sends ([#6256](https://github.com/alrayyes/forge-dashboard/issues/6256)) ([042f81f](https://github.com/alrayyes/forge-dashboard/commit/042f81ffc15ab224dd277674190d802f22926ea3)), closes [#6205](https://github.com/alrayyes/forge-dashboard/issues/6205)
+
+
+### Bug Fixes
+
+* **web:** say Not updating when updates stop reaching the page ([#6250](https://github.com/alrayyes/forge-dashboard/issues/6250)) ([dbdce4b](https://github.com/alrayyes/forge-dashboard/commit/dbdce4b8a022a8ba1c7a1b20c8e7c59ca6e6752e))
+
+## [14.23.1](https://github.com/alrayyes/forge-dashboard/compare/v14.23.0...v14.23.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **api:** hold one check fact when its run start is forgotten ([#6274](https://github.com/alrayyes/forge-dashboard/issues/6274)) ([ec5a533](https://github.com/alrayyes/forge-dashboard/commit/ec5a5337251cfc57be0c4917a71dc9a312ee4116)), closes [#6260](https://github.com/alrayyes/forge-dashboard/issues/6260)
+
+## [14.23.0](https://github.com/alrayyes/forge-dashboard/compare/v14.22.0...v14.23.0) (2026-12-07)
+
+
+### Features
+
+* **api:** name the workflow a check belongs to ([#6264](https://github.com/alrayyes/forge-dashboard/issues/6264)) ([27da1ff](https://github.com/alrayyes/forge-dashboard/commit/27da1ff08cd05bdf0beed7235b9292c0f2cfe65c)), closes [#6173](https://github.com/alrayyes/forge-dashboard/issues/6173)
+
+
+### Bug Fixes
+
+* **deps:** bump the bun-dependencies group across 1 directory with 9 updates ([#6253](https://github.com/alrayyes/forge-dashboard/issues/6253)) ([4effc25](https://github.com/alrayyes/forge-dashboard/commit/4effc2593a5a546d62ee279e15e73016a0a808dd))
+
+## [14.22.0](https://github.com/alrayyes/forge-dashboard/compare/v14.21.0...v14.22.0) (2026-12-07)
+
+
+### Features
+
+* fill in what started a run on its check facts ([#6255](https://github.com/alrayyes/forge-dashboard/issues/6255)) ([5bc8c2e](https://github.com/alrayyes/forge-dashboard/commit/5bc8c2e1090dc14922e1bf1effb6d4422aeec933))
+
+
+### Bug Fixes
+
+* **deps-dev:** bump js-yaml ([#6147](https://github.com/alrayyes/forge-dashboard/issues/6147)) ([3b8ab24](https://github.com/alrayyes/forge-dashboard/commit/3b8ab24ecea37bc8ce642cfe0f5026aad1f70a33))
+
+## [14.21.0](https://github.com/alrayyes/forge-dashboard/compare/v14.20.0...v14.21.0) (2026-12-07)
+
+
+### Features
+
+* **api:** report how often webhook facts agreed and differed ([#6243](https://github.com/alrayyes/forge-dashboard/issues/6243)) ([4557b40](https://github.com/alrayyes/forge-dashboard/commit/4557b40676ef4a47e372a0ab6ae635cae8d02606)), closes [#6217](https://github.com/alrayyes/forge-dashboard/issues/6217)
+* **dashboard:** compare a reopened review thread with the next read ([#6241](https://github.com/alrayyes/forge-dashboard/issues/6241)) ([fc671a9](https://github.com/alrayyes/forge-dashboard/commit/fc671a9fcb964bb86edcb9e7cfaba5557d90c983))
+
+
+### Bug Fixes
+
+* **api:** read the stream's first snapshot before its headers ([#6237](https://github.com/alrayyes/forge-dashboard/issues/6237)) ([236b7b9](https://github.com/alrayyes/forge-dashboard/commit/236b7b9667f47aa723829081768226641952e0b7)), closes [#6227](https://github.com/alrayyes/forge-dashboard/issues/6227)
+
 ## [14.20.0](https://github.com/alrayyes/forge-dashboard/compare/v14.19.5...v14.20.0) (2026-12-07)
 
 

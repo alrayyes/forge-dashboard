@@ -154,6 +154,8 @@ type Client struct {
 	// requiredChecks backs the "required check hasn't reported yet" rule
 	// (#1311).
 	requiredChecks requiredChecks
+	// workflowNames holds the workflow names a run didn't say itself.
+	workflowNames workflowNames
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
 
@@ -876,7 +878,7 @@ func (c *Client) RewriteWebhookSecret(ctx context.Context, owner, name, targetUR
 // not allowed on this repository" against a squash-only repo — so this
 // looks the repo up first and picks one it'll actually accept, the same
 // shape forgejo.Client's own DefaultMergeStyle lookup already has.
-func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int) error {
+func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error {
 	repoPath := fmt.Sprintf("/repos/%s/%s", owner, name)
 	slog.Debug("github request", "method", http.MethodGet, "url", repoPath)
 	repo, repoResp, err := c.restClient.Repositories.Get(ctx, owner, name)
@@ -892,7 +894,10 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// parent). A failed lookup falls back to the default branch.
 	base := cmp.Or(pr.GetBase().GetRef(), repo.GetDefaultBranch())
 	slog.Debug("github request", "method", http.MethodPut, "url", path)
-	opts := &ghsdk.PullRequestOptions{MergeMethod: mergeMethodFor(repo, c.linearHistoryRequired(ctx, owner, name, base))}
+	opts := &ghsdk.PullRequestOptions{
+		MergeMethod: mergeMethodFor(repo, c.linearHistoryRequired(ctx, owner, name, base)),
+		SHA:         expectedHeadSHA,
+	}
 	if opts.MergeMethod == "squash" && pr != nil {
 		// The pull request's own title with its number, which is what GitHub's
 		// own squash button writes. Left to itself GitHub follows the repo's
@@ -904,11 +909,36 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	}
 	_, mergeResp, err := c.restClient.PullRequests.Merge(ctx, owner, name, number, "", opts)
 	if err != nil {
-		return asClientError(c.restError(ctx, http.MethodPut, path, err))
+		refused := asClientError(c.restError(ctx, http.MethodPut, path, err))
+		if c.headMovedSince(ctx, owner, name, number, expectedHeadSHA, err) {
+			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, refused)
+		}
+
+		return refused
 	}
 	c.recordRESTSuccess(ctx, http.MethodPut, path, mergeResp)
 
 	return nil
+}
+
+// headMovedSince says whether a merge pinned to expected was refused because
+// the head is another commit. GitHub answers 409 for its own sha check, but
+// can refuse on a rule first, so any other refusal reads the head again.
+func (c *Client) headMovedSince(ctx context.Context, owner, name string, number int, expected string, mergeErr error) bool {
+	if expected == "" {
+		return false
+	}
+	if _, limited := errors.AsType[*ghsdk.RateLimitError](mergeErr); limited {
+		return false
+	}
+	if _, limited := errors.AsType[*ghsdk.AbuseRateLimitError](mergeErr); limited {
+		return false
+	}
+	if refusal, ok := errors.AsType[*ghsdk.ErrorResponse](mergeErr); ok && refusal.Response.StatusCode == http.StatusConflict {
+		return true
+	}
+
+	return dashboard.HeadMoved(expected, c.readPullRequest(ctx, owner, name, number).GetHead().GetSHA())
 }
 
 // readPullRequest reads the pull request a merge is about to land: its title
@@ -5057,6 +5087,7 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	for _, n := range missing {
 		checks = append(checks, dashboard.Check{Name: n, State: dashboard.CheckQueued, Required: new(true), NotReported: true})
 	}
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, nil
 }
@@ -5074,6 +5105,7 @@ const branchCheckCommits = 10
 // base-branch notion, so the field stays unknown.
 func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string) ([]dashboard.Check, error) {
 	_, checks, err := c.defaultBranchChecks(ctx, owner, name)
+	c.nameWorkflows(ctx, owner, name, checks)
 
 	return checks, err
 }
@@ -5187,9 +5219,11 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 			if id == 0 || !seenHeld[id] {
 				seenHeld[id] = true
 				held = append(held, dashboard.Check{
-					Name:  r.GetName(),
-					State: dashboard.CheckAwaitingApproval,
-					URL:   r.GetHTMLURL(),
+					Name:       r.GetName(),
+					State:      dashboard.CheckAwaitingApproval,
+					URL:        r.GetHTMLURL(),
+					Workflow:   nameInRun(r),
+					WorkflowID: id,
 				})
 			}
 
@@ -5201,6 +5235,8 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 				State:              dashboard.CheckFailure,
 				ReportedConclusion: "startup_failure",
 				URL:                r.GetHTMLURL(),
+				Workflow:           nameInRun(r),
+				WorkflowID:         id,
 			})
 		}
 	}

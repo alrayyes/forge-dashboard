@@ -28,6 +28,7 @@ type fakePullRequestMergerSource struct {
 	lastOwner  string
 	lastName   string
 	lastNumber int
+	lastHead   string
 }
 
 func (f *fakePullRequestMergerSource) Forge() dashboard.Forge { return f.forge }
@@ -36,8 +37,8 @@ func (f *fakePullRequestMergerSource) Fetch(_ context.Context) dashboard.Result 
 	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
 }
 
-func (f *fakePullRequestMergerSource) MergePullRequest(_ context.Context, owner, name string, number int) error {
-	f.lastOwner, f.lastName, f.lastNumber = owner, name, number
+func (f *fakePullRequestMergerSource) MergePullRequest(_ context.Context, owner, name string, number int, head string) error {
+	f.lastOwner, f.lastName, f.lastNumber, f.lastHead = owner, name, number, head
 
 	return f.mergeErr
 }
@@ -373,7 +374,7 @@ func (f *mergeOnlySource) Fetch(_ context.Context) dashboard.Result {
 	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
 }
 
-func (f *mergeOnlySource) MergePullRequest(_ context.Context, _, _ string, _ int) error {
+func (f *mergeOnlySource) MergePullRequest(_ context.Context, _, _ string, _ int, _ string) error {
 	return f.err
 }
 

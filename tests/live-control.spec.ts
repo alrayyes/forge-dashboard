@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { installFakeStream, setStreamDown } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -367,3 +368,102 @@ test('a refresh that fails with no rows on screen raises one alert, not two', as
   await control(page).getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.getByRole('alert')).toHaveCount(1);
 });
+
+// #6135: each page hands what it hears to its control. Only the assembled page
+// has the feed, the stream and the control together.
+test.describe('Not updating (#6135)', () => {
+  const word = (page: Page) => control(page).locator('.live-status');
+  // In steps: a retry or a read lands between timers, so one long jump can
+  // end before its answer does.
+  const backToLive = (page: Page) =>
+    expect(async () => {
+      await page.clock.runFor(10_000);
+      await expect(word(page)).toHaveText('Live', { timeout: 500 });
+    }).toPass();
+
+  test('Pull requests says it when reads fail, and recovers', async ({
+    page,
+  }) => {
+    let lost = false;
+    await page.clock.install();
+    await mockDashboard(page);
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      lost ? route.abort() : route.fallback(),
+    );
+    await installFakeStream(page);
+    await page.goto('/pull-requests.html');
+    await expect(control(page)).toContainText(/updated \d+s ago/);
+    await expect(word(page)).toHaveText('Live');
+
+    lost = true;
+    await page.clock.runFor(150_000);
+    await expect(word(page)).toHaveText('Not updating');
+
+    lost = false;
+    await backToLive(page);
+  });
+
+  for (const [name, path] of [
+    ['Pull requests', '/pull-requests.html'],
+    ['Main branches', '/'],
+  ]) {
+    test(`${name} says it while the stream is down, and recovers`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await mockBranches(page);
+      await installFakeStream(page);
+      await page.goto(path);
+      await expect(control(page)).toContainText(/updated \d+s ago/);
+      await expect(word(page)).toHaveText('Live');
+
+      await setStreamDown(page, true);
+      // Past every retry the page used to give up after.
+      await page.clock.runFor(180_000);
+      await expect(word(page)).toHaveText('Not updating');
+
+      await setStreamDown(page, false);
+      await backToLive(page);
+    });
+  }
+});
+
+// #6135: the longer words must not turn the group into a tall block.
+for (const [word, forges, lost] of [
+  ['Not updating', [forgeHealth('github')], true],
+  ['Slow to answer', [{ ...forgeHealth('github'), cause: 'slow' }], false],
+] as const) {
+  test(`"${word}" keeps the buttons beside it on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await mockDashboard(page);
+    await page.route('**/api/v1/dashboard*', async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: ago(12),
+            readIntervalSeconds: 60,
+            forges: [...forges],
+            firstRefreshDone: true,
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+          }),
+        ),
+      });
+    });
+    await installFakeStream(page);
+    await page.goto('/pull-requests.html');
+    await expect(control(page)).toContainText(/updated \d+s ago/);
+    if (lost) {
+      await setStreamDown(page, true);
+      await page.clock.runFor(90_000);
+    }
+    await expect(control(page).locator('.live-status')).toHaveText(word);
+    const box = await control(page).boundingBox();
+    expect(box?.height).toBeLessThanOrEqual(48);
+  });
+}

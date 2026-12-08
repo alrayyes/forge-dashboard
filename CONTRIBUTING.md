@@ -62,21 +62,14 @@ by hand.
 Every one of these is what a hook or CI runs — see `lefthook.yml` and
 `.github/workflows/*.yml` for exactly which.
 
-The pre-push hook runs in two steps. The quick lint and test jobs go first, in
-parallel. Then the three heavy ones run one at a time: the Storybook axe scan,
-the component tests and the image build. The first two cover only the stories a
-push changed (a story file, or a component with a story beside it) and do
-nothing for any other push; CI runs the whole catalogue. Side by side, and beside
-other pushes from the same machine, they starved each other into timeouts. A
-job has a file filter and runs only when the push touches a matching file, so a
-docs-only push skips the Go tests, Go lint, Storybook, component tests and
-image build, and a push of only images under `docs/design/` runs nothing at
-all. `lefthook run pre-push --verbose` lists each skip. The filters
-are each job's inputs (the Dockerfile's `COPY` sources, the `go:embed` targets,
-the build scripts), and `scripts/lefthook-globs.test.ts` fails when one drifts.
-A push that only edits `lefthook.yml` runs the Go tests, Storybook, the
-component tests and the image build, but not Go lint or the `go mod` checks.
-CI still runs everything the hook skips, and the CI-only list at the top of
+The pre-push hook runs the quick lint and test jobs in parallel. The Storybook
+axe scan, the component tests and the image build start Chromium or a container
+build, so CI alone runs them. A job has a file filter and runs only when the
+push touches a matching file, so a docs-only push skips the Go tests and Go
+lint, and a push of only images under `docs/design/` runs nothing at all.
+`lefthook run pre-push --verbose` lists each skip. The filters are each job's
+inputs, and `scripts/lefthook-globs.test.ts` fails when one drifts. CI still
+runs everything the hook skips, and the CI-only list at the top of
 `lefthook.yml` still holds.
 
 Each container a hook starts, in either hook, may use four CPUs. Where Docker
@@ -85,17 +78,14 @@ has fewer than the number asked for, a container gets all of them. Set
 push`) or from your shell profile for every one. `HOOK_CPUS=0` removes the
 limit. The Go tools in those containers get the same number as `GOMAXPROCS`.
 The limit is per container, so jobs running side by side add up, and what runs
-on the host (the bun jobs, Storybook, the component tests) isn't limited. The
+on the host (the bun jobs) isn't limited. The
 scripts the hooks call behave the same when run by hand. When `CI` is set
-there's no limit unless `HOOK_CPUS` is set too. The image build needs a Docker
-that has `docker build --resource`; without it the hook stops and says so. The
-BuildKit daemon doing the build has to be recent too: an old one ignores the
-flag without saying so, and the build runs unlimited. A new hook starts its
+there's no limit unless `HOOK_CPUS` is set too. A new hook starts its
 container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
 fails when one doesn't.
 
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
-four, in the hook and in CI alike. A story mustn't count on running after
+four. A story mustn't count on running after
 another one. A story whose render hasn't finished 15 seconds after its page
 loaded fails the run, and the failure lists its render phases, whether
 animation frames still came, the requests still open and its last console
@@ -115,11 +105,15 @@ each job runs when its area is set:
 | ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                   | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
 | `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `lefthook.yml`          | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`                                                                                                                |
+| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`, `screenshots-script`                                                                                          |
 | `hadolint` | `Dockerfile*`, `.dockerignore`                                                                           | `dockerfile`                                                                                                                   |
 | `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh` | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
 | `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                 | `api`, `api-security`                                                                                                          |
 | `release`  | `.goreleaser.yml`                                                                                        | `goreleaser`                                                                                                                   |
+
+`screenshots-script` runs the release's own `scripts/capture-screenshots.ts`
+and throws the images away, so a selector gone stale fails the pull request
+rather than the release.
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -231,8 +225,8 @@ running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
 CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` only,
-the Storybook scan, the Storybook screenshots, the component tests, and the
-release screenshots) in our own image,
+the Storybook scan, the Storybook screenshots, the component tests,
+`screenshots-script`, and the release screenshots) in our own image,
 `ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's official
 image with bun added. It already holds the browsers, bun, node, git, `gh`, and
 ImageMagick, so no job downloads a browser, installs bun, or runs apt. The tag
@@ -283,13 +277,13 @@ The image repo's README says how a new tag is published.
 `run-local.sh` doesn't use the image: it runs on your machine with the browsers
 you installed once with `bunx playwright install chromium`.
 
-CI splits the suite over eight shards by spec duration, not by test count.
+CI splits the suite over twelve shards by spec duration, not by test count.
 `scripts/e2e-shards.ts` gives each shard the spec files it should run from
 `tests/e2e-durations.json` (seconds per spec): slow specs first, each into the
 shard with the least work so far. A new spec needs no entry: it counts as the
 average spec until the file is refreshed. To refresh it, download the
 `e2e-reports` artifact of a green run on `main` and run `bun
-scripts/e2e-shards.ts record <path>/e2e.xml`; `bun scripts/e2e-shards.ts plan 8`
+scripts/e2e-shards.ts record <path>/e2e.xml`; `bun scripts/e2e-shards.ts plan 12`
 prints the expected load per shard. Shard 1 once ran about a quarter slower
 than the others, so `SHARD_SPEEDS` in the script gives it a little less work;
 drop that entry if it stays in line. Each shard still builds its own binary and
@@ -298,8 +292,8 @@ the same specs can take a third longer on one than on another, so one run's
 shard times can be two minutes apart with a good split. Judge the split by
 `plan` and by several runs, not one. `scripts/e2e-shards.test.ts` fails when a
 shard is planned more than 420 seconds of work: add a shard then. The seconds
-are recorded on one worker and CI runs two, so 420 is about 300 seconds of
-tests.
+are each test's time as CI records it with two workers, so a shard's tests take
+about two thirds of that sum or less.
 
 A shard that runs past its 10-minute limit is cancelled, and the log ends at
 `The operation was canceled.` A final `cancelled()` step then writes an error

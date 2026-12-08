@@ -31,9 +31,10 @@ spec's file name and it appears in the `lower` column.
 
 ## Method
 
-- Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds. It
-  sums to about 1,543 s over 257 specs. Forty-six specs have no recorded
-  duration and count as 0; the CSV leaves the cell empty.
+- Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
+  as a CI run on `main` records it with two workers per shard. It sums to about
+  4,064 s over 363 specs. One spec has no recorded
+  duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
   component test could cover; **D** fully covered below. A spec takes A when
@@ -59,14 +60,14 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 156   | 733 s           |
-| B Go covers the logic           | 3     | 12 s            |
-| C needs a lib or component test | 144   | 798 s           |
+| A browser-only                  | 197   | 2,249 s         |
+| B Go covers the logic           | 3     | 21 s            |
+| C needs a lib or component test | 163   | 1,793 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 596 s of the 1,543 s run, and almost
+upper bound over classes B and C is about 1,287 s of the 4,064 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -135,19 +136,19 @@ class B in the CSV until one does.
 
 ### UI over state a component test could cover (class C)
 
-144 specs, 798 s. No lower test exists for most. Where a lib test partly matches
+163 specs, 1,793 s. No lower test exists for most. Where a lib test partly matches
 (`dashboard`, `settings`), the CSV names it.
 Confidence is low wherever no lower test was found.
 
 ### Browser-only (class A)
 
-156 specs, 733 s. These stay. Some still carry state-only tests beside the
+197 specs, 2,249 s. These stay. Some still carry state-only tests beside the
 layout ones; the upper bound counts those.
 
 ## Specs worth moving first
 
-Ranked by estimated movable seconds, class A excluded. The figures come from the
-CSV, so the table is the state at its last regeneration.
+Ranked by estimated movable seconds, class A excluded. The table is the first
+audit's, with durations recorded on one worker; the CSV holds today's figures.
 
 | #   | Spec                        | Duration | Tests | Browser-only | Est. movable | Lower test, or the missing one                          |
 | --- | --------------------------- | -------- | ----- | ------------ | ------------ | ------------------------------------------------------- |
@@ -583,6 +584,32 @@ One ticket per group, each doing moves with its own mutation proof:
   durations of the four summed to 128.9 s. The component file took 32 to 70 s
   locally, depending on load, and the trimmed spec 4.6 s, also locally. Each
   rule was proven red by breaking the style sheet or `reserve-buttons.ts`.
+- The twenty-first and twenty-second moves, from `activity-cell` and
+  `settings-repositories-auto-update-message`: no component changed.
+  `web/src/lib/features/rows/activity-cell.component.ts` draws the rows with
+  the Pull requests and Issues lists themselves, under the app's styles, in a
+  board it builds, and holds the one Activity cell, its width, the title's
+  width, the row's height, the bot tag and the link's name, the date's tip by
+  keyboard, hover and Escape, the tip staying whole on the first and last rows
+  at three widths, and axe in both themes. What stays in the spec is the sort
+  select dating the rows, and the last row's tip on each page's own board at
+  390px: 50 runs became 4.
+  `web/src/lib/RepositoriesSection-auto-update.component.ts` mounts the section
+  in a card over a stubbed API and holds every message the deleted spec read,
+  at 390px and 1280px in both themes, with its axe runs. It has no app chrome
+  around it, so these states are no longer scanned or checked for sideways
+  scroll with the page's header, footer and bottom nav. On one worker the two
+  specs took 27.0 s over 50 runs and 28.6 s over 37 runs locally; the trimmed
+  spec takes 8.0 s, and the two component files about 11 s together.
+  `tests/e2e-durations.json` refreshes the next time a green `main` run is
+  recorded. Each rule was proven red by breaking the code: the cell's width, a
+  tall row, the cell hidden on a phone, the tip opening downward or closed
+  to the pointer, Escape ignored, a date out of the tab order, a time
+  missing from the tip, no bot tag, a renamed author link, faint text (axe),
+  the forge's words in a message, the wrong request path, no cap on skipped
+  repos, no trim, a trim that splits a character, no error style, the one-repo
+  and all-repos wording, the no-reason fallback, no wrapping and no live
+  region.
 
 ## Mocks match the spec
 

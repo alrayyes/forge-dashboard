@@ -2265,7 +2265,7 @@ func TestMergePullRequest_RepoAllowsMergeCommit_UsesMerge(t *testing.T) {
 
 	client := github.NewClient("test-token", "", srv.URL)
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "/repos/alrayyes/a/pulls/5/merge", mergedPath)
@@ -2293,7 +2293,7 @@ func TestMergePullRequest_RepoDisallowsMergeCommit_FallsBackToSquash(t *testing.
 
 	client := github.NewClient("test-token", "", srv.URL)
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2317,7 +2317,7 @@ func TestMergePullRequest_Squash_TitlesTheCommitWithThePullRequestTitle(t *testi
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "docs(openspec): archive a change (#5)", mergeBody["commit_title"])
@@ -2341,7 +2341,7 @@ func TestMergePullRequest_Squash_PullRequestLookupFails_StillMerges(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.True(t, merged, "a title lookup that fails must not stop the merge")
@@ -2362,7 +2362,7 @@ func TestMergePullRequest_MergeCommit_SendsNoCommitTitle(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.NotContains(t, mergeBody, "commit_title")
@@ -2389,7 +2389,7 @@ func TestMergePullRequest_RepoAllowsOnlyRebase_UsesRebase(t *testing.T) {
 
 	client := github.NewClient("test-token", "", srv.URL)
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "rebase", mergeBody["merge_method"])
@@ -2420,7 +2420,7 @@ func TestMergePullRequest_ProtectionRequiresLinearHistory_SkipsMerge(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2442,7 +2442,7 @@ func TestMergePullRequest_RulesetRequiresLinearHistory_SkipsMerge(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2466,7 +2466,7 @@ func TestMergePullRequest_LinearHistoryAndOnlyMergeAllowed_KeepsMerge(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "merge", mergeBody["merge_method"])
@@ -2493,7 +2493,7 @@ func TestMergePullRequest_BaseBranchRequiresLinearHistory_SkipsMerge(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2518,7 +2518,7 @@ func TestMergePullRequest_OnlyDefaultBranchRequiresLinearHistory_KeepsMerge(t *t
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "merge", mergeBody["merge_method"])
@@ -2603,7 +2603,7 @@ func TestMergePullRequest_RepoLookupFails_ReturnsError(t *testing.T) {
 
 	client := github.NewClient("test-token", "", srv.URL)
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError
@@ -2627,7 +2627,7 @@ func TestMergePullRequest_NotMergeable_ClassifiesAsForgeErrorConflict(t *testing
 
 	client := github.NewClient("test-token", "", srv.URL)
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError
@@ -3765,7 +3765,7 @@ func TestMergePullRequest_RefusalsKeepTheForgesOwnMessage(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+			err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 			require.Error(t, err)
 			var clientErr *dashboard.ClientError
@@ -3793,7 +3793,7 @@ func TestMergePullRequest_RateLimited_CarriesWhenTheBudgetResets(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -4787,7 +4787,7 @@ func TestListChecks_ListsWorkflowRunsHeldForApprovalNextToTheCheckRuns(t *testin
 	require.NoError(t, err)
 	require.Len(t, checks, 2)
 	assert.Equal(t, dashboard.CheckSuccess, checks[0].State)
-	assert.Equal(t, dashboard.Check{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/9"}, checks[1])
+	assert.Equal(t, dashboard.Check{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/9", Workflow: "ci"}, checks[1])
 }
 
 // Most commits hold nothing, so asking Actions on every panel open would be one
@@ -5127,7 +5127,7 @@ func TestListDefaultBranchChecks_NewestCommitHeldForApproval_ListsTheHeldWorkflo
 
 	require.NoError(t, err)
 	assert.Equal(t, []dashboard.Check{
-		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1"},
+		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1", Workflow: "ci", WorkflowID: 7},
 	}, checks)
 }
 

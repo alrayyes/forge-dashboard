@@ -10,8 +10,8 @@ import { test } from './server-fixture';
 // A Dependabot row's label chips rendered one letter per line, so each chip
 // was a tall thin strip and the row stretched to fit it. The row is an
 // out-of-date Dependabot pull request whose CI is running, with comments and a
-// waiting Auto-merge chip: the status cell then holds the CI pill, the chip,
-// the comment pill and the buttons, which took the title track's width, and
+// armed Auto-merge, then drawn as a chip: the status cell held the CI pill,
+// the chip, the comment pill and the buttons, which took the title track's width, and
 // the chip's text broke at every letter in what was left. Larger text makes
 // every rem track wider, so the same row is drawn at each width and text size.
 

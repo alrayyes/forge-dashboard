@@ -779,3 +779,47 @@ func TestService_Reset_ReadinessWaitsForARefreshAgainAfterABootStart(t *testing.
 
 	assert.False(t, m.FirstRefreshComplete(), "a sign-in's refresh gates readiness again on a fresh process")
 }
+
+// A load that failed after a later number was taken is what was saved last, so
+// an older one that works afterwards doesn't settle it.
+func TestService_Owed_IsWhetherTheLatestLoadFailed(t *testing.T) {
+	t.Parallel()
+
+	works := func() ([]dashboard.Source, bool) { return nil, true }
+	fails := func() ([]dashboard.Source, bool) { return nil, false }
+
+	m := dashboard.NewService(time.Hour)
+	t.Cleanup(m.Stop)
+	assert.False(t, m.Owed(), "nothing asked yet")
+
+	m.EnsureFrom(t.Context(), fails)
+	assert.True(t, m.Owed(), "the load failed")
+
+	m.EnsureFrom(t.Context(), works)
+	assert.False(t, m.Owed(), "a later one worked")
+
+	// An older load that finishes after a newer one failed.
+	m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+		m.EnsureFrom(t.Context(), fails)
+
+		return nil, true
+	})
+	assert.True(t, m.Owed(), "the newer failure stands")
+
+	// An older load that fails after a newer one worked.
+	m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+		m.EnsureFrom(t.Context(), works)
+
+		return nil, false
+	})
+	assert.False(t, m.Owed(), "the newer success stands")
+
+	// An older failure that finishes last doesn't hide a newer one.
+	m.EnsureFrom(t.Context(), func() ([]dashboard.Source, bool) {
+		m.EnsureFrom(t.Context(), works)
+		m.EnsureFrom(t.Context(), fails)
+
+		return nil, false
+	})
+	assert.True(t, m.Owed(), "the newest load failed")
+}

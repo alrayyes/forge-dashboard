@@ -1279,7 +1279,8 @@ section.board {
        moves for it. With no action and no flags pill it sits after the CI pill,
        on the same line, so the row is as tall as a chipless one. Otherwise it
        takes a line of its own under them (#4945), and so does a waiting chip
-       with a reason to read (Rate limited), which is as wide as its words. A
+       with a second line to read (Rebase requested, say), which is as wide as its
+       words. A
        Still waiting chip stays put: its detail is short, and a row must not
        jump when a wait runs long. The detail gives way (an ellipsis, with the
        tooltip) when there is not room for it. */
@@ -1975,6 +1976,17 @@ select.col-filter {
 .live-control {
   flex-wrap: wrap;
   max-width: 100%;
+}
+/* The word and the time stack when the card has no room for both on one
+   line, so the buttons stay beside them (#6135). */
+.live-text {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  min-width: 0;
+  /* Without this, words shorter than the basis push refresh onto a new line. */
+  max-width: max-content;
 }
 .live-status {
   display: inline-flex;
@@ -2914,7 +2926,7 @@ select.col-filter {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A chip with no second line (Waiting for CI) is one line, with no gap. */
+/* A chip with no second line (Checking for conflicts) is one line, with no gap. */
 .wait-chip-detail:empty {
   display: none;
 }
@@ -4955,82 +4967,6 @@ button.pipeline-check-link:disabled {
   }
 }
 
-/* Hiding one pull request (#841): a status message that stays until the next
-   one, a link to the hidden ones, and their list. Words carry the meaning;
-   targets are at least 30px tall like the row's own actions. */
-.hide-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-sunken);
-  font-size: 0.8125rem;
-  color: var(--ink);
-}
-.hide-status[hidden] {
-  display: none;
-}
-.hide-status-undo,
-.hidden-prs-toggle,
-.hidden-prs-restore {
-  min-height: 30px;
-  padding: 4px 12px;
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.hidden-prs-toggle {
-  color: var(--ink-2);
-  border-style: dashed;
-}
-.hidden-prs-toggle[hidden] {
-  display: none;
-}
-.hidden-prs-panel {
-  margin: 0 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.hidden-prs-panel[hidden] {
-  display: none;
-}
-.hidden-prs-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.hidden-prs-item {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  padding: 10px 14px;
-  font-size: 0.8125rem;
-}
-.hidden-prs-item + .hidden-prs-item {
-  border-top: 1px solid var(--border);
-}
-.hidden-prs-name {
-  flex: 1 1 260px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--ink);
-}
-.hidden-prs-when {
-  color: var(--ink-2);
-  font-size: 0.75rem;
-}
-
 /* Copy error details (#1323): the button beside a failure, and the box the
    details land in when the clipboard can't be written. */
 .row-feedback-copy {
@@ -5961,97 +5897,6 @@ footer a[aria-current="page"] {
   height: 13px;
   stroke-width: 2;
 }
-.rebase-all-actions button {
-  min-height: 44px;
-  padding: 6px 14px;
-  font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  cursor: pointer;
-}
-#rebase-all-confirm,
-#rerun-all-confirm {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.rebase-all-dialog::backdrop {
-  background: var(--backdrop);
-}
-.rebase-all-dialog {
-  width: min(32rem, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  padding: 16px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-.rebase-all-dialog h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-.rebase-all-dialog p {
-  margin: 0 0 12px;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-.rebase-all-list {
-  max-height: 40vh;
-  margin: 0 0 12px;
-  padding: 2px 4px;
-  overflow-y: auto;
-  list-style: none;
-  font-size: 0.8125rem;
-}
-.rebase-all-list:focus-visible {
-  outline-offset: -2px;
-}
-.rebase-all-item {
-  padding: 4px 0;
-  overflow-wrap: anywhere;
-}
-.rebase-all-left-out[hidden] {
-  display: none;
-}
-.rebase-all-left-out h3,
-.rerun-all-dialog h3 {
-  margin: 0 0 4px;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-.rebase-all-why {
-  display: block;
-  color: var(--ink-2);
-}
-.rebase-all-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.rebase-all-dialog .rebase-all-hint {
-  margin: 12px 0 0;
-  font-size: 0.75rem;
-  color: var(--ink-3);
-}
-
-/* Rerun failed checks (all), on the Pull requests and Bots pages (#3236). */
-.rerun-all-result {
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.rerun-all-result[hidden] {
-  display: none;
-}
-
 /* A pill group with nothing to offer is hidden (#3669). The flex and sheet
    rules above would otherwise beat the UA's [hidden]. */
 .quick-pills[hidden],

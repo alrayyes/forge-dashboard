@@ -72,15 +72,6 @@
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
-  import { drawBulkButton } from "#lib/bulk-button.js";
-  import {
-    bulkConfirmTitle,
-    bulkItemText,
-    bulkRefusalLine,
-    bulkRerunSummary,
-    bulkRequestSummary,
-  } from "#lib/bulk-copy.js";
-  import { createBulkRun, runBulk } from "#lib/bulk-run.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
@@ -92,6 +83,11 @@
   } from "#lib/details-cache.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
+  import {
+    createListAnnouncer,
+    createUnlockWatch,
+    keepCancelFocus,
+  } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
     chainedReturn,
@@ -105,6 +101,8 @@
   import {
     BulkButtons,
     BulkDialogs,
+    createBulkActions,
+    probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
     AutoMergeSegment,
@@ -119,6 +117,7 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
+  import { createConnection } from "#lib/connection.svelte.js";
   import {
     checkFeed,
     type FeedSource,
@@ -151,13 +150,15 @@
   } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
-    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
+  import {
+    armedToggleTitle,
+    forgeHoldsArmed as forgeHolds,
+  } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -307,22 +308,20 @@
     parsePullRequestAddress,
   } from "#lib/linked-pull-requests.js";
   import {
-    comesBack,
-    hideFailedMessage,
-    hidMessage,
-    nameOf,
-    restoredMessage,
-    restoreFailedMessage,
-  } from "#lib/hidden-pull-requests.js";
+    HiddenPanel,
+    HiddenPulls,
+    HiddenToggle,
+  } from "#lib/features/hidden-pulls/index.js";
   import {
     autoMergeChip,
     reviewDecisionOf,
-    MERGE_AVAILABLE,
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
+    armedChipOnRow,
     armedDetails,
     armedRowChip,
+    mergeWaitOnRow,
     type Chip,
     joinNames,
     buildWaitChip,
@@ -389,29 +388,6 @@
     quietRestart,
     staleNote,
   } from "#lib/forge-starting.js";
-  import {
-    progressLabel,
-    leftOutLine,
-    rebaseAllLabel,
-    rebaseAllPlan,
-    showRebaseAll,
-    summaryLine,
-  } from "#lib/bot-rebase-all.js";
-  import {
-    chosenRows,
-    progressLabel as updateProgressLabel,
-    showUpdateAll,
-    updateAllLabel,
-    updateAllPlan,
-  } from "#lib/update-all.js";
-  import {
-    type Probe as RerunProbe,
-    rerunAllLabel,
-    rerunAllPlan,
-    rerunProgressLabel,
-    showRerunAll,
-  } from "#lib/rerun-all.js";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import {
@@ -621,6 +597,9 @@
   let detailsDialog = $state<PullRequestDetailsDialog>();
   let pipelineDialog = $state<PipelineDialog>();
   let bulkDialogs = $state<BulkDialogs>();
+  let bulkButtons = $state<BulkButtons>();
+  // Made by initDashboard, which knows the rows.
+  let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
   // The pull request the open dialog shows, by key (#943). Null while it is
   // closed; the footer follows this pull request's row.
   let dialogKey: string | null = null;
@@ -675,8 +654,10 @@
   // The latest the server said, written by one handler
   // (data/dashboard-store.svelte.ts). The markup below draws from it.
   const dashboard = new DashboardStore<Forge, PullRequestItem, IssueItem>();
+  const hiddenPulls = new HiddenPulls();
   // Whether updates are held, for the live control.
   let livePaused = $state(false);
+  const connection = createConnection();
   let togglePause: () => void = () => {};
   // How old a row is, in the page's own words.
   function relativeTime(iso: string): string {
@@ -818,6 +799,7 @@
       sessionExpired: () => {
         window.location.href = "/login.html";
       },
+      ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
         checkFeed.attach(source as unknown as FeedSource),
@@ -1316,9 +1298,8 @@
       showBot = true,
       onRow = false,
     ): AttrChipModel[] {
-      // A row whose wait chip already says "armed" leaves the chip out, so
-      // the state is announced once and the row keeps a normal row's height
-      // (#4686). The dialog has no wait chip and keeps it.
+      // An armed row's pressed toggle says it, so the row has no Auto-merge
+      // chip (#4686, #5886). The dialog has no toggle and keeps it.
       const chips: (AttrChipModel | null)[] = [
         onRow ? earlierDataMarker(pr) : null,
         onRow && pr.autoMerge ? null : autoMergePill(pr),
@@ -1387,9 +1368,9 @@
       );
     }
 
-    // An armed auto-merge waiting on CI says so in its chip, so the status
-    // line leaves the row's wording to it. The pop-up has no chip.
-    function chipSaysCiWait(pr: PullRequestItem): boolean {
+    // An armed auto-merge waiting on CI is said by the row's toggle and pill,
+    // so the row's status line stays quiet. The pop-up has neither (#5886).
+    function armedSaysCiWait(pr: PullRequestItem): boolean {
       return (
         pr.autoMerge?.state === "waiting" &&
         pr.autoMerge.code === "checks_pending" &&
@@ -1406,8 +1387,8 @@
     // nothing to say.
     function armedChipOf(pr: PullRequestItem): Chip | null {
       if (!pr.autoMerge) return null;
-      // A wait on CI the pill has already seen finish is a short refresh: the
-      // same chip, saying so, with the same Cancel auto-merge (#4663).
+      // A wait on CI the pill has already seen finish is a short refresh, and
+      // the words say so (#4663).
       const stale =
         pr.autoMerge.state === "waiting" && autoMergeCiWaitIsStale(pr);
       return stale
@@ -1429,8 +1410,8 @@
 
     // The chip for an armed auto-merge: one short word, so the pills beside it
     // never shrink; the details dialog has the rest. The button that turns it
-    // off is not in it (#4971). null when there is nothing to say, or the row
-    // is settled.
+    // off is not in it (#4971). null when there is nothing to say, and for a
+    // plain wait, which the pressed toggle says (#5886).
     function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
       const chip = armedChipOf(pr);
       if (!pr.autoMerge || !chip) return null;
@@ -1442,15 +1423,23 @@
         !isSettled(pr) &&
         chip.action === "disarm" &&
         !!findAction(pr, "cancel_auto_merge");
+      const swap =
+        disarms && chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
+          ? waitSwapOf(pr)
+          : undefined;
+      // The pressed toggle says it, and its tooltip carries the words (#5886).
+      // A row with no toggle to say it keeps the chip.
+      if (
+        !isSettled(pr) &&
+        findAction(pr, "cancel_auto_merge") &&
+        !armedChipOnRow(chip, swap !== undefined)
+      )
+        return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
-        swap:
-          disarms &&
-          chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
-            ? waitSwapOf(pr)
-            : undefined,
+        swap,
       });
     }
 
@@ -1495,7 +1484,7 @@
       };
     }
 
-    // The armed chip's whole wording, in the details dialog (#4971). The Merge
+    // The armed state's whole wording, in the details dialog (#4971). The Merge
     // block's reason is left out when the status under it already says it.
     function autoMergeDetails(
       item: PullRequestItem,
@@ -1523,10 +1512,8 @@
       return both;
     }
 
-    // What an unarmed row waits on, when the row draws it as a chip: CI
-    // running, Forgejo checking for conflicts, or CI results being refreshed.
-    // null on the dialog's footer, which has no chip, and while an armed
-    // chip already says it (#4663).
+    // What an unarmed row waits on. The CI pill says a wait on CI, the others
+    // get a chip. null in the dialog and on an armed wait (#4663, #5886).
     function rowWaitOf(pr: PullRequestItem): MergeWait | null {
       if (idScope !== "" || isSettled(pr)) return null;
       if (pr.autoMerge?.state === "waiting") return null;
@@ -1541,17 +1528,15 @@
       return mergeWaitOf(pr);
     }
 
-    // The chip for a row that only waits. It reports status and holds no
-    // button: Enable auto-merge is the row's action (#5064). The extra words
-    // are its tooltip, on hover and on keyboard focus, and its accessible
-    // description.
+    // A row that only waits offers Enable auto-merge as its action (#5064).
     function unarmedEnableCell(pr: PullRequestItem): AutoMergeOffer | null {
       return rowWaitOf(pr) ? rowEnableOffer(pr) : null;
     }
 
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
       const wait = rowWaitOf(pr);
-      if (!wait) return null;
+      // The CI pill says a wait on CI, so it has no chip (#5886).
+      if (!wait || !mergeWaitOnRow(wait)) return null;
       // The tooltip only names Enable auto-merge where the row draws it.
       return buildWaitChip(
         mergeWaitChip(
@@ -1579,7 +1564,7 @@
       };
     }
 
-    // What the details header and the Rebase all strip draw with components.
+    // What the details header draws with components.
     const headerParts = createHeaderParts();
 
     // The details header (#1563) follows the row's three tiers, built by the
@@ -1767,7 +1752,7 @@
       announce: boolean,
     ): Promise<string | null> {
       const key = prKey(item);
-      rerunAllRun.markSent(key);
+      bulkActions.markSent("rerun", key);
       rerunState[key] = { phase: "requesting" };
       const redraw = () => {
         if (pipelineRerun?.key === key) pipelineRerun.sync();
@@ -2772,14 +2757,14 @@
       }
       const looked = await lookUpPullRequest(wanted);
       if ("failed" in looked) {
-        setHideStatus(
+        hiddenPulls.say(
           `Could not look up pull request ${wanted.repo} #${wanted.number}. Reload the page to try again.`,
         );
         return;
       }
       dropFromAddress();
       if ("found" in looked) openPullRequestReadOnly(looked.found);
-      else setHideStatus(missingNote(wanted));
+      else hiddenPulls.say(missingNote(wanted));
     }
 
     // ---- an issue named in the address (?issue=forge/owner/name/number) ----
@@ -3102,17 +3087,18 @@
         status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
           ? statusFixCell(pr)
           : null;
-      // A wait the pill has already seen end keeps a chip too, saying it
-      // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
+      // An armed wait draws no chip, a wait the pill has seen end included:
+      // the toggle and the pop-up say why (#4663, #5886).
       // A queued action (Update branch at the rate-limit reset) keeps its
       // chip and its Cancel over the unarmed wait: it is the one thing the
       // person asked for and can undo.
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
       const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
-        : (autoMergeWaitChip(pr) ?? queuedWaitChip(pr));
+        : (armedWait ?? queuedWaitChip(pr));
       const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
       const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
@@ -3129,10 +3115,21 @@
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
-      const rowCancel = armed ? rowCancelOffer(pr) : null;
-      // An unarmed wait says its status in the chip and keeps the action out
-      // of it: Enable auto-merge sits in the action column (#5064).
-      const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
+      // An armed wait with no chip of its own says its words on the toggle.
+      const armedChip = armedChipOf(pr);
+      const rowCancel = armed
+        ? rowCancelOffer(
+            pr,
+            !armedWait && !stoppedYields && armedChip
+              ? armedRowChip(armedChip).tooltip
+              : undefined,
+          )
+        : null;
+      // An unarmed wait says its status in the chip, or in the CI pill, and
+      // keeps the action out of it: Enable auto-merge sits in the action
+      // column (#5064).
+      const rowEnable =
+        !heldWait && !armed && rowWaitOf(pr) ? unarmedEnableCell(pr) : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
@@ -4032,7 +4029,7 @@
         mergeWaitOf(item)
       )
         return null;
-      if (withFix && snapshotWaitsOnCi(item) && chipSaysCiWait(item))
+      if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
       // The requested rebase is the fix the message asks for (#4022).
       if (!showsBehindStatus(status.code, fixRequested(item), withFix))
@@ -4191,7 +4188,7 @@
         // Failing CI with auto-merge stopped: the status block or the
         // stopped line carries the reason, so no button and no note (#4944).
         if (stoppedBlockedReason(item)) return null;
-        // The row says it in the waiting chip, one place only (#4663).
+        // The CI pill or the waiting chip says it, once (#4663, #5886).
         if (rowWaitOf(item)) return null;
         // A behind Merge whose Update branch is on its way clears by itself:
         // the Updating branch chip is the one sign, no locked button (#4532).
@@ -4203,7 +4200,7 @@
           )
         )
           return null;
-        // An armed row's own chip already says it.
+        // An armed row's toggle already says it (#5886).
         if (
           idScope === "" &&
           item.autoMerge?.state === "waiting" &&
@@ -4233,7 +4230,7 @@
               : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
           };
         const described =
-          idScope === "" && snapshotWaitsOnCi(item) && chipSaysCiWait(item)
+          idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
                 !showsBehindStatus(
@@ -4505,11 +4502,6 @@
     // way there is nothing to confirm: arming it again is one click.
     const cancelAutoMergeState: Record<string, ActionState> = {};
 
-    // A Forgejo merge the server says the forge holds: Cancel removes that.
-    function forgeHolds(item: PullRequestItem): boolean {
-      return forgeHoldsArmed(item);
-    }
-
     function doCancelAutoMerge(item: PullRequestItem) {
       const key = prKey(item);
       const onForge = forgeHolds(item);
@@ -4588,15 +4580,17 @@
               return;
             }
           }
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "cancel auto-merge",
-            (next) => {
-              cancelAutoMergeState[key] = next;
-            },
-            { budget: "graphql" },
+          keepCancelFocus(key, () =>
+            renderActionRefusal(
+              item,
+              err,
+              fkey,
+              "cancel auto-merge",
+              (next) => {
+                cancelAutoMergeState[key] = next;
+              },
+              { budget: "graphql" },
+            ),
           );
         });
     }
@@ -4637,19 +4631,19 @@
           : "Cancel auto-merge";
     }
 
-    // The row's auto-merge toggle while it is on, drawn by the row beside the
-    // armed chip (#4971). While the cancel runs the "Cancelling" chip stands in
-    // for it.
-    function rowCancelOffer(item: PullRequestItem): AutoMergeOffer | null {
+    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
+    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
+    function rowCancelOffer(
+      item: PullRequestItem,
+      words?: string,
+    ): AutoMergeOffer | null {
       if (!findAction(item, "cancel_auto_merge")) return null;
       if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
         return null;
       return {
         on: true,
         busy: false,
-        title: forgeHolds(item)
-          ? scheduledOnCopy(item.forge).cancelTitle
-          : undefined,
+        title: armedToggleTitle(item, words),
         press: () => doCancelAutoMerge(item),
       };
     }
@@ -5057,7 +5051,7 @@
       { refresh = true }: { refresh?: boolean } = {},
     ): Promise<boolean> {
       const key = prKey(item);
-      updateAllRun.markSent(key);
+      bulkActions.markSent("update", key);
       updateBranchState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -5291,7 +5285,7 @@
     ): Promise<boolean> {
       const key = dependabotActionKey(prKey(item), action);
       // Either command takes the row from a Rebase all still on its way.
-      rebaseAllRun.markSent(prKey(item));
+      bulkActions.markSent("rebase", prKey(item));
       dependabotActionState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -5667,7 +5661,7 @@
         keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
       adopt: () => prBoard.replaceItems(prRows.shown.items),
       announce: (diff) => {
-        if (view !== "issues") announceListUpdate(diff);
+        if (view !== "issues") announcer.listUpdated(diff);
       },
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
@@ -5698,7 +5692,7 @@
       draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
-      announce: (diff) => announceListUpdate(diff),
+      announce: (diff) => announcer.listUpdated(diff),
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
       holds: () => issuesHeld(),
@@ -5849,67 +5843,18 @@
       else reconcilePRs();
     }
 
-    // A polite status for sighted-less readers: rows were added, removed or
-    // moved. One line per applied change, never per poll and never for a
-    // row changed in place.
-    const listUpdates = document.getElementById("list-updates-status");
-    let listUpdatesTimer: ReturnType<typeof setTimeout> | undefined;
-    function announceText(text: string) {
-      if (!listUpdates) return;
-      listUpdates.replaceChildren(document.createTextNode(text));
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
-    // The key of the row that holds focus and is waiting, or null. Read before
-    // the list is drawn again, which can drop focus.
-    function rowWaitingUnderFocus(container: HTMLElement): string | null {
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !container.contains(active))
-        return null;
-      const row = active.closest<HTMLElement>(".row");
-      return row?.querySelector(
-        ".merge-wait, .wait-chip:not([data-state=stopped])",
-      )
-        ? (row.dataset.prKey ?? null)
-        : null;
-    }
-
-    function announceIfUnlocked(container: HTMLElement, key: string) {
-      const row = Array.from(
-        container.querySelectorAll<HTMLElement>(".row"),
-      ).find((r) => r.dataset.prKey === key);
-      if (
-        !row ||
-        row.querySelector(".merge-wait, .wait-chip:not([data-state=stopped])")
-      )
-        return;
-      if (row.querySelector('button[id^="merge-arm-"]'))
-        announceText(MERGE_AVAILABLE);
-    }
-
-    function announceListUpdate(diff: {
-      added: number;
-      removed: number;
-      moved: number;
-    }) {
-      if (!listUpdates) return;
-      const parts: string[] = [];
-      if (diff.added > 0) parts.push(`${diff.added} added`);
-      if (diff.removed > 0) parts.push(`${diff.removed} removed`);
-      if (parts.length === 0 && diff.moved > 0) parts.push("reordered");
-      if (parts.length === 0) return;
-      listUpdates.replaceChildren(
-        document.createTextNode(`List updated: ${parts.join(", ")}`),
-      );
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
+    const announcer = createListAnnouncer(
+      document.getElementById("list-updates-status"),
+    );
+    const unlock = createUnlockWatch({
+      unarmedWaits: (keys) =>
+        new Set(
+          dashboard.pulls
+            .filter((p) => keys.has(prKey(p)) && rowWaitOf(p))
+            .map(prKey),
+        ),
+      say: announcer.say,
+    });
 
     function updatesPaused(): boolean {
       return sharedState.view.paused === "1";
@@ -5945,64 +5890,6 @@
         : "";
     }
 
-    // ---- hide one pull request (#841) ----
-    // The server hides it and counts what it hid; this page asks, says what
-    // happened in a status message that stays until the next one, and lists
-    // the hidden ones with a Restore. Hiding is reversible, so there is no
-    // confirm step.
-    const hideStatus = document.getElementById("hide-status");
-    const hiddenToggle = document.getElementById(
-      "hidden-prs-toggle",
-    ) as HTMLButtonElement | null;
-    const hiddenPanel = document.getElementById("hidden-prs-panel");
-    const hiddenList = document.getElementById("hidden-prs-list");
-    function syncHiddenToggle() {
-      if (!hiddenToggle) return;
-      hiddenToggle.hidden = dashboard.hiddenPullRequests === 0;
-      hiddenToggle.textContent = `Hidden (${dashboard.hiddenPullRequests})`;
-      if (dashboard.hiddenPullRequests === 0) setHiddenPanel(false);
-    }
-
-    function setHiddenPanel(open: boolean) {
-      if (!hiddenToggle || !hiddenPanel) return;
-      hiddenToggle.setAttribute("aria-expanded", String(open));
-      hiddenPanel.hidden = !open;
-      if (open) void loadHiddenList();
-    }
-
-    hiddenToggle?.addEventListener("click", () => {
-      setHiddenPanel(hiddenToggle.getAttribute("aria-expanded") !== "true");
-    });
-
-    type HideRef = Loose<"PullRequestActionRequest", { forge: string }>;
-    type HideBody = Loose<"PullRequestHideRequest", { forge: string }>;
-
-    function hideRefOf(item: PullRequestItem): HideRef {
-      return { forge: item.forge, fullName: item.repo, number: item.number };
-    }
-
-    function postHide(
-      path: "hide" | "unhide",
-      body: HideRef | HideBody,
-    ): Promise<boolean> {
-      return fetch(`/api/v1/pull-requests/${path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(body),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            window.location.href = "/login.html";
-            return false;
-          }
-          return res.status === 204;
-        })
-        .catch(() => false);
-    }
-
     function refreshSnapshot(): Promise<DashboardSnapshot | null> {
       return feed.forcedSnapshot();
     }
@@ -6012,62 +5899,20 @@
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
+    hiddenPulls.connect(refreshBoard);
 
-    // One message at a time, as a status for assistive tech. An Undo button
-    // rides along when there is something to undo; the Hidden list has the
-    // same restore, so nothing depends on reaching this in time.
-    function setHideStatus(text: string, undo?: () => void) {
-      if (!hideStatus) return;
-      hideStatus.replaceChildren(el("span", "hide-status-text", text));
-      if (undo) {
-        const button = buttonEl("hide-status-undo", "Undo");
-        button.type = "button";
-        button.addEventListener("click", undo);
-        hideStatus.appendChild(button);
-      }
-      hideStatus.hidden = false;
-    }
-
+    // ---- hide one pull request (#841) ----
     async function doHidePullRequest(item: PullRequestItem, days?: number) {
-      const ref = hideRefOf(item);
       const key = prKey(item);
-      if (
-        !(await postHide(
-          "hide",
-          (days ? { ...ref, days } : ref) satisfies HideBody,
-        ))
-      ) {
-        if (dialogKey === key) {
-          // Said inside the dialog, where it can be reached and heard.
-          hideFailure[key] = hideFailedMessage(item);
-          feedback.announce(hideFailure[key]);
-        } else setHideStatus(hideFailedMessage(item));
-        renderPRBoard();
-        return;
-      }
-      // The Undo is on the page behind the modal, out of reach. So a
-      // successful Hide closes the dialog first (the pull request is leaving
-      // the board anyway), and the page's status line and its Undo are
-      // spoken and focused where the user can reach them.
-      if (dialogKey === key) await detailsDialog?.close();
-      setHideStatus(hidMessage(item), () => void doRestore(item));
-      await refreshBoard();
-      // The row this was reached from is gone, so focus moves to the one
-      // thing left to act on, which is the Undo.
-      hideStatus?.querySelector<HTMLElement>("button")?.focus();
-      if (hiddenToggle?.getAttribute("aria-expanded") === "true")
-        void loadHiddenList();
-    }
-
-    async function doRestore(item: PullRequestItem) {
-      if (!(await postHide("unhide", hideRefOf(item)))) {
-        setHideStatus(restoreFailedMessage(item));
-        return;
-      }
-      setHideStatus(restoredMessage(item));
-      await refreshBoard();
-      if (hiddenToggle?.getAttribute("aria-expanded") === "true")
-        void loadHiddenList();
+      const hid = await hiddenPulls.hide(item, days, {
+        holds: () => dialogKey === key,
+        fail: (message) => {
+          hideFailure[key] = message;
+          feedback.announce(message);
+        },
+        close: () => detailsDialog?.close(),
+      });
+      if (!hid) renderPRBoard();
     }
 
     // The writes to a pull request's automatic update that are not settled
@@ -6284,41 +6129,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    // The hidden ones come from the same endpoint, asked for with
-    // includeHidden, so there is no second list to keep in step.
-    async function loadHiddenList() {
-      if (!hiddenList) return;
-      const data: DashboardSnapshot | null = await fetch(
-        "/api/v1/dashboard?includeHidden=true",
-        { headers: { Accept: "application/json" } },
-      )
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null);
-      if (!data) return;
-      const hidden = (data.pullRequests || []).filter((p) => p.hidden);
-      hiddenList.replaceChildren(
-        ...hidden.map((pr) => {
-          const item = el("li", "hidden-prs-item");
-          item.appendChild(
-            el(
-              "span",
-              "hidden-prs-name",
-              `${pr.repo} #${pr.number} ${pr.title}`,
-            ),
-          );
-          item.appendChild(
-            el("span", "hidden-prs-when", comesBack(pr.hiddenUntil)),
-          );
-          const restore = buttonEl("hidden-prs-restore", "Restore");
-          restore.type = "button";
-          restore.setAttribute("aria-label", `Restore ${nameOf(pr)}`);
-          restore.addEventListener("click", () => void doRestore(pr));
-          item.appendChild(restore);
-          return item;
-        }),
-      );
     }
 
     function syncPauseControl() {
@@ -6547,9 +6357,7 @@
     // own action calls this as it starts, so its count drops without waiting
     // for the answer or redrawing the row under the pointer.
     function updateBulkButtons() {
-      updateRebaseAll();
-      updateUpdateAll();
-      updateRerunAll();
+      bulkActions.draw();
     }
 
     function doRenovateRebase(
@@ -6558,7 +6366,7 @@
       hadFocus = false,
     ): Promise<boolean> {
       const key = prKey(item);
-      rebaseAllRun.markSent(key);
+      bulkActions.markSent("rebase", key);
       renovateRebaseState[key] = {
         phase: "queued",
         queued: queuedRequestInfo(item),
@@ -6636,13 +6444,6 @@
         });
     }
 
-    // ---- rebase all, on the Bots page (#2859) ----
-    // The rows the filters leave, set by the board's render(). The page asks
-    // for nothing the rows don't already offer: each one goes through its own
-    // Rebase action, so a failure shows on its row with that row's retry.
-    let visibleBotRows: PullRequestItem[] = [];
-    const rebaseAllRun = createBulkRun();
-
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).
@@ -6673,13 +6474,6 @@
         if (entry?.phase === "locked") return entry.reason ?? "";
       }
       return undefined;
-    }
-
-    function currentRebasePlan() {
-      return rebaseAllPlan(visibleBotRows, {
-        requested: rebaseRequested,
-        locked: rebaseLockReason,
-      });
     }
 
     // Where focus goes when a button under it hides: the All pill or, when
@@ -6735,514 +6529,46 @@
         focusFilterBar(focused);
     }
 
-    function updateRebaseAll() {
-      const button = document.getElementById("rebase-all-button");
-      const summary = document.getElementById("rebase-all-summary");
-      if (!(button instanceof HTMLButtonElement) || !summary) return;
-      const plan = currentRebasePlan();
-      const asking = plan.eligible.length;
-      const run = rebaseAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showRebaseAll(plan, rebaseAllRun.active()),
-          label: run
-            ? progressLabel(run.done, run.total)
-            : rebaseAllLabel(asking),
-          pending: rebaseAllRun.active() || asking === 0,
-          busy: rebaseAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-      const headline = summary.querySelector(".rebase-all-headline");
-      const reason = summary.querySelector<HTMLElement>(".rebase-all-reason");
-      const chips = document.querySelector<HTMLElement>(".rebase-all-chips");
-      if (headline) headline.textContent = summaryLine(plan.behind, plan.total);
-      const reasons = [...plan.blockedReasons];
-      if (plan.behind > 0 && asking === 0 && reasons.length === 0)
-        reasons.push("None can be asked to rebase now.");
-      const line =
-        asking > 0 && plan.leftOut.length > 0
-          ? leftOutLine(
-              asking,
-              plan.leftOut.map((l) => l.reason),
-            )
-          : reasons.join(" ");
-      if (reason) {
-        reason.textContent = line;
-        reason.hidden = line === "";
-      }
-      if (chips)
-        headerParts.drawStripChips(chips, [
-          {
-            text: `${plan.behind} out of date`,
-            tone: plan.behind > 0 ? "warn" : undefined,
-            glyph: "behind",
-          },
-          {
-            text: `${plan.failing} failing`,
-            tone: plan.failing > 0 ? "bad" : undefined,
-          },
-        ]);
-    }
-
-    function rebaseAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rebase-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
-    let stopRebaseAllScroll: (() => void) | null = null;
-    function openRebaseAll() {
-      const dialog = rebaseAllDialog();
-      const plan = currentRebasePlan();
-      if (!dialog || plan.eligible.length === 0) return;
-      const count = plan.eligible.length;
-      const title = document.getElementById("rebase-all-title");
-      if (title) title.textContent = bulkConfirmTitle("Rebase", count);
-      const list = document.getElementById("rebase-all-list");
-      const rebaseAllItem = (item: PullRequestItem, why?: string) => {
-        const li = el("li", "rebase-all-item");
-        const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-        badge.appendChild(el("span", "dot"));
-        badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-        li.appendChild(badge);
-        li.appendChild(document.createTextNode(bulkItemText(item)));
-        if (why) li.appendChild(el("span", "rebase-all-why", why));
-        return li;
-      };
-      list?.replaceChildren(
-        ...plan.eligible.map(({ item }) => rebaseAllItem(item)),
-      );
-      const leftBlock = document.getElementById("rebase-all-left-out");
-      const leftTitle = document.getElementById("rebase-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Left out (${plan.leftOut.length})`;
-      document
-        .getElementById("rebase-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) =>
-            rebaseAllItem(item, reason),
-          ),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      dialog.showModal();
-      // Cancel is the safe default, whether or not the list becomes a stop.
-      document.getElementById("rebase-all-cancel")?.focus();
-      // A list that scrolls is a named tab stop, for as long as it scrolls
-      // (#3402): the viewport and text size can change while this is open.
-      stopRebaseAllScroll?.();
-      if (list) {
-        stopRebaseAllScroll = syncScrollRegion(list, {
-          label: `Pull requests to rebase (${count})`,
-        });
-        dialog.addEventListener(
-          "close",
-          () => {
-            stopRebaseAllScroll?.();
-            stopRebaseAllScroll = null;
-          },
-          { once: true },
-        );
-      }
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst.
-    async function runRebaseAll() {
-      if (rebaseAllRun.active()) return;
-      const { eligible } = currentRebasePlan();
-      if (eligible.length === 0) return;
-      const status = document.getElementById("rebase-all-status");
-      const run = await runBulk(rebaseAllRun, eligible, {
-        key: ({ item }) => prKey(item),
-        send: ({ item, bot }) => {
-          const asked =
-            bot === "dependabot"
-              ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-              : doRenovateRebase(item);
-          // The row and its dialog say it is being asked for.
-          keepFocusAcross(renderPRBoard);
-          return asked;
-        },
-        changed: updateRebaseAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const failed = run.answers.filter((r) => !r.answer).length;
-      updateRebaseAll();
-      if (status)
-        status.textContent = bulkRequestSummary("Rebase", total, failed);
-    }
-
-    document
-      .getElementById("rebase-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openRebaseAll();
-      });
-    document
-      .getElementById("rebase-all-cancel")
-      ?.addEventListener("click", () => rebaseAllDialog()?.close());
-    document
-      .getElementById("rebase-all-confirm")
-      ?.addEventListener("click", () => {
-        rebaseAllDialog()?.close();
-        void runRebaseAll();
-      });
-
-    // ---- update all, on the Pull requests page (#3011) ----
-    // The rows the filters leave. Each chosen row goes through the same Update
-    // branch a row has, so the server's own refusal shows on that row of the
-    // board. Nothing shows while no listed row can be updated.
-    let visiblePullRows: PullRequestItem[] = [];
-    const updateAllRun = createBulkRun();
-    function currentUpdatePlan() {
-      return updateAllPlan(visiblePullRows, {
-        updating: (item) => updateBranchState[prKey(item)]?.phase === "queued",
-        // A refusal locked the row: it shows Retry, not Update branch (#5135).
+    // ---- the header's bulk actions ----
+    // Each row they ask for goes through its own action, so a failure shows
+    // on its row with that row's retry.
+    const bulkActions = createBulkActions<PullRequestItem>({
+      buttons: () => bulkButtons,
+      dialogs: () => bulkDialogs,
+      key: prKey,
+      say: (kind, line) => {
+        const status = document.getElementById(`${kind}-all-status`);
+        if (status) status.textContent = line;
+      },
+      focusElsewhere: () => focusFilterBar(),
+      redraw: () => keepFocusAcross(renderPRBoard),
+      rebase: {
+        requested: rebaseRequested,
+        locked: rebaseLockReason,
+        ask: (item, bot) =>
+          bot === "dependabot"
+            ? doDependabotAction(item, "rebase", buttonEl("row-action"))
+            : doRenovateRebase(item),
+      },
+      update: {
+        updating: updateRequested,
         locked: (item) => updateBranchState[prKey(item)]?.phase === "locked",
-        // Rows that draw no Update branch are not offered either (#3971).
         controlsHidden: updateBranchHidden,
-      });
-    }
-
-    function updateUpdateAll() {
-      const button = document.getElementById("update-all-button");
-      if (!(button instanceof HTMLButtonElement)) return;
-      const plan = currentUpdatePlan();
-      const ready = plan.eligible.length;
-      const run = updateAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showUpdateAll(plan, updateAllRun.active()),
-          label: run
-            ? updateProgressLabel(run.done, run.total)
-            : updateAllLabel(ready),
-          pending: updateAllRun.active(),
-          busy: updateAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-    }
-
-    function openUpdateAll() {
-      const { eligible } = currentUpdatePlan();
-      if (updateAllRun.active() || eligible.length === 0) return;
-      bulkDialogs?.openUpdateAll(
-        eligible,
-        (shown, unticked) => void runUpdateAll(shown, unticked),
-      );
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst. The
-    // plan is read again here, so a row the server stopped offering since the
-    // dialog opened is left alone.
-    async function runUpdateAll(
-      shown: PullRequestItem[],
-      unticked: PullRequestItem[],
-    ) {
-      if (updateAllRun.active()) return;
-      const chosen = chosenRows(
-        shown,
-        new Set(unticked.map(prKey)),
-        prKey,
-        currentUpdatePlan().eligible,
-      );
-      // The dialog closed itself on the yes. Progress lives on the header
-      // button and a refusal on its own board row, where doUpdateBranch puts it.
-      if (chosen.length === 0) return;
-      const status = document.getElementById("update-all-status");
-      const run = await runBulk(updateAllRun, chosen, {
-        key: prKey,
-        send: (item) => {
-          const requested = doUpdateBranch(item, buttonEl("row-action"), {
-            refresh: false,
-          });
-          // The row and its dialog say it is being asked for.
-          keepFocusAcross(renderPRBoard);
-          return requested;
-        },
-        changed: updateUpdateAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const failed = run.answers.filter((r) => !r.answer).length;
-      updateUpdateAll();
-      // One catch-up for the whole run. The run is over, so nothing waits on it.
-      if (failed < total) void refreshBoard();
-      if (status)
-        status.textContent = bulkRequestSummary("Update", total, failed);
-    }
-
-    document
-      .getElementById("update-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openUpdateAll();
-      });
-    // ---- rerun failed checks (all), on the Pull requests and Bots pages
-    // (#3236) ----
-    // The rows the filters leave that fail are sorted before anything is sent.
-    // Whether a failing row has a job a rerun can restart is the server's to
-    // say (GET /api/v1/pull-requests/rerunnable). Each answer costs the forge
-    // REST calls, so the page asks only once the button is pressed, one row at
-    // a time, and remembers an answer until the row's updatedAt moves. Each
-    // chosen row then goes through the same request as the row's own Rerun
-    // failed checks.
-    const rerunAllRun = createBulkRun();
-    // Bumped each time the dialog closes, so a probe pass stops with it.
-    let rerunDialogRound = 0;
-    const rerunProbes = new Map<string, RerunProbe>();
-    const rerunProbeKey = (item: PullRequestItem) =>
-      `${prKey(item)}@${item.updatedAt}`;
-
-    function currentRerunPlan() {
-      return rerunAllPlan(visiblePullRows, {
-        probe: (item) => rerunProbes.get(rerunProbeKey(item)),
-        // A forge with no rerun route lists the action blocked, which the
-        // plan reads before it asks this.
+        ask: (item) =>
+          doUpdateBranch(item, buttonEl("row-action"), { refresh: false }),
+        refresh: () => void refreshBoard(),
+      },
+      rerun: {
         lockReason: (forge) => proactiveActionLockReason(forge)?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
-      });
-    }
-
-    async function probeRerunnable(item: PullRequestItem): Promise<RerunProbe> {
-      const query = new URLSearchParams({
-        forge: item.forge,
-        fullName: item.repo,
-        number: String(item.number),
-      } satisfies Query<"/api/v1/pull-requests/rerunnable">);
-      try {
-        const res = await fetch(
-          `/api/v1/pull-requests/rerunnable?${query.toString()}`,
-          { headers: { Accept: "application/json" } },
-        );
-        if (res.status === 401) {
-          window.location.href = "/login.html";
-          return { unknown: true };
-        }
-        if (!res.ok) return { unknown: true };
-        const body =
-          (await res.json()) as paths["/api/v1/pull-requests/rerunnable"]["get"]["responses"][200]["content"]["application/json"];
-        return body.rerunnable
-          ? { rerunnable: true }
-          : { rerunnable: false, reason: body.reason ?? "" };
-      } catch {
-        return { unknown: true };
-      }
-    }
-
-    function updateRerunAll() {
-      const button = document.getElementById("rerun-all-button");
-      if (!(button instanceof HTMLButtonElement)) return;
-      const plan = currentRerunPlan();
-      // Rows not asked about yet count: pressing the button asks.
-      const ready = plan.eligible.length + plan.checking.length;
-      const run = rerunAllRun.current();
-      drawBulkButton(
-        button,
-        {
-          show: showRerunAll(
-            plan,
-            rerunAllRun.active() || rerunAllDialog()?.open === true,
-          ),
-          label: run
-            ? rerunProgressLabel(run.done, run.total)
-            : rerunAllLabel(ready),
-          pending: rerunAllRun.active(),
-          busy: rerunAllRun.active(),
-        },
-        { doc: document, focusFilterBar },
-      );
-    }
-
-    function rerunAllDialog(): HTMLDialogElement | null {
-      const dialog = document.getElementById("rerun-all-dialog");
-      return dialog instanceof HTMLDialogElement ? dialog : null;
-    }
-
-    let stopRerunAllScroll: (() => void) | null = null;
-
-    // The dialog shows one of three things: the probe running, the sorted
-    // rows, or what a finished run could not queue.
-    function rerunDialogMode(
-      mode: "checking" | "plan" | "result",
-      title: string,
-      cancel = "Cancel",
-    ) {
-      const show = (id: string, on: boolean) => {
-        const node = document.getElementById(id);
-        if (node) node.hidden = !on;
-      };
-      show("rerun-all-intro", mode !== "result");
-      show("rerun-all-checking", mode === "checking");
-      show("rerun-all-plan", mode === "plan");
-      show("rerun-all-result", mode === "result");
-      const heading = document.getElementById("rerun-all-title");
-      if (heading) heading.textContent = title;
-      const cancelButton = document.getElementById("rerun-all-cancel");
-      if (cancelButton) cancelButton.textContent = cancel;
-    }
-
-    const rerunItem = (item: PullRequestItem, why?: string) => {
-      const li = el("li", "rebase-all-item");
-      const badge = el("span", `forge-badge ${forgeToneClassOf(item.forge)}`);
-      badge.appendChild(el("span", "dot"));
-      badge.appendChild(document.createTextNode(forgeLabelOf(item.forge)));
-      li.appendChild(badge);
-      li.appendChild(
-        document.createTextNode(
-          ` ${item.repo} #${item.number} · ${item.title}`,
-        ),
-      );
-      if (why) li.appendChild(el("span", "rebase-all-why", why));
-      return li;
-    };
-
-    function renderRerunPlan() {
-      const plan = currentRerunPlan();
-      const count = plan.eligible.length;
-      const noun = `pull request${count === 1 ? "" : "s"}`;
-      rerunDialogMode(
-        "plan",
-        count === 0 ? "Nothing to rerun" : `Rerun ${count} ${noun}?`,
-        count === 0 ? "Close" : "Cancel",
-      );
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) {
-        confirm.textContent = `Rerun ${count} ${noun}`;
-        confirm.hidden = count === 0;
-      }
-      const willTitle = document.getElementById("rerun-all-will-title");
-      if (willTitle) {
-        willTitle.textContent = `Will rerun (${count})`;
-        willTitle.hidden = count === 0;
-      }
-      const list = document.getElementById("rerun-all-list");
-      if (list) list.hidden = count === 0;
-      list?.replaceChildren(...plan.eligible.map((item) => rerunItem(item)));
-      const leftBlock = document.getElementById("rerun-all-left-out");
-      const leftTitle = document.getElementById("rerun-all-left-out-title");
-      if (leftTitle)
-        leftTitle.textContent = `Can't rerun (${plan.leftOut.length})`;
-      document
-        .getElementById("rerun-all-left-out-list")
-        ?.replaceChildren(
-          ...plan.leftOut.map(({ item, reason }) => rerunItem(item, reason)),
-        );
-      if (leftBlock) leftBlock.hidden = plan.leftOut.length === 0;
-      stopRerunAllScroll?.();
-      stopRerunAllScroll =
-        list && count > 0
-          ? syncScrollRegion(list, {
-              label: `Pull requests to rerun (${count})`,
-            })
-          : null;
-    }
-
-    function showRerunDialog(dialog: HTMLDialogElement) {
-      if (dialog.open) return;
-      dialog.showModal();
-      document.getElementById("rerun-all-cancel")?.focus();
-      dialog.addEventListener(
-        "close",
-        () => {
-          rerunDialogRound++;
-          for (const [key, answer] of rerunProbes)
-            if ("unknown" in answer) rerunProbes.delete(key);
-          updateRerunAll();
-          stopRerunAllScroll?.();
-          stopRerunAllScroll = null;
-        },
-        { once: true },
-      );
-    }
-
-    async function openRerunAll() {
-      const dialog = rerunAllDialog();
-      if (!dialog || dialog.open || rerunAllRun.active()) return;
-      const first = currentRerunPlan();
-      // With nothing that can run the dialog still opens, to say why.
-      if (first.failing === 0) return;
-      const confirm = document.getElementById("rerun-all-confirm");
-      if (confirm) confirm.hidden = true;
-      rerunDialogMode("checking", "Checking pull requests");
-      showRerunDialog(dialog);
-      const round = rerunDialogRound;
-      const total = first.checking.length;
-      let asked = 0;
-      for (;;) {
-        const next = currentRerunPlan().checking[0];
-        if (!next) break;
-        asked++;
-        const line = document.getElementById("rerun-all-checking");
-        if (line) line.textContent = `Checking ${asked} of ${total}.`;
-        const answer = await probeRerunnable(next);
-        // A failed probe is kept only while the dialog is open (the row is
-        // left in, and the forge decides). It is dropped when the dialog
-        // closes, so the next press asks again.
-        if (round === rerunDialogRound || !("unknown" in answer))
-          rerunProbes.set(rerunProbeKey(next), answer);
-        if (round !== rerunDialogRound) {
-          // The dialog closed while this was out; the count may have moved.
-          updateRerunAll();
-          return;
-        }
-      }
-      renderRerunPlan();
-      updateRerunAll();
-    }
-
-    // One after another, so a forge sees a steady trickle and not a burst. A
-    // refusal is listed in the dialog with its row, and the row keeps its own
-    // retry.
-    async function runRerunAll() {
-      if (rerunAllRun.active()) return;
-      const { eligible } = currentRerunPlan();
-      if (eligible.length === 0) return;
-      const status = document.getElementById("rerun-all-status");
-      const result = document.getElementById("rerun-all-result");
-      result?.replaceChildren();
-      const run = await runBulk(rerunAllRun, eligible, {
-        key: prKey,
-        send: (item) => sendRerun(item, false),
-        changed: updateRerunAll,
-      });
-      if (!run) return;
-      const { total } = run;
-      const refused = run.answers.flatMap(({ item, answer }) =>
-        answer === null ? [] : [bulkRefusalLine(item, answer)],
-      );
-      renderPRBoard();
-      const line = bulkRerunSummary(total, refused.length);
-      if (status) status.textContent = line;
-      const dialog = rerunAllDialog();
-      if (result && dialog && refused.length > 0) {
-        result.replaceChildren(...refused.map((text) => el("li", "", text)));
-        rerunDialogMode("result", line, "Close");
-        const confirm = document.getElementById("rerun-all-confirm");
-        if (confirm) confirm.hidden = true;
-        showRerunDialog(dialog);
-      }
-    }
-
-    document
-      .getElementById("rerun-all-button")
-      ?.addEventListener("click", (event) => {
-        if (isPending(event.currentTarget as HTMLButtonElement)) return;
-        openRerunAll();
-      });
-    document
-      .getElementById("rerun-all-cancel")
-      ?.addEventListener("click", () => rerunAllDialog()?.close());
-    document
-      .getElementById("rerun-all-confirm")
-      ?.addEventListener("click", () => {
-        rerunAllDialog()?.close();
-        void runRerunAll();
-      });
+        probe: probeRerunnable,
+        ask: (item) => sendRerun(item, false),
+        finished: () => renderPRBoard(),
+      },
+    });
+    bulk = bulkActions;
 
     // ---- the Renovate control ----
     // The request and its cancel, as plain values: the row draws its own
@@ -8631,9 +7957,7 @@
           ),
         );
 
-        // A person on a row whose Merge was a line of text and now is a
-        // button hears it once; a row nobody is on stays quiet (#4528).
-        const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
+        const unlockWatch = isPR ? unlock.before(container) : null;
         const draw = (parts: Part[]) =>
           isPR ? drawPulls(parts) : drawIssues(parts);
 
@@ -8669,7 +7993,10 @@
           fitArmedChips(container);
         }
 
-        if (unlockWatch) announceIfUnlocked(container, unlockWatch);
+        if (isPR) {
+          unlock.after(container, unlockWatch);
+          unlock.drawn(container);
+        }
         if (isPR) renderEarlierData();
 
         const emptyEl = document.getElementById(emptyId);
@@ -8681,8 +8008,7 @@
         if (isPR === pullsView) {
           visibleResultCount = visible.length;
           visibleRows = visible;
-          visibleBotRows = visible as PullRequestItem[];
-          visiblePullRows = visibleBotRows;
+          bulkActions.setRows(visible as PullRequestItem[]);
           rowFoldsDirty = false;
           if (isPR && view === "pulls")
             watchVisiblePullRequests(
@@ -8859,7 +8185,7 @@
       setPaused(sharedState, !updatesPaused());
       Filters.saveState(sharedState);
       syncPauseControl();
-      announceText(
+      announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
       if (!updatesPaused()) dashboard.resume();
@@ -10204,7 +9530,7 @@
       counted(pulls) {
         Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
         syncDraftsToggle();
-        syncHiddenToggle();
+        hiddenPulls.sync(dashboard.hiddenPullRequests);
       },
       settle(pulls, startedSeq) {
         // Only a snapshot that shows the request settled ends a queued bot
@@ -10335,6 +9661,16 @@
     };
   }
 </script>
+
+{#snippet liveControl()}
+  <LiveControl
+    forges={healthForges}
+    freshness={connection.freshness}
+    paused={livePaused}
+    updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    onpause={() => togglePause()}
+  />
+{/snippet}
 
 <!-- The pill groups (#3734): Forge, CI, Merge and Review, each a labelled
      single-choice group with its own All, combined with AND. Once in the
@@ -10653,40 +9989,19 @@
               : "Pull requests"}
         </h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
+          {@render liveControl()}
+          <HiddenToggle hidden={hiddenPulls} />
+          <BulkButtons
+            bind:this={bulkButtons}
+            {view}
+            onpress={(kind) => bulk?.press(kind)}
           />
-          <button
-            type="button"
-            class="hidden-prs-toggle"
-            id="hidden-prs-toggle"
-            aria-expanded="false"
-            aria-controls="hidden-prs-panel"
-            hidden
-          >
-            Hidden (0)
-          </button>
-          <BulkButtons {view} />
         </div>
       </div>
 
       <BulkDialogs bind:this={bulkDialogs} {view} />
 
-      <p class="hide-status" id="hide-status" role="status" hidden></p>
-      <div
-        class="hidden-prs-panel"
-        id="hidden-prs-panel"
-        role="region"
-        aria-label="Hidden pull requests"
-        hidden
-      >
-        <ul class="hidden-prs-list" id="hidden-prs-list"></ul>
-      </div>
+      <HiddenPanel hidden={hiddenPulls} />
 
       <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
       <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
@@ -10731,14 +10046,7 @@
       <div class="board-head">
         <h1>Issues</h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
-          />
+          {@render liveControl()}
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||

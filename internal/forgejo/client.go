@@ -840,7 +840,7 @@ func (c *Client) removeBranch(ctx context.Context, owner, name, branch string) d
 // sentinel — MergePullRequestOption.Style is a required field on the
 // wire — so this looks the repo's DefaultMergeStyle up first rather than
 // hardcoding one style for every repo regardless of its own settings.
-func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int) error {
+func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error {
 	c = c.withContext(ctx)
 
 	repoPath := fmt.Sprintf("/repos/%s/%s", owner, name)
@@ -857,7 +857,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 
 	mergePath := fmt.Sprintf("/repos/%s/%s/pulls/%d/merge", owner, name, number)
 	slog.Debug("forgejo request", "method", http.MethodPost, "url", mergePath)
-	mergeBody, err := json.Marshal(gitea.MergePullRequestOption{Style: style})
+	mergeBody, err := json.Marshal(gitea.MergePullRequestOption{Style: style, HeadCommitId: expectedHeadSHA})
 	if err != nil {
 		return fmt.Errorf("forgejo: encode merge option: %w", err)
 	}
@@ -867,12 +867,31 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// conflict, or the empty-commit case above) reports Forgejo's own
 	// reason instead of a bare status code.
 	if _, resp, err := c.rawRequest(ctx, http.MethodPost, mergePath, bytes.NewReader(mergeBody)); err != nil {
+		if c.headMovedSince(owner, name, number, expectedHeadSHA) {
+			// Not remembered as a conflict: it says nothing about the new head.
+			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, c.forgejoError(ctx, http.MethodPost, mergePath, resp, err))
+		}
 		c.rememberConflict(owner, name, number, err)
 
 		return c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
 	}
 
 	return nil
+}
+
+// headMovedSince says whether the head is no longer expected. Forgejo answers
+// 409 for that and for other conflicts alike, so the head itself is read. A
+// failed read leaves the forge's own reason standing.
+func (c *Client) headMovedSince(owner, name string, number int, expected string) bool {
+	if expected == "" {
+		return false
+	}
+	pr, _, err := c.sdk.GetPullRequest(owner, name, int64(number))
+	if err != nil || pr.Head == nil {
+		return false
+	}
+
+	return dashboard.HeadMoved(expected, pr.Head.Sha)
 }
 
 // ReadPullRequestState implements dashboard.PullRequestStateReader via
@@ -2267,7 +2286,7 @@ func runJobChecks(owner, name string, run *gitea.ActionWorkflowRun, jobs []*gite
 
 			ReportedConclusion: reportedConclusion(j.Status),
 			ReportedStatus:     dashboard.UnknownWord(checkStateFromWorkflowStatus(j.Status), j.Status),
-		}, j), run.ID, workflowName(run), run.RunNumber)
+		}, j), run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 		checks = append(checks, withRunFacts(check, run.Status, run.StartedAt, run.CompletedAt))
 		probes = append(probes, workflowContext(run, j.Name))
 		excerptKeys[j.ID] = newExcerptKey(owner, name, j)
@@ -2389,7 +2408,7 @@ func queuedRunCheck(run *gitea.ActionWorkflowRun, jobs []*gitea.ActionWorkflowJo
 		return dashboard.Check{}, false
 	}
 
-	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowName(run), run.RunNumber)
+	stand := withRun(dashboard.Check{Name: workflowName(run), State: state, URL: run.HTMLURL}, run.ID, workflowFile(run), run.DisplayTitle, run.RunNumber)
 
 	return withRunFacts(stand, run.Status, run.StartedAt, run.CompletedAt), true
 }

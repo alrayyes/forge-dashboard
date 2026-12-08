@@ -424,14 +424,19 @@ and a read agree, and the row still comes from the read.
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
 branch's own row. The issues a pull request links need nothing, since their rows
-hold none of its data. A delivery the dashboard can't tie to a row it already
-holds (an issue, a comment on one, a repository change, a pull request not on
-the board yet or reopened, any delivery on Forgejo that concerns a pull request)
-refreshes the whole repository, as before. A targeted fetch that fails
-removes nothing and has the whole repository refreshed in its place, after the
-same wait. If the dashboard shuts down during the wait, or your account's
-connection is replaced (you save new credentials) or removed, the pending
-refresh is dropped, and the next scheduled refresh picks the change up.
+hold none of its data. A delivery that closes an issue takes its row off and
+fetches only the pull requests that link it, whichever repository they're in.
+Forgejo can't be asked about one pull request, so there a linking pull request
+still on the board has the issue's repository refreshed instead. A delivery the
+dashboard can't tie to a row it already holds (a new, changed or reopened issue,
+a comment on an issue, a repository change, a pull request not on the board yet
+or reopened, any delivery on Forgejo that concerns a pull request) refreshes the
+whole repository, as before. A targeted fetch that fails removes nothing and has
+the delivery's repository refreshed in its place, after the same wait. A linking
+pull request in another repository then waits for the next scheduled refresh. If
+the dashboard shuts down during the wait, or your account's connection is
+replaced (you save new credentials) or removed, the pending refresh is dropped,
+and the next scheduled refresh picks the change up.
 
 A check delivery for a commit that no row holds fetches nothing. The dashboard
 keeps the result and applies it when a later read shows which pull request or
@@ -455,23 +460,23 @@ archive](#deliveries-that-fetch-nothing): it isn't retried at the reserve.
 
 A `pull_request` delivery whose action is `closed` also takes that pull
 request off the board before the refresh runs (merged or not). So does a
-delivery that closes, deletes or transfers an issue, for the issue. GitHub
-can go on listing a pull request it just merged as open for a few seconds, and
-a refresh that fails lists nothing, so the delivery itself is
-trusted. The row comes off when the delivery arrives, before the fetch it
-causes has run. An issue that a merged pull request closes isn't taken off by
-the merge: it leaves the board with the delivery the forge sends for the issue
-itself, at once and with no repository refresh. The pull request or issue stays
-off until a refresh that started after
-the delivery and read its repository no longer lists it, or two minutes pass.
-A `reopened` delivery lifts the hold, and the row comes back when the refresh
-after that delivery has run. A reopen that arrives before its close finds
-nothing to lift, so the close that follows takes the issue off the board
-even though it is open. It stays off until the two minutes pass. A slow
-refresh left running counts as such a refresh when it started after the
-delivery. While one is still running, no other refresh ends the hold early. A
-slow refresh left running since before the delivery doesn't put it back
-either, even if it answers after the two minutes.
+delivery that closes an issue, for the issue, and on GitHub one that deletes or
+transfers it. GitHub can go on listing a pull request it just merged as open for
+a few seconds, and a refresh that fails lists nothing, so the delivery itself is
+trusted. The row comes off when the delivery arrives, before the fetch it causes
+has run. An issue that a merged pull request closes isn't taken off by the
+merge: it leaves the board at once with the delivery the forge sends for the
+issue itself. That delivery refreshes no repository, except on Forgejo while a
+pull request that links the issue is still on the board. The pull request or
+issue stays off until a refresh that started after the delivery and read its
+repository no longer lists it, or two minutes pass. A `reopened` delivery lifts
+the hold, and the row comes back when the refresh after that delivery has run. A
+reopen that arrives before its close finds nothing to lift, so the close that
+follows takes the issue off the board even though it is open. It stays off until
+the two minutes pass. A slow refresh left running counts as such a refresh when
+it started after the delivery. While one is still running, no other refresh ends
+the hold early. A slow refresh left running since before the delivery doesn't
+put it back either, even if it answers after the two minutes.
 
 ## What the dashboard checks on its own
 

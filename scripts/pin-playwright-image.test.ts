@@ -156,7 +156,7 @@ describe('repinWorkflows', () => {
           /^\s+image: ghcr\.io\/alrayyes\/ci-playwright:\S+$/gm,
         ) ?? [],
     );
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(7);
     for (const l of lines) {
       expect(l.trim()).toBe(
         `image: ghcr.io/alrayyes/ci-playwright:${version}@${DIGEST}`,

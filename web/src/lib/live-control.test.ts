@@ -77,3 +77,16 @@ describe('liveStatus and pauseLabel', () => {
       expect(pauseLabel(p).name).toContain(pauseLabel(p).text);
   });
 });
+
+// #6135
+describe('liveStatus when nothing arrives', () => {
+  test('says Not updating over a forge cause', () => {
+    expect(liveStatus(false, [{ cause: 'slow' }], true)).toBe('Not updating');
+    expect(isHeld(false, [], true)).toBe(true);
+  });
+
+  test('lets Paused win', () => {
+    expect(liveStatus(true, [], true)).toBe('Paused');
+    expect(isHeld(true, [], true)).toBe(false);
+  });
+});

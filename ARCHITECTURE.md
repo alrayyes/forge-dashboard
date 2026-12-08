@@ -386,6 +386,12 @@ One Go binary serves all of it. `web/` builds to static files that
   and the Blocked chip read from them. The row chips and actions use both, and
   `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
   (`repoKey`) and what a repo group header reads of it.
+- **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
+  header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
+  Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
+  requests behind both (`hidden-pulls.svelte.ts`). The page hands it the count,
+  the read that follows a hide and the open details dialog, and still draws the
+  two Hide buttons in the dialog footer.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -787,17 +793,17 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
-  `createBulkRun` is the progress each button reads. The page passes the send
-  and the redraw.
-  `web/src/lib/bulk-button.ts` draws one of those buttons (`drawBulkButton`):
-  whether its block shows, its label, and whether it reads as pending or busy,
-  moving focus off a button that hides under it. The page passes the document
-  and its focus move. The confirm steps and the plans are still in `initDashboard`.
-  `web/src/lib/features/bulk-actions` draws the surrounding markup: `BulkButtons.svelte`
-  is the three header buttons and their hidden blocks, and `BulkDialogs.svelte`
-  is the three confirm steps, each with its status line. Which of them a page
-  draws follows its view. The page still finds each part by id, fills the lists
-  and wires the buttons.
+  `createBulkRun` is the progress each button reads.
+  `web/src/lib/features/bulk-actions` is those three actions. `createBulkActions`
+  holds the listed rows, each action's run and the rerun checks, tells the
+  buttons what to show and runs what a dialog confirms. The page passes the
+  rows' state and each row's own action. `BulkButtons.svelte` is the three
+  header buttons and their hidden blocks: it draws what it is told, moves focus
+  off a button that hides under it and answers a press. `BulkDialogs.svelte`
+  holds the three confirm steps, each with its status line, and which of them a
+  page draws follows its view. `UpdateAllDialog.svelte`, `RebaseAllDialog.svelte`
+  and `RerunAllDialog.svelte` fill their own lists and wire their own buttons;
+  the last two share the `ConfirmDialog.svelte` frame.
 
 ### Which hosts a log download may reach
 
