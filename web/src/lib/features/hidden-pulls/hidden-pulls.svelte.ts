@@ -6,6 +6,7 @@ import { flushSync } from 'svelte';
 import type { Loose, Schema } from '../../data/api.js';
 import { prKey } from '../../data/pull-key.js';
 import { goToSignIn } from '../../data/sign-in.js';
+import { applyHidden, type StreamSnapshot } from '../../data/subject-events.js';
 import {
   hideFailedMessage,
   hidMessage,
@@ -19,10 +20,10 @@ export type HiddenPull = Pick<
   'repo' | 'number' | 'title' | 'hidden' | 'hiddenUntil'
 > & { forge: string };
 
-// The board's rows, as far as hiding needs them.
-type Rows = {
-  dropClosed: (key: string) => void;
-  restoreHidden: (item: never) => void;
+// The board's rows and the feed's snapshot, as far as hiding needs them.
+type Rows = { dropClosed: (key: string) => void };
+type Feed = {
+  amend: (change: (snapshot: StreamSnapshot) => StreamSnapshot) => void;
 };
 
 // The pull request's details dialog, as far as hiding needs it.
@@ -89,13 +90,16 @@ export class HiddenPulls {
   // Opens the dialog of one in the list, which takes focus back to `triggerId`.
   show: (item: HiddenPull, triggerId: string) => void = () => {};
 
-  connect(refresh: () => Promise<void>, show = this.show, rows?: Rows) {
+  connect(
+    refresh: () => Promise<void>,
+    show = this.show,
+    rows?: Rows,
+    feed?: Feed,
+  ) {
     this.#moved = (item, hidden) => {
       const { hidden: _, hiddenUntil: __, ...shown } = item;
       if (hidden) rows?.dropClosed(prKey(item));
-      else rows?.restoreHidden(shown as never);
-      // The server's own count follows with the snapshot.
-      this.sync(Math.max(0, this.count + (hidden ? 1 : -1)));
+      feed?.amend((snapshot) => applyHidden(snapshot, shown, hidden));
       return refresh();
     };
     this.show = show;

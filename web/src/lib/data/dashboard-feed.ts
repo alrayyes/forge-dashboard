@@ -82,6 +82,13 @@ export function createDashboardFeed<S>(
     current = data;
     page.apply(data, userAsked, startedSeq);
   };
+  // Changes the held snapshot by what the server has just accepted, so a later
+  // stream event is not applied to one that still says otherwise.
+  const amend = (change: (snapshot: StreamSnapshot) => StreamSnapshot) => {
+    if (current === undefined) return;
+    current = change(current as unknown as StreamSnapshot) as unknown as S;
+    page.apply(current, true);
+  };
   // How long to wait between reads of the snapshot. The server says so in
   // every snapshot (readIntervalSeconds, #809), so the page keeps no interval
   // of its own; this is only the wait before the first answer has arrived,
@@ -391,6 +398,7 @@ export function createDashboardFeed<S>(
     followReadInterval,
     forcedSnapshot,
     refreshQuietly,
+    amend,
     refreshNow,
     read,
     draftsChanged,

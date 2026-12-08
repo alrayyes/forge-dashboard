@@ -282,15 +282,6 @@ describe('pull requests', () => {
     expect(h.log).toEqual([]);
   });
 
-  test('a restored row this page never took off takes its sorted place', () => {
-    const h = pulls();
-    h.ingest([item(1), item(3)]);
-    h.rows.restoreHidden(item(2));
-    h.rows.restoreHidden(item(2));
-    expect(numbers(h.rows.shown.items)).toHaveLength(3);
-    expect(numbers(h.rows.raw)).toEqual([2, 1, 3]);
-  });
-
   test('a closed row that a snapshot already brought back stays single', () => {
     const h = pulls();
     h.ingest([item(1)]);

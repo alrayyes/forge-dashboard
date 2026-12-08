@@ -4948,6 +4948,7 @@
       refreshBoard,
       (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
       prRows,
+      feed,
     );
 
     // ---- hide one pull request (#841) ----
