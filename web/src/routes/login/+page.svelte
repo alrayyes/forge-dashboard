@@ -289,7 +289,7 @@
 </svelte:head>
 
 <div class="auth-wrap">
-  <div class="auth-card">
+  <main class="auth-card">
     <div class="brand-mark" aria-hidden="true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
         <circle cx="6" cy="6" r="2.4" stroke="#eef1f6" stroke-width="1.6" />
@@ -370,7 +370,7 @@
     >
       {status}
     </p>
-  </div>
+  </main>
 
   <Footer />
 </div>
