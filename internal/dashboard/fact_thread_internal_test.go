@@ -84,7 +84,7 @@ func TestApply_AThreadWaitsBesideTheVerdictAndTheReviewTime(t *testing.T) {
 }
 
 func TestAggregator_AThreadIsCountedApartFromReviews(t *testing.T) {
-	a := &Aggregator{}
+	a := NewAggregator(nil)
 	f := threaded(ThreadUnresolved)
 
 	a.recordComparisons([]Comparison{{Fact: f}, {Fact: f, Differs: true}})

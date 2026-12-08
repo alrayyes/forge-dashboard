@@ -61,3 +61,32 @@ The system SHALL delay the next scheduled background refresh, rather than firing
 
 - **WHEN** a poll is delayed due to a low remaining budget
 - **THEN** the delay never extends meaningfully past that budget's own reported reset time
+
+### Requirement: A forge held for its budget is read again soon after the reset
+
+The system SHALL schedule the next background refresh for about 30 seconds after the reset when a forge is held for a spent budget or its reserve and that comes before the refresh would otherwise run. The early refresh SHALL obey the same idle rest and reserve hold as any other scheduled refresh.
+
+#### Scenario: A reset sooner than the interval
+
+- **WHEN** a forge is held and its budget resets sooner than the refresh interval
+- **THEN** a background refresh runs about 30 seconds after the reset
+
+#### Scenario: A refused forge recovers
+
+- **WHEN** a forge whose last read was refused for its rate limit is read successfully after the reset
+- **THEN** it is reachable and carries no error kind
+
+#### Scenario: The new window is at the reserve
+
+- **WHEN** the early refresh comes due and the forge's new window is known to be at the reserve
+- **THEN** the forge is not called
+
+#### Scenario: Nobody is using the dashboard
+
+- **WHEN** the reset passes while the dashboard is idle and no automation is pending
+- **THEN** no refresh runs
+
+#### Scenario: Another forge is not slowed
+
+- **WHEN** an early refresh is scheduled for one forge
+- **THEN** a forge that is not limited is read no less often than before

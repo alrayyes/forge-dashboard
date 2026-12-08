@@ -254,7 +254,9 @@ function dropUnknownClosing(state: SharedFilterState): void {
 // (#2084) and the single quick pill (#3734). Neither is converted into the pill
 // it stood for any more (#5182): a copy that still carries one reads as the
 // defaults, and the key is not saved back.
+// A pause saved before #6136 goes too: a page always starts live.
 function dropRetiredKeys(state: SharedFilterState): void {
+  delete state.view.paused;
   delete state.pr.status;
   delete state.pr.quick;
 }

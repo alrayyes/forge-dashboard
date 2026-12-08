@@ -157,6 +157,8 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
 	a.checkDependabotAcks(ctx)
 
+	// Deferred first, so it saves after the locks are released.
+	defer a.comparisons.flush()
 	a.foldMu.Lock()
 	defer a.foldMu.Unlock()
 	defer f.behind.Store(false)

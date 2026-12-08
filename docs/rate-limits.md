@@ -28,6 +28,9 @@ legal text. The `Retry-After` value goes to the logs, not to the page. With no b
 headers it has no reset time to count down to, so it keeps the last data and
 tries again at the next scheduled refresh.
 
+A server error that carries `Retry-After`, such as a 503, is not a rate limit.
+The dashboard reports it as GitHub's own failure, with the status.
+
 **Forgejo** doesn't count requests itself and reports no budget. If a limit
 exists, it comes from a proxy in front of the instance. When the proxy refuses
 an action, the response carries a `Retry-After` header in seconds or as a date,
@@ -211,6 +214,13 @@ they are. On GitHub, it also asks less:
 - With the budget spent, it skips that forge's refresh and its CI check polling
   until the reset, because the request would fail and still count against the
   forge.
+- When the budget is spent or at [its reserve](#a-reserve-for-your-own-actions)
+  and resets before the next scheduled refresh is due, that refresh moves up to
+  30 seconds after the reset. This holds also when Refresh now was what met the
+  limit. It rests like any other scheduled refresh while
+  [nobody is using the dashboard](#why-a-budget-runs-out), and leaves the forge
+  alone if the new window is already known to be at the reserve. The other forge
+  is read at the same time, and the wait to the refresh after starts again.
 
 On every forge, "Refresh now" runs at most once every five seconds.
 

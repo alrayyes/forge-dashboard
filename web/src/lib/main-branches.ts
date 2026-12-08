@@ -52,7 +52,10 @@ export type MainBranch = Omit<
       checks: CheckCounts;
       runs?: MainBranchRun[];
     }
-  >;
+  > & {
+    // Not on the wire: set by the page when it folds the row's job list.
+    reportsQueued?: boolean;
+  };
 
 // The count of a status keeps its own name, but awaiting_approval is
 // awaitingApproval on the wire, like every other field.
@@ -257,22 +260,37 @@ export const SEGMENTED_STATUSES: ReadonlySet<MainBranchStatus> = new Set([
 // the snapshot has not caught up with. With no list (no dialog open, or none
 // came yet) the snapshot's own status and counts stand (the page has folded its
 // runs into them already, see withSnapshotRuns).
-export type BranchPill = { status: MainBranchStatus; counts: CheckCounts };
+export type BranchPill = {
+  status: MainBranchStatus;
+  counts: CheckCounts;
+  reportsQueued?: boolean;
+};
 
 // What a row reads from one job list: the pill, and with it the names of the
 // failed jobs, so the Failing: line reads the same list.
 export type BranchRead = BranchPill & { failing: string[] };
 
 export function branchPill(
-  row: Pick<MainBranch, 'status' | 'checks' | 'failingJobs' | 'runs'>,
+  row: Pick<
+    MainBranch,
+    'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued'
+  >,
   live: readonly Check[] | null,
 ): BranchRead {
   if (!live || live.length === 0)
-    return { status: row.status, counts: row.checks, failing: row.failingJobs };
+    return {
+      status: row.status,
+      counts: row.checks,
+      failing: row.failingJobs,
+      reportsQueued: row.reportsQueued,
+    };
 
-  const { status, counts, failing } = foldNewestRuns(live, row.runs);
+  const { status, counts, failing, reportsQueued } = foldNewestRuns(
+    live,
+    row.runs,
+  );
 
-  return { status, counts, failing };
+  return { status, counts, failing, reportsQueued };
 }
 
 // A row's identity on the page: the open dialog says which row its jobs are.
@@ -306,9 +324,18 @@ export function withSnapshotRuns(rows: readonly MainBranch[]): MainBranch[] {
     const jobs = row.runs?.flatMap((run) => run.checks) ?? [];
     if (jobs.length === 0) return row;
 
-    const { status, counts, failing } = foldNewestRuns(jobs, row.runs);
+    const { status, counts, failing, reportsQueued } = foldNewestRuns(
+      jobs,
+      row.runs,
+    );
 
-    return { ...row, status, checks: counts, failingJobs: failing };
+    return {
+      ...row,
+      status,
+      checks: counts,
+      failingJobs: failing,
+      reportsQueued,
+    };
   });
 }
 
@@ -323,9 +350,15 @@ export function withLiveJobs(
     const checks = live.get(branchKey(row));
     if (!checks) return row;
 
-    const { status, counts, failing } = branchPill(row, checks);
+    const { status, counts, failing, reportsQueued } = branchPill(row, checks);
 
-    return { ...row, status, checks: counts, failingJobs: failing };
+    return {
+      ...row,
+      status,
+      checks: counts,
+      failingJobs: failing,
+      reportsQueued,
+    };
   });
 }
 
@@ -781,4 +814,22 @@ export function advisoryReasonNeedsGrant(
   r: Exclude<AdvisoryReason, 'not_enabled'>,
 ): boolean {
   return r === 'refused' || r === 'switched_off';
+}
+
+// The times a row may show. A failed check outranks a running one in the
+// status, so the counts say whether anything is still going: until nothing is,
+// the branch has no finish time, whatever the last read carried (#6143).
+export function branchTimes(
+  b: Pick<MainBranch, 'status' | 'checks' | 'commit' | 'finishedAt'>,
+): { unfinished: boolean; committed: string | null; finished: string | null } {
+  const unfinished =
+    b.status === 'running' ||
+    (b.checks?.running ?? 0) > 0 ||
+    (b.checks?.waiting ?? 0) > 0;
+
+  return {
+    unfinished,
+    committed: b.commit?.committedAt ?? null,
+    finished: unfinished ? null : (b.finishedAt ?? null),
+  };
 }

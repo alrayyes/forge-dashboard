@@ -3,7 +3,6 @@ package forgejo
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -129,7 +128,7 @@ func (c *Client) listRunsForSHA(ctx context.Context, owner, name, sha string) (*
 			TriggerEvent string `json:"trigger_event"`
 		} `json:"workflow_runs"`
 	}
-	if err := json.Unmarshal(body, &list); err != nil {
+	if err := decodeRaw(ctx, runsPath, resp, body, &list); err != nil {
 		return nil, resp, fmt.Errorf("forgejo: unmarshal action runs response: %w", err)
 	}
 
