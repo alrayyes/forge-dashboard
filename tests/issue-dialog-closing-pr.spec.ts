@@ -235,14 +235,14 @@ test('the pills follow the pull request list while the dialog stays open', async
   const name = await dialog(page).getAttribute('aria-label');
   const group = (label: string) =>
     dialog(page).getByRole('group', { name: label });
-  await expect(group('Labels when opened')).toBeVisible();
+  await expect(group('Labels')).toBeVisible();
 
   list = [linked(12)];
   await refresh();
   await expect(dialogPills(page)).toHaveCount(1);
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).locator('.related-band')).toBeVisible();
-  await expect(group('Labels when opened')).toBeVisible();
+  await expect(group('Labels')).toBeVisible();
   await expect(dialog(page)).toHaveAttribute('aria-label', name ?? '');
 
   list = [linked(12, { draft: true }), linked(13)];
@@ -254,7 +254,7 @@ test('the pills follow the pull request list while the dialog stays open', async
   await refresh();
   await expect(dialogPills(page)).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
-  await expect(group('Labels when opened')).toBeVisible();
+  await expect(group('Labels')).toBeVisible();
   await expect(dialog(page).locator('.related-band')).toHaveCount(0);
   await expect(dialog(page)).toHaveAttribute('aria-label', name ?? '');
 });

@@ -173,6 +173,7 @@ const singleUserSpecs = [
   '**/pr-details-task-lists.spec.ts',
   '**/pr-details-title-code.spec.ts',
   '**/pr-dialog-actions.spec.ts',
+  '**/pr-dialog-header-follows.spec.ts',
   '**/pull-request-auto-merge.spec.ts',
   '**/pull-request-checks.spec.ts',
   '**/pull-request-close.spec.ts',
