@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   branchesAwaitingFlag,
+  branchesLoading,
   FIRST_REFRESH_SHOW_DELAY_MS,
   FIRST_REFRESH_SLOW_MS,
   firstRefreshJustFinished,
@@ -77,6 +78,28 @@ describe('branchesAwaitingFlag', () => {
 
   test('never hides rows that are already there', () => {
     expect(branchesAwaitingFlag(false, 3)).toBe(false);
+  });
+});
+
+describe('branchesLoading', () => {
+  const unanswered = { done: undefined, settled: false, waited: true };
+
+  test('draws the skeleton on a cold start with no rows held', () => {
+    expect(branchesLoading(unanswered, 0)).toBe(true);
+  });
+
+  test('keeps drawn rows while the dashboard answer is late', () => {
+    expect(branchesLoading(unanswered, 3)).toBe(false);
+  });
+
+  test('believes a server that says the first refresh is not done', () => {
+    expect(
+      branchesLoading({ done: false, settled: true, waited: true }, 3),
+    ).toBe(true);
+  });
+
+  test('waits for the show delay', () => {
+    expect(branchesLoading({ ...unanswered, waited: false }, 0)).toBe(false);
   });
 });
 

@@ -76,6 +76,18 @@ export function branchesAwaitingFlag(settled: boolean, total: number): boolean {
   return !settled && total === 0;
 }
 
+// Whether Branches draws the skeleton. Its own read can answer before the
+// layout's dashboard read does (#6372), so while no flag has arrived, rows
+// already held stay on screen. A server that says the first refresh is not done
+// is still believed.
+export function branchesLoading(
+  state: FirstRefreshState,
+  total: number,
+): boolean {
+  if (!state.settled && total > 0) return false;
+  return firstRefreshLoading(state);
+}
+
 // The Branches page reads its list on its own timer, so a first refresh that
 // finishes between two reads leaves it showing the empty list until the next
 // one. It reads again when the flag turns from false to true. A flag first

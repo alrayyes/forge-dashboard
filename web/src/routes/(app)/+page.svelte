@@ -19,8 +19,8 @@
   import { formatTime } from "#lib/time.svelte.js";
   import {
     branchesAwaitingFlag,
+    branchesLoading,
     firstRefreshJustFinished,
-    firstRefreshLoading,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -148,7 +148,9 @@
 
   // The server's first refresh after a restart has not finished (#1672): the
   // list is empty because nothing is read yet, not because nothing is tracked.
-  const pending = $derived(firstRefreshLoading(firstRefresh));
+  const pending = $derived(
+    branchesLoading(firstRefresh, data?.branches.length ?? 0),
+  );
   // The same list, kept as state so the open row is read from it: the pill, the
   // chips and the nav pill then fold the one job list the dialog shows.
   let liveChecks = $state<{ key: string; checks: Check[] } | null>(null);
