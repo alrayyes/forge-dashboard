@@ -8,7 +8,6 @@ import {
   armedChipOnRow,
   armedDetails,
   armedRowChip,
-  armedWaitOffersUpdate,
   autoMergeChip,
   autoMergeWording,
   mergeWaitChip,
@@ -788,20 +787,6 @@ describe('what the row still draws as a chip', () => {
 
   test('a stopped auto-merge keeps its chip: it needs a person', () => {
     expect(armedChipOnRow(armed({ state: 'stopped' }))).toBe(true);
-  });
-
-  // #6360: an armed wait on CI draws Update branch as a button of its own, not
-  // as a chip beside the pressed toggle.
-  test('a wait on CI leaves room for an Update branch button', () => {
-    expect(armedWaitOffersUpdate(armed(), 'checks_pending')).toBe(true);
-  });
-
-  test.each([
-    ['a stacked wait', {}, 'stacked'],
-    ['a stopped auto-merge', { state: 'stopped' }, 'checks_pending'],
-    ['a merge under way', { code: '', forge: 'forgejo' }, ''],
-  ] as const)('%s offers no Update branch on the row', (_, over, code) => {
-    expect(armedWaitOffersUpdate(armed(over), code)).toBe(false);
   });
 
   test('a wait on CI is the pill, so the row draws no chip for it', () => {

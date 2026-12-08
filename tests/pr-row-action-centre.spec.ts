@@ -229,6 +229,7 @@ interface Variant {
   // What the dialog still offers besides Cancel: a button, or (a
   // Merge dropped while CI runs) what it says instead.
   inDialog: { button: RegExp } | { text: string };
+  update?: boolean;
 }
 
 const VARIANTS: Variant[] = [
@@ -295,6 +296,8 @@ const VARIANTS: Variant[] = [
       ],
     },
     inDialog: { button: /^Update branch/ },
+    // Behind with Update branch listed: the row has it too (#6370).
+    update: true,
   },
   {
     name: 'a behind Dependabot pull request',
@@ -342,20 +345,24 @@ const VARIANTS: Variant[] = [
 const PULLS = VARIANTS.filter((v) => !v.path);
 
 for (const variant of VARIANTS) {
-  test(`${variant.name}: the column holds only Cancel, the rest is in the dialog`, async ({
+  test(`${variant.name}: the column holds the toggle, the rest is in the dialog`, async ({
     page,
   }) => {
     await open(page, 1280, [pr(7, variant.pr)], variant.path);
     const row = page.locator('#pr-rows > .row');
     const buttons = row.locator('.row-action-bar button');
-    await expect(buttons).toHaveCount(1);
-    await expect(buttons).toHaveAccessibleName('Auto-merge');
-    await expect(buttons).toContainText('Auto-merge');
+    const update = variant.update === true;
+    await expect(buttons).toHaveCount(update ? 2 : 1);
+    await expect(buttons.last()).toHaveAccessibleName('Auto-merge');
+    await expect(buttons.last()).toContainText('Auto-merge');
+    await expect(
+      row.getByRole('button', { name: 'Update branch', exact: true }),
+    ).toHaveCount(update ? 1 : 0);
     // Nowhere else on the row either: the behind warning keeps its words and
     // leaves its fix to the dialog.
     await expect(
       row.getByRole('button', {
-        name: /^(Merge|Update branch|Rebase|Recreate|Dependabot|Renovate)/,
+        name: /^(Merge|Rebase|Recreate|Dependabot|Renovate)/,
       }),
     ).toHaveCount(0);
     await row.locator("button[id^='details-trigger-']").click();
@@ -1061,14 +1068,12 @@ for (const width of [320, 360, 390, 760]) {
       pr(1, { title: 'Merge' }),
       ...shapes.map((shape, i) => pr(i + 2, shape)),
     ]);
-    await expect(page.locator('.row-action-secondary')).toHaveCount(
-      shapes.length,
-    );
+    await expect(page.locator('.row-action-toggle')).toHaveCount(shapes.length);
     const rows = await page.locator('#pr-rows > .row').evaluateAll((all) =>
       all.map((r) => {
         const box = (s: string) => r.querySelector(s)?.getBoundingClientRect();
         const chip = box('.wait-chip');
-        const cancel = box('.row-action-secondary');
+        const cancel = box('.row-action-toggle');
         const label = r.querySelector('.wait-chip-label, .swap .words');
         return {
           title: r.querySelector('.title-text')?.textContent ?? '',
