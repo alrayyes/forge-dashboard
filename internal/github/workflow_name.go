@@ -61,7 +61,7 @@ func (c *Client) workflowName(ctx context.Context, owner, name string, id int64)
 	workflow, resp, err := c.restClient.Actions.GetWorkflowByID(ctx, owner, name, id)
 	if err != nil {
 		// Through restError so a rate limit is recorded as for any other call.
-		slog.Debug("github workflow unreadable", "path", path, "error", c.restError(ctx, http.MethodGet, path, err))
+		slog.Debug("github workflow unreadable", "path", path, "error", c.restError(ctx, http.MethodGet, path, resp, err))
 
 		return ""
 	}
