@@ -408,4 +408,48 @@ test.describe('the other rows while an accepted Update branch waits', () => {
       '#42 Being updated',
     ]);
   });
+
+  test('Update all moves no row under the pointer', async ({ page }) => {
+    await installFakeStream(page);
+    const behind = () => [first(), { ...second(), behind: true }];
+    const queued = behind().map((pr) => ({
+      ...pr,
+      updateRequest: updateRequest('queued'),
+    }));
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      route.fulfill({ json: board(behind()) }),
+    );
+    await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+      route.fulfill({ json: board([third(), ...queued]) }),
+    );
+    await page.route(
+      '**/api/v1/pull-requests/update-branch',
+      async (route: Route) => {
+        await gate;
+        await route.fulfill({ status: 202 });
+      },
+    );
+    await page.goto('/pull-requests.html');
+    await page.getByRole('button', { name: 'Update all (2)' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Update 2 pull requests$/ })
+      .click();
+    await titles(page).first().hover();
+
+    const reread = page.waitForResponse('**/api/v1/dashboard/refresh');
+    answer();
+    await reread;
+    await expect(
+      page.locator('#pr-rows').getByText('Updating branch', { exact: true }),
+    ).toHaveCount(2);
+    await expect(titles(page)).toHaveText([
+      '#42 Being updated',
+      '#43 Another one',
+    ]);
+  });
 });

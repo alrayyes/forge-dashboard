@@ -5232,7 +5232,7 @@
         controlsHidden: updateBranchHidden,
         ask: (item) =>
           doUpdateBranch(item, buttonEl("row-action"), { refresh: false }),
-        refresh: () => void refreshBoard(),
+        refresh: () => void feed.refreshQuietly(undefined, false),
       },
       rerun: {
         lockReason: (forge, item) =>
