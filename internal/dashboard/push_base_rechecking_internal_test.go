@@ -112,3 +112,26 @@ func TestComparisonLog_TheBaseCountIsNotReportedAndStartsOverWithPushes(t *testi
 	assert.Empty(t, log.report().Comparisons, "a subset only trust uses")
 	assert.Equal(t, 1, log.rule(factPushBase))
 }
+
+func TestApply_APushProvenForHeadsAndBasesMarksBoth(t *testing.T) {
+	t.Parallel()
+	arrived := pushArrived("feature", true)
+	arrived.baseTrusted = true
+
+	after, _ := apply(pushBoard(), arrived, applyNow)
+
+	assert.Equal(t, []int{1, 2}, rechecking(after), "#1 has the branch as its head, #2 as its base")
+}
+
+func TestApply_ABasePushLeavesAnotherRepositorysPullRequestsUnmarked(t *testing.T) {
+	t.Parallel()
+	b := pushBoard()
+	b.snap.PullRequests = append(b.snap.PullRequests,
+		PullRequest{Forge: ForgeGitHub, Repo: "o/b", Number: 9, BaseBranch: "main"})
+	arrived := pushArrived("main", false)
+	arrived.baseTrusted = true
+
+	after, _ := apply(b, arrived, applyNow)
+
+	assert.Equal(t, []int{1, 3}, rechecking(after), "o/b's main is another branch")
+}

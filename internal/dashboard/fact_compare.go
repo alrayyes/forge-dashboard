@@ -412,8 +412,8 @@ const factReviewVerdict FactKind = "reviewVerdict"
 const factReviewThread FactKind = "reviewThread"
 
 // pushOutcomes reduces the comparisons of pushes with pull request heads, or
-// with their base commits, to one per push: a push that reaches many pull requests is one piece of evidence,
-// and it differed if any of them did.
+// with their base commits, to one per push: a push that reaches many pull
+// requests is one piece of evidence, and it differed if any of them did.
 func pushOutcomes(compared []Comparison, base bool) []Comparison {
 	var out []Comparison
 	at := map[Fact]int{}
