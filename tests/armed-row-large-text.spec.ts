@@ -33,7 +33,7 @@ const waiting = (code: string) => ({
 
 const CASES = [
   ['waiting for CI', ARMED],
-  ['behind, with the Update branch swap', { ...ARMED, behind: true }],
+  ['behind, with Update branch', { ...ARMED, behind: true }],
   ['waiting for review', waiting('review_required')],
   ['waiting for the parent', waiting('stacked')],
   ['rate limited', waiting('rate_limited')],
@@ -128,11 +128,14 @@ for (const [name, pr] of CASES) {
         cancelClipped: false,
         unreadable: [],
       });
-    // The pressed toggle says a plain wait, so only a stopped row and the
-    // Update branch swap keep words beside it (#5886).
+    // The pressed toggle says a plain wait, so only a stopped row keeps words
+    // beside it (#5886).
     const words = (await row.evaluate(measure)).words;
-    if (name === 'stopped' || name.includes('swap'))
-      expect(words).toBeGreaterThan(0);
+    if (name.includes('Update branch'))
+      await expect(
+        row.getByRole('button', { name: 'Update branch', exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    if (name === 'stopped') expect(words).toBeGreaterThan(0);
     else expect(words).toBe(0);
   });
 }

@@ -3,7 +3,6 @@ package forgejo
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -208,7 +207,7 @@ func (c *Client) branchRunsList(ctx context.Context, repo dashboard.RepoRef, str
 	var list struct {
 		WorkflowRuns []*branchRun `json:"workflow_runs"`
 	}
-	if err := json.Unmarshal(body, &list); err != nil {
+	if err := decodeRaw(ctx, path, resp, body, &list); err != nil {
 		return nil, fmt.Errorf("forgejo: unmarshal action runs response: %w", err)
 	}
 

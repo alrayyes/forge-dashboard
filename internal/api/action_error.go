@@ -21,6 +21,9 @@ type actionErrorBody struct {
 	// otherwise.
 	UpstreamStatus int    `json:"upstreamStatus,omitempty"`
 	RequestID      string `json:"requestId,omitempty"`
+	// MergedBy and MergedAt come with already_merged, as far as the forge said.
+	MergedBy string     `json:"mergedBy,omitempty"`
+	MergedAt *time.Time `json:"mergedAt,omitempty"`
 }
 
 // writeActionRefusal answers a refused pull request action with the shared
@@ -179,6 +182,8 @@ func writeRefusal(w http.ResponseWriter, status int, refusal dashboard.ActionRef
 		Code:     string(refusal.Code),
 		Message:  refusal.Message,
 		ResetsAt: refusal.ResetsAt,
+		MergedBy: refusal.MergedBy,
+		MergedAt: refusal.MergedAt,
 	}
 	if clientErr, ok := errors.AsType[*dashboard.ClientError](actionErr); ok && clientErr.ForgeFailed() {
 		body.UpstreamStatus = clientErr.UpstreamStatus

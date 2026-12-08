@@ -74,6 +74,8 @@ type Deps struct {
 	// FederatedAvatars replaces the federated avatar hosts and their proxy.
 	// Only tests set it.
 	FederatedAvatars *FederatedAvatars
+	// FederatedAvatarsOff keeps the server off those hosts (#5058).
+	FederatedAvatarsOff bool
 	// ImageConcurrency is how many image fetches may run upstream at once,
 	// ImageQueueWait how long another waits for a slot before a 503, and
 	// ImageCacheTTL how long a fetched image is reused. Zero means the
@@ -354,16 +356,16 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsGet(deps)))
 	mux.Handle("POST /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/forgejo/callback", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/forgejo/callback", orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionCallback(deps))))
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/github/callback", orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps))))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
-	mux.Handle("GET /api/v1/connections/github/app/created", auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps)))
-	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
+	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps))))
+	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, toSetup, auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps))))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
@@ -472,6 +474,7 @@ func NewMux(deps Deps) http.Handler {
 			http.Redirect(w, r, "/settings.html#repositories", http.StatusMovedPermanently)
 		})
 	}
+	mux.Handle("GET /login.html", skipSignIn(deps.AuthStore, publicFiles))
 	mux.Handle("GET /", publicFiles)
 	// An unknown API path is JSON, never the page for people (#1175). It covers
 	// all of /api/, so a wrong-method webhook call and a bare /api/v1 answer

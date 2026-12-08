@@ -71,7 +71,7 @@ func TestCheckLedger_AStartKeepsArrivalAndWhatWasCounted(t *testing.T) {
 	l.record(running, t0.Add(3*time.Minute))
 	l.compare(running.Forge, running.Repo, running.Commit, []Check{read(nil)}, t0.Add(4*time.Minute), t0.Add(4*time.Minute))
 
-	assert.Equal(t, 1, l.agreed[ForgeGitHub], "the filled fact is the same piece of evidence")
+	assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed, "the filled fact is the same piece of evidence")
 	require.Len(t, l.held, 1)
 	for _, v := range l.held {
 		assert.Equal(t, t0, v.at, "it arrived when it did, not when its run was named")
@@ -96,7 +96,7 @@ func TestCheckLedger_ARepeatAfterItsStartIsForgottenIsTheSameFact(t *testing.T) 
 	count(t0.Add(3 * time.Minute))
 
 	require.Len(t, l.facts(), 1)
-	assert.Equal(t, 1, l.agreed[ForgeGitHub])
+	assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
 
 	again := checkFact(func(f *CheckFact) { f.Attempt = 2 })
 	l.record(again, t0.Add(4*time.Minute))

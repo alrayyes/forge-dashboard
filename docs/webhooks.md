@@ -391,10 +391,11 @@ matched by the name as the forge gives it, which GitHub spells the same in a
 delivery and in its listing. `private` and `internal` count as the same,
 because a privatization that says no more states `private` and the listing may
 say `internal`. Agreements and differences are counted per forge under their own
-kind. Once a forge's record has 20 of these agreements and no difference since
-the server started, a privatization also changes the repository's row at once,
-and a full read that began before it can't change it back. One that makes it
-public never does: it can be old or redelivered, so only a read says a
+kind. The record is kept for the connection across restarts. Once it has 20 of
+these agreements and no difference, a privatization also changes the
+repository's row at once, and a full read that began before it can't change it
+back. One that makes it public never does: it can be old or
+redelivered, so only a read says a
 repository is public. Two different answers at one time leave the repository
 private until a read. Either way the delivery still has the repository fetched.
 Forgejo sends no such delivery.
@@ -410,9 +411,15 @@ is compared only with pull requests and an issue's only with issues. A read
 that no longer lists the row (it was closed) or gives it no title says nothing
 to compare, and a read that failed to list the pull requests or the issues
 leaves that kind waiting. Agreements and differences are counted per forge under
-their own kind for pull requests and for issues. That comparison shows and
-changes nothing: the title still comes from the next read, and the delivery
-still has the row fetched.
+their own kind for pull requests and for issues.
+
+Until twenty of a forge's comparisons of one kind have agreed and none
+differed, the title still comes from the next read. After that the delivery
+also changes the title of the row at once, without waiting for the fetch it
+asks for. A delivery older than the row, older than one still to be compared,
+or no newer than a title already shown, changes nothing. Of two different
+titles at one time the second is not shown, and the first is no longer kept
+against reads, so the next read decides.
 
 A release GitHub says was deleted is compared the same way, after it fetches
 the repository's default branch row like any release. Only the deletion of a

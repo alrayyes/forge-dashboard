@@ -37,6 +37,13 @@ type appIncrementalServer struct {
 	// per-repo batch answer 500.
 	failListing atomic.Bool
 	failBatches atomic.Bool
+	// refuse, when set, answers a per-repo batch with this error entry
+	// instead of data when it returns one.
+	refuse func(names []string) map[string]any
+	// stall, when it says so, leaves a per-repo batch unanswered until the
+	// client gives up.
+	stall   func(names []string) bool
+	stalled [][]string
 }
 
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
@@ -89,11 +96,38 @@ func (s *appIncrementalServer) listing(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(s.t, w, map[string]any{"total_count": len(repos), "repositories": repos})
 }
 
+// stalls holds a batch stall picks until the client gives up on it.
+func (s *appIncrementalServer) stalls(r *http.Request, body graphqlRequestBody) bool {
+	if s.stall == nil || strings.Contains(body.Query, "pushedAt") {
+		return false
+	}
+	var asked []string
+	for i := 0; ; i++ {
+		name, ok := body.Variables["name"+itoa(i)].(string)
+		if !ok {
+			break
+		}
+		asked = append(asked, name)
+	}
+	if !s.stall(asked) {
+		return false
+	}
+	s.mu.Lock()
+	s.stalled = append(s.stalled, asked)
+	s.mu.Unlock()
+	<-r.Context().Done()
+
+	return true
+}
+
 func (s *appIncrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 	body := readGraphQLRequest(s.t, r)
 	if s.failBatches.Load() && !strings.Contains(body.Query, "pushedAt") {
 		http.Error(w, "down", http.StatusInternalServerError)
 
+		return
+	}
+	if s.stalls(r, body) {
 		return
 	}
 	s.mu.Lock()
@@ -129,8 +163,15 @@ func (s *appIncrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(body.Query, "pushedAt") {
 		s.probes++
 		s.probeQuery = body.Query
-	} else {
+	} else if len(names) > 0 {
 		s.batches = append(s.batches, names)
+		if s.refuse != nil {
+			if entry := s.refuse(names); entry != nil {
+				writeJSON(s.t, w, map[string]any{"data": nil, "errors": []map[string]any{entry}})
+
+				return
+			}
+		}
 	}
 	writeJSON(s.t, w, map[string]any{"data": data})
 }

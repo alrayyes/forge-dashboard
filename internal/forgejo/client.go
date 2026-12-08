@@ -29,6 +29,7 @@ import (
 	gitea "code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 )
 
@@ -165,7 +166,7 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 	// completely different Client's in-flight request against its own
 	// httptest server — confirmed live as a flaky
 	// "CloseIdleConnections called" failure in TestEnsureWebhook_*.
-	rawTransport := &http.Transport{}
+	rawTransport := forgereply.Transport(&http.Transport{})
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: rawTransport}
 	opts := []gitea.ClientOption{
 		gitea.SetHTTPClient(httpClient),
@@ -614,6 +615,9 @@ func (c *Client) RewriteWebhookSecret(ctx context.Context, owner, name, targetUR
 func (c *Client) forgejoError(ctx context.Context, method, path string, resp *gitea.Response, err error) error {
 	clientErr, statusCode := classifyForgejoError(method, path, resp, err)
 	c.recordRequest(ctx, method, path, statusCode, string(clientErr.Kind))
+	if resp != nil {
+		forgereply.Warn(ctx, dashboard.ForgeForgejo, method, path, resp.Response, err)
+	}
 
 	return clientErr
 }
@@ -924,13 +928,21 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 	closed := pr.State == gitea.StateClosed
 	unmergeable := !closed && !pr.HasMerged && !pr.Mergeable
 
-	return dashboard.PullRequestState{
+	st := dashboard.PullRequestState{
 		Merged:              pr.HasMerged,
 		Closed:              closed,
 		Draft:               !closed && pr.Draft,
 		ConflictUnconfirmed: unmergeable && !isEmpty(pr),
 		Blocked:             unmergeable && isEmpty(pr),
-	}, nil
+	}
+	if st.Merged {
+		st.MergedAt = pr.Merged
+		if pr.MergedBy != nil {
+			st.MergedBy = pr.MergedBy.UserName
+		}
+	}
+
+	return st, nil
 }
 
 // ClosePullRequest implements dashboard.PullRequestCloser: closes
@@ -2000,7 +2012,7 @@ func (c *Client) combinedStatusPage(ctx context.Context, owner, name, sha string
 		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 	var got gitea.CombinedStatus
-	if jsonErr := json.Unmarshal(body, &got); jsonErr != nil {
+	if jsonErr := decodeRaw(ctx, path, resp, body, &got); jsonErr != nil {
 		return nil, 0, fmt.Errorf("forgejo: unmarshal combined status response: %w", jsonErr)
 	}
 	total, _ := strconv.Atoi(resp.Header.Get("X-Total-Count"))
@@ -2649,11 +2661,24 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 
 	listed, total, err := decodeJobsPage(body)
 	if err != nil {
+		forgereply.Warn(ctx, dashboard.ForgeForgejo, http.MethodGet, path, resp.Response, err)
+
 		return nil, 0, err
 	}
 	c.jobTimes.noteListed(owner, name, listed)
 
 	return sdkJobs(listed), total, nil
+}
+
+// decodeRaw is json.Unmarshal of the body of a raw GET, warning about one it
+// can't read. The SDK's calls get the same from forgejoError.
+func decodeRaw(ctx context.Context, path string, resp *gitea.Response, body []byte, out any) error {
+	err := json.Unmarshal(body, out)
+	if err != nil {
+		forgereply.Warn(ctx, dashboard.ForgeForgejo, http.MethodGet, path, resp.Response, err)
+	}
+
+	return err //nolint:wrapcheck // each caller says what it was reading
 }
 
 // rawRequest is a plain authenticated request against this instance,
