@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     assertionCredentialToJSON,
     creationCredentialToJSON,
@@ -58,6 +58,17 @@
 
   let passkeysSupported = $state(true);
 
+  let statusLine = $state<HTMLElement>();
+  let loginButton = $state<HTMLButtonElement>();
+  let registerButton = $state<HTMLButtonElement>();
+
+  // The button that was pressed is disabled or gone by now, which would leave
+  // keyboard focus on the body. Waits for the card to redraw first.
+  async function focusAfterUpdate(target: () => HTMLElement | undefined) {
+    await tick();
+    target()?.focus();
+  }
+
   async function postJSON(url: string, body: unknown) {
     const res = await fetch(url, {
       method: "POST",
@@ -111,9 +122,11 @@
         mode = "register";
         status = failure.message;
         statusKind = "";
+        await focusAfterUpdate(() => registerButton);
       } else {
         status = failure.message;
         statusKind = "error";
+        await focusAfterUpdate(() => statusLine);
       }
     } finally {
       loginSubmitting = false;
@@ -152,6 +165,7 @@
     } catch (err) {
       status = registrationFailure(err);
       statusKind = "error";
+      await focusAfterUpdate(() => statusLine);
     } finally {
       registerSubmitting = false;
     }
@@ -161,12 +175,14 @@
     mode = "register";
     status = "";
     statusKind = "";
+    void focusAfterUpdate(() => registerButton);
   }
 
   function showLogin() {
     mode = "login";
     status = "";
     statusKind = "";
+    void focusAfterUpdate(() => loginButton);
   }
 
   if (typeof window !== "undefined" && !window.PublicKeyCredential) {
@@ -302,6 +318,7 @@
             type="submit"
             class="btn btn-primary"
             id="login-submit"
+            bind:this={loginButton}
             disabled={!passkeysSupported || loginSubmitting}
           >
             Sign in with a passkey
@@ -326,6 +343,7 @@
             type="submit"
             class="btn btn-primary"
             id="register-submit"
+            bind:this={registerButton}
             disabled={registerSubmitting}
           >
             Create passkey
@@ -345,6 +363,8 @@
     <p
       class={`status${statusKind ? ` ${statusKind}` : ""}`}
       id="status"
+      bind:this={statusLine}
+      tabindex="-1"
       role="status"
       aria-live="polite"
     >
