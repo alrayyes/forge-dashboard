@@ -232,6 +232,7 @@ pr-details-short-viewport.spec.ts,3.66,5,5,A,,0.0
 pr-details-task-lists.spec.ts,3.789,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.576,5,3,A,,1.8
 pr-dialog-actions.spec.ts,31.061,29,14,C,web/src/lib/footer-order.test.ts (proven),16.1
+pr-dialog-header-follows.spec.ts,,2,2,A,,0.0
 pr-filter-pill.spec.ts,13.116,12,7,A,,5.5
 pr-list-columns.spec.ts,20,14,9,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.1
 pr-repo-column-width.spec.ts,47.591,12,3,C,,35.7
