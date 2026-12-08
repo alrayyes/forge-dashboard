@@ -7,6 +7,7 @@ import type { Schema } from './data/api.js';
 import { repoKey } from './data/repo-ref.js';
 import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
+import { type PickChoice, pickSummary, repoName } from './label-filter';
 
 // One bar per CI status the API has: the Record makes a new one fail the type
 // check, so the bars keep adding up to the total (#6199).
@@ -102,4 +103,33 @@ export function filteredOutNote(
   return kinds.length
     ? `Your filters match no open ${kinds.join(' or ')}.`
     : '';
+}
+
+// The one line beside the phone's Filters button: what is scoping the charts
+// while the controls are out of sight. Picks arrive as they are saved,
+// lowercase and with the forge, so each is read from what its control offers.
+export function filterSummary(
+  picked: {
+    forge: string;
+    repo: string[];
+    author: string[];
+    label: string[];
+    title: string;
+  },
+  offered: Partial<Record<'repo' | 'author' | 'label', PickChoice[]>> = {},
+): string {
+  const parts: string[] = picked.forge ? [`Forge ${picked.forge}`] : [];
+  for (const [noun, key, unoffered] of [
+    ['Repo', 'repo', repoName],
+    ['Author', 'author', repoName],
+    ['Label', 'label', (value: string) => value],
+  ] as const) {
+    const values = picked[key];
+    if (values.length === 0) continue;
+    const words = { all: '', many: `${key}s` };
+    const text = pickSummary(values, offered[key] ?? [], words, unoffered);
+    parts.push(values.length === 1 ? `${noun} ${text}` : text);
+  }
+  if (picked.title) parts.push(`Title "${picked.title}"`);
+  return parts.join(', ') || 'No filters';
 }
