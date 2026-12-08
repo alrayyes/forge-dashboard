@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.32.1](https://github.com/alrayyes/forge-dashboard/compare/v14.32.0...v14.32.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **api:** update the board when an issue is closed, reopened or commented on ([#6453](https://github.com/alrayyes/forge-dashboard/issues/6453)) ([f5e891a](https://github.com/alrayyes/forge-dashboard/commit/f5e891a891578e75dd6ae181aa7a72e0eded0ade)), closes [#6442](https://github.com/alrayyes/forge-dashboard/issues/6442)
+
 ## [14.32.0](https://github.com/alrayyes/forge-dashboard/compare/v14.31.0...v14.32.0) (2026-12-08)
 
 

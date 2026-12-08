@@ -151,6 +151,14 @@ again. The row's CI pill takes the same cue as a pull request's, and loses it
 when a later message leaves the flag out. A row with no pipeline has no pill and
 shows nothing.
 
+A rerun or cancel done through the app needs no delivery and no comparisons.
+A rerun sets the flag on its pull request and reads it again. A cancel names a
+run, not a row, so it does that for every pull request of the repository that
+shows checks running or waiting, and reads the default branch when that does;
+with none of either, it reads the repository. A reopen reads the repository,
+which lists the pull request again. These reads are paced and held for the rate
+limit like a delivery's, and a refused action reads nothing.
+
 The comparison counts are saved in the database, so a restart keeps them, and so
 does a settings save that leaves the connection as it was. They belong to the
 connection: another token or app starts from zero, and disconnecting the forge

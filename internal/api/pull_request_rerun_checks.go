@@ -12,7 +12,8 @@ import (
 
 // handlePullRequestRerunChecks asks the forge to rerun the failed jobs of the
 // named pull request's checks (#698) — dashboard.ChecksRerunner's own
-// RerunFailedChecks decides how. It answers once the forge has queued them.
+// RerunFailedChecks decides how. It answers once the forge has queued them,
+// with the pull request marked and due to be read again.
 func handlePullRequestRerunChecks(deps Deps) http.HandlerFunc {
 	return handleGuardedAction(deps, guardedAction[dashboard.ChecksRerunner]{
 		allowed:     dashboard.ActionRerunChecks,
@@ -22,6 +23,7 @@ func handlePullRequestRerunChecks(deps Deps) http.HandlerFunc {
 		call: func(ctx context.Context, rerunner dashboard.ChecksRerunner, owner, name string, number int) error {
 			return rerunner.RerunFailedChecks(ctx, owner, name, number)
 		},
+		done: rereadPullRequest,
 	})
 }
 
