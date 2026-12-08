@@ -183,6 +183,11 @@ What stops at `exceeded` depends on the budget, as the next paragraph says.
 
 Once the reset time has passed a spent budget stops counting as exceeded, even
 before the next refresh confirms it.
+A `low` row goes away at its reset time too.
+
+GitHub can refuse a read while a budget is low but not at zero. The banner then
+says the rate limit is reached and when it resets, not that the forge is
+unreachable, and no `low` banner repeats it.
 
 When both the REST and the GraphQL budget are spent, the forge goes read-only.
 When only REST is spent, Merge, Update branch, the bot rebases, and Close are
