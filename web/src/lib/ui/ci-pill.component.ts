@@ -940,8 +940,8 @@ test('a pill inside a linked pull request does not widen', () => {
     0,
   );
 
-  // The glyph and the word, one 6px gap and 4px of padding each side.
-  expect(track.clientWidth).toBeCloseTo(content + 14, -0.5);
+  // The glyph and the word, one 6px gap and 5px and 7px of padding.
+  expect(track.clientWidth).toBeCloseTo(content + 18, -0.5);
 });
 
 // Forced colours draws a Canvas plate behind text, which would hide the
