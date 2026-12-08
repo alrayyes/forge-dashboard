@@ -2,7 +2,40 @@
 // bucket each falls in, and how repos rank. Pure, so it is tested without a
 // browser (insights.test.ts); the page only draws the answers.
 // https://github.com/alrayyes/forge-dashboard/issues/1383
+
+import type { Schema } from './data/api.js';
+import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
+
+// One bar per CI status the API has: the Record makes a new one fail the type
+// check, so the bars keep adding up to the total (#6199).
+const CI_BARS: Record<
+  Schema<'CIStatus'>,
+  { label: string; className: string }
+> = {
+  success: { label: 'Passing', className: 'ci-good' },
+  failure: { label: 'Failing', className: 'ci-critical' },
+  pending: { label: 'Running', className: 'ci-warning' },
+  cancelled: { label: 'Cancelled', className: 'ci-neutral' },
+  none: { label: 'No checks', className: 'ci-neutral' },
+};
+
+export const CI_STATES = (Object.keys(CI_BARS) as Schema<'CIStatus'>[]).map(
+  (key) => ({ key, ...CI_BARS[key] }),
+);
+
+export function countByCi(items: FilterableItem[]) {
+  const counts = Object.fromEntries(CI_STATES.map((s) => [s.key, 0])) as Record<
+    Schema<'CIStatus'>,
+    number
+  >;
+  for (const item of items) {
+    const bucket = ciBucket(item);
+    if (bucket && Object.hasOwn(counts, bucket))
+      counts[bucket as Schema<'CIStatus'>]++;
+  }
+  return counts;
+}
 
 export const REPO_RANK_CAP = 10;
 
