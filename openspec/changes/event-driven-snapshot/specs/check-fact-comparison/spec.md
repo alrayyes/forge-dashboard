@@ -118,7 +118,8 @@ row SHALL say it is being rechecked, and the checks, CI state and merge state it
 shows SHALL stay as read and SHALL NOT be guessed from the fact. The pull
 request SHALL be fetched, by itself and not with its repository. A main branch
 row whose tip the fact names SHALL say the same, keep its status and counts as
-read, and have its branch fetched. Only a read of that row ends its mark. The mark SHALL
+read, and have its branch fetched. Only a read of that row ends its mark. A pass that skipped the
+repository did not read its rows and SHALL NOT end a mark. The mark SHALL
 end when a read that began after the fact arrived replaces the row, and after
 five minutes after the first fact at the latest, however many further facts
 arrive. A further fact SHALL renew which read answers it. An older read landing later SHALL NOT end it. An

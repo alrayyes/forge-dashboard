@@ -6,20 +6,21 @@ import (
 )
 
 // A check fact the record proves reliable makes the pull requests and main
-// branches of its commit doubtful and has them fetched. It does not set what a row shows: a row holds
-// counts of checks, not the checks, so a fact can't say what the counts are now.
+// branches of its commit doubtful and has them fetched. It does not set what a
+// row shows: a row holds counts of checks, not the checks, so a fact can't say
+// what the counts are now.
 
-// recheckLife is how long a pull request says it is being rechecked at most, if
-// no read comes to replace it.
+// recheckLife is how long a pull request or main branch says it is being
+// rechecked at most, if no read comes to replace it.
 const recheckLife = 5 * time.Minute
 
 // mainBranchNumber stands in for a pull request number where a recheck is of a
 // repository's main branch: no pull request is numbered 0.
 const mainBranchNumber = 0
 
-// recheck is a pull request or main branch made doubtful at the time at, by the latest fact
-// that arrived after the fetch numbered seq began. A further fact renews seq
-// and not at, so recheckLife is counted from the first.
+// recheck is a pull request or main branch made doubtful at the time at, by the
+// latest fact that arrived after the fetch numbered seq began. A further fact
+// renews seq and not at, so recheckLife is counted from the first.
 type recheck struct {
 	forge  Forge
 	repo   string
@@ -28,8 +29,8 @@ type recheck struct {
 	at     time.Time
 }
 
-// markRechecking notes each pull request and main branch among reached as doubtful, and says
-// whether any was newly so.
+// markRechecking notes each pull request and main branch among reached as
+// doubtful, and says whether any was newly so.
 func (b *board) markRechecking(c factArrived, reached []Item, at time.Time) bool {
 	var marked bool
 	for _, item := range reached {
@@ -128,12 +129,13 @@ func (b *board) flagMainBranches() {
 // branch it is a read of the row, or a full read that got it.
 func (b *board) rereadSince(key string, r recheck) bool {
 	repo := repoKey{r.forge, r.repo}
+	full := b.fullSeq[r.forge] > r.seq && !b.skipped[repo]
 	if r.number == mainBranchNumber {
-		return b.branchSeq[repo] > r.seq || b.fullSeq[r.forge] > r.seq && !b.unread[repo].branch.failed
+		return b.branchSeq[repo] > r.seq || full && !b.unread[repo].branch.failed
 	}
 	_, unread := b.unread[repo]
 
-	return b.polled[key].seq > r.seq || b.scopedSeq[repo] > r.seq || b.fullSeq[r.forge] > r.seq && !unread
+	return b.polled[key].seq > r.seq || b.scopedSeq[repo] > r.seq || full && !unread
 }
 
 // headsOf is the pull requests whose head is the branch f pushed to, in the
