@@ -99,8 +99,13 @@ const drawRepo = (
 
 const drawRelease = (
   el: HTMLElement,
-  shown: ComponentProps<typeof ReleaseDetails>['item'],
-) => part(mount(ReleaseDetails, { target: el, props: { item: shown } }));
+  shown: { title: string; behind?: boolean },
+  update: ComponentProps<typeof ReleaseDetails>['update'] = {
+    kind: 'open',
+    press: () => {},
+  },
+) =>
+  part(mount(ReleaseDetails, { target: el, props: { item: shown, update } }));
 
 const drawPills = <T>(
   el: HTMLElement,
@@ -330,7 +335,6 @@ const pr = {
   number: 7,
   title: 'chore(main): release 0.74.2',
   behind: true,
-  allowedActions: [{ action: 'update_branch' as const }],
   labels: [
     { name: 'Bug', color: 'd73a4a' },
     { name: 'docs', color: '' },
@@ -452,13 +456,10 @@ test('draws the release version and the behind note after what is there', () => 
 });
 
 test('a behind release with no usable Update branch promises none (#6194)', () => {
-  const conflicting = {
-    action: 'update_branch' as const,
-    blocked: { code: 'conflict', message: 'Conflicts need fixing by hand' },
-  };
-  for (const allowedActions of [[conflicting], [], undefined]) {
+  const described = { kind: 'described' as const, describedBy: 'why' };
+  for (const update of [described, null]) {
     const el = host();
-    drawRelease(el, { title: pr.title, behind: true, allowedActions });
+    drawRelease(el, { title: pr.title, behind: true }, update);
 
     expect(el.querySelector('p.release-behind-note')).toBeNull();
   }

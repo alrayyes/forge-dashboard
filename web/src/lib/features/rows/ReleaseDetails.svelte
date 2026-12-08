@@ -2,26 +2,21 @@
 @component
 The end of a Title cell on the Releases page (#1107): the version being
 released, and why a behind release needs Update branch from a person. That
-note is only there while the server offers the button.
+note is only there while its row draws a button that can be pressed.
 -->
 <script lang="ts">
-  import { type AllowedAction, findAction } from "#lib/allowed-actions.js";
   import { releaseVersion } from "#lib/ui/release-version.js";
+  import type { UpdateBranchOffer } from "./UpdateBranchButton.svelte";
 
   interface Props {
-    item: {
-      title: string;
-      behind?: boolean;
-      allowedActions?: AllowedAction[];
-    };
+    item: { title: string; behind?: boolean };
+    /** The Update branch the row draws; null where it draws none. */
+    update: UpdateBranchOffer | null;
   }
 
-  let { item }: Props = $props();
+  let { item, update }: Props = $props();
 
   const version = $derived(releaseVersion(item.title));
-  // Absent or blocked (a conflict), there is nothing to press (#6194).
-  const update = $derived(findAction(item, "update_branch"));
-  const canUpdate = $derived(!!update && !update.blocked);
   // Said here, not in the markup, where a formatter would wrap it into the
   // page's text.
   const behindNote =
@@ -30,7 +25,9 @@ note is only there while the server offers the button.
 
 {#if version}<span class="release-version mono">
     v{version}
-  </span>{/if}{#if item.behind && canUpdate}<p class="release-behind-note">
+  </span>{/if}{#if item.behind && update?.kind === "open"}<p
+    class="release-behind-note"
+  >
     {behindNote}
   </p>{/if}
 

@@ -510,9 +510,10 @@ released next to the title. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
 branch gets Update branch and a line saying release-please won't update it until
 a releasable change lands, and its row shows the Update branch button, which
-takes the Out of date badge's place. A release that also conflicts, or is
-offered no Update branch for another reason, gets no such line. With no release
-pull requests open the page says nothing is waiting to ship.
+takes the Out of date badge's place. The line is there only while the row's Update
+branch can be pressed: a release that conflicts, one whose button is locked, and
+one on a read-only forge get none. With no release pull requests open the page
+says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**
