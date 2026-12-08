@@ -30,7 +30,7 @@ func newStampingSource(now time.Time) *stampingSource {
 	return &stampingSource{
 		readAt: now,
 		pr:     dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "o/a", Number: 1, CI: dashboard.CISuccess, UpdatedAt: long},
-		branch: dashboard.MainBranch{Forge: dashboard.ForgeGitHub, FullName: "o/a", Status: dashboard.MainBranchPassed},
+		branch: dashboard.MainBranch{Forge: dashboard.ForgeGitHub, FullName: "o/a", Status: dashboard.MainBranchPassed, FinishedAt: &long},
 	}
 }
 
@@ -128,6 +128,11 @@ func TestAggregator_AfterARestart_SavedRowsThatCannotBeTrustedAreReadAgain(t *te
 		"new with no checks yet":  {change: func(s *stampingSource) { s.pr.CI, s.pr.UpdatedAt = dashboard.CINone, recent }},
 		"main branch running":     {change: func(s *stampingSource) { s.branch.Status = dashboard.MainBranchRunning }},
 		"main branch failed":      {change: func(s *stampingSource) { s.branch.Status = dashboard.MainBranchFailed }},
+		// A row can read passed while a run has yet to report a check.
+		"passed with a run unfinished": {change: func(s *stampingSource) { s.branch.FinishedAt = nil }},
+		"passed with a check running":  {change: func(s *stampingSource) { s.branch.Checks.Running = 1 }},
+		"passed with a check waiting":  {change: func(s *stampingSource) { s.branch.Checks.Waiting = 1 }},
+		"passed with a run held":       {change: func(s *stampingSource) { s.branch.Checks.Held = 1 }},
 		"main branch new commit": {change: func(s *stampingSource) {
 			s.branch.Status = dashboard.MainBranchNone
 			s.branch.Commit = &dashboard.MainBranchCommit{CommittedAt: &recent}

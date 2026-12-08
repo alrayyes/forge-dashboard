@@ -859,11 +859,16 @@ A saved answer is used only when all of this holds. Otherwise the repo is read.
 - The repo's webhook is still confirmed, as for any skipped repo.
 - Its saved CI has nothing left to finish. Every pull request passed or has no
   checks, none has checks still to come or waits for approval, and the main
-  branch passed or has none. Anything running, failed, cancelled or unknown is
+  branch passed, with nothing left running, waiting or held, or has none.
+  Anything running, failed, cancelled or unknown is
   read again, since a check that finished or was rerun while the server was
   down moves nothing the probe reads. "No checks" on a change made in the ten
   minutes before the read doesn't count as settled.
 - The earlier run read the repo whole. A failed or partial read saves no answer.
+
+One known gap: a main branch that reads "none" can have a run still queued, with
+no check to show for it. That repo can be skipped, and the run shows at the next
+full pass.
 
 What this can miss: a rerun or a scheduled run on a commit that had passed, a
 new advisory or a release, if it happened while the server was down. Those show

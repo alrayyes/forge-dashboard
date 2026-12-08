@@ -106,7 +106,9 @@ func pullSettled(pr PullRequest, settledBefore time.Time) bool {
 func mainBranchSettled(b MainBranch, settledBefore time.Time) bool {
 	switch b.Status {
 	case MainBranchPassed:
-		return true
+		// A row can read passed with a run still queued or running, which
+		// shows as no finish time or in the counts.
+		return b.FinishedAt != nil && b.Checks.Running+b.Checks.Waiting+b.Checks.Held == 0
 	case MainBranchNone:
 		return b.Commit == nil || b.Commit.CommittedAt == nil || b.Commit.CommittedAt.Before(settledBefore)
 	default:

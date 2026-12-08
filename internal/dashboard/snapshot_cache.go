@@ -120,8 +120,10 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 // stored is written, and a repo no longer tracked is removed. A forge that
 // failed keeps its earlier rows.
 //
-// A repo that did not change keeps the fetch time it was stored with, so its
-// rows never look newer than they are. The forge's own time of its last full
+// A repo that was not written keeps the fetch time it was stored with, so its
+// rows never look newer than they are. A repo with a stamp is written again
+// when it is read again, even with the same rows, since the stamp carries the
+// time of that read; one skipped as unchanged keeps its stamp and is not. The forge's own time of its last full
 // read is stored on every pass that made one, so after a restart the forge's
 // age is that, not the age of the last change. A pass that held the old rows, or
 // could not read every repo, leaves the stored time as it was.
