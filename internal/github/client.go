@@ -1601,6 +1601,9 @@ type apiError struct {
 	fault dashboard.Fault
 	// unreadable marks a success reply that could not be read.
 	unreadable bool
+	// tooHeavy marks a query GitHub refused for what it would cost to run, so
+	// a smaller one may pass where this one never will.
+	tooHeavy bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -2334,6 +2337,8 @@ type graphqlRepo struct {
 	} `json:"issues"`
 	// DefaultBranchRef is null for a repo with no commit yet (#1224).
 	DefaultBranchRef *graphqlBranchRef `json:"defaultBranchRef"`
+	// refused is why this repo's own query was refused, when it was.
+	refused error
 }
 
 // hasWriteAccess mirrors the REST client's old permissions.push filter —
@@ -2862,25 +2867,92 @@ func (c *Client) fetchRepoBatchesUntagged(ctx context.Context, candidates []*ghs
 	var rateLimit *dashboard.RateLimit
 	for start := 0; start < len(candidates); start += appRepoBatchSize {
 		batch := candidates[start:min(start+appRepoBatchSize, len(candidates))]
-		query, vars := buildAppRepoQuery(batch)
-		vars["since"] = sinceVariable(since)
-
-		var raw json.RawMessage
-		if err := c.graphqlDo(ctx, query, vars, &raw); err != nil {
-			return nil, rateLimit, err
-		}
-		batchRepos, batchRate, err := decodeAppRepoBatch(raw, batch)
+		batchRepos, batchRate, err := c.readRepoBatch(ctx, batch, since)
+		rateLimit = cmp.Or(batchRate, rateLimit)
 		if err != nil {
 			return nil, rateLimit, err
-		}
-		if batchRate != nil {
-			rateLimit = batchRate
-			slog.Info("github graphql rate limit", "cost", batchRate.Cost, "remaining", batchRate.Remaining, "limit", batchRate.Limit)
 		}
 		repos = append(repos, batchRepos...)
 	}
 
 	return repos, rateLimit, nil
+}
+
+// readRepoBatch reads one batch. One GitHub refuses as too heavy is read again
+// as two halves, down to a single repo; a repo refused even then comes back
+// marked, with nothing but its identity (#6364). A refused reply can carry
+// partial data, which is not used.
+func (c *Client) readRepoBatch(ctx context.Context, batch []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
+	query, vars := buildAppRepoQuery(batch)
+	vars["since"] = sinceVariable(since)
+
+	var raw json.RawMessage
+	err := c.graphqlDo(ctx, query, vars, &raw)
+	if apiErr, ok := errors.AsType[*apiError](err); ok && apiErr.tooHeavy {
+		if len(batch) == 1 {
+			slog.Warn("github refused one repository's query as too heavy", "repo", batch[0].GetOwner().GetLogin()+"/"+batch[0].GetName(), "error", err)
+
+			return []graphqlRepo{refusedRepo(batch[0], err)}, nil, nil
+		}
+		slog.Warn("github refused a repository batch as too heavy, reading it in halves", "repositories", len(batch))
+
+		return c.readRepoHalves(ctx, batch, since)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	repos, rateLimit, err := decodeAppRepoBatch(raw, batch)
+	if err != nil {
+		return nil, rateLimit, err
+	}
+	if rateLimit != nil {
+		slog.Info("github graphql rate limit", "cost", rateLimit.Cost, "remaining", rateLimit.Remaining, "limit", rateLimit.Limit)
+	}
+
+	return repos, rateLimit, nil
+}
+
+func (c *Client) readRepoHalves(ctx context.Context, batch []*ghsdk.Repository, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
+	middle := len(batch) / 2
+	first, firstRate, err := c.readRepoBatch(ctx, batch[:middle], since)
+	if err != nil {
+		return nil, firstRate, err
+	}
+	second, secondRate, err := c.readRepoBatch(ctx, batch[middle:], since)
+	if err != nil {
+		return nil, cmp.Or(secondRate, firstRate), err
+	}
+
+	return append(first, second...), cmp.Or(secondRate, firstRate), nil
+}
+
+// refusedRepo stands for a repo whose own query GitHub refused: it stays
+// tracked, and its rows are the ones from the last read of it.
+func refusedRepo(r *ghsdk.Repository, err error) graphqlRepo {
+	repo := graphqlRepo{Name: r.GetName(), URL: r.GetHTMLURL(), Visibility: r.GetVisibility(), ViewerPermission: "WRITE", refused: err}
+	repo.Owner.Login = r.GetOwner().GetLogin()
+
+	return repo
+}
+
+// withoutRefused splits the repos that were read from those refused, and
+// returns the first refusal.
+func withoutRefused(repos []graphqlRepo) (read []graphqlRepo, refused []string, refusal error) {
+	read = make([]graphqlRepo, 0, len(repos))
+	for _, r := range repos {
+		if r.refused == nil {
+			read = append(read, r)
+
+			continue
+		}
+		refused = append(refused, r.Owner.Login+"/"+r.Name)
+		if refusal == nil {
+			refusal = r.refused
+		}
+	}
+
+	return read, refused, refusal
 }
 
 type graphqlRequestBody struct {
@@ -2962,7 +3034,19 @@ func (c *Client) graphqlQueryError(ctx context.Context, resp *http.Response, ent
 	// only the request id.
 	_, requestID := forgeFailure(resp)
 
-	return &apiError{msg: "github: graphql: " + msg, rateLimit: rl, kind: kind, requestID: requestID}
+	tooHeavy := kind != dashboard.ForgeErrorRateLimited && exceedsResourceLimits(entry)
+
+	return &apiError{msg: "github: graphql: " + msg, rateLimit: rl, kind: kind, requestID: requestID, tooHeavy: tooHeavy}
+}
+
+// exceedsResourceLimits reports whether entry is GitHub's per-query resource
+// limit, which is not the rate-limit budget. GitHub documents the limit but
+// neither a type nor a message for it
+// (https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api),
+// so both the observed message and the type others report are matched.
+func exceedsResourceLimits(entry graphqlErrorEntry) bool {
+	return cmp.Or(entry.Type, entry.Extensions.Type) == "RESOURCE_LIMITS_EXCEEDED" ||
+		strings.Contains(entry.Message, "Resource limits for this query exceeded")
 }
 
 // graphqlDo posts one GraphQL request and decodes its data into out.
@@ -3477,18 +3561,11 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	if err != nil {
 		return c.unreachableResult(err).FailedBy(requestOf(err), asClientError(err))
 	}
-	// A successful poll that discovers zero repos is exactly how #625
-	// shipped invisible: HTTP 200, no GraphQL errors, Reachable: true,
-	// and nothing in the logs at any LOG_LEVEL hinting the credential
-	// isn't actually seeing anything. Surfaced at Warn (visible at the
-	// default Info level, not only under debug) so an operator sees a
-	// working-but-empty poll without having to change LOG_LEVEL.
-	listed := repos
-	if plan != nil {
-		listed = plan.listed
-	}
-	if len(listed) == 0 {
-		slog.Warn("github fetch returned no repositories", "forge", dashboard.ForgeGitHub, "appAuthenticated", c.appAuthenticated)
+	listed := c.listedRepos(repos, plan)
+	read, refused, refusal := withoutRefused(trackedRepos(repos))
+	// With nothing read and nothing skipped there is no refresh to report.
+	if len(read) == 0 && refusal != nil && (plan == nil || len(plan.skipped) == 0) {
+		return c.unreachableResult(refusal).FailedBy(dashboard.FailedRequestQuerying, asClientError(refusal))
 	}
 
 	c.pruneHookChecks(ctx, listed)
@@ -3496,7 +3573,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// pull requests and issues this refresh read (all of them unless the plan
 	// skipped some).
 	tracked := trackedRepos(repos)
-	fetched := tracked
+	fetched := read
 	if plan != nil {
 		tracked = plan.trackedRepos()
 	}
@@ -3526,7 +3603,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		result.Unchanged = plan.skipped
 		result.FailedRepos = plan.missingFrom(fetched)
 	}
-	result.FailedRepos = withFailedPullRequests(result.FailedRepos, incompletePulls)
+	result.FailedRepos = withFailedPullRequests(result.FailedRepos, append(incompletePulls, refused...))
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
@@ -3537,6 +3614,26 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
 
 	return result
+}
+
+// listedRepos is every repo this poll listed, warning when there is none.
+//
+// A successful poll that discovers zero repos is exactly how #625
+// shipped invisible: HTTP 200, no GraphQL errors, Reachable: true,
+// and nothing in the logs at any LOG_LEVEL hinting the credential
+// isn't actually seeing anything. Surfaced at Warn (visible at the
+// default Info level, not only under debug) so an operator sees a
+// working-but-empty poll without having to change LOG_LEVEL.
+func (c *Client) listedRepos(repos []graphqlRepo, plan *refreshPlan) []graphqlRepo {
+	listed := repos
+	if plan != nil {
+		listed = plan.listed
+	}
+	if len(listed) == 0 {
+		slog.Warn("github fetch returned no repositories", "forge", dashboard.ForgeGitHub, "appAuthenticated", c.appAuthenticated)
+	}
+
+	return listed
 }
 
 // completePullRequests gives each repo whose open pull requests are more than
@@ -3588,7 +3685,7 @@ func (c *Client) completePullRequests(ctx context.Context, fetched []graphqlRepo
 }
 
 // withFailedPullRequests adds the repos whose pull requests could not be read
-// in full to failed, unless one is named there already. The whole repo is
+// in full, or at all, to failed, unless one is named there already. The whole repo is
 // left out of the poll, so all three of its parts are flagged.
 func withFailedPullRequests(failed []dashboard.FailedRepo, names []string) []dashboard.FailedRepo {
 	for _, name := range names {

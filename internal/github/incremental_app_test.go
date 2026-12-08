@@ -37,6 +37,9 @@ type appIncrementalServer struct {
 	// per-repo batch answer 500.
 	failListing atomic.Bool
 	failBatches atomic.Bool
+	// refuse, when set, answers a per-repo batch with this error entry
+	// instead of data when it returns one.
+	refuse func(names []string) map[string]any
 }
 
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
@@ -131,6 +134,13 @@ func (s *appIncrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 		s.probeQuery = body.Query
 	} else {
 		s.batches = append(s.batches, names)
+		if s.refuse != nil {
+			if entry := s.refuse(names); entry != nil {
+				writeJSON(s.t, w, map[string]any{"data": nil, "errors": []map[string]any{entry}})
+
+				return
+			}
+		}
 	}
 	writeJSON(s.t, w, map[string]any{"data": data})
 }
