@@ -8,6 +8,7 @@ import {
   type PullRequestFold,
   parseRunAwaitingApproval,
 } from './pr-fold';
+import { ciPillModel } from './ui/ci-pill-model';
 
 function jobs(...states: string[]): Check[] {
   return states.map((state, i) => ({
@@ -446,6 +447,40 @@ describe('foldPullRequest reportsQueued', () => {
         const fold = foldPullRequest('unknown', [...jobs(beside), check]);
 
         expect(fold?.reportsQueued === true).toBe(want);
+      });
+    }
+  }
+});
+
+// The popover calls only a really queued job queued (#6293).
+describe('the popover of a pill with an unreported check', () => {
+  const kinds: [string, Check][] = [
+    [
+      'marked as not reported',
+      { name: 'ci', url: '', status: 'queued', notReported: true },
+    ],
+    ['listed with nothing to open', { name: 'ci', url: '', status: 'queued' }],
+  ];
+  for (const [name, check] of kinds) {
+    for (const [cls, beside, first] of [
+      ['pending', ['queued'], []],
+      ['failure', ['failure', 'queued'], ['1 check failed']],
+    ] as const) {
+      test(`counts it apart on a ${cls} pill, ${name}`, () => {
+        const fold = foldPullRequest('unknown', [...jobs(...beside), check]);
+        const { tip } = ciPillModel({
+          cls,
+          glyph: 'running',
+          word: 'Running',
+          counts: fold?.counts,
+          reportsQueued: fold?.reportsQueued,
+        });
+
+        expect(tip?.rows.map((row) => row.text)).toEqual([
+          ...first,
+          '1 check queued',
+          '1 check not reported',
+        ]);
       });
     }
   }

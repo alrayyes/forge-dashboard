@@ -182,11 +182,15 @@ export function foldBranch(checks: readonly Check[]): BranchFold {
     }
   }
 
+  const reportsQueued = knownQueued(checks) || undefined;
+  const unreported = checks.filter(isUnreported).length;
+
   return {
     status: statusOf(counts, checks.length),
-    counts,
+    counts:
+      reportsQueued && unreported > 0 ? { ...counts, unreported } : counts,
     failing,
-    reportsQueued: knownQueued(checks) || undefined,
+    reportsQueued,
   };
 }
 
