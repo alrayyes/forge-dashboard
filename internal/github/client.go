@@ -4716,7 +4716,10 @@ func repliedInFull(resp *ghsdk.Response, err error) bool {
 		return false
 	}
 
-	return dashboard.FaultOf(err) == "" && !errors.Is(err, context.Canceled)
+	// FaultOf reads an unexpected EOF as a reset, which a whole reply with
+	// truncated JSON is not.
+	return forgereply.Truncated(resp.Response, err) ||
+		dashboard.FaultOf(err) == "" && !errors.Is(err, context.Canceled)
 }
 
 // unreadableReply is the error of a reply that arrived but could not be read,

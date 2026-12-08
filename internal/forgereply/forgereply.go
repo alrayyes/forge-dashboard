@@ -55,6 +55,7 @@ type tallyKey struct{}
 
 type tally struct {
 	n      int64
+	ended  bool
 	cutOff bool
 	warned atomic.Bool
 }
@@ -69,7 +70,10 @@ type countingBody struct {
 func (b *countingBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	b.tally.n += int64(n)
-	if err != nil && !errors.Is(err, io.EOF) {
+	switch {
+	case errors.Is(err, io.EOF):
+		b.tally.ended = true
+	case err != nil:
 		b.tally.cutOff = true
 	}
 
@@ -86,12 +90,28 @@ func (b *countingBody) Close() error {
 	return b.ReadCloser.Close() //nolint:wrapcheck // the body's own error
 }
 
+// Truncated reports a decoder running out of a reply that had arrived whole:
+// the JSON stops short, not the connection. A decoder gives
+// io.ErrUnexpectedEOF for both, so only the body's own ending tells them apart.
+// A reply that only the connection closing ends can't be told, and is not one.
+func Truncated(resp *http.Response, err error) bool {
+	if !errors.Is(err, io.ErrUnexpectedEOF) || resp == nil || resp.Request == nil {
+		return false
+	}
+	if resp.ProtoMajor == 1 && resp.ContentLength < 0 && len(resp.TransferEncoding) == 0 && !resp.Uncompressed {
+		return false
+	}
+	count, ok := resp.Request.Context().Value(tallyKey{}).(*tally)
+
+	return ok && count.ended && !count.cutOff
+}
+
 // Warn logs one warning, once for a reply, if err says resp, a successful reply read to its end,
 // could not be decoded. It does nothing for any other error, so a caller can
 // hand it every failure. The error itself is left out, since a decoder quotes
 // the body, and so is path's query string.
 func Warn(ctx context.Context, forge dashboard.Forge, method, path string, resp *http.Response, err error) {
-	if resp == nil || resp.StatusCode/100 != 2 || !dashboard.Undecodable(err) {
+	if resp == nil || resp.StatusCode/100 != 2 || (!dashboard.Undecodable(err) && !Truncated(resp, err)) {
 		return
 	}
 	length := resp.ContentLength
