@@ -515,9 +515,9 @@ for (const b of bots) {
   });
 }
 
-// #787: a queued action on one row holds the whole board (#212), so a row
-// whose rebase just landed kept its old "Out of date" data while the same
-// snapshot had already moved it to "Rebasing…".
+// #787: a held board must not leave a row on old data. Here a row
+// whose rebase just landed drops "Out of date" in the same snapshot that
+// moves it to "Rebasing…".
 test.describe('bot rebase pickup with another row still queued', () => {
   test('the row that was picked up drops Out of date while the other stays put', async ({
     page,

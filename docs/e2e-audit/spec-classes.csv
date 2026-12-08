@@ -359,7 +359,7 @@ unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6
 update-all.spec.ts,12.985,23,8,C,web/src/lib/update-all.test.ts,8.5
 update-branch-on-row.spec.ts,9.156,13,5,C,,5.6
-update-branch-request.spec.ts,3.947,8,0,C,,3.9
+update-branch-request.spec.ts,3.947,10,1,C,,3.6
 upstream-error-banner.spec.ts,2.288,2,1,A,,1.1
 wait-chip-desktop.spec.ts,27.536,10,7,A,web/src/lib/wait-chip.test.ts,8.3
 wait-chip.spec.ts,22.093,19,6,C,web/src/lib/wait-chip.test.ts,15.1
