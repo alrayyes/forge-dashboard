@@ -1420,11 +1420,7 @@
         chip.detail = blockedReason;
       // The pressed toggle says it, and its tooltip carries the words (#5886).
       // A row with no toggle to say it keeps the chip.
-      if (
-        !isSettled(pr) &&
-        findAction(pr, "cancel_auto_merge") &&
-        !armedChipOnRow(chip)
-      )
+      if (!isSettled(pr) && cancelOpen(pr) && !armedChipOnRow(chip))
         return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
@@ -4610,11 +4606,10 @@
     }
 
     // ---- pull request close action ----
-    // For a pull request that turns out not to need merging at all — a
-    // duplicate, or one whose content already landed another way
-    // (confirmed live) — Close is the action that actually applies, not
-    // Merge. Own state map, parallel to mergeState, the same shape updateBranchState uses for its own
-    // independent action.
+    // For a pull request that needn't merge at all (a duplicate, or content
+    // that landed another way, confirmed live), Close is the action that
+    // applies, not Merge. Own state map beside mergeState, the same shape
+    // updateBranchState uses for its own independent action.
     const closeState: Record<string, ActionState> = {};
 
     // ---- the armed confirm step (#764) ----

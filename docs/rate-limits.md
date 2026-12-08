@@ -188,7 +188,8 @@ A spent budget locks only the actions it blocks. When both the REST and the
 GraphQL budget are spent, the forge goes read-only. When only REST is spent,
 Merge, Update branch, Close, the bot rebases, and the pipeline actions are
 unavailable, and Enable auto-merge still works. When only GraphQL is spent, only
-Enable auto-merge and Cancel auto-merge are unavailable. A forge that holds no
+Enable auto-merge and Cancel auto-merge are unavailable, and an armed row shows
+an auto-merge chip in place of the toggle. A forge that holds no
 auto-merge of its own, such as Forgejo, spends REST for every action.
 
 The same holds when a refresh is refused for the rate limit. The rows stay

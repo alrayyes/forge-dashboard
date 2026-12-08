@@ -509,7 +509,13 @@ for (const [name, graphql, count] of [
       [
         makePR({
           ci: 'pending',
+          behind: false,
           autoMergeEnabled: true,
+          autoMerge: {
+            state: 'waiting',
+            code: 'checks_pending',
+            message: 'Auto-merge is waiting for checks to finish.',
+          },
           allowedActions: [{ action: 'cancel_auto_merge' }],
         }),
       ],
@@ -520,6 +526,11 @@ for (const [name, graphql, count] of [
     const cancel = { name: /auto-merge/i };
     await expect(row).toBeVisible();
     await expect(row.getByRole('button', cancel)).toHaveCount(count);
+    // With no toggle to say it, the chip does, once.
+    if (count === 0)
+      await expect(
+        row.locator('.wait-chip', { hasText: /auto-merge/i }),
+      ).toHaveCount(1);
     const footer = actionsFooter(await openActionsDialog(row));
     await expect(footer.getByRole('button', cancel)).toHaveCount(count);
   });
