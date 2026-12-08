@@ -4682,8 +4682,7 @@
         confirmStates[kind][key]?.phase === "confirming"
       )
         delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, mid-menu-close or
-      // mid-render itself.
+      // The caller renders for these: it is mid-click, -menu-close or -render.
       if (
         reason === "replaced" ||
         reason === "dropped" ||
@@ -4692,12 +4691,13 @@
         return;
       // Rendering also lets a snapshot the armed row was holding back land.
       renderPRBoard();
+      if (reason === "timeout" && kind === "merge")
+        feedback.announce("Merge confirmation cancelled");
       if (reason === "cancel" || reason === "escape")
         document
           .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
           ?.focus();
     }
-
     const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
 
     function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
