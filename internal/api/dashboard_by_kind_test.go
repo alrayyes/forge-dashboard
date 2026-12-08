@@ -21,6 +21,11 @@ func TestDashboard_CountsByKind(t *testing.T) {
 			Draft: draft, Labels: labels, CI: dashboard.CISuccess,
 		}
 	}
+	behind := func(p dashboard.PullRequest) dashboard.PullRequest {
+		p.Behind = true
+
+		return p
+	}
 	release := dashboard.Label{Name: "autorelease: pending"}
 	srvURL, cookie := draftsServerWith(t, []dashboard.PullRequest{
 		pr(1, "ryan", false),
@@ -32,6 +37,7 @@ func TestDashboard_CountsByKind(t *testing.T) {
 		pr(7, "ryan", true),
 		pr(8, "renovate[bot]", true),
 		pr(9, "renovate[bot]", true),
+		behind(pr(10, "renovate[bot]", false)),
 	})
 
 	snap := fetchDashboardWith(t, srvURL, cookie, "")
@@ -44,7 +50,10 @@ func TestDashboard_CountsByKind(t *testing.T) {
 	} {
 		assert.Equal(t, nav[old], counts[kind], "%s holds what navCounts.%s holds", kind, old)
 	}
-	assert.InDelta(t, 3, counts["release"].(map[string]any)["total"], 0)
+	for kind, total := range map[string]float64{"regular": 1, "dependency": 3, "release": 3} {
+		assert.InDelta(t, total, counts[kind].(map[string]any)["total"], 0, kind)
+	}
+	assert.InDelta(t, 1, counts["dependency"].(map[string]any)["behind"], 0)
 
 	assert.Equal(t, map[string]any{"regular": 1.0, "dependency": 2.0, "release": 0.0}, snap["hiddenDraftsByKind"])
 }

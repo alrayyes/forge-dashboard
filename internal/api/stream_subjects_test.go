@@ -27,7 +27,7 @@ func branchRow(branch string, status dashboard.MainBranchStatus) dashboard.MainB
 }
 
 func respWith(prs []pullRequestView, issues []issueView, branches ...dashboard.MainBranch) dashboardResponse {
-	return dashboardResponse{PullRequests: prs, Issues: issues, MainBranchPage: mainBranchesResponse{Branches: branches}}
+	return dashboardResponse{PullRequests: prs, Issues: issues, MainBranches: mainBranchesResponse{Branches: branches}}
 }
 
 func decode(t *testing.T, e streamEvent) subjectEvent {

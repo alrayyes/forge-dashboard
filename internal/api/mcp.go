@@ -89,7 +89,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboardResponse, error) {
 		res := dashboardFor(ctx, deps, boardView{})
 		res.MainBranches = withoutRunFacts(res.MainBranches)
-		res.MainBranchPage = res.MainBranches
+		res.MainBranchPage = nil
 
 		return nil, res, nil
 	})

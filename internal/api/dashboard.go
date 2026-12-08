@@ -99,9 +99,10 @@ type dashboardResponse struct {
 	// MainBranchPage is what GET /api/v1/main-branches answers, so the Main branches
 	// page takes its rows from the same message as every other page and
 	// keeps no poll of its own.
-	MainBranchPage mainBranchesResponse `json:"mainBranchPage"`
+	MainBranchPage *mainBranchesResponse `json:"mainBranchPage,omitempty"`
 	// MainBranches is MainBranchPage under a name that assumes no page
-	// (#5256). The older name stays while an open page still reads it.
+	// (#5256). The older name stays while an open page still reads it; the MCP
+	// tool leaves it out, so the rows are sent once.
 	MainBranches mainBranchesResponse `json:"mainBranches"`
 	// HiddenDrafts is how many draft pull requests PullRequests leaves out
 	// (#791). Always serialized, and zero when the request included drafts.
@@ -594,7 +595,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		IgnoredTitlesSet:         filter.titlesSet,
 		NavCounts:                counts.byPage(),
 		CountsByKind:             counts,
-		MainBranchPage:           mainBranches,
+		MainBranchPage:           &mainBranches,
 		MainBranches:             mainBranches,
 		Repos:                    repos,
 		WebhookOriginProblem:     webhookOriginProblem(repos, deps.PublicOrigin),

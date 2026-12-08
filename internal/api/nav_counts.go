@@ -6,7 +6,7 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // #3241): how many there are, and how many of those have checks running, failing,
 // passed or cancelled, or none at all. A pull request held for workflow
 // approval is in Total only, so the six need not add up. Matches
-// components.schemas.PullRequestCount.
+// components.schemas.NavPullRequestCount.
 type kindCount struct {
 	Total   int `json:"total"`
 	Running int `json:"running"`
@@ -26,7 +26,7 @@ type kindCount struct {
 }
 
 // issueCount is how many issues are open. Issues have no failing state, so it
-// carries no failed field. Matches components.schemas.IssueCount.
+// carries no failed field. Matches components.schemas.NavIssueCount.
 type issueCount struct {
 	Total int `json:"total"`
 }

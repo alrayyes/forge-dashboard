@@ -9732,7 +9732,7 @@ components:
           format: uri
           description: The milestone's page on its forge.
 
-    PullRequestCount:
+    NavPullRequestCount:
       type: object
       required: [total, running, failed, passed, cancelled, noChecks, behind]
       description: |
@@ -9785,7 +9785,7 @@ components:
             something left to merge. Counted for `dependency` pull
             requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
 
-    IssueCount:
+    NavIssueCount:
       type: object
       required: [total]
       properties:
@@ -9808,13 +9808,13 @@ components:
       required: [regular, dependency, release, issues]
       properties:
         regular:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
         dependency:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
         release:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
         issues:
-          $ref: "#/components/schemas/IssueCount"
+          $ref: "#/components/schemas/NavIssueCount"
 
     HiddenDraftsByKind:
       type: object
@@ -9855,13 +9855,13 @@ components:
       required: [pullRequests, issues, releases, bots]
       properties:
         pullRequests:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
         issues:
-          $ref: "#/components/schemas/IssueCount"
+          $ref: "#/components/schemas/NavIssueCount"
         releases:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
         bots:
-          $ref: "#/components/schemas/PullRequestCount"
+          $ref: "#/components/schemas/NavPullRequestCount"
 
     HiddenDraftCounts:
       type: object
@@ -9986,7 +9986,8 @@ components:
           $ref: "#/components/schemas/MainBranches"
           description: |
             `mainBranches` under an older name, kept while an open page still
-            reads it. A new client reads `mainBranches`.
+            reads it. A new client reads `mainBranches`. The MCP
+            `get_dashboard` tool leaves it out.
         mainBranches:
           $ref: "#/components/schemas/MainBranches"
           description: |

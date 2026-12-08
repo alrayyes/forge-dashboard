@@ -137,8 +137,8 @@ func (f *subjectFeed) next(r dashboardResponse) []streamEvent {
 		full.Issue = v
 		add(id, full, v)
 	}
-	for i := range r.MainBranchPage.Branches {
-		v := &r.MainBranchPage.Branches[i]
+	for i := range r.MainBranches.Branches {
+		v := &r.MainBranches.Branches[i]
 		id := subjectEvent{Kind: "mainBranch", Forge: v.Forge, Repo: v.FullName, Branch: v.Branch}
 		full := id
 		full.MainBranch = v

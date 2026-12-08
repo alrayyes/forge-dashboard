@@ -447,7 +447,8 @@ cheaply:
   The snapshot, `GET /api/v1/dashboard` and `GET /api/v1/main-branches` send
   them. The MCP tools `get_main_branches` and `get_dashboard`, and the in-page
   WebMCP tools of the same names, leave them out, since
-  `get_main_branch_checks` lists the same jobs. The snapshot grows by those job
+  `get_main_branch_checks` lists the same jobs. The MCP `get_dashboard` sends
+  the rows as `mainBranches` only. The snapshot grows by those job
   lists, up to 50 checks for each GitHub repo.
 
   The page folds a row's `runs` into its pill, its counts and its `Failing:`
