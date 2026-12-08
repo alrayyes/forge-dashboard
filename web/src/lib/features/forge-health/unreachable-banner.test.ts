@@ -570,9 +570,8 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
   // asked to be retried, so the banner claims nothing about the forge's health.
   test('with no budget to show for it, claims no outage either way', () => {
     const copy = bannerCopy([{ ...limited, limitResetsAt: undefined }], fmt);
-    expect(copy.detail).toEndWith(
-      'The dashboard retries on its own and reads GitHub again once the limit lifts.',
-    );
+    expect(copy.headline).toBe("GitHub's rate limit stopped the last read.");
+    expect(copy.detail).toEndWith('. The dashboard retries on its own.');
     expect(copy.detail).not.toContain('not down');
     expect(copy.statusLink?.label).toBe('GitHub status');
   });
@@ -587,10 +586,26 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
     );
   });
 
+  test('after the reset, says the limit has reset instead of waiting for it', () => {
+    const copy = bannerCopy(
+      [{ ...limited, limitResetsAt: undefined, limitResetAt: resetsAt }],
+      fmt,
+    );
+    expect(copy.headline).toBe("GitHub's rate limit stopped the last read.");
+    expect(copy.detail).toEndWith(
+      `GitHub is not down. Its limit reset at T(${resetsAt}), and the dashboard retries on its own.`,
+    );
+    expect(copy.statusLink).toBeUndefined();
+  });
+
   test('two rate-limited forges share one sentence', () => {
     const other: DownForge = { ...fj, errorKind: 'rate_limited' };
+    expect(
+      bannerCopy([limited, { ...other, limitResetsAt: resetsAt }], fmt)
+        .headline,
+    ).toBe('GitHub and Forgejo have reached their rate limits.');
     expect(bannerCopy([limited, other], fmt).headline).toBe(
-      'GitHub and Forgejo have reached their rate limits.',
+      'Rate limits stopped the last read of GitHub and Forgejo.',
     );
   });
 
@@ -601,7 +616,7 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
       remaining: number,
       at: string,
     ) => ({ name, limit: 5000, remaining, resetsAt: at });
-    const of = (rateLimits: ReturnType<typeof budget>[]) =>
+    const resets = (rateLimits: ReturnType<typeof budget>[]) =>
       downForges(
         [
           {
@@ -612,7 +627,9 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
           },
         ],
         { readOnly: new Set(), now },
-      )[0].limitResetsAt;
+      )[0];
+    const of = (rateLimits: ReturnType<typeof budget>[]) =>
+      resets(rateLimits).limitResetsAt;
     expect(
       of([
         budget('graphql', 100, resetsAt),
@@ -622,5 +639,14 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
     expect(
       of([budget('graphql', 100, '2026-01-01T08:59:00Z')]),
     ).toBeUndefined();
+    // A reset that has passed is kept apart, so it is never worded as ahead.
+    for (const remaining of [0, 100])
+      expect(
+        resets([budget('graphql', remaining, '2026-01-01T08:59:00Z')])
+          .limitResetAt,
+      ).toBe('2026-01-01T08:59:00Z');
+    expect(resets([budget('graphql', 100, resetsAt)]).limitResetAt).toBe(
+      undefined,
+    );
   });
 });

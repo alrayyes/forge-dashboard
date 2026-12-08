@@ -68,7 +68,7 @@ function lockOf(
       code: 'forge_unreachable',
       reason:
         health.errorKind === 'rate_limited'
-          ? "This forge's rate limit is reached, so it isn't being read right now."
+          ? "This forge's rate limit stopped the last read, so this waits for the next one."
           : "This forge can't be reached right now.",
     };
   const spent = budgetNamed(health, budget);

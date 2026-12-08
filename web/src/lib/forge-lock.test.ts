@@ -378,6 +378,6 @@ test('a host refused for its rate limit does not say it can not be reached (#634
   );
   expect(lock?.code).toBe('forge_unreachable');
   expect(lock?.reason).toBe(
-    "This forge's rate limit is reached, so it isn't being read right now.",
+    "This forge's rate limit stopped the last read, so this waits for the next one.",
   );
 });
