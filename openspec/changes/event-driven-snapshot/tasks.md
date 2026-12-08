@@ -109,3 +109,5 @@ each; their specs are written when the ticket starts.
 
 - [x] 10.1 Serve the agreed and differed counts per forge and kind, with the
       differing fields, over HTTP and MCP, from memory.
+- [x] 10.2 Keep the counts, which trust rests on, in the database under the
+      forge connection and the comparison rule they were made with.
