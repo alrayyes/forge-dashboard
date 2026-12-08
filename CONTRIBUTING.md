@@ -622,10 +622,12 @@ skipped without a word.
   `bun scripts/check-forge-names.ts --update` to lower the baseline.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
-  count at the merge base with `origin/main`. It is a ratchet, not a cap: the
+  count at the merge base with the base branch. It is a ratchet, not a cap: the
   split has no line limit, and no number is committed. A change that leaves the
-  file longer fails: extract a job instead of adding to it. It needs
-  `origin/main` and the history back to the merge base.
+  file longer fails: extract a job instead of adding to it. CI passes the pull
+  request's base branch in `DASHBOARD_SIZE_BASE_REF`, so a stacked one is held
+  to its parent. Without it, as in the hooks, the base is `origin/main`. The
+  check needs that branch and the history back to the merge base.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The

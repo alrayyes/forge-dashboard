@@ -27,9 +27,11 @@ test('counts lines the way wc -l does', () => {
 const SCRIPT = path.join(import.meta.dir, 'check-dashboard-size.ts');
 
 // A git hook exports GIT_DIR and friends, which would point these at the
-// real repository.
+// real repository, and CI sets the base branch of the pull request under test.
 const env = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+  Object.entries(process.env).filter(
+    ([k]) => !k.startsWith('GIT_') && k !== 'DASHBOARD_SIZE_BASE_REF',
+  ),
 );
 
 function git(dir: string, ...args: string[]) {
@@ -91,9 +93,13 @@ function advanceMain(dir: string, lines: number) {
   git(dir, 'switch', '-q', 'topic');
 }
 
-function run(dir: string) {
+function run(dir: string, baseRef = '') {
   const p = Bun.spawnSync(['bun', SCRIPT], {
-    env: { ...env, DASHBOARD_SIZE_ROOT: dir },
+    env: {
+      ...env,
+      DASHBOARD_SIZE_ROOT: dir,
+      DASHBOARD_SIZE_BASE_REF: baseRef,
+    },
   });
   return {
     code: p.exitCode,
@@ -139,6 +145,26 @@ test('cli: after merging a shrunk main, the branch is held to the new size', () 
   expect(run(d).code).toBe(0);
   commit(d, 8);
   expect(run(d).code).toBe(1);
+});
+
+test('cli: a stacked branch is held to its own base, not to main', () => {
+  const d = repo(100);
+  commit(d, 50);
+  git(d, 'update-ref', 'refs/remotes/origin/parent', 'HEAD');
+  git(d, 'switch', '-q', '-c', 'child');
+  commit(d, 90);
+  const r = run(d, 'parent');
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('90 lines');
+  expect(r.out).toContain('50');
+  commit(d, 40);
+  expect(run(d, 'parent').code).toBe(0);
+});
+
+test('cli: a base branch that is not there says what to fetch', () => {
+  const r = run(repo(10), 'gone');
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('git fetch origin gone');
 });
 
 test('cli: on main itself the last commit is held to its parent', () => {

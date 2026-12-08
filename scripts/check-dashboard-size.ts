@@ -1,6 +1,7 @@
 // web/src/lib/Dashboard.svelte is being split by job (#5182), which has no
 // line limit on purpose. So this is a ratchet, not a cap: a change may not
-// leave the file longer than it was where the change branched off main. The
+// leave the file longer than it was where the change branched off its base:
+// the pull request's base branch in CI (DASHBOARD_SIZE_BASE_REF), else main. The
 // size is read from git, not from a committed number, which every pull request
 // that touched the file had to edit and so conflicted on (#6374). Run by
 // `bun run lint:dashboard-size` (lefthook, ci.yml); CI needs the full history.
@@ -10,7 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const FILE = 'web/src/lib/Dashboard.svelte';
-const MAIN = 'origin/main';
+// Empty outside a pull request.
+const BRANCH = process.env.DASHBOARD_SIZE_BASE_REF || 'main';
+const BASE = `origin/${BRANCH}`;
 
 // What `wc -l` prints: the number of newlines.
 export function countLines(text: string): number {
@@ -34,7 +37,7 @@ function git(root: string, ...args: string[]): string {
   if (p.status !== 0) {
     console.error(
       `git ${args.join(' ')} failed: ${(p.stderr ?? '').trim()}\n` +
-        `The check compares with ${MAIN}: run \`git fetch origin main\` ` +
+        `The check compares with ${BASE}: run \`git fetch origin ${BRANCH}\` ` +
         '(and `git fetch --unshallow` in a shallow clone).',
     );
     process.exit(1);
@@ -42,10 +45,10 @@ function git(root: string, ...args: string[]): string {
   return p.stdout;
 }
 
-// The commit the change is measured from: where HEAD left main. On main
+// The commit the change is measured from: where HEAD left the base. On main
 // itself that is HEAD, so the last commit is measured against its parent.
 function baseCommit(root: string, text: string): string {
-  const fork = git(root, 'merge-base', 'HEAD', MAIN).trim();
+  const fork = git(root, 'merge-base', 'HEAD', BASE).trim();
   const head = git(root, 'rev-parse', 'HEAD').trim();
   if (fork === head && git(root, 'show', `HEAD:${FILE}`) === text) {
     return 'HEAD^';

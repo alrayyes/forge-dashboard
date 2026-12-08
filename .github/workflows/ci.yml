@@ -887,7 +887,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The dashboard size check reads the merge base with main.
+          # The dashboard size check reads the merge base with the base branch.
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -899,9 +899,11 @@ jobs:
       # (scripts/check-forge-names.ts).
       - name: forge names
         run: bun run lint:forges
-      # Dashboard.svelte may not grow past its merge base while #5182 splits it
+      # Dashboard.svelte may not grow past its size at the base while #5182 splits it
       # (scripts/check-dashboard-size.ts).
       - name: dashboard size
+        env:
+          DASHBOARD_SIZE_BASE_REF: ${{ github.base_ref }}
         run: bun run lint:dashboard-size
       - name: package.json order
         run: bun run lint:pkg
