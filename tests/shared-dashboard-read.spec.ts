@@ -85,6 +85,16 @@ async function script(page: Page, steps: Step[]) {
   return seen;
 }
 
+// The session is real and only the read is refused, so the server would send
+// the login page straight back. This keeps the browser on it.
+async function holdLoginPage(page: Page) {
+  await page.route(
+    (url) => url.pathname === '/login.html',
+    (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+  );
+}
+
 async function freezeClock(page: Page) {
   const now = Date.now();
   await page.clock.install({ time: now });
@@ -151,6 +161,7 @@ for (const { name, url, shows, text, empty, redirects, full } of PAGES) {
             logins.push(req.url());
         });
         await script(page, [401]);
+        await holdLoginPage(page);
         await page.goto(url);
         if (redirects) await expect.poll(() => logins.length).toBe(1);
         else await page.waitForTimeout(1500);

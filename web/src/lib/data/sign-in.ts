@@ -60,6 +60,11 @@ export function signInPath(from: {
   return path === '/' ? SIGN_IN : `${SIGN_IN}?next=${encodeURIComponent(path)}`;
 }
 
+/** Opens `to` in the sign-in page's place, so back doesn't return to it. */
+export function leaveSignIn(to: string): void {
+  window.location.replace(to);
+}
+
 // Set while the owner signs out, so that a read refused in the meantime doesn't
 // ask to come back here.
 let signingOut = false;
