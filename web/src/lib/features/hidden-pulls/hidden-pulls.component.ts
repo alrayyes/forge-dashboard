@@ -188,6 +188,18 @@ test('the dialog of a hidden one says so and restores it, never hides it', async
   expect(page.status().textContent).toContain('Restored PR #2');
 });
 
+test('a double click on the dialog’s Restore asks once', async () => {
+  const page = draw();
+  const { host, row } = footerOf(page, { ...pr, hidden: true });
+  const button = host.querySelector('button');
+
+  button?.click();
+  button?.click();
+
+  await vi.waitFor(() => expect(document.activeElement).toBe(row));
+  expect(page.posts).toHaveLength(1);
+});
+
 test('a refused restore is said in the dialog, which stays open', async () => {
   const page = draw({ status: 500 });
   const { host, close } = footerOf(page, { ...pr, hidden: true });

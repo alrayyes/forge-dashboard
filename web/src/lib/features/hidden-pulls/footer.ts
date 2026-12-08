@@ -42,6 +42,14 @@ export function hiddenFooter(
 ): Footer {
   const feedback = failure ? node('p', 'status-area', failure) : null;
   feedback?.setAttribute('role', 'alert');
+  // A double click asks once; a refusal draws a new button. Not `disabled`,
+  // which would drop focus while the server answers.
+  let asked = false;
+  const press = () => {
+    if (asked) return;
+    asked = true;
+    restore();
+  };
   return {
     status: node(
       'p',
@@ -50,6 +58,6 @@ export function hiddenFooter(
     ),
     feedback,
     option: null,
-    actions: [action('Restore this pull request', restore)],
+    actions: [action('Restore this pull request', press)],
   };
 }
