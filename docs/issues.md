@@ -122,8 +122,11 @@ has answered, and none at all if the forge can't be read.
 
 A close works the way it does on a pull request. The pop-up stays open, the
 badge turns to Closed, and focus moves to **Reopen issue**, which is the undo:
-there is no timer. The issue leaves the list on the next refresh. Reopening
-puts the badge back to Open.
+there is no timer. The issue leaves the list and the counts as soon as the
+forge accepts the close, and a read that began earlier doesn't bring it back.
+Reopening puts the badge back to Open. After a reopen or a comment the
+dashboard reads that repository again, so the list follows without waiting for
+a webhook.
 
 Because the comment and the close are two requests to the forge, one can work
 while the other fails. The pop-up then says which: "Your comment was posted.

@@ -3443,6 +3443,10 @@ paths:
         issue that is already closed is not refused: both forges treat it as
         done, so the call succeeds and there is no `already_closed` answer.
 
+        Once the forge accepts, the issue leaves the dashboard and its counts
+        before this answers, and the stream says so. A read of the forge that
+        began earlier doesn't bring it back.
+
         A refusal is an `ActionError` classified from the forge's own answer:
         `permission`, `rate_limited`, `forge_error`, or `unknown` with a
         plain-words `message`. An issue has no allowed-actions list and no
@@ -3510,6 +3514,9 @@ paths:
       description: |
         Reopens the named issue: the undo the dialog offers right after a
         close. Reopening one that is already open is not refused.
+
+        Once the forge accepts, the dashboard reads the issue's repository
+        again. That read runs after this answers.
 
         A refusal is an `ActionError`, classified as for Close.
 
@@ -3580,6 +3587,9 @@ paths:
         token saved beside it, the comment is posted as that person. With no
         token saved, a `body` starting with `@dependabot ` is posted as the
         linked GitHub account, and any other comment as the App.
+
+        Once the forge accepts, the dashboard reads the issue's repository
+        again. That read runs after this answers.
 
         A refusal is an `ActionError`, classified as for Close.
 
