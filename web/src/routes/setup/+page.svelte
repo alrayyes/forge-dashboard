@@ -25,6 +25,7 @@
     suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
+  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
 
   // Outside the (app) group: this is where a board with nothing linked lands,
   // so none of the dashboard chrome (nav, counts, polling) applies. The server
@@ -82,7 +83,7 @@
         headers: { Accept: "application/json" },
       });
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return;
       }
       const read = res.ok ? readSetupFacts(await res.json()) : null;
@@ -132,12 +133,6 @@
     revokeUnconfirmed = takeRevokeUnconfirmed();
     load();
   });
-
-  function signOut() {
-    fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
-      window.location.href = "/login.html";
-    });
-  }
 
   function repoLine(
     count: number,
