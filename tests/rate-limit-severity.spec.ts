@@ -54,6 +54,18 @@ test.describe('rate limits are graded by the page (#2929)', () => {
     );
   });
 
+  // #6344: no later snapshot is needed to drop it.
+  test('a running-low row goes away at its reset', async ({ page }) => {
+    await page.clock.install();
+    await open(page, { graphqlBudget: rateLimit(5000, 100, FUTURE()) });
+    const banner = page.locator('#rate-limit-banner');
+    await expect(banner).toContainText('Rate limit running low');
+
+    await page.route('**/api/v1/dashboard*', (route: Route) => route.abort());
+    await page.clock.fastForward(21 * 60_000);
+    await expect(banner).toHaveCount(0);
+  });
+
   test('a coded refusal offers Retry whatever words its message holds', async ({
     page,
   }) => {
