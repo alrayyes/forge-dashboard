@@ -474,8 +474,9 @@ click anywhere else on the row.
 A row leaves out a field that the filters have already made the same on every
 row, so the list shows what differs. This holds on the Pull requests and Issues
 lists and for a group's heading. The Releases and Bots lists draw the same pull
-request row, so they follow it, but only the Pull requests and Issues lists have
-an end-to-end test.
+request row, so they follow it, except that a Bots row always has its forge
+pill: bot pull requests are often all on one forge while others are connected,
+and the pill says where a merge goes.
 
 - **Forge pill:** shown while the rows drawn in the list come from more than one
   forge. The list counts the forges of its own rows, not the forges the server
