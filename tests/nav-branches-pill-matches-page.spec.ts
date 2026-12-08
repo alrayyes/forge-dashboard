@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { countFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Branches nav pill and the Main branches page chips are one tally. The
@@ -72,13 +73,13 @@ async function open(page: Page) {
           openIssueCount: 0,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: {
+          ...countFields({
             branches: OLDER_NAV,
             pullRequests: { total: 0, failed: 0, running: 0, passed: 0 },
             issues: { total: 0 },
             releases: { total: 0, failed: 0, running: 0, passed: 0 },
             bots: { total: 0, failed: 0, running: 0, passed: 0 },
-          },
+          }),
         }),
       ),
     }),

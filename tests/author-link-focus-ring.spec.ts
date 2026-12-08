@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
 
@@ -67,7 +67,7 @@ async function open(page: Page, width: number, scheme: 'light' | 'dark') {
           pullRequests: PRS,
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor(PRS, 0),
+          ...countFields(navCountsFor(PRS, 0)),
         }),
       ),
     }),

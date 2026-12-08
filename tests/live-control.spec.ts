@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream, setStreamDown } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageOf } from './nav-counts-helper';
+import { branchFields, mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // One live control (status, updated time, Pause, refresh) leads the right-hand
@@ -269,7 +269,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
     );
     await page.evaluate(
       (d) => (window as unknown as { __push: (x: unknown) => void }).__push(d),
-      { ...snap(ago(5)), mainBranchPage: next },
+      { ...snap(ago(5)), ...branchFields(next) },
     );
   };
 

@@ -1,7 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1135: WCAG 2.5.3 (Label in Name). Someone who drives the page by voice
@@ -216,13 +220,13 @@ test.describe('visible text is part of the accessible name (#1135)', () => {
             ],
             issues: [issue(2), issue(3)],
             openIssueCount: 2,
-            navCounts: {
+            ...countFields({
               pullRequests: { total: 1, failed: 1 },
               issues: { total: 2 },
               releases: { total: 0, failed: 0 },
               bots: { total: 0, failed: 0 },
-            },
-            mainBranchPage: mainBranchPageFor(0),
+            }),
+            ...branchFields(mainBranchPageFor(0)),
           }),
         ),
       }),
