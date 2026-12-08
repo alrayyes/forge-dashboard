@@ -1,88 +1,68 @@
 // web/src/lib/Dashboard.svelte is being split by job (#5182), which has no
-// line limit on purpose. So this is a ratchet, not a cap:
-// scripts/dashboard-size-baseline.json holds the file's line count. The file
-// may not grow past it, and when it shrinks the baseline has to come down with
-// it, so the size can't creep back. `bun scripts/check-dashboard-size.ts
-// --update` writes the current count (and refuses to raise it without
-// --allow-grow). Run by `bun run lint:dashboard-size`
-// (lefthook, ci.yml).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// line limit on purpose. So this is a ratchet, not a cap: a change may not
+// leave the file longer than it was where the change branched off main. The
+// size is read from git, not from a committed number, which every pull request
+// that touched the file had to edit and so conflicted on (#6374). Run by
+// `bun run lint:dashboard-size` (lefthook, ci.yml); CI needs the full history.
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const FILE = 'web/src/lib/Dashboard.svelte';
-export const BASELINE = 'scripts/dashboard-size-baseline.json';
+const MAIN = 'origin/main';
 
 // What `wc -l` prints: the number of newlines.
 export function countLines(text: string): number {
   return text.split('\n').length - 1;
 }
 
-// null when the count equals the baseline, else the reason it fails.
-export function judge(count: number, baseline: number): string | null {
-  if (count > baseline) {
-    return (
-      `${FILE} has ${count} lines, ${count - baseline} over the baseline of ` +
-      `${baseline}. Move a job out of it instead of adding to it (#5182).`
-    );
-  }
-  if (count < baseline) {
-    return (
-      `${FILE} has ${count} lines, under the baseline of ${baseline}. Good: ` +
-      `lower the baseline to ${count} with ` +
-      '`bun scripts/check-dashboard-size.ts --update`.'
-    );
-  }
-  return null;
+// null when the file did not grow, else the reason it fails.
+export function judge(count: number, base: number): string | null {
+  if (count <= base) return null;
+  return (
+    `${FILE} has ${count} lines, ${count - base} more than the ${base} it ` +
+    'had at the base. Move a job out of it instead of adding to it (#5182).'
+  );
 }
 
-function readBaseline(file: string): number {
-  let lines: unknown;
-  try {
-    lines = (JSON.parse(readFileSync(file, 'utf8')) as { lines?: unknown })
-      .lines;
-  } catch (e) {
-    console.error(`cannot read ${BASELINE}: ${(e as Error).message}`);
+function git(root: string, ...args: string[]): string {
+  const p = spawnSync('git', ['-C', root, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (p.status !== 0) {
+    console.error(
+      `git ${args.join(' ')} failed: ${(p.stderr ?? '').trim()}\n` +
+        `The check compares with ${MAIN}: run \`git fetch origin main\` ` +
+        '(and `git fetch --unshallow` in a shallow clone).',
+    );
     process.exit(1);
   }
-  if (typeof lines !== 'number' || !Number.isInteger(lines) || lines < 0) {
-    console.error(`${BASELINE} needs "lines" to be a whole number`);
-    process.exit(1);
+  return p.stdout;
+}
+
+// The commit the change is measured from: where HEAD left main. On main
+// itself that is HEAD, so the last commit is measured against its parent.
+function baseCommit(root: string, text: string): string {
+  const fork = git(root, 'merge-base', 'HEAD', MAIN).trim();
+  const head = git(root, 'rev-parse', 'HEAD').trim();
+  if (fork === head && git(root, 'show', `HEAD:${FILE}`) === text) {
+    return 'HEAD^';
   }
-  return lines;
+  return fork;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // DASHBOARD_SIZE_ROOT lets the tests run against a temp tree.
+  // DASHBOARD_SIZE_ROOT lets the tests run against a temp repository.
   const root =
     process.env.DASHBOARD_SIZE_ROOT ??
     path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const baselineFile = path.join(root, BASELINE);
-  const count = countLines(readFileSync(path.join(root, FILE), 'utf8'));
-  if (process.argv.includes('--update')) {
-    // The baseline only goes down. Raising it takes --allow-grow, so a
-    // change that grew the file can't be waved through by re-running this.
-    if (existsSync(baselineFile) && !process.argv.includes('--allow-grow')) {
-      const old = readBaseline(baselineFile);
-      if (count > old) {
-        console.error(
-          `${FILE} grew from ${old} to ${count} lines: move a job out of it ` +
-            '(#5182). Pass --allow-grow only to re-sync after a merge.',
-        );
-        process.exit(1);
-      }
-    }
-    const next = {
-      lines: count,
-      see: 'Only goes down while Dashboard.svelte is split by job: #5182',
-    };
-    writeFileSync(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`wrote ${BASELINE}: ${count}`);
-  } else {
-    const failure = judge(count, readBaseline(baselineFile));
-    if (failure) {
-      console.error(failure);
-      process.exit(1);
-    }
+  const text = readFileSync(path.join(root, FILE), 'utf8');
+  const base = git(root, 'show', `${baseCommit(root, text)}:${FILE}`);
+  const failure = judge(countLines(text), countLines(base));
+  if (failure) {
+    console.error(failure);
+    process.exit(1);
   }
 }
