@@ -29,6 +29,7 @@
     startPresence,
   } from "#lib/presence-browser.js";
   import NavPills from "#lib/NavPills.svelte";
+  import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
   import { firstRefreshLoading } from "#lib/first-refresh.js";
   import {
     firstRefresh,
@@ -36,13 +37,9 @@
     settleFirstRefresh,
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
+  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
 
   let { children } = $props();
-
-  // The part of GET /api/v1/auth/session's body this layout reads.
-  type Session = Pick<Schema<"SessionUser">, "displayName">;
-
-  let displayName = $state("");
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -
@@ -123,12 +120,6 @@
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
-  function signOut() {
-    fetch("/api/v1/auth/logout", { method: "POST" }).finally(() => {
-      window.location.href = "/login.html";
-    });
-  }
-
   // nav.js used to be a plain DOM-query IIFE — its own logic is ported
   // above/below as real Svelte state now. footer.js's own injection is
   // gone too: Footer.svelte (imported above) is rendered directly at the
@@ -148,6 +139,8 @@
     // A dashboard page means any app install Settings started is over, so
     // /setup must not send a later visit back there. pageshow covers Back.
     forgetInstall();
+    // Back closes an open dialog where the browser does not do it itself.
+    const stopBackClosing = backClosesDialogs(window);
     const onShown = (e: PageTransitionEvent) => {
       if (e.persisted) forgetInstall();
     };
@@ -316,7 +309,7 @@
         .finally(settled);
     }
 
-    // ---- who's signed in ----
+    // ---- is anyone signed in ----
     // Ported from nav.js verbatim in behavior: same endpoint, same 401
     // redirect target — except disclaimer and privacy
     // (see isPublicRoute above), which stay put on a 401 instead of
@@ -326,18 +319,17 @@
       .then((res) => {
         if (res.status === 401) {
           if (!isPublicRoute()) {
-            window.location.href = "/login.html";
+            goToSignIn();
           }
           return null;
         }
         return res.ok ? res.json() : null;
       })
-      .then((session: Session | null) => {
+      .then((session: Schema<"SessionUser"> | null) => {
         if (!session) {
           settleFirstRefresh();
           return;
         }
-        displayName = session.displayName;
         if (gone) return;
         // A board with nothing linked has nothing to show: the first-login
         // page is where it gets set up (#4026). Public pages stay put.
@@ -366,6 +358,7 @@
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onShown);
+      stopBackClosing();
     };
   });
 </script>
@@ -399,13 +392,6 @@
       </div>
     </a>
     <div class="header-status">
-      <span
-        class="mono"
-        id="whoami"
-        style="font-size:0.75rem;color:var(--ink-3);"
-      >
-        {displayName}
-      </span>
       <nav class="app-nav" aria-label="Main">
         <a
           class="theme-toggle"

@@ -5,7 +5,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 const LOCK_TEXT =
-  'Dependabot needs a personal access token when a GitHub App is connected.';
+  'Dependabot ignores commands from a GitHub App. Connect your GitHub account or save a personal access token.';
 
 function repo(name: string, extra: Record<string, unknown> = {}) {
   return {
@@ -205,7 +205,7 @@ test.describe('rebase bots setting in Settings, Repositories', () => {
     expect(calls).toEqual([{ forge: 'forgejo', fullName: 'alrayyes/b' }]);
   });
 
-  test('a GitHub App with no token greys the switch and says why', async ({
+  test('a GitHub App with no token or linked account greys the switch and says why', async ({
     page,
   }) => {
     await mockDashboard(

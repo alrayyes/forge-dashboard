@@ -80,7 +80,9 @@ var defaultFederatedAvatars = FederatedAvatars{
 // avatarProxyFor is the proxy that fetches raw: the federated one for an
 // avatar on a federated host, the forge's own otherwise. The forge's proxy may
 // carry its token or reach private addresses, so it serves one of these hosts
-// only when that host is already on its list, as a saved instance is.
+// only when that host is already on its list, as a saved instance is. A forge
+// may also answer its own avatar link with a redirect to one of them, which the
+// forge's proxy hands to the federated one (#6299).
 func avatarProxyFor(deps Deps, forgeProxy *imageproxy.Proxy, kind imageKind, raw string) *imageproxy.Proxy {
 	if kind != imageAvatar {
 		return forgeProxy
@@ -95,7 +97,7 @@ func avatarProxyFor(deps Deps, forgeProxy *imageproxy.Proxy, kind imageKind, raw
 	}
 	isHost := func(h string) bool { return hostname.Equal(h, u.Host) }
 	if !slices.ContainsFunc(federated.Hosts, isHost) || slices.ContainsFunc(forgeProxy.Config().Hosts, isHost) {
-		return forgeProxy
+		return forgeProxy.HandingOff(federated.Proxy)
 	}
 
 	return federated.Proxy

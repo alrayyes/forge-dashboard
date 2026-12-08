@@ -21,7 +21,8 @@ type branchSuite struct {
 		RunNumber  int64  `json:"runNumber"`
 		Event      string `json:"event"`
 		Workflow   struct {
-			Name string `json:"name"`
+			DatabaseID int64  `json:"databaseId"`
+			Name       string `json:"name"`
 		} `json:"workflow"`
 	} `json:"workflowRun"`
 }
@@ -36,6 +37,7 @@ func (s branchSuite) asCheck() dashboard.Check {
 	check := dashboard.Check{
 		RunID: run.DatabaseID, RunAttempt: run.RunAttempt,
 		RunNumber: run.RunNumber, RunName: run.Workflow.Name,
+		WorkflowID: run.Workflow.DatabaseID,
 	}
 	if strings.EqualFold(s.Conclusion, "CANCELLED") {
 		check.Run = &dashboard.RunFacts{Conclusion: dashboard.CheckConclusionCancelled}
@@ -70,7 +72,7 @@ const newestRunsQuery = `query($ids: [ID!]!) {
               runAttempt
               runNumber
               event
-              workflow { name }
+              workflow { databaseId name }
             }
           }
         }

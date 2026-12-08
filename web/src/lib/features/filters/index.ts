@@ -1,4 +1,5 @@
-// The one entry to the filters feature. It exports the note for saved picks the
+// The one entry to the filters feature. It exports the phone's chips for what
+// is filtered, the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
 // title search, the sort and grouping selects, the Created and Updated filters
 // and `drawListControls`, which shows or hides them, the quick filter pills
@@ -7,7 +8,13 @@
 // remember: the cookie, the saved copy, the held picks and the touched keys
 // (#5182).
 
+export { default as ActiveFilters } from './ActiveFilters.svelte';
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
+export {
+  activeFilterChips,
+  chipsSignature,
+  type FilterChip,
+} from './active-filters.js';
 export { default as DateFilters } from './DateFilters.svelte';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';

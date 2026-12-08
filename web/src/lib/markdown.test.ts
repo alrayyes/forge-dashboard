@@ -881,3 +881,13 @@ describe('references that open a dialog', () => {
     expect(html).toContain(`href="${repo}/issues/14"`);
   });
 });
+
+// The dialogs put forge text under their own h3, so its headings move down (#6184).
+test('underHeading moves headings below h3 and keeps their size class', async () => {
+  const html = await renderMarkdown('# A\n\n## B\n\n<h3>C</h3>', {
+    underHeading: true,
+  });
+  expect(html).toContain('<h4 class="md-h1">A</h4>');
+  expect(html).toContain('<h5 class="md-h2">B</h5>');
+  expect(html).toContain('<h6 class="md-h3">C</h6>');
+});

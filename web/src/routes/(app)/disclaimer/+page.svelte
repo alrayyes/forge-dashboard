@@ -67,10 +67,15 @@
 
     <h2>What this is</h2>
     <p>
-      A read-only dashboard over repositories you already have access to on
-      GitHub and/or a Forgejo instance. It doesn't modify anything on either
-      forge on your behalf, and running your own instance means you're the one
-      responsible for the credentials you give it and the host you run it on.
+      A dashboard over repositories you already have access to on GitHub and/or
+      a Forgejo instance. When you press a button it can merge, update a branch,
+      rebase or recreate a bot pull request, rerun or cancel a run, turn on
+      auto-merge, close, reopen or comment. It also acts on its own: after a
+      refresh it creates and edits its webhooks on repositories your token can
+      administer. Auto-merge, auto-update and rebase bots, once you turn them
+      on, carry on until you turn them off. Running your own instance means
+      you're the one responsible for the credentials you give it and the host
+      you run it on.
     </p>
 
     <h2>Third-party services</h2>

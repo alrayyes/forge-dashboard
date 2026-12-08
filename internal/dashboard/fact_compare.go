@@ -3,7 +3,6 @@ package dashboard
 import (
 	"log/slog"
 	"slices"
-	"sync"
 	"time"
 )
 
@@ -348,9 +347,10 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 		})
 }
 
-// comparedOnly says whether facts of kind are set against later reads and
-// shown nowhere. A kind joins once its deliveries are translated; it leaves
-// when the record says it can be trusted to show a row.
+// comparedOnly says whether a delivery's fact of kind is always reported, to be
+// set against later reads, whether or not it is trusted. Most such kinds are
+// shown nowhere; a proven title or privatization also changes its row. A kind
+// joins once its deliveries are translated.
 func comparedOnly(kind FactKind) bool {
 	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility ||
 		kind == FactPullRequestLabels || kind == FactIssueLabels || kind == FactPullRequestTitle || kind == FactIssueTitle
@@ -368,36 +368,26 @@ type FactComparisonCount struct {
 // of a head, so they don't count towards it.
 const factPushHead FactKind = "pushHead"
 
-type comparisonKey struct {
-	forge Forge
-	kind  FactKind
-}
-
-// comparisonLog counts comparisons per forge and kind of fact.
-type comparisonLog struct {
-	mu     sync.Mutex
-	counts map[comparisonKey]FactComparisonCount
-}
-
 // recordComparisons counts what reads said of facts. Each difference is logged
-// with what each side said, so it can be looked into.
+// with what each side said, so it can be looked into. The caller flushes
+// a.comparisons after releasing mu.
 func (a *Aggregator) recordComparisons(compared []Comparison) {
 	if len(compared) == 0 {
 		return
 	}
-	a.comparisons.mu.Lock()
-	defer a.comparisons.mu.Unlock()
-	if a.comparisons.counts == nil {
-		a.comparisons.counts = map[comparisonKey]FactComparisonCount{}
-	}
 	for _, c := range pushHeadOutcomes(compared) {
-		a.comparisons.count(comparisonKey{c.Fact.Forge, factPushHead}, c)
+		a.comparisons.add(a.credentialFor(c.Fact.Forge), comparisonKey{c.Fact.Forge, factPushHead}, "", c.Differs)
 	}
 	for _, c := range compared {
-		for _, key := range comparisonKeys(c) {
-			a.comparisons.count(key, c)
+		for i, key := range comparisonKeys(c) {
+			// Only the first is a kind of its own; the rest are the subsets
+			// trust rests on, which keep no fields.
+			field := ""
+			if i == 0 {
+				field = comparedField(c)
+			}
+			a.comparisons.add(a.credentialFor(c.Fact.Forge), key, field, c.Differs)
 		}
-		a.tally.add(comparisonKeys(c)[0], comparedField(c), c.Differs)
 		if c.Differs {
 			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read)
@@ -453,24 +443,10 @@ func comparisonKeys(c Comparison) []comparisonKey {
 	return keys
 }
 
-// count adds c to key's tally. The caller holds l.mu.
-func (l *comparisonLog) count(key comparisonKey, c Comparison) {
-	n := l.counts[key]
-	if c.Differs {
-		n.Differed++
-	} else {
-		n.Agreed++
-	}
-	l.counts[key] = n
-}
-
 // FactComparisons is how reads compared with the facts of kind that forge sent,
-// since the process started.
+// over the life of its connection.
 func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonCount {
-	a.comparisons.mu.Lock()
-	defer a.comparisons.mu.Unlock()
-
-	return a.comparisons.counts[comparisonKey{forge, kind}]
+	return a.comparisons.count(forge, kind)
 }
 
 // trusted says whether the record so far proves forge's pushes reliable enough
@@ -485,12 +461,12 @@ func (l *comparisonLog) verdictsProven(forge Forge) bool {
 	return l.proven(forge, factReviewVerdict)
 }
 
-// proven is the rule both kinds of marking rest on: trustedAgreements
-// comparisons of kind agreed and none differed since the process started.
+// proven is the rule all trust rests on: trustedAgreements comparisons of kind
+// agreed and none differed on this connection.
 func (l *comparisonLog) proven(forge Forge, kind FactKind) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	n := l.counts[comparisonKey{forge, kind}]
 
-	return n.Agreed >= trustedAgreements && n.Differed == 0
+	return !l.unread[forge] && n.Agreed >= trustedAgreements && n.Differed == 0
 }

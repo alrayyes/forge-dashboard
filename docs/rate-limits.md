@@ -28,6 +28,9 @@ legal text. The `Retry-After` value goes to the logs, not to the page. With no b
 headers it has no reset time to count down to, so it keeps the last data and
 tries again at the next scheduled refresh.
 
+A server error that carries `Retry-After`, such as a 503, is not a rate limit.
+The dashboard reports it as GitHub's own failure, with the status.
+
 **Forgejo** doesn't count requests itself and reports no budget. If a limit
 exists, it comes from a proxy in front of the instance. When the proxy refuses
 an action, the response carries a `Retry-After` header in seconds or as a date,
@@ -116,10 +119,11 @@ A GitHub App installation has its own budget separate from your tokens and from
 other tools. The dashboard asks GitHub for an installation token for the
 installation you connect and uses it for reading and for most actions. With
 more than one installation each has its own budget; the health response shows
-the one with the least left. The exception is comments: every issue and
-pull request comment goes out with the personal token you saved, and spends
-that token's budget. Dependabot ignores `@dependabot` commands from an App,
-which is why the token is needed. An installation is still the
+the one with the least left. The exception is comments: with a personal token
+saved, every issue and pull request comment goes out with it and spends that
+token's budget. With none saved, `@dependabot` commands go out as your linked
+GitHub account and spend its budget, because Dependabot ignores commands from
+an App. An installation is still the
 better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
 Setup is in [GitHub App support](configuration.md#github-app-support).
@@ -198,6 +202,13 @@ they are. On GitHub, it also asks less:
 - With the budget spent, it skips that forge's refresh and its CI check polling
   until the reset, because the request would fail and still count against the
   forge.
+- When the budget is spent or at [its reserve](#a-reserve-for-your-own-actions)
+  and resets before the next scheduled refresh is due, that refresh moves up to
+  30 seconds after the reset. This holds also when Refresh now was what met the
+  limit. It rests like any other scheduled refresh while
+  [nobody is using the dashboard](#why-a-budget-runs-out), and leaves the forge
+  alone if the new window is already known to be at the reserve. The other forge
+  is read at the same time, and the wait to the refresh after starts again.
 
 On every forge, "Refresh now" runs at most once every five seconds.
 
@@ -902,7 +913,8 @@ server and was not measured live.
 
 - **Connect a GitHub App installation** instead of a token or a linked account,
   or give the token to the dashboard alone, so nothing else spends its budget.
-  Comments still use your saved token.
+  A saved token still posts every comment, and with none saved your linked
+  account posts the `@dependabot` commands.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A webhook delivery refreshes only the repo that
   changed, which costs far less than a full refresh. A burst of deliveries for one

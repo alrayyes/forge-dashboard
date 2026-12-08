@@ -17,18 +17,21 @@ func TestPages_RequireASession(t *testing.T) {
 	srv := newTestServer(t)
 	client := &http.Client{Transport: testClient(t).Transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	for _, path := range []string{
-		"/",
-		"/issues.html",
-		"/insights.html",
-		"/releases.html",
-		"/bots.html",
-		"/pull-requests.html",
-		"/settings.html",
-		"/setup",
-		"/setup.html",
-		"/changelog.html",
-		"/changelog.json",
+	// The login page checks next before it follows it; the server only says
+	// where the visitor was going.
+	for path, location := range map[string]string{
+		"/":                       "/login.html",
+		"/?q=x":                   "/login.html?next=%2F%3Fq%3Dx",
+		"/issues.html":            "/login.html?next=%2Fissues.html",
+		"/insights.html":          "/login.html?next=%2Finsights.html",
+		"/releases.html":          "/login.html?next=%2Freleases.html",
+		"/bots.html":              "/login.html?next=%2Fbots.html",
+		"/pull-requests.html?q=a": "/login.html?next=%2Fpull-requests.html%3Fq%3Da",
+		"/settings.html":          "/login.html?next=%2Fsettings.html",
+		"/setup":                  "/login.html?next=%2Fsetup",
+		"/setup.html":             "/login.html?next=%2Fsetup.html",
+		"/changelog.html":         "/login.html?next=%2Fchangelog.html",
+		"/changelog.json":         "/login.html?next=%2Fchangelog.json",
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
@@ -38,7 +41,7 @@ func TestPages_RequireASession(t *testing.T) {
 			defer func() { _ = resp.Body.Close() }()
 
 			assert.Equal(t, http.StatusFound, resp.StatusCode)
-			assert.Equal(t, "/login.html", resp.Header.Get("Location"))
+			assert.Equal(t, location, resp.Header.Get("Location"))
 		})
 	}
 }

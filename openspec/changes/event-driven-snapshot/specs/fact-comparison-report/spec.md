@@ -12,14 +12,30 @@ found, to decide what to show from deliveries.
 The signed-in owner SHALL be able to read, over HTTP and through an MCP tool
 that returns the same body, how many comparisons of each forge's facts of each
 kind agreed and how many differed, and how often each field differed. The
-counts SHALL be those since the server started, and the report SHALL say when
-that was. A settings save SHALL NOT clear them.
+counts SHALL be those of the connections in use, and the report SHALL say when
+the oldest of them began. A restart, and a settings save that leaves a
+connection as it was, SHALL NOT clear them.
 
 #### Scenario: Agreed and differed
 
 - **WHEN** reads have agreed with some of a kind's facts and differed from
   others
 - **THEN** the kind reports both numbers and each field that differed
+
+#### Scenario: Server restarted
+
+- **WHEN** the server restarts after comparisons were made
+- **THEN** the same counts are reported and trust is as it was
+
+#### Scenario: Connection replaced
+
+- **WHEN** a forge's connection is replaced or removed
+- **THEN** no count made with the old one is reported or trusted
+
+#### Scenario: Comparison rule changed
+
+- **WHEN** a release changes how a kind is compared
+- **THEN** the counts of that kind start from zero
 
 #### Scenario: Settings saved
 
