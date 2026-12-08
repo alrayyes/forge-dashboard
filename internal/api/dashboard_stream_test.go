@@ -83,12 +83,25 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 	streamReq.AddCookie(sessionCookie)
 	streamResp, err := testClient(t).Do(streamReq)
 	require.NoError(t, err)
-	defer func() { _ = streamResp.Body.Close() }()
+	t.Cleanup(func() { _ = streamResp.Body.Close() })
 	require.Equal(t, http.StatusOK, streamResp.StatusCode)
 	assert.Equal(t, "text/event-stream", streamResp.Header.Get("Content-Type"))
 
-	events := make(chan string, 4)
-	go streamSSEEvents(bufio.NewReader(streamResp.Body), events)
+	// countingSource reports how many fetches it has done as RepoCount, which
+	// tells the first refresh's snapshot apart from the webhook's.
+	stream := bufio.NewReader(streamResp.Body)
+	awaitFetch := func(n int) {
+		for {
+			var snap dashboard.Snapshot
+			require.NoError(t, json.Unmarshal([]byte(awaitSnapshot(t, stream)), &snap))
+			if len(snap.Forges) == 1 && snap.Forges[0].RepoCount >= n {
+				assert.Equal(t, dashboard.ForgeGitHub, snap.Forges[0].Forge)
+
+				return
+			}
+		}
+	}
+	awaitFetch(1)
 
 	body := []byte(`{"action":"opened"}`)
 	webhookReq, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+webhookToken, strings.NewReader(string(body)))
@@ -99,18 +112,7 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 	defer func() { _ = webhookResp.Body.Close() }()
 	require.Equal(t, http.StatusNoContent, webhookResp.StatusCode)
 
-	select {
-	case data, ok := <-events:
-		if !ok {
-			t.Fatal("SSE stream closed before any event arrived")
-		}
-		var snap dashboard.Snapshot
-		require.NoError(t, json.Unmarshal([]byte(data), &snap))
-		require.Len(t, snap.Forges, 1)
-		assert.Equal(t, dashboard.ForgeGitHub, snap.Forges[0].Forge)
-	case <-time.After(pollBudget):
-		t.Fatal("no SSE event received after the webhook-triggered refresh")
-	}
+	awaitFetch(2)
 }
 
 func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
@@ -132,12 +134,13 @@ func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
 }
 
 // awaitSnapshot reads the stream up to the end of its next snapshot, the one
-// event without a name, and fails if that takes longer than pollBudget. The
+// event without a name, returns its data, and fails if that takes longer than pollBudget. The
 // caller must close the body in a cleanup, or the read outlives the failure.
-func awaitSnapshot(t *testing.T, r *bufio.Reader) {
+func awaitSnapshot(t *testing.T, r *bufio.Reader) string {
 	t.Helper()
 
 	got := make(chan error, 1)
+	var snapshot strings.Builder
 	go func() {
 		named, data := false, false
 		for {
@@ -155,10 +158,12 @@ func awaitSnapshot(t *testing.T, r *bufio.Reader) {
 				return
 			case line == "":
 				named, data = false, false
+				snapshot.Reset()
 			case strings.HasPrefix(line, "event: "):
 				named = true
 			case strings.HasPrefix(line, "data: "):
 				data = true
+				snapshot.WriteString(strings.TrimPrefix(line, "data: "))
 			}
 		}
 	}()
@@ -168,6 +173,8 @@ func awaitSnapshot(t *testing.T, r *bufio.Reader) {
 	case <-time.After(pollBudget):
 		t.Fatal("the stream sent no snapshot")
 	}
+
+	return snapshot.String()
 }
 
 // Shutdown waits for in-flight requests, and an open stream never ends on its
