@@ -64,10 +64,15 @@ function startingLock(health: ForgeHealthEntry): ForgeLock | null {
   return null;
 }
 
-const UNREACHABLE: ForgeLock = {
-  code: 'forge_unreachable',
-  reason: "This forge can't be reached right now.",
-};
+function unreachableLock(health: ForgeHealthEntry): ForgeLock {
+  return {
+    code: 'forge_unreachable',
+    reason:
+      health.errorKind === 'rate_limited'
+        ? "This forge's rate limit stopped the last read, so this waits for the next one."
+        : "This forge can't be reached right now.",
+  };
+}
 
 // A refresh the forge refused for its rate limit, reporting the budgets: the
 // forge answered, so only a spent budget locks anything (#6348).
@@ -117,14 +122,15 @@ function lockOf(
     // spend GraphQL. The server's list says which of them are locked.
     const action = budget === 'graphql' ? 'auto_merge' : 'merge';
     if (lock.scope !== 'all' && !lock.actions.includes(action)) return null;
-    if (lock.code !== 'rate_limited') return UNREACHABLE;
+    if (lock.code !== 'rate_limited') return unreachableLock(health);
     const resetsAt = spent?.resetsAt ?? lock.resetsAt ?? '';
     const lifted = spent
       ? !isRateLimited(spent, now)
       : Date.parse(resetsAt) <= now;
     return lifted ? null : spentLock(health, resetsAt, now);
   }
-  if (!read && isUnreachable(health) && !wasRefused(health)) return UNREACHABLE;
+  if (!read && isUnreachable(health) && !wasRefused(health))
+    return unreachableLock(health);
   return isRateLimited(spent, now)
     ? spentLock(health, spent.resetsAt, now)
     : null;
@@ -194,7 +200,8 @@ export function carriedOverLock(
     const starting = startingLock(h);
     if (starting) return { lock: starting, staleSince: h.staleSince };
     if (!isUnreachable(h) || readSince(h, readRow)) continue;
-    if (!wasRefused(h)) return { lock: UNREACHABLE, staleSince: h.staleSince };
+    if (!wasRefused(h))
+      return { lock: unreachableLock(h), staleSince: h.staleSince };
     refused ??= {
       lock: {
         code: 'rate_limit_refused',

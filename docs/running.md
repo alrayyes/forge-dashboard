@@ -111,10 +111,13 @@ docker inspect --format '{{.RestartCount}}' <container>
 journalctl -k | grep -i 'oom'
 ```
 
-A restart empties the in-memory state, and the first full refresh is the
-heaviest moment. For the first five minutes after a start the page words a
-forge that has not answered as "starting up", not "unreachable". A wrong token
-or instance URL keeps its own wording.
+A restart empties the in-memory state, and a first refresh that reads
+everything is the heaviest moment. A GitHub account restarted soon after its
+last refresh can
+[catch up](rate-limits.md#catching-up-after-a-restart) instead, so measure
+after a start with an empty database. For the first five minutes after a start
+the page words a forge that has not answered as "starting up", not
+"unreachable". A wrong token or instance URL keeps its own wording.
 
 ### Measuring the peak
 

@@ -872,8 +872,11 @@ const (
 // "which," including a repo with nothing open at all right now. Matches
 // components.schemas.Repo.
 type Repo struct {
-	Forge    Forge  `json:"forge"`
-	FullName string `json:"fullName"`
+	// ReadStamp is the Source's mark of what the repo looked like when this
+	// refresh's rows were read, saved with them. Server-side only.
+	ReadStamp RepoStamp `json:"-"`
+	Forge     Forge     `json:"forge"`
+	FullName  string    `json:"fullName"`
 	// URL is the repo's own page on its forge, for linking out — GitHub's
 	// is always github.com/<fullName> (this app has no GitHub Enterprise
 	// support to point elsewhere); Forgejo's comes straight from the

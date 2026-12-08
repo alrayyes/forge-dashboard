@@ -132,6 +132,12 @@ test('Update all updates the ticked rows', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 2.',
   );
+  // One line for the run, seen, and no toast per row (#6190).
+  await expect(page.locator('#update-all-status')).toBeInViewport();
+  expect(
+    (await page.locator('#update-all-status').boundingBox())?.height,
+  ).toBeGreaterThan(10);
+  await expect(page.locator('#feedback-toasts .feedback-toast')).toHaveCount(0);
 });
 
 test('Update all does not wait on a board refresh between rows', async ({

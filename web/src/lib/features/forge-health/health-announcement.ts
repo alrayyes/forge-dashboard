@@ -30,6 +30,9 @@ export function healthAnnouncement(forges: AnnouncedForge[]): string {
         .map((l) => remainingBand(l))
         .filter((b): b is string => b !== null)
         .sort((a, b) => parseInt(a.slice(6), 10) - parseInt(b.slice(6), 10))[0];
+      // A forge refused for its limit is already called rate limited.
+      if (f.reachable === false && f.errorKind === 'rate_limited')
+        return healthSentence(name, f);
       return (
         healthSentence(name, f) +
         (limited

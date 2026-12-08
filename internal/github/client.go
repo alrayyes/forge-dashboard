@@ -3267,7 +3267,8 @@ func upstreamHealth(h *dashboard.ForgeHealth, e *apiError) {
 // fetchTokenRepos discovers repositories for a personal-access-token
 // client via GraphQL's viewer field — every repo the token can push to,
 // paginated. Unchanged by #625: this path never touched the App
-// installation bug, since a token genuinely has a viewer.
+// installation bug, since a token genuinely has a viewer. A page GitHub
+// refuses as too heavy sends the whole read to fetchTokenReposInBatches.
 func (c *Client) fetchTokenRepos(ctx context.Context, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	var repos []graphqlRepo
 	var rateLimit *dashboard.RateLimit
@@ -3277,6 +3278,12 @@ func (c *Client) fetchTokenRepos(ctx context.Context, since *time.Time) ([]graph
 		var resp reposQueryResponse
 		vars := map[string]any{"cursor": cursor, "since": sinceVariable(since)}
 		if err := c.graphqlDo(ctx, reposQuery, vars, &resp); err != nil {
+			if apiErr, ok := errors.AsType[*apiError](err); ok && apiErr.tooHeavy {
+				slog.Warn("github refused a page of repositories as too heavy, reading them in batches", "error", err)
+
+				return c.fetchTokenReposInBatches(ctx, since)
+			}
+
 			return nil, rateLimit, err
 		}
 		if resp.RateLimit != nil {
@@ -3301,6 +3308,29 @@ func (c *Client) fetchTokenRepos(ctx context.Context, since *time.Time) ([]graph
 	}
 
 	return repos, rateLimit, nil
+}
+
+// fetchTokenReposInBatches lists the token's repositories with the cheap probe
+// query and reads the tracked ones in the batches an App installation uses,
+// which are split further while GitHub refuses them (#6368).
+func (c *Client) fetchTokenReposInBatches(ctx context.Context, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
+	probed, rateLimit, err := c.probeTokenRepos(ctx)
+	if err != nil {
+		return nil, rateLimit, err
+	}
+	tracked := trackedProbed(probed)
+	repos, batchLimit, err := c.fetchNamedRepos(ctx, tracked, since)
+	if err != nil {
+		return nil, cmp.Or(batchLimit, rateLimit), err
+	}
+	// The rest still counts as listed, as it does on the account-wide pages.
+	for _, p := range probed {
+		if len(trackedRepos([]graphqlRepo{p.repo})) == 0 {
+			repos = append(repos, p.repo)
+		}
+	}
+
+	return repos, cmp.Or(batchLimit, rateLimit), nil
 }
 
 // repoFrom maps a GraphQL repository onto the dashboard's repo row.
@@ -3518,7 +3548,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// has each repo's stamp from before the fetch and can skip the unchanged.
 	plan := c.planRefresh(ctx)
 	since := c.issueState.since()
-	if plan.partial() {
+	if plan.partial() || c.unreadSinceRestore(plan) {
 		since = c.issueState.sinceFor(namesOf(plan.changed))
 	}
 
@@ -3572,10 +3602,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
-	for _, r := range tracked {
-		fullName := r.Owner.Login + "/" + r.Name
-		result.Repos = append(result.Repos, repoFrom(fullName, r, probes[fullName], c.appAuthenticated))
-	}
+	result.Repos = c.repoRows(tracked, probes)
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
 
 	return result

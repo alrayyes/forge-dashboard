@@ -6,8 +6,8 @@ import (
 )
 
 // fullPassEvery is how often the scheduled refresh ignores what a Source says
-// is unchanged and fetches everything: the first refresh after a start, then
-// every sixth one. It bounds how long a change the Source cannot see (a missed
+// is unchanged and fetches everything: the first refresh after a start that has
+// no saved stamps to catch up from, then every sixth one. It bounds how long a change the Source cannot see (a missed
 // webhook) can stay out of the snapshot.
 const fullPassEvery = 6
 
@@ -28,12 +28,13 @@ func Incremental(ctx context.Context) bool {
 	return v
 }
 
-// incrementalAllowed says whether it may skip
-// unchanged repos. It may not when it is the first after a start or every
-// sixth one, or when a person asked for it ("Refresh now", a sign-in): a
+// incrementalAllowed says whether this refresh may skip unchanged repos. It
+// may not when it is the first after a start with nothing to catch up from (see
+// offerStamps) or every sixth one, or when a person asked for it ("Refresh now", a sign-in): a
 // background run that a person's request coalesced into counts as theirs.
 func (a *Aggregator) incrementalAllowed(ctx context.Context) bool {
-	if a.passes.Load()%fullPassEvery == 0 {
+	n := a.passes.Load()
+	if n%fullPassEvery == 0 && (n != 0 || !a.catchUp.Load()) {
 		return false
 	}
 
@@ -43,7 +44,9 @@ func (a *Aggregator) incrementalAllowed(ctx context.Context) bool {
 // keepUnchangedRepos puts back what the forge had for each repo its Source
 // skipped as unchanged: pull requests, issues and the default-branch row, whole.
 // The repo row itself is the Source's own, since it carries the live webhook
-// state.
+// state. A repo the Source still reports and found unchanged has a current
+// default-branch row, so an old stale mark comes off it; one named without a
+// repo row (its installation could not be read) keeps it.
 func keepUnchangedRepos(res Result, earlier Snapshot, forge Forge) Result {
 	if len(res.Unchanged) == 0 {
 		return res
@@ -61,6 +64,15 @@ func keepUnchangedRepos(res Result, earlier Snapshot, forge Forge) Result {
 	res.MainBranches = append(slices.Clone(res.MainBranches), slices.DeleteFunc(slices.Clone(earlier.MainBranches), func(b MainBranch) bool {
 		return b.Forge != forge || !skipped[b.FullName]
 	})...)
+	reported := make(map[string]bool, len(res.Repos))
+	for _, r := range res.Repos {
+		reported[r.FullName] = true
+	}
+	for i := range res.MainBranches {
+		if name := res.MainBranches[i].FullName; skipped[name] && reported[name] {
+			res.MainBranches[i].StaleSince = nil
+		}
+	}
 
 	return res
 }
