@@ -297,7 +297,9 @@ One Go binary serves all of it. `web/` builds to static files that
   name, the run and attempt and how far it got. The aggregator only keeps these
   for a day, the newest state per check, and sets them against the next read of
   that pull request's checks. It records each disagreement, and counts the reads
-  that agreed, once per fact. A forge's check facts are trusted once twenty
+  that agreed, once per fact. A `status` delivery gives one too, compared only
+  with a listed commit status and never counted towards trust. A forge's check
+  facts are trusted once twenty
   reads have agreed and none of the same attempt has differed. The counts
   that decide trust are the ones reported: one record per forge connection,
   saved in the database under its credential label
