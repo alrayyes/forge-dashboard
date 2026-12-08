@@ -1785,7 +1785,8 @@ func TestReadPullRequestState_MapsGetPullRequestFields(t *testing.T) {
 		body map[string]any
 		want dashboard.PullRequestState
 	}{
-		{"already merged", map[string]any{"state": "closed", "merged": true, "mergeable": false, "merged_at": "2026-10-01T10:00:00Z"}, dashboard.PullRequestState{Merged: true, Closed: true}},
+		{"already merged", map[string]any{"state": "closed", "merged": true, "mergeable": false, "merged_at": "2026-10-01T10:00:00Z", "merged_by": map[string]any{"login": "octo"}}, dashboard.PullRequestState{Merged: true, Closed: true, MergedBy: "octo", MergedAt: new(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))}},
+		{"merged, forge names nobody and no time", map[string]any{"state": "closed", "merged": true}, dashboard.PullRequestState{Merged: true, Closed: true}},
 		{"closed unmerged", map[string]any{"state": "closed", "merged": false, "mergeable": true}, dashboard.PullRequestState{Closed: true}},
 		{"open and not mergeable", map[string]any{"state": "open", "merged": false, "mergeable": false, "additions": 4, "deletions": 1, "changed_files": 1}, dashboard.PullRequestState{ConflictUnconfirmed: true}},
 		{"open, not mergeable and nothing to merge", map[string]any{"state": "open", "merged": false, "mergeable": false, "additions": 0, "deletions": 0, "changed_files": 0}, dashboard.PullRequestState{Blocked: true}},

@@ -3813,7 +3813,8 @@ func TestReadPullRequestState_MapsGetPullRequestFields(t *testing.T) {
 		body map[string]any
 		want dashboard.PullRequestState
 	}{
-		{"already merged", map[string]any{"state": "closed", "merged": true, "merged_at": "2026-10-01T10:00:00Z", "mergeable_state": "unknown"}, dashboard.PullRequestState{Merged: true, Closed: true}},
+		{"already merged", map[string]any{"state": "closed", "merged": true, "merged_at": "2026-10-01T10:00:00Z", "merged_by": map[string]any{"login": "octo"}, "mergeable_state": "unknown"}, dashboard.PullRequestState{Merged: true, Closed: true, MergedBy: "octo", MergedAt: new(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))}},
+		{"merged, forge names nobody and no time", map[string]any{"state": "closed", "merged": true}, dashboard.PullRequestState{Merged: true, Closed: true}},
 		{"closed unmerged", map[string]any{"state": "closed", "merged": false, "mergeable_state": "unknown"}, dashboard.PullRequestState{Closed: true}},
 		{"conflicting", map[string]any{"state": "open", "merged": false, "mergeable": false, "mergeable_state": "dirty"}, dashboard.PullRequestState{Conflicting: true}},
 		{"behind", map[string]any{"state": "open", "merged": false, "mergeable_state": "behind"}, dashboard.PullRequestState{Behind: true}},
