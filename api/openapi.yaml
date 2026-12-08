@@ -9475,6 +9475,9 @@ components:
                 isn't known yet (its version unread) sets neither: the action
                 stays open and the forge's own refusal answers a click. An action
                 already blocked for its own reason keeps that reason.
+
+                `rate_limited` is on an action that spends a budget which is
+                used up (see `ForgeHealth.actionLock`).
               x-extensible-enum:
                 - already_up_to_date
                 - conflict
@@ -9500,9 +9503,6 @@ components:
               type: string
               format: date-time
               description: |
-                `rate_limited` is on an action that spends a budget which is
-                used up (see `ForgeHealth.actionLock`).
-
                 Only with `forge_unreachable`: when the rows on show were
                 read. While the forge can't be asked every action is listed
                 blocked with this code, whatever reason the earlier answer
