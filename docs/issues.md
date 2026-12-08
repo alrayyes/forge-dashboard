@@ -285,7 +285,8 @@ too, and `/pull-requests.html?pr=github/alrayyes/hush-hush/12` (or Releases or
 Bots for a release or a dependency update) still opens the same pop-up from a
 link or a bookmark, then drops `?pr=` so a reload doesn't open it again. A
 draft while **Show drafts** is off, or a pull request you hid, opens read only,
-without the actions, since it has no row to act from. A pull request that isn't
+without the actions, since it has no row to act from; a hidden one only offers
+to restore it. A pull request that isn't
 open any more opens from a pill in the pop-up as described above, and from its
 `?pr=` address the page says so in a note over the list. Inside the pop-up, a
 pill to a pull request in a repo the dashboard doesn't track is a forge link
