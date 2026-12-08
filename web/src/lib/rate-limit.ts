@@ -90,6 +90,9 @@ export function isRunningLow(
   limit: RateLimit,
   now: number = Date.now(),
 ): boolean {
+  // Past the reset the forge has refilled the budget, so the reading is old and
+  // its reset time is no news (#6344).
+  if (Date.parse(limit.resetsAt) <= now) return false;
   return limit.remaining > 0 && rateLimitSeverity(limit, now) === 'low';
 }
 

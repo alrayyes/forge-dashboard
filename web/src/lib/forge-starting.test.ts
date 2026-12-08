@@ -283,3 +283,9 @@ describe('a restart with fresh saved rows (#5995)', () => {
     expect(split.outage.map((r) => r.n)).toEqual([2]);
   });
 });
+
+test('a rate-limited forge is chipped as rate limited, not unreachable (#6344)', () => {
+  const limited = { ...base, errorKind: 'rate_limited' };
+  expect(chipLabel('GitHub', limited)).toBe('GitHub rate limited');
+  expect(healthSentence('GitHub', limited)).toBe('GitHub rate limited');
+});

@@ -94,6 +94,12 @@ describe('isRunningLow', () => {
     ).toBe(false);
   });
 
+  test('is false once the reset has passed, since that reading is old (#6344)', () => {
+    expect(
+      isRunningLow({ limit: 5000, remaining: 100, resetsAt: past }, now),
+    ).toBe(false);
+  });
+
   test('is false for a warning', () => {
     expect(
       isRunningLow({ limit: 5000, remaining: 500, resetsAt: future }, now),

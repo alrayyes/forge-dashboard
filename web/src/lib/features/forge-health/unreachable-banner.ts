@@ -10,6 +10,7 @@ import {
   type StartingHealth,
 } from '../../forge-starting';
 import { forgeIds, forgeLabelOf, statusPageUrlOf } from '../../forges';
+import { rateLimitSeverity } from '../../rate-limit';
 
 export type DownForge = {
   forge: string;
@@ -31,6 +32,10 @@ export type DownForge = {
   // of them since (#5644). Each is absent when the server doesn't say.
   staleRepoCount?: number;
   freshestReadAt?: string;
+  // When a rate-limited forge's budget comes back, if that is still ahead, or
+  // else when it came back. Neither when no budget explains the refusal.
+  limitResetsAt?: string;
+  limitResetAt?: string;
 };
 
 export type SharedFailure = Schema<'SharedFailure'>;
@@ -78,8 +83,17 @@ type Format = {
   ago: (iso: string) => string;
 };
 
+// A refused budget is the forge answering, so none of the outage words apply
+// to it (#6344).
+const isLimited = (f: DownForge) => f.errorKind === 'rate_limited';
+
 function headlineOf(f: DownForge): string {
   if (isRefreshOnly(f)) return `${f.label}'s last full refresh failed.`;
+  // "Is reached" only while a reset is known to be ahead.
+  if (isLimited(f))
+    return f.limitResetsAt
+      ? `${f.label}'s rate limit is reached.`
+      : `${f.label}'s rate limit stopped the last read.`;
   if (f.startupGap) return `${f.label} is starting up.`;
   if (f.errorKind === 'upstream_error' && f.upstreamError)
     return `${f.upstreamError}.`;
@@ -87,8 +101,17 @@ function headlineOf(f: DownForge): string {
 }
 
 // What the page does about it, or what the reader has to fix.
-function causeOf(f: DownForge): string {
+function causeOf(f: DownForge, fmt: Format): string {
   if (f.startupGap) return 'Retrying automatically.';
+  // A short wait the forge asked for can end well before the budget's reset, so
+  // neither sentence says when the next read is.
+  if (isLimited(f)) {
+    if (f.limitResetsAt)
+      return `${f.label} is not down. Its limit resets at ${fmt.time(f.limitResetsAt)}, and the dashboard retries on its own.`;
+    return f.limitResetAt
+      ? `${f.label} is not down. Its limit reset at ${fmt.time(f.limitResetAt)}, and the dashboard retries on its own.`
+      : 'The dashboard retries on its own.';
+  }
   switch (f.errorKind) {
     case 'unauthorized':
       return 'Check the token in Settings.';
@@ -205,10 +228,11 @@ function statusLinkOf(down: DownForge[]): BannerCopy['statusLink'] {
 }
 
 // The forges that did not answer share one sentence, those whose full refresh
-// alone failed another.
+// alone failed another, and the rate-limited ones a third.
 function headlineFor(down: DownForge[], local: boolean): string {
   const partial = down.filter(isRefreshOnly);
-  const others = down.filter((f) => !isRefreshOnly(f));
+  const limited = down.filter(isLimited);
+  const others = down.filter((f) => !isRefreshOnly(f) && !isLimited(f));
   const sentences: string[] = [];
   if (others.length === 1) sentences.push(headlineOf(others[0]));
   else if (others.length > 1) {
@@ -227,6 +251,15 @@ function headlineFor(down: DownForge[], local: boolean): string {
     sentences.push(
       `The last full refresh of ${joinLabels(partial.map((f) => f.label))} failed.`,
     );
+  if (limited.length === 1) sentences.push(headlineOf(limited[0]));
+  else if (limited.length > 1) {
+    const names = joinLabels(limited.map((f) => f.label));
+    sentences.push(
+      limited.every((f) => f.limitResetsAt)
+        ? `${names} have reached their rate limits.`
+        : `Rate limits stopped the last read of ${names}.`,
+    );
+  }
   return sentences.join(' ');
 }
 
@@ -280,7 +313,13 @@ export function bannerCopy(
   const ordered = [...down].sort((a, b) => rank(a) - rank(b));
   const local = sharedFailure?.looksLocal === true;
   const headline = headlineFor(ordered, local);
-  const causes = [...new Set(ordered.map(causeOf))];
+  const causes = [...new Set(ordered.map((f) => causeOf(f, fmt)))];
+  // A status page and an incident report are about outages. A throttle with no
+  // budget behind it may be one: a server error that asks for a retry arrives as
+  // rate_limited too.
+  const outages = ordered.filter(
+    (f) => !isLimited(f) || !(f.limitResetsAt || f.limitResetAt),
+  );
   const dates = datesOf(ordered, fmt);
   const { since, before } = dates;
   const text = since ? fmt.ago(since) : '';
@@ -308,8 +347,8 @@ export function bannerCopy(
     details: details.length > 0 ? details : undefined,
     detail: before + text + after,
     age: since ? { since, before, text, after } : undefined,
-    statusLink: statusLinkOf(ordered),
-    incident: incidentOf(ordered),
+    statusLink: statusLinkOf(outages),
+    incident: incidentOf(outages),
   };
 }
 
@@ -322,6 +361,7 @@ type ForgeEntry = StartingHealth &
       | 'failure'
       | 'staleRepoCount'
       | 'freshestReadAt'
+      | 'rateLimits'
     >
   > & {
     providerStatus?: ProviderStatus;
@@ -329,6 +369,23 @@ type ForgeEntry = StartingHealth &
 
 // The forges the banner names: those that were asked and did not answer. One
 // held back by its rate limit has that banner instead.
+// The resets of the budgets that are low or spent, the ones that can have
+// refused the read: the latest still ahead, or else the latest that has passed.
+function limitResetsOf(
+  f: ForgeEntry,
+  now: number,
+): Pick<DownForge, 'limitResetsAt' | 'limitResetAt'> {
+  const times = (f.rateLimits ?? [])
+    .filter((b) => ['low', 'exceeded'].includes(rateLimitSeverity(b, now)))
+    .map((b) => b.resetsAt)
+    .filter((at) => Number.isFinite(Date.parse(at)))
+    .sort((a, b) => Date.parse(b) - Date.parse(a));
+  if (times.length === 0) return {};
+  return Date.parse(times[0]) > now
+    ? { limitResetsAt: times[0] }
+    : { limitResetAt: times[0] };
+}
+
 export function downForges(
   forges: readonly ForgeEntry[],
   page: {
@@ -336,6 +393,7 @@ export function downForges(
     recentlyStarted?: boolean;
     // The labels of the forges the rate limit banner calls read-only.
     readOnly: ReadonlySet<string>;
+    now?: number;
   },
 ): DownForge[] {
   return forges
@@ -351,6 +409,9 @@ export function downForges(
       failure: f.failure,
       staleRepoCount: f.staleRepoCount,
       freshestReadAt: f.freshestReadAt,
+      ...(f.errorKind === 'rate_limited'
+        ? limitResetsOf(f, page.now ?? Date.now())
+        : {}),
       // A forge that answered with a 5xx is not unreachable, so it says what it
       // answered (#3527).
       upstreamError:

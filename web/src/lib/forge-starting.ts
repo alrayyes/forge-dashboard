@@ -118,7 +118,8 @@ function stateWords(h: StartingHealth): string {
   if (h.starting) return 'starting up';
   if (h.cause === 'slow') return 'slow to answer';
   if (!isUnreachable(h)) return 'reachable';
-  return isRefreshOnly(h) ? 'full refresh failed' : 'unreachable';
+  if (isRefreshOnly(h)) return 'full refresh failed';
+  return h.errorKind === 'rate_limited' ? 'rate limited' : 'unreachable';
 }
 
 export function chipLabel(name: string, h: StartingHealth): string {

@@ -5,7 +5,7 @@ import {
   resetForgeCapabilities,
 } from '../../forges';
 import { teachShippedForges } from '../../forges-fixture';
-import { bannerCopy, type DownForge } from './unreachable-banner';
+import { bannerCopy, type DownForge, downForges } from './unreachable-banner';
 
 beforeEach(teachShippedForges);
 
@@ -544,6 +544,109 @@ describe('a failed full refresh with newer reads is not an outage (#6364)', () =
     };
     expect(bannerCopy([partial, other], fmt).headline).toBe(
       'The last full refresh of GitHub and Forgejo failed.',
+    );
+  });
+});
+
+describe('a rate-limited forge is not an outage (#6344)', () => {
+  const resetsAt = '2026-01-01T09:05:00Z';
+  const limited: DownForge = {
+    ...gh,
+    errorKind: 'rate_limited',
+    limitResetsAt: resetsAt,
+  };
+
+  test('says the limit is reached and when it resets, never unreachable', () => {
+    const copy = bannerCopy([limited], fmt);
+    expect(copy.headline).toBe("GitHub's rate limit is reached.");
+    expect(copy.detail).toEndWith(
+      `GitHub is not down. Its limit resets at T(${resetsAt}), and the dashboard retries on its own.`,
+    );
+    expect(copy.headline + copy.detail).not.toContain('unreachable');
+    expect(copy.statusLink).toBeUndefined();
+  });
+
+  // A throttle with no spent or low budget behind it can be a server error that
+  // asked to be retried, so the banner claims nothing about the forge's health.
+  test('with no budget to show for it, claims no outage either way', () => {
+    const copy = bannerCopy([{ ...limited, limitResetsAt: undefined }], fmt);
+    expect(copy.headline).toBe("GitHub's rate limit stopped the last read.");
+    expect(copy.detail).toEndWith('. The dashboard retries on its own.');
+    expect(copy.detail).not.toContain('not down');
+    expect(copy.statusLink?.label).toBe('GitHub status');
+  });
+
+  test('beside a forge that does not answer, each sentence is about its own', () => {
+    const copy = bannerCopy([limited, fj], fmt);
+    expect(copy.headline).toBe(
+      "Forgejo is unreachable. GitHub's rate limit is reached.",
+    );
+    expect(copy.detail).toBe(
+      `Showing data from T(${gh.staleSince}), A(${gh.staleSince}). GitHub is not down. Its limit resets at T(${resetsAt}), and the dashboard retries on its own. Retrying automatically.`,
+    );
+  });
+
+  test('after the reset, says the limit has reset instead of waiting for it', () => {
+    const copy = bannerCopy(
+      [{ ...limited, limitResetsAt: undefined, limitResetAt: resetsAt }],
+      fmt,
+    );
+    expect(copy.headline).toBe("GitHub's rate limit stopped the last read.");
+    expect(copy.detail).toEndWith(
+      `GitHub is not down. Its limit reset at T(${resetsAt}), and the dashboard retries on its own.`,
+    );
+    expect(copy.statusLink).toBeUndefined();
+  });
+
+  test('two rate-limited forges share one sentence', () => {
+    const other: DownForge = { ...fj, errorKind: 'rate_limited' };
+    expect(
+      bannerCopy([limited, { ...other, limitResetsAt: resetsAt }], fmt)
+        .headline,
+    ).toBe('GitHub and Forgejo have reached their rate limits.');
+    expect(bannerCopy([limited, other], fmt).headline).toBe(
+      'Rate limits stopped the last read of GitHub and Forgejo.',
+    );
+  });
+
+  test('takes the latest reset still ahead of the budgets that are low or spent', () => {
+    const now = Date.parse('2026-01-01T09:00:00Z');
+    const budget = (
+      name: 'graphql' | 'rest',
+      remaining: number,
+      at: string,
+    ) => ({ name, limit: 5000, remaining, resetsAt: at });
+    const resets = (rateLimits: ReturnType<typeof budget>[]) =>
+      downForges(
+        [
+          {
+            forge: 'github',
+            reachable: false,
+            errorKind: 'rate_limited',
+            rateLimits,
+          },
+        ],
+        { readOnly: new Set(), now },
+      )[0];
+    const of = (rateLimits: ReturnType<typeof budget>[]) =>
+      resets(rateLimits).limitResetsAt;
+    expect(
+      of([
+        budget('graphql', 100, resetsAt),
+        budget('rest', 4000, '2026-01-01T09:50:00Z'),
+      ]),
+    ).toBe(resetsAt);
+    expect(
+      of([budget('graphql', 100, '2026-01-01T08:59:00Z')]),
+    ).toBeUndefined();
+    // A reset that has passed is kept apart, so it is never worded as ahead.
+    for (const remaining of [0, 100])
+      expect(
+        resets([budget('graphql', remaining, '2026-01-01T08:59:00Z')])
+          .limitResetAt,
+      ).toBe('2026-01-01T08:59:00Z');
+    expect(resets([budget('graphql', 100, resetsAt)]).limitResetAt).toBe(
+      undefined,
     );
   });
 });

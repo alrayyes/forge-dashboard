@@ -369,3 +369,15 @@ describe('a slow forge', () => {
     expect(forgeLockReason(forges, 'github', { now: NOW })).toBeNull();
   });
 });
+
+test('a host refused for its rate limit does not say it can not be reached (#6344)', () => {
+  const lock = forgeLockReason(
+    [host({ reachable: false, errorKind: 'rate_limited' })],
+    'github',
+    { now: NOW },
+  );
+  expect(lock?.code).toBe('forge_unreachable');
+  expect(lock?.reason).toBe(
+    "This forge's rate limit stopped the last read, so this waits for the next one.",
+  );
+});

@@ -31,6 +31,7 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       | 'staleSince'
       | 'rateLimits'
       | 'capabilities'
+      | 'errorKind'
     >
   > &
   Retyped<'ForgeHealth', { forge: string }>;
@@ -65,7 +66,10 @@ function lockOf(
   if (isUnreachable(health))
     return {
       code: 'forge_unreachable',
-      reason: "This forge can't be reached right now.",
+      reason:
+        health.errorKind === 'rate_limited'
+          ? "This forge's rate limit stopped the last read, so this waits for the next one."
+          : "This forge can't be reached right now.",
     };
   const spent = budgetNamed(health, budget);
   if (!isRateLimited(spent, now)) return null;

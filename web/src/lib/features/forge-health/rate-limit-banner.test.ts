@@ -224,3 +224,20 @@ describe('rateLimitNews', () => {
     expect(news(0)).not.toBe(news(60));
   });
 });
+
+describe('a forge the unreachable banner calls rate limited (#6344)', () => {
+  test('has no second row saying its budget runs low', () => {
+    const low = [{ name: 'graphql' as const, ...budget(100) }];
+    expect(
+      rows({
+        forge: 'github',
+        reachable: false,
+        errorKind: 'rate_limited',
+        rateLimits: low,
+      }),
+    ).toEqual([]);
+    expect(
+      rows({ forge: 'github', reachable: true, rateLimits: low }),
+    ).toHaveLength(1);
+  });
+});
