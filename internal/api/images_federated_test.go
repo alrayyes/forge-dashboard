@@ -85,3 +85,52 @@ func TestImages_ASavedInstanceOnTheFederatedListKeepsItsOwnProxy(t *testing.T) {
 	assert.Equal(t, http.StatusOK, imageStatus(t, srv, cookie, forge.URL+"/avatars/a", "avatar"))
 	assert.Equal(t, []string{"token " + imagesToken}, seen())
 }
+
+// redirectingForge is a saved instance whose avatar links answer 303, as a
+// Forgejo does for an avatar it leaves to Gravatar or Libravatar (#6299).
+func redirectingForge(t *testing.T, to string) *httptest.Server {
+	t.Helper()
+	s := httptest.NewServer(http.RedirectHandler(to, http.StatusSeeOther))
+	t.Cleanup(s.Close)
+
+	return s
+}
+
+func TestImages_FollowsAnAvatarRedirectToAFederatedHostWithoutTheToken(t *testing.T) {
+	t.Parallel()
+	federated, seen := authRecorder(t)
+	forge := redirectingForge(t, federated.URL+"/avatar/a")
+	srv, cookie := imagesServer(t, forge, federatedAt(federated))
+
+	assert.Equal(t, http.StatusForbidden, imageStatus(t, srv, cookie, forge.URL+"/avatar/a", ""), "not for an embedded image")
+	assert.Empty(t, seen())
+	assert.Equal(t, http.StatusOK, imageStatus(t, srv, cookie, forge.URL+"/avatar/a", "avatar"))
+	assert.Equal(t, []string{""}, seen(), "one request, with no token")
+}
+
+func TestImages_RefusesAnAvatarRedirectTheFederatedProxyWouldNotFetch(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cfg  imageproxy.Config
+		host func(listed string) string
+	}{
+		"another host":      {imageproxy.Config{Scheme: "http", AllowLocal: true}, func(string) string { return "elsewhere.invalid" }},
+		"plain http":        {imageproxy.Config{Scheme: "https", AllowLocal: true}, func(listed string) string { return listed }},
+		"a private address": {imageproxy.Config{Scheme: "http"}, func(listed string) string { return listed }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			federated, seen := authRecorder(t)
+			listed := federated.Listener.Addr().String()
+			forge := redirectingForge(t, "http://"+tc.host(listed)+"/avatar/a")
+			cfg := tc.cfg
+			cfg.Hosts = []string{listed}
+			srv, cookie := imagesServer(t, forge, func(d *api.Deps) {
+				d.FederatedAvatars = &api.FederatedAvatars{Hosts: cfg.Hosts, Proxy: imageproxy.New(cfg)}
+			})
+
+			assert.Equal(t, http.StatusForbidden, imageStatus(t, srv, cookie, forge.URL+"/avatar/a", "avatar"))
+			assert.Empty(t, seen())
+		})
+	}
+}
