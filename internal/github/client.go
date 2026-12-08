@@ -3124,9 +3124,10 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 // graphqlDecodeError is the error of a reply that could not be decoded. One cut
 // off or timed out while it was read got no complete response, so it is a
 // no-response failure, held and retried like one (#4977). A body that arrived
-// whole but is not JSON stays unknown.
+// whole but is not JSON, or whose JSON stops short, stays unknown.
 func (c *Client) graphqlDecodeError(ctx context.Context, resp *http.Response, err error) error {
-	if dashboard.FaultOf(err) != "" {
+	// FaultOf reads an unexpected EOF as a reset, as in repliedInFull.
+	if !forgereply.Truncated(resp, err) && dashboard.FaultOf(err) != "" {
 		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
 
 		return noResponse("github: POST /graphql: read response", err)
