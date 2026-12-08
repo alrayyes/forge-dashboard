@@ -2208,8 +2208,20 @@ type graphqlIssue struct {
 	Labels struct {
 		Nodes []graphqlLabelNode `json:"nodes"`
 	} `json:"labels"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	CreatedAt time.Time         `json:"createdAt"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+	Milestone *graphqlMilestone `json:"milestone"`
+}
+
+// graphqlMilestone's counts include pull requests, as REST's do.
+type graphqlMilestone struct {
+	Number           int        `json:"number"`
+	Title            string     `json:"title"`
+	State            string     `json:"state"`
+	DueOn            *time.Time `json:"dueOn"`
+	URL              string     `json:"url"`
+	OpenIssueCount   int        `json:"openIssueCount"`
+	ClosedIssueCount int        `json:"closedIssueCount"`
 }
 
 type graphqlRepo struct {
@@ -2451,6 +2463,15 @@ query($cursor: String, $since: DateTime) {
             }
             createdAt
             updatedAt
+            milestone {
+              number
+              title
+              state
+              dueOn
+              url
+              openIssueCount
+              closedIssueCount
+            }
           }
         }
         %[2]s
@@ -2595,6 +2616,15 @@ const appRepoFieldsTemplate = `
         }
         createdAt
         updatedAt
+        milestone {
+          number
+          title
+          state
+          dueOn
+          url
+          openIssueCount
+          closedIssueCount
+        }
       }
     }
     %[2]s
@@ -4051,6 +4081,43 @@ func mapIssue(fullName string, i graphqlIssue) dashboard.Issue {
 		Labels:          labelsFromNodes(i.Labels.Nodes),
 		CreatedAt:       i.CreatedAt,
 		UpdatedAt:       i.UpdatedAt,
+		Milestone:       mapMilestone(i.Milestone),
+	}
+}
+
+func mapMilestone(m *graphqlMilestone) *dashboard.Milestone {
+	if m == nil {
+		return nil
+	}
+
+	return &dashboard.Milestone{
+		Number:      m.Number,
+		Title:       m.Title,
+		State:       dashboard.MilestoneState(strings.ToLower(m.State)),
+		DueOn:       dashboard.DueDate(m.DueOn),
+		OpenCount:   m.OpenIssueCount,
+		ClosedCount: m.ClosedIssueCount,
+		URL:         m.URL,
+	}
+}
+
+func restMilestone(m *ghsdk.Milestone) *dashboard.Milestone {
+	if m == nil {
+		return nil
+	}
+	var due *time.Time
+	if m.DueOn != nil {
+		due = &m.DueOn.Time
+	}
+
+	return &dashboard.Milestone{
+		Number:      m.GetNumber(),
+		Title:       m.GetTitle(),
+		State:       dashboard.MilestoneState(m.GetState()),
+		DueOn:       dashboard.DueDate(due),
+		OpenCount:   m.GetOpenIssues(),
+		ClosedCount: m.GetClosedIssues(),
+		URL:         m.GetHTMLURL(),
 	}
 }
 
@@ -4092,6 +4159,15 @@ query($owner: String!, $name: String!) {
         }
         createdAt
         updatedAt
+        milestone {
+          number
+          title
+          state
+          dueOn
+          url
+          openIssueCount
+          closedIssueCount
+        }
       }
     }
   }
@@ -4125,6 +4201,15 @@ query($owner: String!, $name: String!, $after: String!) {
         }
         createdAt
         updatedAt
+        milestone {
+          number
+          title
+          state
+          dueOn
+          url
+          openIssueCount
+          closedIssueCount
+        }
       }
     }
   }
@@ -4766,6 +4851,7 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 				Labels:          restLabelsToDashboard(i.Labels),
 				CreatedAt:       i.GetCreatedAt().Time,
 				UpdatedAt:       i.GetUpdatedAt().Time,
+				Milestone:       restMilestone(i.Milestone),
 			})
 		}
 		if resp.NextPage == 0 {
