@@ -553,8 +553,9 @@ func requireAuthPage(store *auth.Store, next http.Handler) http.Handler {
 			}
 		}
 		// The address always starts with the login page's own path, and the
-		// request only fills an escaped query value.
-		http.Redirect(w, r, signInLocation(r), http.StatusFound) //nolint:gosec // G710: cannot leave this origin
+		// request only fills an escaped query value. gosec's G710 taint check
+		// reports this on some runs and not others, hence nolintlint too.
+		http.Redirect(w, r, signInLocation(r), http.StatusFound) //nolint:gosec,nolintlint // cannot leave this origin
 	})
 }
 
